@@ -61,7 +61,7 @@ fn shared_validator(file: &str, module: &str) -> NativeValidator {
         return validator.clone();
     }
     let validator = NativeValidator::bind(
-        support::load_path(&std::path::Path::new(support::DIR).join(file), module),
+        support::load_path(&support::dir().join(file), module),
         CompileOptions::default(),
     );
     // A compile that fails is memoised as its failure, as a fresh validator would compute it.
@@ -1595,10 +1595,7 @@ struct Tv01Terminal {
 impl Tv01Terminal {
     fn new() -> Self {
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("unbound.k"),
-                "TV01TERMINAL",
-            ),
+            support::load_path(&support::dir().join("unbound.k"), "TV01TERMINAL"),
             CompileOptions::default(),
         );
         let observation = vec![StepEventSpec {
@@ -3736,8 +3733,9 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 /// - every `t12probe.k` row: its own rules apply `String2Bytes` (rule `b1s`), which the census
 ///   read until kink-native `definition-exclusion/v11`, so until then every run on it was
 ///   excluded and the baseline refused (`implementation-chosen-hook`) before any mutant ran.
-///   Since v11 the pair's map is a decided open point (KCore's registry row
-///   `bytes-string-char-map`, `latin1`), which k-rust evaluates exactly, so the census refuses
+///   Since v11 the pair's map is determined (KCore's registry row `bytes-string-char-map`,
+///   `latin1`, until T461ROWS; since then KCore's text settles it,
+///   kk:t461-bytes-string-char-map), which k-rust evaluates exactly, so the census refuses
 ///   nothing and each row is judged by its runs: it Survives, as every other row does, or its
 ///   baseline is refused for a run-level exclusion (its `+Float` and `/Float` are k-rust classes,
 ///   judged per run since kink27 R3-CENSUS-RUNLEVEL). It is never killed and never refused by the
@@ -3907,7 +3905,7 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
         let mut rows = Vec::new();
         for (id, fixture, module, label, edit, start, arg) in routes {
             if id == "M1" && !cfg!(feature = "z3") {
-                let path = std::path::Path::new(support::DIR).join(fixture);
+                let path = support::dir().join(fixture);
                 let mut resolver = |_: &str, required: &str| {
                     k_rust::builtin::embedded(required)
                         .ok_or_else(|| format!("{required} is not embedded"))
@@ -4532,7 +4530,7 @@ mod kink_tier {
         with_stack(|| {
             let validator = NativeValidator::bind(
                 support::load_path(
-                    &std::path::Path::new(support::DIR).join("symbolic-claim-survivor.k"),
+                    &support::dir().join("symbolic-claim-survivor.k"),
                     "SYMPARTIAL",
                 ),
                 CompileOptions::default(),
@@ -8316,10 +8314,7 @@ mod kink_tier {
             const TOP: &str = "SortGeneratedTopCell{}";
             let positive = format!(r#"Lbl'Unds-GT-'Int'Unds'{{}}({DIV},\dv{{SortInt{{}}}}("0"))"#);
             let validator = NativeValidator::bind(
-                support::load_path(
-                    &std::path::Path::new(support::DIR).join("tb02input.k"),
-                    "TB02PRED",
-                ),
+                support::load_path(&support::dir().join("tb02input.k"), "TB02PRED"),
                 CompileOptions::default(),
             );
             validator
@@ -8495,10 +8490,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn audit_vi_t10_declared_totality_change_has_no_rule_origin() {
         let validator = NativeValidator::bind(
-            support::load_path(
-                &std::path::Path::new(support::DIR).join("tb02input.k"),
-                "TB02PRED",
-            ),
+            support::load_path(&support::dir().join("tb02input.k"), "TB02PRED"),
             CompileOptions::default(),
         );
         let baseline = validator.baseline();
@@ -8685,10 +8677,7 @@ mod kink_tier {
     fn audit_vi_t10_redeclared_total_function_is_not_killed() {
         with_stack(|| {
             let validator = NativeValidator::bind(
-                support::load_path(
-                    &std::path::Path::new(support::DIR).join("tb02input.k"),
-                    "TB02PRED",
-                ),
+                support::load_path(&support::dir().join("tb02input.k"), "TB02PRED"),
                 CompileOptions::default(),
             );
             let baseline = validator.baseline();
@@ -9350,7 +9339,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn audit_vi_t12_review1_constant_folded_strings_are_refused() {
         with_stack(|| {
-            let file = std::path::Path::new(support::DIR).join("t12fold.k");
+            let file = support::dir().join("t12fold.k");
             let mut rows = Vec::new();
             for (id, module, find, replacement, program) in [
                 (
@@ -9571,7 +9560,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn audit_vi_t12_macros_campaigns() {
         with_stack(|| {
-            let file = std::path::Path::new(support::DIR).join("t12macro.k");
+            let file = support::dir().join("t12macro.k");
             let mut rows = Vec::new();
             for (id, module, inline, program) in [
                 ("macro-owise", "T12MACRO", false, 7),

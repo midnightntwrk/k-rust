@@ -61,8 +61,8 @@ fn fixture(name: &str, tag: &str) -> PathBuf {
         .join(format!("{}-{tag}", name.replace('/', "_")));
     let _ = fs::remove_dir_all(&dir);
     copy_dir(
-        &Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../testdata/flow")
+        &kink_patch::repo::kink_root()
+            .join("testdata/flow")
             .join(name),
         &dir,
     );
@@ -393,7 +393,7 @@ mod kink_tier {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/t13tok.k"),
+            kink_patch::repo::kink_root().join("testdata/k/t13tok.k"),
             dir.join("t13tok.k"),
         )
         .unwrap();

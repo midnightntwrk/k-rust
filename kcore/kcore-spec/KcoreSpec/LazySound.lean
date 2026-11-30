@@ -439,7 +439,7 @@ theorem shape_enum {v : GroundTerm} {s : Srt} (hS : s = Srt.endianness ∨ s = S
       rw [hok.1] at hS; rcases hS with h | h <;> exact absurd h (by decide)
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
-      rcases hok with ((hk | hk) | hk) | ⟨hk | hk, -⟩
+      rcases hok with ((hk | hk) | ⟨hk, -⟩) | ⟨hk | hk, -⟩
       · subst hk; rcases hS with h | h <;> exact absurd h (by decide)
       · subst hk; rcases hS with h | h <;> exact absurd h (by decide)
       · exact absurd rfl (hnt s (List.mem_append_left _ (List.contains_iff_mem.mp hk)))

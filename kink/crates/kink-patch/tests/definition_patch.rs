@@ -11,10 +11,12 @@ use kink_patch::{
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::sync::Arc;
 
-const EXPECTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/expected/");
+/// The expected definitions, in the checkout the test reads (`kink_patch::repo`).
+fn expected_dir() -> std::path::PathBuf {
+    kink_patch::repo::kink_crate("kink-patch").join("tests/data/expected")
+}
 
 /// The baseline of a row and, for rows with an expected file, that file
 /// loaded the same way. Attribute values come from the loaded files, so no
@@ -495,7 +497,7 @@ fn modules(fixture: &str) -> [&'static str; 2] {
 }
 
 fn load_expected(name: &str, main_module: &str) -> Baseline {
-    support::load_path(&Path::new(EXPECTED).join(format!("{name}.k")), main_module)
+    support::load_path(&expected_dir().join(format!("{name}.k")), main_module)
 }
 
 #[test]

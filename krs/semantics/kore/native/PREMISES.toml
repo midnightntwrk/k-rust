@@ -205,8 +205,12 @@ t397-stated-laws-only-taken = ["defaults"]
 t397-functional-instance-unread = ["defaults"]
 t397-functional-instance-off-relation-inj-unread = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
-t174-some-value-taken = ["defaults"]
-t174-rest-taken = ["defaults"]
+# kk:t174-chr-off-range is settled by the text, no value off the code points and off one code point
+# (its reason (4) and (5); re-read at a8's request, 2026-11-30): its two evidence mutants (its
+# reason (6)'s probes, no readings) break a STRING hook's settled value, as t184's mutants do, so
+# `hooks`.
+t174-some-value-evidence = ["hooks"]
+t174-rest-evidence = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]
@@ -214,7 +218,7 @@ t466-base2string-letter-case-uppercase-taken = ["defaults"]
 # kore.k's reading of a hook at the domain its text states, as t539's probes do.
 t466-base2string-radix-some-value-taken = ["hooks"]
 # The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
-# decided default, as t174's and t175's do, and are `defaults`.
+# decided default, as t175's do, and are `defaults`.
 t170-rest-taken = ["defaults"]
 t171-prose-holds-taken = ["defaults"]
 t171-rest-taken = ["defaults"]
@@ -242,7 +246,7 @@ t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-not-past-length-taken = ["defaults"]
 # The STRING points KCore's rows decide (KDSTRLAG): rfind-direction and rfind-below-zero; their
-# -taken mutants edit a labelled rule of a decided default, as t174's and t175's do, and are
+# -taken mutants edit a labelled rule of a decided default, as t175's do, and are
 # `defaults`; t494-below-zero-bound-at-or-after-taken edits the two rules that reach t494's labelled
 # rule, which takes no argument, and takes a reading of the same decided point, so it is `defaults`
 # too. t184's point and t245's length point are settled by the text, with no row (a8's ruling on
@@ -305,15 +309,18 @@ t790-by-kywd-taken-range = ["defaults"]
 t790-rest-taken-range = ["defaults"]
 t790-by-kywd-taken-json = ["defaults"]
 t790-rest-taken-json = ["defaults"]
-t712-rest-taken = ["defaults"]
+# kk:t712-chrchar-surrogate's readings are aliases of kk:t802-string-surrogate-characters's (a8,
+# 2026-11-30) and carry no mutant of their own: t802-rest-taken is the edit of t802's rest, and the
+# evidence mutant t712-fffd-substitution-evidence (an implementation's U+FFFD) departs from t802's
+# decided scalar-values-only; each against row string-surrogate-code-points, so `defaults`.
 t802-rest-taken = ["defaults"]
-t712-fffd-substitution = ["defaults"]
+t712-fffd-substitution-evidence = ["defaults"]
 t450-description-taken = ["defaults"]
 t450-rest-taken = ["defaults"]
 t445-rest-taken = ["defaults"]
 # BYTES3: the decided points of rows memset-negative-count, memset-empty-value-range,
-# memset-empty-off-range, bytes-pad-added-length and bytes-string-char-map, each -taken mutant
-# editing a labelled default rule.
+# memset-empty-off-range and bytes-pad-added-length, each -taken mutant editing a labelled default
+# rule (bytes-string-char-map's t461 is settled since 2026-11-30, below).
 t460-rest-taken = ["defaults"]
 t478-description-taken = ["defaults"]
 t478-rest-taken = ["defaults"]
@@ -323,7 +330,10 @@ t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
 # NOMUT-MISC: t181's at-least, its own answer: the padding one unnamed Bytes (hUnnamed inside t181's domain).
 t181-at-least-taken = ["defaults"]
-t461-rest-taken = ["defaults"]
+# kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its evidence
+# mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
+# t184's mutants do, so `hooks`.
+t461-rest-evidence = ["hooks"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
 t532-abscissa-first-taken = ["defaults"]
@@ -470,6 +480,7 @@ ite-unchosen-branch-unevaluated = ["kequal"]
 ite-undefined-condition-else = ["kequal"]
 ite-signature-by-declaration = ["kequal"]
 t01-requires-ignored-taken = ["final"]
+t234-lhs-ceil-ignored-taken = ["final"]
 t538-signed-taken = ["defaults"]
 t541-maximal-subparts-taken = ["defaults"]
 t541-rest-taken = ["defaults"]

@@ -20,7 +20,7 @@ use std::{
 
 /// A private copy of `testdata/k/runlist` for one test, and the path of its manifest `manifest`.
 fn fixture(manifest: &str, test: &str) -> PathBuf {
-    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/runlist");
+    let from = kink_patch::repo::kink_root().join("testdata/k/runlist");
     let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-census-runlist-{}", std::process::id()))
         .join(test);
@@ -113,8 +113,9 @@ mod kink_tier {
     /// neither, is comparable. Before, every program was `implementation-chosen-hook` (the census
     /// of `IO.write` and `IO.getc`). The full `iop` adds a rule applying the bytes pair. Until
     /// definition-exclusion v11 the pair was on the census and every program, `n` included, was
-    /// `implementation-chosen-hook`. KCore's registry decides the pair's map (row
-    /// `bytes-string-char-map`, `latin1`) and k-rust evaluates exactly it, so `iop` is judged as
+    /// `implementation-chosen-hook`. KCore's text settles the pair's map
+    /// (kk:t461-bytes-string-char-map, latin1; a registry row `bytes-string-char-map` until
+    /// T461ROWS) and k-rust evaluates exactly it, so `iop` is judged as
     /// `iopw` is, and `b`, whose run reads `Bytes2String(String2Bytes("ab"))`, the string "ab",
     /// is comparable.
     #[test]
@@ -145,7 +146,8 @@ mod kink_tier {
     /// `IO.getc` on `unsupportedHooks` though no rule applies, so the program is unknown for its
     /// run (before: `implementation-chosen-hook`); with the bytes pair in it (`lhs`, review B1)
     /// the census excluded the definition, the hit and the miss alike, until definition-exclusion
-    /// v11. The pair's map is decided (`latin1`) and k-rust evaluates exactly it, so the key
+    /// v11. The pair's map is settled (`latin1`, by KCore's text since T461ROWS, a registry row
+    /// before) and k-rust evaluates exactly it, so the key
     /// `Bytes2String(String2Bytes(S))` is `S` for these strings, the run lists nothing, and both
     /// programs are comparable: the hit ends with 7 in `<r>`, the miss stuck at `go("ab")`.
     #[test]

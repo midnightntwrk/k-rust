@@ -14,13 +14,12 @@ use kink_patch::{
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
-use std::path::Path;
 
 const MAIN: &str = "INSERTION";
 const SYNTAX: &str = "INSERTION-SYNTAX";
 
 fn baseline() -> Baseline {
-    support::load_path(&Path::new(support::DIR).join("insertion/insertion.k"), MAIN)
+    support::load_path(&support::dir().join("insertion/insertion.k"), MAIN)
 }
 
 /// A fresh constructor `name` of `sort`, written `name` or `name(arguments)`.
@@ -216,7 +215,7 @@ fn an_insertion_the_growth_does_not_read_is_refused() {
 /// `total` (its domain and its equations, none, are the baseline's), and `r` keeps its.
 #[test]
 fn a_sentence_over_an_open_value_is_withdrawn() {
-    let baseline = support::load_path(&Path::new(support::DIR).join("insertion/open.k"), "OPEN");
+    let baseline = support::load_path(&support::dir().join("insertion/open.k"), "OPEN");
     let withdrawal = withdraw(&baseline, &insert("OPEN", constructor("c", "Val", &[])));
     assert!(withdrawal.trusted(), "{:?}", withdrawal.unsupported);
     assert_eq!(

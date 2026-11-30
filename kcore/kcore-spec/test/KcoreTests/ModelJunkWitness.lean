@@ -113,7 +113,7 @@ theorem no_err (v : GroundTerm) : c.sortOf v ≠ some Srt.ioError := by
       | float _ _ _ => simp only [dvOK, Bool.and_eq_true, beq_iff_eq] at h; exact absurd h.1 (by decide)
       | tok t =>
         simp only [dvOK, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
-        rcases h with ((h | h) | h) | ⟨h | h, -⟩
+        rcases h with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
         · exact absurd h (by decide)
         · exact absurd h (by decide)
         · exact absurd h (by decide +kernel)
