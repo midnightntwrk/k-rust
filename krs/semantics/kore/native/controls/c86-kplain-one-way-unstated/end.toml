@@ -1,6 +1,7 @@
-# The end the native kore.k must give the control c86-kplain-one-way-unstated (README.md, "Controls";
-# INTEG-E, KPLAIN's silence control for the one-way fact): the module whose theory is read, the end,
-# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# The end the native kore.k must give the control c86-kplain-one-way-unstated (README.md, "Controls",
+# "A control's default-mode end"; INTEG-E, KPLAIN's silence control for the one-way fact; T400SEVEN,
+# k-rust-a8's open-set test of 2026-11-30): the module whose theory is read, the ends, and the
+# argument for them from the entries' rulings. Written by hand; it has no catalogue entry.
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C86-KPLAIN-ONE-WAY-UNSTATED"
 argument = '''
@@ -20,7 +21,9 @@ and k(b) are one element, k(b) steps to a. The theory is fixed and does not deci
 kk:t423-unstated-fact-conditional-end's kind (its reason (6)(ii); k-rust-a8's ruling of 2026-11-30,
 CONDEND2: t423 (6)(ii) rules the end form where the missing fact is a pattern of the text's own
 symbols and (7)'s limit is not met). The facts beside it are written (t423 (7)): k(b), k(a) and a one
-element each, and a apart from b. So the end is one conditioned list (../SCHEMA.md 2.3, CONDNF):
+element each, and a apart from b; that the one-value axioms state the one value, their at-most part
+included, is kk:t400-ctor-functional's point (below). Under t400's default one-value the end is one
+conditioned list (../SCHEMA.md 2.3, CONDNF):
 - where k(b) shares no element with k(a), no rule applies and k(b) is final, W1's
   \and{SortS{}}(k(b), \not{SortS{}}(k(a)));
 - where it is k(a)'s element (W2's predicate \ceil{SortS{}, SortS{}}(\and{SortS{}}(k(a), k(b)))), it
@@ -37,10 +40,30 @@ bare terms is the end. kore.k computes it by section 5b's split at a left side w
 [t423-condnf-final]. Until CTL9 this control
 expected the interim unsupported("KK-WAVE0-L3-UNSTATED"), which kore.k no longer answered after
 KDC26. Writing k's one-way axiom would make the end the finals k(b).
+t400's point (T400SEVEN). a, b and k carry no attribute and are declared by symbol sentences at S,
+so kk:t400-ctor-functional's reader's test selects each ([ruling.kore] (3)). Under its default
+one-value (parameter constructor-term-value-count) each has exactly one value at every argument,
+which the written axioms state as well, and the end is the list above. Under at-least-one the at-most
+part of each written one-value axiom is an erratum ((1), (4)), and a, b and every k-term have at
+least one value and no upper bound. Then t423 (7)'s limit is met: the result a is no longer one
+element. Two models with the same carrier {0, 1, 2, 3} and the same symbols, a = {0, 3}, b = {1},
+k(x) = {2} at every x: in one 2 steps to 0 alone, in the other to 3 alone, and nothing else steps.
+Each satisfies every kept sentence: the at-least parts, a apart from b, the rewrite axiom (2, all
+of k(a), has a successor in a) and the closure (only k(a)'s element steps, and only into a). From
+k(b) = {2} the finals are {0} in one and {3} in the other (neither 0 nor 3 is k(a)'s element),
+while every pattern without \next or \rewrites denotes the same set in both; the list above denotes
+{0, 3} in both. So under at-least-one the end is not that list, and no end of t423 (5)'s kind
+exists; t423 (7) rules no other form, and none is stated here. Two assignments differing only at
+t400 give different ends, so t400's point bears, and the strict end is open on it. In default mode
+the end is the list, the [default_end] below.
 '''
 
 [[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
 finals = [
   '''\and{SortS{}}(Lblk{}(Lblb{}()), \not{SortS{}}(Lblk{}(Lbla{}())))''',
   '''\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblk{}(Lbla{}())), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}()))))''',
 ]
+defaults = { constructor-term-value-count = "one-value" }
