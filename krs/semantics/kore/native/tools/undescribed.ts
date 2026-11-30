@@ -44,6 +44,14 @@
 // disjoint (hookArgs routes a hook by one of them only). A hook row with no class is exit 2. The same
 // limit holds: a string outside the probe set is never probed.
 //
+//   The library's hook names likewise (LIBHOOK, 2026-11-30): kore.k reads them as `libraryHook(H)`
+// (section 11), which tells a hook string of K's library from one that names no hook of it
+// (kk:t405-hook-attribute reason (14)). The library is treeHookSets' `library`. The tool evaluates
+// `libraryHook(H)` at every library name, where it must be true, and at off-library strings, where it
+// must be false: each library name with "_" appended, and each name's part before its last ".", where
+// that part is no library name itself. Each result must be the Bool true or false (else exit 2). The
+// same limit holds: a `true` rule on a string outside these probes is not seen.
+//
 // Output: the probe count, the measured sets and N1's, and each difference by direction. Exit 0 when
 // the sets are equal or without --check; with --check, 1 on a difference; 2 on a usage error, a file
 // it cannot read or refuses (as n1.ts refuses it), or a result that is not one of the values above.
@@ -137,6 +145,7 @@ const undNoneDecl = decl("undNone", 0);
 const worldClassDecl = decl("worldClass", 1);
 const worldHookDecl = decl("worldHook", 1);
 const wNoneDecl = decl("wNone", 0);
+const libraryHookDecl = decl("libraryHook", 1);
 
 const kore = (term: unknown) => ({ format: "KORE", version: 1, term });
 const app = (s: any, args: unknown[]) => kore({ tag: "App", name: s.name, sorts: [], args });
@@ -182,6 +191,23 @@ for (const h of probe) {
   if (isWorld) world.add(h);
 }
 
+// libraryHook: true at every library name, false at the off-library probes (header). The probes are
+// built from the library's names as strings and handed to the binding as \dv values; nothing is parsed.
+const libraryNames = new Set(library);
+const offLibrary = [...new Set([
+  ...library.map((h) => `${h}_`),
+  ...library.filter((h) => h.lastIndexOf(".") > 0).map((h) => h.slice(0, h.lastIndexOf("."))),
+])].filter((h) => !libraryNames.has(h)).sort();
+const libraryHookAt = (h: string): boolean => {
+  const q = JSON.stringify(h);
+  const r = evaluate(app(libraryHookDecl, [dvOf(libraryHookDecl, h)]), `libraryHook(${q})`);
+  const isTrue = same(r.kast, trueKast);
+  if (!isTrue && !same(r.kast, falseKast)) fail(`libraryHook(${q}) evaluates to ${r.text}, not a Bool`);
+  return isTrue;
+};
+const libraryMissing = library.filter((h) => !libraryHookAt(h)).sort();
+const libraryExtra = offLibrary.filter((h) => libraryHookAt(h));
+
 const extra = [...measured].filter((h) => !catalogue.has(h)).sort();
 const missing = [...catalogue].filter((h) => !measured.has(h)).sort();
 const worldExtra = [...world].filter((h) => !worldCatalogue.has(h)).sort();
@@ -197,6 +223,9 @@ for (const h of missing) process.stdout.write(`DIFF N1's hooksUndescribed lists 
 for (const h of worldExtra) process.stdout.write(`DIFF kore.k reads ${h} as world-dependent; N1 does not class it W\n`);
 for (const h of worldMissing) process.stdout.write(`DIFF N1 classes ${h} W; kore.k does not read it as world-dependent\n`);
 for (const h of both) process.stdout.write(`DIFF kore.k reads ${h} as both undescribed and world-dependent\n`);
-const diffs = extra.length + missing.length + worldExtra.length + worldMissing.length + both.length;
+process.stdout.write(`kore.k libraryHook: true at ${library.length - libraryMissing.length} of ${library.length} library names, false at ${offLibrary.length - libraryExtra.length} of ${offLibrary.length} off-library probes\n`);
+for (const h of libraryMissing) process.stdout.write(`DIFF the library names ${h}; kore.k's libraryHook is false there\n`);
+for (const h of libraryExtra) process.stdout.write(`DIFF ${h} is no library name; kore.k's libraryHook is true there\n`);
+const diffs = extra.length + missing.length + worldExtra.length + worldMissing.length + both.length + libraryMissing.length + libraryExtra.length;
 if (diffs === 0) process.stdout.write("equal\n");
 process.exit(check && diffs > 0 ? 1 : 0);

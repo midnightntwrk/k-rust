@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1262-str2tok-t527-token2string-hooked-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N declared with
+#   hasDomainValues{}() and hook{}("INT.Int"); n2s declared with hook{}("STRING.token2string") at
+#   (N) : T, function{}() and total{}() with its one-value axiom written; constants go and c of one
+#   argument T; the one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0)));
+#   and the rewrite axiom go => c(n2s(\dv{N}("07"))). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   What n2s is. STRING.token2string at a sort with a hook: at the element 7 the texts 7 and 07 write one
+#   element (kk:t405-hook-attribute D), so which String the conversion gives is
+#   kk:t527-token2string (4)'s point, which kk:t529-string2token-hooked-sort (5) leaves unruled and no
+#   registry row decides. kore.k reads token2string at a token sort with no hook alone (TOKENSLICE,
+#   tokenDomain), so n2s fails the hook's signature test at N.
+#   The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol kore.k does not read
+#   at its signature (native/HOOK-PLAN.md section 1, rule 1).
+#   What this control tells. STR2TOK widens string2token's result side to sorts hooked INT.Int, BOOL.Bool
+#   and KVAR.KVar (tokenOrHooked); a widening of token2string's argument side with it, sharing
+#   tokenDomain, would give n2s a String here, the text 07 or 7, a choice no sentence makes.
+
+[inputs]
+DEF = { "$file" = "c1262-str2tok-t527-token2string-hooked-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1262-STR2TOK-T527-TOKEN2STRING-HOOKED-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }]

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c1255-kdt244step-fn-equated-anywhere-total (README.md,
+# "Controls", "A control's default-mode end"): the module whose theory is read, the ends, and the
+# argument for them from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C1255-KDT244STEP-FN-EQUATED-ANYWHERE-TOTAL"
+argument = '''
+The text, written by hand: a, done and go with constructor{}(), functional{}() and injective{}(), their
+functional axioms, the no-confusion axioms of done with itself and of done and go; f of Exp to Exp
+with function{}() and no other attribute but its name, and no functional axiom; g of Exp to Exp with
+anywhere{}() and total{}(), no function{}() and no functional axiom; the run's one rule
+go() => done(f(a())); f's one equation, f(X0) = g(VarX) where X0 is in VarX, in the form kompile
+writes a function's rule. The start is go().
+The application f(a). The equation applies at every argument (kk:t11-eq-applies): f(a) denotes
+exactly what g(a) denotes. f carries function{}(), so the theory holds the bound at f, f(x) at most one
+element at every x (kk:t244-eq-many-valued-no-functional [ruling.kore] (1), (5)): g(a) is at most one
+element. g carries total{}() and not function{}(): under kk:t464-total-attribute-alone's default
+at-least-one (parameter total-attribute-meaning) every application of g has at least one value. So
+g(a) is exactly one element, and so is f(a), which no sentence names. No written sentence and no
+other convention states g's one value: g carries no functional{}() (kk:t397-functional-attribute-alone
+does not arise), and anywhere{}() takes it out of kk:t400-ctor-functional's reader's test (ctorSelected),
+so its one value comes only from t244's bound with t464's existence.
+The step. go()'s rule has a right side of exactly one element, done(g(a)), so it applies in every model
+(kk:t02-step-successors), and done(g(a)) is final: the only rule's left side is go(), and done and go
+are apart by the written axiom (kk:t06-final-configuration). The end is the finals done(g(a())).
+Under t464's alternative states-nothing, g(a) has at most one element and none is stated to exist: the
+step's successor would be conditioned on its definedness, so the strict end is open on t464.
+'''
+
+[[end]]
+open = "kk:t464-total-attribute-alone"
+
+[default_end]
+finals = ['''Lbldone{}(Lblg{}(Lbla{}()))''']
+defaults = { total-attribute-meaning = "at-least-one" }
