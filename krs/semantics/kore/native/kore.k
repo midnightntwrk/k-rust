@@ -3418,8 +3418,10 @@ module KORE-NATIVE
   // no frame with a collection (collMatch: same length, each item against its own), never argument by
   // argument as two applications, which would ask a one-way fact of the concatenation, no one-way
   // symbol ((A B) C and A (B C) are one list). Ground, the pattern binds no variable, so no two
-  // occurrences meet and collMatch's one-way Why is never read. Not here: a cell collection's sort,
-  // whose ground terms the rule above takes to collMatch (rule t38-cell-ground-pattern-value).
+  // occurrences meet and collMatch's one-way Why is never read. P may be a rule's left side: the gate
+  // reads a ground library collection there as a value (rule t34-ground-library-lhs-value, section 12,
+  // lane COLLHIDE2), and this rule compares it with T. Not here: a cell collection's sort, whose ground
+  // terms the rule above takes to collMatch (rule t38-cell-ground-pattern-value).
   rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
@@ -10534,11 +10536,11 @@ module KORE-NATIVE
   //     of element patterns and no frame (t38-no-frame-exact-size), the valuation empty. So collPat
   //     admits it and collHide reads it through its element patterns' arguments, as any collection
   //     pattern, where before its unit or element answered the gate's ticket KK-WAVE0-S2-HOOK-LHS
-  //     (cases/c131-set-overlap-library-and-cell's .XCellSet). At a library sort a ground term is left
-  //     to t34-collection-values-compared (section 4), which compares two values of one sort the same
-  //     way; collPat does not admit it there (libSig), so that rule keeps its own reach, and a ground
-  //     library collection on a rule's left side still answers the gate's ticket. The free-variable
-  //     requirement at a cell collection's sort is mutation t38-cell-ground-pattern-ticket-taken.
+  //     (cases/c131-set-overlap-library-and-cell's .XCellSet). At a library sort a ground term is a
+  //     value of kk:t34-collection-values, and matching it compares values: collPat does not admit it
+  //     there (libSig); the gate reads it by collValueSA (collRead, rule t34-ground-library-lhs-value,
+  //     lane COLLHIDE2) and the match reaches t34-collection-values-compared (section 4). Leaving
+  //     either on the gate's ticket is kore.k's old gap, no reading, so no mutant.
   //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
   //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
   //     of m, no two the same pair (a concatenation whose operands have a key in common has no
@@ -10692,7 +10694,18 @@ module KORE-NATIVE
   syntax KorePatterns ::= collHideAll(Map, Map, KorePatterns)        [function, total, symbol(collHideAll)]
   syntax List ::= elsArgs(List)          [function, total, symbol(elsArgs)]
                 | patsList(KorePatterns) [function, total, symbol(patsList)]
-  rule collHide(Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => collHideBy(collPatSA(Sy, At, `kore'App`(G, Ss, Ps)), Sy, At, `kore'App`(G, Ss, Ps))
+  rule collHide(Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => collHideBy(collRead(Sy, At, `kore'App`(G, Ss, Ps)), Sy, At, `kore'App`(G, Ss, Ps))
+  // What the gate reads as a collection: a collection pattern (collPatSA), or a ground collection
+  // value at a library sort (collValueSA, lane COLLHIDE2). A ground library term on a left side denotes
+  // one collection at every valuation, the value kk:t34-collection-values gives it ([ruling.kore] (2)(b),
+  // (2)(c), (3); kk:t405-hook-attribute D: such a sort "has the values kk:t34-collection-values rules,
+  // and no other"), and by kk:t38-collection-patterns [ruling] reason (2) the left side denotes T exactly
+  // where T is that value: a comparison of two values, which rule t34-collection-values-compared
+  // (section 4) makes. So the gate reads it through its element terms' arguments, as a pattern, and the
+  // match reaches t34's rule (collPat does not admit it: libSig). The two disjuncts are disjoint
+  // (collValueSA requires libSig, collPatSA's ground branch notBool libSig).
+  syntax Bool ::= collRead(Map, Map, KorePattern) [function, total, symbol(collRead)]
+  rule [t34-ground-library-lhs-value]: collRead(Sy, At, P:KorePattern) => collPatSA(Sy, At, P) orBool collValueSA(Sy, At, P)
   rule collHide(Sy, At, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( collHideAll(Sy, At, Ps) )
   rule collHide(_, _, P:KorePattern) => P [owise]
   rule collHideBy(true, Sy, At, P:KorePattern) => hideParts(Sy, At, patParts(Sy, At, P), P)

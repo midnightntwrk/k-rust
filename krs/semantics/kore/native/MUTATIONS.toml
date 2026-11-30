@@ -4328,6 +4328,16 @@ misunderstanding = "two ground collection values of one library sort (as a varia
   replace = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) andBool false [priority(35)]'''
 
 [[mutation]]
+id = "t34-set-written-order-taken"
+misunderstanding = "two ground values of a library Set or Map sort are one value only where they have the same items (pairs) at the same written positions, as two lists are: the order in which a term writes its items is read as part of its value (against kk:t34-collection-values, settled: a set is given by its items and a map by its pairs, two such terms with the same items denote one value whatever the order, its [ruling], reasons (1) and (2), and [ruling.kore] (2)(c), where for SET.Set and MAP.Map P is the conjunction of the Ri and R'j, the same items however written, and only for LIST.List the items position by position). The edit is at the labelled rule t34-collection-values-compared (kore.k, section 4), which compares the two values by the List matcher's positions (collMatchAt at collList) whatever their kind; a List value is compared as before. native/controls/c2057-collhide2-t34-library-ground-lhs-value kills it: a(concat(elem(2), elem(1))) => done and a(unit()) => empty at a(concat(elem(1), elem(2))), a library Set, end {done}; taken, {a(concat(elem(1), elem(2)))}, the start final (krust krun of the mutant's own kcompile, answer.ts --expect, COLLHIDE2). native/controls/c1623-hookeqc2-t34-list-values-apart, a List, answers its end under it [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]'''
+  replace = '''rule [t34-collection-values-compared]: match(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), T:KorePattern)
+    => collMatchAt(collList, Fa, restB(cxSyOf(Fa), cxAtOf(Fa), G), oneWayIn(Fa, `kore'App`(G, .KoreSorts, Ps)), `kore'App`(G, .KoreSorts, Ps), termPairs(cxSyOf(Fa), cxAtOf(Fa), T))
+    requires collValues(Fa, `kore'App`(G, .KoreSorts, Ps), T) [priority(35)]'''
+
+[[mutation]]
 id = "t38-one-substitution-taken"
 misunderstanding = "a rule whose left side holds a collection pattern gives one successor, at one of the valuations under which its pattern denotes the configuration's collection, as a matcher that stops at the first match does (against kk:t38-collection-patterns, settled: [ruling] \"a rule gives a successor for each such substitution\", reason (2): the rule is an axiom that holds at every valuation, and at each every element the left side denotes has a successor among those the right side denotes). The edit is at the labelled rule t38-successor-each-substitution (kore.k section 5, resOf), which keeps the first valuation of matchedAll and drops the others. native/controls/c1900-kdcoll-t38-elem-beside-frame kills it: a(K |-> V M) => b(K, M) at a((1 |-> 2) (3 |-> 4)) ends {b(1, 3 |-> 4), b(3, 1 |-> 2)}, taken only the first; native/controls/c1903-kdcoll-t39-cell-elem-frame (the same at a cell collection) and c278-n16-map-two-frames (four splits) too (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
   [[mutation.edit]]
@@ -4403,21 +4413,6 @@ misunderstanding = "at the library's Set sort a concatenation of sets with an it
   replace = '''rule pick(Fa, rb(G:KoreSymbolId, U:ElemOf), OW, E:KorePattern, Es, ListItem(X) After, Before, Fs, A, M)
     => pick(Fa, rb(G, U), OW, E, Es, After, Before ListItem(X), Fs, A, assign(Fa, rb(G, U), OW, Es, Before After, Fs, pairAcc(Fa, A, E, X),
          #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet #then assign(Fa, rb(G, U), OW, Es, Before ListItem(X) After, Fs, pairAcc(Fa, A, E, X), M) #else M #fi))'''
-
-[[mutation]]
-id = "t38-cell-ground-pattern-ticket-taken"
-misunderstanding = "a ground collection term on a rule's left side, at a cell collection's sort, is no collection pattern: collPat admits a pattern only where it holds a variable, so collHide leaves the term as written and its unit, element or concatenation answers the gate's ticket KK-WAVE0-S2-HOOK-LHS before any step, kore.k before lane COLLHIDE (against kk:t38-collection-patterns [ruling] reason (2), said of any left side: a state has a successor exactly where the left side denotes it; a left side with no variable denotes one element at every valuation, and its collection term the one collection its terms give, by kk:t405-hook-attribute A and D at a cell collection's sort, every reading of kk:t207-hook-result-sort where no instance is shared; so the term is matched as a value, item by item, whatever the order its items are written in). The edit is at the labelled rule t38-cell-ground-pattern-value (kore.k section 12, collPatSA), which drops the ground disjunct. native/controls/c2056-collhide-t38-cell-ground-pattern-value kills it: xs(xconcat(xitem(x(1)), xitem(x(2)))) => done and xs(xunit()) => empty at xs(xconcat(xitem(x(2)), xitem(x(1)))) end {done}; taken, unsupported(\"KK-WAVE0-S2-HOOK-LHS\"). cases/c131-set-overlap-library-and-cell (legacy) moves too: its rule for b holds <xs>(.XCellSet) (krust krun of the mutant's own kcompile, answer.ts --expect, COLLHIDE) [premise: collections]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t38-cell-ground-pattern-value]: collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => lhsRole(Sy, At, G) =/=K roleOther andBool c1Sym(Sy, At, G)
-       andBool (freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set
-                orBool (notBool libSig(Sy, At, G) andBool collWhole(patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))))
-       andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total'''
-  replace = '''rule [t38-cell-ground-pattern-value]: collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => lhsRole(Sy, At, G) =/=K roleOther andBool c1Sym(Sy, At, G)
-       andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set
-       andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total'''
 
 [[mutation]]
 id = "t470-mpfr-read-evidence"
