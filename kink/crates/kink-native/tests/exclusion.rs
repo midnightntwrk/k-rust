@@ -332,7 +332,9 @@ fn k_rust_backend() -> PathBuf {
 /// above 255 the map names no byte sequence and k-rust gives `String2Bytes` no value. So a run
 /// that evaluates the pair reads the decided value or none, and a verdict holds under the decided
 /// readings (kink's `trust.md`). No K1 hook is a census hook any more, and the census is the one
-/// at 501f18b9 less the crypto hooks and the pair.
+/// at 501f18b9 less the crypto hooks and the pair. Since KCore's T461ROWS the map is no registry
+/// row: the text settles it (kk:t461-bytes-string-char-map, latin1), the same map, so a run reads
+/// the text's value or none, and the pair stays off the census.
 ///
 /// hook-modules HM-10d: a hook k-rust's hook table serves is classified by its outcome, never by
 /// its name: `chosen_value` returns the class a served outcome carries (`HookOutcome::Served`,
@@ -362,11 +364,14 @@ fn k_rust_backend() -> PathBuf {
 /// with collection-member-order `58cf0652cf`; re-pinned on the co-land head `04cf35144`):
 /// `chosen_value`'s `outside-domain` `\bottom` arm loses `STRING.ord` and `BYTES.replaceAt`,
 /// listed in [`K_RUST_SILENT_POINT_HOOKS`], and `undescribed_value` their sampled values. `ordChar`
-/// of a string that is not one code point is now the open point `chr-ord-off-range`
-/// (`kk:t174-chr-off-range`): a strict run stops at it, a default-mode run reads `no-value` and
-/// records it; at a symbol a definition declares `total` over the hook the declaration excludes
-/// `no-value`, and the application is left unevaluated as a defined value in both modes, with no
+/// of a string that is not one code point was then the open point `chr-ord-off-range`
+/// (`kk:t174-chr-off-range`): a strict run stopped at it, a default-mode run read `no-value` and
+/// recorded it; at a symbol a definition declares `total` over the hook the declaration excluded
+/// `no-value`, and the application was left unevaluated as a defined value in both modes, with no
 /// reading and no stop (compatibility.md, the point's bullet), which is no chosen value either.
+/// Since KCore's CHRROWS that point is no registry row: the entry settles that the text gives no
+/// value there, so a run takes no reading and stops at none, and the application is still no
+/// chosen value. The hook stays off `chosen_value`, so the list does not move.
 /// `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`), the one input
 /// that arm classified, is now, by compatibility.md's regions of `replaceAtBytes`, the open point
 /// `bytes-negative-start` where a nonempty replacement ends below the length (`N >= 1`,
@@ -455,7 +460,8 @@ fn k_rust_backend() -> PathBuf {
 /// (an undescribed `\bottom` off its domain), so the classifier's hook set is unchanged and
 /// `STRING.base2string` stays on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`: no census hook, no
 /// definition-level status moves, and a run that writes a letter digit, which carried its mark
-/// and was excluded by its list, now goes on under the recorded reading.
+/// and was excluded by its list, now goes on under the recorded reading. (True until PENDROWS,
+/// below, which removed that `outside-domain` arm and the hook from the list.)
 ///
 /// Re-pin for k-rust's RANGEMAP remainder (2026-11-29; krust-rangemap-remainder 6917770fdd):
 /// `chosen_value` gains exactly one arm, `RANGEMAP.keys_list` and `RANGEMAP.values`, class
@@ -499,6 +505,39 @@ fn k_rust_backend() -> PathBuf {
 /// application (a named ticket, a nesting deeper than 512; for `String2JSON`, no definition)
 /// stays unsupported, on the run's `unsupportedHooks`, while `JSON2String` with no definition is
 /// not applicable.
+///
+/// Re-pin for k-rust's PENDROWS (2026-11-30; krust-pending-settled `14cc9741d0`, `e4ed843e52`;
+/// be2cd109 -> b65915e6): the text of `chosen_value` differs from be2cd109 in its scoped arm
+/// alone, whose pattern narrows from `BYTES.decodeBytes`, `STRING.string2int`,
+/// `STRING.string2base` and `STRING.base2string` to `BYTES.decodeBytes` (with its comment, which
+/// gives the reason); no arm is added and no other arm changed. The three conversions' sentences
+/// state their domains: INT's syntax for `String2Int` (domains.md 1820-1822), the radix range
+/// `2..36` (1826) and the radix's digits (1826-1828) for the radix conversions, and, on the reach
+/// premise of 1820-1823 that kk:t466-string-int-conversions-off-syntax (8)(b) and
+/// kk:t173-string2base-sign take, a nonempty numeral for `String2Base`. Off a stated domain a
+/// function that is not total is "not defined" (14-15), no value in every model; the catalogue
+/// settles each such point in the text column (t466 (5), (6), (8); t173, settled), and k-rust's
+/// evaluators now answer `Undefinedness::Stated` there, which no arm classifies, where they
+/// answered `Undescribed`, class `outside-domain`. KCore's pending rows string-to-int-off-syntax
+/// and radix-conversion-off-domain are dropped with that. So the classifier's set loses exactly
+/// `STRING.string2int` and `STRING.string2base`, two K2 hooks ([`K_RUST_STATED_DOMAIN_HOOKS`]),
+/// and `STRING.base2string`, which comes off `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`
+/// ([`K_RUST_RADIX_STRING_HOOKS`]): its letter-case arm went at the decided hook readings, and its
+/// one other open value was this `\bottom`. None of the three is a census hook, before or after.
+/// `STRING.base2string` also leaves `IMPLEMENTATION_CHOSEN_HOOKS`, for no kink-side list: its
+/// letter case is the decided row base2string-letter-case (`kcore/open-points.toml`,
+/// `status = "decided"`, `lowercase`), which a default-mode run records; its numeral inside the
+/// domain is the text's (the sign at a negative integer on the reach premise, t466 (7)); and its
+/// leading zeros are no point (t466 (9): the text is silent and names none, as at `Int2String`, a
+/// residual PENDROWS does not change and no list of kink's ever read). So no value of it is left
+/// open that a run cannot record, and the census is the 501f18b9 one less it too (`decided`
+/// below). The census and the initial-state check read the hook neither before (a k-rust class)
+/// nor after (no open hook), so no definition-level status moves and the definition-exclusion
+/// version is unchanged. A run that reached one of those `\bottom`s carried an `outside-domain`
+/// mark and was excluded by its list; it now takes the determined undefinedness, unmarked. The
+/// third dropped row, string-to-bytes-wide-char (`e4ed843e52`), moves no list: `String2Bytes`
+/// above code point 255 is left as before (unevaluated, no reading, a strict run does not stop),
+/// now cited to kk:t461-bytes-string-char-map (3), one `Bytes` no sentence names.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -537,8 +576,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; -> c29fd83a at
     // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; -> be2cd109
     // at rel66, `STRING.string2token` gone from the outside-domain arm, its text naming no element
-    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); as the doc
-    // above says), and
+    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); ->
+    // b65915e6 at PENDROWS, the scoped arm narrowed to `BYTES.decodeBytes`, the three integer
+    // conversions off their stated domains no value in every model (`K_RUST_STATED_DOMAIN_HOOKS`,
+    // `K_RUST_RADIX_STRING_HOOKS`); as the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -557,7 +598,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "be2cd10937ab82efae7d1fcc8c2c062c95c18a1ce721b47a28295664bf81226d".to_owned()
+                "b65915e690372f803e8239aa3c03e60a4945159aefb0aa0df8a0cfacd925dbb5".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -605,13 +646,15 @@ fn implementation_chosen_hooks_are_k_rusts() {
         // RANGEMAP remainder: `RANGEMAP.keys_list` and `RANGEMAP.values` (class `rangemap-order`);
         // 12 since the Float conversions: `STRING.float2string` (class `float-spelling`); 14
         // since the JSON conversions: `JSON.string2json` (`json-term`, `json-edge-term`) and
-        // `JSON.json2string` (`json-text`).
-        14 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
+        // `JSON.json2string` (`json-text`); 13 since PENDROWS: `STRING.base2string` is in no arm
+        // (`K_RUST_RADIX_STRING_HOOKS`).
+        13 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
-            - K_RUST_STRING_TOKEN_ROW_HOOKS.len(),
+            - K_RUST_STRING_TOKEN_ROW_HOOKS.len()
+            - K_RUST_STATED_DOMAIN_HOOKS.len(),
         "{hooks:?} {served:?}"
     );
     hooks.extend(served);
@@ -644,6 +687,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_SILENT_POINT_HOOKS.contains(*hook)
                 && !K_RUST_STRING_ROWS_HOOKS.contains(*hook)
                 && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(*hook)
+                && !K_RUST_STATED_DOMAIN_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -658,7 +702,52 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
             - K_RUST_STRING_TOKEN_ROW_HOOKS.len()
+            - K_RUST_STATED_DOMAIN_HOOKS.len()
     );
+    // PENDROWS: the one K2 hook still in the scoped arm is `BYTES.decodeBytes`.
+    assert!(
+        chosen.contains("        \"BYTES.decodeBytes\"\n            if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>"),
+        "{chosen}"
+    );
+    // PENDROWS: the three integer conversions are in no arm, on no kink list and no census hook;
+    // `STRING.base2string` was on the census list at 501f18b9 (`decided` below), the other two
+    // were K2 hooks alone.
+    for hook in K_RUST_STATED_DOMAIN_HOOKS
+        .iter()
+        .chain(&K_RUST_RADIX_STRING_HOOKS)
+    {
+        assert!(
+            !hooks.contains(*hook),
+            "{hook}: no value off its stated domain"
+        );
+        assert!(
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(hook)
+                && !IMPLEMENTATION_CHOSEN_HOOKS.contains(hook)
+                && !DOMAINS_OPEN_HOOKS
+                    .iter()
+                    .any(|(listed, _, _)| listed == hook)
+                && !RUN_LIST_HOOKS.contains(hook)
+                && !census_hook(hook),
+            "{hook}"
+        );
+    }
+    for hook in K_RUST_STATED_DOMAIN_HOOKS {
+        assert!(
+            K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !K_RUST_GAP_A1_HOOKS.contains(&hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
+                && !K_RUST_SILENT_POINT_HOOKS.contains(&hook)
+                && !K_RUST_STRING_ROWS_HOOKS.contains(&hook)
+                && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
+    for hook in K_RUST_RADIX_STRING_HOOKS {
+        assert!(
+            CENSUS_AT_501F18B9.contains(&hook) && !K_RUST_GAP_K2_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
     // rel22: the hook it removed is a decided registry point a run records, on none of kink's
     // lists and no census hook; it was no census hook before either, and k-rust's classes are
     // not read by the initial-state check, so its leaving moves no definition-level status.
@@ -734,7 +823,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
     }
     // GAP K1: no K1 hook is a census hook. The Float conversions and roots never were, RTB2-1
     // took the crypto hooks out and definition-exclusion v11 the byte conversions, whose map the
-    // registry decides (`DECIDED_BYTE_CONVERSIONS`).
+    // registry decided then and KCore's text settles since T461ROWS (`SETTLED_BYTE_CONVERSIONS`).
     for hook in K_RUST_GAP_K1_HOOKS {
         assert!(
             !census_hook(hook),
@@ -758,8 +847,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // would let a definition that reads it be compared), but the hooks a judged change took out:
     // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
     // v11 the byte conversions whose map the registry decides, since rel22 `signFloat`, a
-    // decided point a run records, and no other (`RangeMap`'s `choice`, off from the RANGEMAP
-    // sweep, is back since rel25 as a k-rust class).
+    // decided point a run records, since PENDROWS `Base2String`, whose letter case is a decided
+    // point a run records and which off its radix domain has no value in every model, and no
+    // other (`RangeMap`'s `choice`, off from the RANGEMAP sweep, is back since rel25 as a k-rust
+    // class).
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
@@ -771,9 +862,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
         .collect::<BTreeSet<_>>();
     assert_eq!(crypto.len(), 20);
     assert!(crypto.is_subset(&at_501f18b9));
-    let decided = DECIDED_BYTE_CONVERSIONS
+    let decided = SETTLED_BYTE_CONVERSIONS
         .into_iter()
         .chain(K_RUST_NAN_LITERAL_HOOKS)
+        .chain(K_RUST_RADIX_STRING_HOOKS)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
@@ -792,9 +884,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     );
 }
 
-/// The byte conversions definition-exclusion v11 took off the census: KCore's registry decides
-/// their map (`the_registry_decides_the_byte_conversions_map`).
-const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2string"];
+/// The byte conversions definition-exclusion v11 took off the census: KCore's registry decided
+/// their map then (row `bytes-string-char-map`, latin1), and since T461ROWS KCore's text settles
+/// it (kk:t461-bytes-string-char-map, latin1; `the_text_settles_the_byte_conversions_map`).
+const SETTLED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2string"];
 
 /// `RangeMap`'s `choice` at two or more keys since k-rust rel25: KCore's registry decides `rest`
 /// for which key (row `rangemap-choice-which-key`, a departure), and a default-mode run takes
@@ -963,29 +1056,28 @@ fn json_conversions_are_k_rust_classes() {
     assert!(BUILTIN_FILES.iter().any(|(file, _)| *file == "json.md"));
 }
 
-/// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
-/// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
-/// byte the character whose code point is its value, each character of code point at most 255
-/// the byte of its value). This test checks the row through k-rust's own by-name lookup of a
-/// parameter's decision (the one kink-native's `reading_decided` uses, which k-rust holds to the
-/// registry), so kink reads no registry text of its own, and the lists; that k-rust evaluates exactly
-/// that map (`Bytes2String` of the byte 0xe9 is "é", `String2Bytes` of "é" the byte 0xe9, and
-/// `String2Bytes` of "Ā", U+0100, to which the map gives no byte, no value but an entry on the
-/// run's `unsupportedHooks`) is `run_facts.rs`'s `the_decided_bytes_string_map_is_judged_per_run`.
-/// If the row is reopened, or k-rust's evaluation leaves it, the pair goes back on the census.
+/// definition-exclusion v11's premise: the map between a byte and a character is determined, each
+/// byte the character whose code point is its value, each character of code point at most 255 the
+/// byte of its value. At v11 KCore's registry decided it (row `bytes-string-char-map`,
+/// `status = "decided"`, default `latin1`; this test was
+/// `the_registry_decides_the_byte_conversions_map` and checked that row). Since KCore's T461ROWS
+/// the text settles it: `kk:t461-bytes-string-char-map` states latin1, and the row is dropped,
+/// since a settled point has no reading for a row to decide. This test checks that no row names
+/// the map, through k-rust's own by-name lookup of a parameter's decision (the one kink-native's
+/// `reading_decided` uses, which k-rust holds to the registry), so kink reads no registry text of
+/// its own, and checks the lists. If a row for it comes back, the point is reopened and the pair
+/// goes back on the census. That k-rust evaluates exactly that map (`Bytes2String` of the byte
+/// 0xe9 is "é", `String2Bytes` of "é" the byte 0xe9, recording no reading, and `String2Bytes` of
+/// "Ā", U+0100, to which the map gives no byte, no value but an entry on the run's
+/// `unsupportedHooks`) is `run_facts.rs`'s `the_decided_bytes_string_map_is_judged_per_run`. If
+/// k-rust's evaluation leaves that map, the pair goes back on the census too.
 #[test]
-fn the_registry_decides_the_byte_conversions_map() {
-    let parameter = k_rust_backend::open_point::Parameter::named("bytes-string-char-map")
-        .expect("the registry row");
+fn the_text_settles_the_byte_conversions_map() {
     assert!(
-        matches!(
-            parameter.choice,
-            k_rust_backend::open_point::Choice::Default("latin1")
-        ),
-        "{}",
-        parameter.name
+        k_rust_backend::open_point::Parameter::named("bytes-string-char-map").is_none(),
+        "a registry row for kk:t461-bytes-string-char-map: the point is reopened"
     );
-    for hook in DECIDED_BYTE_CONVERSIONS {
+    for hook in SETTLED_BYTE_CONVERSIONS {
         assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
         assert!(!census_hook(hook), "{hook}");
         assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
@@ -1042,8 +1134,8 @@ const K_RUST_GAP_A1_HOOKS: [&str; 13] = [
 const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
 
 /// The hooks the unregistered silent points (k-rust `b4879e4fb`) removed from k-rust's
-/// `chosen_value`: `ordChar` off one code point is the open point `chr-ord-off-range` (a strict
-/// stop, or unevaluated as defined at a `total` symbol), and
+/// `chosen_value`: `ordChar` off one code point, the open point `chr-ord-off-range` until
+/// KCore's CHRROWS and since then no value by `kk:t174-chr-off-range`'s text, and
 /// `replaceAtBytes` at a negative index whose end is an index is refused as unsupported
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
@@ -1054,6 +1146,24 @@ const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
 /// that a strict run stops at and a default-mode run records
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "STRING.rfind"];
+
+/// The K2 hooks k-rust's PENDROWS (krust-pending-settled `14cc9741d0`) removed from
+/// `chosen_value`'s scoped `\bottom` arm: `String2Int` off INT's syntax, and `String2Base` off its
+/// radix's digits, at a radix outside `2..36` or (on the reach premise, t466 (8)(b)) of `""`,
+/// have no value in every model, off the domains their sentences state
+/// (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign),
+/// so the evaluators answer `Undefinedness::Stated`, which no arm classifies; the pending rows
+/// string-to-int-off-syntax and radix-conversion-off-domain are dropped
+/// (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_STATED_DOMAIN_HOOKS: [&str; 2] = ["STRING.string2int", "STRING.string2base"];
+
+/// The hook PENDROWS removed from `chosen_value` and kink took off
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and so off `IMPLEMENTATION_CHOSEN_HOOKS`: `Base2String`
+/// at a radix outside `2..36` has no value in every model (t466 (6)), and its letter case, the
+/// arm that put it on the list at KINK-17/2, is the decided row base2string-letter-case since
+/// krust-decided-hook-readings. It was on the census list at 501f18b9, so the census is that one
+/// less it (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_RADIX_STRING_HOOKS: [&str; 1] = ["STRING.base2string"];
 
 /// The hook KCore's rel66 (row string-to-token-no-element, kk:t529-string2token-hooked-sort,
 /// decided `unnamed-element`) removed from k-rust's `chosen_value`: `String2Token` of a text that
@@ -1266,9 +1376,10 @@ fn domains_md_leaves_these_hook_values_open() {
     );
     // Deliverable 8 rests on `encodeBytes` with a named encoding: domains.md names its
     // encodings (line 2012), so it is not on the list. definition-exclusion v11: domains.md names
-    // no map for `String2Bytes`/`Bytes2String` (2089-2095), but KCore's registry decides it
-    // (`the_registry_decides_the_byte_conversions_map`), so the pair is no longer on the list.
-    for hook in DECIDED_BYTE_CONVERSIONS {
+    // no map for `String2Bytes`/`Bytes2String` (2089-2095), but KCore's registry decided it then,
+    // and since T461ROWS KCore's text settles it (`the_text_settles_the_byte_conversions_map`), so
+    // the pair is no longer on the list.
+    for hook in SETTLED_BYTE_CONVERSIONS {
         assert!(!kink.contains(hook), "{hook}");
         assert!(text.contains(&format!("hook({hook})")), "{hook}");
     }
@@ -2344,7 +2455,8 @@ fn unsupported_hook_cases(source: &str) -> Vec<String> {
 /// operation or on `NOT_EVALUATED` (an arm that answers unsupported, as `substMany`'s). What stays
 /// in the census is exactly the hooks no builtin file documents (empty since rtb2 RTB2-1; the
 /// `String2Bytes`/`Bytes2String` pair left it at definition-exclusion v11, its map decided by
-/// KCore's registry, `the_registry_decides_the_byte_conversions_map`): since kink27 R3-CENSUS-RUNLEVEL k-rust's `chosen_value` hooks are judged per run by
+/// KCore's registry then and settled by KCore's text since T461ROWS,
+/// `the_text_settles_the_byte_conversions_map`): since kink27 R3-CENSUS-RUNLEVEL k-rust's `chosen_value` hooks are judged per run by
 /// the run's `implementationChosenValues` list (`IO.read`, a console operation, by its
 /// `unsupportedHooks` list where the request has no console), so each open hook is on exactly one
 /// of the census, `RUN_LIST_HOOKS` and `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. Every run-list hook
@@ -2917,13 +3029,25 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// list; the ECDSA and BN128 clauses of the row are byte-identical. So the crypto hooks' open
 /// values are still exactly class `outside-domain`, and the census reads the same.
 ///
+/// Re-pin for PENDROWS (2026-11-30; k-rust krust-pending-settled `14cc9741d0`; text only): the
+/// `outside-domain` row (b92e0511 -> 22ca3619) drops "`String2Int`, `String2Base`,
+/// `Base2String`," from its list of `\bottom`s outside the inputs a description covers, and adds
+/// after that list the parenthetical that the three off their stated domains are no class, no
+/// value in every model (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign;
+/// `implementation_chosen_hooks_are_k_rusts`). Both changes name `STRING` hooks, none of this
+/// list; the ECDSA clause, the `rootFloat` clause and the BN128 clause (the `\bottom` of
+/// `BN128Add`, `BN128Mul` and `BN128AtePairing` outside the inputs their descriptions cover) are
+/// byte-identical, and so is the row's reason. So the crypto hooks' open values are still exactly
+/// class `outside-domain`, and the census reads the same.
+///
 /// Re-pin for the decided hook readings (2026-11-28; k-rust krust-decided-hook-readings; text
 /// only): the "Not open" line (cd16990f -> 4a67d066) drops its clause "`String2Bytes` and
 /// `Bytes2String` (one byte per code point, AM-1)": AM-1 is retired and the map is the decided
 /// open point `bytes-string-char-map`, a registry reading. The dropped clause names `BYTES`
 /// hooks, none of this list; the digest, hex-case, ECDSA and BN128 clauses of the line are
 /// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
-/// their other values a text's, and the census reads the same.
+/// their other values a text's, and the census reads the same. (Since KCore's T461ROWS that map
+/// is no registry reading: the text settles it, kk:t461-bytes-string-char-map, latin1.)
 ///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
@@ -2969,7 +3093,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "b92e051109960b3b17448c4e0ea6aa37271a88a430189abe55975318334a798d",
+                "22ca3619cae4425ade6858e691ecc522a5b030a2c870e82463e8ff3e9f62b3a2",
             ),
             passage(
                 "## Implementation-chosen hook values",
@@ -5474,8 +5598,9 @@ mod kink_tier {
     /// - `iop` (`iopw` with a rule applying `Bytes2String(String2Bytes("ab"))`) and `lhs` (the pair
     ///   in a left-hand-side map key): nothing in the census, no definition exclusion (before
     ///   definition-exclusion v11: the bytes pair, `implementation-chosen-hook`; KCore's registry
-    ///   decides the pair's map, `bytes-string-char-map` = `latin1`, and k-rust evaluates exactly
-    ///   it, so a run is judged by its own lists);
+    ///   decided the pair's map, `bytes-string-char-map` = `latin1`, which KCore's text settles
+    ///   since T461ROWS, kk:t461-bytes-string-char-map, and k-rust evaluates exactly it, so a run
+    ///   is judged by its own lists);
     /// - stock SIMPLE (untyped, K's pl-tutorial `simple-untyped.md`, unedited), whose stream cells
     ///   get the prelude's stream rules: no definition exclusion (before: `IO.getc`, `IO.write` and
     ///   `STRING.float2string` in the copied rules).
