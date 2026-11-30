@@ -4928,13 +4928,14 @@ module KORE-NATIVE
   // ranging (../SCHEMA.md 2.3, the finals row). So such a final is the same state as another only
   // where the two are one pattern, and apart from it where match says so (apart at every instance
   // of its variables, so at each valuation); a match that binds its variables is not told.
-  syntax Match ::= finalMatch(Facts, KorePattern, KorePattern) [function, total, symbol(finalMatch)]
-                 | finalMatchHeld(Match)                       [function, total, symbol(finalMatchHeld)]
-  rule finalMatch(Fa, X:KorePattern, Y:KorePattern) => match(Fa, X, Y) requires freeVars(X, .Set) ==K .Set
-  rule finalMatch(_, X:KorePattern, Y:KorePattern) => matched(.Map) requires freeVars(X, .Set) =/=K .Set andBool X ==K Y
-  rule finalMatch(Fa, X:KorePattern, Y:KorePattern) => finalMatchHeld(match(Fa, X, Y)) [owise]
-  rule finalMatchHeld(apart) => apart
-  rule finalMatchHeld(_) => undecided(unsupported(ticketNonGround())) [owise]
+  syntax Match ::= finalMatch(Facts, KorePattern, KorePattern)               [function, total, symbol(finalMatch)]
+                 | finalMatchBy(Bool, Bool, Facts, KorePattern, KorePattern) [function, total, symbol(finalMatchBy)]
+                 | finalMatchHeld(Match)                                     [function, total, symbol(finalMatchHeld)]
+  rule finalMatch(Fa, X:KorePattern, Y:KorePattern) => finalMatchBy(freeVars(X, .Set) ==K .Set, X ==K Y, Fa, X, Y)
+  rule finalMatchBy(true, _, Fa, X:KorePattern, Y:KorePattern) => match(Fa, X, Y)
+  rule finalMatchBy(false, true, _, _, _) => matched(.Map)
+  rule finalMatchBy(false, false, Fa, X:KorePattern, Y:KorePattern) => finalMatchHeld(match(Fa, X, Y))
+  rule finalMatchHeld(M:Match) => #if M ==K apart #then apart #else undecided(unsupported(ticketNonGround())) #fi
   rule elemIn(_, _, _, _) => cmpUndecided [owise]
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
   rule elemAt(_, _, _, _, matchedAll(_)) => cmpSame   // two finals have no alternatives (collPat): none reaches it
