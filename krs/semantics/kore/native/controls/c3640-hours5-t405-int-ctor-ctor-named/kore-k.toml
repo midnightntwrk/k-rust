@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3640-hours5-t405-int-ctor-ctor-named.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3630's (a sort N declared with hook{}("INT.Int"); plus declared with hook{}("INT.add") at
+#   (N, N) : N, function{}() and total{}(), with its one-value axiom written; go and k of one argument at
+#   N, the one-value axioms of go and every k-term, go and k apart; the one rewrite axiom
+#   go => k(plus(c(), 1))), with c() : N and h : N -> N declared with constructor{}(), and one written
+#   sentence in kompile's no-junk form, \or(5, \exists X0. h(X0), \bottom) at N: every element of N is the
+#   integer 5 or an h-term. No axiom applies c. The run starts at go.
+#   The value of c(). N's carrier is the integers (kk:t405-hook-attribute's D). c and h both carry
+#   constructor{}() and neither heads an equation of the theory (no axiom applies c; the one sentence that
+#   applies h is a disjunction, no equation), so under every reading of kk:t396-ctor-attribute-alone
+#   (stated-laws-only, no-confusion, constructors-for-sort and the default constructors-unless-equated) the
+#   attribute states that no element is both c() and an h-term ((4); its no confusion of two symbols of
+#   one sort that carry it). The written sentence makes every integer other than 5 an h-term. So every
+#   element of c() is 5; c() has at least one element under both readings of kk:t400-ctor-functional (its
+#   one value under one-value; its at-least part under at-least-one), so c() is the one integer 5 in every
+#   model. The theory has a model: h(x) = x below 5 and x + 1 from 5 on is injective with image every
+#   integer but 5. It is the attribute's no confusion, not its no junk, that fixes c(): at a sort with a
+#   sort hook the no junk counts the domain values among the generators and says nothing of c (t396 (13)).
+#   The value of plus(c(), 1). plus is INT.add by its hook (t405's D), total with its one value written,
+#   so plus(c(), 1) is plus(5, 1), the integer 6 (kk:t296-total-silent-hook (1)).
+#   The steps. go's rule gives go the one successor k(6), whose right side has a value in every model; no
+#   left side holds a k-term, so it is final (kk:t06-final-configuration). The end is {k(6)}, strict.
+#   What this control tells (k-rust-a8's ruling 3 of 2026-11-30: a symbol named by an attribute that adds
+#   a sentence is mentioned). c() counts as unnamed (rule t405-int-ctor-unnamed) only where no sentence
+#   mentions c apart from its one-value sentence; the no-confusion sentences constructor{}() adds mention
+#   it, though no axiom of the text does (rule t405-int-ctor-ctor-mentioned). kore.k does not read what
+#   they say of c and does not take the unnamed reading: it answers a ticket (FLOW.toml's expectation
+#   waiver names which). The mutation t405-int-ctor-ctor-unmentioned-taken leaves those sentences out; it
+#   takes c() as the unnamed integer here and gives {k(plus(c(), 1))}, against 6.
+
+[inputs]
+DEF = { "$file" = "c3640-hours5-t405-int-ctor-ctor-named.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3640-HOURS5-T405-INT-CTOR-CTOR-NAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"6\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
