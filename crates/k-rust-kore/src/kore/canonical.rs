@@ -783,7 +783,7 @@ fn order_collections_in(pattern: &mut Pattern, laws: &CollectionLaws) {
     for operand in &mut written {
         order_collections_in(operand, laws);
     }
-    *pattern = order_nest(&symbol, concatenation, written);
+    *pattern = order_nest(&symbol, concatenation, written, &BTreeSet::new());
 }
 
 /// The concatenation symbol `pattern` applies, where it is an application of a concatenation of
@@ -796,8 +796,13 @@ pub(crate) fn nest_symbol<'p>(pattern: &'p Pattern, laws: &CollectionLaws) -> Op
 /// already in that form (or in a form that contains it, as the end normal form's): at an
 /// application of a concatenation of `laws`, the nest is flattened, its units dropped, its
 /// operands ordered for SET and MAP, and it is rebuilt right-nested; any other pattern is left as
-/// it is. No operand is visited.
-pub(crate) fn order_collection_nest(pattern: &mut Pattern, laws: &CollectionLaws) {
+/// it is. No operand is visited. The operands are ordered by [`renamed_by_first_occurrence`]
+/// keeping the variables of `fixed`, an end's start variables, by their names.
+pub(crate) fn order_collection_nest(
+    pattern: &mut Pattern,
+    laws: &CollectionLaws,
+    fixed: &BTreeSet<Variable>,
+) {
     let Some((symbol, concatenation)) = laws.concatenation(pattern) else {
         return;
     };
@@ -808,13 +813,19 @@ pub(crate) fn order_collection_nest(pattern: &mut Pattern, laws: &CollectionLaws
     let mut written = Vec::new();
     let nest = std::mem::replace(pattern, Pattern::String(String::new().into()));
     flatten_concatenation(&symbol, nest, &mut written);
-    *pattern = order_nest(&symbol, concatenation, written);
+    *pattern = order_nest(&symbol, concatenation, written, fixed);
 }
 
 /// The nest of `symbol` over `written`, its operands each in [`order_collections`]'s form, in
 /// that form: units dropped, operands ordered where the concatenation commutes, rebuilt
-/// right-nested.
-fn order_nest(symbol: &Symbol, concatenation: &Concatenation, written: Vec<Pattern>) -> Pattern {
+/// right-nested. The order's key renames every variable but those of `fixed` by first
+/// occurrence ([`renamed_by_first_occurrence`]).
+fn order_nest(
+    symbol: &Symbol,
+    concatenation: &Concatenation,
+    written: Vec<Pattern>,
+    fixed: &BTreeSet<Variable>,
+) -> Pattern {
     // An operand's own form can be a nest of the same symbol, where another concatenation of the
     // sort around it was left with one operand.
     let mut operands = Vec::new();
@@ -840,7 +851,7 @@ fn order_nest(symbol: &Symbol, concatenation: &Concatenation, written: Vec<Patte
         operands.sort_by_cached_key(|operand| {
             let mut key = operand.clone();
             normalize_commuting_exists(&mut key);
-            alpha_normalize_pattern(&mut key, &mut Names::default());
+            alpha_normalize_pattern(&mut key, &mut Names::fixing(fixed));
             (matches!(operand, Pattern::Variable(_)), key)
         });
     }
@@ -1448,12 +1459,23 @@ fn alpha_normalize_pattern(pattern: &mut Pattern, names: &mut Names) {
     alpha_normalize_pattern_with(pattern, names, Renaming::Every);
 }
 
-/// `pattern` with its variables, free and bound, renamed injectively in order of first
-/// occurrence, on its own: two patterns that differ only by an injective renaming of their
-/// variables are equal after it. A key to order by, never a form to keep.
-pub(crate) fn renamed_by_first_occurrence(pattern: &Pattern) -> Pattern {
+/// `pattern` with its variables renamed injectively in order of first occurrence, on its own,
+/// except the variables of `fixed`, which keep their names: two patterns that differ only by an
+/// injective renaming of their variables outside `fixed` are equal after it. A key to order by,
+/// never a form to keep.
+///
+/// `fixed` holds the variables that are names, not places: the free variables of an end's start,
+/// one variable across all of its finals (a8's ruling of 2026-11-30). Two patterns that differ in
+/// which of them they hold, or where, say different things, so their keys differ: the key of
+/// `p(Y)` is `p(Y)` and that of `p(Z)` is `p(Z)`, not `p(VarAlpha0)` for both. No new name is
+/// one of theirs, so no renamed variable takes a fixed variable's key. With `fixed` empty every
+/// variable, free and bound, is renamed.
+pub(crate) fn renamed_by_first_occurrence(
+    pattern: &Pattern,
+    fixed: &BTreeSet<Variable>,
+) -> Pattern {
     let mut key = pattern.clone();
-    alpha_normalize_pattern(&mut key, &mut Names::default());
+    alpha_normalize_pattern(&mut key, &mut Names::fixing(fixed));
     key
 }
 
@@ -1466,9 +1488,20 @@ struct Names {
     next: usize,
     /// The names of the variables the renaming leaves as they are.
     kept: BTreeSet<String>,
+    /// The variables, each its kind, name and sort, that the renaming leaves as they are.
+    fixed: BTreeSet<Variable>,
 }
 
 impl Names {
+    /// For a renaming that leaves the variables of `fixed` as they are, and gives none their names.
+    fn fixing(fixed: &BTreeSet<Variable>) -> Self {
+        Self {
+            kept: fixed.iter().map(|variable| variable.name.clone()).collect(),
+            fixed: fixed.clone(),
+            ..Self::default()
+        }
+    }
+
     /// For a renaming of `sentence`'s generated variables: no new name is the name of a variable
     /// that keeps its name.
     fn keeping(sentence: &Sentence) -> Self {
@@ -1634,7 +1667,9 @@ fn alpha_normalize_pattern_with(pattern: &mut Pattern, names: &mut Names, renami
 }
 
 fn alpha_normalize_variable_with(variable: &mut Variable, names: &mut Names, renaming: Renaming) {
-    if !matches!(renaming, Renaming::Every) && !is_generated(&variable.name) {
+    if !matches!(renaming, Renaming::Every) && !is_generated(&variable.name)
+        || names.fixed.contains(variable)
+    {
         return;
     }
     let key = (variable.kind, variable.name.clone(), variable.sort.clone());
