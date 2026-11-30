@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2190-fincount-three-nullary-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("BOOL.Bool"), and three symbols a, b and c of no argument
+#   and result sort T, each carrying constructor{}() and nothing else. No sentence is an axiom. The
+#   start is a.
+#   The carrier. kk:t405-hook-attribute's D, a settled entry, states that a sort declared with
+#   hook{}("BOOL.Bool") is the two values true and false, distinct, and no other ([ruling] D;
+#   [ruling.kore] (3): "no other element" as the one finite disjunction \or{SortT{}}(\dv{SortT{}}("true"),
+#   \dv{SortT{}}("false"))). None of kk:t396-ctor-attribute-alone's statements makes an exception of a
+#   hooked sort (k-rust-a8's ruling of 2026-11-30): its readings add their sentences over that carrier.
+#   The facts. No sentence equates a term of a, b or c with another, so under every reading of
+#   kk:t396-ctor-attribute-alone no element is both an a and a b, an a and a c, or a b and a c (no
+#   confusion of two constructors; reason (4): where no sentence equates a c-term with a d-term the
+#   attribute states it under every reading), and each of a, b and c has at least one element (reason
+#   (5): at a symbol that carries constructor{}() and not anywhere{}(), where no sentence gives its term
+#   no value, under every reading).
+#   No model. Take an element of a, one of b and one of c: they are pairwise different elements of T,
+#   three of them, and T has two. So the theory has no model, under every reading of the points the
+#   facts rest on, and no start has a final in a model of it. The literals \dv{SortT{}}("true") and
+#   \dv{SortT{}}("false") are no further elements: they are the carrier's two, which the three would
+#   have to be among; t396 states no apartness of a constructor from a domain value (reason (6): nothing
+#   of a symbol that does not carry the attribute). The no model is the meeting of the settled entry's
+#   carrier with facts every reading states, so no point bears (../SCHEMA.md 2.3, "Where a point
+#   bears"): the end is nomodel("kk:t405-hook-attribute") (k-rust-a8's ruling of 2026-11-30: where the
+#   readings are jointly unsatisfiable over the hook's carrier, the answer is no model, never a value).
+#   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel, read at
+#   modelOf before any step) finds a, b and c valued and pairwise apart, three elements:
+#   nomodel("kk:t405-hook-attribute"). Before it (kore.k at 35c0a90213, measured) the run read the start
+#   a, to which no rule applies, and answered {a}, an end of a theory with no model.
+
+[inputs]
+DEF = { "$file" = "c2190-fincount-three-nullary-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2190-FINCOUNT-THREE-NULLARY-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))" } }]

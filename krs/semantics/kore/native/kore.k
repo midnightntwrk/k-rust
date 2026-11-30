@@ -3224,9 +3224,12 @@ module KORE-NATIVE
   // terms may still need more than two elements (a recursive constructor with no base apart from
   // it, whose acyclic terms are infinitely many; a one-way constructor from a larger sort), and
   // kore.k decides no such meeting: the run answers KK-NOMODEL-FINITE-CARRIER (ticketFinCarrier,
-  // modelOf), never a value. Nullary symbols and the library's hooked operations at Bool, which
-  // carry no constructor{}(), are not read by it. Neither check counts pairwise apart symbols of
-  // no argument against the two elements.
+  // modelOf), never a value. The library's hooked operations at Bool, which carry no
+  // constructor{}(), are not read by it. Since FINCOUNT two more checks read such a sort: the count
+  // of pairwise distinct elements its constructors force (finCountNoModel, below), and a sort all
+  // of whose constructors take it (finNoBase, rule t710-generated-no-base); and an injection into
+  // such a sort along the written subsort relation, which neither check reads, answers the ticket
+  // too (finInjOpen).
   syntax Bool ::= finNoModel(Facts)                       [function, total, symbol(finNoModel)]
                 | finNoModelIn(Facts, List)               [function, total, symbol(finNoModelIn)]
                 | finClash(Bool, Facts, KoreSymbolId)     [function, total, symbol(finClash)]
@@ -3241,7 +3244,9 @@ module KORE-NATIVE
   rule finNoModel(facts(Fu, Di, In, At, Sy)) => finNoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
   rule finNoModelIn(_, .List) => false
   rule finNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
-    => finClash(finRec(Sy, At, C), facts(Fu, Di, In, At, Sy), C) orBool finNoModelIn(facts(Fu, Di, In, At, Sy), L)
+    => finClash(finRec(Sy, At, C), facts(Fu, Di, In, At, Sy), C)
+       orBool finCountNoModel(facts(Fu, Di, In, At, Sy), C, "BOOL.Bool")
+       orBool finNoModelIn(facts(Fu, Di, In, At, Sy), L)
   rule finNoModelIn(Fa, ListItem(_) L) => finNoModelIn(Fa, L) [owise]
   // The facts are read only at a symbol finRec selects (Bool-dispatched), so a text with no such
   // symbol computes none of them.
@@ -3256,7 +3261,7 @@ module KORE-NATIVE
   rule finSort(At, S:KoreSort) => domainSort(At, S, "BOOL.Bool")
   rule sortAmong(_, .KoreSorts) => false
   rule sortAmong(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortAmong(S, As)
-  rule finOpen(facts(_, _, _, At, Sy)) => finOpenIn(At, Sy, keys_list(Sy))
+  rule finOpen(facts(Fu, _, _, At, Sy)) => finOpenIn(At, Sy, keys_list(Sy)) orBool finInjOpen(Fu, Sy, keys_list(Sy), finBoolSorts(At, Sy, keys_list(Sy), .List))
   rule finOpenIn(_, _, .List) => false
   rule finOpenIn(At, Sy, ListItem(C:KoreSymbolId) L) => finCtorAt(At, Sy, C) orBool finOpenIn(At, Sy, L)
   rule finOpenIn(At, Sy, ListItem(_) L) => finOpenIn(At, Sy, L) [owise]
@@ -3265,10 +3270,194 @@ module KORE-NATIVE
   rule finCtorAt(_, _, _) => false [owise]
   rule finArgDecl(At, sym(.KoreSortVars, `kore'Sorts`(_:KoreSort, _:KoreSorts), S:KoreSort, _)) => finSort(At, S)
   rule finArgDecl(_, _) => false [owise]
+  //
+  // ---- the count at a finite hooked carrier (FINCOUNT)
+  //
+  // At a sort S hooked BOOL.Bool the carrier has exactly two elements (kk:t405-hook-attribute D,
+  // settled). Pairwise distinct elements of S that the facts force are counted against it: three or
+  // more leave the theory no model (pigeonhole), whatever else the text holds, and the run answers
+  // nomodel(kk:t405-hook-attribute) (finCarrierEntry) before any step, as the check above does.
+  // What is counted (finCount, capped at 3, the bound that matters):
+  //   - the heads: symbols D of result sort S that carry constructor{}() and whose terms have a
+  //     value at every argument (valuedAt: a written one-value sentence, the defaults of
+  //     kk:t400-ctor-functional or kk:t397-functional-attribute-alone, or total{}()'s at least
+  //     one); the argument carriers are not empty, so each such term has an element;
+  //   - a set of heads pairwise apart (apartWhy: written, or kk:t396-ctor-attribute-alone's
+  //     constructors-unless-equated default, rule t396-apart): their terms share no element, so
+  //     the elements each gives are distinct from every other's. The set is the largest of those
+  //     built greedily from each head in turn (finBest, finPick): under t396's default the heads
+  //     that head no equation are pairwise apart and one that heads an equation is apart from none,
+  //     so starting from each head finds the set of those that head none;
+  //   - each head gives one element (finWeight), or, where it is one way (oneWayWhy: t396's
+  //     no confusion with itself, written or by its default; a nullary symbol trivially), one
+  //     element per tuple of distinct argument elements (an element of c(x) and of c(x') is in
+  //     c(x and x'), empty unless x is x'): the product over its argument sorts of each one's
+  //     lower bound (finArgLb): 2 at a sort hooked BOOL.Bool (true and false, distinct, D), 3 at
+  //     one hooked INT.Int or STRING.String (infinitely many distinct literals, D), else 1 (no
+  //     carrier is empty). So three pairwise apart valued nullary constructors give three
+  //     elements, a one-way valued constructor c : S -> S beside a valued head apart from it gives
+  //     2 + 1, and c : Int -> S one way gives three.
+  // Every reading of t396 states the apart and one-way facts at symbols that head no equation
+  // (t396 (4)) and their at least one value (t396 (5)), so where those are the facts read the
+  // count holds under every reading. A domain value \dv{S}("true") or \dv{S}("false") is no symbol
+  // and carries no constructor{}(), so t396 states no apartness of a head from it (t396 (6)): the
+  // literals are the carrier's two elements, which the heads' elements must be among, not further
+  // elements. Exactly two apart heads (each true or false) and one head leave the count below
+  // three. Where the count is below three a constructor with an argument at such a sort still
+  // answers KK-NOMODEL-FINITE-CARRIER (finOpen), never a value; so does an injection into such a
+  // sort along the written subsort relation (finInjOpen: kk:t399-inj-coherence-convention's
+  // injectivity and kk:t401-inj-ctor-distinct's apartness are not counted here). Not read: apart
+  // sentences written of symbols that carry no constructor{}(), whose graph may still need three
+  // elements without three pairwise apart (a cycle of five).
+  // A sort hooked MINT.MInt: its carrier is unruled (t405 reason (12) leaves MINT.MInt out; e5 is
+  // judging it), so where these shapes would leave a Bool carrier no model (three pairwise distinct
+  // elements, a one-way valued recursive constructor beside a valued head apart from it, or a
+  // sort all of whose constructors take it) the run answers KK-NOMODEL-MINT-CARRIER-UNRULED
+  // (finMint, ticketMintCarrier), never a value (k-rust-a8, 2026-11-30).
+  // Controls: native/controls/c2190 (three nullary constructors: nomodel), c2191 (two: the run),
+  // c2192 (three, an equation equating two: the run), c2193 (the MInt version of c2190: the ticket).
+  //
+  // A sort all of whose constructors take it (finNoBase; control c2194). kk:t710-ctor-terms-finite,
+  // parameter constructor-terms-finite, default generated (KCore's registry), with
+  // kk:t396-ctor-attribute-alone's default constructors-unless-equated, which states no junk at the
+  // symbols of a sort that carry constructor{}() (every element of S built by one of them, an
+  // equation withholding only no confusion): every element of S is the value of a finite term of
+  // the family's constructors, whose leaves are elements of argument sorts outside the family. S is
+  // in the family, and each constructor of S takes S, so every term at S has a subterm at S: there
+  // is no finite term at S, and S would have no element. No carrier is empty, so the theory has no
+  // model (rule t710-generated-no-base), and the run answers nomodel(kk:t710-ctor-terms-finite)
+  // (finBaseEntry, the entry whose reading's statement meets the carrier) before any step. The
+  // argument reads neither the count nor the hook: it holds at every sort, and is read here only at
+  // a sort hooked BOOL.Bool (or MINT.MInt, the ticket above). The alternative one-step (mutation
+  // t710-one-step-taken, its second edit: the rule gives false) states no finiteness: a
+  // permutation of S's elements meets no junk and no confusion (c the identity or the swap of true
+  // and false), and the run answers KK-NOMODEL-FINITE-CARRIER (finOpen). So do t396's no-confusion
+  // and stated-laws-only, which state no no junk at all.
+  syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
+                | finHookedCtor(Map, Map, KoreSymbolId, String) [function, total, symbol(finHookedCtor)]
+                | finHookedDecl(Map, SymDecl, String)           [function, total, symbol(finHookedDecl)]
+                | finApartAll(Facts, KoreSymbolId, List)        [function, total, symbol(finApartAll)]
+                | finBaseAny(Facts)                             [function, total, symbol(finBaseAny)]
+                | finBaseIn(Facts, List)                        [function, total, symbol(finBaseIn)]
+                | finNoBase(Facts, KoreSymbolId, String)        [function, total, symbol(finNoBase)]
+                | finNoBaseAt(Bool, Map, Map, KoreSymbolId)     [function, total, symbol(finNoBaseAt)]
+                | finAllTake(Map, Map, KoreSort, List)          [function, total, symbol(finAllTake)]
+                | finTakes(SymDecl, KoreSort)                   [function, total, symbol(finTakes)]
+                | finMint(Facts)                                [function, total, symbol(finMint)]
+                | finMintIn(Facts, List)                        [function, total, symbol(finMintIn)]
+                | finMintClash(Facts, KoreSymbolId)             [function, total, symbol(finMintClash)]
+                | finInjOpen(Set, Map, List, List)              [function, total, symbol(finInjOpen)]
+                | finInjInto(Set, KoreSorts, List)              [function, total, symbol(finInjInto)]
+                | finBelowAny(Set, KoreSort, List)              [function, total, symbol(finBelowAny)]
+  syntax List ::= finHeads(Facts, KoreSort, List)               [function, total, symbol(finHeads)]
+                | finPick(Facts, List, List)                    [function, total, symbol(finPick)]
+                | finBoolSorts(Map, Map, List, List)            [function, total, symbol(finBoolSorts)]
+                | finAddSorts(Map, KoreSorts, List)             [function, total, symbol(finAddSorts)]
+  syntax KoreSorts ::= finDeclSorts(SymDecl)                    [function, total, symbol(finDeclSorts)]
+                     | finDeclArgs(SymDecl)                     [function, total, symbol(finDeclArgs)]
+  syntax Int ::= finCount(Facts, KoreSort)                      [function, total, symbol(finCount)]
+               | finCountOf(Facts, List)                        [function, total, symbol(finCountOf)]
+               | finBest(Facts, List, List, Int)                [function, total, symbol(finBest)]
+               | finSum(Facts, List)                            [function, total, symbol(finSum)]
+               | finWeight(Facts, KoreSymbolId)                 [function, total, symbol(finWeight)]
+               | finProd(Map, KoreSorts)                        [function, total, symbol(finProd)]
+               | finArgLb(Map, KoreSort)                        [function, total, symbol(finArgLb)]
+               | finCap(Int)                                    [function, total, symbol(finCap)]
+  // The count is computed only at a constructor of a sort with the hook (Bool-dispatched).
+  rule finCountNoModel(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, H:String)
+    => finCount(facts(Fu, Di, In, At, Sy), resultOf({Sy:Map [ C ]}:>SymDecl)) >=Int 3
+    requires finHookedCtor(At, Sy, C, H)
+  rule finCountNoModel(_, _, _) => false [owise]
+  rule finHookedCtor(At, Sy, C:KoreSymbolId, H:String) => symHas(At, C, #token("constructor", "KoreId")) andBool finHookedDecl(At, {Sy:Map [ C ]}:>SymDecl, H)
+    requires C in_keys(Sy)
+  rule finHookedCtor(_, _, _, _) => false [owise]
+  rule finHookedDecl(At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _), H:String) => domainSort(At, S, H)
+  rule finHookedDecl(_, _, _) => false [owise]
+  rule finCount(facts(Fu, Di, In, At, Sy), S:KoreSort) => finCountOf(facts(Fu, Di, In, At, Sy), finHeads(facts(Fu, Di, In, At, Sy), S, keys_list(Sy)))
+  rule finCountOf(Fa, Hs) => finBest(Fa, Hs, Hs, 0)
+  rule finHeads(_, _, .List) => .List
+  rule finHeads(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(D:KoreSymbolId) L) => ListItem(D) finHeads(facts(Fu, Di, In, At, Sy), S, L)
+    requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
+  rule finHeads(Fa, S:KoreSort, ListItem(_) L) => finHeads(Fa, S, L) [owise]
+  rule finBest(_, L:List, _, B:Int) => B requires B >=Int 3 orBool L ==K .List
+  rule finBest(Fa, ListItem(D) L, Hs, B:Int) => finBest(Fa, L, Hs, maxInt(B, finSum(Fa, finPick(Fa, Hs, ListItem(D)))))
+    requires B <Int 3
+  rule finPick(_, .List, Ch) => Ch
+  rule finPick(Fa, ListItem(E:KoreSymbolId) L, Ch) => finPick(Fa, L, Ch ListItem(E))
+    requires notBool E in Ch andBool finApartAll(Fa, E, Ch)
+  rule finPick(Fa, ListItem(_) L, Ch) => finPick(Fa, L, Ch) [owise]
+  rule finApartAll(_, _, .List) => true
+  rule finApartAll(Fa, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => apartWhy(Fa, E, D) ==K noWhy andBool finApartAll(Fa, E, L)
+  rule finApartAll(_, _, _) => false [owise]
+  rule finSum(_, .List) => 0
+  rule finSum(Fa, ListItem(D:KoreSymbolId) L) => finCap(finWeight(Fa, D) +Int finSum(Fa, L))
+  rule finSum(Fa, ListItem(_) L) => finSum(Fa, L) [owise]
+  rule finWeight(facts(Fu, Di, In, At, Sy), D:KoreSymbolId) => finProd(At, finDeclArgs({Sy:Map [ D ]}:>SymDecl))
+    requires D in_keys(Sy) andBool oneWayWhy(facts(Fu, Di, In, At, Sy), D) ==K noWhy
+  rule finWeight(_, _) => 1 [owise]
+  rule finProd(_, .KoreSorts) => 1
+  rule finProd(At, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => finCap(finArgLb(At, A) *Int finProd(At, As))
+  rule finArgLb(At, A:KoreSort)
+    => #if domainSort(At, A, "BOOL.Bool") #then 2
+       #else #if domainSort(At, A, "INT.Int") orBool domainSort(At, A, "STRING.String") #then 3 #else 1 #fi #fi
+  rule finCap(N:Int) => minInt(N, 3)
+  rule finDeclArgs(sym(_, As:KoreSorts, _, _)) => As
+  rule finDeclArgs(_) => .KoreSorts [owise]
+  rule finDeclSorts(sym(_, As:KoreSorts, R:KoreSort, _)) => `kore'Sorts`(R, As)
+  rule finDeclSorts(_) => .KoreSorts [owise]
+  // A sort all of whose constructors take it (Bool-dispatched on a constructor of a hooked sort).
+  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finBaseIn(_, .List) => false
+  rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C, "BOOL.Bool") orBool finBaseIn(Fa, L)
+  rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
+  rule finNoBase(facts(_, _, _, At, Sy), C:KoreSymbolId, H:String) => finNoBaseAt(finHookedCtor(At, Sy, C, H), At, Sy, C)
+  rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))
+  rule finNoBaseAt(false, _, _, _) => false
+  rule finAllTake(_, _, _, .List) => true
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(At, Sy, S, L)
+    requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S)
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(At, Sy, S, L) [owise]
+  rule finTakes(sym(_, As:KoreSorts, _, _), S:KoreSort) => sortAmong(S, As)
+  rule finTakes(_, _) => false [owise]
+  // MINT.MInt: the shapes above, at a constructor of a sort hooked MINT.MInt (the ticket).
+  rule finMint(facts(Fu, Di, In, At, Sy)) => finMintIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finMintIn(_, .List) => false
+  rule finMintIn(Fa, ListItem(C:KoreSymbolId) L)
+    => finMintClash(Fa, C) orBool finCountNoModel(Fa, C, "MINT.MInt") orBool finNoBase(Fa, C, "MINT.MInt") orBool finMintIn(Fa, L)
+  rule finMintIn(Fa, ListItem(_) L) => finMintIn(Fa, L) [owise]
+  rule finMintClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
+    => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, keys_list(Sy))))
+    requires finHookedCtor(At, Sy, C, "MINT.MInt") andBool finTakes({Sy:Map [ C ]}:>SymDecl, resultOf({Sy:Map [ C ]}:>SymDecl))
+  rule finMintClash(_, _) => false [owise]
+  // An injection into a sort hooked BOOL.Bool: some sort of a declaration lies below it in the
+  // written subsort relation's closure (subBelow, section 18).
+  rule finBoolSorts(_, _, .List, Acc) => Acc
+  rule finBoolSorts(At, Sy, ListItem(D:KoreSymbolId) L, Acc) => finBoolSorts(At, Sy, L, finAddSorts(At, finDeclSorts({Sy:Map [ D ]}:>SymDecl), Acc))
+    requires D in_keys(Sy)
+  rule finBoolSorts(At, Sy, ListItem(_) L, Acc) => finBoolSorts(At, Sy, L, Acc) [owise]
+  rule finAddSorts(_, .KoreSorts, Acc) => Acc
+  rule finAddSorts(At, `kore'Sorts`(X:KoreSort, Xs:KoreSorts), Acc) => finAddSorts(At, Xs, Acc ListItem(X))
+    requires domainSort(At, X, "BOOL.Bool") andBool notBool X in Acc
+  rule finAddSorts(At, `kore'Sorts`(_:KoreSort, Xs:KoreSorts), Acc) => finAddSorts(At, Xs, Acc) [owise]
+  rule finInjOpen(_, _, _, .List) => false
+  rule finInjOpen(_, _, .List, Bs) => false requires Bs =/=K .List
+  rule finInjOpen(Fu, Sy, ListItem(D:KoreSymbolId) L, Bs) => finInjInto(Fu, finDeclSorts({Sy:Map [ D ]}:>SymDecl), Bs) orBool finInjOpen(Fu, Sy, L, Bs)
+    requires D in_keys(Sy) andBool Bs =/=K .List
+  rule finInjOpen(Fu, Sy, ListItem(_) L, Bs) => finInjOpen(Fu, Sy, L, Bs) [owise]
+  rule finInjInto(_, .KoreSorts, _) => false
+  rule finInjInto(Fu, `kore'Sorts`(X:KoreSort, Xs:KoreSorts), Bs) => finBelowAny(Fu, X, Bs) orBool finInjInto(Fu, Xs, Bs)
+  rule finBelowAny(_, _, .List) => false
+  rule finBelowAny(Fu, X:KoreSort, ListItem(B:KoreSort) L) => (X =/=K B andBool subBelow(X, B) in Fu) orBool finBelowAny(Fu, X, L)
+  rule finBelowAny(Fu, X:KoreSort, ListItem(_) L) => finBelowAny(Fu, X, L) [owise]
   syntax String ::= finCarrierEntry()  [function, total, symbol(finCarrierEntry)]
                   | ticketFinCarrier() [function, total, symbol(ticketFinCarrier)]
+                  | finBaseEntry()      [function, total, symbol(finBaseEntry)]
+                  | ticketMintCarrier() [function, total, symbol(ticketMintCarrier)]
   rule finCarrierEntry() => "kk:t405-hook-attribute"
   rule ticketFinCarrier() => "KK-NOMODEL-FINITE-CARRIER"
+  rule finBaseEntry() => "kk:t710-ctor-terms-finite"
+  rule ticketMintCarrier() => "KK-NOMODEL-MINT-CARRIER-UNRULED"
   //
   // kk:t464-total-attribute-alone, parameter total-attribute-meaning, default at-least-one. The
   // reading's statement: total{}() on a symbol that carries no function{}() "states that every
@@ -4240,7 +4429,18 @@ module KORE-NATIVE
                  | finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
   rule <k> finResultBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(finCarrierEntry()) </answer>
-  rule <k> finResultBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finResultBy(false, Cx, S:KoreSort, P:KorePattern) => finBaseBy(finBaseAny(cxFa(Cx)), Cx, S, P) </k>
+  // Then a sort hooked BOOL.Bool all of whose constructors take it (FINCOUNT, rule
+  // t710-generated-no-base): nomodel(kk:t710-ctor-terms-finite); then the shapes at a sort hooked
+  // MINT.MInt, whose carrier is unruled: the ticket KK-NOMODEL-MINT-CARRIER-UNRULED.
+  syntax KItem ::= finBaseBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finBaseBy)]
+                 | finMintBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finMintBy)]
+  rule <k> finBaseBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(finBaseEntry()) </answer>
+  rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finMintBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketMintCarrier()) </answer>
+  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
