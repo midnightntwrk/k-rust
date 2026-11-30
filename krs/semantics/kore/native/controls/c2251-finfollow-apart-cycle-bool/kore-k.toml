@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2200-finfollow-apart-cycle-bool.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2251-finfollow-apart-cycle-bool.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -28,9 +28,9 @@
 #   expectation waiver records the ticket.
 
 [inputs]
-DEF = { "$file" = "c2200-finfollow-apart-cycle-bool.kore" }
+DEF = { "$file" = "c2251-finfollow-apart-cycle-bool.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C2200-FINFOLLOW-APART-CYCLE-BOOL"
+MODULE = "C2251-FINFOLLOW-APART-CYCLE-BOOL"
 READINGS = "readings{}()"
 
 [expect]
