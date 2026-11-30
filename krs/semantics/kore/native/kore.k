@@ -3716,6 +3716,7 @@ module KORE-NATIVE
                 | cycInj(Facts, KoreSymbolId, KoreSorts)                     [function, total, symbol(cycInj)]
                 | cycSortClean(List, Set, Map, Map, KoreSort)                [function, total, symbol(cycSortClean)]
                 | cycResIs(Map, KoreSymbolId, KoreSort)                      [function, total, symbol(cycResIs)]
+                | cycSortPlain(Map, KoreSort)                                [function, total, symbol(cycSortPlain)]
   rule cycleIn(Fa, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => cycBelow(Fa, `kore'ElemVar`(X, S), T, false)
   rule cycleIn(_, _, _) => false [owise]
   rule cycBelow(_, Y:KorePattern, `kore'ElemVar`(X:KoreId, S:KoreSort), C:Bool) => C andBool Y ==K `kore'ElemVar`(X, S)
@@ -3728,12 +3729,18 @@ module KORE-NATIVE
   rule cycArgs(_, _, .KorePatterns, _) => false
   rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
   rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
-    => ctorOneWay(Fu, At, F) andBool ctorDecl({Sy:Map [ F ]}:>SymDecl) andBool cycSortClean(keys_list(Sy), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
+    => ctorOneWay(Fu, At, F) andBool ctorDecl({Sy:Map [ F ]}:>SymDecl) andBool cycSortPlain(At, resultOf({Sy:Map [ F ]}:>SymDecl))
+       andBool cycSortClean(keys_list(Sy), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
     requires F in_keys(Sy)
   rule cycFam(_, _) => false [owise]
   rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
-    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
+    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortPlain(At, B) andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
   rule cycInj(_, _, _) => false [owise]
+  // cycSortPlain(At, S): S is a sort application of no parameter whose declaration carries no hook: a
+  // constructor at a hooked sort is kk:t103-ctor-hooked-sort's question, whose domain's elements are
+  // no family's terms, so no cycle there is read.
+  rule cycSortPlain(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool symHasNamed(At, N, #token("hook", "KoreId"))
+  rule cycSortPlain(_, _) => false [owise]
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
   // constructor{}() and heads an equation (equatedSym, the facts' first Set).
   rule cycSortClean(.List, _, _, _, _) => true
@@ -4319,7 +4326,11 @@ module KORE-NATIVE
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
-    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) ==K .Set
+  // A state with a free variable (section 4b): the next number's verdicts are read as its first were.
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
+        => ngJudged(Cx, Rs, Sg, T, dropAt(Res, I), Q, Seen, Fs, FL) ... </k>
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) =/=K .Set
   // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): kk:t03-applied-rule-blocks,
   // parameter rule-blocks-with-undefined-result, reading applied-blocks. Its statement: "Whether a
   // rule applies is decided by its left side and its requires": a rule whose left side matches and
