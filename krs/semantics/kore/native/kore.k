@@ -8814,8 +8814,8 @@ module KORE-NATIVE
   // (a8, 2026-11-30): t712's point is t802's, decided by row string-surrogate-code-points,
   // scalar-values-only. No String then holds a surrogate, so no character has the number, and
   // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2None, no host
-  // call). Alternatives: rest, t802-rest-taken (the application a residual; t712-rest-taken is the
-  // same edit, at t712's alias of t802's rest); t712-fffd-substitution-evidence (an implementation's
+  // call). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
+  // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
   // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
   // value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111

@@ -43,8 +43,8 @@ matches, final (kk:t06-final-configuration). The [default_end] is {d}.
 Why two rules. With (1) alone, go would have no successor under no-value, and whether it is then final
 is t03's question (t06 leaves that case to t03), as at c1303; (2) gives go a successor in every model,
 so the end rests on t03's shared point only.
-What this control tells. rest at string-surrogate-code-points (t802-rest-taken, and t712-rest-taken,
-the same edit: h2Rest at kore.k's [t712-chrchar-surrogate-no-value]; rest was chrchar-surrogate-number's
+What this control tells. rest at string-surrogate-code-points (t802-rest-taken, the edit, h2Rest at
+kore.k's [t712-chrchar-surrogate-no-value]; t712's readings, aliases of t802's, carry no mutant; rest was chrchar-surrogate-number's
 default before rel51) leaves chr(55296) a residual of unknown definedness: where it is one element v,
 go's successors are c(v) and d; where it is none, d alone; the end is {c(chr(55296)), d}, the residual
 absorbed (../SCHEMA.md 2.3, CONDNF), as c820 gives {c(chr(55296))} under it. That is not {d}, so the

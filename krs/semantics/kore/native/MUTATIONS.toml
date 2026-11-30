@@ -1580,16 +1580,8 @@ misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of i
   replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
-id = "t712-rest-taken"
-misunderstanding = "kk:t712-chrchar-surrogate's reading rest is taken, an alias of kk:t802-string-surrogate-characters#rest (a8, 2026-11-30: t712's readings are t802's, read at chrChar): each interpretation takes a surrogate code point as a character of a String or not, so chrChar at a surrogate's number (55296 to 57343) is the String of that code point or none, and the application stays a residual of unknown definedness (h2Rest) (against t802's decided default, row string-surrogate-code-points, scalar-values-only: no String holds a surrogate, so no character has the number, and chrChar, not total, has no value there, t712's no-value). The edit is t802-rest-taken's, at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom): the same kore.k behaviour, named at the alias. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under the default {d}; taken, {c(chr(55296)), d}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
-  replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2Rest'''
-
-[[mutation]]
 id = "t802-rest-taken"
-misunderstanding = "kk:t802-string-surrogate-characters's reading rest is taken: the text does not choose whether a surrogate code point (U+D800 to U+DFFF) is a character of a String, so each interpretation decides whether chrChar(55296) names a character, and kore.k can state no value there: the application stays a residual of unknown definedness (h2Rest) (against the registry's decided default, row string-surrogate-code-points, scalar-values-only: no String holds a surrogate, so no character has a surrogate's number and chrChar, not total, has no value there, t712's no-value). The edit is at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), where t802's point meets chrChar; t712-rest-taken is the same edit, at t712's alias of this reading. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under the defaults {d}; taken, {c(chr(55296)), d}"
+misunderstanding = "kk:t802-string-surrogate-characters's reading rest is taken: the text does not choose whether a surrogate code point (U+D800 to U+DFFF) is a character of a String, so each interpretation decides whether chrChar(55296) names a character, and kore.k can state no value there: the application stays a residual of unknown definedness (h2Rest) (against the registry's decided default, row string-surrogate-code-points, scalar-values-only: no String holds a surrogate, so no character has a surrogate's number and chrChar, not total, has no value there, t712's no-value). The edit is at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), where t802's point meets chrChar. It is the one edit of this reading: kk:t712-chrchar-surrogate's readings are aliases of t802's (a8, 2026-11-30) and carry no mutant of their own. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under the defaults {d}; taken, {c(chr(55296)), d}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
