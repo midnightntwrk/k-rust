@@ -4153,7 +4153,16 @@ module KORE-NATIVE
   syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
   rule <k> arrayMapsBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t764MapsReading()) </answer>
-  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => cellCollBy(t260NoModel(cxFa(Cx)), Cx, S, P) </k>
+  // Then a cell below its collection (section 18, "a cell below its collection"), which reads the
+  // facts alone, as the unit law's and t770's checks do: under t260's decided one-cell-collection it
+  // leaves every theory a model, and the run goes on. Each of these checks answers nomodel of a text
+  // that has none, so their order names which reason a text with two of them is answered by, and
+  // changes no other answer.
+  syntax KItem ::= cellCollBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cellCollBy)]
+  rule <k> cellCollBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(t260ClashEntry()) </answer>
+  rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -16981,7 +16990,51 @@ module KORE-NATIVE
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
     => facts(Fu |Set subClosure(supersOf(Ps, .Map)) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps), Di, In, At, Sy)
+             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
+
+  // ---- a cell below its collection (T260)
+  //
+  // A kompiled text with a cell collection writes the subsort pair of the instance's sort C into the
+  // collection's sort Y (subsort{C, Y}()), Y a cell collection's sort and C its instance sort by
+  // kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (instanceSort, section 3, "errata"), and
+  // writes both C and Y below SortKItem{} (kk:t260-cell-collection-subsort [ruling.kore]). With the
+  // prelude's triangle at the chain C < Y < SortKItem{}, in the text's theory by
+  // kk:t399-inj-coherence-convention, a cell's injection into KItem is the injection into KItem of the
+  // collection inj{C, Y}(c). Which element of Y that collection is, is t260's open point (3), the
+  // registry's parameter cell-below-its-collection, decided by KCore at the default
+  // one-cell-collection: inj{C, Y}(c) is the collection of the one instance c, as the K text's cell
+  // written where its collection stands is (t260 (1)).
+  // Under one-cell-collection (rule t260-cell-below-its-collection) the subsort sentence and the
+  // triangle hold, and the closure above keeps the pair as every written pair: subPairs reads every
+  // subsort{A, B}() attribute, the cell's into its collection among them, so section 16's match of
+  // inj{Y, KItem}(P) against inj{C, KItem}(v) is P's against inj{C, Y}(v) (matchOther, the triangle at
+  // C < Y < KItem). The reading adds no fact here and no item, and the run goes on (cellCollBy, after
+  // t770's check). What it states beyond the triangle, that inj{C, Y}(c) is Y's element symbol at c,
+  // no rule here reads: where a run turns on it, the match keeps its own answer. Under apart a cell's
+  // injection into KItem is the injection into KItem of no collection, which the subsort sentence and
+  // the triangle at a chain C < Y < SortKItem{} the text writes deny: the theory would have no model,
+  // ruled by the triangle's instance the reading refutes (t260ClashEntry). That reading is the mutation
+  // t260-apart-taken (MUTATIONS.toml), whose right side is t260Chains below. t260Items takes the text,
+  // not the point's value, so the chains are computed only by a reading that reads them: under
+  // one-cell-collection no pair is tested.
+  syntax SubItem ::= "t260Clash" [symbol(t260Clash)]
+  syntax Set ::= t260Items(Map, Map, List)               [function, total, symbol(t260Items)]    // symbols, attributes, the written pairs
+               | t260Chains(Map, Map, List, List, Map)   [function, total, symbol(t260Chains)]   // .., the cell declarations, the written pairs, supersOf
+               | t260At(Bool)                            [function, total, symbol(t260At)]
+  syntax Bool ::= t260NoModel(Facts)                     [function, total, symbol(t260NoModel)]
+  syntax String ::= t260ClashEntry() [function, total, symbol(t260ClashEntry)]
+  rule t260ClashEntry() => "kk:t399-inj-coherence-convention"
+  rule t260NoModel(facts(Fu, _, _, _, _)) => t260Clash in Fu
+  rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set
+  // A written pair (C, Y), Y a cell collection's sort whose instance sort is C, and SortKItem{} in Y's
+  // cone (coneList, every sort reached from Y upward): the chain C < Y < SortKItem{}.
+  rule t260Chains(_, _, _, .List, _) => .Set
+  rule t260Chains(Sy, At, Cs, ListItem(subPair(C:KoreSort, Y:KoreSort)) L, M)
+    => t260At(instanceSort(Sy, At, Cs, Y) ==K someSort(C) andBool kitemSort() in coneList(M, supersAt(M, Y), SetItem(Y)))
+       |Set t260Chains(Sy, At, Cs, L, M)
+  rule t260Chains(Sy, At, Cs, ListItem(_) L, M) => t260Chains(Sy, At, Cs, L, M) [owise]
+  rule t260At(true) => SetItem(t260Clash)
+  rule t260At(false) => .Set
 
   // The sorts with a sort below them in the closed relation (section 12b's named injections, lane
   // KDCOLL4): each sort B of a written pair (A, B). A chain X < .. < B of the closure ends in a

@@ -1379,3 +1379,15 @@ entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
 labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models"]
+
+# T260 (kore.k section 18, a cell below its collection; t260NoModel, read by cellCollBy after t770's
+# check): a written subsort pair of a cell's sort into its cell collection's sort (instanceSort) is
+# kept in the closed relation as every written pair, so the triangle at C < Y < SortKItem{} relates a
+# cell's injection into KItem to the collection inj{C, Y}(c)'s, and the run goes on. Alternative apart:
+# t260-apart-taken (c2051-kdt260apart-cell-meets-collection, nomodel(kk:t399-inj-coherence-convention)
+# taken against {ok()}).
+[[default]]
+entry = "kk:t260-cell-collection-subsort"
+parameter = "cell-below-its-collection"
+reading = "kk:t260-cell-collection-subsort#one-cell-collection"
+labels = ["KORE-NATIVE.t260-cell-below-its-collection"]

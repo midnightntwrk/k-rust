@@ -1,0 +1,44 @@
+[]
+module C2051-KDT260APART-CELL-MEETS-COLLECTION
+  sort SortS{} []
+  sort SortKItem{} []
+  // I is Int's domain by its sort hook
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  sort SortXCell{} []
+  // XS is Set's domain by its sort hook; its element symbol xitem is declared at the instance sort
+  // XCell, not at KItem; its name says nothing
+  hooked-sort SortXS{} [concat{}(Lblxconcat{}()), element{}(Lblxitem{}()), hook{}("SET.Set"), unit{}(Lblxunit{}())]
+  // the instance cell x and the collection cell xs, declared with cell{}(); w and ok are no cells
+  symbol Lblx{}(SortI{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblxs{}(SortXS{}) : SortS{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblw{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblok{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblxunit{}() : SortXS{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblxitem{}(SortXCell{}) : SortXS{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblxconcat{}(SortXS{}, SortXS{}) : SortXS{} [function{}(), hook{}("SET.concat")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pairs XCell < XS, XS < KItem and XCell < KItem, as kompile writes them for a cell collection
+  axiom{R} \exists{R} (Val:SortXS{}, \equals{SortXS{}, R} (Val:SortXS{}, inj{SortXCell{}, SortXS{}} (From:SortXCell{}))) [subsort{SortXCell{}, SortXS{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortXS{}, SortKItem{}} (From:SortXS{}))) [subsort{SortXS{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortXCell{}, SortKItem{}} (From:SortXCell{}))) [subsort{SortXCell{}, SortKItem{}}()]
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  // every x-, xs-, w- and ok-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortXCell{}, \equals{SortXCell{}, R} (Val:SortXCell{}, Lblx{}(K0:SortI{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblxs{}(K0:SortXS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblw{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblok{}())) [functional{}()]
+  // x, xs and w are one-to-one
+  axiom{} \implies{SortXCell{}}(\and{SortXCell{}}(Lblx{}(X0:SortI{}), Lblx{}(Y0:SortI{})), Lblx{}(\and{SortI{}}(X0:SortI{}, Y0:SortI{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXS{}), Lblxs{}(Y0:SortXS{})), Lblxs{}(\and{SortXS{}} (X0:SortXS{}, Y0:SortXS{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblw{}(X0:SortKItem{}), Lblw{}(Y0:SortKItem{})), Lblw{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}))) [constructor{}()]
+  // no element is two of an xs-term, a w-term and ok
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXS{}), Lblw{}(Y0:SortKItem{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXS{}), Lblok{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblw{}(X0:SortKItem{}), Lblok{}())) [constructor{}()]
+  // w of a collection's injection into KItem steps to ok
+  axiom{} \rewrites{SortS{}} (Lblw{}(inj{SortXS{}, SortKItem{}} (M:SortXS{})), Lblok{}()) []
+  axiom{R} \exists{R}(Val:SortXS{}, \equals{SortXS{}, R}(Val:SortXS{}, Lblxunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortXS{}, \equals{SortXS{}, R}(Val:SortXS{}, Lblxitem{}(K0:SortXCell{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortXS{}, Lblxs{}(X0:SortXS{})), \exists{SortS{}}(X0V2:SortKItem{}, Lblw{}(X0V2:SortKItem{})), Lblok{}(), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortXCell{}}(\exists{SortXCell{}}(X0:SortI{}, Lblx{}(X0:SortI{})), \bottom{SortXCell{}}()) [constructor{}()]
+endmodule []
