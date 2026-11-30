@@ -57,6 +57,7 @@ fn clock(n: i64, phase: i64) -> Pattern {
 
 fn test(id: &str) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: clock(0, 0),
         oracles: vec![
@@ -969,6 +970,7 @@ fn a_state_set_with_a_condition_equals_the_path_set() {
     on_a_big_stack(|| {
         let validator = validator();
         let negative = [TestCase {
+            start_readings: Vec::new(),
             initial_state: clock(-16, 0),
             ..test("split")
         }];
@@ -1179,6 +1181,7 @@ mod kink_tier {
         on_a_big_stack(|| {
             let validator = validator();
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 initial_state: clock(-16, 0),
                 ..test("split")
             }];
@@ -1311,6 +1314,7 @@ mod kink_tier {
                 ..options(after_frame(2))
             };
             let five = [TestCase {
+                start_readings: Vec::new(),
                 initial_state: clock(0, 5),
                 ..test("five")
             }];
@@ -1392,6 +1396,7 @@ mod kink_tier {
         on_a_big_stack(|| {
             let validator = validator();
             let five = [TestCase {
+                start_readings: Vec::new(),
                 initial_state: clock(0, 5),
                 ..test("five")
             }];

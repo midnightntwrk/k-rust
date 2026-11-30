@@ -828,11 +828,14 @@ pub const READING_MODE: ReadingModeArg = ReadingModeArg::Default;
 /// its `default`, or one of its policy's `picks` (k-rust-backend `Choice::admits`). This is the
 /// one test k-rust's default mode applies before it takes and records a reading
 /// (`open_point::answer`), so a default-mode run records no other; k-rust's build generates
-/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. A
-/// parameter this build's registry does not hold is not decided.
+/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. The
+/// row is found as a reading list carries it (k-rust-backend `Parameter::listed`): a backend
+/// parameter, or a frontend row whose reading a parse took and a start or an axiom lists
+/// (`literal-own-prec-in-rule-view`, where a program a macro expands rests on the macro rule's
+/// parse), which a run takes as a listed reading. A parameter neither holds is not decided.
 #[must_use]
 pub fn reading_decided(reading: &ReadingOutput) -> bool {
-    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+    k_rust_backend::open_point::Parameter::listed(&reading.parameter)
         .is_some_and(|parameter| parameter.choice.admits(&reading.reading))
 }
 
@@ -861,7 +864,7 @@ pub fn under_decided_readings_taking<T>(
     match read_request(ReadingMode::Default, definition, &[], work) {
         RequestAnswer::Answered { value, readings }
             if readings.iter().all(|taken| {
-                Parameter::named(taken.parameter)
+                Parameter::listed(taken.parameter)
                     .is_some_and(|parameter| parameter.choice.admits(taken.reading))
             }) =>
         {
@@ -881,14 +884,15 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
 /// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
 /// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
 /// for a parameter that decides one point of an entry of several, `<entry>/<point>#<reading>`
-/// (`open_point::Parameter::reading_id`).
+/// (`open_point::Parameter::reading_id`). A frontend row a reading list carries has an id too
+/// (`Parameter::listed`, [`reading_decided`]).
 ///
 /// # Errors
 ///
 /// Why it has none: the result names a parameter this build's registry does not hold, so the
 /// result is not of this build's backend.
 pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
-    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+    k_rust_backend::open_point::Parameter::listed(&reading.parameter)
         .map(|parameter| parameter.reading_id(&reading.reading))
         .ok_or_else(|| {
             format!(
@@ -2397,10 +2401,10 @@ impl ExecutionAdapter {
 
     /// Executes `state` from the backend's default module as one result run with the default
     /// [`ResultRun`]: a state set without a work budget ([`Self::execute_result`]).
-    pub fn execute(
+    pub fn execute<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         self.execute_result(backend, state, budget, ResultRun::default())
@@ -2418,10 +2422,10 @@ impl ExecutionAdapter {
     /// producer's claim on either run (D40, [`crate::exclusion`]). Under a work bound the state set
     /// can reach past the path set; only a mutant's run is bounded, and any exclusion makes it
     /// `Unknown`.
-    pub fn execute_result(
+    pub fn execute_result<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
@@ -2438,10 +2442,10 @@ impl ExecutionAdapter {
     /// asked for a stop: an empty list would not tell a run that passed none from one whose
     /// backend lists none, so the adapter answers [`ExecutionAdapterFailure::Backend`] and runs
     /// nothing.
-    pub fn execute_result_stopped(
+    pub fn execute_result_stopped<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2494,11 +2498,11 @@ impl ExecutionAdapter {
         reason = "one request's inputs: the backend and its tables, the start, the budget, the run, \
                   the stop rules, their count and their condition, none of which belong to another"
     )]
-    pub fn execute_result_counted(
+    pub fn execute_result_counted<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2563,11 +2567,11 @@ impl ExecutionAdapter {
                   the stop rules, their count and their condition, the probe and the pattern its \
                   states are matched against, none of which belong to another"
     )]
-    pub fn execute_result_probed(
+    pub fn execute_result_probed<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2610,11 +2614,11 @@ impl ExecutionAdapter {
         clippy::too_many_arguments,
         reason = "Self::execute_result_probed's inputs"
     )]
-    pub fn execute_result_marked(
+    pub fn execute_result_marked<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2623,6 +2627,7 @@ impl ExecutionAdapter {
         probe: Option<RequestProbe<'_>>,
         matching: Option<&StateMatchRequest>,
     ) -> MarkedExecution {
+        let start = state.into();
         let unmarked = |execution| MarkedExecution {
             execution,
             marks: Vec::new(),
@@ -2652,7 +2657,7 @@ impl ExecutionAdapter {
             .and_then(|()| guards_order_free(requested, backend.capabilities()))
             .and_then(|()| {
                 with_definition(backend, |definition| {
-                    match uninhabited_variable(definition, &built.inhabitation, state) {
+                    match uninhabited_variable(definition, &built.inhabitation, start.state) {
                         Ok(None) => Ok(()),
                         Ok(Some(variable)) => {
                             Err(ExecutionAdapterFailure::UninhabitedVariable(variable))
@@ -2666,7 +2671,7 @@ impl ExecutionAdapter {
         }
         Self::result_once(
             backend,
-            state,
+            start,
             budget,
             (requested, self.reading_mode),
             condition,
@@ -2682,7 +2687,7 @@ impl ExecutionAdapter {
     )]
     fn result_once(
         backend: &mut Backend,
-        state: &Pattern,
+        start: RunStart<'_>,
         budget: ExecutionBudget,
         (requested, reading_mode): (Requested<'_>, ReadingModeArg),
         condition: Option<&mut dyn StopCondition>,
@@ -2690,7 +2695,7 @@ impl ExecutionAdapter {
         inhabitation: &Inhabitation,
         rewrites: &BTreeSet<String>,
     ) -> MarkedExecution {
-        let recorded = RecordedRun::of(backend, state);
+        let recorded = RecordedRun::of(backend, start.state);
         // The flags k-rust's facade converts the result, and so each mark, with.
         let asked = condition.is_some();
         let counted = requested.stop_count().is_some() || asked;
@@ -2699,7 +2704,7 @@ impl ExecutionAdapter {
         let outcome = match (condition, probe) {
             (None, None) => execute_with_watchdog(
                 backend,
-                state.clone(),
+                start,
                 budget,
                 requested,
                 reading_mode,
@@ -2707,7 +2712,7 @@ impl ExecutionAdapter {
             ),
             (Some(condition), None) => execute_with_watchdog(
                 backend,
-                state.clone(),
+                start,
                 budget,
                 requested,
                 reading_mode,
@@ -2718,7 +2723,7 @@ impl ExecutionAdapter {
                 let mut recording = Recording::new(probe, counted, asked);
                 let outcome = execute_with_watchdog(
                     backend,
-                    state.clone(),
+                    start,
                     budget,
                     requested,
                     reading_mode,
@@ -2854,17 +2859,17 @@ impl ExecutionAdapter {
     /// Execute once with every rewrite transition observed, retaining the states of each step:
     /// an observed path set without a work budget. An observation failure is returned
     /// separately from an execution failure.
-    pub fn execute_steps(
+    pub fn execute_steps<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<Result<SteppedExecution, StepRunFailure>, ExecutionAdapterFailure> {
         self.check_profile(backend)?;
-        let encoded = state.clone();
+        let start = state.into();
         let (inhabitation, ids, rewrites) = with_definition(backend, |definition| {
             let inhabitation = Inhabitation::of(definition);
-            match uninhabited_variable(definition, &inhabitation, state) {
+            match uninhabited_variable(definition, &inhabitation, start.state) {
                 Ok(None) => Ok((
                     inhabitation,
                     rewrite_ids(definition),
@@ -2878,10 +2883,10 @@ impl ExecutionAdapter {
             Ok(ids) => ids,
             Err(failure) => return Ok(Err(failure)),
         };
-        let recorded = RecordedRun::of(backend, state);
+        let recorded = RecordedRun::of(backend, start.state);
         let (result, timed_out) = execute_with_watchdog(
             backend,
-            encoded,
+            start,
             budget,
             STEPPED,
             self.reading_mode,
@@ -2947,19 +2952,19 @@ impl ExecutionAdapter {
     }
 
     /// Executes the stepped run's path-set request without observation rules.
-    pub fn execute_unobserved(
+    pub fn execute_unobserved<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<UnobservedExecution, ExecutionAdapterFailure> {
         self.check_profile(backend)?;
         let rewrites = with_definition(backend, |definition| Ok(rewrite_unique_ids(definition)))?;
-        let encoded = state.clone();
-        let recorded = RecordedRun::of(backend, state);
+        let start = state.into();
+        let recorded = RecordedRun::of(backend, start.state);
         let (result, timed_out) = execute_with_watchdog(
             backend,
-            encoded,
+            start,
             budget,
             STEPPED,
             self.reading_mode,
@@ -3718,7 +3723,7 @@ pub fn off_the_clock<R>(work: impl FnOnce() -> R) -> R {
 
 fn execute_with_watchdog(
     backend: &mut Backend,
-    state: Pattern,
+    start: RunStart<'_>,
     budget: ExecutionBudget,
     requested: Requested<'_>,
     reading_mode: ReadingModeArg,
@@ -3726,15 +3731,13 @@ fn execute_with_watchdog(
 ) -> Result<(KoreExecutionResult, bool), ExecutionAdapterFailure> {
     // The request starts at the start this side's definition admits, and passes the readings its
     // content rests on, which k-rust takes at the start and records on every leaf after it
-    // ([`admitted_start`], [`start_reading_args`]).
-    let start = with_definition(backend, |definition| {
-        admitted_start(definition, &state, reading_mode)
+    // ([`RunStart::admitted`], [`start_reading_args`]).
+    let (state, start_readings) = with_definition(backend, |definition| {
+        start
+            .admitted(definition, reading_mode)
             .map_err(|error| ExecutionAdapterFailure::InvalidState(error.to_string()))
     })?;
-    let (state, start_readings) = match start {
-        Some(start) => (start.pattern, start_reading_args(&start.content_readings)),
-        None => (state, Vec::new()),
-    };
+    let start_readings = start_reading_args(&start_readings);
     let token = CancellationToken::new();
     let fired = Arc::new(AtomicBool::new(false));
     // A zero budget has already expired; do not race the solver's entry poll against
@@ -3819,23 +3822,75 @@ fn execute_with_watchdog(
 ///
 /// Admission's refusal: a variable an initializer looks up that `state` does not bind, or, in
 /// a mode that does not read the evaluation, a start that cannot be built.
+///
+/// The readings `start` rests on ([`RunStart::readings`], those its assembly took) are the
+/// assembled start's own (k-rust `KompiledStart::content_readings`), which its admission keeps:
+/// the admission is that start written otherwise, so it rests on them as the start does.
 pub fn admitted_start(
     definition: &k_rust_backend::definition::BackendDefinition,
-    state: &Pattern,
+    start: RunStart<'_>,
     mode: ReadingModeArg,
 ) -> Result<Option<k_rust::kompile::AdmittedStart>, k_rust::kompile::ConfigurationError> {
-    let Pattern::Application { symbol, .. } = state else {
+    let Pattern::Application { symbol, .. } = start.state else {
         return Ok(None);
     };
     if definition.top_cell_initializer() != Some(symbol.name.as_str()) {
         return Ok(None);
     }
     k_rust::kompile::KompiledStart {
-        pattern: state.clone(),
-        content_readings: Vec::new(),
+        pattern: start.state.clone(),
+        content_readings: start.readings.to_vec(),
     }
     .admit(definition, mode.into())
     .map(Some)
+}
+
+/// The state a run or a search begins at and the readings it rests on as a whole, the readings
+/// it is the state it is only under: those the parses that assembled it took and those of the
+/// macro rules its expansion instantiated (k-rust `KompiledStart::content_readings`, at its
+/// root; kink-corpus `InputAssembler::assemble`, a test's `start_readings`). A state no parse
+/// gave (a state a run reached, a KORE state a case gives) rests on none, and converts from its
+/// pattern ([`From<&Pattern>`]). A test's start converts from its pattern too, so a caller that
+/// runs a test passes [`Self::new`] with the test's readings: a start run without them is run
+/// under readings it records nowhere.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RunStart<'a> {
+    pub state: &'a Pattern,
+    pub readings: &'a [k_rust::kompile::ContentReading],
+}
+
+impl<'a> RunStart<'a> {
+    /// `state`, resting on `readings`.
+    #[must_use]
+    pub const fn new(state: &'a Pattern, readings: &'a [k_rust::kompile::ContentReading]) -> Self {
+        Self { state, readings }
+    }
+
+    /// The start a run of this state sends on `definition` in reading mode `mode`, and the
+    /// readings it passes ([`start_reading_args`]): an initializer application's admission with
+    /// its readings ([`admitted_start`]); every other state as given, with the readings it rests
+    /// on, since it is the state it is only under them however the definition reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`admitted_start`]'s.
+    pub fn admitted(
+        self,
+        definition: &k_rust_backend::definition::BackendDefinition,
+        mode: ReadingModeArg,
+    ) -> Result<(Pattern, Vec<k_rust::kompile::ContentReading>), k_rust::kompile::ConfigurationError>
+    {
+        Ok(match admitted_start(definition, self, mode)? {
+            Some(start) => (start.pattern, start.content_readings),
+            None => (self.state.clone(), self.readings.to_vec()),
+        })
+    }
+}
+
+impl<'a> From<&'a Pattern> for RunStart<'a> {
+    fn from(state: &'a Pattern) -> Self {
+        Self::new(state, &[])
+    }
 }
 
 /// The readings an admitted start's content rests on ([`admitted_start`],

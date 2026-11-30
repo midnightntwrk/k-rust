@@ -1588,7 +1588,7 @@ impl<'a> BaselineRunner<'a> {
             &adapter,
             &mut backend,
             &test.id,
-            &test.initial_state,
+            test.start(),
             self.budget,
             ResultRun {
                 max_work: self.baseline_max_work,
