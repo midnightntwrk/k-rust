@@ -1451,7 +1451,9 @@ labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models
 # KDADDLIT (kore.k section 11, dvNone; section 16, bareSort): a \dv whose decoded text is no literal
 # of its sort, at a sort kk:t405-hook-attribute (11)-(13) does not settle (a hooked sort other than
 # Int, Bool and Bytes, FLOAT.Float's "f" among them; a sort with neither hook nor hasDomainValues),
-# is valid and held as written, a pattern only the text's own sentences constrain; a hook at it is
+# is valid and held as written (not at an MInt sort: an MInt text of no MInt literal's form is
+# t815 (7)'s point to write later, which the row does not cover, a8's ruling (1) of 2026-11-30; the
+# rules exclude it, and a hook there keeps KK-WAVE0-S2-HOOK-LIT), a pattern only the text's own sentences constrain; a hook at it is
 # the application itself (rule t815-hook-held, shared with t405's settled sorts). Alternative
 # not-valid: t815-not-valid-taken (the \dv refused naming t815), killed by
 # c80-h1-unhooked-sortint (the start {\dv{SortInt{}}("+007")} against refused).

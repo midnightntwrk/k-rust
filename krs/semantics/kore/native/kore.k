@@ -7849,16 +7849,26 @@ module KORE-NATIVE
                  | litArg(DvLit, HArgs)           [function, total, symbol(litArg)]
   rule argsOf(_, .KorePatterns) => hargs(.List)
   rule argsOf(At, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => argOf(At, V, argsOf(At, Vs))
-  rule argOf(At, \dv { S:KoreSort } ( L:KoreString ), A) => litArg(litOf(At, S, L), A)
+  rule argOf(At, \dv { S:KoreSort } ( L:KoreString ), A) => litArg(argLit(domainSort(At, S, "MINT.MInt"), litOf(At, S, L)), A)
   rule argOf(_, _, _) => hargsNoDv [owise]
+  // KDADDLIT, a8's ruling (1) of 2026-11-30. An MInt \dv whose text has no MInt literal's form at all
+  // is kk:t815-dv-outside-domain (7)'s third point to write later, which the entry does not rule, and
+  // the registry row dv-outside-domain covers only what the entry leaves open; so it is not held
+  // (hargsHeld, below) and a hook at it keeps its literal ticket (hargsNoLit, litTicket), as before
+  // KDADDLIT. dvLitMIntNone is read by litArg alone (its owise).
+  syntax DvLit ::= "dvLitMIntNone"     [symbol(dvLitMIntNone)]   // an MInt text of no MInt literal's form, as a hook's argument
+                 | argLit(Bool, DvLit) [function, total, symbol(argLit)]   // at an MInt sort, the literal read
+  rule argLit(true, dvLitNone) => dvLitMIntNone
+  rule argLit(_, D:DvLit) => D [owise]
   rule litArg(_, hargsNoDv) => hargsNoDv
   rule litArg(dvLitInt(I), hargs(L)) => hargs(ListItem(hInt(I)) L)
   rule litArg(dvLitBool(B), hargs(L)) => hargs(ListItem(hBool(B)) L)
   rule litArg(_, _) => hargsNoLit [owise]
   // KDADDLIT. A \dv whose decoded text is no literal of its sort (dvLitNone) is a pattern of its
   // sort that only the text's own sentences constrain: at INT.Int, BOOL.Bool and BYTES.Bytes by
-  // kk:t405-hook-attribute (11)-(13), settled; at any other sort by kk:t815-dv-outside-domain's
-  // decided default no-sentence (registry row dv-outside-domain; dvNone, below). The text states no
+  // kk:t405-hook-attribute (11)-(13), settled; at any other sort but an MInt sort (argLit, above:
+  // t815 (7), not ruled) by kk:t815-dv-outside-domain's decided default no-sentence (registry row
+  // dv-outside-domain; dvNone, below). The text states no
   // value of it, so none of a hook applied at it: whether the application denotes an element, and
   // which, is what the hook's sentences and the \dv's give, and the run holds the application itself
   // (hargsHeld, hookBy, hookRestBy's evHookHeld, rule t815-hook-held), as it holds the \dv
@@ -7932,8 +7942,12 @@ module KORE-NATIVE
   //   - at INT.Int, BOOL.Bool and BYTES.Bytes (settledSort) kk:t405-hook-attribute (11), (12) and
   //     (13) settle it: K's text gives it no denotation and the convention states nothing of it
   //     (rule t405-no-literal-held);
+  //   - at an MInt sort, a text of no MInt literal's form is kk:t815-dv-outside-domain (7)'s point to
+  //     write later, which neither the entry nor its registry row rules (a8's ruling (1), 2026-11-30):
+  //     neither rule below fires there; the \dv is the value as written (dvValue's owise), as before
+  //     KDADDLIT, and a hook at it keeps its literal ticket (argLit, section 11);
   //   - at any other sort, a hooked sort whose literal language the text is outside (FLOAT.Float's
-  //     "f", "1.0p24", "e5"; an MInt text of no MInt literal's form) or a sort with neither a hook nor
+  //     "f", "1.0p24", "e5") or a sort with neither a hook nor
   //     hasDomainValues{}() (bareSort, below), kk:t815-dv-outside-domain decides it: registry row
   //     dv-outside-domain, decided default no-sentence (a8, 2026-11-30, accepting KCore's row): the
   //     text is valid, and nothing is refused for validity (rule t815-no-sentence-held). The other
@@ -7944,8 +7958,8 @@ module KORE-NATIVE
   syntax EvRes ::= dvValueIn(Map, DvLit, KoreSort, KoreString) [function, total, symbol(dvValueIn)]
                  | dvNone(Bool, KoreSort, KoreString)          [function, total, symbol(dvNone)]   // the sort one t405 settles, the sort, the text
   syntax Bool ::= settledSort(Map, KoreSort) [function, total, symbol(settledSort)]
-  rule dvValueIn(At, dvLitNone, S:KoreSort, L:KoreString) => dvNone(settledSort(At, S), S, L)
-  rule dvValueIn(_, D:DvLit, S:KoreSort, L:KoreString) => dvValue(D, S, L) [owise]
+  rule dvValueIn(At, dvLitNone, S:KoreSort, L:KoreString) => dvNone(settledSort(At, S), S, L) requires notBool domainSort(At, S, "MINT.MInt")
+  rule dvValueIn(_, D:DvLit, S:KoreSort, L:KoreString) => dvValue(D, S, L) [owise]   // an MInt text of no literal's form among them (a8's ruling (1), below)
   rule settledSort(At, S:KoreSort) => domainSort(At, S, "INT.Int") orBool domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "BYTES.Bytes")
   rule [t405-no-literal-held]: dvNone(true, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L )))
   rule [t815-no-sentence-held]: dvNone(false, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L )))
