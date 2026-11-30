@@ -1,0 +1,215 @@
+//! `run --progress`'s lines of a mutation's slices and of the run's rate (README "run",
+//! `--progress`): one line per finished slice of a live call (`Search::full_slices`,
+//! `Search::kill_slices`) with the programs per minute over the last ten minutes and an
+//! estimate for the mutation, a heartbeat at least every minute while a slice runs, and one line
+//! per mutation with the mutations per hour and an estimate for the run.
+//!
+//! These lines read the clock, so unlike the run's other lines they are not functions of the
+//! corpus and the cache; nothing reads them, and no row, record, document or lock depends on
+//! them.
+
+use std::collections::VecDeque;
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::time::{Duration, Instant};
+
+/// The most time between two lines while a slice runs: its heartbeat.
+pub(super) const HEARTBEAT: Duration = Duration::from_secs(60);
+
+/// How far back the programs-per-minute rate of a slice's line looks.
+const WINDOW: Duration = Duration::from_secs(600);
+
+/// Where `run --progress` prints, and what its slice and rate lines read.
+#[derive(Default)]
+pub(super) struct Progress<'a> {
+    /// The command's progress, `None` without `--progress`.
+    pub(super) line: Option<&'a (dyn Fn(&str) + Sync)>,
+    /// The mutation now searched: its place (from 1), how many the run selected, and its id.
+    turn: Option<(usize, usize, String)>,
+    /// Each finished slice of the run within [`WINDOW`]: when it ended and how many programs
+    /// the mutant ran in it.
+    finished: VecDeque<(Instant, usize)>,
+    /// When the run's first slice started.
+    first_slice: Option<Instant>,
+    /// When the run's first mutation started.
+    started: Option<Instant>,
+}
+
+/// What a heartbeat prints while a slice runs ([`with_heartbeat`]).
+pub(super) type Beat<'a> = Option<(&'a (dyn Fn(&str) + Sync), String)>;
+
+impl<'a> Progress<'a> {
+    /// The progress of a run that prints to `line`, or nothing with `None`.
+    pub(super) fn new(line: Option<&'a (dyn Fn(&str) + Sync)>) -> Self {
+        Self {
+            line,
+            ..Self::default()
+        }
+    }
+
+    /// The mutation at `position` (from 0) of `count` starts being searched.
+    pub(super) fn start_mutation(&mut self, position: usize, count: usize, id: &str) {
+        self.started.get_or_insert_with(Instant::now);
+        self.turn = Some((position + 1, count, id.to_owned()));
+    }
+
+    /// The lines' start: ``run: mutation i of N, `id` ``.
+    fn prefix(&self) -> Beat<'a> {
+        let line = self.line?;
+        let (place, count, id) = self.turn.as_ref()?;
+        Some((line, format!("run: mutation {place} of {count}, `{id}`")))
+    }
+
+    /// A slice of the mutation's live call starts; what its heartbeat prints, with `done` of
+    /// `total` programs of the call run and `running` in the slice.
+    pub(super) fn slice_started(&mut self, done: usize, total: usize, running: usize) -> Beat<'a> {
+        self.first_slice.get_or_insert_with(Instant::now);
+        let (line, prefix) = self.prefix()?;
+        Some((
+            line,
+            format!("{prefix}: {done} of {total} programs done, {running} running"),
+        ))
+    }
+
+    /// Slice `slice` (from 1) of `slices` of the mutation's live call finished, the mutant having
+    /// run `live` programs in it and `done` of the call's `total` so far.
+    pub(super) fn slice_done(
+        &mut self,
+        slice: usize,
+        slices: usize,
+        done: usize,
+        total: usize,
+        live: usize,
+    ) {
+        let now = Instant::now();
+        self.finished.push_back((now, live));
+        while self
+            .finished
+            .front()
+            .is_some_and(|(at, _)| now.duration_since(*at) > WINDOW)
+        {
+            self.finished.pop_front();
+        }
+        let Some((line, prefix)) = self.prefix() else {
+            return;
+        };
+        let since = self.first_slice.unwrap_or(now);
+        let span = now.duration_since(since).min(WINDOW).as_secs_f64() / 60.0;
+        let programs = self.finished.iter().map(|(_, live)| live).sum::<usize>();
+        #[allow(clippy::cast_precision_loss)]
+        let rate = if span > 0.0 {
+            programs as f64 / span
+        } else {
+            0.0
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let eta = estimate(total.saturating_sub(done) as f64, rate / 60.0);
+        line(&format!(
+            "{prefix}: slice {slice} of {slices} ({done} of {total} programs), {live} live this \
+             slice, {rate:.1} programs/min over the last 10 min, ETA for this mutation {eta}"
+        ));
+    }
+
+    /// The mutation's row is decided, `done` of the run's `count`: the run-wide rate.
+    pub(super) fn mutation_done(&self, done: usize, count: usize) {
+        let Some(line) = self.line else {
+            return;
+        };
+        let hours = self
+            .started
+            .map_or(0.0, |at| at.elapsed().as_secs_f64() / 3600.0);
+        #[allow(clippy::cast_precision_loss)]
+        let rate = if hours > 0.0 {
+            done as f64 / hours
+        } else {
+            0.0
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let eta = estimate(count.saturating_sub(done) as f64, rate / 3600.0);
+        line(&format!(
+            "run: {done} of {count} mutations, {rate:.1}/h, ETA {eta}"
+        ));
+    }
+}
+
+/// The time `left` units take at `per_second` units a second: `0s` when nothing is left,
+/// `unknown` at no rate.
+fn estimate(left: f64, per_second: f64) -> String {
+    if left <= 0.0 {
+        return "0s".to_owned();
+    }
+    if per_second <= 0.0 || !per_second.is_finite() {
+        return "unknown".to_owned();
+    }
+    let seconds = (left / per_second).round();
+    if !seconds.is_finite() || seconds > 1e9 {
+        return "unknown".to_owned();
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let seconds = seconds as u64;
+    match seconds {
+        0..60 => format!("{seconds}s"),
+        60..3600 => format!("{}m {:02}s", seconds / 60, seconds % 60),
+        _ => format!("{}h {:02}m", seconds / 3600, seconds % 3600 / 60),
+    }
+}
+
+/// `work`, with `beat`'s line printed every [`HEARTBEAT`] while it runs, so a long slice is
+/// never silent for more than that; without a beat, `work` alone.
+pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
+    let Some((line, text)) = beat else {
+        return work();
+    };
+    let (stop, stopped) = channel::<()>();
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(HEARTBEAT) {
+                line(&text);
+            }
+        });
+        // However `work` ends, a panic included, `stop` is dropped and the heartbeat ends.
+        let result = work();
+        drop(stop);
+        result
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn estimates_read_as_spans() {
+        assert_eq!(estimate(0.0, 1.0), "0s");
+        assert_eq!(estimate(5.0, 0.0), "unknown");
+        assert_eq!(estimate(30.0, 1.0), "30s");
+        assert_eq!(estimate(125.0, 1.0), "2m 05s");
+        assert_eq!(estimate(7260.0, 1.0), "2h 01m");
+    }
+
+    #[test]
+    fn a_finished_slice_prints_its_line_and_the_heartbeat_its_text() {
+        let lines = std::sync::Mutex::new(Vec::<String>::new());
+        let print = |line: &str| lines.lock().unwrap().push(line.to_owned());
+        let mut progress = Progress::new(Some(&print));
+        progress.start_mutation(1, 4, "m");
+        let beat = progress.slice_started(0, 40, 32);
+        assert_eq!(
+            beat.as_ref().map(|(_, text)| text.as_str()),
+            Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
+        );
+        assert_eq!(with_heartbeat(beat, || 7), 7);
+        progress.slice_done(1, 2, 32, 40, 32);
+        progress.mutation_done(2, 4);
+        let lines = lines.lock().unwrap().clone();
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(
+            lines[0].starts_with(
+                "run: mutation 2 of 4, `m`: slice 1 of 2 (32 of 40 programs), 32 live this \
+                 slice, "
+            ) && lines[0].contains(" programs/min over the last 10 min, ETA for this mutation "),
+            "{lines:?}"
+        );
+        assert!(lines[1].starts_with("run: 2 of 4 mutations, "), "{lines:?}");
+        assert!(lines[1].contains("/h, ETA "), "{lines:?}");
+    }
+}
