@@ -485,15 +485,19 @@ lean = "KCore returns the input infinity with its sign and format. test/SchemaDo
 name = "float-zero-product-sign"
 entry = "kk:t143-float-special-operands"
 point = "zero-product-sign"
-reason = "Undecided: the row is added so that the entry's readings of the point may be written (krs/semantics/kore/SCHEMA.md 2.4, 'A reading's points'); KCore decides it."
-status = "undecided"
+default = "operand-signs"
+reason = '''A Float has two zeros, and a zero's sign says on which side of 0 it stands. The literals 0.0 and -0.0 write it (domains.md:1495; row float-zero-literal-sign), --Float flips it (1554; row float-neg-zero), and row float-zero-divisor reads x /Float -0.0 as the infinity on that side. operand-signs keeps that one sense through *Float and /Float: the sign of a product or a quotient is the product of the operands' signs at a zero, as at every nonzero result the sentences compute (1556-1558). So x *Float -1.0 and --Float x are one value at every x, zeros included. 1.0 /Float (x *Float y) has the sign of the product of 1.0 /Float x and 1.0 /Float y, and multiplying by 1.0 changes no value. exact-value-sign would make -0.0 *Float 1.0 the positive zero and 0.0 *Float -1.0 another value than --Float 0.0. A zero's side, which the other zero rows keep, would then be lost at the first product, and 1.0 /Float (-0.0 *Float 1.0) would be the opposite infinity of 1.0 /Float -0.0. The literal sentence that exact-value-sign carries over brings a written rational, which has no zero side, into a format (kk:t537-rat2float-nearest (4)). Here an operand that is a zero already names its side, and the product's value 0 does not undo that. This is IEEE 754's sign of a product and a quotient, which a K user implementing a language's * and / expects. Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: KFloat.prod? and the quotient leave a zero result of a zero operand open (FloatDomain.lean:250-254, 286-291: 'A zero factor leaves the sign open'), where the default states the zero of the operands' sign product. Fix: give prod? and divWithZero's zero-dividend case that zero."
 
 [[parameter]]
 name = "float-round-zero-sign"
 entry = "kk:t143-float-special-operands"
 point = "round-zero"
-reason = "Undecided: the row is added so that the entry's readings of the point may be written (krs/semantics/kore/SCHEMA.md 2.4, 'A reading's points'); KCore decides it."
-status = "undecided"
+default = "round-keeps-zero"
+reason = '''roundFloat rounds a float to a specified precision and exponent range (domains.md:1579-1582). Rounding matters only where the operand is no value of the target format (row float-inexact-conversion), and a datum whose value the format holds is that value there, as the sentence gives every nonzero such datum its own value. Both zeros are values of every format, and a zero's sign is part of the datum: the literals write it (row float-zero-literal-sign), and --Float, *Float and /Float keep it (rows float-neg-zero, float-zero-product-sign). So roundFloat(-0.0, p, e) is the negative zero of (p, e): round-keeps-zero. Changing a format then never changes a zero's side, and 1.0 /Float roundFloat(-0.0, 24, 8) is the negative infinity, as 1.0 /Float -0.0 is (row float-zero-divisor). exact-value-sign would read roundFloat at -0.0 as rounding the rational 0, which has no side, and give the positive zero. That would make roundFloat change a datum the format already holds, the one case where it would. This is IEEE 754's convertFormat, which keeps a zero's sign. Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: roundFloat leaves the result open at a zero operand (Hooks.lean:907-908), where the default states the zero of the operand's sign. Fix: give roundFloat at a zero the zero of its sign in the target format."
 
 [[parameter]]
 name = "substr-start-after-end"
