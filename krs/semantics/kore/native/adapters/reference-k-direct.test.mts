@@ -47,6 +47,9 @@
 //   c246-load-refused           recorded live (same build) on the native control
 //                               c246-collslice-list-index-arg: step 0c marks Lblz, at the INT.Int
 //                               sort SortN, a constructor, and the server refuses to load DEF;
+//   n21-load-refused, c113-load recorded live (kore-rpc, binding of main's crates/k-rust-napi,
+//                               2026-11-30), each on DEF after step 0a and 0b, where 0c stops:
+//                               the server refuses n21's (ErrorVerify), loads c113's;
 //   c403-undecided              recorded live (kore-rpc, binding 26bfc65106, 2026-11-29) on the native
 //                               control c403-setvar-rhs-only: the search answers \bottom, the start
 //                               steps to one state at depth 1, which is stuck: could-not-apply
