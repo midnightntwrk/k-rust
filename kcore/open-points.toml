@@ -627,15 +627,6 @@ status = "decided"
 lean = '''Agrees. KBytes.memset gives none at every negative count and silentTable excludes these points.'''
 
 [[parameter]]
-name = "bytes-string-char-map"
-entry = "kk:t461-bytes-string-char-map"
-default = "latin1"
-reason = "Bytes2String and String2Bytes convert between a Bytes and a String with no encoding named (domains.md:2089-2096), while the library offers decodeBytes and encodeBytes for conversions through an encoding, each taking the encoding's name (2010-2016). So these two should be the conversion that needs none, each byte the character of the same number and back, the original's content carried over element for element, which the copy sentence admits though it does not decide it (kk:t461-bytes-string-char-map (2)). Under latin1 String2Bytes(Bytes2String(B)) is B at every B, so any Bytes can be carried through a String and back, and Bytes2String of 0xc3, 0xa9 is the two-character \"\\xc3\\xa9\", not a decoding no argument asked for; both backends give latin1's values at every point it names, as evidence only. Haskell's failure above 255 leaves String2Bytes without a value where it is declared total (2096), and LLVM's bytes follow how the literal is spelled, so that \"\\u00e9\" would give two bytes where \"\\xe9\", the same String at a code point latin1 names, gives one, which is no function of the String that the copy sentence describes."
-status = "decided"
-lean = "Weaker than the default: BytesConvLaws leaves the map open (LibParamLawsBytes.lean:33-44) and the conversions are parameters (Hooks.lean:22); the witness is latin1 (LibParamLawsBytes.lean:119-130). Fix: state latin1 at bytes and at code points at most 255."
-differs = "LLVM stores a code point above 255 as UTF-8 and copies those bytes; a KORE text spelling a code point at most 255 as \\u00HH would be stored as two bytes, against the \\xHH spelling of the same string: a divergence, not a reading."
-
-[[parameter]]
 name = "memset-empty-value-range"
 entry = "kk:t478-memset-empty-in-range"
 default = "letter"
