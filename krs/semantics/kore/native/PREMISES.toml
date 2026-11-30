@@ -120,7 +120,9 @@ t423-condnf-unread-closure-dropped = ["ends"]
 # NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
 c11-any-member-taken = ["defaults"]
 match-keeps-first-ticket = ["commute"]
-and-keeps-first-ticket = ["commute"]
+# WORSEEV: kk:t12-eq-priority-owise's no model, judged over facts a decided default may state, taken
+# as resting on the text alone, so it dominates a ticket beside it (rule worseev-other-id-not-text).
+worseev-t12-text-alone-taken = ["commute", "defaults"]
 int-value-signed-spelling = ["hooks"]
 int-literal-plus-unread = ["hooks"]
 int-literal-minus-unread = ["hooks"]
