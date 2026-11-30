@@ -2807,7 +2807,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "911afa44e4e60a63c83f9aacc6c0e8ee8ec4207008fac736cf815fda2c7dfb22",
+                "b92e051109960b3b17448c4e0ea6aa37271a88a430189abe55975318334a798d",
             ),
             passage(
                 "## Implementation-chosen hook values",
