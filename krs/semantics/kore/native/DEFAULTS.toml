@@ -899,6 +899,18 @@ parameter = "float-format-nonpositive-field"
 reading = "kk:t442-float-nonpositive-format-field#no-value"
 labels = ["KORE-NATIVE.t442-float-format-nonpositive-field"]
 
+# FLOATMIN11 (kore.k, fMinTk): minValueFloat(1, 1), at p1x1, whose finite data are its two zeros, has
+# no value, given under fField's format ticket, which says only that the host is not asked.
+# Alternatives: some-value, t525-min-no-positive-datum-some-value-taken; rest,
+# t525-min-no-positive-datum-rest-taken; both killed by
+# native/controls/c1333-float-minvalue-t525-p1x1.
+[[default]]
+entry = "kk:t525-float-bounds-no-positive-datum"
+parameter = "float-min-value-off-domain"
+point = "min-no-positive-datum"
+reading = "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value"
+labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
