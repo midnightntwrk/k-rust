@@ -1003,6 +1003,14 @@ status = "decided"
 lean = '''Agrees. Same-format finite arithmetic rounds to nearest, ties to even, with signed overflow and underflow. The hooks use Lean’s rounding and division at modeled formats and roundRatio at thin formats.'''
 
 [[parameter]]
+name = "float-transcendental-rounding"
+entry = "kk:t824-float-log-tan-asin-acos-operands"
+default = "nearest-even"
+reason = '''logFloat, tanFloat, asinFloat and acosFloat compute the logarithm, tangent, arcsine and arccosine of a float, and their result is a Float of the operand's format. At every finite binary64 operand in their domain, except those whose result is 0, the real result is no datum of the format (kk:t824-float-log-tan-asin-acos-operands). So the operation has to put it into the format, or a computation as plain as logFloat(2.0) would have no value and the operations would not do what they exist for. That is the ground row float-inexact-arithmetic-rounding gives +Float and its kin (kk:t804-float-inexact-arithmetic), and row float-inexact-conversion gives Int2Float and roundFloat (kk:t142-float-inexact-rounding). FLOAT's one way of putting an exact value into a format is "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (domains.md:1481-1483), read as IEEE 754's roundTiesToEven with overflow to the infinity and underflow to the zero of the result's sign (row float-literal-above-range). nearest-even carries that sentence to these four, so FLOAT rounds one way at every operation that computes a real number. unnamed-or-none would leave each such application one value no sentence names, or none (kk:t405-hook-attribute (14), kk:t468-rand-uuid-results), at almost every operand, as if no sentence said how FLOAT brings an exact value into a format. Implementations compute these functions to within a unit in the last place, not always correctly rounded, so a reference backend may depart by one unit; that is a departure, not a reading. The section's naming of IEEE 754, which only recommends these operations, states no value (kk:t140-float-ieee-references). Neither backend is measured.'''
+status = "decided"
+lean = "Weaker than the default: logFloat, tanFloat, asinFloat and acosFloat are parameters of the reading with no value, as operations IEEE 754 only recommends (Hooks.lean:24-27). Fix: read each as the nearest datum of its exact result, ties to even."
+
+[[parameter]]
 name = "float-to-int-non-finite"
 entry = "kk:t143-float-special-operands"
 point = "float2int-non-finite"
@@ -1158,6 +1166,14 @@ default = "exponent"
 reason = '''The exponent bits of a Float record an exponent, and what their value is as an integer depends on how they are read: as e in the datum's value 1.f times 2^e, which the representation sentence and the precision's optional leading 1 determine (domains.md:1481-1488; kk:t728-float-exponent (2)), or as the biased field, which needs a bias 2^(M-1) - 1 that no K sentence writes (kk:t728-float-exponent (4)(a), that reading's step most open to reversal). A total operation the text gives one value at every Float should give the one K's own sentences determine, and IEEE 754 itself calls the field the biased exponent and e the exponent. e is also what a user retrieving an exponent wants, as C's ilogb and Java's Math.getExponent give it: 0 at 1.0 and 1.0f, 1 at 2.0, -1 at 0.5. LLVM gives those values (crates/k-rust/tests/fixtures/reference/hooks, evidence-probe16-cases, cases 004-007), as evidence only.'''
 status = "decided"
 lean = "Weaker than exponent. exponentFloat is one of the uninterpreted total parameters, with a result of the declared sort under ParamsTotal (test/TieE6ParamFloat.lean:1373-1376). The FLOAT hooks implement exponentBitsFloat for the width (KcoreSpec/Hooks.lean:561)."
+
+[[parameter]]
+name = "float-exponent-subnormal"
+entry = "kk:t825-float-exponent-subnormal"
+default = "exponent-emin"
+reason = '''Row float-exponent-value decides that exponentFloat gives the exponent the representation records, the e of a datum's value 1.f times 2^e, not the biased field (kk:t728-float-exponent). The representation K describes writes a datum with the precision's leading 1 optional (domains.md:1487-1488): a subnormal datum is written 0.f times 2^emin, with no leading 1 (kk:t825-float-exponent-subnormal (2)). So the exponent the representation records there is emin, -1022 at binary64 and -126 at binary32: exponent-emin. The exponent code shared by the subnormal data then records emin, as every other code records its normal values' exponent. exponent-leading-bit renormalizes the value as 1.g times 2^e' with e' below emin, an exponent the representation records in no field and the format has no datum of. That is a property of the real number, not of the Float's exponent bits, which are what the sentence retrieves (1524). field gives 0, the bits spelled as an integer, the reading row float-exponent-value already set aside. Two subnormal data then share exponentFloat with each other and with the least normal datum; their significands tell them apart, as at any exponent. The row float-exponent-value cites C's ilogb and Java's getExponent at normal data; at subnormals they part (ilogb gives the leading bit, getExponent and LLVM give -1023, the field less its bias, which no K sentence writes). LLVM's -1023 (PROBE16, case 009) is a departure, as evidence only.'''
+status = "decided"
+lean = "Weaker than the default: exponentFloat is an uninterpreted total parameter (test/TieE6ParamFloat.lean:1373-1376), so it gives some Int and not emin at a subnormal. Fix: give emin at every subnormal datum."
 
 [[parameter]]
 name = "string-count-overlapping-occurrences"
