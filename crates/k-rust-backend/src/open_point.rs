@@ -367,7 +367,10 @@ open_points! {
     /// (`term::SymbolAttributes::constructor_equated`). Its no confusion is built in, recorded
     /// nowhere, at every separating site but one: the deferred definedness of a set literal
     /// whose elements are apart by it (`deferred::literal_collection`, ruling a8) asks the
-    /// reading ([`rests_on_constructors_unless_equated`]).
+    /// reading ([`rests_on_constructors_unless_equated`]) where the apartness's route rests on
+    /// the attribute alone (`term::head::ConstructorGround::AttributeOnly`): a clash or
+    /// decomposition a written sentence states (ruling a8, 2026-11-30), or one at `kseq` and
+    /// `dotk`, asks nothing.
     pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications

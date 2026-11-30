@@ -1410,16 +1410,18 @@ fn literal_collection(
 ///   sentence gives one value reads kk:t400-ctor-functional's `one-value`, and a `function{}()`
 ///   application needs none of its own, kk:t244's bound giving it at most one value at each
 ///   element of its arguments).
-/// - Otherwise the condition holds where every pair is apart
-///   (`definedness::elements_are_apart`, which reads sentence (a) of kk:t440 where a pair is
-///   apart only at two hookless literals). Where a pair's apartness may rest on a free
-///   constructor's clash or decomposition, the no confusion `constructor{}()` states unless an
-///   equation of the theory heads the symbol, it reads kk:t396-ctor-attribute-alone's
-///   `constructors-unless-equated` (`open_point::rests_on_constructors_unless_equated`).
-///   Which part of the search separated the pair is not reported (`head::Apart` carries no
-///   route), so the reading is asked wherever a free constructor's application is in the pair,
-///   which may ask it of a pair a sort injection or a domain value separates: over-asking,
-///   never a decision without the reading.
+/// - Otherwise the condition holds where every pair is apart (`definedness::elements_apart`,
+///   which reads sentence (a) of kk:t440 where a pair is apart only at two hookless literals).
+///   Where a pair's route rests on a free constructor's clash or decomposition that only
+///   `constructor{}()` states, no written sentence (`head::ConstructorGround::AttributeOnly`),
+///   it reads kk:t396-ctor-attribute-alone's `constructors-unless-equated`
+///   (`open_point::rests_on_constructors_unless_equated`); a route through written
+///   no-confusion sentences, through `kseq` and `dotk`, or by sorts, injections, domain values
+///   or a reading pair reads nothing of kk:t396. The search reports the first route it finds,
+///   so a pair it separates through the attribute where another route exists still asks. Two
+///   certified normal forms apart only by failing to match report no route, and ask the reading
+///   wherever a free constructor's application is in the pair: over-asking, never a decision
+///   without the reading.
 /// - Elsewhere it stays open.
 ///
 /// Every point is asked only once the decision is settled (`builtin::asked_once_settled`): a
@@ -1445,16 +1447,22 @@ fn set_items_decision_in_scope(
             return at_most_one_element(left).then_some(DeferredDecision::Refuted);
         }
     }
-    let mut on_constructors = false;
+    use crate::definedness::ElementsApart;
+    use crate::term::head::ConstructorGround;
+    let mut on_attribute = false;
     for (index, left) in elements.iter().enumerate() {
         for right in &elements[index + 1..] {
-            if !crate::definedness::elements_are_apart(definition, left, right) {
-                return None;
-            }
-            on_constructors |= holds_free_constructor(left) || holds_free_constructor(right);
+            on_attribute |= match crate::definedness::elements_apart(definition, left, right)? {
+                ElementsApart::Searched(apart) => {
+                    apart.constructor_ground() == Some(ConstructorGround::AttributeOnly)
+                }
+                ElementsApart::Matching => {
+                    holds_free_constructor(left) || holds_free_constructor(right)
+                }
+            };
         }
     }
-    if on_constructors && !crate::open_point::rests_on_constructors_unless_equated() {
+    if on_attribute && !crate::open_point::rests_on_constructors_unless_equated() {
         return None;
     }
     Some(DeferredDecision::Established)

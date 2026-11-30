@@ -1230,12 +1230,31 @@ pub(crate) fn elements_are_apart(
     left: &Term,
     right: &Term,
 ) -> bool {
+    elements_apart(definition, left, right).is_some()
+}
+
+/// Which of [`elements_are_apart`]'s disjuncts separated two elements.
+pub(crate) enum ElementsApart {
+    /// The apartness search, with its route ([`Apart::constructor_ground`]).
+    Searched(Apart),
+    /// Two certified normal forms that fail to match in both directions, which reports no
+    /// route: the failure may be a free constructor's clash or decomposition.
+    Matching,
+}
+
+/// [`elements_are_apart`], saying which disjunct decided, for a reader that records what its
+/// answer rests on.
+pub(crate) fn elements_apart(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<ElementsApart> {
     #[cfg(test)]
     APARTNESS_CHECKS.set(APARTNESS_CHECKS.get() + 1);
-    if terms_apart(Some(definition.sort_graph()), left, right).is_some() {
-        return true;
+    if let Some(apart) = terms_apart(Some(definition.sort_graph()), left, right) {
+        return Some(ElementsApart::Searched(apart));
     }
-    apart_by_matching(definition, left, right)
+    apart_by_matching(definition, left, right).then_some(ElementsApart::Matching)
 }
 
 /// [`elements_are_apart`]'s second disjunct: two certified normal forms that fail to match in

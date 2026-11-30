@@ -589,8 +589,22 @@ fn a_request_whose_definedness_depends_on_an_impure_application_is_refused() {
 
 /// A `SET.Set` of `KItem`s, with `SortS`'s constructors `a`, `b` and `box(Int)` declared
 /// `constructor{}()` alone (no one-value sentence), the functions `fn(S)` and `fnInt(Int)`
-/// without an equation, and the hookless token sort `SortKey`, each injected into `KItem`.
+/// without an equation, and the hookless token sort `SortKey`, each injected into `KItem`. A
+/// hand-written text: no sentence states the constructors' no confusion.
 fn set_definition() -> BackendDefinition {
+    set_definition_with("")
+}
+
+/// [`set_definition`] with the sentences kompile writes, tagged `constructor{}()`, for the no
+/// confusion of `a` and `box` (form F2) and `box`'s injectivity (form F3).
+fn kompiled_set_definition() -> BackendDefinition {
+    set_definition_with(
+        r"axiom{R} \not{SortS{}}(\and{SortS{}}(a{}(), box{}(X0:SortInt{}))) [constructor{}()]
+          axiom{R} \implies{SortS{}}(\and{SortS{}}(box{}(X0:SortInt{}), box{}(Y0:SortInt{})), box{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]",
+    )
+}
+
+fn set_definition_with(sentences: &str) -> BackendDefinition {
     let subsort = |sort: &str| {
         format!(
             r"axiom{{R}} \exists{{R}}(Value:SortKItem{{}}, \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{{sort}, SortKItem{{}}}}(From:{sort}))) [subsort{{{sort}, SortKItem{{}}}}()]"
@@ -620,10 +634,12 @@ fn set_definition() -> BackendDefinition {
                 [function{{}}(), total{{}}(), hook{{}}("SET.element")]
             hooked-symbol Lbl'Unds'Set'Unds'{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
                 [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
+            {}
         endmodule []"#,
         subsort("SortInt{}"),
         subsort("SortKey{}"),
         subsort("SortS{}"),
+        sentences,
     );
     let syntax = parse_definition(&source).expect("the definition parses");
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
@@ -797,5 +813,126 @@ fn a_set_the_criterion_does_not_decide_stays_open() {
             (Some(defined(&definition, &subject)), vec![], None),
             "{mode:?}"
         );
+    }
+}
+
+/// The set literal of `items`, each a `KItem` already.
+fn set_of_kitems(items: &[&str]) -> String {
+    items
+        .iter()
+        .map(|item| format!("LblSetItem{{}}({item})"))
+        .reduce(|left, right| format!("Lbl'Unds'Set'Unds'{{}}({left}, {right})"))
+        .expect("a set of at least one item")
+}
+
+const HOOKLESS_DISTINCT_ELEMENTS: (&str, &str) = ("hookless-token-literal", "distinct-elements");
+
+/// Two elements separated only by their injections' sorts, `inj{Int}(1)` and `inj{S}(a)`: no
+/// value of `Int` is one of `S`, so the two share no element whatever `a` denotes, and the
+/// set's own condition holds without the no confusion of `a`'s `constructor{}()`. The pair
+/// holds a free constructor's application, but nothing rests on it: kk:t396's
+/// `constructors-unless-equated` is not asked, in either mode.
+#[test]
+fn a_set_of_elements_apart_by_injection_sorts_alone_reads_nothing() {
+    let definition = set_definition();
+    let subject = set_of_kitems(&[
+        r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))"#,
+        "inj{SortS{}, SortKItem{}}(a{}())",
+    ]);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&definition, &subject, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}"
+        );
+    }
+}
+
+/// `inj{S}(box(1))`, `inj{S}(box(2))` and `inj{Int}(3)`.
+fn boxes_beside_an_int() -> String {
+    let boxed = |value: &str| {
+        format!(r#"inj{{SortS{{}}, SortKItem{{}}}}(box{{}}(\dv{{SortInt{{}}}}("{value}")))"#)
+    };
+    let (one, two) = (boxed("1"), boxed("2"));
+    set_of_kitems(&[
+        &one,
+        &two,
+        r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
+    ])
+}
+
+/// `box(1)` and `box(2)` are apart through `box`'s argument, a separation that ends at two
+/// domain values but rests on `box`'s injectivity, which in this hand-written text only
+/// `constructor{}()` states: kk:t396's `constructors-unless-equated` is asked. `inj{Int}(3)` is
+/// apart from both by its injection's sort alone. A default-mode scope records the one
+/// reading; a strict one stops there.
+#[test]
+fn a_set_of_elements_apart_through_a_free_constructor_argument_reads_constructors_unless_equated() {
+    let definition = set_definition();
+    let subject = boxes_beside_an_int();
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(
+        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        "strict: {subject}"
+    );
+    assert_eq!(readings, []);
+    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+}
+
+/// Two hookless literals of different texts beside a constructor term: the literals are apart
+/// only under kk:t440-hookless-token-dv's sentence (a) (`distinct-elements`), and each is apart
+/// from `inj{S}(a)` by its injection's sort. A default-mode scope records the hookless reading
+/// alone, no kk:t396 reading; a strict one stops at the hookless point.
+#[test]
+fn a_set_of_hookless_literals_apart_under_sentence_a_reads_only_that_reading() {
+    let definition = set_definition();
+    let key =
+        |text: &str| format!(r#"inj{{SortKey{{}}, SortKItem{{}}}}(\dv{{SortKey{{}}}}("{text}"))"#);
+    let (x, y) = (key("x"), key("y"));
+    let subject = set_of_kitems(&[&x, &y, "inj{SortS{}, SortKItem{}}(a{}())"]);
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![HOOKLESS_DISTINCT_ELEMENTS],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(
+        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        "strict: {subject}"
+    );
+    assert_eq!(readings, []);
+    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+}
+
+/// The pairs of the two tests above that rest on `a`'s and `box`'s no confusion (`a` against
+/// `box(1)`, and `box(1)` against `box(2)` through `box`'s argument), in a text holding the
+/// sentences kompile writes for them, tagged `constructor{}()`: the written F2 and F3 sentences
+/// state the apartness, so no reading of kk:t396 is taken, and the set is defined in either
+/// mode, recording nothing.
+#[test]
+fn a_set_of_elements_apart_by_written_no_confusion_sentences_reads_nothing() {
+    let definition = kompiled_set_definition();
+    for subject in [
+        set_of(&["a{}()", r#"box{}(\dv{SortInt{}}("1"))"#]),
+        boxes_beside_an_int(),
+    ] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                decide_in(&definition, &subject, mode),
+                (Some(Predicate::True), vec![], None),
+                "{mode:?}: {subject}"
+            );
+        }
     }
 }
