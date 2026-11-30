@@ -3593,6 +3593,14 @@ misunderstanding = "A rule's requires is read as no part of its left side: the r
   find = '''reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)'''
   replace = '''reqRes(I, req(_:KorePattern), matched(Th), R:KorePattern) => res(I, matched(Th), R)'''
 
+[[mutation]]
+id = "t234-lhs-ceil-ignored-taken"
+misunderstanding = "A left side's \\ceil conjunct is read as holding at every valuation: the rewrite axiom \\and{S}(P, \\ceil{S1, S}(A)) => R applies wherever P matches, whether or not A denotes something there. Against kk:t746-definedness-equality-membership [ruling] (1) (\\ceil{S1, S2}(A) denotes the whole carrier where A denotes something and nothing where A denotes nothing) and kk:t234-lhs-and-pred [ruling] (1) (a term with a predicate denotes what the term denotes where the predicate holds and nothing where it does not; its [ruling.kore] writes #Ceil(go(X)) as that conjunct). The edit is at the labelled rule t234-lhs-ceil-judged (kore.k section 5, reqJdg), which judges such a conjunct at the match's valuation; taken, it holds there whatever A denotes. native/controls/c2279-kdside1-t234-lhs-ceil-undefined kills it (go(0) with r1 guarded by \\ceil(1 /Int X) beside go(X) => c [priority(60)]: {c}; taken, {b}); c2278-kdside1-t234-lhs-ceil-defined does not move (go(1): the \\ceil holds, {b} under both) [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t234-lhs-ceil-judged]: reqJdg(false, Cx, Sg, Th, \ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )) => jdg(Cx, Sg, .List, Th, \ceil { S1 , S2 } ( A ))'''
+  replace = '''rule [t234-lhs-ceil-judged]: reqJdg(false, _, _, _, \ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => jHolds'''
+
 # --- KDBYTES5: the BYTES MInt variants and the codecs (kore.k BYTESSLICE)
 
 [[mutation]]
