@@ -32,21 +32,23 @@ ranges, so in every interpretation exactly one element although ch is declared f
   as c2130 argues). So ch(M) and 5 denote different elements, and with them [ch(M)] and [5] (kseq one
   way): false, under every reading.
 - eqk([ch(M)], [ch(M')]). Range map concatenation is comm (domains.md:508; kk:t102-fn-comm), so M and
-  M' are one range map, as kk:t34-collection-values rules a Map or Set built from unit, element and
-  concatenation to be given by its bindings whatever the order they are written in; t716 (3): "the same
+  M' are one range map (t716 (3)). kk:t34-collection-values [ruling.kore] (3) rules the like of Map and
+  Set (two terms of the same pairs or items are one collection, whatever the order) and does not rule
+  RangeMap; the ground here is t102 and t716 (3). And t716 (3) goes on: "the same
   key will always be returned for the same range map" (domains.md:676-678), under every reading, and
   t469's two readings alike ("the same at every occurrence of M"). So ch(M) and ch(M') are one element:
   true, under every reading.
 The end is settled: the one final c(false, true), no rewrite axiom applying (kk:t06-final-configuration).
 kore.k reads ch(M)'s one value through valuesIn (rule t716-choice-one-value, headGuard) and the verdicts
-through the matcher (t716-choice-unbound-key-apart, t716-choice-same-map, rmChMatch); without the
-one-value fact ==K would answer its missing-fact ticket at both.
-What this control leaves out. eqk([ch(M)], [10]), 10 a key M binds, is true in the interpretations
-choosing 10 and false in those choosing 0 (t716 (7) under rest); eqk being total, its application is one
-Bool the text names none of, which stays applied. kore.k answers KK-EQ-SILENT there (krust krun,
-2026-11-30): the matcher's verdict is t716-choice-bound-key-open's undecided(silentAnswer), and ==K does
-not read ch(M) as an unnamed value (keqUnnBy's unnHeld reads hookUnnamedAt, the H1 hooks', not
-RANGEMAP.choice's evRangeUnnamed). That case is reported, not pinned here.
+through the matcher (t716-choice-unbound-key-apart, t716-choice-same-map, rmChMatch). Before lane
+CHOICEKEYS kore.k answered the unstated fact's ticket, KK-WAVE0-L3-UNSTATED, here (krust krun of the
+definition kcompiled at t716-choice-rest, 2026-11-30). By reading keqBy, a missing one-value fact alone
+gives its why row's answer at both.
+What this control leaves out. eqk([ch(M)], [10]), 10 a key M binds: under rest ch(M) is 10 in some
+interpretations and 0 in others (t716 (7)), so the equality is true in some and false in others, eqk
+being total. Which end form that takes (the unnamed application, as rule t296-keq-unnamed gives ==K over
+an H1 unnamed value, or another) is not argued here. kore.k answers KK-EQ-SILENT there (krust krun,
+2026-11-30, a variant of this text with that third argument); that case is reported, not pinned here.
 '''
 
 [[end]]
