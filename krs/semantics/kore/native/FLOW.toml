@@ -754,6 +754,19 @@ cites = "kk:t296-total-silent-hook"
 ticket = "KK-WAVE0-S2-ADD-EQ"
 reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, so the end under the decided defaults is k(5); kore.k answers its interim hook-equation ticket for INT.add, which a sentence of the text applies"
 
+# c3634 (KDHOURS3, k-rust-a8's soundness ruling of 2026-11-30 on rule t405-int-ctor-unnamed): the
+# equation 5 = c() names c's value with c on its right side, so c() is 5 in every model and the end is
+# {k(6)}, strict. kore.k reads c() as unnamed only where no stated axiom mentions c, and does not read
+# what this sentence says of c: it answers KK-WAVE0-S2-ADD-ARG. `reaches` is kore.k's answer by krust
+# krun of kdhours1's kompiled kore.k at e3f67f2c68 (mac-worker, 2026-11-30), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "the equation 5 = c() gives c() the one integer 5 in every model, whatever t400's reading, so plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what a sentence that mentions c says of c's value and keeps INT.add's argument ticket"
+
 # Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
 # [default_end] under the registry's defaults, and kore.k does not reach yet. A hook no row of
