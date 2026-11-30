@@ -10060,16 +10060,26 @@ mod tests {
                             .collect(),
                     )
                     .unwrap();
-                    let discovery = derive_sites(
-                        baseline,
-                        "site",
-                        &[
-                            SiteSelector::RuleLabel(deleted[0].into()),
-                            SiteSelector::Path(vec![0]),
-                        ],
-                    )
-                    .unwrap();
-                    let generation = select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                    // One candidate whose origin is the sites of every deleted rule.
+                    let discovery = deleted.iter().fold(
+                        kink_patch::Discovery::empty(baseline, false, false),
+                        |discovery, rule| {
+                            discovery
+                                .union(
+                                    &derive_sites(
+                                        baseline,
+                                        "site",
+                                        &[
+                                            SiteSelector::RuleLabel((*rule).into()),
+                                            SiteSelector::Path(vec![0]),
+                                        ],
+                                    )
+                                    .unwrap(),
+                                )
+                                .unwrap()
+                        },
+                    );
+                    let generation = select(&discovery, kink_patch::SelectionPolicy::AllMatches, 1)
                         .unwrap()
                         .fold("chain", |_| patch.clone())
                         .unwrap();
@@ -10154,8 +10164,15 @@ mod tests {
                     );
                     let wall = started.elapsed();
                     PAUSE_BEFORE_REREQUEST.with(|at| at.set(None));
-                    let recording = session.last_call().mutants[0].1[0].clone();
-                    (run.unwrap(), recording, wall)
+                    let run = run.unwrap();
+                    let recording = session
+                        .last_call()
+                        .mutants
+                        .first()
+                        .and_then(|(_, runs)| runs.first())
+                        .cloned()
+                        .unwrap_or_else(|| panic!("no live mutant run: {run:?}"));
+                    (run, recording, wall)
                 })
                 .unwrap()
                 .join()
@@ -10213,7 +10230,7 @@ mod tests {
 
         /// A kill at a mark holds whatever later ends the request, the clock included, also where
         /// the clock stops the chain of requests. chain.k with `bump` and the lemma deleted, under
-        /// the stop set `finished`: the mutant's `started` (`<m>` after `bump` or `skip`) is 0
+        /// the stop set `finished`: the mutant's `started` (`<m>` after `ready`) is 0
         /// where the baseline's is 1, a decided difference outside the set, which the request
         /// latches at its mark 0 and goes on; it ends at the difference of `finished` after
         /// `finish`, which `⌈f(20)⌉` leaves undecided, so it is made again. With a pause that
@@ -10225,7 +10242,7 @@ mod tests {
         #[ignore = "kink"]
         fn a_chain_the_clock_stops_keeps_the_kill_at_its_mark() {
             const CLASSES: &[(&str, &[&str], &str)] = &[
-                ("started", &["CHAIN.bump", "CHAIN.skip"], "m"),
+                ("started", &["CHAIN.ready"], "m"),
                 ("finished", &["CHAIN.finish"], "n"),
             ];
             let chain = |time, pause| {
