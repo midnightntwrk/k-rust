@@ -15826,6 +15826,7 @@ module KORE-NATIVE
   rule silentAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: silentParamApp admits none
   rule silentBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
   rule silentBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
+  rule silentBy(P:KorePattern, evHookHeld) => vals(ListItem(P))                         // held, as rule t815-hook-held (KDADDLIT)
   rule silentBy(_, E) => E [owise]
 
   // ---------------------------------------------------------------- MINTWIDTH: a MINT hook at an instance
@@ -15892,6 +15893,7 @@ module KORE-NATIVE
   rule mintParamAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: mintParamApp admits none
   rule mintParamBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
   rule mintParamBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
+  rule mintParamBy(P:KorePattern, evHookHeld) => vals(ListItem(P))                         // held, as rule t815-hook-held (KDADDLIT)
   rule mintParamBy(_, E) => E [owise]
   // The gate and the value, beside the injections, KEQSLICE's ite, KDPARAM's silent hooks and
   // SUBSTSLICE's substitution, disjoint from each by its condition.
