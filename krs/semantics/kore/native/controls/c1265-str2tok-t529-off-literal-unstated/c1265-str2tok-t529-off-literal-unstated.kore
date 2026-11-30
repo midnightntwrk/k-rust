@@ -1,0 +1,18 @@
+[]
+module C1265-STR2TOK-T529-OFF-LITERAL-UNSTATED
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hasDomainValues{}(), hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // s2n is STRING.string2token into N, by its hook, a function; no sentence states how many values it has
+  hooked-symbol Lbls2n{}(SortT{}) : SortN{} [function{}(), hook{}("STRING.string2token")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of s2n at a string that is no literal of Int's token syntax
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2n{}(\dv{SortT{}}("abc")))) []
+endmodule []

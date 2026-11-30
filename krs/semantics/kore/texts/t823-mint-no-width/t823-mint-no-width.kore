@@ -1,0 +1,19 @@
+[]
+module T823-MINT-NO-WIDTH
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  // a sort with neither mark of a width: its name is no numeral after Sort, and it carries no nat
+  sort SortW{} []
+  // a sort whose two marks agree on the width 8
+  sort Sort8{} [nat{}("8")]
+  hooked-sort SortMInt{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // the library's three declarations, each at its sort parameters
+  hooked-symbol LblInt2MInt{W}(SortInt{}) : SortMInt{W} [function{}(), hook{}("MINT.integer")]
+  hooked-symbol LblroundMInt{W1, W2}(SortMInt{W2}) : SortMInt{W1} [function{}(), hook{}("MINT.round")]
+  hooked-symbol LblbitwidthMInt{W}(SortMInt{W}) : SortInt{} [function{}(), hook{}("MINT.bitwidth")]
+  // each is a total function at every instance of its sort parameters
+  axiom{R, W} \exists{R} (Val:SortMInt{W}, \equals{SortMInt{W}, R} (Val:SortMInt{W}, LblInt2MInt{W}(K0:SortInt{}))) []
+  axiom{R, W1, W2} \exists{R} (Val:SortMInt{W1}, \equals{SortMInt{W1}, R} (Val:SortMInt{W1}, LblroundMInt{W1, W2}(K0:SortMInt{W2}))) []
+  axiom{R, W} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblbitwidthMInt{W}(K0:SortMInt{W}))) []
+  // a literal of width 8 at SortMInt{Sort8{}}: one element
+  axiom{R} \exists{R} (V:SortMInt{Sort8{}}, \equals{SortMInt{Sort8{}}, R} (V:SortMInt{Sort8{}}, \dv{SortMInt{Sort8{}}}("5p8"))) []
+endmodule []

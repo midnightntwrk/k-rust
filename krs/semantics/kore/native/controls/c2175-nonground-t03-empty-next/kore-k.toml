@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2175-nonground-t03-empty-next.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: z of T, and the go-terms go(T), c and d of P, every symbol with no attribute; each is stated
+#   by a written sentence to denote exactly one element at every argument, and go's terms, c and d are
+#   stated apart by written sentences. No sentence is an equation. Two rewrite axioms at P: r1 =
+#   go(X) => \bottom (no priority attribute, 50), kk:t127-rule-rhs-bottom's rule, and r2 = go(X) => d
+#   [priority(60)]. The start is go(Y), Y an element variable of T: at each valuation it denotes one
+#   element, go(y) for y the variable's value (kk:t750-element-variable (2); go's one-value sentence).
+#   Every fact the run uses is a written sentence: the one values and the apartness of go, c and d; no
+#   attribute is read.
+#   r1's left side go(X) matches the start at every valuation (X := y) and r1 has no requires. \bottom
+#   denotes nothing (kk:t127-rule-rhs-bottom [ruling] (1)), so r1's right side has no value at any
+#   valuation, and r1 gives the start no successor. Whether r1 keeps r2 from being tried is
+#   kk:t03-applied-rule-blocks's point, whose two [[reading]]s part on whether r1 applies. Neither
+#   verdict varies with the valuation: r1 and r2 match at every one, and their right sides hold no
+#   variable.
+#   - Strict (no hypothesis): the registry decides t03's point (KDEFAULTS, k-rust-a8's ruling (A)):
+#     parameter rule-blocks-with-undefined-result, default applied-blocks, whether a rule applies being
+#     decided by its left side and its requires. So r1 applies at every element of the start and blocks
+#     r2; the start has no successor, and a rule applies to it, so it is no final configuration
+#     (kk:t06-final-configuration). The end is {} at every valuation.
+#   - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block, r1 has been tried and failed at every
+#     valuation, and the next number is tried (t03's [[reading]] undefined-rhs-does-not-block,
+#     statement): r2's left side matches with X := y, and r2 gives d, one element, ground. d is apart
+#     from the go-terms by a written sentence, so no left side holds it, and it is final (t06). The end
+#     holds no variable: {d} at every valuation (../SCHEMA.md 2.3, the finals row, read at each valuation
+#     of the start's free variable).
+#   What this control tells. It runs kore.k section 4b's state with a free variable through t03's
+#   undefined-rhs-does-not-block: the stepEmpty step reads the next number's verdicts by ngJudged, as the
+#   first number's were read, and steps where they are the same at every valuation and the successors
+#   ground. A reader that dropped the free state at the empty step answers the ticket of the non-ground
+#   start; one that kept r1 applied under the reading gives {}. It does not pin ngJudged against the
+#   judging path a ground state takes: here both step to d (measured at ca09a1800c's kore.k).
+
+[inputs]
+DEF = { "$file" = "c2175-nonground-t03-empty-next.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2175-NONGROUND-T03-EMPTY-NEXT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
