@@ -542,10 +542,16 @@ parameter = "substr-negative-start"
 reading = "kk:t183-substr-negative-start#characters-in-range"
 labels = ["KORE-NATIVE.t183-substr-negative-start"]
 
-# STRSLICE (KDSTR5) base2string-letter-case, lowercase: no row on kdhostrev (a8, 2026-11-28, route
-# (c)). kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT at every Base2String inside its guards, so no rule
-# computes the case; the branch kdhostdec restores this row, b2sCase's rule t466-base2string-lowercase
-# and the mutant t466-base2string-letter-case-uppercase-taken (c770-strslice-t466-base2string-values).
+# STRSLICE (KDSTR5): the letters Base2String writes at a radix above 10 are lower case, at every
+# application (kore.k section 11, b2sCase, which both of Base2String's value rules read over the
+# host's numeral; krust's host writes lower case, KDSTR6, so the decided case is its result). Alternative:
+# uppercase, t466-base2string-letter-case-uppercase-taken (c770-strslice-t466-base2string-values).
+[[default]]
+entry = "kk:t466-string-int-conversions-off-syntax"
+parameter = "base2string-letter-case"
+point = "base2string-letter-case"
+reading = "kk:t466-string-int-conversions-off-syntax/base2string-letter-case#lowercase"
+labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
@@ -1327,8 +1333,11 @@ labels = ["KORE-NATIVE.t307-req-predicate-default"]
 # arr(.List, 2, 0) and arr(ListItem(0), 2, 0), the instance of arr's no-confusion axiom is held open
 # under rest, so the matcher leaves the two undecided and ==K at them stays applied (keqArgs). Only
 # the pair: the class of one length, one default and one value below the length is not read.
+# The pair is read by its lists' items, not their spelling (T764FIX, k-rust-a8's ruling): the list
+# an evaluated update holds, .List ListItem(0) as a concatenation, is ListItem(0).
 # Alternative representations: t764-representations-taken (c1250-kdt764val-t764-rest-pair,
-# c(false, false) taken against the applied ==K). maps has no model in every text importing ARRAY
+# c(false, false) taken against the applied ==K; c1263-kdt764fix-t764-evaluated-update holds the
+# pair with one list computed by LIST.update, not run under the mutant). maps has no model in every text importing ARRAY
 # (t764 [ruling.kore] (4)), not at the pair, and is no edit of the rule.
 [[default]]
 entry = "kk:t764-array-sort"

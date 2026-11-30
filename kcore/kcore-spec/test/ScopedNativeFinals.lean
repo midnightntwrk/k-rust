@@ -39,6 +39,22 @@ private def tokenOne : Kore.Definition := { c80 with modules := c80.modules.map 
   { m with sentences := m.sentences ++ [.axiom (Spec.dvOneAx (srt "Int") "+007")] } }
 example : run tokenOne token = some (.inr ("SortInt", .stationary true)) := by decide +kernel
 
+-- A differently named Bool carrier and a written functional axiom. The constant has
+-- no functional declaration attribute. Its one-value proof uses the written sentence.
+#eval show IO Unit from do
+  let exampleText := fun (attrs ax : String) => "[] module M\n hooked-sort SortB{} " ++ attrs ++
+    "\n symbol f{}() : SortB{} []\n axiom{R} " ++ ax ++ " [functional{}()]\n endmodule []"
+  let law := "\\exists{R}(Y:SortB{},\\equals{SortB{},R}(Y:SortB{},f{}()))"
+  let hook := "[hook{}(\"BOOL.Bool\")]"
+  let read := fun attrs body => IO.ofExcept (Kore.parseDefinition (exampleText attrs body))
+  let k ← read hook law
+  unless run k (ap "f" []) == some (.inr ("SortB", .stationary true)) do
+    throw (IO.userError "written functional axiom did not certify the local constant")
+  for (attrs, body) in [("[hook{}(\"BOOL.Bool\"),hook{}(\"INT.Int\")]", law),
+      ("[hook{}(\"UNKNOWN.Sort\")]", law), (hook, "\\top{SortB{}}()")] do
+    let bad ← read attrs body
+    if (readDefinition bad).isOk then throw (IO.userError "accepted malformed hook or functional axiom")
+
 -- Replace the target by the source. The one-value sentence makes this a genuine
 -- self-step; disjointness at the rule target cannot be certified.
 private def loop : Kore.Definition := { c29 with modules := c29.modules.map fun m =>

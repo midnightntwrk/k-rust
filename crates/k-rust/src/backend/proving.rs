@@ -117,7 +117,7 @@ pub struct ProofDependence {
 /// point. `None` for an unknown parameter, an undecided one, and a reading its choice does not
 /// take, such as a load reading that only withholds.
 pub fn decided_reading(parameter: &str, reading: &str) -> Option<ParameterReading> {
-    let parameter = Parameter::named(parameter)?;
+    let parameter = Parameter::listed(parameter)?;
     let reading = match &parameter.choice {
         Choice::Default(default) => (*default == reading).then_some(*default)?,
         Choice::Policy { picks, .. } => picks.iter().find(|pick| **pick == reading).copied()?,

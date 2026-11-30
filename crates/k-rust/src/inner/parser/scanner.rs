@@ -29,7 +29,7 @@ use regex_automata::{Anchored, Input, MatchKind, meta::Regex as LongestRegex};
 use k_rust_backend::open_point::ParameterReading;
 use k_rust_backend::registry_rows::{
     LITERAL_EQUAL_PREC_REGEX, LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
-    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_OWN_PREC_IN_RULE_VIEW, LITERAL_TWO_TOKEN_PRODUCTIONS,
 };
 use k_rust_kore::measure::{self, Counter};
 
@@ -649,11 +649,13 @@ impl Scanner {
     /// either where K's lexemes are in view, all unsettled). KCore's registry decides their rows,
     /// `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
     /// `literal-own-prec-in-rule-view`, literal-first, and the scanner takes it
-    /// ([`Lexeme::wins_over`]): the literal is the winner, and no such token stops lexing. In a
-    /// program view the parse records the reading of each row whose case the token stands in
+    /// ([`Lexeme::wins_over`]): the literal is the winner, and no such token stops lexing. The
+    /// parse records the reading of each row whose case the token stands in
     /// ([`TokenLexing::Readings`]), a regex lexeme at a precedence above `p`, or at `p`,
-    /// matching the same text at the same length; a rule or configuration parse carries no
-    /// record to its caller. Under both readings a regex at a lower precedence gives the
+    /// matching the same text at the same length: in a program view, `literal-own-prec-below-regex`
+    /// above and `literal-equal-prec-regex` at `p`; in a rule or configuration view,
+    /// `literal-own-prec-in-rule-view` above and `literal-equal-prec-regex` at `p` with none
+    /// above (`kk:t435-literal-rule-view` (4), (5)). Under both readings a regex at a lower precedence gives the
     /// literal, and a regex whose match from there is longer wins by length, so neither is
     /// recorded. A `prec` written on an ordinary production is ignored (`kk:t436-nontoken-prec`,
     /// settled), so its keywords write none.
@@ -750,22 +752,30 @@ impl Scanner {
             if written <= 0 && layout.matches_whole(input, position, end) {
                 competing.insert(0);
             }
-            if competing.last() > Some(&written) {
+            // Where K's lexemes are in view, a regex above the literal's precedence is the
+            // pairing of `kk:t435-literal-rule-view`, whose row is
+            // `literal-own-prec-in-rule-view`; one at that precedence, with none above, is
+            // `kk:t434-literal-equal-prec-regex`'s pairing there (`kk:t435-literal-rule-view`
+            // (4), (5)).
+            let above = competing.last() > Some(&written);
+            if above {
                 readings.push(ParameterReading {
-                    parameter: LITERAL_OWN_PREC_BELOW_REGEX,
+                    parameter: if view == LexingView::RuleOrConfiguration {
+                        LITERAL_OWN_PREC_IN_RULE_VIEW
+                    } else {
+                        LITERAL_OWN_PREC_BELOW_REGEX
+                    },
                     reading: LITERAL_FIRST,
                 });
             }
-            if competing.contains(&written) {
+            if competing.contains(&written)
+                && !(above && view == LexingView::RuleOrConfiguration)
+            {
                 readings.push(ParameterReading {
                     parameter: LITERAL_EQUAL_PREC_REGEX,
                     reading: LITERAL_FIRST,
                 });
             }
-        }
-        // A rule or configuration parse carries no record of a reading to its caller.
-        if view == LexingView::RuleOrConfiguration {
-            readings.clear();
         }
         if let Some(halt) = literal.tied_at_one() {
             return Some(TokenLexing::TiedAtOnePrecedence { halt, readings });

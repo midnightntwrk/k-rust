@@ -613,10 +613,26 @@ impl OpenPoint {
     ///
     /// The `expect` is unreachable by construction: the name is private, and every point is made
     /// by [`OpenPoint::at`] (no literal is written, in this module either), which returns a point
-    /// only for a row of [`PARAMETERS`]: in a constant a missing row fails the build, and called at
-    /// run time (the point of a [`ParameterReading`]'s name) it panics itself.
+    /// only for a row of [`PARAMETERS`] (in a constant a missing row fails the build, and called at
+    /// run time it panics itself), or by [`OpenPoint::listed`], for a row of either table.
     pub fn parameter(self) -> &'static Parameter {
-        Parameter::named(self.parameter).expect("an open point names a registry parameter")
+        Parameter::listed(self.parameter).expect("an open point names a registry parameter")
+    }
+
+    /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
+    /// start's readings), asked where the listing axiom applies, the listing claim's proof
+    /// starts or the listing start is taken: a row of [`PARAMETERS`] or of
+    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It is the one constructor of a frontend
+    /// row's point, and such a point is only answered ([`answer`]): no step compares it with a
+    /// point constant, since none names a frontend row. Panics where `reading` names no row,
+    /// which the lists' readers refuse before (`rule::axiom_readings`,
+    /// `claim::frontend_readings`, k-rust's `request_start_readings`).
+    pub(crate) fn listed(reading: &ParameterReading) -> Self {
+        let parameter = Parameter::listed(reading.parameter)
+            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter));
+        Self {
+            parameter: parameter.name,
+        }
     }
 
     /// The registry name of the parameter this point names ([`Parameter::name`]).
@@ -765,7 +781,7 @@ const fn row(name: &str) -> &'static Parameter {
 }
 
 /// Whether `row` names `reading`: one of its entry's readings, its default or a policy pick,
-/// or, on a departure row, `rest` or one of its columns' mutant ids. At compile time.
+/// or, on a departure row, one of its columns' mutant ids. At compile time.
 const fn names_reading(row: &Parameter, reading: &str) -> bool {
     let chosen = match &row.choice {
         Choice::Default(default) => same(default, reading),
@@ -773,7 +789,7 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
         Choice::Undecided => false,
     };
     let departure = match row.kind {
-        RowKind::Departure { mutants } => same(reading, REST) || contains(mutants, reading),
+        RowKind::Departure { mutants } => contains(mutants, reading),
         RowKind::Choice => false,
     };
     contains(row.readings, reading) || chosen || departure
@@ -896,21 +912,20 @@ pub enum RowKind {
     /// and every policy pick is one of [`Parameter::readings`].
     Choice,
     /// A row of `kind = "depart"`: the decision departs from the text or from an
-    /// implementation, which the registry's `columns` report, one source each. Its default may
-    /// be `rest`, the decision's reserved outcome, where the entry has no `[[reading]]` of that
-    /// name: the text gives a value, and the decision is that each interpretation gives its own
-    /// value or none. A strict run stops there, and a default-mode run records `rest` and
-    /// computes no value, as at any default `rest`. Beyond `rest`, its default and every policy
-    /// pick are readings of the entry, as at any row. `mutants` are the distinct mutant ids of the row's departing columns, in the registry's order; the columns'
-    /// outcomes, relations and evidence are the registry's and krust carries none of them.
+    /// implementation, which the registry's `columns` report, one source each. Its default and
+    /// every policy pick are readings of the entry, as at any row (the build fails otherwise),
+    /// `rest` included: where the decision is that each interpretation gives its own value or
+    /// none, the entry states that as its reading `rest` (kcore/open-points.toml's header; a8,
+    /// 2026-11-30). `mutants` are the distinct mutant ids of the row's departing columns, in the
+    /// registry's order; the columns' outcomes, relations and evidence are the registry's and
+    /// krust carries none of them.
     Departure { mutants: &'static [&'static str] },
 }
 
 /// How a parameter's reading is chosen.
 #[derive(Debug, Eq, PartialEq)]
 pub enum Choice {
-    /// One of the entry's readings, everywhere; on a departure row also `rest`, the decision's
-    /// reserved outcome, which the entry need not name ([`RowKind::Departure`]).
+    /// One of the entry's readings, everywhere, on a departure row as on any row.
     Default(&'static str),
     /// A stated rule that picks one of `picks`, each one of the entry's readings, per instance.
     Policy {
@@ -1013,6 +1028,15 @@ impl Parameter {
         }
     }
 
+    /// The row named `name` that a KORE list of readings may carry: a parameter of
+    /// [`PARAMETERS`] ([`Self::named`]), or a frontend row of [`FRONTEND_PARAMETERS`], whose
+    /// reading only the frontend's parse takes and only such a list carries. Read by the lists'
+    /// readers, the grants ([`NamedReadings::from_ids`]) and the answer and record of a listed
+    /// reading; a step resolves a point by [`Self::named`], which finds no frontend row.
+    pub fn listed(name: &str) -> Option<&'static Self> {
+        Self::named(name).or_else(|| FRONTEND_PARAMETERS.iter().find(|row| row.name == name))
+    }
+
     /// Whether this build knows the rule of this row's choice: a default, no choice, or a
     /// policy of [`KNOWN_POLICIES`]. Only such a row is a point a run can ask
     /// ([`OpenPoint::at`]), so a reading named at run time (a request's start readings) of a
@@ -1033,18 +1057,16 @@ impl Parameter {
         }
     }
 
-    /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
-    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
+    /// Whether a run may record `reading` of this parameter: one of its entry's readings, `rest`
+    /// as any other (a row's `rest` is its entry's reading, on a departure row too:
+    /// [`RowKind::Departure`]).
     ///
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
     /// mutant ids are recordable too: they are the names of the values krust picks for itself
     /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
     /// entry.
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading)
-            || self.departure_value(reading)
-            || self.column_mutant(reading)
+        self.readings.contains(&reading) || self.column_mutant(reading)
     }
 
     /// Whether this row's choice gives `rest` at some instance: a default of `rest`, or a policy
@@ -1086,12 +1108,6 @@ impl Parameter {
             return false;
         };
         self.gives_rest() && mutants.contains(&reading)
-    }
-
-    /// Whether `reading` is a value of this departure row the row may name with no reading of
-    /// its entry: `rest` alone ([`RowKind::Departure`]).
-    fn departure_value(&self, reading: &str) -> bool {
-        matches!(self.kind, RowKind::Departure { .. }) && reading == REST
     }
 }
 
@@ -1173,8 +1189,8 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// among others): the text does not choose, each interpretation
 /// gives its own value or none, and only what holds under every choice is a consequence. It names
 /// no value, so no step computes one from it; an application a hook's evaluator leaves
-/// unevaluated under it, its definedness unknown, is its answer. On a departure row it is also the
-/// decision's reserved outcome ([`RowKind::Departure`]).
+/// unevaluated under it, its definedness unknown, is its answer. A row chooses it only where its
+/// entry has it as a `[[reading]]`, on a departure row as on any row ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
 /// krust's answer at a row whose choice gives `rest` where the symbol is declared `total` and
 /// krust computes no value the declaration gives (owner ruling, relayed by a8, 2026-11-28): the
@@ -1517,7 +1533,7 @@ pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> 
 /// (`no-value` at int-pow-negative) is never one. A strict scope records no pick.
 pub fn is_recorded_krust_pick(mode: ReadingMode, parameter: &str, reading: &str) -> bool {
     mode == ReadingMode::Default
-        && Parameter::named(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
+        && Parameter::listed(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
 }
 
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
@@ -1537,7 +1553,22 @@ pub(crate) fn per_case_reading(point: OpenPoint, pick: &'static str) -> Option<&
 /// from the registry and the catalogue (the crate's `build.rs`), so krust carries no copy of
 /// either. Each row is the registry row's name, entry, point and choice, the readings of its
 /// entry at its point, and a departure's column mutant ids.
-pub const PARAMETERS: &[Parameter] = include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
+pub const PARAMETERS: &[Parameter] = REGISTRY_TABLES.0;
+
+/// The frontend rows of KCore's registry (`registry_rows::FRONTEND_ROWS`), each as
+/// [`PARAMETERS`] states a row, generated with it. A frontend row's point is met in krust's K
+/// frontend alone, at the kompile-time parse of a rule, context, claim or configuration, whose
+/// emitted KORE lists the reading it took (`kRustAxiomReadings`, `kRustClaimReadings`, a start's
+/// readings). A row here is a reading such a list may carry ([`Parameter::listed`]) and nothing
+/// else: no point constant names one ([`OpenPoint::at`] and `parameter_reading!` take a row of
+/// [`PARAMETERS`] only), so no step resolves or branches on it. A run asks, records, stops at and
+/// grants a listed reading of one as it does any listed reading ([`OpenPoint::listed`]), where
+/// the listing axiom applies, the listing claim's proof starts or the listing start is taken.
+pub const FRONTEND_PARAMETERS: &[Parameter] = REGISTRY_TABLES.1;
+
+/// [`PARAMETERS`] and [`FRONTEND_PARAMETERS`], as the build script writes them.
+const REGISTRY_TABLES: (&[Parameter], &[Parameter]) =
+    include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
 
 /// How a run reads the parameters it meets (module documentation).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -1576,7 +1607,8 @@ pub(crate) use parameter_reading;
 impl ParameterReading {
     /// `reading` of the parameter `point` names, checked when the constant it defines is
     /// evaluated, at compile time: the row names `reading` (one of its entry's readings, its
-    /// default or a policy pick, or a departure's `rest` or column mutant id), so a registry or
+    /// default or a policy pick, `rest` among them only as its entry's reading, or a departure's
+    /// column mutant id), so a registry or
     /// catalogue release that drops a reading krust's code names fails the build there, in one
     /// line naming the row, its entry file and the reading ([`Check`]).
     pub const fn at(point: OpenPoint, reading: &'static str) -> Self {
@@ -1626,7 +1658,7 @@ impl ParameterReading {
     /// parameter this registry does not hold.
     #[must_use]
     pub fn is_decided(&self) -> bool {
-        Parameter::named(self.parameter)
+        Parameter::listed(self.parameter)
             .is_some_and(|parameter| parameter.choice.admits(self.reading))
     }
 }
@@ -1653,8 +1685,8 @@ pub struct NamedReadings(std::sync::Arc<[ParameterReading]>);
 pub enum NamedReadingError {
     /// The id is not `kk:<dir>[/<point>]#<reading>`.
     Malformed { id: String },
-    /// No parameter of the registry is the id's entry (and point): an unknown entry, a frontend
-    /// row (which no run reads), or a point the entry's rows do not carry.
+    /// No row of the registry, a parameter or a frontend row ([`Parameter::listed`]), is the
+    /// id's entry (and point): an unknown entry, or a point the entry's rows do not carry.
     UnknownPoint { id: String },
     /// The id names an entry of several points without its point: each of `ids` is one of its
     /// points' spelling of the reading.
@@ -1690,7 +1722,7 @@ impl std::fmt::Display for NamedReadingError {
             Self::UnknownPoint { id } => write!(
                 formatter,
                 "the reading id {id} names no open point of krust's registry \
-                 (kcore/open-points.toml; frontend rows are read by no run)"
+                 (kcore/open-points.toml)"
             ),
             Self::AmbiguousPoint { id, points } => write!(
                 formatter,
@@ -1852,9 +1884,9 @@ impl NamedReadings {
 }
 
 /// The parameter and reading the reading id `id` names ([`NamedReadings`]): its entry and point
-/// pick one registry row, and its reading one of that row's readings, or on a departure row
-/// `rest` ([`RowKind::Departure`]). krust's own picks are no
-/// reading of the text, and no hypothesis names one.
+/// pick one registry row, and its reading one of that row's readings, `rest` only where the
+/// row's entry has it, on a departure row as on any row ([`RowKind::Departure`]). krust's own
+/// picks are no reading of the text, and no hypothesis names one.
 fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), NamedReadingError> {
     let malformed = || NamedReadingError::Malformed { id: id.to_owned() };
     let (place, reading) = id.split_once('#').ok_or_else(malformed)?;
@@ -1870,8 +1902,11 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
     {
         return Err(malformed());
     }
+    // A frontend row's reading is granted as any listed reading is: a run takes it where a list
+    // carries it ([`FRONTEND_PARAMETERS`]).
     let rows: Vec<&'static Parameter> = PARAMETERS
         .iter()
+        .chain(FRONTEND_PARAMETERS)
         .filter(|parameter| parameter.entry == entry)
         .collect();
     let parameter = match (point, rows.as_slice()) {
@@ -1895,12 +1930,10 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
             });
         }
     };
-    let departure = matches!(parameter.kind, RowKind::Departure { .. });
     let known = parameter
         .readings
         .iter()
         .copied()
-        .chain(departure.then_some(REST))
         .find(|known| *known == reading);
     let Some(reading) = known else {
         let mut readings: Vec<String> = parameter
@@ -1999,7 +2032,7 @@ fn named_reading(point: OpenPoint) -> Option<&'static str> {
 pub(crate) fn names_readings(readings: &[ParameterReading]) -> bool {
     readings
         .iter()
-        .all(|reading| named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading))
+        .all(|reading| named_reading(OpenPoint::listed(reading)) == Some(reading.reading))
 }
 
 /// An open reading mode: steps on this thread read their parameters in its mode until it is
@@ -2493,10 +2526,7 @@ pub(crate) fn takes_prelude_readings(readings: &[ParameterReading]) -> bool {
         return false;
     }
     for reading in readings {
-        let taken = answer(
-            OpenPoint::at(reading.parameter),
-            std::slice::from_ref(reading),
-        );
+        let taken = answer(OpenPoint::listed(reading), std::slice::from_ref(reading));
         debug_assert_eq!(
             taken,
             Answer::Read,
@@ -2608,7 +2638,7 @@ pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
 /// `open(<parameter>)`.
 pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
     readings.iter().find_map(|reading| {
-        let point = OpenPoint::at(reading.parameter);
+        let point = OpenPoint::listed(reading);
         (!takes_readings(point, &[*reading])).then_some(point)
     })
 }
@@ -3109,9 +3139,9 @@ pub(crate) enum Answer {
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
     let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
         && readings.iter().all(|reading| {
-            Parameter::named(reading.parameter).is_some_and(|parameter| {
+            Parameter::listed(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            }) || named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading)
+            }) || named_reading(OpenPoint::listed(reading)) == Some(reading.reading)
         });
     answer_decided(point, decided, readings)
 }
@@ -3144,7 +3174,7 @@ fn named_stand(
             // takes it under the registry's `rest` ([`chosen_or_picked`]).
             Some(REST)
                 if mode == ReadingMode::Default
-                    && Parameter::named(reading.parameter)
+                    && Parameter::listed(reading.parameter)
                         .is_some_and(|parameter| parameter.krust_pick(reading.reading)) =>
             {
                 some = true;
@@ -3779,7 +3809,8 @@ mod tests {
     }
 
     /// Every reading name krust's code spells as a bare constant is one some registry row names
-    /// (a reading of its entry, its default or a pick, a departure's `rest` or mutant id), or
+    /// (a reading of its entry, `rest` included, its default or a pick, a departure's mutant
+    /// id), or
     /// krust's own pick at a row whose choice gives `rest` ([`Parameter::krust_pick`]).
     #[test]
     fn every_reading_constant_is_named_by_a_row_or_is_a_krust_pick() {
@@ -3847,15 +3878,20 @@ mod tests {
         assert_eq!(unnamed, Vec::<&str>::new());
     }
 
-    /// Beyond its readings a departure records `rest`, its reserved outcome, and nothing else:
-    /// not its default nor a policy's pick where no reading of its entry names it (a8,
-    /// 2026-11-30: an implementation's alternative is no value a row may name). A row that is no
-    /// departure records neither.
+    /// A departure whose choice gives no `rest` records its entry's readings and nothing else:
+    /// not `rest` where its entry has no such reading, nor its default or a policy's pick where
+    /// no reading of its entry names it (a8, 2026-11-30: an implementation's alternative is no
+    /// value a row may name, and `rest` is a row's only as its entry's reading). A row that is no
+    /// departure records the same. (The build rejects a row whose choice names no reading; the
+    /// fixture's stray `chosen` checks that `records` adds none of its own either.)
+    ///
+    /// Moved: `depart.records(REST)` held (cause: a8, 2026-11-30, withdrawing the departure's
+    /// `rest` with no reading of 2026-11-28).
     #[test]
-    fn a_departure_records_rest_and_nothing_else_beyond_its_readings() {
+    fn a_departure_records_nothing_beyond_its_readings() {
         let depart = alternative(RowKind::Departure { mutants: &[] });
         assert!(!depart.records("chosen"));
-        assert!(depart.records(REST));
+        assert!(!depart.records(REST));
         assert!(depart.records("down"));
         assert!(!depart.records("other"));
 
@@ -4332,21 +4368,24 @@ mod tests {
         );
     }
 
-    /// A departure row whose entry has no `rest` reading records `rest`, its reserved outcome,
-    /// and, its default being `rest`, its own columns' mutant ids, the names of krust's picks
-    /// there, and no other name outside its readings; a row of the same shape without `kind`
-    /// records no `rest` and no mutant id, which are then no readings of its entry.
+    /// A departure row decided `rest`, its entry's reading, records `rest` as it records any
+    /// reading, and, its choice giving `rest`, its own columns' mutant ids, the names of krust's
+    /// picks there, and no other name outside its readings. Decided otherwise it records no
+    /// mutant id; a row of the same shape without `kind` records `rest`, a reading of its entry,
+    /// and no mutant id.
     ///
     /// Moved: `no-value`, the llvm column's mutant, was not recorded (cause: the owner's ruling,
     /// relayed by a8, 2026-11-28, that a row's own column mutant ids name krust's picks at a
-    /// `rest` row).
+    /// `rest` row). The fixture's entry gained its `rest` reading, and the row without `kind`
+    /// records `rest` with it (cause: a8, 2026-11-30, withdrawing the departure's `rest` with no
+    /// reading: a row decided `rest` has the entry's reading, so the departure is the same shape).
     #[test]
-    fn only_a_departure_records_rest_beyond_its_readings() {
+    fn a_departure_records_its_column_mutants_only_where_its_choice_gives_rest() {
         let departure = Parameter {
             name: "search-past-somewhere",
             entry: "kk:t900-one-point",
             point: None,
-            readings: &["from-start"],
+            readings: &["from-start", REST],
             kind: RowKind::Departure {
                 mutants: &["no-value"],
             },
@@ -4355,17 +4394,20 @@ mod tests {
         assert!(departure.records(REST));
         assert!(departure.records("from-start"));
         assert!(departure.records("no-value"));
+        assert!(departure.krust_pick("no-value"));
+        assert!(!departure.krust_pick(REST));
         assert!(!departure.records("not-a-mutant"));
         let decided = Parameter {
             choice: Choice::Default("from-start"),
             ..departure
         };
+        assert!(decided.records(REST));
         assert!(!decided.records("no-value"));
         let choice = Parameter {
             kind: RowKind::Choice,
             ..departure
         };
-        assert!(!choice.records(REST));
+        assert!(choice.records(REST));
         assert!(choice.records("from-start"));
         assert!(!choice.records("no-value"));
     }

@@ -137,10 +137,14 @@ pub fn unquote(input: &str) -> Result<KoreString, StringError> {
 /// The code points of the literal `input` stored by `encoding`; in a `Bytes` literal a code point
 /// above U+00FF is an error, since it names no byte.
 ///
-/// A control character written as itself is refused. Any other character outside printable ASCII
-/// written as itself is read as that code point, though the string literal grammar admits it only
-/// as an escape (`kore-syntax.md`:17-29): the value records the first such character
-/// ([`KoreString::raw_character`]), and the text's validity reports it, so reading stays total.
+/// A character outside printable ASCII written as itself, a control character (C0 or DEL) as much
+/// as one at or above U+0080, is read as that code point, though the string literal grammar
+/// admits it only as an escape (`kore-syntax.md`:17-29): the value records each such character
+/// where it stands ([`KoreString::raw_written`]), the printer writes it back as itself
+/// ([`spelled_as`]), and the text's validity names it (kk:t807 for a control character, kk:t492
+/// for the rest), so reading stays total. Lexical faults are still refused: a missing quote, an
+/// unknown, truncated or malformed escape, an escape naming no Unicode scalar value, and a code
+/// point above U+00FF in a `Bytes` literal.
 pub fn unquote_as(input: &str, encoding: LiteralEncoding) -> Result<KoreString, StringError> {
     unquote_reporting(input, encoding, &mut |_| {})
 }
@@ -176,7 +180,7 @@ fn unquote_reporting(
 
     let body = &input[1..input.len() - 1];
     let mut result = Vec::new();
-    let mut push = |character: char, at: usize| match encoding {
+    let push = |result: &mut Vec<u8>, character: char, at: usize| match encoding {
         LiteralEncoding::Utf8 => {
             let mut encoded = [0; 4];
             result.extend_from_slice(character.encode_utf8(&mut encoded).as_bytes());
@@ -187,17 +191,18 @@ fn unquote_reporting(
             .map_err(|_| error(at, "code point above U+00FF in a Bytes literal")),
     };
     let mut offset = 0;
-    let mut raw = None;
+    // Each character outside printable ASCII written as itself, at the payload offset of its
+    // code point: a control character (C0 or DEL, kk:t807) as much as one at or above U+0080
+    // (kk:t492). The grammar admits neither, but each has one reading, its code point, so the
+    // reader reads it and validity names the text's fault.
+    let mut raw = Vec::new();
     while offset < body.len() {
         let character = body[offset..].chars().next().expect("offset is in bounds");
         if character != '\\' {
-            if character.is_control() {
-                return Err(error(offset, "non-printable character in string"));
+            if !UNESCAPED.contains(&character) {
+                raw.push((result.len(), character));
             }
-            if raw.is_none() && !UNESCAPED.contains(&character) {
-                raw = Some(character);
-            }
-            push(character, offset)?;
+            push(&mut result, character, offset)?;
             offset += character.len_utf8();
             continue;
         }
@@ -218,13 +223,9 @@ fn unquote_reporting(
         } else {
             return Err(error(escape_offset, "unknown escape"));
         };
-        push(character, escape_offset)?;
+        push(&mut result, character, escape_offset)?;
     }
-    let value = KoreString::from(result);
-    Ok(match raw {
-        Some(character) => value.written_with_raw(character),
-        None => value,
-    })
+    Ok(KoreString::from(result).written_with_raw(raw))
 }
 
 /// The literal of `value`, a UTF-8 payload (a string pattern, or a domain value of a sort other
@@ -237,18 +238,57 @@ pub fn quote(value: &KoreString) -> String {
 /// \t \f`, a code point up to U+00FF as `\xhh`, up to U+FFFF as `\uhhhh`, and any other as
 /// `\Uhhhhhhhh`. A `Utf8` payload that is not UTF-8 is read by [`text_from_bytes`].
 pub fn quote_as(value: &KoreString, encoding: LiteralEncoding) -> String {
+    write_literal(value, encoding, &[])
+}
+
+/// The literal of `value`, a UTF-8 payload, as the text it was read from spelled it
+/// ([`spelled_as`]).
+pub fn spelled(value: &KoreString) -> String {
+    spelled_as(value, LiteralEncoding::Utf8)
+}
+
+/// The literal of `value`, a payload of `encoding`, as the KORE text it was read from spelled it:
+/// each code point that literal wrote as itself outside printable ASCII
+/// ([`KoreString::raw_written`]) as itself again, and every other code point as [`quote_as`]
+/// writes it. A raw character and its escape are two texts, one invalid and one valid, so a
+/// printer of a text it read writes this, and never turns the one into the other. A value not read
+/// from KORE text records no raw character and is written as [`quote_as`] writes it.
+pub fn spelled_as(value: &KoreString, encoding: LiteralEncoding) -> String {
+    write_literal(value, encoding, value.raw_written())
+}
+
+/// The literal of `value`, a payload of `encoding`, writing as itself each code point `raw` names
+/// (by the payload offset of its first byte, with the character stored there) and every other one
+/// by [`push_quoted`]. An entry of `raw` that names no code point of the payload, or another
+/// character than the one stored there, writes nothing raw: a raw character is written only where
+/// the payload holds it.
+fn write_literal(value: &KoreString, encoding: LiteralEncoding, raw: &[(usize, char)]) -> String {
     let mut result = String::with_capacity(value.as_bytes().len() + 2);
     result.push('"');
+    let mut raw = raw.iter().peekable();
+    let mut push = |result: &mut String, offset: usize, character: char| {
+        while raw.next_if(|(at, _)| *at < offset).is_some() {}
+        if raw
+            .next_if(|(at, written)| *at == offset && *written == character)
+            .is_some()
+        {
+            result.push(character);
+        } else {
+            push_quoted(result, character);
+        }
+    };
     match encoding {
         LiteralEncoding::Bytes => {
-            for byte in value.as_bytes() {
-                push_quoted(&mut result, char::from(*byte));
+            for (offset, byte) in value.as_bytes().iter().enumerate() {
+                push(&mut result, offset, char::from(*byte));
             }
         }
         LiteralEncoding::Utf8 => match value.as_utf8() {
             Ok(text) => text
-                .chars()
-                .for_each(|character| push_quoted(&mut result, character)),
+                .char_indices()
+                .for_each(|(offset, character)| push(&mut result, offset, character)),
+            // A payload that is not UTF-8 was not read from a `Utf8` literal of KORE text, so it
+            // records no raw character of this reading.
             Err(_) => text_from_bytes(value.as_bytes())
                 .chars()
                 .for_each(|character| push_quoted(&mut result, character)),

@@ -19,7 +19,10 @@ use crate::{
         LOCATION_LABEL, ParseError, ParsedProgram, ProgramError, ProgramParseError, ProgramParser,
         UNNAMED_PROGRAM, definition_with_named_projections,
     },
-    k_rust_backend::{definition::BackendDefinition, open_point::ReadingMode},
+    k_rust_backend::{
+        definition::BackendDefinition,
+        open_point::{ParameterReading, ReadingMode},
+    },
     kast::{Sort as KastSort, Term, WellKnownModule},
     kompile::{
         ExpandedProgram, MacroExpansionDefinition, ProgramExpansion, SortInjectionError,
@@ -1110,9 +1113,11 @@ pub enum StartRefusal {
     MapUnderConnective { symbol: String },
     /// An initializer reached with the map is applied at sort parameters.
     SortParameters { symbol: String },
-    /// An initializer's one equation rests on a reading of its K text (`kRustAxiomReadings`):
-    /// its right side is the initializer's value only under that reading, which the unfolding
-    /// asks no scope for.
+    /// An initializer's one equation rests on a reading of its K text (`kRustAxiomReadings`)
+    /// other than a frontend row's, or its list does not read: its right side is the
+    /// initializer's value only under that reading, which the unfolding asks no scope for. (A
+    /// frontend row's reading, which the configuration's parse took, the start takes as a whole,
+    /// [`KompiledStart::admit`].)
     InitializerReading { symbol: String },
 }
 
@@ -1307,6 +1312,7 @@ impl KompiledStart {
             stack: Vec::new(),
             path: Vec::new(),
             sites: Vec::new(),
+            readings: Vec::new(),
         };
         let pattern = unfolder
             .unfold(symbol, !arguments.is_empty())
@@ -1314,7 +1320,17 @@ impl KompiledStart {
         if !unfolder.missing.is_empty() {
             return Err(Unfolded::Missing(unfolder.missing.into_iter().collect()));
         }
-        let content_readings = start_counter_content(&pattern).into_iter().collect();
+        // The frontend readings the unfolded equations list rest the whole start on them: at its
+        // root, the empty path ([`Unfolder::unfold`]).
+        let content_readings = start_counter_content(&pattern)
+            .into_iter()
+            .chain(unfolder.readings.iter().map(|reading| ContentReading {
+                path: Vec::new(),
+                symbols: Vec::new(),
+                parameter: reading.parameter,
+                reading: reading.reading,
+            }))
+            .collect();
         Ok((
             AdmittedStart {
                 pattern,
@@ -1538,6 +1554,24 @@ fn form_a<'p>(
         .then_some((map, right))
 }
 
+/// The readings an equation's axiom lists when the list reads and names only frontend rows'
+/// readings (`k_rust_backend::open_point::FRONTEND_PARAMETERS`): readings the frontend's parse
+/// took, which a start may rest on as a whole and a run takes at its start. `None` where the
+/// list does not read or names another row's reading, whose point a run meets in its steps.
+fn frontend_readings_only(
+    readings: &Option<Vec<ParameterReading>>,
+) -> Option<&[ParameterReading]> {
+    let readings = readings.as_deref()?;
+    readings
+        .iter()
+        .all(|reading| {
+            k_rust_backend::open_point::FRONTEND_PARAMETERS
+                .iter()
+                .any(|row| row.name == reading.parameter)
+        })
+        .then_some(readings)
+}
+
 /// The unfolding of a start's initializers ([`KompiledStart::admit`]).
 struct Unfolder<'d> {
     definition: &'d BackendDefinition,
@@ -1551,21 +1585,35 @@ struct Unfolder<'d> {
     path: Vec<u32>,
     /// Where each variable's value was written in place of its lookup.
     sites: Vec<ValueSite>,
+    /// The readings of frontend rows the unfolded initializers' equations list, each once: the
+    /// start the unfolding writes is their value only under them ([`Unfolder::unfold`]).
+    readings: Vec<ParameterReading>,
 }
 
+/// An equation's parts, with the readings of its K text its axiom lists
+/// (`PendingAxiom::listed_readings`; `None` where the list does not read).
+type EquationParts<'d> = (
+    &'d [Pattern],
+    &'d Pattern,
+    &'d Pattern,
+    Option<Vec<ParameterReading>>,
+);
+
 impl<'d> Unfolder<'d> {
-    /// The equations whose left side applies `symbol`, each as its parts, with whether the axiom
-    /// rests on a reading of its K text (`PendingAxiom::rests_on_readings`).
-    fn equations(&self, symbol: &str) -> Vec<(&'d [Pattern], &'d Pattern, &'d Pattern, bool)> {
+    /// The equations whose left side applies `symbol`, each as its parts, with the readings of
+    /// its K text the axiom lists (`PendingAxiom::listed_readings`).
+    fn equations(&self, symbol: &str) -> Vec<EquationParts<'d>> {
         let definition: &'d BackendDefinition = self.definition;
         definition
             .axioms()
             .iter()
             .filter_map(|axiom| {
-                equation_parts(&axiom.pattern).map(|parts| (parts, axiom.rests_on_readings()))
+                equation_parts(&axiom.pattern).map(|parts| (parts, axiom.listed_readings()))
             })
             .filter(|((head, ..), _)| head.name == symbol)
-            .map(|((_, arguments, premise, right), rests)| (arguments, premise, right, rests))
+            .map(|((_, arguments, premise, right), readings)| {
+                (arguments, premise, right, readings)
+            })
             .collect()
     }
 
@@ -1578,7 +1626,8 @@ impl<'d> Unfolder<'d> {
     /// not unfolded: its right side is the application's value only under that reading, which the
     /// unfolding asks no scope for and could not record. The application stays for the run's
     /// first simplification, whose application of the equation asks the reading where it
-    /// applies: a default-mode run takes and records it, a strict run stops there.
+    /// applies: a default-mode run takes and records it, a strict run stops there. An equation
+    /// listing only readings of frontend rows is unfolded, as [`Self::unfold`] says.
     fn unfolds_nullary(&self, symbol: &Symbol) -> bool {
         if !symbol.sort_parameters.is_empty() || self.stack.contains(&symbol.name) {
             return false;
@@ -1590,12 +1639,21 @@ impl<'d> Unfolder<'d> {
             return false;
         }
         matches!(self.equations(&symbol.name).as_slice(),
-            [(arguments, premise, right, false)] if form_a(arguments, premise, right, false).is_some())
+            [(arguments, premise, right, readings)] if frontend_readings_only(readings).is_some()
+                && form_a(arguments, premise, right, false).is_some())
     }
 
     /// The right side of the one equation of `symbol`, of form (a), with the map's uses
-    /// replaced. An equation resting on a reading of its K text is refused
-    /// ([`StartRefusal::InitializerReading`]), as [`Self::unfolds_nullary`] says.
+    /// replaced.
+    ///
+    /// An equation whose list names only readings of frontend rows (the readings the
+    /// configuration's parse took lexing a token of it, which its initializers' equations list,
+    /// [`frontend_readings_only`]) is unfolded: its right side is the initializer's value under
+    /// those readings, and the start the unfolding writes takes them, as a whole
+    /// ([`AdmittedStart::content_readings`], at the start's root), so a run records them at its
+    /// start or, strict, stops there. An equation listing another reading, or a list that does
+    /// not read, is refused ([`StartRefusal::InitializerReading`]), as [`Self::unfolds_nullary`]
+    /// says.
     fn unfold(&mut self, symbol: &Symbol, takes_map: bool) -> Result<Pattern, StartRefusal> {
         let name = || symbol.name.clone();
         if !symbol.sort_parameters.is_empty() {
@@ -1605,14 +1663,19 @@ impl<'d> Unfolder<'d> {
             return Err(StartRefusal::RecursiveInitializer { symbol: name() });
         }
         let equations = self.equations(&symbol.name);
-        let [(arguments, premise, right, rests)] = equations.as_slice() else {
+        let [(arguments, premise, right, readings)] = equations.as_slice() else {
             return Err(StartRefusal::InitializerEquations {
                 symbol: name(),
                 equations: equations.len(),
             });
         };
-        if *rests {
+        let Some(readings) = frontend_readings_only(readings) else {
             return Err(StartRefusal::InitializerReading { symbol: name() });
+        };
+        for reading in readings {
+            if !self.readings.contains(reading) {
+                self.readings.push(*reading);
+            }
         }
         let (map, right) = form_a(arguments, premise, right, takes_map)
             .ok_or_else(|| StartRefusal::InitializerCondition { symbol: name() })?;

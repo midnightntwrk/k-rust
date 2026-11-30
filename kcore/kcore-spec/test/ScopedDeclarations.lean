@@ -120,6 +120,25 @@ private def values := singleton [sortDecl "SortS", sortDecl "SortT",
       d.sem.allFns.all (fun fn => r.lookupFn? fn.label == some fn.sig) do
     throw (IO.userError "configured lookup or membership")
 
+-- A different sentence order and a repeated axiom state the same prelude. Changing the
+-- axiom body while retaining its attributes must still produce a content diagnostic.
+#eval show IO Unit from do
+  let k ← IO.ofExcept (Kore.parseDefinition (← IO.FS.readFile "test/fixtures/kk-empty-module/definition.kore"))
+  let some root := k.modules.getLast? | throw (IO.userError "missing user module")
+  let reordered := k.modules.dropLast.map fun m =>
+    let (imports, own) := m.sentences.partition Kore.Sentence.isImport
+    let duplicate := own.find? fun | .axiom _ => true | _ => false
+    { m with sentences := imports ++ own.reverse ++ duplicate.toList }
+  let .ok _ := parse { k with modules := reordered ++ [root] }
+    | throw (IO.userError "reordered prelude with repeated axiom refused")
+  let changed := reordered.map fun m => { m with sentences := m.sentences.map fun
+    | .axiom a => .axiom { a with pattern := .bottom (.var Spec.sortR) }
+    | s => s }
+  let bad := { k with modules := changed ++ [root] }
+  if SamePrelude changed preludeModules then throw (IO.userError "different axiom body accepted")
+  unless (preludeRefusal bad).index.isSome && (preludeRefusal bad).detail.contains "unexpected axiom" do
+    throw (IO.userError "missing altered axiom diagnostic")
+
 -- A second module stays on the configured route in this slice. Its declarations are absent
 -- from the selected signature when the root does not import it.
 private def sibling : Kore.Definition :=
