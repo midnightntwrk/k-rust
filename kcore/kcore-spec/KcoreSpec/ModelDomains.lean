@@ -430,7 +430,7 @@ theorem HypModelCore.coll_shape' (h : HypModelCore c) {k : CollSig} (hco : c.col
     | bool b => exact hb (beq_iff_eq.mp hok)
     | tok t =>
       simp only [dvOK, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
-      rcases hok with ((h | h) | h) | ⟨h | h, -⟩
+      rcases hok with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · exact hkv h
       · exact hstr h
       · rw [ht] at h; cases h

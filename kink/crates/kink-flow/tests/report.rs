@@ -21,8 +21,8 @@ use std::{
 mod flow_support;
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -146,8 +146,7 @@ struct Step {
 
 /// The steps of the root README's "Using kink-flow" section, in order.
 fn walkthrough() -> Vec<Step> {
-    let readme =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md")).unwrap();
+    let readme = fs::read_to_string(kink_patch::repo::kink_root().join("README.md")).unwrap();
     let start = readme
         .find("\n## Using kink-flow\n")
         .expect("README has a Using kink-flow section");

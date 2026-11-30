@@ -556,7 +556,7 @@ mod jobs {
             std::env::temp_dir().join(format!("kink-flow-run-jobs-{test}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         copy_dir(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc"),
+            &kink_patch::repo::kink_root().join("testdata/flow/calc"),
             &dir,
         );
         dir.join("FLOW.toml")

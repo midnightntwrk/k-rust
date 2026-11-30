@@ -461,7 +461,13 @@ mod kink_tier {
                 kink_patch::payload_digest(COVERAGE_DOMAIN, coverage_text(&first).as_bytes())
             );
             let text = coverage_text(&first);
-            assert!(!text.contains(env!("CARGO_MANIFEST_DIR")));
+            assert!(
+                !text.contains(
+                    kink_patch::repo::kink_crate("kink-native")
+                        .to_str()
+                        .unwrap()
+                )
+            );
             assert!(!text.contains("/home"));
             let value: serde_json::Value = serde_json::from_str(&text).expect("JSON");
             assert_eq!(value[0]["test_id"], "t1");

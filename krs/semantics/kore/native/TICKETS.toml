@@ -603,7 +603,7 @@ ticket = "KK-WAVE0-S2-CHR-ORD"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketChrOrd"
-prose = "chrChar off the code points or ordChar off one code point (kk:t174-chr-off-range), what its reading rest answers: no rule of kore.k as written produces it (the decided default no-value), the t174-rest-taken mutation does (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "chrChar off the code points or ordChar off one code point (kk:t174-chr-off-range), left to each interpretation. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): no value there, and that choice is no reading (its reason (3) and (6)). No rule of kore.k as written produces it; the evidence mutant t174-rest-evidence does (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-REPLACE-NEG"
@@ -617,12 +617,13 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
+prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the evidence mutant t174-some-value-evidence and the -some-value-taken mutation of t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
 # No row (KDDEFCITE): KK-WAVE0-S2-STR-SURROGATE is retired. chrChar at a surrogate's number,
-# kk:t712-chrchar-surrogate's point, is computed under its decided default no-value (registry row
-# chrchar-surrogate-number, rel51), the application no value (rule t712-chrchar-surrogate-no-value,
-# chrDom; KDVALUE2S).
+# kk:t712-chrchar-surrogate, is computed under kk:t802-string-surrogate-characters's decided default
+# scalar-values-only (registry row string-surrogate-code-points; t712's readings are aliases of
+# t802's, a8 2026-11-30): no character has the number, so the application has no value (rule
+# t712-chrchar-surrogate-no-value, chrDom; KDVALUE2S).
 
 # No rows (KDSTR5): KK-WAVE0-S2-STRING2INT-SYNTAX, -CONV-ZEROS, -BASE2STRING-CASE, -BASE2STRING-RADIX,
 # -BASE2STRING-NEG, -STRING2BASE-RADIX, -STRING2BASE-SIGN and -STRING2BASE-DIGITS are retired. Every
@@ -810,7 +811,7 @@ ticket = "KK-WAVE0-S2-BYTES-END"
 family = "KK-WAVE0-S2"
 construct = "a Bytes value in an end"
 function = "ticketBytesEnd (canonP)"
-prose = "An end whose final holds a Bytes value is not written. K's text states no value of a Bytes literal (kk:t405-hook-attribute [ruling] D, reason (12)), so no \\dv of a Bytes sort writes a value, and no other written form of a Bytes value in an end is given (HOOK-PLAN.md 6.2 (a), gap G10, a design item of D1's kind). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
+prose = "An end whose final holds a Bytes value is not written. Until 2026-11-30 K's text stated no value of a Bytes literal; since a8's re-read of kk:t405-hook-attribute (12) a \\dv of a Bytes sort denotes the bytes of its decoded code points, one byte per code point (none above 0xFF), which kore.k neither reads nor writes yet. Whether that \\dv is the written form of a Bytes value in an end stays G10's question (HOOK-PLAN.md 6.2 (a), a design item of D1's kind). Between steps kore.k carries the value as a \\dv spelled as strDv spells the string of its bytes; canonP stops at such a \\dv where the end is written. Answered when G10 gives the written form. Control c301-bytesslice-g10-bytes-end."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-ENUM"
@@ -824,14 +825,14 @@ ticket = "KK-WAVE0-S2-BYTES-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "Int2Bytes at a negative length; MInt2Bytes at a width other than 256; String2Bytes at a string holding a code point above 255"
 function = "ticketBytesUnnamed (hookValue BYTES.int2bytes, hookValue MINT.MInt2bytes, BYTES.string2bytes)"
-prose = "kk:t180-int2bytes-length (settled) gives Int2Bytes at a negative length one Bytes no sentence names (the function is total), which kore.k does not carry, as KK-WAVE0-S2-STR-UNNAMED at a String. kk:t473-mint-bytes-conversion (settled) (2) gives MInt2Bytes at a width other than 256 (its literal's suffix) one Bytes no sentence names, the same answer (control c522-mintslice-t473-mint2bytes-unnamed). Since BYTES3, String2Bytes at a string holding a code point above 255 too: kk:t461-bytes-string-char-map's decided latin1 names no Bytes there, and the function is total."
+prose = "kk:t180-int2bytes-length (settled) gives Int2Bytes at a negative length one Bytes no sentence names (the function is total), which kore.k does not carry, as KK-WAVE0-S2-STR-UNNAMED at a String. kk:t473-mint-bytes-conversion (settled) (2) gives MInt2Bytes at a width other than 256 (its literal's suffix) one Bytes no sentence names, the same answer (control c522-mintslice-t473-mint2bytes-unnamed). Since BYTES3, String2Bytes at a string holding a code point above 255 too: kk:t461-bytes-string-char-map is settled latin1 (a8's re-read, 2026-11-30), which names no Bytes there (its point String2Bytes at U+0100, unstated), and the function is total."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-STRING-MAP"
 family = "KK-WAVE0-S2"
 construct = "Bytes2String and String2Bytes"
-function = "ticketBytesStringMap (only under the mutation t461-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t461-bytes-string-char-map (latin1), which kore.k takes from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). Under rest no string and no Bytes is every reading's at any argument, rest's answer under the mutation (killed by c545)."
+function = "ticketBytesStringMap (only under the evidence mutant t461-rest-evidence)"
+prose = "Bytes2String and String2Bytes with the map left to each interpretation. kk:t461-bytes-string-char-map is settled latin1 (a8's re-read, 2026-11-30), and that choice is no reading (its reasons (2) and (8)). No unmutated run answers it: kore.k takes latin1 from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). The evidence mutant t461-rest-evidence does (killed by c545)."
 
 # No row (KDB2SCASE, a8 2026-11-30): KK-WAVE0-S2-HOST-CHOSEN-WAIT is retired. Its last site was
 # Base2String at a radix in 2 to 36, whose one open point, the letter case, KCore's row

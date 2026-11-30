@@ -149,10 +149,7 @@ mod kink_tier {
     fn every_imp_mutation_is_prepared_as_the_runner_prepares_it() {
         on_stack(|| {
             let dir = scratch("imp").join("imp");
-            copy_dir(
-                &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/imp"),
-                &dir,
-            );
+            copy_dir(&kink_patch::repo::kink_root().join("examples/imp"), &dir);
             // Every IMP mutation compiles, is consistent and runs.
             assert_eq!(agrees_with_the_runner(&dir), (21, 0));
         });

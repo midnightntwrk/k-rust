@@ -674,7 +674,6 @@ mod tests {
         pattern::{PATTERN_DOMAIN, PatternList, Searcher},
     };
     use k_rust::kore::parser::parse_pattern;
-    use std::path::Path;
 
     /// A variable written `P` (sort Int), `P:Sort`, or `@P` (a set variable of sort Int), as
     /// KORE text.
@@ -1229,7 +1228,7 @@ mod tests {
         std::thread::Builder::new()
             .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
             .spawn(move || {
-                let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+                let dir = kink_patch::repo::kink_root().join("testdata/flow/calc");
                 let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
                 let (_, admitted) = crate::admit::admit_spec(&manifest);
                 let (spec, _) = admitted.expect("calc is admitted");

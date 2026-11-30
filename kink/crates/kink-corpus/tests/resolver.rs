@@ -9,7 +9,7 @@ use kink_native::NativeValidator;
 use kink_patch::{SemanticInput, sha256};
 
 fn fixture() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/corpus/relative")
+    kink_patch::repo::kink_root().join("testdata/corpus/relative")
 }
 
 fn copy_fixture(label: &str) -> PathBuf {

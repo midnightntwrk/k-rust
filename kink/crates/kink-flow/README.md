@@ -2628,7 +2628,8 @@ questions are bounded by the same Z3 resource units as a run's, which tier 1's c
 A mutation whose specification uses a hook for which k-rust chooses a value the definition leaves open with no run-level record
 of it (any evaluated hook that neither a builtin file nor k-rust's crypto contract documents, of which there is none since
 rtb2 RTB2-1; `String2Bytes` and `Bytes2String` were on the list until kink-native `definition-exclusion/v11`: KCore's
-registry decides their map, row `bytes-string-char-map` at `latin1`, each byte the character of its value and each
+text settles their map (kk:t461-bytes-string-char-map, latin1; a registry row `bytes-string-char-map` at `latin1` until
+T461ROWS), each byte the character of its value and each
 character of code point at most 255 the byte of its value, and k-rust evaluates exactly that map, leaving `String2Bytes`
 above 255 unevaluated on the run's `unsupportedHooks`, so a run is judged by its own lists; the `KRYPTO`, `HASH` and `SECP256K1` hooks
 k-rust evaluates are determined by that contract but their `outside-domain` values, which a run lists on
