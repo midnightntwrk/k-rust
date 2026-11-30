@@ -41,6 +41,23 @@
 #   kk:t03-applied-rule-blocks and kk:t13-fn-no-equation, and the default end above follows from the
 #   registry's decided readings (rows function-application-without-equation, rest, and
 #   rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
+#   t400's point (T400SWEEP, k-rust-a8's open-set test of 2026-11-30). a, b and d carry no attribute
+#   and are declared by symbol sentences at S, so kk:t400-ctor-functional's reader's test selects each
+#   ([ruling.kore] (3)); f carries function{}() and is left out. Under its default one-value (parameter
+#   constructor-term-value-count) each constant is one element, as the written axioms state, and the
+#   end is the pattern above. Under at-least-one, the other points held at their defaults, the at-most
+#   part of each constant's one-value axiom is an erratum ((1), (4)), so a may be two elements, and
+#   f(a), f applied at each of them, two elements though f has at most one value at each. Two models
+#   with the same carrier {0, ..., 6} and the same symbols, d = {0}, a = {1, 2}, b = {3}, f(1) = {5},
+#   f(2) = {6} and f(x) = {3} at every other x: in one 0 steps to 5 alone, in the other to 6 alone, and
+#   nothing else steps. Each satisfies every kept sentence: the at-least parts, the constants pairwise
+#   apart, e (f(x) = f(x)), e' where e does not restrict it (f(x) is b outside a), f's bound of
+#   function{}(), the rewrite axiom (0 has a successor in f(a)) and the closure. Neither 5 nor 6 is d's,
+#   so the finals are {5} in one and {6} in the other, while every pattern without \next or \rewrites
+#   denotes the same set in both; the pattern above denotes {5, 6} in both. So under at-least-one
+#   t423 (7)'s limit is met and no end of t423 (5)'s kind exists; two assignments differing only at
+#   t400 give different ends, so t400's point bears too, and the strict end is open on it, the default
+#   end taken under one-value.
 
 [inputs]
 DEF = { "$file" = "c24-self-equation.kore" }

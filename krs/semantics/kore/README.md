@@ -82,7 +82,7 @@ The encoder stops with an error naming the construct when it meets one outside t
 | `malformed/<id>/` | A malformed program of the kink corpus, written by hand: `kore.pgm`, an encoding no encoder writes, and its document `case.toml`, which expects `kore.k`'s refusal ("Malformed programs"). No catalogue entry. |
 | `flow.k` | The specification the kink corpus reads: module `KORE-FLOW`, which imports `kore.k`'s `KORE` and adds only the end function `FLOW.toml` declares, so that `kore.k` is unchanged. |
 | `tools/expect.py` | Writes each case's `case.toml` from its ruling: the program `kore.pgm` and `[expect] ends`, the ends of `kore.k`'s run the ruling admits (`--check`: exit 1 when one is not current). |
-| `tools/kcore.mts` | The Bun adapter for KCore under `kink-implementation/6`. It passes the four inputs of `native/FLOW.toml` to the oracle as files and returns its acceptance and reading IDs. |
+| `tools/kcore.mts` | The Bun adapter for KCore under `kink-implementation/6`. It passes the four inputs of `native/FLOW.toml` to the oracle as files and returns its acceptance and reading IDs, and, for an accepting run, its finals (the oracle's N) as kore.k's answer cell, written through the k-rust binding by `native/adapters/finals-answer.mts` (KORE_K_BINDING, KORE_K_KRUST_DEFINITION). |
 | `tools/test_expect.py` | Tests of `expect.py` and the readings in `PATTERNS.toml`. |
 | `tools/kcore.test.mts` | Tests of KCore adapter requests, answers, readings and host failures. Run with `bun test tools/kcore.test.mts`. |
 | `kink.lock` | kink-flow's verdict record of the corpus: each mutation's status and recorded killer, again under the projection `default`, and the coverage verdicts. |

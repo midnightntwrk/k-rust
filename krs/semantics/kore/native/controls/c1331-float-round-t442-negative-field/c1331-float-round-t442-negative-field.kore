@@ -1,0 +1,28 @@
+[]
+module C1331-FLOAT-ROUND-T442-NEGATIVE-FIELD
+  sort SortS{} []
+  // N is Int's domain and F Float's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rf is FLOAT.round, by its hook: function, not total, as K's text declares roundFloat (domains.md:1609)
+  hooked-symbol Lblrf{}(SortF{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.round")]
+  // go, d and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  // no element is two of go, d and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lblc{}(X0:SortF{}))) []
+  // go steps to c of roundFloat of 1.0 at precision 53 and exponent width -1, a field that is not positive
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrf{}(\dv{SortF{}}("1.0"), \dv{SortN{}}("53"), \dv{SortN{}}("-1")))) []
+  // go steps to d, at the same priority, whatever rf gives
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbld{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
