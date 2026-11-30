@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c3631-kdhours2-t296-add-one-unnamed-hook (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3631-KDHOURS2-T296-ADD-ONE-UNNAMED-HOOK"
+argument = '''
+The text: as native/controls/c2309-libhook-t405-foreign-total-unnamed's, at a sort N declared with
+hook{}("INT.Int"): fx declared with hook{}("MYLIB.frob"), a string that names no hook of K's library,
+at (N) : N, function{}() and total{}(), with its one-value axiom written; plus declared with
+hook{}("INT.add") at (N, N) : N, function{}() and total{}(), with its one-value axiom written; go and
+k of one argument at N, the one-value axioms of go and every k-term, go and k apart; and the one
+rewrite axiom go => k(plus(fx(5), 2)). The run starts at go.
+The value of fx(5). No sentence of K's text describes MYLIB.frob (kk:t405-hook-attribute reason
+(14)), and fx is total with its one value written: fx(5) is exactly one integer no sentence names
+(kk:t296-total-silent-hook (1), (3)), the unnamed application fx(5).
+The value of plus(fx(5), 2) (k-rust-a8's ruling (b) of 2026-11-30 on KK-WAVE0-S2-ADD-ARG). plus is
+total with its one value written, so the application is exactly one integer; with the other argument
+named, x |-> x + 2 is injective, so a sentence naming the sum would name fx(5), and none does: the
+sum is the unnamed application, written as itself, plus(fx(5), 2) (../SCHEMA.md 2.3, "A value the text
+names none of").
+The steps. go's rule gives go the one successor k(plus(fx(5), 2)), whose right side has a value in
+every model (kk:t03-applied-rule-blocks's point is not met); no left side holds a k-term, so it is
+final (kk:t06-final-configuration).
+The count (a8's t400 parting test 3(a), 2026-11-30, as at c2309). fx and plus are hooked, total and
+one value, which kk:t400-ctor-functional's test does not select; k is selected. Under t400's
+at-least-one k's written one-value axiom keeps its at-least part alone, so k(plus(fx(5), 2)) may
+denote {v1, v2}: go's step reaches v1 only in one model and both in another, so no pattern list gives
+the finals in every model, and the strict end is open on t400. Under one-value, the registry's decided
+default, the end is {k(plus(fx(5), 2))}, the [default_end] below.
+What this control tells. Before KDHOURS2 kore.k answered KK-WAVE0-S2-ADD-ARG here. A reading of the sum
+at an unnamed argument as having no value gives {} (mutation t296-add-unnamed-no-value-taken).
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lblk{}(Lblplus{}(Lblfx{}(\dv{SortN{}}("5")), \dv{SortN{}}("2")))']

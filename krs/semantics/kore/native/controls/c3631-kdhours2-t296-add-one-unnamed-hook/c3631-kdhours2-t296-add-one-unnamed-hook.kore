@@ -1,0 +1,22 @@
+[]
+module C3631-KDHOURS2-T296-ADD-ONE-UNNAMED-HOOK
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblk{}(SortN{}) : SortS{} []
+  // fx is hooked MYLIB.frob, a string that names no hook of K's library, declared total
+  hooked-symbol Lblfx{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("MYLIB.frob")]
+  // plus is INT.add by its hook, at (N, N) : N
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  // the functional axioms kompile writes for a symbol declared total: every fx-term and every plus-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblfx{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblplus{}(K0:SortN{}, K1:SortN{}))) []
+  // go and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortN{}))) []
+  // no element is both go and a k-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblk{}(X0:SortN{}))) []
+  // go steps to k(plus(fx(5), 2))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblk{}(Lblplus{}(Lblfx{}(\dv{SortN{}}("5")), \dv{SortN{}}("2")))) []
+endmodule []

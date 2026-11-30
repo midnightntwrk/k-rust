@@ -8191,6 +8191,7 @@ module KORE-NATIVE
                   | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
                   | ticketNonGround() [function, total, symbol(ticketNonGround)]  // a start that is not ground
                   | ticketAddArg()    [function, total, symbol(ticketAddArg)]     // INT.add at a value that is no \dv
+                  | ticketAddTwoUnn() [function, total, symbol(ticketAddTwoUnn)]  // INT.add at two unnamed values (KDHOURS2)
                   | ticketAddSig()    [function, total, symbol(ticketAddSig)]     // INT.add at a failing signature
                   | ticketAddLit()    [function, total, symbol(ticketAddLit)]     // INT.add at a text with a backslash or no literal
                   | ticketAddEq()     [function, total, symbol(ticketAddEq)]      // INT.add applied by a sentence of the text
@@ -8226,6 +8227,7 @@ module KORE-NATIVE
   rule ticketRhsVar()    => "KK-WAVE0-S2-RHS-VAR"
   rule ticketNonGround() => "KK-WAVE0-S2-NONGROUND"
   rule ticketAddArg()    => "KK-WAVE0-S2-ADD-ARG"
+  rule ticketAddTwoUnn() => "KK-WAVE0-S2-ADD-TWO-UNNAMED"
   rule ticketAddSig()    => "KK-WAVE0-S2-ADD-SIG"
   rule ticketAddLit()    => "KK-WAVE0-S2-ADD-LIT"
   rule ticketAddEq()     => "KK-WAVE0-S2-ADD-EQ"
@@ -9312,7 +9314,7 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => addArgs(H, facts(Fu, Di, In, At, Sy), Vs, unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs)))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
@@ -9355,7 +9357,8 @@ module KORE-NATIVE
   // and F keeps its ticket. The hooks read so (unnamedThrough) are those whose value differs between
   // the data an unnamed argument kore.k builds may be: FLOAT.sign (no unnamed Float's sign is
   // stated: neg-nan's NaN, t143's zero of either sign, t90's past-range datum, t145's datum of
-  // either format), and FLOAT.neg and BOOL.not, one-to-one in their one argument. Any other hook
+  // either format), and FLOAT.neg and BOOL.not, one-to-one in their one argument; and INT.add at
+  // exactly one unnamed argument (KDHOURS2, below: rule t296-add-one-unnamed). Any other hook
   // keeps argTicket: there a sentence may name the value at an unnamed argument whatever its datum
   // (FLOAT.precision and exponentBits read the format alone, which neg-nan states; isNaN is true at
   // neg-nan's NaN and false at t143's zero; a comparison is false at a NaN, t144 (2); absFloat of
@@ -9434,7 +9437,55 @@ module KORE-NATIVE
   rule hookBy(true, H, R:KoreSort, hargsUnnamed) => encodeH(R, unnValue(H))
   rule [t296-hook-arg-unnamed]: unnValue(H) => hUnnamed requires unnamedThrough(H) andBool notBool isKequal(H)
   rule [t296-keq-unnamed]: unnValue(H) => hUnnamed requires isKequal(H)
-  rule unnValue(H) => hTicket(argTicket(H)) requires notBool unnamedThrough(H)
+  rule unnValue(H) => hTicket(argTicket(H)) requires notBool unnamedThrough(H) andBool H =/=String "INT.add"
+  //   INT.add at an unnamed argument (KDHOURS2, k-rust-a8's rulings of 2026-11-30 on
+  // KK-WAVE0-S2-ADD-ARG). Two kinds of unnamed Int argument are read, on INT.add's path only
+  // (addArgs, after unnArgs; every other hook's arguments are read as before):
+  //   (a) a constructor c() at a sort hooked INT.Int (intCtorUnn). The sort's carrier is the
+  // integers (kk:t405-hook-attribute's D), and no junk ranges over the sort's generators, its domain
+  // values among them (kk:t396-ctor-attribute-alone (13)), so c() denotes an integer, which no
+  // sentence names. It is exactly one by kk:t400-ctor-functional's upper bound (t396 (5) routes the
+  // count there): read through oneValueWhy, whose rule [t400-constructor-term-value-count] gives it
+  // under the decided default one-value, so t400's at-least-one (mutation t400-at-least-one-taken)
+  // takes the reading away and the ticket stands. A constructor that heads an equation
+  // (equatedSym) is not read: a sentence may name its value there. c(args) is not read: the
+  // rulings speak of c() (KK-WAVE0-S2-ADD-ARG stays there).
+  //   (b) an unnamed value of an H1 hook (unnamedArg), as unnArgs reads it.
+  // With exactly one argument unnamed and the other a literal, INT.add joins the hooks
+  // unnamedThrough reads: x |-> x + n is injective, so a sentence naming the sum would name x, which
+  // none does; the value is the unnamed application (rule t296-add-one-unnamed; kk:t296-total-silent-hook
+  // (1), (3): INT.add's one value stated, unnTotal). With two unnamed arguments the sum is unnamed only
+  // where no sentence of the text constrains it (a sentence c() + d() = 5 names it, and one that
+  // applies no INT.add may too), which kore.k does not establish: KK-WAVE0-S2-ADD-TWO-UNNAMED
+  // (hargsUnnTwo), never the unnamed application.
+  rule [t296-add-one-unnamed]: unnValue(H) => hUnnamed requires H ==String "INT.add"
+  syntax HArgs ::= "hargsUnnTwo" [symbol(hargsUnnTwo)]   // INT.add with two unnamed arguments
+                 | addArgs(String, Facts, KorePatterns, HArgs) [function, total, symbol(addArgs)]
+                 | addCount(Int)                               [function, total, symbol(addCount)]
+  syntax Bool ::= addAll(Facts, KorePatterns)    [function, total, symbol(addAll)]
+                | addOne(Facts, KorePattern)     [function, total, symbol(addOne)]
+                | intCtorUnn(Facts, KorePattern) [function, total, symbol(intCtorUnn)]
+  syntax Int ::= addUnnCount(Facts, KorePatterns) [function, total, symbol(addUnnCount)]
+  rule addArgs(H, Fa, Vs:KorePatterns, A) => #if addAll(Fa, Vs) #then addCount(addUnnCount(Fa, Vs)) #else A #fi
+    requires H ==String "INT.add" andBool (A ==K hargsUnnamed orBool A ==K hargsNoDv)
+  rule addArgs(_, _, _, A) => A [owise]
+  rule addAll(_, .KorePatterns) => true
+  rule addAll(Fa, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => addOne(Fa, V) andBool addAll(Fa, Vs)
+  rule addOne(facts(Fu, Di, In, At, Sy), V:KorePattern)
+    => hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns))) orBool unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool intCtorUnn(facts(Fu, Di, In, At, Sy), V)
+  rule addUnnCount(_, .KorePatterns) => 0
+  rule addUnnCount(facts(Fu, Di, In, At, Sy), `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
+    => #if hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns))) #then 0 #else 1 #fi +Int addUnnCount(facts(Fu, Di, In, At, Sy), Vs)
+  rule addCount(N) => hargsUnnamed requires N ==Int 1
+  rule [t296-add-two-unnamed-ticket]: addCount(N) => hargsUnnTwo requires N >=Int 2
+  rule addCount(N) => hargsNoDv requires N <Int 1   // none reaches it: hargsUnnamed and hargsNoDv each hold a non-literal argument
+  rule [t405-int-ctor-unnamed]: intCtorUnn(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => ctorSelected(Sy, At, G) andBool domainSort(At, resultOf({Sy:Map [ G ]}:>SymDecl), "INT.Int")
+       andBool notBool equatedSym(G) in Fu andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy
+    requires G in_keys(Sy)
+  rule intCtorUnn(_, _) => false [owise]
+  rule unnTotal(false, hargsUnnTwo) => hargsNoDv   // INT.add's one value not stated: ADD-ARG, as at one
+  rule hookBy(true, _, _, hargsUnnTwo) => evStop(unsupported(ticketAddTwoUnn()))
   rule keqUnnBy(true, noWhy, undecided(A:Answer)) => hargsUnnKeq(A) requires unnLeafAnswer(A)
   rule keqUnnBy(_, W, M) => keqBy(W, M) [owise]
   rule unnLeafAnswer(A:Answer) => A ==K unsupported(ticketDvMatch()) orBool A ==K silentAnswer()

@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c3632-kdhours2-add-two-unnamed-named (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3632-KDHOURS2-ADD-TWO-UNNAMED-NAMED"
+argument = '''
+The text: as native/controls/c3633-kdhours2-add-two-unnamed's (constants c() and d() of the
+Int-hooked sort N with no attribute, plus hooked INT.add, total, its one value written, and the rewrite
+axiom go => k(plus(c(), d()))), with one more sentence, the equation plus(c(), d()) = 5. The run starts
+at go.
+The values (k-rust-a8's rulings (a) and (b) of 2026-11-30 on KK-WAVE0-S2-ADD-ARG). c() and d() are
+each an integer, one each under kk:t400-ctor-functional's decided one-value (as at
+native/controls/c3630-kdhours2-t405-int-ctor-add), and no sentence names either. plus(c(), d()) is
+one integer, and here a sentence constrains it: the equation names it 5, in every model. So the
+application is not unnamed (ruling (b): with two unnamed arguments the sum is unnamed only where no
+sentence constrains it), and the text's value is 5 (the convention for an unnamed value whose data the
+text bounds, KDWEAKER: the control states the text's end, never the weaker unnamed application).
+The steps. go's rule gives go the one successor k(5), whose right side has a value in every model;
+no left side holds a k-term, so it is final (kk:t06-final-configuration).
+The count (a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one c() and d() may each
+denote several integers, and k's written one-value axiom keeps its at-least part alone, so the k-term
+may denote several states: go's step reaches one in one model and several in another, so the strict
+end is open on t400. Under one-value, the registry's decided default, the end is {k(5)}, the
+[default_end] below.
+What kore.k answers. A sentence of the text applies INT.add, so kore.k answers KK-WAVE0-S2-ADD-EQ
+(eqTicket, tested before any value is computed), under an expectation waiver (FLOW.toml). Were the
+two-unnamed sum read as the unnamed application, the end would be {k(plus(c(), d()))}, weaker than
+the text's {k(5)}.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lblk{}(\dv{SortN{}}("5"))']

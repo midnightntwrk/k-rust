@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c3633-kdhours2-add-two-unnamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3633-KDHOURS2-ADD-TWO-UNNAMED"
+argument = '''
+The text: a sort N declared with hook{}("INT.Int"); constants c() and d() of N declared with no
+attribute; plus declared with hook{}("INT.add") at (N, N) : N, function{}() and total{}(), with its
+one-value axiom written; go and k of one argument at N, the one-value axioms of go and every k-term,
+go and k apart; and the one rewrite axiom go => k(plus(c(), d())). No sentence names or constrains c,
+d or their sum. The run starts at go.
+The values (k-rust-a8's rulings (a) and (b) of 2026-11-30 on KK-WAVE0-S2-ADD-ARG). c() and d() are
+each one integer no sentence names (kk:t405-hook-attribute's D, kk:t396-ctor-attribute-alone (13),
+one each under kk:t400-ctor-functional's decided one-value; as at
+native/controls/c3630-kdhours2-t405-int-ctor-add). plus(c(), d()) is one integer (plus total, its one
+value written), and with two unnamed arguments it is unnamed exactly where no sentence of the text
+constrains the sum (ruling (b)); here none does, so the value is the unnamed application,
+plus(c(), d()) (../SCHEMA.md 2.3, "A value the text names none of").
+The steps. go's rule gives go the one successor k(plus(c(), d())), which has a value in every model;
+no left side holds a k-term, so it is final (kk:t06-final-configuration).
+The count (a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one c(), d() and the
+k-term may denote several elements, so go's step reaches one in one model and several in another, and
+the strict end is open on t400. Under one-value, the registry's decided default, the end is
+{k(plus(c(), d()))}, the [default_end] below.
+What kore.k answers. kore.k does not establish that no sentence constrains a sum of two unnamed
+arguments (a sentence that applies no INT.add can constrain it), so it answers
+KK-WAVE0-S2-ADD-TWO-UNNAMED, under an expectation waiver (FLOW.toml); c3632 is the side where a
+sentence names the sum.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lblk{}(Lblplus{}(Lblc{}(), Lbld{}()))']

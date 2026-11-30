@@ -162,7 +162,14 @@ ticket = "KK-WAVE0-S2-ADD-ARG"
 family = "KK-WAVE0-S2"
 construct = "INT.add on a non-literal"
 function = "ticketAddArg"
-prose = "INT.add by its attribute, at a passing signature, at an argument whose value is no \\dv: a constructor at an Int-hooked sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (hookBy, argTicket). Before H1, an argument not written as a \\dv (a variable, a nested application), at the gate; since H1 such arguments are evaluated."
+prose = "INT.add by its attribute, at a passing signature, at an argument whose value is no \\dv and that kore.k does not read as an unnamed integer (hookBy, argTicket): a constructor with arguments at an Int-hooked sort, one that heads an equation, one whose one value is not stated, or INT.add's own one value not stated. Before H1, an argument not written as a \\dv (a variable, a nested application), at the gate; since H1 such arguments are evaluated. Since KDHOURS2 (k-rust-a8's rulings of 2026-11-30) a constructor c() at a sort hooked INT.Int is read as one integer no sentence names (kk:t405-hook-attribute's D, kk:t396-ctor-attribute-alone (13), one by kk:t400-ctor-functional's decided one-value; rule t405-int-ctor-unnamed), as is an unnamed value of an H1 hook, and INT.add at exactly one such argument and a literal is the unnamed application (rule t296-add-one-unnamed; controls c3630, c3631); at two, KK-WAVE0-S2-ADD-TWO-UNNAMED."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ADD-TWO-UNNAMED"
+family = "KK-WAVE0-S2"
+construct = "INT.add at two unnamed arguments"
+function = "ticketAddTwoUnn (addCount, hargsUnnTwo)"
+prose = "INT.add whose two arguments are each an unnamed integer (a constructor c() at an Int-hooked sort, or an unnamed value of an H1 hook; KDHOURS2). The sum is one integer (INT.add's one value stated), and it is the unnamed application only where no sentence of the text constrains it (k-rust-a8's ruling (b) of 2026-11-30): a sentence c() + d() = 5 names it, and a sentence that applies no INT.add can constrain it too, so the test is not of one symbol's sentences. kore.k does not establish that no sentence constrains the sum, and answers this ticket, never the unnamed application. Closes when kore.k reads which sentences constrain the sum. Controls: c3633-kdhours2-add-two-unnamed (no sentence constrains it: its end is the unnamed application, waived in FLOW.toml), c3632-kdhours2-add-two-unnamed-named (a sentence names it 5; kore.k answers KK-WAVE0-S2-ADD-EQ first, the sentence applying INT.add)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ADD-SIG"
