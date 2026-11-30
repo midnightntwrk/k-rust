@@ -688,7 +688,15 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
     // paragraph on `the_premise_passages_are_pinned`): `|Set`'s
     // `[concrete]` equation is left to the simplifier on the same ground operands, and the
     // premise, that the equation stays true for an added constructor, is a fact of the prelude's
-    // text, which is unchanged. What kink needs of the builtin, that it gives the equation's value
+    // text, which is unchanged. On the fresh sets checked here the shared `fresh(2)` asks no
+    // reading: its arguments are Int literals, no hookless literal, and `fresh` is a constructor
+    // the mutant's compiled text writes the one-value sentence (form F1) of (k-rust `kompile`'s
+    // `functional_axiom`; `SymbolAttributes::one_value_rests_on_constructor_reading` holds only
+    // where none is written, which in a kompiled text its documentation gives as only `kseq` and
+    // `dotk`), so the union answers as before without resting on a registry reading. That is read
+    // from k-rust's text, not probed: the backend here runs in the default mode, which would also
+    // take the reading where asked. What kink needs of the builtin,
+    // that it gives the equation's value
     // on ground sets of a fresh constructor sharing an element, is what
     // [`the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor`] asserts of the builtin
     // itself (`assert_builtin_gives`), so a union that withheld there would fail that test, not
