@@ -8483,6 +8483,7 @@ mod tests {
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),
                     reason: "listed only".into(),
+                    resource_bound: false,
                     observed_in: k_rust::backend::ObservedInOutput::Run,
                 };
                 let mut recorded = raw();
