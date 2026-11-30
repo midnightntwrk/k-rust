@@ -280,7 +280,10 @@
 //! made again, latching that difference and the earlier ones of its set
 //! (`ObservationProbe::with_ending_latches`; a request without a set is then made as one whose
 //! set has every channel); each request repeats the previous one up to its end, k-rust's run
-//! being a function of the request and the probe's answers. A request therefore ends only at a
+//! being a function of the request and the probe's answers. The runner finds the last request of
+//! that chain by scouting, one request latching every difference of the set, whose marks there
+//! ([`Trace::ending_marks`]) are where each request of the chain ends (`Runtime::run_keeping`
+//! in the runner). A request therefore ends only at a
 //! decided difference on a channel of its set, at its paths' ends, at a return, or at a bound or
 //! the clock. A return of the path ends it for every set (the
 //! path repeats its steps forever, and no channel changes on a later pass), so nothing is latched
@@ -2339,6 +2342,48 @@ pub(crate) struct Trace {
     /// channel differed for the first time ([`ChannelTrace::passed`]): marks of a count, not of a
     /// first difference.
     pass_marks: BTreeSet<usize>,
+    /// The marks of [`Self::latched`] made at a difference on a channel of the request's stop
+    /// set, which a request latching fewer of them would have ended at
+    /// ([`ObservationProbe::with_ending_latches`]): the `j`-th of them, in order, is where the
+    /// request latching `j` ends.
+    ending_marks: BTreeSet<usize>,
+}
+
+impl Trace {
+    /// Whether `self` and `other`, traces of two runs, are equal but for the handles they hold on
+    /// cells (`ChannelTrace::handle`, `ChannelTrace::cells`): a handle is compared by the identity
+    /// of a node of its own run's term, so two runs never share one, and it is no fact of the run,
+    /// only where the probe last read a cell.
+    #[cfg(test)]
+    pub(crate) fn eq_but_handles(&self, other: &Self) -> bool {
+        fn take_handles(trace: &mut Trace, from: &Trace) {
+            for (mine, theirs) in trace.channels.iter_mut().zip(&from.channels) {
+                if mine.handle.is_some() && theirs.handle.is_some() {
+                    mine.handle.clone_from(&theirs.handle);
+                }
+                for (mine, theirs) in mine.cells.iter_mut().zip(&theirs.cells) {
+                    if let (Some((mine, _)), Some((theirs, _))) = (mine, theirs) {
+                        *mine = theirs.clone();
+                    }
+                }
+            }
+            if let (Some(mine), Some(theirs)) = (&mut trace.paths, &from.paths) {
+                for ((mine, _), (theirs, _)) in mine.paths.iter_mut().zip(&theirs.paths) {
+                    take_handles(mine, theirs);
+                }
+            }
+        }
+        let mut this = self.clone();
+        take_handles(&mut this, other);
+        this == *other
+    }
+
+    /// The marks the request made at a difference on a channel of its stop set, in order: the
+    /// `j`-th is where the request latching `j` of them ends
+    /// ([`ObservationProbe::with_ending_latches`]).
+    pub(crate) fn ending_marks(&self) -> impl Iterator<Item = usize> + '_ {
+        self.ending_marks.iter().copied()
+    }
 }
 
 /// The probe of one result run: records the baseline's channels, or compares a mutant's with the
@@ -2387,6 +2432,8 @@ pub(crate) struct ObservationProbe<'a> {
     latched: Vec<(usize, Latched, Option<Box<Element>>)>,
     /// The marks made where only a count passed ([`Trace::pass_marks`]).
     pass_marks: BTreeSet<usize>,
+    /// The marks made at a difference of the stop set ([`Trace::ending_marks`]).
+    ending_marks: BTreeSet<usize>,
     /// How many of the request's differences on a channel of its stop set it latches instead of
     /// ending at ([`Self::with_ending_latches`]), and how many it has latched so far.
     ending_latches: usize,
@@ -2455,6 +2502,7 @@ impl<'a> ObservationProbe<'a> {
             latches: 0,
             latched: Vec::new(),
             pass_marks: BTreeSet::new(),
+            ending_marks: BTreeSet::new(),
             ending_latches: 0,
             ending_latched: 0,
         }
@@ -2713,6 +2761,7 @@ impl<'a> ObservationProbe<'a> {
     pub(crate) fn finish(mut self) -> Trace {
         let latched = std::mem::take(&mut self.latched);
         let pass_marks = std::mem::take(&mut self.pass_marks);
+        let ending_marks = std::mem::take(&mut self.ending_marks);
         if !self.several {
             // One path, possibly renamed: the trace of the path that ended, or is still live,
             // or else the one the run left with no path on.
@@ -2725,6 +2774,7 @@ impl<'a> ObservationProbe<'a> {
                 .unwrap_or_default();
             trace.latched = latched;
             trace.pass_marks = pass_marks;
+            trace.ending_marks = ending_marks;
             return trace;
         }
         let mut paths = std::mem::take(&mut self.ended);
@@ -2778,6 +2828,7 @@ impl<'a> ObservationProbe<'a> {
             paths: Some(Box::new(Paths { paths })),
             latched,
             pass_marks,
+            ending_marks,
             ..Trace::default()
         }
     }
@@ -3124,6 +3175,7 @@ impl<'a> ObservationProbe<'a> {
             let latch = !ending || self.ending_latched < self.ending_latches;
             if ending && latch {
                 self.ending_latched += 1;
+                self.ending_marks.insert(self.latches);
             }
             let mark = latch.then_some(self.latches);
             let latched = |index: usize| Latched {
@@ -4651,6 +4703,7 @@ pub(crate) fn judge_channels(
             paths: None,
             latched: Vec::new(),
             pass_marks: BTreeSet::new(),
+            ending_marks: BTreeSet::new(),
         }
     };
     let leaf_decided = comparison.leaf.is_some_and(LeafFacts::settled) && sides.is_some();
@@ -4907,6 +4960,7 @@ mod tests {
             paths: None,
             latched: Vec::new(),
             pass_marks: BTreeSet::new(),
+            ending_marks: BTreeSet::new(),
         }
     }
 

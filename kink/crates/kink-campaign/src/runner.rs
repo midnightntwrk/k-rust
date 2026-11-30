@@ -5367,6 +5367,34 @@ fn ended_undecided(executed: &Executed, evidence: &TestEvidence) -> bool {
     }
 }
 
+/// Whether the difference of the stop set at `mark`, a mark of a mutant's request, is one its
+/// facts do not decide, as [`ended_undecided`] reads the end of the request a `Differs` answer at
+/// its point ends ([`Runtime::judge_marks`]: that request's execution, judged as its own is): the
+/// mark's leaf is not settled though its execution gave sides. That request ends at a difference
+/// (its extent is [`Extent::Cut`]) and completes, since the request making the mark went on past
+/// its point. A mark whose analysis was cut is not known to be undecided (its judgement reads no
+/// sides): only that request's own judgement can tell.
+fn undecided_end(mark: &JudgedMark) -> bool {
+    mark.marked.sides && !mark.marked.facts.is_some_and(LeafFacts::settled)
+}
+
+/// One request of a mutant's chain after its first ([`Runtime::run_keeping`]).
+struct ChainStep {
+    /// The request, and its marks judged ([`Runtime::judge_marks`]).
+    made: Executed,
+    marks: Vec<JudgedMark>,
+    /// How many differences of the stop set the request latches.
+    latches: usize,
+    /// Whether the chain ends with it whatever its judgement: a scout that is the chain's last
+    /// request ([`Runtime::scout`]).
+    last: bool,
+    /// Whether the clock stopped the chain behind the previous request's end, whatever the
+    /// request reached ([`Runtime::scout`]).
+    behind: bool,
+    /// The wall time of the request.
+    took: Duration,
+}
+
 /// The classifier-independent part of one run ([`Runtime::execute`]): the adapter's execution,
 /// the side a pattern slot gets when stepping failed, and the run cache.
 struct Executed {
@@ -6199,33 +6227,80 @@ impl Runtime {
             self.judge_marked(campaign, test, &executed, None, marks.clone());
         let mut last_request = started.elapsed();
         // A difference on a channel of the stop set ends the request only where it is decided
-        // (Foldiboy round 3, A2): where the request ended at one its facts do not decide, it is
-        // made again, latching that difference and the ones before it of the set, and so on. The
-        // request is a function of the test and the probe's answers up to each point, so each
-        // request repeats the previous one up to its end and goes on past it.
+        // (Foldiboy round 3, A2): where the request ended at one its facts do not decide, the
+        // run goes on past it, to the chain's last request: the request that latches that
+        // difference and every later one of the set its facts do not decide, and ends at the
+        // first one they do (or at its paths' ends, a return, a bound or the clock). The request
+        // is a function of the test and the probe's answers up to each point, so the request
+        // latching `j` differences of the set repeats every request latching fewer up to its end
+        // and goes on past it.
+        //
+        // The chain is found by scouting: one request latching every difference of the set (the
+        // scout), whose marks at them ([`Trace::ending_marks`]) are, point for point, where each
+        // request latching fewer ends, judged as that request's own end is ([`Self::judge_marks`],
+        // [`undecided_end`]). Its first such mark past the request that ended undecided whose
+        // difference is not known undecided gives `K`, and the chain's last request is made once,
+        // latching `K`: it is the request a chain made one latch at a time ends with, so its
+        // evidence is that chain's by construction. Where no later mark is decided, the scout is
+        // itself that last request. A scout read no further (a failure, or no mark past the
+        // request's end) goes on one latch at a time, as does the restarting chain kept for tests
+        // ([`tests::RESTART_CHAIN`]).
         //
         // The chain is the program's one run on the mutant, so the clock (`time_ms`) bounds the
         // chain, not each request: a request is given the time left to the deadline, none once
         // it has passed, and the clock stops it as it stops a single request. Where it stops the
         // request before the end of the previous one (with no mark past that one's: each mark of
-        // the previous request is a mark of this one, and its end this one's next), the chain
-        // went furthest there, and is that request stopped by the clock at its end: timed out,
-        // keeping its marks as they were judged, each in its own scope (kink-native
+        // the previous request is a mark of this one, and its end this one's next), or stops the
+        // scout past the end of the chain's last request, which then has no time left, the chain
+        // went furthest at the previous request, and is that request stopped by the clock at its
+        // end: timed out, keeping its marks as they were judged, each in its own scope (kink-native
         // `AnalysisScope::for_mark`, which the deadline does not cut: the facts at a mark are
         // known at its point, so a kill there holds whatever later ends the request), with no
         // later claim known, as a request that did not complete has none.
         let mut latches = 0;
+        let mut requests = 1;
+        #[cfg(not(test))]
+        let mut scouting = true;
+        #[cfg(test)]
+        let mut scouting = !tests::RESTART_CHAIN.with(std::cell::Cell::get);
         while against.is_some() && ended_undecided(&executed, &evidence) {
             #[cfg(test)]
             if let Some(pause) = tests::PAUSE_BEFORE_REREQUEST.with(std::cell::Cell::get) {
                 std::thread::sleep(pause);
             }
-            latches += 1;
-            let request = Instant::now();
-            let made = self.execute_against(campaign, test, budget(), bounds, against, latches);
-            last_request = request.elapsed();
-            let behind = matches!(&made.execution, Ok(execution) if execution.timed_out())
-                && made.marks.len() <= executed.marks.len();
+            let scouted = if scouting {
+                self.scout(
+                    campaign,
+                    test,
+                    &budget,
+                    bounds,
+                    against,
+                    latches,
+                    &mut requests,
+                )
+            } else {
+                None
+            };
+            let step = scouted.unwrap_or_else(|| {
+                scouting = false;
+                requests += 1;
+                let request = Instant::now();
+                let made =
+                    self.execute_against(campaign, test, budget(), bounds, against, latches + 1);
+                let marks = self.judge_marks(campaign, test, &made, None);
+                ChainStep {
+                    made,
+                    marks,
+                    latches: latches + 1,
+                    last: false,
+                    behind: false,
+                    took: request.elapsed(),
+                }
+            });
+            last_request = step.took;
+            let behind = step.behind
+                || matches!(&step.made.execution, Ok(execution) if execution.timed_out())
+                    && step.made.marks.len() <= executed.marks.len();
             #[cfg(test)]
             let behind = behind && !tests::NO_CLOCK_FALLBACK.with(std::cell::Cell::get);
             if behind {
@@ -6242,10 +6317,14 @@ impl Runtime {
                     self.judge_marked(campaign, test, &executed, None, marks.clone());
                 break;
             }
-            executed = made;
-            marks = self.judge_marks(campaign, test, &executed, None);
+            executed = step.made;
+            marks = step.marks;
+            latches = step.latches;
             (evidence, one_sided) =
                 self.judge_marked(campaign, test, &executed, None, marks.clone());
+            if step.last {
+                break;
+            }
         }
         executed.cache.one_sided = one_sided;
         // Recording only (flow F-13): read from the execution the run already has.
@@ -6253,10 +6332,88 @@ impl Runtime {
             test_id: test.id.clone(),
             wall: started.elapsed(),
             census: LeafCensus::of(executed.execution.as_ref(), &self.functions),
-            requests: latches + 1,
+            requests,
             last_request,
         });
         (evidence, executed)
+    }
+
+    /// The next request of a mutant's chain after the request latching `latches` differences of
+    /// the stop set ended at one undecided ([`Self::run_keeping`]), found by scouting: one request
+    /// latching every difference of the set, whose marks at them give the chain's last request.
+    /// The `j`-th such mark (from 0) is the point where the request latching `j` ends, with that
+    /// request's execution there; the first one past `latches` whose difference is not known to
+    /// be undecided ([`undecided_end`]) is the end of the chain's last request, which is then made,
+    /// latching `j`. Where there is none, the scout is the chain's last request: it latches
+    /// exactly the differences the request latching all of them would, and goes on as that one
+    /// does. Where the clock stopped the scout after such a mark, the chain's last request has no
+    /// time left: the clock stopped the chain behind it ([`ChainStep::behind`]). `None` where the
+    /// scout tells nothing of the chain: it failed, or it completed with no mark at the end of the
+    /// request latching `latches`. `requests` counts the requests made.
+    #[allow(clippy::too_many_arguments)]
+    fn scout(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        budget: &impl Fn() -> ExecutionBudget,
+        bounds: RunBounds,
+        against: Option<&BaselineRecord>,
+        latches: usize,
+        requests: &mut usize,
+    ) -> Option<ChainStep> {
+        *requests += 1;
+        let request = Instant::now();
+        let scout = self.execute_against(campaign, test, budget(), bounds, against, usize::MAX);
+        let took = request.elapsed();
+        let timed_out = match &scout.execution {
+            Ok(execution) => execution.timed_out(),
+            Err(_) => return None,
+        };
+        let marks = self.judge_marks(campaign, test, &scout, None);
+        let ending = scout
+            .observed
+            .as_ref()
+            .map(|(trace, _)| trace.ending_marks().collect::<Vec<_>>())
+            .unwrap_or_default();
+        let end = ending
+            .iter()
+            .enumerate()
+            .skip(latches + 1)
+            .find(|(_, mark)| marks.get(**mark).is_none_or(|mark| !undecided_end(mark)))
+            .map(|(end, _)| end);
+        match end {
+            Some(_) if timed_out => Some(ChainStep {
+                made: scout,
+                marks,
+                latches: usize::MAX,
+                last: true,
+                behind: true,
+                took,
+            }),
+            Some(end) => {
+                *requests += 1;
+                let request = Instant::now();
+                let made = self.execute_against(campaign, test, budget(), bounds, against, end);
+                let marks = self.judge_marks(campaign, test, &made, None);
+                Some(ChainStep {
+                    made,
+                    marks,
+                    latches: end,
+                    last: false,
+                    behind: false,
+                    took: request.elapsed(),
+                })
+            }
+            None if !timed_out && ending.len() <= latches => None,
+            None => Some(ChainStep {
+                made: scout,
+                marks,
+                latches: ending.len(),
+                last: true,
+                behind: false,
+                took,
+            }),
+        }
     }
 
     /// The execution of one test and what is read from it alone: the stepped evidence when a
@@ -7794,6 +7951,11 @@ mod tests {
         /// behind the end of the previous one as it gave it ([`Runtime::run_keeping`]), as a chain
         /// without the fallback to the previous request would.
         pub(super) static NO_CLOCK_FALLBACK: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+        /// Whether a mutant's chain of requests on this thread is made one latch at a time, each
+        /// request restarting from the initial state, instead of by scouting
+        /// ([`Runtime::run_keeping`]).
+        pub(super) static RESTART_CHAIN: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
     }
 
@@ -10097,6 +10259,8 @@ mod tests {
             pause: Option<std::time::Duration>,
             /// [`NO_CLOCK_FALLBACK`].
             no_clock_fallback: bool,
+            /// [`RESTART_CHAIN`].
+            restart: bool,
         }
 
         /// The one test of `file` (main module `module`): `<k> program </k>`, then `cells`, each
@@ -10234,6 +10398,7 @@ mod tests {
                     let mut session = BaselineSession::new(&validator);
                     PAUSE_BEFORE_REREQUEST.with(|at| at.set(switches.pause));
                     NO_CLOCK_FALLBACK.with(|at| at.set(switches.no_clock_fallback));
+                    RESTART_CHAIN.with(|at| at.set(switches.restart));
                     let started = Instant::now();
                     let run = run_campaign_multi_with(
                         &campaign,
@@ -10244,6 +10409,7 @@ mod tests {
                     let wall = started.elapsed();
                     PAUSE_BEFORE_REREQUEST.with(|at| at.set(None));
                     NO_CLOCK_FALLBACK.with(|at| at.set(false));
+                    RESTART_CHAIN.with(|at| at.set(false));
                     let run = run.unwrap();
                     let recording = session
                         .last_call()
@@ -10427,6 +10593,7 @@ mod tests {
                     ChainSwitches {
                         pause: Some(time),
                         no_clock_fallback,
+                        ..ChainSwitches::default()
                     },
                 )
             };
@@ -10458,6 +10625,207 @@ mod tests {
                 kept.mutants[0]
             );
             assert_eq!(recording.requests, 2, "{recording:?}");
+        }
+
+        /// The fields in which `a` and `b`, evidence of one test from two runs, differ, by name,
+        /// the request's own evidence (`notes.outcome`) included; the traces are compared but for
+        /// the handles they hold, which no two runs share (`Trace::eq_but_handles`). Empty where
+        /// they are equal.
+        fn evidence_differences(a: &TestEvidence, b: &TestEvidence) -> Vec<String> {
+            let mut differ = Vec::new();
+            let mut field = |name: &str, equal: bool| {
+                if !equal {
+                    differ.push(name.to_owned());
+                }
+            };
+            // Every field, so a field added to either struct is compared too.
+            let TestEvidence {
+                test_id: _,
+                run: _,
+                notes: _,
+                ends: _,
+                undefined_steps: _,
+                one_sided_ends: _,
+                stop_ends: _,
+                end_readings: _,
+                payloads: _,
+            } = a;
+            let RunNotes {
+                contradicted_claims: _,
+                short_circuit_readings: _,
+                smt_unknowns: _,
+                decider_smt_unknowns: _,
+                leaf_contradiction: _,
+                across: _,
+                unjudged: _,
+                incomplete_leaves: _,
+                stop_condition: _,
+                observation: _,
+                polls: _,
+                max_polls: _,
+                poll_bound: _,
+                determinacy: _,
+                outcome: _,
+            } = &a.notes;
+            field("run", a.run == b.run);
+            field("ends", a.ends == b.ends);
+            field("undefined_steps", a.undefined_steps == b.undefined_steps);
+            field("one_sided_ends", a.one_sided_ends == b.one_sided_ends);
+            field("stop_ends", a.stop_ends == b.stop_ends);
+            field("end_readings", a.end_readings == b.end_readings);
+            field("payloads", a.payloads == b.payloads);
+            field("test_id", a.test_id == b.test_id);
+            let (x, y) = (&a.notes, &b.notes);
+            field(
+                "notes.short_circuit_readings",
+                x.short_circuit_readings == y.short_circuit_readings,
+            );
+            field(
+                "notes.leaf_contradiction",
+                x.leaf_contradiction == y.leaf_contradiction,
+            );
+            field("notes.across", x.across == y.across);
+            field("notes.unjudged", x.unjudged == y.unjudged);
+            field("notes.stop_condition", x.stop_condition == y.stop_condition);
+            field(
+                "notes.contradicted_claims",
+                x.contradicted_claims == y.contradicted_claims,
+            );
+            field("notes.smt_unknowns", x.smt_unknowns == y.smt_unknowns);
+            field(
+                "notes.decider_smt_unknowns",
+                x.decider_smt_unknowns == y.decider_smt_unknowns,
+            );
+            field(
+                "notes.incomplete_leaves",
+                x.incomplete_leaves == y.incomplete_leaves,
+            );
+            field("notes.polls", x.polls == y.polls);
+            field("notes.max_polls", x.max_polls == y.max_polls);
+            field("notes.poll_bound", x.poll_bound == y.poll_bound);
+            field("notes.determinacy", x.determinacy == y.determinacy);
+            match (&x.observation, &y.observation) {
+                (Some(Observation::Compared(x)), Some(Observation::Compared(y))) => {
+                    field("observation.trace", x.trace.eq_but_handles(&y.trace));
+                    field("observation.leaf", x.leaf == y.leaf);
+                    field("observation.every", x.every == y.every);
+                    field("observation.marks", x.marks == y.marks);
+                    field("observation.verdict", x.verdict == y.verdict);
+                }
+                (x, y) => field("observation", x == y),
+            }
+            match (&x.outcome, &y.outcome) {
+                (Some(x), Some(y)) => {
+                    field("outcome.extent", x.extent == y.extent);
+                    field("outcome.one_sided", x.one_sided == y.one_sided);
+                    field("outcome.outcomes", x.outcomes == y.outcomes);
+                    field("outcome.channels", x.channels == y.channels);
+                    field(
+                        "outcome.contradicted_later",
+                        x.contradicted_later == y.contradicted_later,
+                    );
+                    match (&x.evidence, &y.evidence) {
+                        (Some(x), Some(y)) => differ.extend(
+                            evidence_differences(x, y)
+                                .into_iter()
+                                .map(|name| format!("outcome.evidence.{name}")),
+                        ),
+                        (x, y) => field("outcome.evidence", x == y),
+                    }
+                }
+                (x, y) => field("outcome", x == y),
+            }
+            differ
+        }
+
+        /// Scouting makes the chain's last request a chain made one latch at a time ends with
+        /// ([`Runtime::run_keeping`], [`Runtime::scout`]), in at most three requests: the first,
+        /// the scout and that last one. scout.k with `bump` and the lemma deleted, its classes
+        /// `p1` to `p4` reading `<c1>` to `<c4>` after `one` to `four` on the left path, and `q`
+        /// reading `<m>` after `ready` on the right one: each of `p1` to `p4` differs where
+        /// `⌈f(20)⌉` leaves it undecided, and `q` where it is decided. Under a stop set of `j` of
+        /// `p1` to `p4` and `q`, a request ends at each of the `j` in turn, undecided, until the
+        /// one latching all of them ends at `q`: `j + 1` requests restarting, 3 scouting. Under
+        /// the stop set `p1` to `p4` the request latching all four ends at its paths' ends, past
+        /// `q`'s mark: 5 requests restarting, 2 scouting, the scout being the last. Every way,
+        /// the mutant is killed at `q` 0, and the evidence and the last request's leaves are the
+        /// same whether the chain was scouted or restarted.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scouted_chain_is_the_restarted_one() {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("p1", &["SCOUT.one"], "c1"),
+                ("p2", &["SCOUT.two"], "c2"),
+                ("p3", &["SCOUT.three"], "c3"),
+                ("p4", &["SCOUT.four"], "c4"),
+                ("q", &["SCOUT.ready"], "m"),
+            ];
+            let chain = |stops: &'static [&'static str], restart| {
+                chained(
+                    "scout.k",
+                    "SCOUT",
+                    "Lblbegin",
+                    &["m", "c1", "c2", "c3", "c4", "n", "junk"],
+                    &["SCOUT.bump", "SCOUT.fceil"],
+                    CLASSES,
+                    Some(stops),
+                    std::time::Duration::from_secs(600),
+                    ChainSwitches {
+                        restart,
+                        ..ChainSwitches::default()
+                    },
+                )
+            };
+            let position = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison
+                    .verdict
+                    .as_ref()
+                    .and_then(|verdict| verdict.position.clone())
+                    .map(|at| (at.channel, at.index)),
+                other => panic!("no comparison: {other:?}"),
+            };
+            // The stop set, the undecided ends of the chain, and whether its last request ends at
+            // a decided one.
+            let sets: [(&'static [&'static str], usize, bool); 4] = [
+                (&["p1", "p2", "q"], 2, true),
+                (&["p1", "p2", "p3", "q"], 3, true),
+                (&["p1", "p2", "p3", "p4", "q"], 4, true),
+                (&["p1", "p2", "p3", "p4"], 4, false),
+            ];
+            for (stops, undecided, decided) in sets {
+                let (restarted, by_restart, _) = chain(stops, true);
+                let (scouted, by_scout, _) = chain(stops, false);
+                assert_eq!(
+                    by_restart.requests,
+                    undecided + 1,
+                    "{stops:?}: {by_restart:?}"
+                );
+                assert_eq!(
+                    by_scout.requests,
+                    if decided { 3 } else { 2 },
+                    "{stops:?}: {by_scout:?}"
+                );
+                assert_eq!(
+                    scouted.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{stops:?}: {:?}",
+                    scouted.mutants[0]
+                );
+                assert_eq!(position(&scouted), Some(("q".to_owned(), 0)), "{stops:?}");
+                assert_eq!(
+                    evidence_differences(
+                        &scouted.mutants[0].evidence[0],
+                        &restarted.mutants[0].evidence[0]
+                    ),
+                    Vec::<String>::new(),
+                    "{stops:?}"
+                );
+                assert_eq!(
+                    scouted.mutants[0].report, restarted.mutants[0].report,
+                    "{stops:?}"
+                );
+                assert_eq!(by_scout.census, by_restart.census, "{stops:?}");
+            }
         }
 
         /// Equal patched KORE does not identify the mutant's claim-free side: an equation metadata
