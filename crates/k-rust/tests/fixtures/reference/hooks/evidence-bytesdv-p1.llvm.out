@@ -1,0 +1,4 @@
+<k>
+  done ( ListItem ( 2 )
+  ListItem ( b"\xc4\x80" ) ) ~> .K
+</k>
