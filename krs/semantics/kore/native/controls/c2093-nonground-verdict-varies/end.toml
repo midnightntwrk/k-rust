@@ -11,12 +11,16 @@ The point. At a valuation giving Y the value y, r1 holds the start's element exa
 one way under kk:t396-ctor-attribute-alone's default), so the start steps to found where y is z's
 element and to other elsewhere, under every reading of every entry: the step varies with the
 variable's value, not with a model. The end is then not one set of states independent of the
-valuation: {found} at one valuation, {other} at another. No entry rules what the end of a run is whose
-step varies by valuation (whether the start's variable is read at each valuation, giving an end that
-holds a condition on Y, or as the union of the states over every valuation, giving {found, other}), so
-kore.k answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND, the interim answer, not a
-ruled end (native/kore.k section 4b). A reader that refuted every pair of different non-ground
-subterms would give {other}; one that matched them would give {found}.
+valuation: {found} at one valuation, {other} at another. k-rust-a8's ruling of 2026-11-30
+(../SCHEMA.md 2.3, the finals row) reads the start's variable at each valuation, not as the union of
+the states over every valuation ({found, other}): at every valuation and in every model the end
+denotes the start's finals there, so the ruled end is the list conditioned on Y, found where the start
+meets r1's left side and other where it does not (in SCHEMA 2.3's writing convention, W2's predicate
+and W1's cut carried past r2's step, Y free in both). kore.k does not build that end yet (native/kore.k
+section 4b: section 5b's split admits no verdict undecided by valuation, and its finals rename every
+variable as a bound one), so it answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND, the
+interim answer, not the ruled end. A reader that refuted every pair of different non-ground subterms
+would give {other}; one that matched them would give {found}.
 '''
 
 [[end]]

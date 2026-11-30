@@ -3624,7 +3624,12 @@ module KORE-NATIVE
   //     with a requires matches (its requires would be judged at a valuation holding the variable),
   //     a rule matches, and every successor is ground (ngSteps): from there on the run is ground.
   //     A start no rule applies to, and every other case, answers KK-WAVE0-S2-NONGROUND: its end
-  //     would hold a free variable, or vary by valuation, and no entry rules what such an end is.
+  //     would hold a free variable, or vary by valuation. Such an end is ruled (k-rust-a8's ruling
+  //     of 2026-11-30, ../SCHEMA.md 2.3, the finals row: it is read at each valuation of the start's
+  //     free variables, a conditioned list over them where the step varies), and kore.k does not
+  //     build it yet: section 5b's split admits no verdict undecided by valuation, its finals are
+  //     written with every variable renamed as a bound one (condAlpha), and a state under
+  //     conditions is judged without ngSteps's guards.
   syntax Bool ::= ngStart(Map, Map, KorePattern)   [function, total, symbol(ngStart)]
                 | ngCtor(Map, Map, KorePattern)    [function, total, symbol(ngCtor)]
                 | ngCtors(Map, Map, KorePatterns)  [function, total, symbol(ngCtors)]
@@ -3689,7 +3694,10 @@ module KORE-NATIVE
   //     registry): every element of each sort of a family is the value of a finite term of the
   //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
   //     equation X = c(..., X, ...) at a constructor c of the family has no solution (the reading's
-  //     consequence). A constructor of the family is one the constructors property holds of, under
+  //     consequence). Generation is this reading's own statement, a decided default taken (native/
+  //     DEFAULTS.toml): kk:t396-ctor-attribute-alone's constructors-unless-equated states no junk,
+  //     "every element of the sort built by one of the symbols", the one-step pattern, which gives
+  //     no acyclicity. A constructor of the family is one the constructors property holds of, under
   //     kk:t396-ctor-attribute-alone's default constructors-unless-equated a symbol that carries
   //     constructor{}() and heads no equation (ctorOneWay), not of SortK{} (ctorDecl: K's sequences'
   //     finiteness is kk:t104-kseq-attributes's point (c)). No confusion is what gives acyclicity
@@ -4244,7 +4252,8 @@ module KORE-NATIVE
     requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
      andBool freeVars(T, .Set) ==K .Set  // a ground state; a state with a free variable is section 4b's (ngJudged)
   // A state with a free variable (the start only, section 4b): stepped only where its step is the
-  // same at every valuation, and every successor ground (ngSteps); else KK-WAVE0-S2-NONGROUND.
+  // same at every valuation, and every successor ground (ngSteps); else KK-WAVE0-S2-NONGROUND, the
+  // ticket of an end kore.k does not build yet (section 4b).
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => ngJudged(Cx, Rs, Sg, T, results(Cx, Sg, Rs, T), Q, Seen, Fs, FL) ... </k>
     requires notBool pCond in_keys(Sg) andBool freeVars(T, .Set) =/=K .Set
