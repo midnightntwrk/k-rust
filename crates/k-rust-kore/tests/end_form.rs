@@ -132,9 +132,20 @@ fn e1_orders_the_sides_and_makes_a_reflexive_equality_top() {
 #[test]
 fn e1_keeps_sides_apart_that_differ_and_reads_no_ceil_for_equals() {
     stays(r"\equals{SortS{}, SortS{}}(Lbla{}(), Lblb{}())");
-    // Equal keys keep the written order, and `P(X)` against `P(Y)` is no reflexivity.
-    stays(r"\equals{SortS{}, SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))");
-    stays(r"\equals{SortS{}, SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))");
+    // `X` and `Y` are free, so the start's: names, ordered by them, and `P(X)` against `P(Y)`
+    // is no reflexivity.
+    rewrites(
+        r"\equals{SortS{}, SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))",
+        r"\equals{SortS{}, SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))",
+    );
+    // Sides that differ only in the names of their bound variables have one key and keep the
+    // written order.
+    stays(
+        r"\equals{SortS{}, SortS{}}(\exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{})), \exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})))",
+    );
+    stays(
+        r"\equals{SortS{}, SortS{}}(\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})), \exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{})))",
+    );
     // `\ceil(t)` and `\equals(t, t)` stay apart: no `\ceil` is made `\top`.
     stays(r"\ceil{SortS{}, SortS{}}(Lbla{}())");
 }
@@ -250,15 +261,33 @@ fn a4_orders_operands_state_first_then_not_ceil_equals_and_a_dv_last() {
 }
 
 #[test]
-fn a4_keys_on_variables_renamed_by_first_occurrence() {
-    // By name `g(X, b)` sorts first; renamed, the keys are `g(V0, a)` and `g(V0, b)`.
+fn a4_keys_on_bound_variables_renamed_by_first_occurrence() {
+    // By name `g(X, b)` sorts first; renamed, the keys are `∃V0. g(V0, a)` and `∃V0. g(V0, b)`.
     rewrites(
-        r"\or{SortS{}}(Lblg{}(X:SortS{}, Lblb{}()), Lblg{}(Y:SortS{}, Lbla{}()))",
-        r"\or{SortS{}}(Lblg{}(Y:SortS{}, Lbla{}()), Lblg{}(X:SortS{}, Lblb{}()))",
+        r"\or{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblg{}(X:SortS{}, Lblb{}())), \exists{SortS{}}(Y:SortS{}, Lblg{}(Y:SortS{}, Lbla{}())))",
+        r"\or{SortS{}}(\exists{SortS{}}(Y:SortS{}, Lblg{}(Y:SortS{}, Lbla{}())), \exists{SortS{}}(X:SortS{}, Lblg{}(X:SortS{}, Lblb{}())))",
     );
     // One key: the written order stays, either way round.
-    stays(r"\or{SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))");
-    stays(r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))");
+    stays(
+        r"\or{SortS{}}(\exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{})), \exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})))",
+    );
+    stays(
+        r"\or{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})), \exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{})))",
+    );
+}
+
+#[test]
+fn a4_keys_on_free_variables_by_name() {
+    // A free variable is the start's, a name (a8, 2026-11-30): `g(Y, a)` and `g(X, b)` are
+    // ordered by `X` and `Y`, whatever follows them.
+    rewrites(
+        r"\or{SortS{}}(Lblg{}(Y:SortS{}, Lbla{}()), Lblg{}(X:SortS{}, Lblb{}()))",
+        r"\or{SortS{}}(Lblg{}(X:SortS{}, Lblb{}()), Lblg{}(Y:SortS{}, Lbla{}()))",
+    );
+    rewrites(
+        r"\or{SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))",
+        r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))",
+    );
 }
 
 // A5, idempotence.
@@ -269,7 +298,12 @@ fn a5_drops_an_exact_repeat_of_an_earlier_operand() {
         r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()), \not{SortS{}}(Lbld{}()))",
         r"\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))",
     );
-    // Not adjacent: `P(X)` and `P(Y)` share a key and keep their order.
+    // Not adjacent: `∃X. P(X)` and `∃Y. P(Y)` share a key and keep their order.
+    rewrites(
+        r"\or{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})), \exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{})), \exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})))",
+        r"\or{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})), \exists{SortS{}}(Y:SortS{}, Lblp{}(Y:SortS{})))",
+    );
+    // Free, the start's: ordered by name, so the repeat is adjacent.
     rewrites(
         r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}), Lblp{}(X:SortS{}))",
         r"\or{SortS{}}(Lblp{}(X:SortS{}), Lblp{}(Y:SortS{}))",

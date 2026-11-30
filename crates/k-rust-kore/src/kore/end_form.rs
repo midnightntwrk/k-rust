@@ -54,8 +54,11 @@
 //!    none).
 //! 6. A4: the operands of `\and` and `\or` are ordered by [`Pattern`]'s total order (the order of
 //!    SCHEMA.md 2.3's "The normal form of a library collection", items 1 to 5) of each operand's
-//!    normal form with its variables renamed by first occurrence; operands with one key keep
-//!    their written order.
+//!    normal form with its variables renamed by first occurrence, except the free variables of
+//!    the start, which are names and keep them; operands with one key keep their written order.
+//!    So `\and(p(Y), p(Z))` and `\and(p(Z), p(Y))`, `Y` and `Z` start variables, are one form,
+//!    while operands that differ only in the names of variables a binder around them binds
+//!    keep their written order, whatever those names.
 //! 7. A5: an operand of `\and` or `\or` equal, exactly and with its variable names, to an earlier
 //!    one is dropped.
 //! 8. A6: `\and{S}` with no operand is `\top{S}()`, with one is that operand; `\or{S}` with none
@@ -85,9 +88,12 @@
 //! finals one pattern are merged, and the list is put in [`Pattern`]'s order, since its order
 //! does not count. The renaming comes after the laws: taken before them, the names would follow
 //! the written order of operands that A4 then reorders, and two spellings A4 identifies would
-//! keep apart names. Every law commutes with an injective renaming of variables (each reads names
-//! only through equality and through the renamed key of A4), so the renamed finals are still in
-//! normal form. [`end_shape_violation`] then checks the shape of each final, and reports the
+//! keep apart names. Every law commutes with an injective renaming of bound variables that gives
+//! none a start variable's name (each reads names only through equality and through the keys of
+//! A4, E1 and C, which keep only the start variables' names), so the renamed finals are still in
+//! normal form. For the same reason each final's bound variables are renamed once before the
+//! laws too, so that no binder bears a start variable's name and the keys read a kept name as a
+//! start variable wherever it stands. [`end_shape_violation`] then checks the shape of each final, and reports the
 //! first that fails it; it never repairs one.
 //!
 //! An end is the end of a start, and it is read at each valuation of the start's free variables
@@ -132,8 +138,21 @@ use crate::json_tree::Node;
 ///
 /// It is a fixed point of itself: `normalize_end_pattern(&normalize_end_pattern(p, laws), laws)`
 /// is `normalize_end_pattern(p, laws)`.
+///
+/// `pattern`'s free variables are taken for its start's, and the order keys of A4, E1 and C keep
+/// them by name ([`renamed_by_first_occurrence`]); [`normalize_end`] passes the start's own.
 #[must_use]
 pub fn normalize_end_pattern(pattern: &Pattern, laws: &CollectionLaws) -> Pattern {
+    normalize_final(pattern, laws, &pattern.free_variables())
+}
+
+/// [`normalize_end_pattern`] of a final of a start whose free variables are `fixed`: the order
+/// keys rename every variable but those of `fixed`, which are names.
+fn normalize_final(
+    pattern: &Pattern,
+    laws: &CollectionLaws,
+    fixed: &BTreeSet<Variable>,
+) -> Pattern {
     let mut collapsed = pattern.clone();
     collapse_one_operand_notation(&mut collapsed);
     let mut normal = super::walk::rebuild(&collapsed, |node, mut children: Vec<Pattern>| {
@@ -144,14 +163,14 @@ pub fn normalize_end_pattern(pattern: &Pattern, laws: &CollectionLaws) -> Patter
         for child in &mut children {
             let root = nest_symbol(child, laws).is_some_and(|symbol| own != Some(symbol));
             if root {
-                order_collection_nest(child, laws);
+                order_collection_nest(child, laws, fixed);
             }
         }
         let mut node = super::walk::clone_node(node, children);
-        connective_laws(&mut node);
+        connective_laws(&mut node, fixed);
         node
     });
-    order_collection_nest(&mut normal, laws);
+    order_collection_nest(&mut normal, laws, fixed);
     normal
 }
 
@@ -181,8 +200,8 @@ impl fmt::Display for UnboundName {
 impl std::error::Error for UnboundName {}
 
 /// The first free variable of the first final of `finals` that is not among `start`'s free
-/// variables, else the names of `start`'s free variables, which every final keeps.
-fn start_names(finals: &[Pattern], start: &Pattern) -> Result<BTreeSet<String>, UnboundName> {
+/// variables, else `start`'s free variables, which every final keeps.
+fn start_variables(finals: &[Pattern], start: &Pattern) -> Result<BTreeSet<Variable>, UnboundName> {
     let free = start.free_variables();
     for (index, pattern) in finals.iter().enumerate() {
         if let Some(variable) = pattern
@@ -193,7 +212,15 @@ fn start_names(finals: &[Pattern], start: &Pattern) -> Result<BTreeSet<String>, 
             return Err(UnboundName { index, variable });
         }
     }
-    Ok(free.into_iter().map(|variable| variable.name).collect())
+    Ok(free)
+}
+
+/// The names of `variables`, which a renaming of bound variables gives to none.
+fn names(variables: &BTreeSet<Variable>) -> BTreeSet<String> {
+    variables
+        .iter()
+        .map(|variable| variable.name.clone())
+        .collect()
 }
 
 /// The normal form of the end `finals` of the start `start` at the end's sort `sort`: each
@@ -220,10 +247,18 @@ pub fn normalize_end(
     start: &Pattern,
     laws: &CollectionLaws,
 ) -> Result<Vec<Pattern>, UnboundName> {
-    let kept = start_names(finals, start)?;
+    let fixed = start_variables(finals, start)?;
+    let kept = names(&fixed);
     let mut list = Vec::new();
     for pattern in finals {
-        let mut normal = normalize_end_pattern(pattern, laws);
+        // The order keys keep a variable by name where it is one of `fixed`; a binder of the
+        // final written with a start variable's name would be kept so too, and its name is the
+        // writer's choice. Renaming the bound variables first gives no binder such a name, so a
+        // kept name is a free start variable's wherever it stands. The renaming is injective, so
+        // the laws read the same patterns up to it; the names it gives are replaced below.
+        let mut written = pattern.clone();
+        rename_bound_variables(&mut written, &kept);
+        let mut normal = normalize_final(&written, laws, &fixed);
         match &mut normal {
             Pattern::Or {
                 sort: disjunction,
@@ -257,7 +292,7 @@ pub fn is_normal_end(
     laws: &CollectionLaws,
 ) -> Result<bool, UnboundName> {
     let normal = normalize_end(sort, finals, start, laws)?;
-    let kept = start_names(finals, start)?;
+    let kept = names(&start_variables(finals, start)?);
     let mut renamed = finals.to_vec();
     for pattern in &mut renamed {
         rename_bound_variables(pattern, &kept);
@@ -267,10 +302,10 @@ pub fn is_normal_end(
 }
 
 /// The laws A1 to A6, N1 and E1 at `node`, whose children are in normal form, and the order of
-/// a run of adjacent `\exists` binders.
-fn connective_laws(node: &mut Pattern) {
+/// a run of adjacent `\exists` binders. The order keys keep the variables of `fixed` by name.
+fn connective_laws(node: &mut Pattern, fixed: &BTreeSet<Variable>) {
     match node {
-        Pattern::And { .. } | Pattern::Or { .. } => connective(node),
+        Pattern::And { .. } | Pattern::Or { .. } => connective(node, fixed),
         Pattern::Exists { .. } => normalize_commuting_exists(node),
         Pattern::Not { sort, argument } => {
             let replacement = match argument.as_mut() {
@@ -296,7 +331,8 @@ fn connective_laws(node: &mut Pattern) {
             right,
             ..
         } => {
-            if renamed_by_first_occurrence(right) < renamed_by_first_occurrence(left) {
+            if renamed_by_first_occurrence(right, fixed) < renamed_by_first_occurrence(left, fixed)
+            {
                 std::mem::swap(left, right);
             }
             if left == right {
@@ -310,7 +346,7 @@ fn connective_laws(node: &mut Pattern) {
 }
 
 /// A1 to A6 at an `\and` or `\or` node, whose operands are in normal form.
-fn connective(node: &mut Pattern) {
+fn connective(node: &mut Pattern, fixed: &BTreeSet<Variable>) {
     let is_and = matches!(node, Pattern::And { .. });
     let (Pattern::And { sort, arguments } | Pattern::Or { sort, arguments }) = node else {
         return;
@@ -350,7 +386,7 @@ fn connective(node: &mut Pattern) {
     // A4: `sort_by` is stable, so operands with one key keep their written order.
     let mut keyed: Vec<(Pattern, Pattern)> = operands
         .into_iter()
-        .map(|operand| (renamed_by_first_occurrence(&operand), operand))
+        .map(|operand| (renamed_by_first_occurrence(&operand, fixed), operand))
         .collect();
     keyed.sort_by(|(left, _), (right, _)| left.cmp(right));
     // A5: an exact repeat has the key of the operand it repeats, so it is in that operand's run
@@ -876,5 +912,53 @@ mod tests {
         let mut standalone = closed;
         normalize_standalone_pattern(&mut standalone);
         assert_eq!(bound, standalone);
+    }
+
+    const P_Y_P_Z: &str = r"\and{SortS{}}(Lblp{}(Y:SortS{}), Lblp{}(Z:SortS{}))";
+    const P_Z_P_Y: &str = r"\and{SortS{}}(Lblp{}(Z:SortS{}), Lblp{}(Y:SortS{}))";
+    const START_Y_Z: &str = "Lblf{}(Y:SortS{}, Z:SortS{})";
+
+    /// `Y` and `Z` are start variables, two names: A4 orders `p(Y)` and `p(Z)` by them, so both
+    /// written orders are one form, and that form keeps both names.
+    #[test]
+    fn a4_orders_operands_by_the_names_of_start_variables() {
+        let one = end(START_Y_Z, &[P_Y_P_Z]).unwrap();
+        assert_eq!(one, end(START_Y_Z, &[P_Z_P_Y]).unwrap());
+        assert_eq!(one, vec![parsed(P_Y_P_Z)]);
+    }
+
+    /// E1 orders the sides of `\equals` by the names of the start variables `X` and `Y`, so
+    /// `X = Y` and `Y = X` are one form.
+    #[test]
+    fn e1_orders_sides_by_the_names_of_start_variables() {
+        let start = "Lblf{}(X:SortS{}, Y:SortS{})";
+        let x_y = r"\equals{SortS{}, SortS{}}(X:SortS{}, Y:SortS{})";
+        let y_x = r"\equals{SortS{}, SortS{}}(Y:SortS{}, X:SortS{})";
+        let one = end(start, &[x_y]).unwrap();
+        assert_eq!(one, end(start, &[y_x]).unwrap());
+        assert_eq!(one, vec![parsed(x_y)]);
+    }
+
+    /// Two finals over the start variables `Y` and `Z`, listed in either order and each with its
+    /// operands in either order, are one end.
+    #[test]
+    fn two_finals_in_either_order_are_one_end() {
+        let q_z_q_y = r"\and{SortS{}}(Lblq{}(Z:SortS{}), Lblq{}(Y:SortS{}))";
+        let q_y_q_z = r"\and{SortS{}}(Lblq{}(Y:SortS{}), Lblq{}(Z:SortS{}))";
+        let one = end(START_Y_Z, &[P_Y_P_Z, q_z_q_y]).unwrap();
+        assert_eq!(one, end(START_Y_Z, &[q_y_q_z, P_Z_P_Y]).unwrap());
+        assert_eq!(one, end(START_Y_Z, &[q_z_q_y, P_Y_P_Z]).unwrap());
+        assert_eq!(one.len(), 2);
+    }
+
+    /// A binder written with a start variable's name is still a place, not that name: `\exists
+    /// A. (p(A) ∧ p(B))` under a start with `A` and `B` free is the same final as with the binder
+    /// written `W`, though `A` sorts before `B` and the renamed `VarAlpha0` after it.
+    #[test]
+    fn a_binder_named_as_a_start_variable_is_ordered_as_a_place() {
+        let start = "Lblf{}(A:SortS{}, B:SortS{})";
+        let named = r"\and{SortS{}}(Lblq{}(A:SortS{}), \exists{SortS{}}(A:SortS{}, \and{SortS{}}(Lblp{}(A:SortS{}), Lblp{}(B:SortS{}))))";
+        let other = r"\and{SortS{}}(Lblq{}(A:SortS{}), \exists{SortS{}}(W:SortS{}, \and{SortS{}}(Lblp{}(W:SortS{}), Lblp{}(B:SortS{}))))";
+        assert_eq!(end(start, &[named]).unwrap(), end(start, &[other]).unwrap());
     }
 }
