@@ -19,7 +19,18 @@ are the one element of r's right side, inj{S,U}(a) by the triangle. It is not in
 and b share no element, and inj{S,T} and inj{S,U} are one-to-one. It is final
 (kk:t06-final-configuration). The end is {inj{SortS{}, SortU{}}(Lbla{}())}, as c443's, where S < U
 is written: the closure gives the pair what the sentence gives it there.
+The count of a (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). inj carries sortInjection{}(),
+so kk:t400-ctor-functional's test does not select it, but its argument a is selected. Under t400's
+at-least-one a's written one-value axiom keeps its at-least part alone, and inj, one-to-one and one
+value at each element, gives the right side a's count: with a = {a1, a2} the step reaches
+inj{S,U}(a1) only in one model and both in another, so no pattern list gives the finals in every
+model, and the strict end is open on t400. Under one-value, the registry's decided default, the end
+is {inj{S,U}(a)}, the [default_end] below.
 '''
 
 [[end]]
-finals = ["inj{SortS{}, SortU{}}(Lbla{}())"]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals =["inj{SortS{}, SortU{}}(Lbla{}())"]

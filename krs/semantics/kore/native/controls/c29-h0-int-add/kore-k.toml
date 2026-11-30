@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c29-h0-int-add.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort N declared with hook{}("INT.Int"), a symbol plus declared with hook{}("INT.add")
@@ -23,7 +24,13 @@
 #   The end: the finals pattern c(\dv{N}("42")). Any literal of 42 denotes the same final; an end is
 #   compared as a term, so it is written in the one spelling of the value, Int2String's, which has no
 #   sign for a non-negative integer and no leading zero (domains.md:1822-1823; README.md, "The
-#   interface", (c)). No unsettled entry bears: the end is the same in every model.
+#   interface", (c)). No unsettled entry bears but kk:t400-ctor-functional: under its default the end is
+#   the same in every model.
+#   The count of c(42) (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). plus(+007, 35) is one
+#   integer, but under t400's at-least-one c's written one-value axiom keeps its at-least part alone, so
+#   c(42) may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no pattern
+#   list gives the finals in every model, and the strict end is open on t400. Under one-value, the
+#   registry's decided default, the end is {c(42)}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c29-h0-int-add.kore" }
