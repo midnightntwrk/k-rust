@@ -797,38 +797,82 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     //   or backend-internal-error (the backend's own refusal or failure, a recorded answer, as an
     //   evidence.json `error` is). An adapter's refusal (adapter-refused,
     //   adapter-cannot-hold-constrained-final) or a run that gave no answer is no reference answer.
+    // The implementation checks (REFCOL2, the owner via a8, 2026-11-30): krust-direct (krust run on the
+    // program, its answer view) and kcore (KCore's acceptance, its kore-text view), read the same way,
+    // each against kore.k's run on the same view. krust and KCore are implementations under decision:
+    // their columns check them and are no evidence of K's meaning, so they count toward no ruling and
+    // not toward `complete`.
     type LegClass = 'agree' | 'differ' | 'answered' | 'error'
-    const LEGS = { haskell: 'reference-k-direct', llvm: 'llvm-direct' } as const
+    const LEGS = {
+      haskell: { impl: 'reference-k-direct', view: 'answer' },
+      llvm: { impl: 'llvm-direct', view: 'answer' },
+      krust: { impl: 'krust-direct', view: 'answer' },
+      kcore: { impl: 'kcore', view: 'kore-text' },
+    } as const
     type LegName = keyof typeof LEGS
+    const REFERENCE_LEGS: LegName[] = ['haskell', 'llvm']
+    const CHECK_LEGS: LegName[] = ['krust', 'kcore']
     const BACKEND_CLASSES = new Set(['backend-refused', 'backend-internal-error'])
+    // An implementation's own end: final (a run), or rejected, stopped, horizon (other answers the
+    // protocol names). could-not-apply of a backend class is its own refusal or failure.
+    const ANSWER_ENDS = new Set(['final', 'rejected', 'stopped', 'horizon'])
     const legClass = (outcome: string | undefined, cls: string | undefined, verdict: string | undefined): LegClass | null =>
-      outcome === 'final' ? (verdict === 'equal' ? 'agree' : verdict === 'different' ? 'differ' : 'answered')
+      outcome !== undefined && ANSWER_ENDS.has(outcome) ? (verdict === 'equal' ? 'agree' : verdict === 'different' ? 'differ' : 'answered')
         : outcome === 'could-not-apply' && cls !== undefined && BACKEND_CLASSES.has(cls) ? 'error' : null
-    const legOf: Record<LegName, Map<string, LegClass>> = { haskell: new Map(), llvm: new Map() }
+    const legOf: Record<LegName, Map<string, LegClass>> = { haskell: new Map(), llvm: new Map(), krust: new Map(), kcore: new Map() }
     const legNameOf = (impl: string | undefined): LegName | undefined =>
-      (Object.keys(LEGS) as LegName[]).find(k => LEGS[k] === impl)
+      (Object.keys(LEGS) as LegName[]).find(k => LEGS[k].impl === impl)
     for (const [, v] of lockRows) {
       const leg = legNameOf(v.implementation)
-      if (leg === undefined || v.view !== 'answer' || typeof v.program !== 'string') continue
+      if (leg === undefined || v.view !== LEGS[leg].view || typeof v.program !== 'string') continue
       const c = legClass(v.outcome, v.class, v.verdict)
       if (c !== null) legOf[leg].set(v.program, c)
       else legOf[leg].delete(v.program)
     }
-    const legSource: Obj = { lock: (Object.keys(LEGS) as LegName[]).reduce((n, k) => n + legOf[k].size, 0) }
-    const legDocument = process.env.N1_LEG_COMPARE
-    if (legDocument !== undefined && legDocument !== '') {
+    const legSource: Obj = { lock: Object.fromEntries((Object.keys(LEGS) as LegName[]).map(k => [k, legOf[k].size])) }
+    // N1_LEG_COMPARE: one or more compare documents, separated by ':', read in order, a later one's
+    // row taking precedence over an earlier one's and over the lock's.
+    const legDocuments = (process.env.N1_LEG_COMPARE ?? '').split(':').filter(x => x !== '')
+    const documents: Obj[] = []
+    for (const legDocument of legDocuments) {
       const text = readFileSync(legDocument, 'utf8')
       const doc = JSON.parse(text) as { schema?: string; rows?: { implementation?: string; program?: string; class?: string | null; answer?: { end?: string } | null; views?: { view?: string; verdict?: string }[] }[] }
       if (doc.schema !== 'kink-flow-compare') throw new Error(`N1_LEG_COMPARE: ${legDocument} is no kink-flow compare document (schema ${doc.schema})`)
+      const read: Record<string, number> = {}
       for (const row of doc.rows ?? []) {
         const leg = legNameOf(row.implementation)
         if (leg === undefined || typeof row.program !== 'string') continue
-        const verdict = (row.views ?? []).find(w => w.view === 'answer')?.verdict
+        const verdict = (row.views ?? []).find(w => w.view === LEGS[leg].view)?.verdict
         const c = legClass(row.answer?.end ?? undefined, row.class ?? undefined, verdict)
         if (c !== null) legOf[leg].set(row.program, c)
         else legOf[leg].delete(row.program)
+        read[leg] = (read[leg] ?? 0) + 1
       }
-      legSource.document = { sha256: sha256(text), rows: (doc.rows ?? []).length }
+      documents.push({ sha256: sha256(text), rows: (doc.rows ?? []).length, legs: read })
+    }
+    if (documents.length > 0) legSource.documents = documents
+
+    // kore.k against the decision (REFCOL2, the owner via a8, 2026-11-30): whether kore.k's end on
+    // each program meets the program's expectation, its end.toml, which states the end the entries'
+    // rulings and the registry's decisions give. kink keeps this in its run documents only (each
+    // program's `expectation.verdict`: holds, does-not-hold, waived, inconclusive), not in the lock,
+    // so it is read from the `kink-flow run` document N1_RUN_DOC names (its JSON output, or the
+    // cache's report.json), its structured fields only (`programs[].id`, `programs[].expectation.verdict`).
+    // A program the document does not hold has no verdict here: unmeasured.
+    type Expectation = 'holds' | 'does-not-hold' | 'waived' | 'inconclusive'
+    const EXPECTATIONS: Expectation[] = ['holds', 'does-not-hold', 'waived', 'inconclusive']
+    const expectationOf = new Map<string, Expectation>()
+    let runSource: Obj | null = null
+    const runDocument = process.env.N1_RUN_DOC
+    if (runDocument !== undefined && runDocument !== '') {
+      const text = readFileSync(runDocument, 'utf8')
+      const doc = JSON.parse(text) as { schema?: string; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
+      if (doc.schema !== 'kink-flow-run') throw new Error(`N1_RUN_DOC: ${runDocument} is no kink-flow run document (schema ${doc.schema})`)
+      for (const p of doc.programs ?? []) {
+        const v = p.expectation?.verdict
+        if (typeof p.id === 'string' && v !== undefined && (EXPECTATIONS as string[]).includes(v)) expectationOf.set(p.id, v as Expectation)
+      }
+      runSource = { sha256: sha256(text), programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
     }
     const waived = new Set(flows.flatMap(([, f]) => f.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
     const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' =>
@@ -900,8 +944,19 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
         },
         reference: {
           haskell: withRef('haskell', 'finals'), llvm: withRef('llvm', 'finals'), haskellError: withRef('haskell', 'error'), llvmError: withRef('llvm', 'error'),
-          legs: Object.fromEntries((Object.keys(LEGS) as LegName[]).map(k => [k, withLeg(k)])),
+          legs: Object.fromEntries(REFERENCE_LEGS.map(k => [k, withLeg(k)])),
         },
+        implementationChecks: Object.fromEntries(CHECK_LEGS.map(k => [k, withLeg(k)])),
+        expectation: (() => {
+          const out: Record<string, number | string[]> = { holds: 0, 'does-not-hold': 0, waived: 0, inconclusive: 0, unmeasured: 0, doesNotHold: [] }
+          for (const p of cases) {
+            const v = expectationOf.get(p.path)
+            if (v === undefined) { (out.unmeasured as number)++; continue }
+            ;(out[v] as number)++
+            if (v === 'does-not-hold') (out.doesNotHold as string[]).push(p.path)
+          }
+          return out
+        })(),
       })
       const holding = ex === null || cases.length > 0 ? [] : programs.filter(p => p.facts !== null && ex(p.facts)).map(p => p.path)
       if (holding.length > 0) { heldUncited.push(r.id); heldBy.set(r.id, holding) }
@@ -916,6 +971,14 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // A reference answer of an implementation is recorded at a row where a case's evidence.json holds
     // its finals or its error, or its leg's answer on a case is one (agree, differ, answered, error).
     const legListed = (d: Obj, k: LegName, c: LegClass) => ((((d.reference as Obj).legs as Obj)[k] as Obj)[c] as string[]).length > 0
+    const checkListed = (d: Obj, k: LegName, c: LegClass) => (((d.implementationChecks as Obj)[k] as Obj)[c] as string[]).length > 0
+    const checkCounts = (k: LegName) => ({
+      rows: col(d => (['agree', 'differ', 'answered', 'error'] as LegClass[]).some(c => checkListed(d, k, c))),
+      agree: col(d => checkListed(d, k, 'agree')),
+      differ: col(d => checkListed(d, k, 'differ')),
+      answered: col(d => checkListed(d, k, 'answered')),
+      error: col(d => checkListed(d, k, 'error')),
+    })
     const refAnswer = (d: Obj, k: LegName) => listed(d, 'reference', k) || (['agree', 'differ', 'answered'] as LegClass[]).some(c => legListed(d, k, c))
     const refAny = (d: Obj, k: LegName) => refAnswer(d, k) || listed(d, 'reference', `${k}Error`) || legListed(d, k, 'error')
     const columns = {
@@ -997,6 +1060,19 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     return {
       columns: 'the corpus columns per ruled row (n1/README.md, "The corpus columns"); a report, regenerated by `bun n1/n1.ts`, checked by no gate',
       referenceLegs: legSource as Json,
+      expectation: runSource === null ? null : {
+        note: 'kore.k against the decision: whether kore.k\'s end on each program meets its end.toml (kink\'s expectation verdict, from the run document N1_RUN_DOC names)',
+        source: runSource,
+        counts: {
+          rowsAllHold: col(d => { const e = d.expectation as Obj; return (e.holds as number) > 0 && (e['does-not-hold'] as number) === 0 && (e.inconclusive as number) === 0 && (e.unmeasured as number) === 0 }),
+          rowsSomeDoesNotHold: col(d => ((d.expectation as Obj)['does-not-hold'] as number) > 0),
+          rowsSomeWaived: col(d => ((d.expectation as Obj).waived as number) > 0),
+          rowsSomeInconclusive: col(d => ((d.expectation as Obj).inconclusive as number) > 0),
+          rowsSomeUnmeasured: col(d => ((d.expectation as Obj).unmeasured as number) > 0),
+          programs: Object.fromEntries(EXPECTATIONS.map(v => [v, [...expectationOf.values()].filter(x => x === v).length])),
+        },
+      } as unknown as Json,
+      implementationChecks: { note: 'krust-direct and kcore, implementations under decision: a check of each against kore.k, no evidence of K\'s meaning; counted toward no ruling and not toward complete', counts: Object.fromEntries(CHECK_LEGS.map(k => [k, checkCounts(k)])) } as unknown as Json,
       counts: { columns, programs: { programs: programCounts.programs, citing: programCounts.citing, citingNothing: programCounts.citingNothing.length, unparsed: programCounts.unparsed.length, answers: programCounts.answers }, claimsHeldNowhere: claimsHeldNowhere.length, casePlan: casePlan === null ? null : casePlan.counts as Json },
       uncovered: { casePlanUnplanned: casePlan === null ? [] : casePlan.caselessUnplanned as Json, casePlanWithCase: casePlan === null ? [] : casePlan.plannedWithCase as Json, claimsHeldNowhere: claimsHeldNowhere as unknown as Json, programsCitingNothing: programCounts.citingNothing, programsUnparsed: programCounts.unparsed, rowsHeldUncited: heldUncited.filter(id => ledgerRow.get(id)!.entries.length > 0).map(id => ({ row: id, entries: ledgerRow.get(id)!.entries, heldBy: heldBy.get(id)! })) as unknown as Json },
       rows: ledger.filter(r => r.entries.length > 0).map(r => ({ id: r.id, ...doneOf.get(r.id)! })) as unknown as Json,

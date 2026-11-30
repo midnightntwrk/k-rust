@@ -1657,6 +1657,10 @@ fn value_production_ceil_equations(
             }
             match truth {
                 Truth::False => {}
+                // The instance applies, and states its condition of the K text only under the
+                // readings the equation rests on (`RuleAttributes::frontend_readings`): taken and
+                // recorded in a default-mode run; elsewhere the existence is left opaque.
+                Truth::True if rule.attributes.readings_withheld() => return None,
                 Truth::True => {
                     #[expect(
                         clippy::disallowed_methods,
@@ -1781,6 +1785,13 @@ fn ceil_theory_instance(
                 {
                     continue;
                 }
+                // The instance is what the equation states of the K text only under the readings
+                // it rests on (`RuleAttributes::frontend_readings`), asked here where it applies:
+                // a default-mode run takes and records them; elsewhere the equation is not used,
+                // as for an open literal, and the obligation stays, stated under every reading.
+                if rule.attributes.readings_withheld() {
+                    break;
+                }
                 #[expect(
                     clippy::disallowed_methods,
                     reason = "the right-hand side of an unconditional ceil equation's usable instance; ceil_term_node states the definedness of the arguments, which implies that of every binding the instance's checks let through"
@@ -1823,6 +1834,9 @@ pub(crate) fn may_state_defined(rule: &RewriteRule) -> bool {
 fn states_defined(rule: &RewriteRule) -> bool {
     may_state_defined(rule)
         && rule.computed_attributes.open_literals.is_empty()
+        // One resting on a reading of its K text states it defined only under that reading,
+        // which this observation takes none of (`RuleAttributes::rests_on_readings`).
+        && !rule.attributes.rests_on_readings()
         && matches!(&rule.rhs, RuleRhs::Predicates(predicates)
             if predicates_truth(predicates) == Truth::True)
 }
@@ -1977,6 +1991,11 @@ pub(crate) fn conditional_ceil_lemmas(
                 .requires_reads
                 .stated_symbolically()
             {
+                continue;
+            }
+            // So does the fact rest on the readings the equation rests on
+            // (`RuleAttributes::readings_stated_symbolically`).
+            if !rule.attributes.readings_stated_symbolically() {
                 continue;
             }
             requires.extend(
@@ -3141,6 +3160,79 @@ mod tests {
                     "{head} {opened:?}"
                 );
                 assert_eq!(scope.opened(), None, "{head} {opened:?}");
+            }
+        }
+    }
+
+    /// hookless-token-beyond-regex: a ceil equation listing a reading of its K text
+    /// (`kRustAxiomReadings`, `RuleAttributes::frontend_readings`), `\ceil(vr(X)) = \bottom
+    /// requires true`, states its instance only under `element`. The fold applies it in a
+    /// default-mode scope and records the reading; a strict scope stops there and the existence
+    /// stays opaque, as with no scope. Its conditional ceil lemma is stated only in a default-mode
+    /// scope, which records the reading; elsewhere it is left out without stopping.
+    #[test]
+    fn a_ceil_equation_listing_a_reading_is_folded_and_stated_only_where_it_is_taken() {
+        let source = r#"[]
+            module MAIN
+                sort SortNat{} []
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                symbol vr{}(SortNat{}) : SortNat{} [anywhere{}(), value-production{}()]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(\dv{SortBool{}}("true"), \dv{SortBool{}}("true")),
+                    \equals{R, R}(\ceil{SortNat{}, R}(vr{}(X:SortNat{})), \bottom{R}())
+                ) [simplification{}(), label{}("ceil-vr"),
+                   kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
+            endmodule []"#;
+        let definition = BackendDefinition::internalize(
+            &parse_definition(source).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let subject = slot_read_ceil_subject(&definition, "vr");
+        let element = crate::open_point::HOOKLESS_TOKEN_ELEMENT;
+        let named = |mode| {
+            ReadingScope::enter_named(
+                mode,
+                crate::open_point::NamedReadings::from_ids(&[
+                    "kk:t491-anywhere-production-value#is-value",
+                ])
+                .expect("the reading id resolves"),
+            )
+        };
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            apply_ceil_equation(&definition, &subject),
+            Some(vec![Predicate::False])
+        );
+        assert!(default.readings().contains(&element));
+        drop(default);
+        let stopping = named(ReadingMode::Strict);
+        assert_eq!(apply_ceil_equation(&definition, &subject), None);
+        assert!(!stopping.readings().contains(&element));
+        assert_eq!(
+            stopping.opened(),
+            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
+        );
+        drop(stopping);
+        assert_eq!(apply_ceil_equation(&definition, &subject), None);
+
+        for (opened, stated) in [
+            (Some(ReadingMode::Default), 1),
+            (Some(ReadingMode::Strict), 0),
+            (None, 0),
+        ] {
+            let scope = opened.map(ReadingScope::enter);
+            let lemmas = conditional_ceil_lemmas(&definition, &subject);
+            assert_eq!(lemmas.len(), stated, "{opened:?}: {lemmas:?}");
+            if let Some(scope) = scope {
+                assert_eq!(
+                    scope.readings().contains(&element),
+                    stated == 1,
+                    "{opened:?}"
+                );
+                assert_eq!(scope.opened(), None, "{opened:?}");
             }
         }
     }

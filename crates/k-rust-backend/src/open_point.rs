@@ -106,6 +106,21 @@ open_points! {
     /// ([`unread_start_reading`]).
     pub const START_COUNTER: Self = Self::at("start-counter");
 
+    /// kk:t230-claim-reading, point claim-modality: the claim type of a claim written with
+    /// neither `one-path` nor `all-path`, on it or on its module. The frontend writes the
+    /// claim's modality into its KORE and lists the reading it took there on the claim
+    /// (`k_rust_kore::names::KoreAttribute::ClaimReadings`); the claim states what it states
+    /// under that reading only, so its proof answers the point before its first step
+    /// ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+    pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: Self = Self::at("claim-without-path-attribute");
+
+    /// kk:t230-claim-reading, point unmentioned-counter: the generated counter on the right side
+    /// of a claim that does not mention it. The frontend writes the claim's counter into its
+    /// KORE, bound by an existential, and lists the reading it took there on the claim, beside
+    /// [`Self::CLAIM_WITHOUT_PATH_ATTRIBUTE`]'s; the proof answers it before its first step
+    /// ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+    pub const CLAIM_UNMENTIONED_COUNTER: Self = Self::at("claim-unmentioned-counter");
+
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
@@ -310,6 +325,13 @@ open_points! {
     /// run takes it, records it, and leaves the application unevaluated as defined; a strict run
     /// stops.
     pub const STRING_TO_TOKEN_NO_ELEMENT: Self = Self::at("string-to-token-no-element");
+    /// kk:t443-hookless-token-beyond-regex: whether `#token(t, S)`, at a hookless token sort `S`
+    /// whose token productions match no text `t` at its full length, still names an element of
+    /// `S`. The KORE writes the token as a domain value and no longer shows the point, so the
+    /// frontend lists the reading it took on the axiom that holds the token
+    /// (`k_rust_kore::names::KoreAttribute::AxiomReadings`), and each step or equation
+    /// application by that axiom answers it (`crate::rule::RuleAttributes::frontend_readings`).
+    pub const HOOKLESS_TOKEN_BEYOND_REGEX: Self = Self::at("hookless-token-beyond-regex");
 
     /// kk:t104-kseq-attributes: whether K's sequences are free, and in particular (c), whether
     /// every element of `SortK{}` is a finite sequence. The written KORE carries (b), kseq's
@@ -991,6 +1013,14 @@ impl Parameter {
         }
     }
 
+    /// Whether this build knows the rule of this row's choice: a default, no choice, or a
+    /// policy of [`KNOWN_POLICIES`]. Only such a row is a point a run can ask
+    /// ([`OpenPoint::at`]), so a reading named at run time (a request's start readings) of a
+    /// row whose policy krust has no rule for is refused before any run.
+    pub fn choice_known(&self) -> bool {
+        !matches!(&self.choice, Choice::Policy { name, .. } if !KNOWN_POLICIES.contains(name))
+    }
+
     /// The full id of `reading`, a reading of this parameter, the spelling
     /// `kcore/open-points.toml` and the catalogue cite a reading in: `kk:<dir>#<reading>` at an
     /// entry of one point (`kk:t260-cell-collection-subsort#one-cell-collection`), and
@@ -1090,6 +1120,12 @@ pub(crate) const RESIDUE: &str = "residue";
 /// kk:t440-hookless-token-dv's reading `distinct-elements`: each domain value of a hookless sort
 /// is one element, and two of different decoded strings are different elements.
 pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
+/// kk:t443-hookless-token-beyond-regex's reading `element`: `#token(t, S)` at a hookless sort
+/// names the token of `S` whose text is `t` whatever the sort's token productions match, the
+/// reading the frontend takes in writing it as a domain value and lists on the axiom
+/// ([`crate::rule::RuleAttributes::frontend_readings`]).
+pub const HOOKLESS_TOKEN_ELEMENT: ParameterReading =
+    ParameterReading::at(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX, "element");
 /// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
 /// what the equation of the counter cell's initializer states, reached through the equation of
 /// the symbol `topCellInitializer` names. A start that writes that content itself (the
@@ -1097,6 +1133,16 @@ pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
 /// answers the point at its start ([`unread_start_reading`]).
 pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::START_COUNTER, "initializer-value");
+/// kk:t230-claim-reading's reading `claim-all-path`: a claim with no path attribute, on it or its
+/// module, is an all-path claim, which the frontend writes with the all-path modality and lists
+/// on the claim ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+pub const CLAIM_ALL_PATH: ParameterReading =
+    ParameterReading::at(OpenPoint::CLAIM_WITHOUT_PATH_ATTRIBUTE, "claim-all-path");
+/// kk:t230-claim-reading's reading `counter-any`: the generated counter a claim does not mention
+/// ends its path with any value, which the frontend writes as the right side's counter bound by an
+/// existential and lists on the claim ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+pub const CLAIM_COUNTER_ANY: ParameterReading =
+    ParameterReading::at(OpenPoint::CLAIM_UNMENTIONED_COUNTER, "counter-any");
 /// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
 /// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
 /// to the matched element gives a successor, and the closure admits others the text does not
@@ -1944,6 +1990,16 @@ fn named_reading(point: OpenPoint) -> Option<&'static str> {
             .as_ref()
             .and_then(|record| record.named.reading_of(point.parameter))
     })
+}
+
+/// Whether the innermost scope's named readings ([`NamedReadings`]) name each of `readings`,
+/// taking and recording nothing: `true` for none. A strict proof asks it of a circularity that
+/// rests on readings ([`crate::claim::ReachabilityClaim::frontend_readings`]) to decide whether
+/// the claim is an assumption there.
+pub(crate) fn names_readings(readings: &[ParameterReading]) -> bool {
+    readings
+        .iter()
+        .all(|reading| named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading))
 }
 
 /// An open reading mode: steps on this thread read their parameters in its mode until it is

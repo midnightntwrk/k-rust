@@ -30,5 +30,73 @@
    "stderr": "",
    "bugReport": false
   }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lble",
+       "sorts": [],
+       "args": [
+        {
+         "tag": "App",
+         "name": "Lblf",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "App",
+           "name": "Lblc",
+           "sorts": [],
+           "args": []
+          }
+         ]
+        }
+       ]
+      }
+     },
+     "predicate": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "Ceil",
+       "argSort": {
+        "tag": "SortApp",
+        "name": "SortS",
+        "args": []
+       },
+       "sort": {
+        "tag": "SortApp",
+        "name": "SortS",
+        "args": []
+       },
+       "arg": {
+        "tag": "App",
+        "name": "Lblf",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "App",
+          "name": "Lblc",
+          "sorts": [],
+          "args": []
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
  }
 ]

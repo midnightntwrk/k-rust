@@ -1049,7 +1049,10 @@ impl UnjoinedPair {
     pub fn reported(&self) -> bool {
         self.relevant()
             || (self.reason.describes_one_equation()
-                && !matches!(self.reason, UnjoinedReason::OpenLiteral(_)))
+                && !matches!(
+                    self.reason,
+                    UnjoinedReason::OpenLiteral(_) | UnjoinedReason::AxiomReading(_)
+                ))
             || self.in_argument()
     }
 
@@ -1221,6 +1224,12 @@ pub enum UnjoinedReason {
     /// evaluator applies as written has this reason: one that also holds an application below
     /// its root or an unbound right-hand side variable is reported by that reason instead.
     OpenLiteral(String),
+    /// The equation rests on a reading of this registry parameter, which the frontend took of its
+    /// K text and lists on it (`rule::RuleAttributes::frontend_readings`): what it states, and
+    /// so every overlap's verdict, holds under that reading only, and the check takes no reading,
+    /// so it is paired with no equation, as an open literal's is; yet it is an axiom. Reported,
+    /// and given precedence, as [`Self::OpenLiteral`] is.
+    AxiomReading(&'static str),
 }
 
 impl UnjoinedReason {
@@ -1234,6 +1243,7 @@ impl UnjoinedReason {
                 | Self::ComputedBelowRoot(_)
                 | Self::UnmodelledHook(_)
                 | Self::OpenLiteral(_)
+                | Self::AxiomReading(_)
         )
     }
 }
@@ -1271,6 +1281,10 @@ impl std::fmt::Display for UnjoinedReason {
             Self::OpenLiteral(literal) => write!(
                 formatter,
                 "the equation holds the literal `{literal}`, whose element the definition leaves open, so no overlap is decided on it"
+            ),
+            Self::AxiomReading(parameter) => write!(
+                formatter,
+                "the equation states its K text only under a reading of `{parameter}`, which the check takes none of, so no overlap is decided on it"
             ),
         }
     }
@@ -1819,7 +1833,13 @@ impl<'d> Context<'d> {
             Conditions::Open(_, conjunction) if negative => {
                 Conditions::Open(Substitution::new(), conjunction)
             }
-            Conditions::Holds if reads().any(crate::rule::RequiresReads::any) => {
+            // A pair of an equation resting on a reading of its K text (`rule::RuleAttributes::
+            // frontend_readings`) is held open likewise: no reducts' difference is concluded
+            // from it (its equation is also seeded alone, `UnjoinedReason::AxiomReading`).
+            Conditions::Holds
+                if reads().any(crate::rule::RequiresReads::any)
+                    || rules.iter().any(|rule| rule.attributes.rests_on_readings()) =>
+            {
                 Conditions::Open(Substitution::new(), Some(Predicate::True))
             }
             conditions => conditions,
@@ -2926,6 +2946,13 @@ fn check_pass(
             };
             let reason = if let Some(reason) = never_applied {
                 reason
+            } else if let Some(reading) = equation.rule.attributes.frontend_readings.first()
+                && equation.rule.computed_attributes.open_literals.is_empty()
+            {
+                // An equation resting on a reading of its K text is seeded alone, as one holding
+                // an open literal is below, by the same closure argument: no overlap of it is
+                // decided, since what it states holds under that reading only.
+                UnjoinedReason::AxiomReading(reading.parameter)
             } else {
                 let literal = equation.rule.computed_attributes.open_literals.first()?;
                 // The literal is not apart from any value, so no overlap of the equation is
@@ -2975,7 +3002,8 @@ fn check_pass(
         found
     };
     if equations.iter().any(|equation| {
-        !equation.rule.computed_attributes.open_literals.is_empty()
+        (!equation.rule.computed_attributes.open_literals.is_empty()
+            || equation.rule.attributes.rests_on_readings())
             && mentions_overloaded(&equation.rule.lhs)
     }) {
         row_seeds.extend(

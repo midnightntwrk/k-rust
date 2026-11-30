@@ -520,7 +520,10 @@ pub(super) struct UntriedGuards<'a> {
 /// None is made for an equation the scan does not try at this application
 /// ([`UntriedGuards::excluded`]), nor for one holding a literal whose element the definition
 /// leaves open (`crate::literal`): an attempt of it would rest on k-rust's element, which an
-/// untried entry cannot mark. An undecided matching makes none. The matching is work off the
+/// untried entry cannot mark. Nor is one made for an equation resting on a reading of its K text
+/// (`RuleAttributes::rests_on_readings`): an outcome of its guard is what the equation states only
+/// under that reading, which an untried entry takes none of and cannot mark either; an attempt of
+/// it asks the reading where it applies. An undecided matching makes none. The matching is work off the
 /// run's clock (`stop::off_the_clock`), as the entries' evaluations are, so that it does not
 /// move the point at which the run meets its step deadline. Out of line, so that its work is no
 /// part of the frame of a scan, which a recursion through an equation's `requires` passes
@@ -547,6 +550,7 @@ fn enter_untried_guards(
         .filter(|(_, rule)| {
             !rule.requires.is_empty()
                 && rule.computed_attributes.open_literals.is_empty()
+                && !rule.attributes.rests_on_readings()
                 && !untried
                     .excluded
                     .iter()

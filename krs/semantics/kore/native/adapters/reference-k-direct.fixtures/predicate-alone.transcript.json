@@ -1,0 +1,168 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lbla",
+      "sorts": [],
+      "args": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 0,
+   "output": "\\or{SortS{}}(\n    \\and{SortS{}}(\n        \\not{SortS{}}(\n            \\equals{SortBool{}, SortS{}}(\n                \\dv{SortBool{}}(\"true\"),\n                Lblp{}(Lblc{}())\n            )\n        ),\n        \\equals{SortS{}, SortS{}}(X:SortS{}, Lbla{}())\n    ),\n    \\and{SortS{}}(\n        \\equals{SortBool{}, SortS{}}(\\dv{SortBool{}}(\"true\"), Lblp{}(Lblc{}())),\n        \\equals{SortS{}, SortS{}}(X:SortS{}, Lblb{}())\n    )\n)",
+   "stderr": "",
+   "bugReport": false
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lbla",
+       "sorts": [],
+       "args": []
+      }
+     },
+     "predicate": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "Not",
+       "sort": {
+        "tag": "SortApp",
+        "name": "SortS",
+        "args": []
+       },
+       "arg": {
+        "tag": "Equals",
+        "argSort": {
+         "tag": "SortApp",
+         "name": "SortBool",
+         "args": []
+        },
+        "sort": {
+         "tag": "SortApp",
+         "name": "SortS",
+         "args": []
+        },
+        "first": {
+         "tag": "DV",
+         "sort": {
+          "tag": "SortApp",
+          "name": "SortBool",
+          "args": []
+         },
+         "value": "true"
+        },
+        "second": {
+         "tag": "App",
+         "name": "Lblp",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "App",
+           "name": "Lblc",
+           "sorts": [],
+           "args": []
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lblb",
+       "sorts": [],
+       "args": []
+      }
+     },
+     "predicate": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "Equals",
+       "argSort": {
+        "tag": "SortApp",
+        "name": "SortBool",
+        "args": []
+       },
+       "sort": {
+        "tag": "SortApp",
+        "name": "SortS",
+        "args": []
+       },
+       "first": {
+        "tag": "DV",
+        "sort": {
+         "tag": "SortApp",
+         "name": "SortBool",
+         "args": []
+        },
+        "value": "true"
+       },
+       "second": {
+        "tag": "App",
+        "name": "Lblp",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "App",
+          "name": "Lblc",
+          "sorts": [],
+          "args": []
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+]

@@ -278,8 +278,9 @@ pub enum ObservedIn {
 #[non_exhaustive]
 pub enum Claim {
     /// A symbol declared `total` (or `functional`) whose own equation reduced an application to
-    /// defined arguments to bottom.
-    Total(ContradictedTotal),
+    /// defined arguments to bottom. Boxed: it carries the equation's attributes whole, several
+    /// times the other kinds' size.
+    Total(Box<ContradictedTotal>),
     /// A rewrite rule declared `preserves-definedness` whose result term, as a step that applied
     /// it built it, the normalization found `\bottom`, or whose right-hand side is `#Bottom`.
     PreservesDefinedness(ContradictedPreservation),
@@ -603,7 +604,7 @@ impl ContradictedClaim {
     /// The contradicted `total` application, when the claim is one.
     pub fn total(&self) -> Option<&ContradictedTotal> {
         match &self.claim {
-            Claim::Total(total) => Some(total),
+            Claim::Total(total) => Some(&**total),
             Claim::PreservesDefinedness(_) | Claim::CeilEquation(_) => None,
         }
     }
@@ -1147,7 +1148,7 @@ pub(crate) fn note_contradicted_total(
         STATE.with_borrow(|state| (state.innermost_rule(), state.depends_since(from)));
     note(PathFact::ContradictedClaim(Box::new(ContradictedClaim {
         ground: ground(&total.application, unconditional, depends),
-        claim: Claim::Total(total.clone()),
+        claim: Claim::Total(Box::new(total.clone())),
         rule,
         observed_in: ObservedIn::Run,
     })));

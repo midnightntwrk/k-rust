@@ -869,6 +869,46 @@ impl Executor {
             .map(|(result, _, any_state)| (result, any_state))
     }
 
+    /// The request of `shape` for `initial`, krust's assembled start of this executor's
+    /// definition ([`CaseRequestShape::assembled_start`]), as krun runs that start: the state is
+    /// the start's admission in the run's reading mode (`KompiledStart::admit`), and
+    /// `startReadings` the readings its content rests on, so the run takes them at its start as
+    /// krun's does. A start the admission refuses (a configuration variable an initializer looks
+    /// up and the start does not bind; in strict mode, initializers it cannot unfold) is refused
+    /// as krun refuses it: the case fails with [`FailureCause::StateRefused`].
+    fn admitted_request(
+        &mut self,
+        initial: &KorePattern,
+        shape: &CaseRequestShape,
+    ) -> Result<ExecuteRequest, CaseFailure> {
+        let definition = self.backend.select_definition(None).map_err(|error| {
+            CaseFailure::new(error.to_string(), FailureCause::Other, CrashStage::Execute)
+        })?;
+        let start = k_rust::kompile::KompiledStart {
+            pattern: initial.clone(),
+            content_readings: Vec::new(),
+        };
+        let admitted = start
+            .admit(&definition, shape.reading_mode().into())
+            .map_err(|error| {
+                CaseFailure::new(
+                    format!("the start is refused: {error}"),
+                    FailureCause::StateRefused,
+                    CrashStage::Execute,
+                )
+            })?;
+        let mut request = shape.request(admitted.pattern);
+        request.start_readings = admitted
+            .content_readings
+            .iter()
+            .map(|content| k_rust::backend::StartReadingArg {
+                parameter: content.parameter.to_owned(),
+                reading: content.reading.to_owned(),
+            })
+            .collect();
+        Ok(request)
+    }
+
     fn run_with(
         &mut self,
         initial: &KorePattern,
@@ -877,7 +917,20 @@ impl Executor {
         cancel: Option<&CancellationToken>,
         execution: Execution,
     ) -> Result<Executed, Abort> {
-        let request = shape.request(initial.clone());
+        let request = if shape.assembled_start() {
+            match self.admitted_request(initial, shape) {
+                Ok(request) => request,
+                Err(failure) => {
+                    return Ok((
+                        failed_result(failure, self.load_stack_stops),
+                        Vec::new(),
+                        None,
+                    ));
+                }
+            }
+        } else {
+            shape.request(initial.clone())
+        };
         if shape.data_end {
             // A main module that does not load fails the run itself. The data heads run the
             // definition's full critical-pair check, which the judgement reads: a panic there is
