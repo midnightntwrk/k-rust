@@ -2816,6 +2816,16 @@ symbol = "round"
 [[node.sites]]
 crate = "k-rust-domain"
 file = "crates/k-rust-domain/src/float/canonical.rs"
+symbol = "round_ratio"
+
+[[node.sites]]
+crate = "k-rust-domain"
+file = "crates/k-rust-domain/src/float/canonical.rs"
+symbol = "range_of"
+
+[[node.sites]]
+crate = "k-rust-domain"
+file = "crates/k-rust-domain/src/float/canonical.rs"
 symbol = "exact_decimal"
 
 [[node.sites]]
@@ -4176,11 +4186,11 @@ symbol = "rewrite_step_any_ranked"
 
 [[node.cost]]
 mode = "All"
-bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, per candidate of the larger numbers, at most one left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (clashes_at_every_instance)"
+bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance)"
 
 [[node.cost]]
 mode = "Any"
-bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, per candidate of the larger numbers, at most one left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (clashes_at_every_instance)"
+bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance)"
 
 [[node.cost]]
 mode = "collecting the offered coverage level (ExecutionOptions::collect_offered)"
@@ -5391,7 +5401,7 @@ symbol = "TranslationState::atom_with_domains"
 [[node.sites]]
 crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/smt.rs"
-symbol = "SmtPrelude::from_definition"
+symbol = "SmtPrelude::scoped"
 
 [[node.cost]]
 mode = "solver check"

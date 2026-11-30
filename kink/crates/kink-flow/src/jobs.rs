@@ -67,6 +67,22 @@ impl Jobs {
     pub const fn on_reserve(&self) -> bool {
         self.memory_mb.is_none()
     }
+
+    /// These jobs as the resolutions of a mutation list run on them: each charged
+    /// `resolve_memory_mb` (`[budget] resolve_memory_mb`) where the flow declares it, else this
+    /// command's `memory_mb`, under the same ceiling and reserve. A resolution only loads the
+    /// edited definition, which holds far less than a run, so a declared smaller peak lets more of
+    /// them start beside one another; it changes when each starts, never what it gives.
+    #[must_use]
+    pub const fn for_resolutions(self, resolve_memory_mb: Option<u64>) -> Self {
+        Self {
+            memory_mb: match resolve_memory_mb {
+                Some(peak) => Some(peak),
+                None => self.memory_mb,
+            },
+            ..self
+        }
+    }
 }
 
 /// How many jobs of one command are in flight, and the sum of their declared peaks, wherever
@@ -628,6 +644,25 @@ mod tests {
         );
     }
 
+    /// A mutation list's resolutions are charged `[budget] resolve_memory_mb` where the flow
+    /// declares it, else the command's `memory_mb`; the ceiling and the reserve are the
+    /// command's.
+    #[test]
+    fn resolutions_are_charged_their_own_declared_peak() {
+        let jobs = Jobs::of(NonZeroUsize::new(6), Some(8 << 20), Some(2048)).unwrap();
+        assert_eq!(
+            jobs.for_resolutions(Some(512)),
+            Jobs {
+                memory_mb: Some(512),
+                ..jobs
+            }
+        );
+        assert_eq!(jobs.for_resolutions(None), jobs);
+        let undeclared = Jobs::of(NonZeroUsize::new(6), None, None).unwrap();
+        assert_eq!(undeclared.for_resolutions(None), undeclared);
+        assert_eq!(undeclared.for_resolutions(Some(512)).memory_mb, Some(512));
+    }
+
     /// Every answer is at its input's place, whatever order the jobs end in; at most the ceiling
     /// run at once.
     #[test]
@@ -848,7 +883,11 @@ mod tests {
             lead.join().unwrap();
         });
         let stats = admission.ahead_stats();
-        assert_eq!((stats.admitted, stats.ceiling, stats.memory), (1, 0, 1), "{stats:?}");
+        assert_eq!(
+            (stats.admitted, stats.ceiling, stats.memory),
+            (1, 0, 1),
+            "{stats:?}"
+        );
         // 5 MiB: twice the reserve and more, so work ahead starts beside a running job.
         crate::compare::jobs::TEST_MEMORY.with(|memory| {
             memory.set(Some(|| {
