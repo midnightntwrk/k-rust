@@ -3855,12 +3855,15 @@ pub fn start_readings(content: &[k_rust::kompile::ContentReading]) -> Vec<Readin
 }
 
 /// The readings an admitted start's content rests on, as a request passes them (wire
-/// `startReadings`, [`ExecuteRequest::start_readings`]): the pairs k-rust's admission gives,
-/// unchanged. k-rust takes each at the start: in default mode, kink's ([`READING_MODE`]), every
-/// initial state and every leaf after it records it, each mark's leaf included, whether or not
-/// its path reads the position, so every answer the run gives rests on its start; in strict mode
-/// the run stops there, taking no reading of it.
-fn start_reading_args(content: &[k_rust::kompile::ContentReading]) -> Vec<StartReadingArg> {
+/// `startReadings`, [`ExecuteRequest::start_readings`], and kink-flow's pattern searches,
+/// `SearchPatternRequest::start_readings`): the pairs k-rust's admission gives, unchanged.
+/// k-rust takes each at the start: in default mode, kink's ([`READING_MODE`]), every initial
+/// state and every leaf after it records it, each mark's leaf included, and a search records it
+/// on every state it reports and on its own list, whether or not its path reads the position, so
+/// every answer the run or the search gives rests on its start; in strict mode either stops
+/// there, taking no reading of it.
+#[must_use]
+pub fn start_reading_args(content: &[k_rust::kompile::ContentReading]) -> Vec<StartReadingArg> {
     content
         .iter()
         .map(|reading| StartReadingArg {

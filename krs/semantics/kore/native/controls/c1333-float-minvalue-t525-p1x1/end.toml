@@ -33,15 +33,20 @@ Float or none per interpretation, and the end adds c of it: {c(mv(1, 1)), d}, th
 (../SCHEMA.md 2.3, CONDNF). The readings part the end, so the strict end is open on
 kk:t525-float-bounds-no-positive-datum, and the end under the decision is {Lbld{}()}. (1) and (2) are
 of one priority, so kk:t03-applied-rule-blocks's question does not arise.
-The end kore.k gives today: unsupported("KK-WAVE0-S2-FLOAT-FORMAT"). kore.k reads FLOAT.minValue
-through fField, whose rule answers ticketFloatFormat at a format the host does not compute
-(native/kore.k, fField and fFmtTk), p1x1 among them, before t525's point is reached; the point's
-decision is latent behind it (kore.k's comment at fMinAt). When kore.k computes p1x1, this end becomes
-the strict open on kk:t525-float-bounds-no-positive-datum with a [default_end] of {Lbld{}()} under
-float-min-value-off-domain = no-value.
+In default mode the registry decides no-value, and the end is {Lbld{}()}, the [default_end] below:
+kore.k's rule t525-min-no-positive-datum-no-value (native/kore.k, fMinTk, FLOATMIN11) gives it at
+p1x1 under fField's format ticket, which says only that the host is not asked. Before FLOATMIN11
+kore.k answered that ticket, unsupported("KK-WAVE0-S2-FLOAT-FORMAT"), the point's decision latent
+behind it. The mutants t525-min-no-positive-datum-some-value-taken (the unnamed application) and
+t525-min-no-positive-datum-rest-taken (a residual of unknown definedness) each add c(mv(1, 1)) beside
+d.
 What this control tells. Its reference legs record what the Haskell and LLVM backends give at
 minValueFloat(1, 1). A backend that gives some Float there takes some-value or rest, not the decision.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-FORMAT"
+open = "kk:t525-float-bounds-no-positive-datum"
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-min-value-off-domain = "no-value" }
