@@ -6244,7 +6244,7 @@ impl RuleAttributes {
         &self,
     ) -> Option<(crate::open_point::OpenPoint, crate::open_point::Answer)> {
         let first = self.frontend_readings.first()?;
-        let point = crate::open_point::OpenPoint::at(first.parameter);
+        let point = crate::open_point::OpenPoint::listed(first);
         Some((
             point,
             crate::open_point::answer(point, &self.frontend_readings),
@@ -6269,7 +6269,7 @@ impl RuleAttributes {
     pub(crate) fn readings_stated_symbolically(&self) -> bool {
         self.frontend_readings.iter().all(|reading| {
             crate::open_point::decides_symbolically(
-                crate::open_point::OpenPoint::at(reading.parameter),
+                crate::open_point::OpenPoint::listed(reading),
                 &[Some(reading.reading)],
             )
         })
@@ -6364,10 +6364,11 @@ const UNKNOWN_UNIQUE_ID: &str = "UNKNOWN";
 pub(crate) const MALFORMED_OVERLOAD: &str = "symbol-overload must contain two nullary symbols";
 
 /// The readings an axiom's [`KoreAttribute::AxiomReadings`] lists
-/// ([`RuleAttributes::frontend_readings`]): string arguments in pairs, a registry parameter's
-/// name ([`crate::open_point::Parameter::named`]) and one of its entry's readings at its point.
-/// Empty without the attribute; an error where it is written twice or a pair names no such
-/// reading, since what the axiom rests on is then unknown.
+/// ([`RuleAttributes::frontend_readings`]): string arguments in pairs, the name of a registry
+/// row a list may carry, a parameter or a frontend row ([`crate::open_point::Parameter::listed`]),
+/// and one of its entry's readings at its point. Empty without the attribute; an error where it
+/// is written twice or a pair names no such reading, since what the axiom rests on is then
+/// unknown.
 pub(crate) fn axiom_readings(
     attributes: &kore::Attributes,
 ) -> Result<Vec<crate::open_point::ParameterReading>, AxiomError> {
@@ -6410,7 +6411,7 @@ pub(crate) fn axiom_readings(
                 text(parameter).map_err(malformed)?,
                 text(reading).map_err(malformed)?,
             );
-            let parameter = crate::open_point::Parameter::named(name)
+            let parameter = crate::open_point::Parameter::listed(name)
                 .ok_or_else(|| malformed(&format!("names {name}, no registry parameter")))?;
             let reading = parameter
                 .readings

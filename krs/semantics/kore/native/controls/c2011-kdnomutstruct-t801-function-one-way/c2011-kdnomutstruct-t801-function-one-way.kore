@@ -1,0 +1,22 @@
+[]
+module C2011-KDNOMUTSTRUCT-T801-FUNCTION-ONE-WAY
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // k carries function{}(), functional{}() and injective{}(): no anywhere{}(), no total{}(), no
+  // hook, and no axiom of its value or its injectivity, so k heads no equation
+  symbol Lblk{}(SortS{}) : SortS{} [function{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortS{}, SortS{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  // a, b, c and g's terms each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblg{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  // a and b are apart; c and g's terms are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(), Lblg{}(X0:SortS{}, X1:SortS{}))) [constructor{}()]
+  // g of one element twice steps to c
+  axiom{} \rewrites{SortT{}} (Lblg{}(X:SortS{}, X:SortS{}), Lblc{}()) []
+endmodule []

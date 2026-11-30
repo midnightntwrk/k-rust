@@ -45,7 +45,7 @@ def parseWith (rd : Names → String → Kore.Axiom → Rd (Rule × RulePres)) (
   match k.modules.getLast? with
   | none => .error ⟨none, "", .noModule, ""⟩
   | some m =>
-    if k.modules.dropLast = preludeModules then
+    if SamePrelude k.modules.dropLast preludeModules then
       if !prefixInScope k then .error (prefixScopeRefusal k) else
       let S := scan m.sentences
       match S.refused with

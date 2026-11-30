@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2100-c36trace-t405-cell-map-element-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: I declared with hook{}("INT.Int"); XM with hook{}("MAP.Map"), its element{}() attribute
+#   naming xbind; the instance cell x : I -> XCell and the collection cell xs : XM -> S, both declared with
+#   cell{}(); r : XM -> S, no cell; xunit, xbind and xconcat at () : XM, (I, XCell) : XM and (XM, XM) : XM,
+#   each declared with function{}() and its MAP hook alone, no functional{}() and no total{}(), as kompile
+#   writes a cell collection's unit, element and concatenation (kk:c36-cell-key-twice's
+#   kore.txt:32, 56, 62); the one-value axioms of every x-, xs- and r-term; the apart axiom
+#   \not(\and(xs(X0), r(Y0))); and the rewrite axiom xs(M) => r(M), M an element variable of XM. The start
+#   is xs(xbind(1, x(1))).
+#   XM is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test: (a) it is
+#   the argument sort of xs, declared with cell{}(); (b) xbind is declared at (K, C) = (I, XCell), XCell
+#   the result sort of x, declared with cell{}(), and I x's first argument sort. So by (5), "The convention
+#   at a sort S that passes", the element's symbol at a key k and an instance c denotes the binding of k to
+#   c (kk:t39-cell-collection-map [ruling.kore], at XM as at Map). That statement holds at every key and
+#   instance, and it is the hook's, not a written sentence's: no sentence of the text states a value of
+#   xbind, and none is needed (c36's ruling, "The collection": "AcctCellMapItem(k, c) the map binding k
+#   alone to c", its symbols declared function{}() with their MAP hooks and no sentence stating a value).
+#   \dv{I}("1") is the integer 1, one element (kk:t405-hook-attribute [ruling.kore] (3)), and x(1) one
+#   element by x's one-value axiom. So xbind(1, x(1)) denotes one element, the map of the one binding
+#   1 |-> x(1), and the start xs(xbind(1, x(1))) one element by xs's one-value axiom.
+#   The step. The left side xs(M) holds the start at M = that map, its one valuation (xs's no-confusion is
+#   not needed: M is a variable). Its right side r(M) is one element by r's one-value axiom, so the start
+#   has the one successor r(xbind(1, x(1))) (kk:t02-step-successors [ruling.kore] (2) and (3)), and no
+#   other. No r-term is an xs-term by the apart axiom, so no rule applies to it, and it is final
+#   (kk:t06-final-configuration). Every right side has a value, so kk:t03-applied-rule-blocks's point is
+#   not met, and no unsettled entry bears: the end is the same in every model.
+#   The end: the one final r(xbind(1, x(1))), its one-binding map written as its xbind term (../SCHEMA.md
+#   2.3's normal form of a collection, a convention, not a ruling).
+
+[inputs]
+DEF = { "$file" = "c2100-c36trace-t405-cell-map-element-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2100-C36TRACE-T405-CELL-MAP-ELEMENT-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblxbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

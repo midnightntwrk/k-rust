@@ -17,6 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use k_rust_kore::kore::ast::{Pattern, Symbol};
+use k_rust_backend::open_point::ParameterReading;
 use k_rust_kore::names::KoreAttribute;
 
 use crate::definition::{AttributeKey, PartialOrder, ProductionItem, Sentence, SortCatalog};
@@ -145,19 +146,53 @@ impl<'a> TokenTexts<'a> {
     /// the axiom it is emitted as: `hookless-token-beyond-regex=element` where one of its terms
     /// holds a token beyond its sort's token productions; `None` where it rests on none.
     pub(super) fn attribute(&self, sentence: &Sentence) -> Option<Pattern> {
-        if !sentence.terms().any(|(_, term)| self.beyond(term)) {
-            return None;
-        }
-        let reading = k_rust_backend::open_point::HOOKLESS_TOKEN_ELEMENT;
-        Some(Pattern::Application {
-            symbol: Symbol {
-                name: KoreAttribute::AxiomReadings.as_str().into(),
-                sort_parameters: Vec::new(),
-            },
-            arguments: [reading.parameter, reading.reading]
-                .into_iter()
-                .map(|text| Pattern::String(text.into()))
-                .collect(),
-        })
+        self.beyond_reading(sentence)
+            .and_then(|reading| axiom_readings_attribute(&[reading]))
     }
+
+    /// `hookless-token-beyond-regex=element` where one of `sentence`'s terms holds a token
+    /// beyond its sort's token productions.
+    fn beyond_reading(&self, sentence: &Sentence) -> Option<ParameterReading> {
+        sentence
+            .terms()
+            .any(|(_, term)| self.beyond(term))
+            .then_some(k_rust_backend::open_point::HOOKLESS_TOKEN_ELEMENT)
+    }
+
+    /// Every reading the axiom `sentence` is emitted as rests on, in order, each once: the one
+    /// of [`Self::attribute`], then those its parse took lexing a token of it
+    /// (`inner::parse_readings`; the literal rows `literal-two-token-productions`,
+    /// `literal-keyword-and-token-production`, `literal-own-prec-in-rule-view` and
+    /// `literal-equal-prec-regex`, frontend rows). Under another reading of such a row the lexer
+    /// may give another token there, and the K text another axiom, so the axiom states what its
+    /// K text states under these readings only.
+    pub(super) fn readings(&self, sentence: &Sentence) -> Vec<ParameterReading> {
+        let mut readings: Vec<ParameterReading> =
+            self.beyond_reading(sentence).into_iter().collect();
+        for reading in crate::inner::listed_parse_readings(sentence.attributes()) {
+            if !readings.contains(&reading) {
+                readings.push(reading);
+            }
+        }
+        readings
+    }
+}
+
+/// The [`KoreAttribute::AxiomReadings`] attribute listing `readings`: string arguments in pairs,
+/// each a row's registry name followed by the reading; `None` for none.
+pub(super) fn axiom_readings_attribute(readings: &[ParameterReading]) -> Option<Pattern> {
+    if readings.is_empty() {
+        return None;
+    }
+    Some(Pattern::Application {
+        symbol: Symbol {
+            name: KoreAttribute::AxiomReadings.as_str().into(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: readings
+            .iter()
+            .flat_map(|reading| [reading.parameter, reading.reading])
+            .map(|text| Pattern::String(text.into()))
+            .collect(),
+    })
 }

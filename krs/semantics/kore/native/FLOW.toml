@@ -474,115 +474,14 @@ ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c1784's waived expectation: taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; once kore.k reads the fact (r|->'s one way at proper ranges) the verdict at c1784 is apart under both and the mutant needs another unread source to be told apart (a hooked symbol whose fact kore.k still does not read, or a sentence no reader takes)"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
-# with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
-# row (io-world-results, kreflection-world-results, timer-results, ffi-world-results,
-# kreflection-sort-getsymbol-results, string-category-results; each rest, decided as t468's
-# random-and-uuid-results) and t03's applied-blocks the end is the one conditioned final d
-# under \ceil of the application, which d does not hold (each end.toml's argument). kore.k answers
-# KK-EQ-SILENT at the step from the c-term (krust krun of this branch's kore.k, 2026-11-29). While
-# waived these programs kill nothing: the any-member mutants they were written to kill
-# (t787-, t775-, t781-, t788-, t792-, t793-any-member-taken) lose that killer.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1275-kdmutwad-t787-time-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t787-io-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where tm() has a value and none where not: the conditioned final d under the definedness of tm(), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1277-kdmutwad-t775-kompileddir-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t775-kreflection-world"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where kd() has a value and none where not: the conditioned final d under the definedness of kd(), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1279-kdmutwad-t781-timerstart-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t781-timer-world"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where ts() has a value and none where not: the conditioned final d under the definedness of ts(), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1281-kdmutwad-t788-address-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t788-ffi-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where fa(\"f\") has a value and none where not: the conditioned final d under the definedness of fa(\"f\"), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1282-kdmutwad-t792-sort-dropped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t792-kreflection-sort-getsymbol"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where srt(a) has a value and none where not: the conditioned final d under the definedness of srt(a), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1260-kdmutbsi-t793-category-defined/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t793-string-category-results"
-ticket = "KK-EQ-SILENT"
-reason = "under rest and applied-blocks the finals are d where cat(\"A\") has a value and none where not: the conditioned final d under the definedness of cat(\"A\"), which d does not hold (end.toml's argument); kore.k answers KK-EQ-SILENT where c(X) => d drops the residual"
-
-# Survivors that rest on the six expectation waivers above alone (kink-flow's README, "Every survivor
-# is accounted for"), as h1-domain-sort-by-name rests on c80's below. Each any-member mutant's one
-# recorded killer is its dropped control (MUTATIONS.toml); the rest controls' residual final is the
-# same term under any-member and rest. While the control's expectation is waived it counts towards no
-# kill. `while_waived` ties each to its control: once KK-EQ-SILENT's conditioned end is built and the
-# expectation waiver goes, the mutation waiver lapses unless the control kills the mutant.
-[[waiver]]
-check = "mutation"
-mutation = "t787-any-member-taken"
-while_waived = ["native/controls/c1275-kdmutwad-t787-time-dropped/kore-k.toml"]
-cites = "kk:t787-io-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1275's waived expectation: taken, tm() is one element and the end {d}, against the conditioned final d under tm()'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t775-any-member-taken"
-while_waived = ["native/controls/c1277-kdmutwad-t775-kompileddir-dropped/kore-k.toml"]
-cites = "kk:t775-kreflection-world"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1277's waived expectation: taken, kd() is one element and the end {d}, against the conditioned final d under kd()'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t781-any-member-taken"
-while_waived = ["native/controls/c1279-kdmutwad-t781-timerstart-dropped/kore-k.toml"]
-cites = "kk:t781-timer-world"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1279's waived expectation: taken, ts() is one element and the end {d}, against the conditioned final d under ts()'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t788-any-member-taken"
-while_waived = ["native/controls/c1281-kdmutwad-t788-address-dropped/kore-k.toml"]
-cites = "kk:t788-ffi-world-results"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1281's waived expectation: taken, fa(\"f\") is one element and the end {d}, against the conditioned final d under fa(\"f\")'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t792-any-member-taken"
-while_waived = ["native/controls/c1282-kdmutwad-t792-sort-dropped/kore-k.toml"]
-cites = "kk:t792-kreflection-sort-getsymbol"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1282's waived expectation: taken, srt(a) is one element and the end {d}, against the conditioned final d under srt(a)'s definedness"
-
-[[waiver]]
-check = "mutation"
-mutation = "t793-any-member-taken"
-while_waived = ["native/controls/c1260-kdmutbsi-t793-category-defined/kore-k.toml"]
-cites = "kk:t793-string-category-results"
-ticket = "KK-EQ-SILENT"
-reason = "depends on c1260's waived expectation: taken, cat(\"A\") is one element and the end {d}, against the conditioned final d under cat(\"A\")'s definedness"
+# with no one-value fact, in go's right side, which c(X) => d then drops (c1275, c1277, c1279, c1281,
+# c1282, c1260). Their six expectation waivers are removed (DROPRES, 2026-11-30): kore.k builds the
+# conditioned end there (rule t13-rest-dropped), and each control's answer equals its end.toml's
+# default end, d under \ceil of the application (krust krun of DROPRES's kore.k and answer.ts).
+# The six mutation waivers that rested on them (t787-, t775-, t781-, t788-, t792-, t793-any-member-taken,
+# each `while_waived` on its control) are removed with them: kink-flow lapses such a waiver once its
+# expectation waiver goes (README, "A waiver that rests on a waived expectation"). Each control now
+# counts; whether it kills its mutant by value is the batch's kink-flow run to measure.
 
 [[waiver]]
 check = "expectation"
@@ -668,6 +567,26 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
+
+# c600-intb2-hook-in-equation (a hook applied in the right side of another function's equation, INTB2's
+# control) had an expectation waiver here (ticket KK-WAVE0-S2-ADD-EQ, KDC600): kore.k held f's equation
+# axiom f(X) = plus(X, 1) also as an equality of plus. Since KDEQOFF (k-rust-a8's ruling of 2026-11-30)
+# an equation axiom of a function that carries no hook is an equality of no symbol (kore.k section 6,
+# equalitiesOf, eqDefines), and c600 reaches its end {c(3, 0)} (krust krun, answer.ts --expect), so the
+# waiver is gone; mutation equation-read-as-right-head-equality restores the equality.
+
+# A sentence equating two hooks over Int, the run applying only one (KDEQOFF): plus(X, Y) = minus(X, Y)
+# is false of INT.add and INT.sub, so the text has no model (kk:t340-hook-eq-values), whatever the run
+# applies. plus carries a hook, so kore.k holds the sentence also as an equality of minus (section 6,
+# eqDefines), and decides no sentence over Int's values against the hooks (hbKeep reads Bool's alone):
+# minus's application answers INT.sub's interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1289-kdeqoff-hook-eq-hook-only-g/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "t340 (settled, no-model): plus(0, 1) = 1 and minus(0, 1) = -1 are distinct integers (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not decide a sentence over Int's values against the hooks and answers INT.sub's interim hook-equation ticket at minus(3, 1)"
 
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
@@ -765,37 +684,9 @@ cites = "kk:t499-mint-result-outside-width"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t497, t499 and t500 (settled) give ~MInt, the wrapping +MInt, -MInt, *MInt, --MInt, <<MInt and both right shifts their values at width 8; the end is open on t427's spelling of the half-range results as \\dv literals, and c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8) under its decided default residue; kore.k has no signature row of these MINT hooks and answers the hook ticket"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1101-minthost-t561-pow/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
-cites = "kk:t561-mint-pow"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
-reason = "t561 (settled) makes m ^MInt n the low N bits of u(m) to the power u(n): the end is c(8p8, 0p8); kore.k answers the host ticket of MINT.pow, which its host krust does not evaluate"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1102-minthost-t560-smin/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN\\\"\",\"String\"))" } }] }
-cites = "kk:t560-mint-min-max"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
-reason = "t560 (settled) makes sMinMInt the operand of the lesser signed value: the end is c(3p8, 5p8); kore.k answers the host ticket of MINT.smin, which its host krust does not evaluate"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1103-minthost-t560-umax/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX\\\"\",\"String\"))" } }] }
-cites = "kk:t560-mint-min-max"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX"
-reason = "t560 (settled) makes uMaxMInt the operand of the greater unsigned value, in either order: the end is c(5p8, 5p8); kore.k answers the host ticket of MINT.umax, which its host krust does not evaluate"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1104-minthost-t560-umin/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN\\\"\",\"String\"))" } }] }
-cites = "kk:t560-mint-min-max"
-ticket = "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN"
-reason = "t560 (settled) makes uMinMInt the operand of the lesser unsigned value, in either order: the end is c(3p8, 3p8); kore.k answers the host ticket of MINT.umin, which its host krust does not evaluate"
+# MINTHOST (2026-11-30) applies MINT.pow, smax, smin, umax and umin on the host (krust evaluates them
+# since main 48414cea98): c1101, c1102, c1103 and c1104 equal their ends (krust krun of kore.k at
+# kdminthost, answer.ts --expect), and their waivers are gone.
 
 [[waiver]]
 check = "expectation"
@@ -879,6 +770,38 @@ reason = "t537 (settled) makes Rat2Float the one float of the format nearest the
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c1310-float-rat2float-tie/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: two binary32 ties to the even significand: the end is c(16777216.0f, 16777220.0f); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1311-float-rat2float-overflow/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30) rounds Rat2Float to nearest: MAX plus a quarter ulp to MAX at binary32 under every reading, and 2^128 and -2^128 to the infinities of their signs under the decided default of its open point above-range (row rat2float-above-range); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1312-float-rat2float-underflow/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: -2^-151 to -0.0f and the tie 2^-150 to 0.0f at binary32; kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1313-float-rat2float-zero/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point) rounds Rat2Float to nearest, ties to even: the rational 0 to the positive zero at binary64 and binary32; kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c1040-gram-iff-forall-floor/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
 cites = "kk:t746-definedness-equality-membership"
@@ -944,14 +867,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t751-string-literal-pattern"
 ticket = "KK-WAVE0-S2-STRING"
 reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1415-range5-t716-choice-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-REST\\\"\",\"String\"))" } }] }
-cites = "kk:t716-rangemap-choice-which-key"
-ticket = "KK-WAVE0-S2-RANGE-REST"
-reason = "t716's decided rest at a map binding two keys: the end is the start's choice application t(ch(M)) (RANGEREV, derived from the entries); kore.k builds no defined residual over the bound keys there and answers the ticket"
 
 [[waiver]]
 check = "expectation"

@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c2132-choicekeys-t716-same-keys-two-maps (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2132-CHOICEKEYS-T716-SAME-KEYS-TWO-MAPS"
+argument = '''
+Lane CHOICEKEYS: RANGEMAP.choice at two different range maps that bind the same keys, compared; the
+point where kk:t716-rangemap-choice-which-key's value-order and rest part.
+The text: c1415-range5-t716-choice-rest's declarations (Int (N) and RangeMap (R) by their sort hooks,
+Range by its KORE name with the constructor both of whose marks name RangeMap:Range, the subsorts
+N < KItem and Range < KItem, ch declared as K's library declares choice), with constructors p (two
+KItem arguments) and same, and one rewrite axiom, p(X, X) => same: it applies where p's two arguments
+are one element.
+The maps. M1 = ([0, 1) r|-> 1) ([10, 11) r|-> 2) and M2 = ([0, 1) r|-> 3) ([10, 11) r|-> 4) each bind 0
+and 10 (kk:t469-rangemap-element-choice-writings (1)), to different values, so they are two range maps
+(kk:t467-rangemap-inclusion (2)).
+The strict end. Under kk:t469's choice-key: least-first (t716 (6)) gives 0 at both, so p(0, 0) steps to
+same, the one final; value-order (t716 (5)) gives at both the least of 0 and 10 by its one order on
+KItem, one key, so the one final is same too; rest (t716 (7)) leaves each map's key to the
+interpretation, "no guarantee is given that two different range maps will return the same element"
+(domains.md:678-679), so the two choices are one key in some interpretations and two in others. Under
+choice-range each choice is a range of its own map, and M1's ranges are M2's. The readings give
+different ends: open on kk:t469-rangemap-element-choice-writings and kk:t716-rangemap-choice-which-key.
+The end under the registry's decided defaults choice-key (parameter rangemap-choice-key-or-range) and
+rest (parameter rangemap-choice-which-key). The start evaluates to T = p(ch(M1), ch(M2)), one element
+(each choice one key M binds, t469's choice-key; p a constructor). p(X, X) meets T where ch(M1) and
+ch(M2) are one element (kk:t02-step-successors), which under rest holds in some models and not in
+others: the theory decides neither (kk:t423-unstated-fact-conditional-end (6)(ii)). T is one element and
+the right side same names no variable of the left side, so in each model T is within \exists X.
+p(X, X) or shares no element with it (../SCHEMA.md 2.3, CONDNF; kore.k section 5b's left side with
+variables, as c640): where it shares none, T is final, cut by the left side (W1); where it is, T steps
+to same under the predicate (W2), and same is final. Under t716-value-order-taken the one final is same.
+Before lane CHOICEKEYS kore.k answered KK-WAVE0-L3-UNSTATED here (krust krun, 2026-11-30).
+The end: the two finals, in CONDNF's normal form.
+'''
+
+[[end]]
+open = ["kk:t469-rangemap-element-choice-writings", "kk:t716-rangemap-choice-which-key"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblp{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("4")))))), \not{SortS{}}(\exists{SortS{}}(VarAlpha0:SortKItem{}, Lblp{}(VarAlpha0:SortKItem{}, VarAlpha0:SortKItem{}))))''',
+  '''\and{SortS{}}(Lblsame{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblp{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("4")))))), \exists{SortS{}}(VarAlpha0:SortKItem{}, Lblp{}(VarAlpha0:SortKItem{}, VarAlpha0:SortKItem{})))))''',
+]
+defaults = { rangemap-choice-key-or-range = "choice-key", rangemap-choice-which-key = "rest" }
