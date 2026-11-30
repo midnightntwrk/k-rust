@@ -23,12 +23,8 @@
 //!   concatenation states an idempotent union where the backend builds a concatenation that is
 //!   undefined on a shared element.
 //!
-//! A role symbol that carries no hook fits too: whether the collection sort's attribute alone
-//! makes it build the collection's values, or only the role's own hook does, so that a value of
-//! the sort has no writing in the text's symbols, is not ruled yet (ticket
-//! KK-COLL-ROLE-ATTRIBUTE). The load takes such a definition and marks the sort
-//! (`BackendDefinition::unhooked_collection_roles`), and an answer that rests on building or
-//! reading a value of it is withheld under that ticket. The rule compares sorts for equality only, so it is stated over any sort type: the frontend
+//! A role symbol needs no hook: the collection sort's attributes alone fix what it builds. The
+//! rule compares sorts for equality only, so it is stated over any sort type: the frontend
 //! decides a production with it in the definition's own sorts before it emits KORE, and the
 //! loader decides KORE from any producer the same way. The element's argument sorts are the
 //! collection's element (key, value) sorts by definition; that they are closed is checked where

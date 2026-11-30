@@ -159,14 +159,6 @@ pub mod tickets {
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
     pub const EFFECTS: &str = "KK-KRUST-L3-EFFECTS";
-    /// A `LIST.List`, `SET.Set` or `MAP.Map` sort whose `unit`, `element` or `concat` attribute
-    /// names a symbol that carries no hook, where the start or an axiom or claim of the text
-    /// applies a symbol that builds a value of the sort
-    /// (`BackendDefinition::unhooked_collection_roles`). Whether the attribute alone makes the
-    /// symbol build the collection's values, or only the role's own hook does, is not ruled, and
-    /// the answer there rests on that choice ([`super::collection_role_attribute_use`]). Interim
-    /// spelling of k-rust-a8's ruling, which kore.k answers too, until a catalogue entry rules.
-    pub const COLL_ROLE_ATTRIBUTE: &str = "KK-COLL-ROLE-ATTRIBUTE";
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
     pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
@@ -176,7 +168,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 18] = [
+    pub const ALL: [&str; 17] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -193,7 +185,6 @@ pub mod tickets {
         NO_MODEL,
         SHORT_CIRCUIT,
         EFFECTS,
-        COLL_ROLE_ATTRIBUTE,
         UNMAPPED,
     ];
 }
@@ -1414,16 +1405,6 @@ pub fn direct_record_under<S: AsRef<str>>(
             }
         }
     }
-    // A collection sort whose role attribute names a symbol with no hook: what a value of the
-    // sort is rests on a reading no ruling gives yet, so a run that may build or read one is
-    // withheld, whatever it would end with; a text that applies no symbol building such a value
-    // runs as any other ([`collection_role_attribute_use`]).
-    if let Some(cause) = collection_role_attribute_use(&definition, &loaded, &start) {
-        return before_search(Ok(DirectAnswer::Unsupported {
-            ticket: tickets::COLL_ROLE_ATTRIBUTE,
-            cause,
-        }));
-    }
     // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
     // drops any rule it does not take ([`search_answer`]).
     let rewrites_stated = loaded
@@ -1752,66 +1733,6 @@ fn unread_unit_law(definition: &Definition) -> Option<&str> {
             | k_rust_kore::kore::ast::Sentence::Axiom { .. }
             | k_rust_kore::kore::ast::Sentence::Claim { .. } => None,
         })
-}
-
-/// Why the answer of a run of `start` over `definition` rests on an unruled reading of a
-/// collection sort's role attribute (`BackendDefinition::unhooked_collection_roles`), or `None`
-/// where it does not.
-///
-/// A value of such a sort is built only by an application of one of the symbols the load lists
-/// as its builders: the sort's role symbols, each of which the backend builds as a value of the
-/// sort, and a hooked symbol whose result is the sort. A step's state is built from the start and
-/// the right sides of the rules it applies, and an equation's result from its right side, and a
-/// match reads only what the matched term and the pattern hold; so where neither the start nor
-/// any axiom or claim of the text applies a builder, no state, result or pattern of the run holds
-/// a value of the sort, and the answer is the same under either reading. The test is sufficient
-/// only: an axiom that applies a builder withholds the run even where no step of it uses that
-/// axiom, since telling apart the axioms a run meets would need a fact the search records.
-fn collection_role_attribute_use(
-    definition: &Definition,
-    loaded: &BackendDefinition,
-    start: &Pattern,
-) -> Option<String> {
-    let marked = loaded.unhooked_collection_roles();
-    if marked.is_empty() {
-        return None;
-    }
-    let patterns = std::iter::once(("the start", start)).chain(
-        definition
-            .modules
-            .iter()
-            .flat_map(|module| &module.sentences)
-            .filter_map(|sentence| match sentence {
-                k_rust_kore::kore::ast::Sentence::Axiom { pattern, .. } => {
-                    Some(("an axiom", &**pattern))
-                }
-                k_rust_kore::kore::ast::Sentence::Claim { pattern, .. } => {
-                    Some(("a claim", &**pattern))
-                }
-                k_rust_kore::kore::ast::Sentence::Import { .. }
-                | k_rust_kore::kore::ast::Sentence::SortDeclaration { .. }
-                | k_rust_kore::kore::ast::Sentence::SymbolDeclaration { .. }
-                | k_rust_kore::kore::ast::Sentence::AliasDeclaration { .. } => None,
-            }),
-    );
-    for (place, pattern) in patterns {
-        let applied = applied_symbols(pattern);
-        for collection in &marked {
-            if let Some(builder) = applied
-                .iter()
-                .find(|name| collection.builders.contains(**name))
-            {
-                return Some(format!(
-                    "{place} applies {builder}, which builds a value of the collection sort {}, \
-                     whose {} attribute names {}, a symbol that carries no hook: whether that \
-                     attribute alone makes the symbol play the role is not ruled \
-                     (KK-COLL-ROLE-ATTRIBUTE)",
-                    collection.sort, collection.role, collection.symbol
-                ));
-            }
-        }
-    }
-    None
 }
 
 #[cfg(test)]
