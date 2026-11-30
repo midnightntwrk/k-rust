@@ -608,7 +608,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
-            - K_RUST_STRING_ROWS_HOOKS.len(),
+            - K_RUST_STRING_ROWS_HOOKS.len()
+            - K_RUST_STRING_TOKEN_ROW_HOOKS.len(),
         "{hooks:?} {served:?}"
     );
     hooks.extend(served);
@@ -640,6 +641,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(*hook)
                 && !K_RUST_STRING_ROWS_HOOKS.contains(*hook)
+                && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -653,6 +655,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
+            - K_RUST_STRING_TOKEN_ROW_HOOKS.len()
     );
     // rel22: the hook it removed is a decided registry point a run records, on none of kink's
     // lists and no census hook; it was no census hook before either, and k-rust's classes are
@@ -692,6 +695,17 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_GAP_A1_HOOKS.contains(&hook)
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
+    // rel66: the hook it removed was a K2 hook, and none another's.
+    for hook in K_RUST_STRING_TOKEN_ROW_HOOKS {
+        assert!(
+            K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !K_RUST_GAP_A1_HOOKS.contains(&hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
+                && !K_RUST_SILENT_POINT_HOOKS.contains(&hook)
+                && !K_RUST_STRING_ROWS_HOOKS.contains(&hook),
             "{hook}"
         );
     }
@@ -1036,6 +1050,13 @@ const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
 /// that a strict run stops at and a default-mode run records
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "STRING.rfind"];
+
+/// The hook KCore's rel66 (row string-to-token-no-element, kk:t529-string2token-hooked-sort,
+/// decided `unnamed-element`) removed from k-rust's `chosen_value`: `String2Token` of a text that
+/// names no element of its hooked sort, at a partial declaration, was classified `outside-domain`
+/// and is now that decided registry row, which a strict run stops at and a default-mode run
+/// records (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
 
 /// The hook k-rust rel22 (KCore's row float-nan-literal-identity, kk:t90-float-literal-forms,
 /// point nan-literal-identity, decided `one-positive-nan`) removed from k-rust's `chosen_value`:
