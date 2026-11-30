@@ -152,9 +152,11 @@
 #     functional{}() states the symbol's one value (kk:t397-functional-attribute-alone,
 #     functional-attribute-meaning, functional-axiom), and
 #     constructor{}() states that its symbol is injective and builds no element in common with
-#     another symbol of its sort that carries it, whatever sentences stand
-#     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-for-sort) (kore.k
-#     section 3, "the decided defaults"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27); a
+#     another symbol of its sort that carries it, except at a symbol that heads the left side of a
+#     no-claim equation of the theory, written or added by a convention
+#     (kk:t396-ctor-attribute-alone, constructor-attribute-meaning, constructors-unless-equated
+#     since KCore's rel53; constructors-for-sort before) (kore.k section 3, "the decided defaults";
+#     KDEFAULTS, k-rust-a8's ruling of 2026-11-27); a
 #     non-executable equation is numbered as any (kk:t214-eq-nonexec-owise,
 #     equation-nonexecutable-beside-owise, in-order), and an application no equation gives a value
 #     is, per interpretation, none or one element, its end conditioned
@@ -175,7 +177,7 @@
 #     [ruling.kore] (6); kore.k section 16, rule t401-inj-inj-apart)
 #
 # A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
-# native/UNMUTATED.toml with its argument (kk:t396-ctor-attribute-alone's no-confusion).
+# native/UNMUTATED.toml with its argument (kk:t443-hookless-token-beyond-regex's no-value among them).
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -1504,6 +1506,23 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading constructors-for-sort
     => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))'''
 
 [[mutation]]
+id = "t396-no-confusion-taken"
+misunderstanding = "kk:t396-ctor-attribute-alone's reading no-confusion is taken: constructor{}() states injectivity and distinctness within the sort at every symbol that carries it, whatever sentences stand (the reading's statement, t396 reason (4): its symbol's no confusion with itself and with every other symbol of its result sort that carries the attribute, and nothing of no junk), against the registry's decided default constructors-unless-equated (parameter constructor-attribute-meaning: neither fact of c where c heads the left side of a no-claim equation of the theory, written or added by a convention, the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated, kore.k's equatedOf). Two edits, one per rule, realizing the reading's \"whatever sentences stand\": the criterion's operand is dropped from rule t396-one-way, so every symbol that carries the attribute is one way, and from rule t396-apart, so every two such symbols are apart (ctorApart is asked only within one result sort, t396 reason (6)). No junk, which the reading leaves unstated, is read by no rule of kore.k, so no edit is made for it. native/controls/c2155-unitctor-t396-kompiled-unit-step kills it: t100's kompiled text with its marks kept and the rewrite x => .E from plus(x, .E); under the default plus heads the unit law's equation, so neither fact is stated of plus, the law's plus(x, .E) is x, x steps to .E and the end is the finals {.E}, its [default_end]; taken, plus is apart from x and .E and one way, the unit law meets the apart fact (kore.k section 3's no-model check, unitNoModel, case (a)) and the end is nomodel(kk:t100-ctor-unit), by value (measured by krust krun of the mutant's own kcompile and answer.ts, UNITCTOR)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t396-one-way]: ctorOneWay(_, At, F:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId"))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-apart]: ctorApart(Fu, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+       andBool notBool equatedSym(F) in Fu andBool notBool equatedSym(G) in Fu'''
+  replace = '''rule [t396-apart]: ctorApart(_, At, F:KoreSymbolId, G:KoreSymbolId)
+    => symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))'''
+
+[[mutation]]
 id = "t396-stated-laws-only-taken"
 misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is taken: constructor{}() states c's injectivity except where a no-claim sentence of the theory, written or added by a convention, equates two c-terms or a c-term with a variable of the sort, and c apart from d except where one equates a c-term with a d-term or a c- or d-term with a variable, each side headed by a symbol that carries constructor{}() or a variable (the reading's statement and t396 reason (4)'s pairwise test, \"What 'a sentence equates constructor terms' means\"), against the registry's decided default constructors-unless-equated (parameter constructor-attribute-meaning: neither fact of c wherever c heads the left side of such an equation, whatever its other side, kore.k's equatedSym items). Two edits, one per rule: rules t396-one-way and t396-apart read the facts' equatedVar and equatedPair items (pairedBy and unitPaired, kore.k section 3, which read the forms equatedBy reads, both sides of the \\equals, the other side's head's constructor{}() from the attribute table) in place of equatedSym. At the unit law, whose side K is a variable, the two readings agree (native/controls/c125-kdefaults-t396-unit-one-way and native/controls/c170-nomodel-t396-unit-ctor end as the default does under the mutant, measured); they part where c heads an equation whose other side is headed by a symbol without constructor{}(), and where an equation of c with another constructor speaks of that pair alone. native/controls/c1753-kdt396-t396-function-side kills it (k(c) = g(c), g carrying function{}() alone: under the default k heads an equation, its injectivity is stated nowhere and the end is t423's conditioned list of two finals, its [default_end]; taken, g carries no constructor{}(), so the sentence equates no constructor terms, k is one way, k(a) and k(b) are apart and the end is the finals k(b), as its end.toml argues; measured by krust krun of the mutant's definition and answer.ts, KDT396READ)"
   [[mutation.edit]]
@@ -1531,6 +1550,34 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-word i
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
+
+[[mutation]]
+id = "t801-injective-gloss-taken"
+misunderstanding = "kk:t801-injective-function-symbol's reading injective-gloss is taken: injective{}() on a symbol that carries function{}() and no anywhere{}() states its gloss, one output for each input, in the sense of at most one, which function{}() already states (user_manual.md:540-544), so the attribute adds no sentence: no one-way fact and no value count (against the registry's decided default injectivity-unless-equated, parameter injective-function-symbol-meaning: the no confusion of the symbol with itself where it heads the left side of no no-claim equation of the theory). The edit makes rule [t801-unless-equated-one-way] false at every symbol. The two readings part only at such a symbol that heads no equation and whose one-way fact an answer reads (where it heads one, the default states nothing either, so native/controls/c1755-kdt396-t801-function-unit, whose unit law heads one, does not tell them apart). native/controls/c2011-kdnomutstruct-t801-function-one-way kills it: k carries function{}(), functional{}() and injective{}() and heads no equation, a and b are apart, g(X, X) => c, the start g(k(a), k(b)); under the default k is one way, k(a) and k(b) are apart, the rule does not apply and the end is {g(k(a), k(b))}; taken, the matcher's comparison of X's two values is undecided on k's missing one-way fact (sameHead at an unnamed value's head), and section 5b splits on \\exists X. g(X, X): the end is t423's conditioned list of two finals, c under \\ceil of g(k(a), k(b)) met with it and g(k(a), k(b)) cut by it (measured by krust krun of the mutant's own kcompile and answer.ts, lane NOMUT-STRUCT; c1755 and c1450 end as under the default). kk:t801-injective-function-symbol's rest computes the facts every choice states, function{}()'s bound alone, which is this edit: its answer parts from injective-gloss's only in whether the text has a model per interpretation, which kore.k does not split on, so it has no mutation of its own [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t801-unique-output-taken"
+misunderstanding = "kk:t801-injective-function-symbol's reading unique-output is taken: injective{}() on a symbol that carries function{}() and no anywhere{}() states its gloss, one output for each input, in the sense of exactly one, the functional pattern of introduction-to-matching-logic.tex:960-964, and no injectivity (against the registry's decided default injectivity-unless-equated, parameter injective-function-symbol-meaning: the no confusion of the symbol with itself where it heads no no-claim equation of the theory, and no value at any argument). Two edits: rule [t801-unless-equated-one-way] is false at every symbol, and rule [t493-unless-equated-no-value] gives the one value at the symbols t801's point reads (injective{}() and function{}(), no anywhere{}() and no hook; at t493's own symbols it stays false, t493-unique-output-taken being that point's mutation). native/controls/c2011-kdnomutstruct-t801-function-one-way kills it by the first edit: k carries functional{}() too, so its one value stands under both, and under the default k is one way and the end is {g(k(a), k(b))}; taken, k(a) and k(b), X's two values, are undecided on k's missing one-way fact and the end is t423's conditioned list of two finals, as at t801-injective-gloss-taken. native/controls/c1450-kdgaps2-t801-injective-function kills it by the second edit: under the reading its text has no model, k's one value against the equation k(b) = \\bottom; under the default the finals {}, taken unsupported(\"KK-EQ-NO-MODEL\"), the equation against a stated one value (both measured by krust krun of the mutant's own kcompile and answer.ts, lane NOMUT-STRUCT; c1755 ends as under the default) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
+  replace = '''rule [t493-unless-equated-no-value]: injectiveOneValue(At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
 
@@ -2894,6 +2941,14 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
   replace = '''=> tokLit(true, false, decodeLit(unquote(kstring(L))))'''
 
 [[mutation]]
+id = "t766-only-dvs-taken"
+misunderstanding = "kk:t766-token-sort-only-tokens's reading only-dvs is taken: every element of a token sort with no hook is one of its tokens, so at X of the sort that is no \\dv STRING.string2token of STRING.token2string at X is X itself, the token of X's text (against the registry's decided default, parameter hookless-token-sort-inhabitants, default inhabited-includes-dvs, under which X may be an element no token names and s2t(t2s(X)) is one element no sentence names). The edit makes the choice rule t766-inhabited-includes-dvs (kore.k, TOKENSLICE) give the round trip's argument (hargsTokTrip; hookBy keeps the unnamed application where t2s's argument sort is not s2t's result sort). native/controls/c2140-t766-token-round-trip kills it by value: under the default go => c(s2t(t2s(f()))), f() total with no equation, ends c(s2t(t2s(f()))); taken, it ends c(f()), which is not the final in the model whose K holds an element j beside its tokens with f() = j and t2s(j) = \"x\""
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t766-inhabited-includes-dvs]: tokTrip(_, _) => hargsTokUnn'''
+  replace = '''rule [t766-inhabited-includes-dvs]: tokTrip(D, X) => hargsTokTrip(D, X)'''
+
+[[mutation]]
 id = "t206-rest-taken"
 misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
@@ -3543,6 +3598,22 @@ misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is
   file = "kore.k"
   find = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hRest'''
   replace = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hNoValue'''
+
+[[mutation]]
+id = "t741-closure-none-taken"
+misunderstanding = "kk:t741-kreflection-unparsekore's reading closure-none is taken: #unparseKORE (KREFLECTION.printKORE, function and not total, no string named by K's text at any term) has no value at any term; the registry's decided default is any-member (kcore/open-points.toml unparsekore-results, t741's own row: one String at each term, the same at every occurrence, unnamed). The edit is at the labelled rule t741-unparsekore-any-member (kore.k section 11, PRINTKORE, printValue at a declaration with no one-value fact), which hookUnnamedBy also reads, so one edit gives the value and the head. native/controls/c994-kdundesc-described-unread-ticket kills it: under any-member go's one final is c(pk(a)), the unnamed application; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c2105-kdt741print-dropped too ({d} against {}), and c2106-kdt741print-instance at an instance of a {Sort} declaration (c(pk{K}(a)) against {})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed'''
+  replace = '''rule [t741-unparsekore-any-member]: printValue(false) => hNoValue'''
+
+[[mutation]]
+id = "t741-rest-taken"
+misunderstanding = "kk:t741-kreflection-unparsekore's reading rest is taken: #unparseKORE (KREFLECTION.printKORE, function and not total) has, per interpretation, one String or none at each term, so the application is a residual of unknown definedness (hRest), as #sort and getsymbol are under t792's row; the registry's decided default is any-member (kcore/open-points.toml unparsekore-results, t741's own row: one String at each term, unnamed, because the section's sentence says #unparseKORE converts a term, domains.md:2366-2373). The edit is at the labelled rule t741-unparsekore-any-member (kore.k section 11, PRINTKORE), which hookUnnamedBy also reads, so the head is no longer one element either. native/controls/c2105-kdt741print-dropped tells it: go => c(pk(a)), c(X) => d; under any-member pk(a) is one element and the end is {d}; taken, the step to d drops a residual of unknown definedness, whose end by meaning is d conjoined with \\ceil(pk(a)), which kore.k does not write: it answers KK-EQ-SILENT (krust krun of the mutant's own kcompile, kdt741print). That is a ticket answer of the mutant, not a different value (a8's OVERASK), so it is no kill by meaning until kore.k writes the conditioned end (as c1282 waits under t792's rest). c994 and c2106 do not tell it: the residual and the unnamed application are one term in a final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed'''
+  replace = '''rule [t741-unparsekore-any-member]: printValue(false) => hRest'''
 
 [[mutation]]
 id = "t793-closure-none-taken"
@@ -4653,3 +4724,19 @@ misunderstanding = "kk:t764-array-sort's reading representations is taken at its
   file = "kore.k"
   find = '''rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]'''
   replace = '''rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires false andBool t764Pair(Fa, P, T) [priority(45)]'''
+
+[[mutation]]
+id = "t562-round-same-width-identity-taken"
+misunderstanding = "roundMInt where the result's width is the argument's is read as the identity, the machine integer with the same bits, the value a host gives there, though kk:t562-mint-round (4) states that neither of the text's two sentences (a smaller result, a larger one) speaks at one width: the text states exactly one value of MInt{N} there and names none (kk:t14-total-no-equation's shape), so the value is the unnamed one. The edit is at rule t562-round-same-width-unnamed (kore.k section 11, MINTSLICE, MINTHOST), which then writes the argument's own value. native/controls/c2152-minthost-t562-round kills it: rsame(5p8) at M{Sort8}, the application itself (unnamed) under the ruling; taken, 5p8 (measured by krust krun of the mutant's own kcompile and answer.ts --expect, MINTHOST) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N'''
+  replace = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, U) => hMInt(W, U) requires W ==Int N'''
+
+[[mutation]]
+id = "t764-maps-taken"
+misunderstanding = "kk:t764-array-sort's reading maps is taken: two arrays are one element of Array where they have one length and give one value at every index from 0 to the length less one, whatever their lists and their defaults (domains.md:65-66, 185), arr's constructor distinctness not holding between them (against the registry's decided default rest, parameter array-value-identity: K's text does not choose between its prose and arr's constructor sentences at makeArray(2, 0) and makeArray(2, 0) [ 0 <- 0 ] alone, the no-confusion instance at that pair is held open, and the text keeps its models). Under maps no text that holds ARRAY's sentences has a model, wherever arr's terms denote elements: lookup's equations read an array past its length by its list and its default, and update's builds lists longer than the length, so makeArray(2, 0) [ 2 <- 7 ] and makeArray(2, 0) [ 2 <- 9 ], one element under maps, give two values at 2 (t764 [ruling.kore] (4) (a)-(c)). That is a fact of the text, whatever its program, and the no model is t764's own reading's, no settled entry's, so the answer names t764's entry and the reading's id, kk:t764-array-sort#maps (k-rust-a8, 2026-11-30; native/README.md, \"The step (L3)\": under a taken reading a nomodel names that reading). The edit is in place, at the labelled rule t764-rest-keeps-models (kore.k section 4, the whole-text check of t764's point), whose right side becomes ARRAY's arr recognised (t764ArrHead: the constructor of SortArray{} at LIST.List, INT.Int and SortKItem{}) with a value (valuedAt), so the run answers nomodel(kk:t764-array-sort#maps) before any step (arrayMapsBy, t764MapsReading). Not modelled: whether the text also writes ARRAY's lookup and update equations, which (4) uses; arr's declaration is read as the import. native/controls/c2125-kdnomutstruct-t764-maps-array-text kills it from the text itself: its text holds arr with its constructor axioms and lookup's equation in range as kompile writes ARRAY-IN-K's (domains.md:170), so under maps it has no model by (4)(b)-(c) at arr([0, 0, 7], 2, 0) and arr([0, 0, 9], 2, 0); under rest the end is its [default_end], {done}; taken, nomodel(kk:t764-array-sort#maps), its own end under maps (measured 2026-11-30: krust 48414cea98 krun of the mutant's own kcompile answers it, the branch's kore.k answers {done}). native/controls/c1250-kdt764val-t764-rest-pair kills it too, by the declaration alone (its text writes none of ARRAY's equations): under rest the end is its [default_end], {c(eqk([A], [B]), false)}; taken, nomodel(kk:t764-array-sort#maps) (NOMUT-STRUCT, re-measured STRUCT3); a control whose text declares no arr keeps its end (c1065, c1300 and c2011 measured unchanged) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t764-rest-keeps-models]: t764MapsAt(_:Facts, _:KoreSymbolId) => false'''
+  replace = '''rule [t764-rest-keeps-models]: t764MapsAt(Fa:Facts, C:KoreSymbolId) => t764ArrHead(Fa, C) andBool valuedAt(Fa, C)'''

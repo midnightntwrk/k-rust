@@ -186,12 +186,16 @@ t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
+t396-no-confusion-taken = ["defaults"]
 t396-stated-laws-only-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
-# kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
-# kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion), with
-# no mutation from KCore's rel53 while equatedOf's items named heads alone, is
-# t396-stated-laws-only-taken since KDT396READ, over the facts' equatedPair and equatedVar items.
+t801-injective-gloss-taken = ["defaults"]
+t801-unique-output-taken = ["defaults"]
+# kk:t396-ctor-attribute-alone's no-confusion is t396-no-confusion-taken since UNITCTOR (a8's
+# ruling, 2026-11-30), an edit of rules t396-one-way and t396-apart realizing its statement. Its
+# stated-laws-only (the pairwise criterion), with no mutation from KCore's rel53 while equatedOf's
+# items named heads alone, is t396-stated-laws-only-taken since KDT396READ, over the facts'
+# equatedPair and equatedVar items.
 t397-stated-laws-only-taken = ["defaults"]
 t397-functional-instance-unread = ["defaults"]
 t397-functional-instance-off-relation-inj-unread = ["defaults"]
@@ -400,6 +404,7 @@ t90-out-of-range-canonical-spelling-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
+t766-only-dvs-taken = ["defaults"]
 t206-rest-taken = ["defaults"]
 t206-empty-some-value-taken = ["defaults"]
 t451-rest-taken = ["silent"]
@@ -593,6 +598,10 @@ t781-any-member-taken = ["defaults"]
 t788-closure-none-taken = ["defaults"]
 t788-any-member-taken = ["defaults"]
 t792-any-member-taken = ["defaults"]
+# kdt741print: kk:t741-kreflection-unparsekore's other two readings at KREFLECTION.printKORE, decided
+# any-member by its own row unparsekore-results (kore.k section 11, PRINTKORE).
+t741-closure-none-taken = ["defaults"]
+t741-rest-taken = ["defaults"]
 # BUFFER (kore.k section 12 (e)): plain misreadings of kk:t474-stringbuffer-modules (settled, no
 # readings): the order of +String's append, toString at the empty content, and equality by spelling.
 buffer-concat-prepends = ["hooks"]
@@ -688,3 +697,8 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
+# MINTHOST: roundMInt at one width read as the identity, a value kk:t562-mint-round (4) does not name.
+t562-round-same-width-identity-taken = ["hooks"]
+# NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
+# decided default rest (registry row array-value-identity).
+t764-maps-taken = ["defaults"]

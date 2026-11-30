@@ -1,0 +1,89 @@
+# The end the native kore.k must give the control c2155-unitctor-t396-kompiled-unit-step (README.md,
+# "Controls"; UNITCTOR, a8's ruling on kk:t396-ctor-attribute-alone, 2026-11-30): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand; it has
+# no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2155-UNITCTOR-T396-KOMPILED-UNIT-STEP"
+argument = '''
+The text: kk:t100-ctor-unit's kompiled sentences as kompile wrote them, every attribute kept
+(texts/t100-ctor-unit/kore.txt:2, 4, 8, 12, 16, 18, 20, 24, 26, 28, 30, 32): the sort Exp; .E and x at
+() : Exp and plus at (Exp, Exp) : Exp, each carrying constructor{}(), functional{}() and injective{}(),
+plus also unit{}(Lbl'Stop'E{}()), none carrying function{}() or assoc{}(); the one-value axioms of .E,
+plus and x (:16, 24, 30); the four no-confusion axioms (:18, 20, 26, 28); Exp's no-junk axiom (:32).
+It is native/controls/c98-kerr-t100-unit-step's text with kompile's marks restored: c97 and c98 take
+the marks away so that kk:t396-ctor-attribute-alone's point is at no symbol, and this control keeps
+them, so that the point is met where it bears in kompiled KORE, at a constructor with unit and no
+assoc whose written no-confusion axioms are errata (t396's [default] reason, last sentence). One
+rewrite axiom, x => .E, of number 50. The start is plus(x, .E).
+The errata. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
+(4)'s forms are read at plus: :28 is (a) (plus's application first, d = x), :18 is (a) with the
+conjuncts exchanged (d = .E), :26 is (b) (each inner pair in the order written); each is axiom{},
+unconditional, its symbols applied with no sort argument, its variables pairwise different; the
+axioms' own constructor{}() is no part of the match. They are left out of the theory by t100's id,
+under every reading below: no written, non-erratum sentence states plus's no confusion with itself or
+with .E or x. :20 is not of the form, neither .E nor x carrying unit{}(); it stays, a fact (.E and x
+apart).
+The unit law. plus is c : S, S -> S with S = Exp, declared by a symbol sentence with no sort
+parameter, carrying exactly one unit attribute, unit{}(.E()), .E a symbol of no argument and result
+Exp: t100 [ruling.kore] (2)'s convention adds plus(K, .E) = K and plus(.E, K) = K.
+What the marks leave to the open points. functional{}() is beside written one-value axioms (:16, 24,
+30), so kk:t397-functional-attribute-alone's point (the attribute with no sentence behind it) does not
+arise. constructor{}() bears on plus by kk:t396-ctor-attribute-alone, and injective{}() on plus by
+kk:t493-injective-attribute-alone (its scope, (9): a symbol that carries injective{}() and not
+function{}()). At .E and x, nullary, injectivity is true in every model (t493 (7), last sentence), and
+their distinctness is written (:20); so the two points part only at plus.
+Under constructors-unless-equated and injectivity-unless-equated (the registry's defaults, parameters
+constructor-attribute-meaning since KCore's rel53 and injective-attribute-meaning since rel44b). The
+unit law is a sentence a convention adds, no claim, with plus on its left side (plus(K, .E) = K), so
+plus heads an equation: neither reading states plus's injectivity, nor plus apart from .E or x. .E and
+x head no equation; their facts are those :20 already writes. The theory is then c98's, and has t100
+[ruling.kore] (5)'s model (.E, x and the binary trees built by plus from x, with plus(t, .E) = plus(.E,
+t) = t; injective{}() and constructor{}() state nothing there beyond the sentences). The step, as at
+c98: the start plus(x, .E) denotes x by the law, one element (:30). x => .E's left side x matches it,
+and its right side .E is one element (:16): x steps to .E (kk:t02-step-successors [ruling.kore] (2) and
+(3)). At .E the left side x does not match: .E and x are apart by :20, a written fact. So .E is final
+(kk:t06-final-configuration), and the finals are {.E}. kk:t400-ctor-functional does not part this end,
+by c98's argument (under its at-least-one reading the unit laws force .E to one element).
+Under t396's constructors-for-sort and no-confusion. Each states, at every symbol that carries
+constructor{}(), whatever sentences stand, its no confusion with itself and with the sort's other
+symbols that carry it (t396 [ruling.kore] (4)): no element is both a plus-term's and x's. By the law
+plus(x, .E) is x, one element, so x's element is a plus-term's: the theory has no model, whatever the
+start and whatever t493's reading. kk:t100-ctor-unit [ruling.kore] (5), the settled entry, rules it:
+under those readings "the convention contradicts it by (3), and the text has no model". The end there
+is nomodel("kk:t100-ctor-unit") (../SCHEMA.md 2.3, `nomodel`).
+Under t396's stated-laws-only. The unit law's side K is a variable of Exp, so it speaks of plus's
+injectivity and of plus against every other constructor of Exp, .E and x among them (t396 reason (4));
+the reading states neither at plus, and states of .E and x what :20 writes. With t493's default the
+theory and the run are the default's: the finals {.E}.
+Under t493's injectivity-axiom. It states plus's injectivity whatever sentences stand (t493 (6)): plus(X1,
+X2) and plus(Y1, Y2) meet only in plus(X1 and Y1, X2 and Y2). By the law plus(x, .E) and plus(.E, x) are
+both x, one element u (:30), so u is in plus(x and .E, .E and x); x and .E share no element (:20), and a
+symbol applied to the empty set is empty (introduction-to-matching-logic.tex:704-715): u is in the
+empty set. That is t100 [ruling.kore] (3)'s step against :26, the injectivity being stated here by the
+attribute in place of the erratum, so the theory has no model under every reading of t396, and the
+end is nomodel("kk:t100-ctor-unit"). Under t493's attribute-only and unique-output the attribute states
+no injectivity, and with t396's default or stated-laws-only the end is the default's, {.E} (unique-
+output's one value is written already).
+The strict end. Readings of t396 give different ends (no model; the finals {.E}), and so do readings of
+t493, so both points bear and the strict end is open("kk:t396-ctor-attribute-alone",
+"kk:t493-injective-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"). No other unsettled
+entry bears: the run reads neither kk:t228-ctor-distinct (4)'s open point (plus(x, x) against x, t100
+(5)) nor a value count that t400 parts. In default mode the registry decides both parameters, and the
+end is the finals {.E}, the [default_end] below.
+What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states plus apart from .E
+and x and plus one way whatever sentences stand; kore.k section 3's no-model check (unitNoModel, case
+(a)) then answers nomodel("kk:t100-ctor-unit"), not {.E} (measured, UNITCTOR: krust krun of the
+mutant's definition and answer.ts). t396-stated-laws-only-taken ends as the default does here, {.E}
+(measured likewise): its pairwise criterion agrees with the default's at the unit law, whose side is
+a variable. t493-injectivity-axiom-taken states plus one way, and by the argument above the end is
+nomodel; kore.k's check answers nomodel("kk:t100-ctor-unit") under it, a kill by value (measured
+likewise). t396-no-confusion-taken realizes no-confusion's statement: plus one way and apart from
+.E and x whatever sentences stand; kore.k's check answers nomodel("kk:t100-ctor-unit") under it, not
+{.E}, a kill by value (measured likewise).
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ["Lbl'Stop'E{}()"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", injective-attribute-meaning = "injectivity-unless-equated" }
