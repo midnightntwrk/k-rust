@@ -179,7 +179,10 @@ if (!hasOracle) {
   console.warn(`Skipping live oracle tests: ${reason}`);
 }
 for (const [document, expected] of [
-  ["texts/t410-two-priority-attributes/kore-k.toml", { refusal: "preludeDiffers", refusal_kind: "unsupported", ticket: '"kcore:preludeDiffers"' }],
+  // KCore reads an import-free single-module text through its own declarations (KREADSCOPE1, 28bf862e53),
+  // so t410 is no longer refused for its prelude but for its scoped axiom attribute.
+  ["texts/t410-two-priority-attributes/kore-k.toml", { refusal: "unaccounted", refusal_kind: "unsupported",
+    detail: expect.stringContaining("scoped axiom attributes"), ticket: '"kcore:unaccounted"' }],
   ["texts/t412-ill-sorted-application/kore-k.toml", { refusal: "illSortedApplication", refusal_kind: "no-meaning" }],
   ["native/controls/c82-mainmod-t462-module-absent/kore-k.toml", { reason: expect.stringContaining("requested T462-NO-SUCH-MODULE") }],
   ["native/controls/c75-dd-t03-applied-blocks/kore-k.t03-applied-rule-blocks.applied-blocks.toml", { reason: expect.stringContaining("READINGS") }],
