@@ -955,6 +955,17 @@ parameter = "hookless-token-beyond-regex"
 reading = "kk:t443-hookless-token-beyond-regex#element"
 labels = ["KORE-NATIVE.t440-distinct-elements"]
 
+# TOKENSLICE (T766READ): kk:t766-token-sort-only-tokens, parameter hookless-token-sort-inhabitants,
+# default inhabited-includes-dvs. The readings part at an element no token names; kore.k meets one at
+# STRING.string2token of STRING.token2string at X, X of string2token's result sort and no \dv (f()
+# total with no equation): the default names no value there, the unnamed application. Alternative:
+# only-dvs, t766-only-dvs-taken (X itself), killed by value by c2140-t766-token-round-trip.
+[[default]]
+entry = "kk:t766-token-sort-only-tokens"
+parameter = "hookless-token-sort-inhabitants"
+reading = "kk:t766-token-sort-only-tokens#inhabited-includes-dvs"
+labels = ["KORE-NATIVE.t766-inhabited-includes-dvs"]
+
 # NDHOOKS, increment 1 (kore.k section 12b, choiceIn): SET.choice and MAP.choice at an empty
 # collection have no value. Alternatives: rest, t206-rest-taken, and empty-some-value,
 # t206-empty-some-value-taken (the unnamed application as the value: choiceIn holds the application
