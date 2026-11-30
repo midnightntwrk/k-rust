@@ -2021,6 +2021,8 @@ impl Searcher {
             // rests on a reading only where every one the search took, and every one its start
             // rests on ([`rest_on_start`]), is decided (`decided`, `outcome`).
             reading_mode: READING_MODE,
+            readings: Vec::new(),
+            start_readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2082,6 +2084,8 @@ impl Searcher {
             // rests on a reading only where every one the search took, and every one its start
             // rests on ([`rest_on_start`]), is decided (`decided`, `outcome`).
             reading_mode: READING_MODE,
+            readings: Vec::new(),
+            start_readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2344,6 +2348,8 @@ impl Searcher {
             // rests on a reading only where every one the search took is decided (`decided`,
             // `outcome`).
             reading_mode: READING_MODE,
+            readings: Vec::new(),
+            start_readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         match self.backend.search_pattern_kore(request) {
@@ -4603,6 +4609,8 @@ mod tests {
                         max_results: Some(1),
                         max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
                         reading_mode: kink_native::execution::READING_MODE,
+                        readings: Vec::new(),
+                        start_readings: Vec::new(),
                         schema_version: BACKEND_SCHEMA_VERSION,
                     })
                     .unwrap();

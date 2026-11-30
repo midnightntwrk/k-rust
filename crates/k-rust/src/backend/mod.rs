@@ -714,7 +714,8 @@ pub struct BackendCapabilities {
     /// depending on it, taking no reading of it. The backend schema version is unchanged: the field is
     /// optional in requests and omitted from results when empty.
     pub reading_modes: bool,
-    /// An execution and a search (`search_kore`, `search_paths_kore`) accept `startReadings`
+    /// An execution and every search (`search_kore`, `search_paths_kore`, `search_pattern_kore`,
+    /// `search_pattern_paths_kore` and their other forms) accept `startReadings`
     /// ([`ExecuteRequest::start_readings`]): the readings their start state's content rests on,
     /// taken at the start. The backend schema version is unchanged: the field is optional.
     pub start_readings: bool,
@@ -4063,11 +4064,7 @@ impl Backend {
     ) -> Result<SearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = search_options(&request);
-        // The named readings are refused before anything runs, as is a load that contradicts one.
-        options.named_readings = named_readings(&request.readings)?;
-        // So are the readings the start's content rests on (`startReadings`).
-        options.start_readings = request_start_readings(&request.start_readings)?;
+        let mut options = search_options(&request)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4149,11 +4146,7 @@ impl Backend {
     ) -> Result<PathSearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = search_options(&request);
-        // The named readings are refused before anything runs, as is a load that contradicts one.
-        options.named_readings = named_readings(&request.readings)?;
-        // So are the readings the start's content rests on (`startReadings`).
-        options.start_readings = request_start_readings(&request.start_readings)?;
+        let mut options = search_options(&request)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4235,7 +4228,7 @@ impl Backend {
     ) -> Result<PatternSearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = pattern_search_options(&request);
+        let mut options = pattern_search_options(&request)?;
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4246,6 +4239,7 @@ impl Backend {
         // internalizes them.
         let definition =
             self.associate_request(module, [&mut initial_syntax, &mut target_syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         let patterns = [&initial_syntax, &target_syntax];
         self.with_solver_on(definition, &patterns, |definition, solver| {
             definition
@@ -4324,7 +4318,7 @@ impl Backend {
     ) -> Result<PathPatternSearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
-        let mut options = pattern_search_options(&request);
+        let mut options = pattern_search_options(&request)?;
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4335,6 +4329,7 @@ impl Backend {
         // internalizes them.
         let definition =
             self.associate_request(module, [&mut initial_syntax, &mut target_syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         let patterns = [&initial_syntax, &target_syntax];
         self.with_solver_on(definition, &patterns, |definition, solver| {
             definition
@@ -5007,7 +5002,7 @@ impl Backend {
     }
 }
 
-fn search_options(request: &SearchRequest) -> SearchOptions {
+fn search_options(request: &SearchRequest) -> Result<SearchOptions, BackendError> {
     bounded_search_options(
         request.search_type,
         request.max_depth,
@@ -5015,9 +5010,14 @@ fn search_options(request: &SearchRequest) -> SearchOptions {
         request.max_results,
         request.max_simplification_iterations,
         request.reading_mode,
+        &request.readings,
+        &request.start_readings,
     )
 }
 
+/// The options of a search request; its named readings (`readings`) and the readings its start
+/// rests on (`start_readings`) are refused here, before anything runs.
+#[allow(clippy::too_many_arguments)]
 fn bounded_search_options(
     search_type: SearchTypeArg,
     max_depth: Option<u64>,
@@ -5025,8 +5025,15 @@ fn bounded_search_options(
     max_results: Option<usize>,
     max_simplification_iterations: usize,
     reading_mode: wire::ReadingModeArg,
-) -> SearchOptions {
-    SearchOptions {
+    readings: &[String],
+    start_readings: &[wire::StartReadingArg],
+) -> Result<SearchOptions, BackendError> {
+    // The named readings are refused before anything runs (a load that contradicts one is
+    // refused once the request's definition is known, `named_readings_apply`).
+    let named_readings = named_readings(readings)?;
+    // So are the readings the start's content rests on (`startReadings`).
+    let start_readings = request_start_readings(start_readings)?;
+    Ok(SearchOptions {
         search_type: match search_type {
             SearchTypeArg::Final => SearchType::Final,
             SearchTypeArg::All => SearchType::Star,
@@ -5044,16 +5051,14 @@ fn bounded_search_options(
         // Each search sets the open literals its patterns hold.
         request_literals: Vec::new(),
         // A request's own patterns: their content is as written, unless the request passes the
-        // readings its start rests on (`SearchRequest::start_readings`, set by `search_kore` and
-        // `search_paths_kore`; a pattern search takes none).
-        start_readings: Vec::new(),
+        // readings its start rests on (`SearchRequest::start_readings`,
+        // `SearchPatternRequest::start_readings`).
+        start_readings,
         // The responses carry each reported state's trace.
         retain_trace: true,
         reading_mode: reading_mode.into(),
-        // A search request's named readings are read apart, refused where they are none
-        // (`named_readings`).
-        named_readings: k_rust_backend::open_point::NamedReadings::default(),
-    }
+        named_readings,
+    })
 }
 
 fn default_backend_schema_version() -> u32 {
@@ -5072,7 +5077,7 @@ fn validate_backend_schema_version(schema_version: u32) -> Result<(), BackendErr
     wire::validate_schema_version(schema_version)
 }
 
-fn pattern_search_options(request: &SearchPatternRequest) -> SearchOptions {
+fn pattern_search_options(request: &SearchPatternRequest) -> Result<SearchOptions, BackendError> {
     bounded_search_options(
         request.search_type,
         request.max_depth,
@@ -5080,6 +5085,8 @@ fn pattern_search_options(request: &SearchPatternRequest) -> SearchOptions {
         request.max_results,
         request.max_simplification_iterations,
         request.reading_mode,
+        &request.readings,
+        &request.start_readings,
     )
 }
 

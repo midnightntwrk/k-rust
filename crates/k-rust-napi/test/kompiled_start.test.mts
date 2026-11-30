@@ -3,9 +3,9 @@
 // `<generatedTop>(<t>(<k>, <mode>), <generatedCounter>)` whose `<k>` initializer applies
 // `project:S` to the lookup of `$PGM`, and a look-alike `sel` declared and stated as `project:S`
 // is, applied in `<mode>`. `imports-first.kore` and `imports-last.kore` differ only in where MAIN
-// imports BASE. No KORE text is built or taken apart here: the definitions and the two program
-// literals are passed to the binding as written, the start is read back through `parseKore`, and
-// every check reads the fields of its KORE JSON.
+// imports BASE. No KORE text is built or taken apart here: the definitions, the two program
+// literals and a search's target are passed to the binding as written, the start is read back
+// through `parseKore`, and every check reads the fields of its KORE JSON or of a search result.
 
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -16,7 +16,7 @@ import test from 'node:test'
 // named import of it is not detected by every runtime.
 import binding from '../dist/index.js'
 
-const { KompiledStartError, KoreDefinition, parseKore, printKore } = binding
+const { KompiledStartError, KoreDefinition, createBackend, parseKore, printKore } = binding
 
 const fixture = (name: string): string =>
   fs.readFileSync(path.join(import.meta.dirname, 'fixtures/kompiled-start', name), 'utf8')
@@ -82,4 +82,76 @@ test('an unknown module throws a KompiledStartError naming the cause', () => {
 
 test('a program text that is no pattern throws a KompiledStartError naming the cause', () => {
   assert.equal(refusal(() => definition().kompiledStart('MAIN', 'Lblgo{}(')).cause, 'program-text')
+})
+
+type Reading = { parameter: string; reading: string }
+const namesStartCounter = (readings?: Reading[]) =>
+  (readings ?? []).some(
+    (reading) => reading.parameter === 'start-counter' && reading.reading === 'initializer-value',
+  )
+
+// A pattern search of the start against a variable of the top sort, at the start only (`all`,
+// depth 0), so the start matches unless it stops: what it finds is what the readings allow. The
+// start's `readings` are passed as `startReadings` unchanged, as `search` takes them: in default
+// mode the search and each match's path record start-counter; in strict mode the start stops at
+// `open(start-counter)` and matches nothing unless the reading is granted by name (`readings`).
+// Without the field the state is the caller's own and nothing names start-counter.
+test('a pattern search of the start takes the readings the start rests on, by both forms', () => {
+  const answer = definition().kompiledStart('MAIN', program)
+  const backend = createBackend({ definitionKore: fixture('imports-first.kore'), moduleName: 'MAIN' })
+  const search = {
+    state: parseKore(answer.start).kore,
+    pattern: parseKore('Top:SortGeneratedTopCell{}').kore,
+    searchType: 'all' as const,
+    maxDepth: 0,
+  }
+  const passed = { ...search, startReadings: answer.readings }
+  const strict = { ...passed, readingMode: 'strict' as const }
+  const granted = { ...strict, readings: ['kk:t439-kompiled-start#initializer-value'] }
+
+  const own = backend.searchPattern(search)
+  assert.ok(own.matches.length > 0)
+  assert.ok(!namesStartCounter(own.readings))
+  for (const found of own.matches) assert.ok(!namesStartCounter(found.state.readings))
+
+  const taken = backend.searchPattern(passed)
+  assert.ok(namesStartCounter(taken.readings))
+  assert.ok(taken.matches.length > 0)
+  for (const found of taken.matches) assert.ok(namesStartCounter(found.state.readings))
+  const paths = backend.searchPatternPaths(passed)
+  assert.ok(paths.matches.length > 0)
+  for (const found of paths.matches) assert.ok(namesStartCounter(found.witness.readings))
+
+  const stopped = backend.searchPattern(strict)
+  assert.equal(stopped.matches.length, 0)
+  assert.ok(
+    stopped.incomplete.some(
+      (entry) => entry.kind === 'indeterminate' && (entry.reason as any).parameter === 'start-counter',
+    ),
+    JSON.stringify(stopped.incomplete),
+  )
+  const underGrant = backend.searchPattern(granted)
+  assert.ok(underGrant.matches.length > 0)
+  for (const found of underGrant.matches) assert.ok(namesStartCounter(found.state.readings))
+
+  assert.throws(
+    () =>
+      backend.searchPattern({
+        ...search,
+        startReadings: [{ parameter: 'no-such-row', reading: 'initializer-value' }],
+      }),
+    /no-such-row/,
+  )
+  assert.throws(
+    () =>
+      backend.searchPattern({
+        ...search,
+        startReadings: [{ parameter: 'start-counter', reading: 'no-such-reading' }],
+      }),
+    /no-such-reading/,
+  )
+  assert.throws(
+    () => backend.searchPatternPaths({ ...search, readings: ['kk:no-such-entry#no-reading'] }),
+    /no-such-entry/,
+  )
 })
