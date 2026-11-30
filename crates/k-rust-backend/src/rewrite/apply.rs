@@ -1165,7 +1165,7 @@ fn apply_rule_phases(
         return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
-                point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                point: symbol.attributes.constructor_count_point(),
             },
         )));
     }

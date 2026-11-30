@@ -1467,10 +1467,8 @@ fn evaluate_with_context(
     let unread_point = if crate::hookless::unread_since(unread) {
         Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
     } else {
-        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
-            crate::open_point::constructor_unread_since(constructor_unread)
-                .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-        })
+        crate::term::head::unread_pair_since(unread_pair)
+            .or_else(|| crate::open_point::constructor_unread_since(constructor_unread))
     };
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and

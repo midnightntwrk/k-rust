@@ -1580,9 +1580,7 @@ fn with_successor_count(
             continue;
         };
         let (stopped, facts) = crate::path_facts::owned(|| {
-            crate::open_point::written_successor_count_stop(
-                count == crate::term::WrittenSelectedCount::FunctionalAttribute,
-            )
+            crate::open_point::written_successor_count_stop(count)
         });
         if let Some(point) = stopped {
             return Ok(RewriteResult::Indeterminate {

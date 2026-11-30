@@ -3929,6 +3929,124 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
     }
 }
 
+/// A `SET.Set` sort of `KItem`s with `SET.in` (`inSet`), the constructor `c` declared
+/// `functional{}()`, with its one-value sentence (form F1) where `stated`, and the rule
+/// `e() => c()`, whose successor the step counts at `c`.
+fn functional_constructor_text(stated: bool) -> BackendDefinition {
+    let f1 = if stated {
+        r#"axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, c{}())) []"#
+    } else {
+        ""
+    };
+    load(&format!(
+        r#"
+  sort SortKItem{{}} []
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortP{{}}, SortKItem{{}}}}(From:SortP{{}})))
+      [subsort{{SortP{{}}, SortKItem{{}}}}()]
+  symbol c{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol e{{}}() : SortP{{}} [constructor{{}}()]
+  {f1}
+  hooked-sort SortSet{{}}
+    [hook{{}}("SET.Set"), unit{{}}(Lbl'Stop'Set{{}}()), element{{}}(LblSetItem{{}}()),
+     concat{{}}(Lbl'Unds'Set'Unds'{{}}())]
+  hooked-symbol Lbl'Stop'Set{{}}() : SortSet{{}} [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+  hooked-symbol LblSetItem{{}}(SortKItem{{}}) : SortSet{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+    [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
+  hooked-symbol inSet{{}}(SortKItem{{}}, SortSet{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.in")]
+  axiom{{}} \rewrites{{SortP{{}}}}(
+      \and{{SortP{{}}}}(e{{}}(), \top{{SortP{{}}}}()), c{{}}()) [label{{}}("make")]
+"#
+    ))
+}
+
+/// Which entry governs a constructor's count (ruling a8, ruling 1) is one choice, made alike at
+/// the rewrite step that writes it and at a collection hook that reads two occurrences of it as
+/// one element. `c` is a constructor kk:t400's reader's test selects, declared `functional{}()`.
+///
+/// - With its one-value sentence (F1) written, t400 governs: under `at-least-one` F1 states its
+///   at-least part alone, so both sites record `one-value` and not `functional-axiom`, a strict
+///   run stops at `constructor-term-value-count` at both, and a strict run naming `one-value`
+///   passes both.
+/// - With no sentence speaking of it, kk:t397 governs the attribute: both sites record
+///   `functional-axiom` alone, a strict run stops at `functional-attribute-meaning` at both, and
+///   a strict run naming `one-value` alone stops at that same point at both.
+#[test]
+fn a_constructors_count_reading_is_one_choice_at_the_step_and_at_a_hook() {
+    let c = "inj{SortP{}, SortKItem{}}(c{}())";
+    let pair = |reading: ParameterReading| (reading.parameter.to_owned(), reading.reading.to_owned());
+    let one_value_named = || NamedReadings::from_ids(&[ONE_VALUE_ID]).expect("the reading is named");
+    for stated in [true, false] {
+        let definition = functional_constructor_text(stated);
+        let (chosen, other, point) = if stated {
+            (ONE_VALUE, FUNCTIONAL_AXIOM, OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        } else {
+            (FUNCTIONAL_AXIOM, ONE_VALUE, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        };
+        let end = internal_term(&definition, "c{}()");
+        // The step.
+        let default = read_leaves(&definition, "e{}()", ReadingMode::Default);
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == end
+                    && readings.contains(&pair(chosen))
+                    && !readings.contains(&pair(other))),
+            "stated {stated}, default: {default:#?}"
+        );
+        let strict = read_leaves(&definition, "e{}()", ReadingMode::Strict);
+        assert!(
+            matches!(strict.as_slice(), [(term, _, Some(stopped))]
+                if *term != end && stopped == point.parameter_name()),
+            "stated {stated}, strict: {strict:#?}"
+        );
+        let named = read_leaves_under(&definition, "e{}()", ReadingMode::Strict, one_value_named());
+        let named_passes = matches!(named.as_slice(), [(term, _, None)] if *term == end);
+        let named_stops = matches!(named.as_slice(), [(term, _, Some(stopped))]
+            if *term != end && stopped == point.parameter_name());
+        assert!(
+            if stated { named_passes } else { named_stops },
+            "stated {stated}, strict naming one-value: {named:#?}"
+        );
+        // The hook.
+        let arguments = [
+            internal_term(&definition, c),
+            internal_term(&definition, &format!("LblSetItem{{}}({c})")),
+        ];
+        let valued = |result: &_| {
+            matches!(
+                result,
+                Ok(Ok(k_rust_backend::builtin::BuiltinResult::Value(_)))
+            )
+        };
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
+        assert!(valued(&result), "stated {stated}, hook default: {result:?}");
+        assert_eq!(default.readings(), [chosen], "stated {stated}, hook default");
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
+        assert!(!valued(&result), "stated {stated}, hook strict: {result:?}");
+        assert_eq!(strict.opened(), Some(point), "stated {stated}, hook strict");
+        drop(strict);
+        let named = ReadingScope::enter_named(ReadingMode::Strict, one_value_named());
+        let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
+        if stated {
+            assert!(valued(&result), "stated, hook naming one-value: {result:?}");
+            assert_eq!(named.opened(), None, "stated, hook naming one-value");
+        } else {
+            assert!(!valued(&result), "unstated, hook naming one-value: {result:?}");
+            assert_eq!(named.opened(), Some(point), "unstated, hook naming one-value");
+        }
+        drop(named);
+    }
+}
+
 /// float-zero-literal-sign (kk:t290-float-literal-neg-zero, decided `written-sign`) at
 /// `SET.difference`: `SetItem(0.0) -Set SetItem(-0.0)` keeps `0.0` only where the two zero tokens
 /// name two zeros, which `written-sign` gives (under the other reading `0.0` may be the right

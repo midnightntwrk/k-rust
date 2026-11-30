@@ -1557,8 +1557,8 @@ fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) 
 ///   from that role (`term::SymbolAttributes::exactly_one_value`, and injections' embedding),
 ///   not from `functional{}()` alone; where no sentence states a constructor's one value, a
 ///   step that uses its at most one value records `one-value` of
-///   `constructor-term-value-count`, and `functional-axiom` beside it where the constructor is
-///   declared `functional{}()` (`term::SymbolAttributes::one_value_rests_on_constructor_reading`);
+///   `constructor-term-value-count`, or `functional-axiom` alone where the constructor is
+///   declared `functional{}()` (`term::SymbolAttributes::value_count_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
 fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
@@ -4179,9 +4179,9 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: a symbol whose one value rests
         // on `functional{}()` alone states no one value in its attributes, and the step that
         // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
-        // `functional{}()` too gives a step that uses its at most one value both rows' readings
-        // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). Whether a constructor
+        // declared `functional{}()` too has its at most one value from that reading or from
+        // kk:t400's is `SymbolAttributes::value_count_reading`'s one choice.
         // Before any term is built from these symbols, as above: an injective symbol of
         // kk:t493's scope that heads the left side of no equation of the theory is one way by
         // the row's default `injectivity-unless-equated`
