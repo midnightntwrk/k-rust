@@ -1334,6 +1334,14 @@ mod kink_tier {
     /// mark and are not excluded by the list; before, each listed `letter-case` and was
     /// `implementation-chosen-value`. In kink's default mode each takes `lowercase` and records it
     /// on every leaf, and their controls at 9 record nothing; the routes are the same.
+    /// FLOATBATCH (k-rust krust-floatbatch-2 `7a41bc7b13`): `+Float` and `/Float` over a binary32
+    /// and a binary64 operand are no class any more but the decided point
+    /// `float-arith-mixed-formats` (`kk:t145-float-arith-two-formats`, `some-value`: one value, of
+    /// a format no text names). So `mixed(1)` and `mdiv(1)` list no mark and are not excluded by
+    /// the list; before, each listed `float-destination` and was `implementation-chosen-value`.
+    /// In default mode each takes `some-value`, records it on every leaf, none of which is an
+    /// open-point leaf, and leaves the application unevaluated in its end; a strict run ends in one
+    /// open-point leaf naming `float-arith-mixed-formats`.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1351,8 +1359,10 @@ mod kink_tier {
             // decided t143 rows made both registry readings, recorded and no mark, so each probe
             // lists its own class alone again.
             let probes: [(_, _, &[(&str, &str)]); 26] = [
-                ("mixed", 1, &[("FLOAT.add", "float-destination")]),
-                ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
+                // FLOATBATCH: two formats are the decided point float-arith-mixed-formats, a
+                // recorded reading, no mark (checked below).
+                ("mixed", 1, &[]),
+                ("mdiv", 1, &[]),
                 // rel22: `signFloat` of the NaN is the decided point nan-literal-identity, a
                 // recorded reading, no mark (`nan-sign` is gone).
                 ("nan", 1, &[]),
@@ -1453,6 +1463,57 @@ mod kink_tier {
                     .collect::<Vec<_>>();
                 eprintln!("{symbol}(1): {stops:?}");
                 if stops != [(true, Some("collection-member-order"))] {
+                    stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
+                }
+            }
+            // FLOATBATCH: `+Float` and `/Float` over a binary32 and a binary64 operand list no mark
+            // and are not excluded by the list; in default mode every leaf records
+            // `some-value`, none is an open-point leaf, and its end holds the application
+            // unevaluated; a strict run ends in one open-point leaf naming the point.
+            for symbol in ["mixed", "mdiv"] {
+                let execution = run(&side, &module, call(symbol, 1));
+                let read = execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        (
+                            kink_native::bridge::open_point_leaf(leaf),
+                            leaf.readings.clone(),
+                            format!("{:?}", leaf.halt),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                eprintln!("{symbol}(1) default: {read:?}");
+                if read.is_empty()
+                    || read.iter().any(|(open, readings, _)| {
+                        *open
+                            || !readings
+                                .iter()
+                                .any(|id| id == "kk:t145-float-arith-two-formats#some-value")
+                    })
+                {
+                    stop_failures.push(format!("{symbol}(1) default: {read:?} {execution:?}"));
+                }
+                let execution = strict_run(&side, &module, call(symbol, 1));
+                judge(format!("{symbol}(1) strict"), &execution, &[]);
+                let stops = execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        (
+                            kink_native::bridge::open_point_leaf(leaf),
+                            match &leaf.cause {
+                                Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                                    parameter,
+                                    ..
+                                }) => Some(parameter.as_str()),
+                                _ => None,
+                            },
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                eprintln!("{symbol}(1): {stops:?}");
+                if stops != [(true, Some("float-arith-mixed-formats"))] {
                     stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
                 }
             }

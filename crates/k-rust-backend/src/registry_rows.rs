@@ -52,8 +52,6 @@ pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
 pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 /// `FLOAT.floor` of an infinity (kk:t143-float-special-operands, point floor-infinity).
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
-/// `FLOAT.rem` where the text gives no value.
-pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
 /// `no-value`: the length counts the elements replaced, and no run holds a negative number of
 /// them). `LIST.fill` has no evaluator yet; when it has one, a negative length gives no value.
@@ -98,10 +96,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_ROOT_OFF_DOMAIN,
         point: "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0",
-    },
-    PendingRow {
-        name: FLOAT_REM_OFF_DOMAIN,
-        point: "%Float where the text gives no value",
     },
     PendingRow {
         name: ECDSA_OFF_DOMAIN,
@@ -219,7 +213,6 @@ const REFUSALS: &[(&str, &[&str])] = &[
             "bytes-negative-start",
         ],
     ),
-    ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -467,7 +460,9 @@ mod tests {
             detail: "a detail".to_owned(),
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
-        assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
+        // `%Float` has an evaluator, which reads its special operands at the five rows of
+        // kk:t809-float-rem-special-operands without refusing: no refusal names a row.
+        assert!(refusal_rows("FLOAT.rem").is_empty());
         // `minValueFloat` has an evaluator: its refusal at a format the backend does not compute
         // names no row, and `p1x1` is the open point float-min-value-off-domain, read there.
         assert!(refusal_rows("FLOAT.minValue").is_empty());
