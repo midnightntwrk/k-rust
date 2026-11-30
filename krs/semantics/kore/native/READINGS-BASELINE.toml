@@ -76,9 +76,13 @@ strict = false
 "kk:t143-float-special-operands/neg-zero#neg-flip-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/neg-zero#neg-keeps-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/neg-zero#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t143-float-special-operands/round-zero#exact-value-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t143-float-special-operands/round-zero#round-keeps-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/zero-divisor#nan-and-negative-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/zero-divisor#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/zero-divisor#signed-limits" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t143-float-special-operands/zero-product-sign#exact-value-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t143-float-special-operands/zero-product-sign#operand-signs" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/zero-result-sign#nan-and-negative-zero" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/zero-result-sign#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/zero-result-sign#signed-limits" = { status = "uncovered", waits_on = "FLOATSLICE" }
