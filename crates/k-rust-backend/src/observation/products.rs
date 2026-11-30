@@ -429,6 +429,7 @@ pub(crate) fn field_domain(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::kompiled::with_constructor_axioms;
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     const NO_JUNK: &str = r#"axiom{} \or{SortPair{}}(
@@ -451,8 +452,14 @@ mod tests {
         BASE.replace("endmodule", &format!("{NO_JUNK} endmodule"))
     }
 
+    /// `source` with kompile's no-confusion and injectivity sentences for its constructors
+    /// ([`with_constructor_axioms`]).
     fn load(source: &str) -> BackendDefinition {
-        BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN").unwrap()
+        BackendDefinition::internalize(
+            &with_constructor_axioms(parse_definition(source).unwrap()),
+            "MAIN",
+        )
+        .unwrap()
     }
 
     fn term(definition: &BackendDefinition, text: &str) -> Term {
