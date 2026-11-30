@@ -36,9 +36,17 @@
 //                               Step.hs:241), could-not-apply backend-internal-error;
 //   c33-list-middle-frame       recorded live on the kompiled case (its committed definition): the
 //                               internal-error entry ErrorRewritesInstantiation;
-//   c182                        recorded live on the native control c182-t13-residual-in-successor:
-//                               a solution under a predicate, could-not-apply
-//                               adapter-cannot-hold-constrained-final;
+//   c182                        recorded live (kore-rpc, binding bf3a03a8 of main's
+//                               crates/k-rust-napi, 2026-11-30) on the native control
+//                               c182-t13-residual-in-successor: a solution under \ceil(f(c)),
+//                               executed as its conjunction, stuck: a final;
+//   predicate-alone             recorded live (same build) on the hand-written
+//                               predicate-alone.kore: two solutions, each a constructor term under
+//                               a predicate alone; the bare start steps (the server answers
+//                               `branching`), its conjunction with the negated condition is stuck;
+//   c246-load-refused           recorded live (same build) on the native control
+//                               c246-collslice-list-index-arg: step 0c marks Lblz, at the INT.Int
+//                               sort SortN, a constructor, and the server refuses to load DEF;
 //   c403-undecided              recorded live (kore-rpc, binding 26bfc65106, 2026-11-29) on the native
 //                               control c403-setvar-rhs-only: the search answers \bottom, the start
 //                               steps to one state at depth 1, which is stuck: could-not-apply
@@ -256,6 +264,68 @@ describe("a final answer", () => {
     expect(sameCell(cell(answer), want)).toBe(true);
   });
 
+  // Step 3b/4 (header): a solution under a predicate is the final \and{S}(configuration, predicate),
+  // and step 4 executes that conjunction. CaptureReplay keeps every state given to execute after the
+  // search, so the test sees which pattern the server was asked about.
+  class CaptureReplay extends Replay {
+    readonly executed: string[] = [];
+    async execute(state: string, maxDepth: number) {
+      this.executed.push(state);
+      return super.execute(state, maxDepth);
+    }
+  }
+  const constrainedRun = async (name: string, c: { def: string; pgm: string; module: string }) => {
+    const transcript = JSON.parse(fixture(`${name}.transcript.json`)) as Transcript;
+    const backend = new CaptureReplay(transcript);
+    const object = binding.parseKoreDefinitionNative(c.def);
+    const answer = await runLeg({ binding, object, module: c.module, pgm: c.pgm, backend, koreK, form: formRewrites(binding, c.def) as Form });
+    backend.done();
+    const search = transcript.find((e) => e.call === "search")!.reply as SearchReply;
+    const solutions = JSON.parse(binding.searchSolutionsNative(binding.parseKoreNative(search.output!).json, "X")) as { configuration: unknown; predicate: unknown }[];
+    const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
+    const done = (finals: string[]) => doneAnswer(binding, koreK(), object, { module: c.module, sort }, finals.map((json) => ({ json }))).text;
+    return { answer, executed: backend.executed, solutions, done };
+  };
+
+  test("c182, recorded live: the solution under \\ceil(f(c)) is a final; step 4 executes it with its predicate; its CONDNF is the control's default end", async () => {
+    const { answer, executed, solutions, done } = await constrainedRun("c182", c182);
+    expect(solutions.length).toBe(1);
+    expect(solutions[0].predicate).not.toBeNull();
+    expect(answer.readings).toEqual([START_READING]);
+    expect(answer.assumes).toBeUndefined(); // every symbol of c182 is marked: nothing assumed
+    expect(executed.length).toBe(1);
+    expect(sameCell(cell(answer), done(executed))).toBe(true);
+    // kore.k's end at the strict run's decided defaults: \ceil(f(c)) is absorbed by e(f(c)) in CONDNF.
+    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls/c182-t13-residual-in-successor/end.toml"), "utf8")) as { default_end: { finals: string[] } };
+    expect(sameCell(cell(answer), done(end.default_end.finals.map((text) => binding.parseKoreNative(text).json)))).toBe(true);
+  });
+
+  test("predicate-alone, recorded live: two finals each conditioned by a predicate alone; the conjunctions are executed, not the bare configurations", async () => {
+    const pa = { def: fixture("predicate-alone.kore"), pgm: "Lbla{}()", module: "PREDICATE-ALONE" };
+    const { answer, executed, solutions, done } = await constrainedRun("predicate-alone", pa);
+    expect(solutions.length).toBe(2);
+    expect(solutions.every((s) => s.predicate !== null)).toBe(true);
+    expect(executed.length).toBe(2);
+    // What execute was given is what the answer holds: the two conjunctions, through CONDNF.
+    expect(sameCell(cell(answer), done(executed))).toBe(true);
+    // Not the bare configurations a and b: the bare a steps by r (the live server answers it
+    // "branching" at depth 0, 2 next states), so executing it would have answered exhausted.
+    const bare = solutions.map((s) => JSON.stringify(s.configuration));
+    expect(sameCell(cell(answer), done(bare))).toBe(false);
+    for (const [i, state] of executed.entries()) expect(sameCell(done([state]), done([bare[i]]))).toBe(false);
+  });
+
+  test("c246, recorded live on this binding: step 0c marks Lblz, a functional{}() symbol at the INT.Int sort SortN, a constructor, and the server refuses to load DEF, so no search runs", async () => {
+    const c246 = control("c246-collslice-list-index-arg", "C246-COLLSLICE-LIST-INDEX-ARG");
+    const form = formRewrites(binding, c246.def) as Form;
+    expect(form.marks.applied.map((m) => m.symbol)).toContain("Lblz");
+    const { answer } = await replay("c246-load-refused", c246.def, c246.pgm, c246.module, form);
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.class).toBe("backend-refused");
+    expect(answer.reason).toContain("Cannot define constructor Lblz for hooked sort SortN{}");
+  });
+
   test("only `vacuous` at depth 0 explains an empty search by no final; depth-bound, or vacuous past depth 0, still fails", async () => {
     const dir = path.resolve(native, "../cases/c08-undef-rhs-blocks");
     const def = fs.readFileSync(path.join(dir, "definition.kompile-7.1.337-haskell.kore"), "utf8");
@@ -371,17 +441,6 @@ describe("no answer of the program", () => {
     expect(answer.reason.startsWith(`backend-internal-error: kore-exec: ${report.stderr}`)).toBe(true);
     expect(answer.reason).toContain("form-has-domain-values-added");
     expect(report.stderr).not.toMatch(/\[\d+\]/);
-  });
-
-  test("c182: a constrained solution is could-not-apply naming the adapter's limit, never the backend's", async () => {
-    const form = formRewrites(binding, c182.def) as Form;
-    const { answer } = await replay("c182", c182.def, c182.pgm, c182.module, form);
-    expect(answer.end).toBe("could-not-apply");
-    expect(answer.readings).toEqual([START_READING]);
-    if (answer.end !== "could-not-apply") return;
-    expect(answer.reason.startsWith("adapter-cannot-hold-constrained-final: ")).toBe(true);
-    expect(answer.reason).toContain("carries a predicate");
-    expect(answer.reason).not.toContain("backend");
   });
 
   test("c403: an empty search, the start stepping to one state the server finds stuck: the backend's replies disagree, could-not-apply backend-internal-error; any other reply from that state is no answer", async () => {
