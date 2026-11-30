@@ -1958,8 +1958,7 @@ impl Comparison {
     /// round 3, A2). A mark only a count's pass made ([`Trace::pass_marks`]) is no channel's
     /// first difference, so it is not the slot's.
     pub(crate) fn first_kill(&self) -> Option<usize> {
-        (0..self.marks.len())
-            .find(|mark| self.marks[*mark].kills() && !self.trace.pass_marks.contains(mark))
+        (0..self.marks.len()).find(|mark| self.marks[*mark].kills() && !self.trace.pass_mark(*mark))
     }
 
     /// How far the request went: [`Extent::Cut`] where an answer of its probe ended it at a
@@ -2376,6 +2375,13 @@ impl Trace {
         let mut this = self.clone();
         take_handles(&mut this, other);
         this == *other
+    }
+
+    /// Whether the request's mark `mark` was made where only a count passed
+    /// ([`Self::pass_marks`]): a mark of no channel's first difference, which kills nothing
+    /// ([`Comparison::first_kill`]).
+    pub(crate) fn pass_mark(&self, mark: usize) -> bool {
+        self.pass_marks.contains(&mark)
     }
 
     /// The marks the request made at a difference on a channel of its stop set, in order: the

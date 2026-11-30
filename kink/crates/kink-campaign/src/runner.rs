@@ -6251,7 +6251,8 @@ impl Runtime {
         // it has passed, and the clock stops it as it stops a single request. Where it stops the
         // request before the end of the previous one (with no mark past that one's: each mark of
         // the previous request is a mark of this one, and its end this one's next), or stops the
-        // scout past the end of the chain's last request, which then has no time left, the chain
+        // scout past the end of the chain's last request with no kill at a mark up to it (a kill
+        // there kills, [`Runtime::scout`]), the last request then having no time left, the chain
         // went furthest at the previous request, and is that request stopped by the clock at its
         // end: timed out, keeping its marks as they were judged, each in its own scope (kink-native
         // `AnalysisScope::for_mark`, which the deadline does not cut: the facts at a mark are
@@ -6346,8 +6347,9 @@ impl Runtime {
     /// be undecided ([`undecided_end`]) is the end of the chain's last request, which is then made,
     /// latching `j`. Where there is none, the scout is the chain's last request: it latches
     /// exactly the differences the request latching all of them would, and goes on as that one
-    /// does. Where the clock stopped the scout after such a mark, the chain's last request has no
-    /// time left: the clock stopped the chain behind it ([`ChainStep::behind`]). `None` where the
+    /// does. Where the clock stopped the scout after such a mark, the scout stopped there is the
+    /// chain's last request where one of its marks up to it kills; otherwise the last request
+    /// has no time left: the clock stopped the chain behind it ([`ChainStep::behind`]). `None` where the
     /// scout tells nothing of the chain: it failed, or it completed with no mark at the end of the
     /// request latching `latches`. `requests` counts the requests made.
     #[allow(clippy::too_many_arguments)]
@@ -6365,6 +6367,10 @@ impl Runtime {
         let request = Instant::now();
         let scout = self.execute_against(campaign, test, budget(), bounds, against, usize::MAX);
         let took = request.elapsed();
+        #[cfg(test)]
+        let fault = tests::SCOUT_FAULT.with(std::cell::Cell::take);
+        #[cfg(test)]
+        let scout = tests::faulted(scout, fault);
         let timed_out = match &scout.execution {
             Ok(execution) => execution.timed_out(),
             Err(_) => return None,
@@ -6375,21 +6381,45 @@ impl Runtime {
             .as_ref()
             .map(|(trace, _)| trace.ending_marks().collect::<Vec<_>>())
             .unwrap_or_default();
+        #[cfg(test)]
+        let ending = match fault {
+            Some(tests::ScoutFault::Short) => Vec::new(),
+            _ => ending,
+        };
         let end = ending
             .iter()
             .enumerate()
             .skip(latches + 1)
             .find(|(_, mark)| marks.get(**mark).is_none_or(|mark| !undecided_end(mark)))
             .map(|(end, _)| end);
+        #[cfg(test)]
+        let end = match fault {
+            Some(tests::ScoutFault::Early) if ending.len() > latches + 1 => Some(latches + 1),
+            _ => end,
+        };
         match end {
-            Some(_) if timed_out => Some(ChainStep {
-                made: scout,
-                marks,
-                latches: usize::MAX,
-                last: true,
-                behind: true,
-                took,
-            }),
+            // The clock stopped the scout past the end of the chain's last request. A difference
+            // decided at a mark kills whatever later ended the request, the clock included, and
+            // the scout is a request: where one of its marks up to that end kills (its first
+            // kill, [`Comparison::first_kill`], is the chain's), the scout stopped by the clock
+            // is the chain's last request, killed there. Otherwise the last request, which
+            // would end at that point, has no time left: the clock stopped the chain behind it.
+            Some(end) if timed_out => {
+                let killed = scout.observed.as_ref().is_some_and(|(trace, _)| {
+                    (0..=ending[end]).any(|mark| {
+                        marks.get(mark).is_some_and(|mark| mark.marked.kills())
+                            && !trace.pass_mark(mark)
+                    })
+                });
+                Some(ChainStep {
+                    made: scout,
+                    marks,
+                    latches: end,
+                    last: true,
+                    behind: !killed,
+                    took,
+                })
+            }
             Some(end) => {
                 *requests += 1;
                 let request = Instant::now();
@@ -7957,6 +7987,43 @@ mod tests {
         /// ([`Runtime::run_keeping`]).
         pub(super) static RESTART_CHAIN: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
+        /// What the next scout made on this thread meets ([`Runtime::scout`], [`faulted`]).
+        pub(super) static SCOUT_FAULT: std::cell::Cell<Option<ScoutFault>> =
+            const { std::cell::Cell::new(None) };
+    }
+
+    /// What a scout meets in a test ([`SCOUT_FAULT`]).
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub(super) enum ScoutFault {
+        /// It fails.
+        Fails,
+        /// It completes with no mark of the stop set, short of the end of the request before it.
+        Short,
+        /// The clock stops it at its end, after every mark it made.
+        ClockAtEnd,
+        /// Its first mark of the stop set past the request before it is read as decided, as a
+        /// cut analysis may leave the mark while the request ending there is undecided.
+        Early,
+    }
+
+    /// `scout` as `fault` leaves it ([`ScoutFault`]): failed, or stopped by the clock at its end,
+    /// with its marks (`AdaptedExecution::stopped_by_clock`).
+    pub(super) fn faulted(mut scout: Executed, fault: Option<ScoutFault>) -> Executed {
+        match fault {
+            Some(ScoutFault::Fails) => {
+                scout.execution = Err(ExecutionAdapterFailure::Backend("a failed scout".into()));
+            }
+            Some(ScoutFault::ClockAtEnd) => {
+                let modality = scout
+                    .execution
+                    .as_ref()
+                    .map_or(ResultModality::PathSet, AdaptedExecution::modality);
+                scout.execution = Ok(AdaptedExecution::stopped_by_clock(modality));
+                scout.cache.polls = None;
+            }
+            _ => {}
+        }
+        scout
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -10261,6 +10328,8 @@ mod tests {
             no_clock_fallback: bool,
             /// [`RESTART_CHAIN`].
             restart: bool,
+            /// [`SCOUT_FAULT`].
+            fault: Option<ScoutFault>,
         }
 
         /// The one test of `file` (main module `module`): `<k> program </k>`, then `cells`, each
@@ -10399,6 +10468,7 @@ mod tests {
                     PAUSE_BEFORE_REREQUEST.with(|at| at.set(switches.pause));
                     NO_CLOCK_FALLBACK.with(|at| at.set(switches.no_clock_fallback));
                     RESTART_CHAIN.with(|at| at.set(switches.restart));
+                    SCOUT_FAULT.with(|at| at.set(switches.fault));
                     let started = Instant::now();
                     let run = run_campaign_multi_with(
                         &campaign,
@@ -10410,6 +10480,7 @@ mod tests {
                     PAUSE_BEFORE_REREQUEST.with(|at| at.set(None));
                     NO_CLOCK_FALLBACK.with(|at| at.set(false));
                     RESTART_CHAIN.with(|at| at.set(false));
+                    SCOUT_FAULT.with(|at| at.set(None));
                     let run = run.unwrap();
                     let recording = session
                         .last_call()
@@ -10437,6 +10508,13 @@ mod tests {
         #[test]
         #[ignore = "kink"]
         fn a_chain_past_its_deadline_is_a_timeout() {
+            // Scouted and restarted alike ([`RESTART_CHAIN`]).
+            for restart in [false, true] {
+                a_chain_past_its_deadline_is_a_timeout_chained(restart);
+            }
+        }
+
+        fn a_chain_past_its_deadline_is_a_timeout_chained(restart: bool) {
             const DISCARD: (&str, &str, &str, &[&str]) =
                 ("discard.k", "DISCARD", "Lblrun", &["n", "junk"]);
             const FINISHED: &[(&str, &[&str], &str)] = &[("finished", &["DISCARD.finish"], "n")];
@@ -10451,7 +10529,10 @@ mod tests {
                     FINISHED,
                     None,
                     time,
-                    switches,
+                    ChainSwitches {
+                        restart,
+                        ..switches
+                    },
                 )
             };
             let (open, recording, _) = chain(
@@ -10496,6 +10577,13 @@ mod tests {
         #[test]
         #[ignore = "kink"]
         fn a_chain_the_clock_stops_keeps_the_kill_at_its_mark() {
+            // Scouted and restarted alike ([`RESTART_CHAIN`]).
+            for restart in [false, true] {
+                a_chain_the_clock_stops_keeps_the_kill_at_its_mark_chained(restart);
+            }
+        }
+
+        fn a_chain_the_clock_stops_keeps_the_kill_at_its_mark_chained(restart: bool) {
             const CLASSES: &[(&str, &[&str], &str)] = &[
                 ("started", &["CHAIN.ready"], "m"),
                 ("finished", &["CHAIN.finish"], "n"),
@@ -10510,7 +10598,10 @@ mod tests {
                     CLASSES,
                     Some(&["finished"]),
                     time,
-                    switches,
+                    ChainSwitches {
+                        restart,
+                        ..switches
+                    },
                 )
             };
             let position = |run: &CampaignRun| match &run.mutants[0].evidence[0].notes.observation {
@@ -10575,6 +10666,17 @@ mod tests {
         #[test]
         #[ignore = "kink"]
         fn a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped() {
+            // Scouted and restarted alike ([`RESTART_CHAIN`]).
+            for restart in [false, true] {
+                a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped_chained(
+                    restart,
+                );
+            }
+        }
+
+        fn a_chain_the_clock_stops_behind_its_last_request_is_that_request_stopped_chained(
+            restart: bool,
+        ) {
             const CLASSES: &[(&str, &[&str], &str)] = &[
                 ("started", &["CHAIN.ready"], "m"),
                 ("finished", &["CHAIN.finish"], "n"),
@@ -10593,6 +10695,7 @@ mod tests {
                     ChainSwitches {
                         pause: Some(time),
                         no_clock_fallback,
+                        restart,
                         ..ChainSwitches::default()
                     },
                 )
@@ -10843,6 +10946,148 @@ mod tests {
                 );
                 assert_eq!(by_scout.census, by_restart.census, "{stops:?}");
             }
+        }
+
+        /// scout.k as in [`a_scouted_chain_is_the_restarted_one`], under the stop set `stops`, with
+        /// the classes of that test, scouted with `fault` met by its first scout and restarted:
+        /// the scouted run and its recording, and the restarted one's.
+        fn scouted_and_restarted(
+            stops: &'static [&'static str],
+            fault: Option<ScoutFault>,
+        ) -> ((CampaignRun, RunRecording), (CampaignRun, RunRecording)) {
+            const CLASSES: &[(&str, &[&str], &str)] = &[
+                ("p1", &["SCOUT.one"], "c1"),
+                ("p2", &["SCOUT.two"], "c2"),
+                ("p3", &["SCOUT.three"], "c3"),
+                ("p4", &["SCOUT.four"], "c4"),
+                ("q", &["SCOUT.ready"], "m"),
+            ];
+            let chain = |switches| {
+                let (run, recording, _) = chained(
+                    "scout.k",
+                    "SCOUT",
+                    "Lblbegin",
+                    &["m", "c1", "c2", "c3", "c4", "n", "junk"],
+                    &["SCOUT.bump", "SCOUT.fceil"],
+                    CLASSES,
+                    Some(stops),
+                    std::time::Duration::from_secs(600),
+                    switches,
+                );
+                (run, recording)
+            };
+            (
+                chain(ChainSwitches {
+                    fault,
+                    ..ChainSwitches::default()
+                }),
+                chain(ChainSwitches {
+                    restart: true,
+                    ..ChainSwitches::default()
+                }),
+            )
+        }
+
+        /// Where `run` kills by its observation slot: the channel and index.
+        fn killed_at(run: &CampaignRun) -> Option<(String, usize)> {
+            match &run.mutants[0].evidence[0].notes.observation {
+                Some(Observation::Compared(comparison)) => comparison
+                    .verdict
+                    .as_ref()
+                    .and_then(|verdict| verdict.position.clone())
+                    .map(|at| (at.channel, at.index)),
+                other => panic!("no comparison: {other:?}"),
+            }
+        }
+
+        /// A difference decided at a mark kills whatever later ended the request, the clock
+        /// included, and a scout is a request ([`Runtime::scout`]). scout.k under the stop set
+        /// `p1`, `p2` and `q`, whose chain's last request ends at the decided difference of `q`
+        /// (three requests restarting), with the clock stopping the scout at its end, past
+        /// `q`'s mark: the scout stopped there is the chain's last request, killed at `q` 0 by
+        /// its mark, as the restarted chain is by its end, in two requests, its own evidence a
+        /// time limit. A fallback to the first request stopped by the clock would leave the
+        /// mutant a `timeout`.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scout_the_clock_stops_past_a_kill_at_a_mark_kills() {
+            let ((scouted, by_scout), (restarted, by_restart)) =
+                scouted_and_restarted(&["p1", "p2", "q"], Some(ScoutFault::ClockAtEnd));
+            assert_eq!(by_restart.requests, 3, "{by_restart:?}");
+            assert_eq!(restarted.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(by_scout.requests, 2, "{by_scout:?}");
+            assert_eq!(
+                scouted.mutants[0].report.status,
+                MutantStatus::Killed,
+                "{:?}",
+                scouted.mutants[0]
+            );
+            assert_eq!(killed_at(&scouted), Some(("q".to_owned(), 0)));
+            assert_eq!(killed_at(&scouted), killed_at(&restarted));
+            let own = scouted.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .and_then(|outcome| outcome.evidence.as_ref())
+                .expect("the request's own evidence");
+            assert_eq!(own.run, SideRun::Failed(ExecutionFailureKind::TimeLimit));
+        }
+
+        /// A scout that tells nothing of the chain ([`Runtime::scout`]: one that fails, or one
+        /// that completes with no mark of the stop set at the first request's end) leaves the
+        /// chain to go on one latch at a time. scout.k under the stop set `p1` to `p3` and `q`:
+        /// the first request, the scout, and the three requests latching one, two and three
+        /// differences, the last of which is the restarted chain's, with its evidence.
+        #[test]
+        #[ignore = "kink"]
+        fn a_scout_that_tells_nothing_goes_on_one_latch_at_a_time() {
+            for fault in [ScoutFault::Fails, ScoutFault::Short] {
+                let ((scouted, by_scout), (restarted, by_restart)) =
+                    scouted_and_restarted(&["p1", "p2", "p3", "q"], Some(fault));
+                assert_eq!(by_restart.requests, 4, "{fault:?}: {by_restart:?}");
+                assert_eq!(by_scout.requests, 5, "{fault:?}: {by_scout:?}");
+                assert_eq!(
+                    scouted.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{fault:?}"
+                );
+                assert_eq!(
+                    evidence_differences(
+                        &scouted.mutants[0].evidence[0],
+                        &restarted.mutants[0].evidence[0]
+                    ),
+                    Vec::<String>::new(),
+                    "{fault:?}"
+                );
+                assert_eq!(
+                    scouted.mutants[0].report, restarted.mutants[0].report,
+                    "{fault:?}"
+                );
+            }
+        }
+
+        /// A last request whose end its own judgement leaves undecided, though its scout's mark
+        /// read it decided (as a cut analysis of the mark may), is scouted past again
+        /// ([`Runtime::run_keeping`]). scout.k under the stop set `p1` to `p3` and `q`, its first
+        /// scout reading `p2`'s mark as decided: the request latching one difference ends at
+        /// `p2`, undecided, a second scout finds `q`, and the request latching three is the
+        /// restarted chain's last: five requests, with the restarted chain's evidence.
+        #[test]
+        #[ignore = "kink"]
+        fn a_rerun_left_undecided_is_scouted_past_again() {
+            let ((scouted, by_scout), (restarted, by_restart)) =
+                scouted_and_restarted(&["p1", "p2", "p3", "q"], Some(ScoutFault::Early));
+            assert_eq!(by_restart.requests, 4, "{by_restart:?}");
+            assert_eq!(by_scout.requests, 5, "{by_scout:?}");
+            assert_eq!(scouted.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(
+                evidence_differences(
+                    &scouted.mutants[0].evidence[0],
+                    &restarted.mutants[0].evidence[0]
+                ),
+                Vec::<String>::new()
+            );
+            assert_eq!(scouted.mutants[0].report, restarted.mutants[0].report);
         }
 
         /// Equal patched KORE does not identify the mutant's claim-free side: an equation metadata
