@@ -1130,9 +1130,9 @@ impl<'a> InputSession<'a> {
     /// # Errors
     ///
     /// The adapter's failure of the run.
-    pub fn initial_run(
+    pub fn initial_run<'s>(
         &mut self,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         let budget = ExecutionBudget {
             time: self.time,

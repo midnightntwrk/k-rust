@@ -300,13 +300,13 @@ impl Stop {
         reason = "Self::execute_result's inputs, the backend's tables, the pattern and the \
                   definition's exclusions the answer is judged with"
     )]
-    pub fn execute_result_matching(
+    pub fn execute_result_matching<'s>(
         self,
         adapter: &ExecutionAdapter,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         target: &StateMatchRequest,
@@ -348,13 +348,13 @@ impl Stop {
         reason = "Self::execute_result's inputs, the backend's tables, the chain, its modes and \
                   the definition's exclusions the answer is judged with"
     )]
-    pub fn execute_result_chain_matching(
+    pub fn execute_result_chain_matching<'s>(
         self,
         adapter: &ExecutionAdapter,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         chain: ChainRequest,

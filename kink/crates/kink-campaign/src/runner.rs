@@ -922,12 +922,12 @@ impl Stop {
     /// # Errors
     ///
     /// The adapter's failure of the request.
-    pub fn execute_result(
+    pub fn execute_result<'s>(
         self,
         adapter: &ExecutionAdapter,
         backend: &mut Backend,
         test_id: &str,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {

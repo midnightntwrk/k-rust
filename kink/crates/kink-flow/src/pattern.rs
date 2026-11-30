@@ -2012,9 +2012,9 @@ impl Searcher {
     }
 
     /// One search (module docs) and its wall time.
-    pub fn search(
+    pub fn search<'s>(
         &mut self,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
         lowered: &LoweredPattern,
     ) -> (SearchOutcome, u64) {
         let initial = initial.into();
@@ -2144,11 +2144,11 @@ impl Searcher {
     /// exclusion of the initial state read with the run's lists (kink-native
     /// `DefinitionExclusions::state_exclusion`, as the baseline runner reads it), and its wall
     /// time. `exclusions` are the definition exclusions the run is judged with.
-    pub fn run_stopped(
+    pub fn run_stopped<'s>(
         &mut self,
         stop: kink_campaign::Stop,
         test_id: &str,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
         lowered: &LoweredPattern,
         exclusions: &DefinitionExclusions,
     ) -> (SearchOutcome, Option<Exclusion>, u64) {
@@ -2248,11 +2248,11 @@ impl Searcher {
     /// takes no `baseline_max_polls`: `work` is its bound of polls, derived from baseline runs
     /// that `baseline_max_polls` bounds, and a chain run is no baseline run.
     #[allow(clippy::too_many_arguments)]
-    pub fn run_chain(
+    pub fn run_chain<'s>(
         &mut self,
         stop: kink_campaign::Stop,
         test_id: &str,
-        initial: impl Into<RunStart<'_>>,
+        initial: impl Into<RunStart<'s>>,
         chain: &LoweredChain,
         partial_cap: usize,
         work: ChainWork,

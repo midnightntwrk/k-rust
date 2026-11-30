@@ -2397,10 +2397,10 @@ impl ExecutionAdapter {
 
     /// Executes `state` from the backend's default module as one result run with the default
     /// [`ResultRun`]: a state set without a work budget ([`Self::execute_result`]).
-    pub fn execute(
+    pub fn execute<'s>(
         &self,
         backend: &mut Backend,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         self.execute_result(backend, state, budget, ResultRun::default())
@@ -2418,10 +2418,10 @@ impl ExecutionAdapter {
     /// producer's claim on either run (D40, [`crate::exclusion`]). Under a work bound the state set
     /// can reach past the path set; only a mutant's run is bounded, and any exclusion makes it
     /// `Unknown`.
-    pub fn execute_result(
+    pub fn execute_result<'s>(
         &self,
         backend: &mut Backend,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
@@ -2438,10 +2438,10 @@ impl ExecutionAdapter {
     /// asked for a stop: an empty list would not tell a run that passed none from one whose
     /// backend lists none, so the adapter answers [`ExecutionAdapterFailure::Backend`] and runs
     /// nothing.
-    pub fn execute_result_stopped(
+    pub fn execute_result_stopped<'s>(
         &self,
         backend: &mut Backend,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2494,11 +2494,11 @@ impl ExecutionAdapter {
         reason = "one request's inputs: the backend and its tables, the start, the budget, the run, \
                   the stop rules, their count and their condition, none of which belong to another"
     )]
-    pub fn execute_result_counted(
+    pub fn execute_result_counted<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2563,11 +2563,11 @@ impl ExecutionAdapter {
                   the stop rules, their count and their condition, the probe and the pattern its \
                   states are matched against, none of which belong to another"
     )]
-    pub fn execute_result_probed(
+    pub fn execute_result_probed<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2610,11 +2610,11 @@ impl ExecutionAdapter {
         clippy::too_many_arguments,
         reason = "Self::execute_result_probed's inputs"
     )]
-    pub fn execute_result_marked(
+    pub fn execute_result_marked<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2855,10 +2855,10 @@ impl ExecutionAdapter {
     /// Execute once with every rewrite transition observed, retaining the states of each step:
     /// an observed path set without a work budget. An observation failure is returned
     /// separately from an execution failure.
-    pub fn execute_steps(
+    pub fn execute_steps<'s>(
         &self,
         backend: &mut Backend,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<Result<SteppedExecution, StepRunFailure>, ExecutionAdapterFailure> {
         self.check_profile(backend)?;
@@ -2948,10 +2948,10 @@ impl ExecutionAdapter {
     }
 
     /// Executes the stepped run's path-set request without observation rules.
-    pub fn execute_unobserved(
+    pub fn execute_unobserved<'s>(
         &self,
         backend: &mut Backend,
-        state: impl Into<RunStart<'_>>,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<UnobservedExecution, ExecutionAdapterFailure> {
         self.check_profile(backend)?;
