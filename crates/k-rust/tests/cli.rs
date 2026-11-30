@@ -28374,7 +28374,13 @@ fn kcompile_reads_the_catalogue_texts_literal_with_its_own_prec_in_a_rule_litera
     let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
     let granted = [&strict[..], &GRANT[..]].concat();
     for definition in [&compiled, &configured] {
-        let program: &[&str] = if definition == &compiled { program } else { &[] };
+        // The configured definition declares no `$PGM`, so krun reads no program; its command
+        // line still names a sort.
+        let program: &[&str] = if definition == &compiled {
+            program
+        } else {
+            &["--sort", "KItem"]
+        };
         let (success, text, readings) = run(definition, program, &[]);
         assert!(success && text.contains("dotk{}()"), "{text}");
         assert!(readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
