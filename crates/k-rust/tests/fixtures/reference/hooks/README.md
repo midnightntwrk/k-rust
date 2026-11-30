@@ -2060,3 +2060,20 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 **Ordering.** The range map orders keys with `hook_KEQUAL_lt` (`include/runtime/header.h:74-76`, `runtime/collections/kelemle.cpp:217-272`), whose comment begins "We arbitrarily impose the following ordering" (line 210). It orders leaves by pointer, strings lexicographically, and symbols by tag and then child by child. It compares only Int children, and every other child kind calls `abort(); // Implement when needed.`. So String and Bool bounds abort (1–3). A String bound and an Int bound compare by the tags of their two injections, which makes `[0, "z")` empty (4–5, `include/runtime/collections/rangemap.h:384`) and `["a", 5)` hold every Int below 5 (10–12). Each abort is a SIGABRT of the interpreter, which writes no result.
 
 **Reproduction.** As for PROBE23, with `evidence-t467-nonint.k`, main module `EVIDENCE-T467-NONINT`, syntax module `EVIDENCE-T467-NONINT-SYNTAX`, output directory `t467.llvm-kompiled`, and samples 1 to 12. The `Aborted` lines' process ids are replaced by `PID`.
+
+## PROBE26 · Bytes literals and the latin1 map (kk:t405-hook-attribute (12), kk:t461-bytes-string-char-map)
+
+[evidence-bytesdv.k](evidence-bytesdv.k) measures what a Bytes literal denotes, and Bytes2String and String2Bytes at t461's points. It was kompiled with K 7.1.337 for each backend (main module `PROBE`, syntax module `PROBE-SYNTAX`) and run with `krun` at `probe(0)` and at `probe(1)` (2026-11-30). The observations are numbered 01-22 in the file's comments.
+
+**probe(0), observations 01-20.** [Haskell](evidence-bytesdv-p0.haskell.out) and [LLVM](evidence-bytesdv-p0.llvm.out) print the same bytes.
+- `b"ab"` is the bytes 97 and 98: `Bytes2Int(b"ab", BE, Unsigned)` is 24930, its length 2, and `[0]` and `[1]` are 97 and 98.
+- `b"\xff"` is 255. `b"\xff\x00\t"` has length 3, and its `[2]` is 9. `b"\\\""` is 92 and 34.
+- Written back, `Int2Bytes(2, 24930, BE)` is `b"ab"`, `Int2Bytes(3, 16711680, BE)` is `b"\xff\x00\x00"`, and `Int2Bytes(1, 0, BE)` is `b"\x00"`.
+- `Bytes2String(b"\xc3\xa9")` has length 2, with code points 195 and 169, and `Bytes2String(b"\xff")` is code point 255.
+- `String2Bytes("\xe9")` is `b"\xe9"`, of length 1. `String2Bytes("ab")` is `b"ab"`, and `Bytes2String(b"ab")` is `"ab"`.
+
+**probe(1), observations 21-22: `String2Bytes("Ā")`.**
+- Haskell stops in `encode8Bit` ("expected 8-bit value, found: 256"; [stderr](evidence-bytesdv-p1.haskell.err), temporary paths shown as `<scratch>`).
+- LLVM gives the two bytes `b"\xc4\x80"`, the code point's UTF-8 ([stdout](evidence-bytesdv-p1.llvm.out)).
+
+**The kompiled domain values.** [evidence-bytesdv-dvs.ts](evidence-bytesdv-dvs.ts) reads the Haskell-kompiled `definition.kore` through the napi binding (`parseKoreDefinitionNative`, `sentences()`) and lists each `\dv` at `SortBytes` with the code points of its decoded string. It was run as `bun evidence-bytesdv-dvs.ts <binding>/native.js <dir>/definition.kore SortBytes`, with the binding k-rust-bind/f7df283e4c. [The listing](evidence-bytesdv-dvs.out) shows that kompile writes `b"ab"` as a `\dv` decoding to [97, 98], `b"\xff"` to [255], `b"\xff\x00\t"` to [255, 0, 9], `b"\\\""` to [92, 34] and `b"\xc3\xa9"` to [195, 169].
