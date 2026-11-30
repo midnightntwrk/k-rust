@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c2140-t766-token-round-trip (README.md, "Controls";
+# TOKENSLICE, T766READ): the module whose theory is read, one [[end]] block, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C2140-T766-TOKEN-ROUND-TRIP"
+argument = '''
+The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
+sort with no hook (kk:t440-hookless-token-dv [ruling.kore] (3)); a sort T declared with
+hook{}("STRING.String"); t2s declared with hook{}("STRING.token2string") at (K) : T and s2t with
+hook{}("STRING.string2token") at (T) : K, each function{}() and total{}(); f() : K declared
+function{}() and total{}() with no equation; constants go and c of one argument K; the one-value
+axioms of go, of every c-term, of every t2s- and s2t-term and of f, the apart axiom
+\not(\and(go, c(X0))); and the rewrite axiom go => c(s2t(t2s(f()))). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. f() is exactly one element of K and no sentence names it (kk:t14-total-no-equation;
+kk:t465-total-with-function). t2s at it is exactly one String (kk:t296-total-silent-hook: a hooked
+symbol declared total has one value at every argument of its sorts, one at which the hook's prose
+states none included); kk:t527-token2string states its value at a token alone, the String of the
+token's text, and whether f()'s element is a token, and of which text, no sentence states. So
+t2s(f()) is one String no sentence names. s2t at it is the token of K whose text is that String
+(kk:t528-string2token, at every String), one element.
+The point. Whether s2t(t2s(f())) is f() is kk:t766-token-sort-only-tokens's point (its (4)), decided
+by the registry, parameter hookless-token-sort-inhabitants, default inhabited-includes-dvs: whether K
+has an element no token names is left to each model. Two models of every sentence of the text part
+the equation. In model A K's carrier is its tokens and one element j beside them, f() = j, t2s(j) =
+"x", t2s of each token its text and s2t of each String the token of it, c one-to-one: kk:t19-token-
+sort-pred (4), kk:t440-hookless-token-dv's decided distinct-elements, t527, t528 and the one-value
+axioms hold, and s2t(t2s(f())) is the token x, not j. In model B f() is a token, and s2t(t2s(f())) is
+f(). So no sentence names s2t(t2s(f())) beside f(), and it stands as its own application, one element.
+Under only-dvs every element of K is a token, of one text t by t440's one-element fact and t19 (4),
+t2s(f()) is t and s2t(t) is f() itself: the value would be f() (mutation t766-only-dvs-taken), and
+c(f()) is not the final in model A, where c(j) and c(token x) are two elements.
+The end. go steps to the one c-term of that value (kk:t02-step-successors [ruling.kore] (2) and
+(3)), final by the apart axiom (kk:t06-final-configuration): the finals pattern c(s2t(t2s(f()))). It
+denotes the final in every model under both readings of t766 (under only-dvs it is c(f()) there), so
+t766 does not part it, and no \dv is written, so t440 does not either. It rests on
+kk:t400-ctor-functional's decided default one-value (parameter constructor-term-value-count): c is a
+symbol its reader's test selects ([ruling.kore] (3)), and under at-least-one c's written one-value
+axiom stands for its at-least part alone ((1), (4)), so the generic at-least-one pair parts the end as
+at c362-tokslice-token-hooks: the c-term denoting two elements, go = {0}, in one model 0 steps to one
+alone and in the other to the other alone. So the strict end is open on t400, and the end above is
+the default-mode end under its decided default (the [default_end] below).
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['''Lblc{}(Lbls2t{}(Lblt2s{}(Lblf{}())))''']

@@ -5,19 +5,21 @@
 //! a test-only module, a stray file, a dotfile or a dangling editor lock never changes it or
 //! makes it unavailable, and every hashed file is a rerun trigger.
 
-#[path = "../build/source_digest.rs"]
+// The corpus root of the corpus tests, which includes `build/source_digest.rs` as
+// `kore_root::source_digest`: a file is included once per crate.
+#[path = "support/kore_root.rs"]
 #[allow(
     dead_code,
-    reason = "the build script uses every item; this test a subset"
+    reason = "the corpus tests use `kore_root`; this test the resolution it makes"
 )]
-mod source_digest;
+mod kore_root;
 
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-use source_digest::{MEMBERS, SourceDigest, source_digest};
+use kore_root::source_digest::{MEMBERS, SourceDigest, source_digest};
 
 /// A workspace in the layout the build script expects, with one file of each kind.
 fn layout(test: &str) -> PathBuf {
@@ -125,21 +127,28 @@ fn the_digest_names_exactly_the_files_the_compiler_reads() {
 }
 
 /// The backend's registry table is generated from the registry and the entries its rows name,
-/// and the identity hashes the table: an edit that changes it (a reading renamed) moves the
-/// identity, one that does not (a comment) leaves it, and a registry the generator cannot read
-/// makes the build unverified.
+/// and the identity hashes the table: an edit that changes it (a reading renamed, in the entry
+/// and in the row whose default names it) moves the identity, one that does not (a comment)
+/// leaves it, and a registry the generator cannot read, or whose default names no reading of its
+/// entry, makes the build unverified.
 #[test]
 fn the_digest_follows_the_registry_table() {
     let root = layout("registry");
     let before = digest_of(&root).digest.expect("verified");
     let entry = root.join("krs/semantics/kore/texts/t1-p/entry.toml");
+    let registry = root.join("kcore/open-points.toml");
     let original = fs::read_to_string(&entry).unwrap();
+    let original_registry = fs::read_to_string(&registry).unwrap();
     fs::write(&entry, format!("# a comment\n{original}")).unwrap();
     assert_eq!(digest_of(&root).digest.as_deref(), Some(before.as_str()));
+    // The entry's reading renamed alone: the row's default then names no reading of its entry.
     fs::write(&entry, original.replace("\"a\"", "\"b\"")).unwrap();
+    assert_eq!(digest_of(&root).digest, None);
+    fs::write(&registry, original_registry.replace("\"a\"", "\"b\"")).unwrap();
     let renamed = digest_of(&root).digest.expect("verified");
     assert_ne!(renamed, before);
     fs::write(&entry, &original).unwrap();
+    fs::write(&registry, &original_registry).unwrap();
     assert_eq!(digest_of(&root).digest.as_deref(), Some(before.as_str()));
     fs::remove_file(root.join("kcore/open-points.toml")).unwrap();
     assert_eq!(digest_of(&root).digest, None);
@@ -267,4 +276,63 @@ fn this_build_is_verified_and_names_its_digest() {
         .digest
         .expect("this workspace has the layout");
     assert!(identity.ends_with(&actual), "{identity} vs {actual}");
+}
+
+/// The corpus root of the corpus tests (`tests/support/kore_root.rs`): the manifest's corpus
+/// when `KRS_KORE_ROOT` is unset; the variable's root when its tree has the binary's source
+/// digest; and a refusal, naming the root and both digests, when the tree's registry table
+/// differs (a reading renamed in an entry its registry names, or a registry row renamed), when
+/// the root is no `krs/semantics/kore`, or when the binary is unverified.
+#[test]
+fn a_kore_root_is_accepted_only_from_a_tree_of_the_binarys_digest() {
+    use kore_root::{Origin, resolve};
+    let default = PathBuf::from("manifest/../../krs/semantics/kore");
+    assert_eq!(
+        resolve(None, default.clone(), "0.0.0+unverified"),
+        Ok((default.clone(), Origin::Manifest))
+    );
+    let root = layout("kore-root");
+    let corpus = root.join("krs/semantics/kore");
+    let built = digest_of(&root).digest.expect("verified");
+    let identity = format!("0.0.0+src.{built}");
+    let from = |path: &Path| resolve(Some(path.into()), default.clone(), &identity);
+    assert_eq!(from(&corpus), Ok((corpus.clone(), Origin::Variable)));
+    // A reading renamed in the entry and in the registry row whose default names it (renaming it
+    // in the entry alone leaves the default naming no reading, an unverified build), and a
+    // registry row renamed.
+    let edits: [&[(&str, &str, &str)]; 2] = [
+        &[
+            ("krs/semantics/kore/texts/t1-p/entry.toml", "\"a\"", "\"b\""),
+            ("kcore/open-points.toml", "\"a\"", "\"b\""),
+        ],
+        &[("kcore/open-points.toml", "name = \"p\"", "name = \"q\"")],
+    ];
+    for edit in edits {
+        let originals = edit
+            .iter()
+            .map(|(path, from_text, to_text)| {
+                let path = root.join(path);
+                let original = fs::read_to_string(&path).unwrap();
+                fs::write(&path, original.replace(from_text, to_text)).unwrap();
+                (path, original)
+            })
+            .collect::<Vec<_>>();
+        let moved = digest_of(&root).digest.expect("verified");
+        assert_ne!(moved, built, "{edit:?}");
+        let refusal = from(&corpus).unwrap_err();
+        for named in [&built, &moved, &corpus.display().to_string()] {
+            assert!(refusal.contains(named.as_str()), "{named}: {refusal}");
+        }
+        for (path, original) in originals {
+            fs::write(&path, original).unwrap();
+        }
+        assert_eq!(from(&corpus), Ok((corpus.clone(), Origin::Variable)));
+    }
+    let refusal = from(&root.join("krs/semantics")).unwrap_err();
+    assert!(
+        refusal.contains("is not a tree's krs/semantics/kore"),
+        "{refusal}"
+    );
+    let refusal = resolve(Some(corpus.into()), default, "0.0.0+unverified").unwrap_err();
+    assert!(refusal.contains("unverified build"), "{refusal}");
 }

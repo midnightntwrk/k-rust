@@ -92,7 +92,7 @@ pub fn report_json(readings: &[ParameterReading]) -> String {
     let rows = readings
         .into_iter()
         .map(|reading| {
-            let entry = Parameter::named(reading.parameter).map(|parameter| parameter.entry);
+            let entry = Parameter::listed(reading.parameter).map(|parameter| parameter.entry);
             // The command line names no Explore mode and a strict run takes no pick (module
             // documentation), so a pick's name at its row is the pick a default run took.
             let pick = if is_recorded_krust_pick(

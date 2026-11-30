@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c994-kdundesc-described-unread-ticket.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -11,14 +12,27 @@
 #   What pk is. K's text describes KREFLECTION.printKORE: #unparseKORE "Takes a K term and converts it to a
 #   string" (domains.md:2373; kk:t741-kreflection-unparsekore). So it is no hook K's text describes nowhere,
 #   and kk:t405-hook-attribute reason (14) does not reach it: kore.k's set of such hooks (kore.k section 11,
-#   HOOK-UNDESCRIBED, undClass) holds no row for it, and it is not read as one. Its results are t741's
-#   point, which kore.k does not read: no row of the hook table reads printKORE.
-#   The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol whose hook kore.k does
-#   not read (native/HOOK-PLAN.md section 1, rule 1), as before KKUNDESC. t741's point is decided any-member by
-#   its own registry row, unparsekore-results, and kore.k does not read it yet: the ticket stands until it
-#   does.
-#   What this control tells. A reading of "undescribed" as any hook kore.k does not read would give pk(a)
-#   rest here and end {c(pk(a))}: a gap of kore.k's masked as a decided answer.
+#   HOOK-UNDESCRIBED, undClass) holds no row for it, and it is not read as one.
+#   The value of pk(a). No sentence names the string at any term (t741 (2), (3)); pk is a function and not
+#   total, so in each model pk(a), a being one element, is one string or nothing, the same at every
+#   occurrence (t741 (1)); no one-value fact is written. Whether it has a value is
+#   kk:t468-rand-uuid-results's point at a further hook (t741 (4)), with t468's readings.
+#   The steps. Where pk(a) is one string, go's rule gives go one successor, c of it, one element; no left
+#   side holds a c-term, so it is final (kk:t06-final-configuration). Where it is none, go's right side
+#   denotes nothing (kk:t10-fn-innermost), and whether go is final is kk:t03-applied-rule-blocks's point.
+#   The strict end is open on t741 and t03.
+#   The end under the registry's decided defaults. unparsekore-results, t741's own row, is any-member
+#   (kcore/open-points.toml): pk(a) is one string in every model which no sentence names, the unnamed
+#   application pk(a) (../SCHEMA.md 2.3, "A value the text names none of"); go's right side has a value in
+#   every model, t03's point is not met, and the end is the one final c(pk(a)) (kore.k section 11,
+#   PRINTKORE, rule t741-unparsekore-any-member).
+#   History. Before kdt741print kore.k read no hook at printKORE, and this control's end was the gate's
+#   ticket KK-WAVE0-S2-HOOK, the interim answer of a hooked symbol whose hook kore.k does not read, which
+#   its argument said stood until kore.k read t741's point. Then it told that a described hook kore.k did
+#   not read was not answered as undescribed (rest, {c(pk(a))}); now the decided end is that same final,
+#   so it no longer tells that: it tells t741-closure-none-taken ({} under t03's applied-blocks) from the
+#   default. Neither it nor c2106 tells rest from any-member, the residual and the unnamed application
+#   being one term in a final; c2105-kdt741print-dropped does.
 
 [inputs]
 DEF = { "$file" = "c994-kdundesc-described-unread-ticket.kore" }
@@ -27,4 +41,4 @@ MODULE = "C994-KDUNDESC-DESCRIBED-UNREAD-TICKET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblpk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

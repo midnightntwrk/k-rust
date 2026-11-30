@@ -1325,6 +1325,13 @@ impl PendingAxiom {
     pub fn rests_on_readings(&self) -> bool {
         !matches!(crate::rule::axiom_readings(&self.attributes), Ok(readings) if readings.is_empty())
     }
+
+    /// The readings the axiom's `kRustAxiomReadings` lists, in its order, none without the
+    /// attribute; `None` where the list does not read, so what the axiom rests on is unknown.
+    #[must_use]
+    pub fn listed_readings(&self) -> Option<Vec<crate::open_point::ParameterReading>> {
+        crate::rule::axiom_readings(&self.attributes).ok()
+    }
 }
 
 /// The symbol the one `topCellInitializer{}(F{}())` attribute of `attributes` names.

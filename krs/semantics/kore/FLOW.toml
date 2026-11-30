@@ -117,5 +117,5 @@ mutation = "owise-beside-above-200-read"
 cites = "kk:t211-eq-owise-prio250"
 reason = "the encoded flow refuses at c60 by ruling (kk:t211-eq-owise-prio250; a8 2026-11-27); no killer exists in the retired flow"
 
-# KCore's leg (tools/kcore.py) is out until it speaks kink-implementation/6: ticket KCORE-LEG-6
-# (native/TICKETS.toml). Restore when KCore says so.
+# KCore's leg is not in this retired encoded flow. It speaks kink-implementation/6 as tools/kcore.mts,
+# the [[implementation]] "kcore" of native/FLOW.toml (KLEG6, 2026-11-28; KCORE-LEG-6 retired).

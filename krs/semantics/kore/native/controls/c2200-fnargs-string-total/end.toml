@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c2200-fnargs-string-total (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C2200-FNARGS-STRING-TOTAL"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds h's
+functional{}() mark and one-value axiom, which states what kk:t465-total-with-function reads from h's
+attributes and removes the point this control's interim end names.
+The text: at the one sort SortS{}, constants a, b, d, each one element and no two sharing one; h of
+one argument declared with function{}("x") and total{}(), the function attribute written with a
+string argument; k declared with function{}(), whose one equation axiom states k(X0) = b where X0 is
+a and h(a) = b; the rewrite axiom d => k(a).
+h's attribute function{}("x") is kk:t811-function-attribute-arguments's point. Under its readings:
+- by-name (the registry's decided default, row function-attribute-with-arguments, KCore): it is the
+  function attribute, so h carries function and total{}(), kk:t465-total-with-function's case: h(a)
+  is exactly one element, and no sentence names it;
+- exact-pattern: h carries no function attribute; kk:t400-ctor-functional's reader's test selects h,
+  so under its default one-value h(a) is one element, and total{}() adds at least one
+  (kk:t464-total-attribute-alone's default at-least-one); h(a) is exactly one element, and no
+  sentence names it.
+The two readings give h(a) one meaning, so t811's point does not bear here (the single-point test:
+the two assignments differing only at t811 give one end). Whether e applies at k(a) asks h(a) = b,
+which no sentence decides: where h(a) is b, k(a) is b and the final is b; elsewhere no equation of k
+applies at a and k(a) is the residual of kk:t13-fn-no-equation's decided default rest. The end is
+conditioned on h(a) = b (kk:t423-unstated-fact-conditional-end), c27-and-silent-first's shape.
+The end, an interim. kore.k reads h as a function symbol (fnAttr, rule t811-by-name) and does not yet
+give a symbol carrying the function attribute and total{}() its one value from the attributes (t465's
+reader): h(a) is an uncovered application with total{}() and no one-value fact, and kore.k answers
+unsupported("KK-EQ-TOTAL-ATTR") (README.md, "Tickets"), as at c28-and-total-first's h. Where t465's
+one value is read, the conjunct h(a) = b reads it inspected, KK-EQ-SILENT, as at c27.
+What this control tells. Before FNARGS kore.k read h as a function symbol by name and as a symbol
+t400's test selects (ctorExcluded read function{}() alone), and answered KK-EQ-SILENT from that mixed
+reading; FNARGS answered KK-FUNCTION-ATTR-ARGS-UNRULED at the verdict; since FNREAD every reader
+reads h as a function symbol.
+'''
+
+[[end]]
+unsupported = "KK-EQ-TOTAL-ATTR"

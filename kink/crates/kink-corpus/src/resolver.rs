@@ -9,7 +9,7 @@ use std::{
 use k_rust::{
     builtin,
     kompile::CompilationBackend,
-    outer::{LoadOptions, ResolvedSource, SourceResolver, load_for_compilation},
+    outer::{LoadOptions, ResolvedSource, SourceResolver},
 };
 use kink_patch::{Baseline, Sha256Digest, sha256};
 
@@ -130,7 +130,7 @@ pub fn load_source_with_overlay(
         // Sources already have relative identities; a concrete project_root is unnecessary.
         ..LoadOptions::default()
     };
-    let result = load_for_compilation(
+    let result = kink_patch::load_for_compilation_cached(
         entry,
         &source.main_module,
         source.syntax_module.as_deref(),

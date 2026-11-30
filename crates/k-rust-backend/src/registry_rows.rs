@@ -259,8 +259,9 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 /// report (`--report-readings`) lists.
 /// Each line must have three fields, its parameter must be a registry row
 /// ([`crate::open_point::PARAMETERS`]; a pending row is none, since it has no readings yet) and
-/// its reading one that row records ([`Parameter::records`]: one of its entry's readings, or
-/// `rest` on a departure row), or one krust picks for itself at a row decided `rest`
+/// its reading one that row records ([`Parameter::records`]: one of its entry's readings, `rest`
+/// only where the entry has it, or a departure's column mutant at a row decided `rest`), or one
+/// krust picks for itself at a row decided `rest`
 /// ([`Parameter::krust_pick`], `unspecified` included). Empty lines are allowed; nothing else.
 pub fn readings_tsv_problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();

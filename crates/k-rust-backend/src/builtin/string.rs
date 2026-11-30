@@ -947,6 +947,11 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
             Ok(BuiltinResult::NotApplicable)
         };
     };
+    // A sort hooked `KVAR.KVar` has the kind `UnknownHook`, every text of which is a domain value,
+    // and its elements are the identifiers alone (kk:t742-kvar-sort (3)): `"1x"` names no KVar.
+    if facts.is_kvar_sort(result_sort) && !k_rust_domain::is_kvar_text(text.as_bytes()) {
+        return names_no_element();
+    }
     let encoding = if result_sort.is_builtin(BuiltinSort::Bytes) {
         LiteralEncoding::Bytes
     } else {
@@ -1003,9 +1008,11 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
 /// has a hook here: at a sort with no hook every text is a token of it
 /// (kk:t443-hookless-token-beyond-regex), so no text reaches this site there. The sites are a
 /// text off the literals of the kind the sort's hook gives (`"abc"` at a sort hooked `INT.Int`),
-/// a code point above U+00FF at a sort hooked `BYTES.Bytes`, and any text at a closed sort hooked
-/// `MINT.MInt` that names no width, which has no literal (whether such a sort has elements at all
-/// is mint-sort-without-width's, a row not read here).
+/// a code point above U+00FF at a sort hooked `BYTES.Bytes`, a text that is no identifier at a
+/// sort hooked `KVAR.KVar` (`String2KVar("1x")`, and `String2KVar("_-1")`, which `freshKVar(-1)`
+/// gives by its rule; kk:t742-kvar-sort (2)-(3), [`k_rust_domain::is_kvar_text`]), and any text
+/// at a closed sort hooked `MINT.MInt` that names no width, which has no literal (whether such a
+/// sort has elements at all is mint-sort-without-width's, a row not read here).
 ///
 /// The default `unnamed-element` states that the application of a `total` declaration is one
 /// element of the sort that no sentence names, and no rule may assume which: krust computes none,

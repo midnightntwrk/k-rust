@@ -117,8 +117,12 @@ t423-condnf-unread-sort-dropped = ["ends"]
 # (rule t423-condnf-closure: L's and T's symbols and sorts alone).
 t423-condnf-unread-closure-dropped = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
+# NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
+c11-any-member-taken = ["defaults"]
 match-keeps-first-ticket = ["commute"]
-and-keeps-first-ticket = ["commute"]
+# WORSEEV: kk:t12-eq-priority-owise's no model, judged over facts a decided default may state, taken
+# as resting on the text alone, so it dominates a ticket beside it (rule worseev-other-id-not-text).
+worseev-t12-text-alone-taken = ["commute", "defaults"]
 int-value-signed-spelling = ["hooks"]
 int-literal-plus-unread = ["hooks"]
 int-literal-minus-unread = ["hooks"]
@@ -132,6 +136,9 @@ t715-abs-64-bit-wrap-taken = ["hooks"]
 t715-min-max-64-bit-taken = ["hooks"]
 t721-sign-from-first-byte-taken = ["hooks"]
 hook-in-equation-unread = ["hooks"]
+equation-read-as-right-head-equality = ["hooks"]
+equation-of-hook-read-as-definition = ["hooks"]
+hook-eq-false-at-application-only = ["hooks"]
 h2-tdiv-read-as-floor = ["hooks"]
 h2-zero-divisor-guard-dropped = ["hooks"]
 h2-emod-read-as-tmod = ["hooks"]
@@ -181,11 +188,17 @@ t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
+t396-no-confusion-taken = ["defaults"]
+t396-stated-laws-only-taken = ["defaults"]
 t801-injective-word-taken = ["defaults"]
-# kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
-# kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion) has
-# none either since KCore's rel53: equatedOf's items name heads alone (MUTATIONS.toml,
-# t396-constructors-for-sort-taken).
+t801-injective-gloss-taken = ["defaults"]
+t801-unique-output-taken = ["defaults"]
+t811-exact-pattern-taken = ["defaults"]
+# kk:t396-ctor-attribute-alone's no-confusion is t396-no-confusion-taken since UNITCTOR (a8's
+# ruling, 2026-11-30), an edit of rules t396-one-way and t396-apart realizing its statement. Its
+# stated-laws-only (the pairwise criterion), with no mutation from KCore's rel53 while equatedOf's
+# items named heads alone, is t396-stated-laws-only-taken since KDT396READ, over the facts'
+# equatedPair and equatedVar items.
 t397-stated-laws-only-taken = ["defaults"]
 t397-functional-instance-unread = ["defaults"]
 t397-functional-instance-off-relation-inj-unread = ["defaults"]
@@ -198,8 +211,10 @@ t174-some-value-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
-# t466-base2string-letter-case-uppercase-taken: removed on kdhostrev with its mutant (Base2String
-# answers KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
+t466-base2string-letter-case-uppercase-taken = ["defaults"]
+# t466's probe at base2string-radix-off-range ((10): some value where (6) settles none) breaks
+# kore.k's reading of a hook at the domain its text states, as t539's probes do.
+t466-base2string-radix-some-value-taken = ["hooks"]
 # The substr points KCore's rows decide (KDSTR3): their -taken mutants edit a labelled rule of a
 # decided default, as t175's do, and are `defaults`.
 t170-rest-taken = ["defaults"]
@@ -311,6 +326,8 @@ t459-no-value-taken-end = ["defaults"]
 t459-no-value-taken-off = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
+# NOMUT-MISC: t181's at-least, its own answer: the padding one unnamed Bytes (hUnnamed inside t181's domain).
+t181-at-least-taken = ["defaults"]
 # kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its evidence
 # mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
 # t184's mutants do, so `hooks`.
@@ -325,9 +342,15 @@ t442-some-value-taken = ["defaults"]
 t442-rest-taken = ["defaults"]
 t442-some-value-taken-minvalue = ["defaults"]
 t442-rest-taken-round = ["defaults"]
+t442-productions-taken = ["defaults"]
+t442-prose-form-taken = ["defaults"]
 t525-min-no-positive-datum-some-value-taken = ["defaults"]
 t525-min-no-positive-datum-rest-taken = ["defaults"]
 t525-p1x1-max-zero-unnamed-ticket-taken = ["hooks"]
+t797-digit-1-taken = ["defaults"]
+t797-digit-2-taken = ["defaults"]
+t797-digit-4-taken = ["defaults"]
+t797-digit-8-taken = ["defaults"]
 float-literal-tie-host-read = ["hooks"]
 float-literal-range-above-max-taken = ["hooks"]
 float-literal-range-threshold-excluded = ["hooks"]
@@ -379,6 +402,10 @@ t144-infinity-sign-rest-taken = ["defaults"]
 t144-infinity-sign-unread = ["defaults"]
 # REVIEW3: floatFormat at a token under a one-letter conversion by t144's decided ends and t472 (4)(d).
 t144-floatformat-rest-taken = ["defaults"]
+# T472PREC: floatFormat at %Re and %RE by t472's three decided points.
+t472-input-precision-rest-taken = ["defaults"]
+t472-exponent-digits-minimal-taken = ["defaults"]
+t472-zero-sign-negative-value-taken = ["defaults"]
 t90-out-of-range-one-value-unread = ["defaults"]
 t90-out-of-range-finite-outside-format-taken = ["defaults"]
 # KDINF: a token Infinity against a past-range literal, decided by t90's overflow-to-infinity.
@@ -400,6 +427,9 @@ t90-out-of-range-canonical-spelling-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
+t529-no-model-taken = ["defaults"]
+t529-rest-taken = ["defaults"]
+t766-only-dvs-taken = ["defaults"]
 t206-rest-taken = ["defaults"]
 t206-empty-some-value-taken = ["defaults"]
 t451-rest-taken = ["silent"]
@@ -408,10 +438,11 @@ nd-choice-first-written = ["collections"]
 nd-choice-refused-at-two = ["silent"]
 t451-least-first-taken = ["defaults"]
 t451-greatest-first-taken = ["defaults"]
-t451-rest-taken-lists = ["defaults"]
+t451-rest-taken-lists = ["silent"]
 t451-least-first-taken-lists = ["defaults"]
 t451-greatest-first-taken-lists = ["defaults"]
-t451-lists-in-kore-order = ["defaults"]
+t451-lists-in-kore-order = ["silent"]
+t451-lists-refused-at-two = ["silent"]
 t451-values-refuses-when-one-value = ["defaults"]
 "t197-distinct-taken" = ["defaults"]
 "t197-as-written-taken" = ["defaults"]
@@ -421,6 +452,9 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
 "t407-overload-equal-taken-unclosed" = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
+"t12-ctor-equation-unread-taken" = ["equations"]
+"t12-ctor-equation-undecided-stops-taken" = ["equations"]
+"t12-ctor-equation-no-model-stands-taken" = ["equations"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -481,6 +515,10 @@ t792-closure-none-taken = ["defaults"]
 t793-closure-none-taken = ["defaults"]
 t793-any-member-taken = ["defaults"]
 t468-closure-none-taken-undescribed = ["defaults"]
+# LIBHOOK: a hook string that names no hook of K's library (t405 (14)'s other case), told by kore.k's
+# libraryHook; a function not total takes t468's point, decided rest (t468's other two readings).
+t468-closure-none-taken-foreign = ["defaults"]
+t468-any-member-taken-foreign = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
 # readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
@@ -503,9 +541,9 @@ t778-free-rest-unread = ["hooks"]
 # kk:t740-io-logtofile-trace-unit; IO.traceTerm unnamed is a probe, no reading claimed.
 t740-traceterm-unnamed-unread = ["hooks"]
 # JSONK (kore.k section 11): kk:t795-json2string-non-json-term's reading syntax, off the registry's
-# decided default converted (json2string-non-json-term). Its reading rest is no mutant: at
-# c1531-jsonk-t795-converted it ends as converted does (krust krun, answer.ts), the residual written
-# as the application where nothing inspects it, so no control tells the two apart yet.
+# decided default converted (json2string-non-json-term). Its reading rest, t795-rest-taken below,
+# ends as converted does at c1531-jsonk-t795-converted (nothing inspects the residual there); c1880
+# tells the two apart.
 t795-syntax-taken = ["defaults"]
 # JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
 # registry's decided default own-sort-productions (json-subsort-extension, rel55). Its reading rest is
@@ -514,6 +552,9 @@ t803-inherited-constructors-taken = ["defaults"]
 # JSONK (kore.k section 11, kdjsoninj): t795's reading syntax at an injected term of t803's sort, off
 # converted (json2string-non-json-term) under own-sort-productions; killed by c1880.
 t795-syntax-taken-injected = ["defaults"]
+# JSONK (kore.k section 11, NOMUT-MISC): t795's reading rest, the residual at both of t795's sites,
+# off converted (json2string-non-json-term); c1880 tells it apart, where c(X) => d drops it.
+t795-rest-taken = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]
@@ -534,6 +575,7 @@ t736-rest-taken = ["defaults"]
 t469-choice-key-or-range-choice-range-taken = ["defaults"]
 t469-choice-empty-empty-some-value-taken = ["defaults"]
 t716-least-first-taken = ["defaults"]
+t716-value-order-taken = ["defaults"]
 t476-kvar-position-variable-first-taken = ["defaults"]
 t476-kvar-position-position-rest-taken = ["defaults"]
 t476-uncovered-argument-uncovered-rest-taken = ["defaults"]
@@ -587,6 +629,10 @@ t781-any-member-taken = ["defaults"]
 t788-closure-none-taken = ["defaults"]
 t788-any-member-taken = ["defaults"]
 t792-any-member-taken = ["defaults"]
+# kdt741print: kk:t741-kreflection-unparsekore's other two readings at KREFLECTION.printKORE, decided
+# any-member by its own row unparsekore-results (kore.k section 11, PRINTKORE).
+t741-closure-none-taken = ["defaults"]
+t741-rest-taken = ["defaults"]
 # BUFFER (kore.k section 12 (e)): plain misreadings of kk:t474-stringbuffer-modules (settled, no
 # readings): the order of +String's append, toString at the empty content, and equality by spelling.
 buffer-concat-prepends = ["hooks"]
@@ -627,6 +673,10 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
+# [ruling.kore], the priority restriction of equations).
+hook-eq-false-rank-blind = ["hooks"]
+hook-eq-equality-rank-blind = ["hooks"]
 # HOOKEQC: a collection concatenation's own order sentences, decided against the hook by their form
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-order-ticket-kept = ["hooks"]
@@ -639,6 +689,9 @@ hook-eq-coll-map-unread-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
+# COLLHIDE2: two ground Set or Map values compared at their written positions, as lists, against
+# kk:t34-collection-values [ruling.kore] (2)(c)'s "whatever their order".
+t34-set-written-order-taken = ["collections"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]
@@ -675,3 +728,15 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
+# T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
+# one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
+# ruling of 2026-11-30, route (a)), dropped at its headGuard case (t244-function-bound-step).
+t244-step-bound-dropped = ["equations"]
+# T260APART: kk:t260-cell-collection-subsort's apart taken at a cell collection's subsort chain into
+# KItem, against the decided default one-cell-collection (registry row cell-below-its-collection).
+t260-apart-taken = ["defaults"]
+# MINTHOST: roundMInt at one width read as the identity, a value kk:t562-mint-round (4) does not name.
+t562-round-same-width-identity-taken = ["hooks"]
+# NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
+# decided default rest (registry row array-value-identity).
+t764-maps-taken = ["defaults"]

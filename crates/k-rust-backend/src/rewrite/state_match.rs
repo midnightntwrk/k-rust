@@ -771,7 +771,7 @@ fn clean(diagnostics: &PathDiagnostics) -> bool {
 /// of its policy: `Choice::admits`), as a default-mode run takes it, rather than one it does not
 /// decide.
 fn decided_reading(reading: ParameterReading) -> bool {
-    crate::open_point::Parameter::named(reading.parameter)
+    crate::open_point::Parameter::listed(reading.parameter)
         .is_some_and(|parameter| parameter.choice.admits(reading.reading))
 }
 

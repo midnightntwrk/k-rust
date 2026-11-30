@@ -676,17 +676,25 @@ pub(crate) fn compare_roots<'t>(left: Fixed<'t>, right: Fixed<'t>) -> RootCompar
             | FixedRoot::EquationHead(_) => differ,
         },
         FixedRoot::FreeConstructor | FixedRoot::EquationHead(_) => match right.root {
-            FixedRoot::FreeConstructor | FixedRoot::EquationHead(_) => {
-                compare_applications(left.term, right.term).unwrap_or(differ)
-            }
+            FixedRoot::FreeConstructor | FixedRoot::EquationHead(_) => compare_applications(
+                left.term,
+                right.term,
+                matches!(left.root, FixedRoot::FreeConstructor),
+            )
+            .unwrap_or(differ),
             FixedRoot::DomainValue | FixedRoot::Injection | FixedRoot::Collection(_) => differ,
         },
     }
 }
 
 /// Two applications with fixed roots: `None` when their symbols differ, or their sort arguments
-/// on every instance of their sort variables.
-fn compare_applications<'t>(left: &'t Term, right: &'t Term) -> Option<RootComparison<'t>> {
+/// on every instance of their sort variables. `free` where the left root is a free
+/// constructor's, which one symbol makes the right root's too.
+fn compare_applications<'t>(
+    left: &'t Term,
+    right: &'t Term,
+    free: bool,
+) -> Option<RootComparison<'t>> {
     let (
         TermKind::Application {
             symbol: left_symbol,
@@ -716,6 +724,7 @@ fn compare_applications<'t>(left: &'t Term, right: &'t Term) -> Option<RootCompa
         RootComparison::SameApplication(SameApplication {
             left: left_arguments,
             right: right_arguments,
+            free_constructor: free.then_some(&**left_symbol),
         })
     })
 }
@@ -784,6 +793,11 @@ fn allocation(term: &Term) -> usize {
 pub(crate) struct SameApplication<'t> {
     left: &'t [Term],
     right: &'t [Term],
+    /// The symbol, where the two roots are a free constructor's: their arguments decide them by
+    /// its injectivity, whose ground an apartness lifted through them records
+    /// ([`Apart::through_argument`]). `None` for a certified equation head, a symbol stated one
+    /// way and one whose one way rests on `injective{}()`.
+    free_constructor: Option<&'t super::Symbol>,
 }
 
 impl<'t> SameApplication<'t> {
@@ -828,6 +842,7 @@ impl<'t> SameApplication<'t> {
         .then_some(Self {
             left: left_arguments,
             right: right_arguments,
+            free_constructor: None,
         })
     }
 
@@ -865,6 +880,7 @@ impl<'t> SameApplication<'t> {
         .then_some(Self {
             left: left_arguments,
             right: right_arguments,
+            free_constructor: None,
         })
     }
 }
@@ -1202,7 +1218,9 @@ impl ReadingPair {
 
     /// [`Self::separates`] before it notes an unread answer.
     fn read(self) -> Option<PairRead> {
-        use crate::open_point::{self, Answer, OVERFLOW_TO_INFINITY, ParameterReading, WRITTEN_SIGN};
+        use crate::open_point::{
+            self, Answer, OVERFLOW_TO_INFINITY, ParameterReading, WRITTEN_SIGN,
+        };
         match self {
             Self::HooklessTexts => crate::hookless::decides().map(|_| PairRead(())),
             Self::FloatZeroSigns => {
@@ -1222,17 +1240,195 @@ impl ReadingPair {
     }
 }
 
+/// How a separation that rests on the no confusion of free constructors (distinctness of two
+/// constructors, or one constructor's injectivity) is stated, ordered from the text's own
+/// sentences to the attribute's reading alone, so that a route rests on its weakest step
+/// ([`Apart::constructor_ground`]).
+///
+/// kk:t396-ctor-attribute-alone asks what `constructor{}()` states where no written sentence
+/// does (ruling a8, 2026-11-30): a sentence of the theory states what it states, and the reading
+/// bears only where none decides the pair.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum ConstructorGround {
+    /// A written sentence of the theory states it, recorded at load in the symbols'
+    /// [`super::StatedSymbolFacts`] (`k_rust_kore::kore::stated_facts`, which reads no erratum
+    /// and no named silence): form F2 for two different constructors
+    /// ([`super::StatedSymbolFacts::apart_from`]), form F3 for one constructor's decomposition
+    /// ([`super::StatedSymbolFacts::one_way`]). kompile writes both, tagged `constructor{}()`, for
+    /// every constructor it declares. No reading is taken.
+    WrittenAxiom,
+    /// No sentence states it, but every reading of kk:t396 gives it: `kseq` and `dotk` (ruling
+    /// a8), the only constructors of a kompiled text without written no-confusion sentences. No
+    /// reading is taken.
+    ReadingFree,
+    /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it: a hand-written
+    /// text without the sentences, a constructor whose written no confusion is an erratum
+    /// (kk:t100-ctor-unit's `unit{}()` without `assoc{}()`), a constructor against a root no
+    /// sentence of the forms can name (a domain value or a collection), or two applications of
+    /// one parametric name with distinct sort arguments. A constructor against an injection is
+    /// none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled (ruling a8), so that
+    /// leaf reads nothing ([`ApartLeaf::Injection`]).
+    AttributeOnly,
+}
+
+impl ConstructorGround {
+    /// The ground of the distinctness of the free constructors `left` and `right`, of different
+    /// names or sort arguments.
+    fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
+        if left.name != right.name && left.attributes.stated_facts().apart_from(&right.name) {
+            Self::WrittenAxiom
+        } else if k_sequence_constructor(left) && k_sequence_constructor(right) {
+            Self::ReadingFree
+        } else {
+            Self::AttributeOnly
+        }
+    }
+
+    /// The ground of the separation of two roots that differ, one of them a free constructor's
+    /// application and neither an injection: the clash of two constructors ([`Self::of_clash`]),
+    /// or a constructor against a domain value or a collection, which only the attribute
+    /// separates (ruling a8, call 3).
+    fn of_constructor_clash(left: &Term, right: &Term) -> Self {
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application { symbol: left, .. },
+                TermKind::Application { symbol: right, .. },
+            ) => Self::of_clash(left, right),
+            _ => Self::AttributeOnly,
+        }
+    }
+
+    /// The ground of two terms whose roots differ, for a reader that knows only the two terms
+    /// (a matching failure, `FailReason::DifferentSymbols`): `None` where neither root is a free
+    /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise
+    /// as [`Apart::of_roots`] grounds the same pair.
+    pub(crate) fn of_differing_roots(left: &Term, right: &Term) -> Option<Self> {
+        let free = |term: &Term| {
+            matches!(term.kind(), TermKind::Application { symbol, .. }
+                if symbol.attributes.head_role() == HeadRole::FreeConstructor)
+        };
+        let injection = |term: &Term| matches!(term.kind(), TermKind::Injection { .. });
+        ((free(left) || free(right)) && !injection(left) && !injection(right))
+            .then(|| Self::of_constructor_clash(left, right))
+    }
+
+    /// The weakest ground of the injectivity of every free constructor applied in `term` at
+    /// one argument or more ([`Self::of_decomposition`]): a bound on every decomposition a
+    /// reader that knows no route (a matching failure) may have gone through. A constant has
+    /// no arguments to decompose (kompile writes it no form F3), so it bounds nothing.
+    pub(crate) fn of_decompositions_within(term: &Term) -> Option<Self> {
+        let mut weakest = None;
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application {
+                symbol, arguments, ..
+            } = term.kind()
+                && !arguments.is_empty()
+                && symbol.attributes.head_role() == HeadRole::FreeConstructor
+            {
+                weakest = weakest.max(Some(Self::of_decomposition(symbol)));
+            }
+            pending.extend(super::immediate_children(term.kind()));
+        }
+        weakest
+    }
+
+    /// The ground of the injectivity of the free constructor `symbol`.
+    fn of_decomposition(symbol: &super::Symbol) -> Self {
+        if symbol.attributes.stated_facts().one_way() {
+            Self::WrittenAxiom
+        } else if k_sequence_constructor(symbol) {
+            Self::ReadingFree
+        } else {
+            Self::AttributeOnly
+        }
+    }
+}
+
+/// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
+fn k_sequence_constructor(symbol: &super::Symbol) -> bool {
+    use k_rust_kore::names::WellKnownSymbol;
+    symbol.is(WellKnownSymbol::KSeq) || symbol.is(WellKnownSymbol::DotK)
+}
+
+/// What separated the pair at the end of an apartness search: the leaf of an [`Apart`]'s route.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ApartLeaf {
+    /// Two fixed roots that differ, one of them a free constructor's application, by that
+    /// constructor's no confusion.
+    Constructors(ConstructorGround),
+    /// Two other fixed roots that differ: a domain value, an injection or a collection against
+    /// another kind, two collections of different kinds, two certified equation heads.
+    Roots,
+    /// Two domain values of different values or sorts ([`Apart::of_domain_values`]).
+    DomainValues,
+    /// Two domain values apart under the reading their pair's point asked
+    /// ([`ReadingPair::separates`]: kk:t440-hookless-token-dv's sentence (a), `written-sign`,
+    /// `overflow-to-infinity`).
+    Reading,
+    /// Two injections the sort graph separates ([`Apart::of_injection_sorts`]).
+    InjectionSorts,
+    /// Two written lists of different lengths ([`Apart::of_list_lengths`]).
+    ListLengths,
+    /// Two symbols a written sentence states apart ([`Apart::of_stated_symbols`]).
+    StatedSymbols,
+    /// An application and an injection: under kk:t401-inj-ctor-distinct's convention
+    /// ([`Apart::of_convention_injection`]), or a free constructor's application against any
+    /// injection. Both rows are settled (ruling a8), so the leaf reads nothing.
+    Injection,
+}
+
 /// Witness that no value of one term is a value of the other, on every valuation: their denotations are disjoint.
-/// Zero-sized; minted only here, from the facts that separate two roots.
+/// Minted only here, from the facts that separate two roots, and carrying its route: what
+/// separated the innermost pair ([`ApartLeaf`]) and the weakest ground of the free-constructor
+/// decompositions it was lifted through ([`Self::constructor_ground`]). A reader may ignore the
+/// route; one that records what its answer rests on reads it (`deferred`'s D3 at a set
+/// literal).
 /// It says nothing about definedness: two apart terms are \equals exactly where both are \bottom ([`Apart::equality`]).
 #[derive(Debug)]
 #[must_use]
-pub(crate) struct Apart(());
+pub(crate) struct Apart {
+    leaf: ApartLeaf,
+    lifted: Option<ConstructorGround>,
+}
 
 impl Apart {
-    /// Two fixed roots that differ have disjoint denotations.
-    pub(crate) fn of_roots(_witness: RootsDiffer<'_>) -> Self {
-        Self(())
+    fn at(leaf: ApartLeaf) -> Self {
+        Self { leaf, lifted: None }
+    }
+
+    /// The weakest ground of the no confusion of free constructors the route rests on, at its
+    /// leaf or at a decomposition it was lifted through; `None` where no step rests on it.
+    pub(crate) fn constructor_ground(&self) -> Option<ConstructorGround> {
+        let leaf = match self.leaf {
+            ApartLeaf::Constructors(ground) => Some(ground),
+            ApartLeaf::Roots
+            | ApartLeaf::DomainValues
+            | ApartLeaf::Reading
+            | ApartLeaf::InjectionSorts
+            | ApartLeaf::ListLengths
+            | ApartLeaf::StatedSymbols
+            | ApartLeaf::Injection => None,
+        };
+        leaf.max(self.lifted)
+    }
+
+    /// Two fixed roots that differ have disjoint denotations. Where one is a free constructor's
+    /// application, by that constructor's no confusion, whose ground the route records
+    /// ([`ConstructorGround`]); a free constructor's application against an injection reads
+    /// nothing ([`ApartLeaf::Injection`]).
+    pub(crate) fn of_roots(_witness: RootsDiffer<'_>, left: Fixed<'_>, right: Fixed<'_>) -> Self {
+        let free = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::FreeConstructor);
+        if !free(left) && !free(right) {
+            return Self::at(ApartLeaf::Roots);
+        }
+        let injection = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::Injection);
+        if injection(left) || injection(right) {
+            return Self::at(ApartLeaf::Injection);
+        }
+        Self::at(ApartLeaf::Constructors(
+            ConstructorGround::of_constructor_clash(left.term, right.term),
+        ))
     }
 
     /// Two domain values (`RootComparison::DomainValues`) with different values, or with sorts
@@ -1255,7 +1451,7 @@ impl Apart {
             ) => (sort_relation(left_sort, right_sort) == SortRelation::Distinct
                 || (left_value != right_value
                     && ReadingPair::of_domain_values(left.term, right.term).is_none()))
-            .then_some(Self(())),
+            .then_some(Self::at(ApartLeaf::DomainValues)),
             _ => None,
         }
     }
@@ -1271,7 +1467,7 @@ impl Apart {
     /// Two domain values of different texts whose separation rests on a reading the work took
     /// ([`ReadingPair::separates`]).
     pub(crate) fn of_reading_pair(_read: PairRead) -> Self {
-        Self(())
+        Self::at(ApartLeaf::Reading)
     }
 
     /// Two injections the sort graph separates (`InjectionComparison::Distinct`).
@@ -1279,15 +1475,24 @@ impl Apart {
     #[deny(clippy::wildcard_enum_match_arm)]
     pub(crate) fn of_injection_sorts(comparison: &InjectionComparison) -> Option<Self> {
         match comparison {
-            InjectionComparison::Distinct => Some(Self(())),
+            InjectionComparison::Distinct => Some(Self::at(ApartLeaf::InjectionSorts)),
             InjectionComparison::Compare(..) | InjectionComparison::Undecided => None,
         }
     }
 
     /// Two applications of one free symbol, or of one symbol a written sentence states one way
-    /// ([`SameApplication::of_stated_one_way`]), are apart when a pair of their arguments is.
-    pub(crate) fn through_argument(_same: SameApplication<'_>, _argument: Apart) -> Self {
-        Self(())
+    /// ([`SameApplication::of_stated_one_way`]), are apart when a pair of their arguments is. The
+    /// route keeps the argument pair's, and at a free constructor adds the ground of its
+    /// injectivity ([`ConstructorGround::of_decomposition`]); a symbol stated one way, or one way
+    /// by `injective{}()`, adds no constructor ground.
+    pub(crate) fn through_argument(same: SameApplication<'_>, argument: Apart) -> Self {
+        let lifted = same
+            .free_constructor
+            .map(ConstructorGround::of_decomposition);
+        Self {
+            leaf: argument.leaf,
+            lifted: argument.lifted.max(lifted),
+        }
     }
 
     /// Two written lists of different lengths ([`WrittenLists`]): by kk:t34-collection-values
@@ -1295,15 +1500,16 @@ impl Apart {
     /// element.
     #[must_use]
     pub(crate) fn of_list_lengths(lists: WrittenLists<'_>) -> Option<Self> {
-        (!lists.same_length()).then_some(Self(()))
+        (!lists.same_length()).then_some(Self::at(ApartLeaf::ListLengths))
     }
 
     /// Two written lists of one length ([`WrittenLists`]) whose items at one position are apart:
     /// by kk:t34-collection-values [ruling.kore] (2)(c), an element of both is one only where
     /// every pair of items at one position is equal, and an apart pair has no element in common.
+    /// The route is the item pair's.
     #[must_use]
-    pub(crate) fn through_list_item(lists: WrittenLists<'_>, _item: Apart) -> Option<Self> {
-        lists.same_length().then_some(Self(()))
+    pub(crate) fn through_list_item(lists: WrittenLists<'_>, item: Apart) -> Option<Self> {
+        lists.same_length().then_some(item)
     }
 
     /// Two applications of different symbols that a written sentence of the definition states
@@ -1324,7 +1530,7 @@ impl Apart {
             ) if left.name != right.name
                 && left.attributes.stated_facts().apart_from(&right.name) =>
             {
-                Some(Self(()))
+                Some(Self::at(ApartLeaf::StatedSymbols))
             }
             _ => None,
         }
@@ -1359,7 +1565,8 @@ impl Apart {
                 }
                 _ => false,
             };
-        (selected(left, right) || selected(right, left)).then_some(Self(()))
+        (selected(left, right) || selected(right, left))
+            .then_some(Self::at(ApartLeaf::Injection))
     }
 
     /// R-eq: disjoint denotations are equal exactly when both are empty.
@@ -2022,6 +2229,67 @@ mod tests {
         assert_eq!(pairs, [(&a, &b), (&var("X"), &c)]);
     }
 
+    /// The grounds of a constructor step (ruling a8): `kseq` against `dotk`, and either's
+    /// decomposition, rest on no reading (every reading of kk:t396 separates them alike); `kseq`
+    /// against another unstated constructor, and a constructor against a domain value, rest on
+    /// the attribute alone; a constructor against an injection reads nothing, kk:t401 and
+    /// kk:t399 being settled; two roots neither of which is a free constructor's ground nothing.
+    #[test]
+    fn constructor_grounds_part_kseq_injections_and_domain_values() {
+        let kseq = symbol("kseq", 2, |_| {});
+        let dotk = symbol("dotk", 0, |_| {});
+        let other = symbol("d", 1, |_| {});
+        let one = Term::raw_domain_value(sort(), "1");
+        let injection = Term::injection(Sort::simple("SortSub"), sort(), var("X"));
+        let sequence = apply(&kseq, vec![var("X"), var("Y")]);
+        let empty = apply(&dotk, Vec::new());
+        let another = apply(&other, vec![one.clone()]);
+        assert_eq!(
+            ConstructorGround::of_clash(&kseq, &dotk),
+            ConstructorGround::ReadingFree
+        );
+        assert_eq!(
+            ConstructorGround::of_decomposition(&kseq),
+            ConstructorGround::ReadingFree
+        );
+        assert_eq!(
+            ConstructorGround::of_clash(&kseq, &other),
+            ConstructorGround::AttributeOnly
+        );
+        assert_eq!(
+            ConstructorGround::of_differing_roots(&sequence, &empty),
+            Some(ConstructorGround::ReadingFree)
+        );
+        for (left, right) in [(&another, &one), (&one, &another)] {
+            assert_eq!(
+                ConstructorGround::of_differing_roots(left, right),
+                Some(ConstructorGround::AttributeOnly)
+            );
+        }
+        for (left, right) in [(&another, &injection), (&injection, &another)] {
+            assert_eq!(ConstructorGround::of_differing_roots(left, right), None);
+            let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {
+                panic!("a free constructor and an injection differ");
+            };
+            assert_eq!(
+                Apart::of_roots(witness, value(left), value(right)).constructor_ground(),
+                None
+            );
+        }
+        assert_eq!(ConstructorGround::of_differing_roots(&one, &injection), None);
+        // `kseq(X, Y)`'s decomposition reads nothing; `d(1)`'s rests on the attribute; a
+        // constant has no decomposition.
+        assert_eq!(
+            ConstructorGround::of_decompositions_within(&sequence),
+            Some(ConstructorGround::ReadingFree)
+        );
+        assert_eq!(ConstructorGround::of_decompositions_within(&empty), None);
+        assert_eq!(
+            ConstructorGround::of_decompositions_within(&apply(&kseq, vec![another, empty])),
+            Some(ConstructorGround::AttributeOnly)
+        );
+    }
+
     /// The remaining rows of `compare_roots`, and the witnesses built from them.
     #[test]
     fn distinct_roots_mint_clashes_and_apartness() {
@@ -2043,7 +2311,13 @@ mod tests {
         let clash = HeadClash::new(witness.release(), application.clone(), another.clone());
         assert_eq!(clash.left(), &application);
         assert_eq!(clash.right(), &another);
-        let _: Apart = Apart::of_roots(witness);
+        let apart = Apart::of_roots(witness, value(&application), value(&another));
+        // `c` and `d` are free constructors no sentence states apart: their distinctness rests
+        // on kk:t396's reading alone.
+        assert_eq!(
+            apart.constructor_ground(),
+            Some(ConstructorGround::AttributeOnly)
+        );
         assert_eq!(
             clash.clone().into_terms(),
             (application.clone(), another.clone())

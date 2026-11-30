@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c1289-kdeqoff-hook-eq-hook-only-g (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1289-KDEQOFF-HOOK-EQ-HOOK-ONLY-G"
+argument = '''
+The text: N declared with hook{}("INT.Int"); plus and minus at (N, N) : N declared with
+hook{}("INT.add") and hook{}("INT.sub"), function, total and functional; constructors go and c of
+one argument at N, with their one-value and apart axioms written by hand; one sentence of the text's
+own, \implies(\top, plus(X, Y) = minus(X, Y)); and the rewrite axiom go => c(minus(3, 1)), each
+literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. K's text states INT.add and INT.sub at (Int, Int) : Int, and N is declared with Int's
+sort hook, so both pass kk:t405-hook-attribute [ruling.kore] (2)'s test: the hooks give plus the sum
+and minus the difference at every pair (kk:t405-hook-attribute A), and N's elements are the
+integers, each literal one of them, distinct literals distinct (kk:t405-hook-attribute (D) and
+[ruling.kore] (3)).
+The sentence. Its premise holds everywhere, so it states plus(x, y) = minus(x, y) at every pair of
+integers. plus is a hook, so the sentence defines no value of plus: it is true or false of the two
+hooks' values. At x = 0, y = 1 the hooks give 1 and -1, distinct: the text states two values of one
+application there, and has no model (kk:t340-hook-eq-values, settled, form no-model;
+kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user (3)), whatever the run applies.
+The end: nomodel("kk:t340-hook-eq-values"). The run applies minus and never plus, and the end does
+not turn on it. No unsettled entry bears.
+What kore.k answers, and what this control kills. kore.k holds the sentence as plus's equation axiom
+and, plus carrying a hook, also as an equality of minus (kore.k section 6, equalitiesOf, eqDefines),
+and decides no sentence over Int's values against the hooks (hbKeep reads Bool's alone), so minus's
+application answers INT.sub's interim ticket KK-WAVE0-S2-HOOK-EQ (FLOW.toml waives the
+expectation). equation-of-hook-read-as-definition (MUTATIONS.toml) reads the sentence as plus's
+alone, as at a function the equation defines, and the run computes minus(3, 1) = 2: the finals
+c(2), a value where the text has no model.
+'''
+
+[[end]]
+nomodel = "kk:t340-hook-eq-values"
