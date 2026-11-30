@@ -4992,9 +4992,19 @@ module KORE-NATIVE
   // operand of the \equals:
   //   \equals{S, R}(f(T1..Tn), Q) or \equals{S, R}(Q, f(T1..Tn)), bare: f(T1..Tn) and Q have one
   //     value set at every valuation (introduction-to-matching-logic.tex:880-885);
-  //   \implies{R}(P, \equals{S, R}(Q, f(T1..Tn))), the mirrored form under a premise: so where P
-  //     holds. An \implies whose \equals has f's application first is f's equation axiom, and an
-  //     equality of its other operand where that is an application of a function symbol g.
+  //   \implies{R}(P, \equals{S, R}(Q, f(T1..Tn))), Q no application of a function symbol, the
+  //     mirrored form under a premise: so where P holds.
+  // An \implies whose \equals has a function symbol's application first, \implies(P, \equals(
+  // f(T1..Tn), Q)), is f's equation axiom (eqsOf) and an equality of no symbol, whatever symbol Q
+  // applies (k-rust-a8's ruling of 2026-11-30, KDEQOFF). It is a sentence about f's value: f's
+  // value at the arguments its patterns and premise admit, under f's restriction (its rank and an
+  // owise, t12), is Q's value there, which Q's own symbols give as anywhere a term is evaluated.
+  // Read also as an equality of Q's head g, g(..) = f(T1..Tn) under P, it would state of g what the
+  // axiom does not: an equality has no number, so f's restriction would be dropped; and g's values
+  // are stated by g's own sentences (at a hook, by the hook, kk:t405-hook-attribute (A)), of which
+  // this is none. What f's equations and g's sentences state together, two values meeting at an
+  // application of f, is a fact of f's equations, and kore.k judges it at f's application (two
+  // equations' values met, an equality against the equations: no model, section 7).
   // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
   // application is read as an equation's premise and right side are, and it has no number. No
   // simplification axiom is one.
@@ -5009,7 +5019,7 @@ module KORE-NATIVE
     => equalitiesOf(L, I +Int 1, Sy, At, bareEquality(ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), As), At, I, A, B, As, R, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, Sy, At, E)
-    => equalitiesOf(L, I +Int 1, Sy, At, addEquality(E, At, I, P, B, A, As, R))
+    => equalitiesOf(L, I +Int 1, Sy, At, #if fnApp(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(_) L, I, Sy, At, E) => equalitiesOf(L, I +Int 1, Sy, At, E) [owise]
   // A bare \equals(A, B): where it is such an overload axiom, A = Q(T1..Tn), under overload-equal

@@ -582,23 +582,12 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
 
-# A hook applied in the right side of another function's equation (INTB2's control; KDC600, measured
-# 2026-11-30 with main's krust at main and at INTB2's own commit 2a1a70caad: the same answer at both, so
-# no regression; the end was never reached). The end is ruled: plus is the sum (kk:t405-hook-attribute
-# (A)), f's two premises gt(X, 0) = true and = false are apart and decide f at every integer, so the text
-# has a model and f(2) = 3, f(-1) = 0, go's one successor c(3, 0) final. kore.k holds an equation axiom
-# \implies(P, \equals(f(X), B)) also as an equality of B's head where B applies a function symbol
-# (equalitiesOf, addEquality, section 6), so f(X) = plus(X, 1) is an equality of plus, and hookApp
-# answers INT.add's interim ticket where a sentence applies the hook (TICKETS.toml, KK-WAVE0-S2-ADD-EQ;
-# eqTicket). Whether such a sentence adds nothing to the hook turns on f's other sentences
-# (kk:t340-hook-eq-values), which kore.k does not decide there.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c600-intb2-hook-in-equation/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-ADD-EQ"
-reason = "ruling (A) and (D): plus is the sum and each \\dv one integer in an equation as at the start, and f's two equations under apart premises give f(2) = plus(2, 1) = 3 and f(-1) = 0, so the end is {c(3, 0)}; kore.k reads f(X) = plus(X, 1) also as an equality of plus (equalitiesOf) and answers INT.add's interim hook-equation ticket at f(2)'s right side"
+# c600-intb2-hook-in-equation (a hook applied in the right side of another function's equation, INTB2's
+# control) had an expectation waiver here (ticket KK-WAVE0-S2-ADD-EQ, KDC600): kore.k held f's equation
+# axiom f(X) = plus(X, 1) also as an equality of plus. Since KDEQOFF (k-rust-a8's ruling of 2026-11-30)
+# an equation axiom is an equality of no symbol (kore.k section 6, equalitiesOf), and c600 reaches its
+# end {c(3, 0)} (krust krun, answer.ts --expect), so the waiver is gone; mutation
+# equation-read-as-right-head-equality restores the equality.
 
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),

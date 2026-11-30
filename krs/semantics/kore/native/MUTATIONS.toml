@@ -1072,6 +1072,14 @@ misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its
   find = '''requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)'''
   replace = '''requires Stk ==K .List andBool notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)'''
 
+[[mutation]]
+id = "equation-read-as-right-head-equality"
+misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a function symbol f is also an equality of Q's head g where Q applies a function symbol, g(..) = f(T1..Tn) under P, so a sentence about g (kore.k before KDEQOFF; against k-rust-a8's ruling of 2026-11-30, kore.k section 6: the axiom is a sentence about f's value and an equality of no symbol, its right side a term evaluated by its own symbols, and g's values are g's own sentences' to state, a hook's the hook's, kk:t405-hook-attribute (A)). The one edit, at equalitiesOf's \\implies rule, holds the equality of Q's head again. native/controls/c600-intb2-hook-in-equation kills it: f(X) = plus(X, 1) under gt(X, 0) = true is then an equality of plus, a sentence applying INT.add, and go => c(f(2), f(-1)), whose end is {c(3, 0)}, answers KK-WAVE0-S2-ADD-EQ"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> equalitiesOf(L, I +Int 1, Sy, At, #if fnApp(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi)'''
+  replace = '''=> equalitiesOf(L, I +Int 1, Sy, At, addEquality(E, At, I, P, B, A, As, R))'''
+
 # --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
 
 [[mutation]]
