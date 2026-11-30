@@ -279,7 +279,7 @@ pub(crate) fn run_session(
     let memo_build = match (
         options.memo,
         tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()),
-        kink_campaign::kink_build(),
+        crate::evaluation::evaluation_identity(),
     ) {
         (MemoUse::On, None, Ok(build)) => Some(build),
         _ => None,
@@ -1484,9 +1484,9 @@ pub(crate) fn tier1_store(
     if let Some(reason) = tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()) {
         return Err(reason.to_owned());
     }
-    let build = kink_campaign::kink_build().map_err(|e| {
+    let build = crate::evaluation::evaluation_identity().map_err(|e| {
         format!(
-            "tier 1 is disabled: kink's build identity is unknown ({e}); every mutation runs live"
+            "tier 1 is disabled: kink's evaluation identity is unknown ({e}); every mutation runs live"
         )
     })?;
     let evidence = manifest.end_renderer.evidence().map_err(|e| {

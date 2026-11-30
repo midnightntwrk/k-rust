@@ -247,11 +247,11 @@ pub fn execution_budget(budget: Budget) -> ExecutionBudget {
     }
 }
 
-/// The result key: schema version, kink's build identity `kink_build` (kink-campaign
-/// `identity::kink_build`, the running executable's digest, which guards every piece of verdict
-/// code, versioned or not; packet CACHE-ID-fix-1), kink's semantics identity `kink` (the k-rust
-/// revision, the definition exclusions, the execution request, ...; packet CACHE-ID, re-pin
-/// R0-tail review 1 minor), the execution digest `{kind, digest}` (`digest::execution_digest`),
+/// The result key: schema version, kink's evaluation identity `evaluation`
+/// (`crate::evaluation`, which guards every piece of verdict code, versioned or not; the
+/// executable's digest `kink_build` from packet CACHE-ID-fix-1 until 2026-11-30), kink's
+/// semantics identity `kink` (the k-rust revision, the definition exclusions, the execution
+/// request, ...; packet CACHE-ID, re-pin R0-tail review 1 minor), the execution digest `{kind, digest}` (`digest::execution_digest`),
 /// the program digest and the budget ([`budget_value`]), and the program's stop
 /// (`FlowManifest::program_stop`: the rules and the program's count) when the manifest declares
 /// one; without one the key has no `stop`, and is the key it was before stops existed. Where a
@@ -259,8 +259,8 @@ pub fn execution_budget(budget: Budget) -> ExecutionBudget {
 /// template binders, which decide the bindings every baseline run records), the key names it
 /// (`syntax`); kink-flow's own selection is a function of the definition, which the execution
 /// digest names, so without a front end's the key has no `syntax`. A record
-/// written by another build, or by one before CACHE-ID-fix-1 (whose key has no `kink_build`),
-/// misses and is recomputed. `kink_build` is `None` when the executable cannot be read; such a
+/// written by other code, or by one before 2026-11-30 (whose key has no `evaluation`),
+/// misses and is recomputed. `evaluation` is `None` when the identity is unknown; such a
 /// key is never read or written ([`update_results`]). Where the manifest declares observation
 /// channels, the key names the declaration (`observe`, `FlowManifest::observe_value`), on which
 /// the record's channels and whether the program is a prefix program depend; without one the key
@@ -269,14 +269,14 @@ pub fn result_key(
     execution: ExecutionDigest,
     program: Sha256Digest,
     budget: Budget,
-    kink_build: Option<Sha256Digest>,
+    evaluation: Option<Sha256Digest>,
     stop: Option<Value>,
     syntax: Option<Value>,
     observe: Option<Value>,
 ) -> Value {
     let mut key = json!({
         "schema_version": RESULT_SCHEMA_VERSION,
-        "kink_build": kink_build.map(|build| build.to_string()),
+        "evaluation": evaluation.map(|identity| identity.to_string()),
         "kink": kink_campaign::kink_identity(),
         "execution": execution.value(),
         "program": program.to_string(),
@@ -2854,7 +2854,7 @@ pub(crate) fn update_results_with<'r>(
     let execution = execution_digest(manifest, spec);
     let store = Store::new(cache);
     let directory = cache.join("results").join(execution.digest.to_string());
-    let build = kink_campaign::kink_build().ok();
+    let build = crate::evaluation::evaluation_identity().ok();
     let mut mismatches = Vec::new();
     let context = ProgramContext {
         spec_digest,
@@ -2963,8 +2963,8 @@ pub const RESULT_CACHE_Z3: &str = "the result cache is off under the z3 profile 
      queries are bounded by the clock: an answer then depends on the host's load, which no key \
      can name, so a baseline class is not a function of its key; every program runs live";
 /// Why the result cache is off when kink's build identity is unknown (packet CACHE-ID-fix-1).
-pub const RESULT_CACHE_NO_BUILD: &str = "kink's build identity is unknown (the executable cannot \
-     be read): the result cache is neither read nor written";
+pub const RESULT_CACHE_NO_BUILD: &str = "kink's evaluation identity is unknown (the build could \
+     not be described): the result cache is neither read nor written";
 
 /// kink's build identity when the result cache of runs on backends built with `solver` is on,
 /// else why it is off: under the Z3 profile when the key cannot name the Z3 build (kink-native
@@ -2975,7 +2975,7 @@ pub fn result_store(solver: k_rust::backend::BackendOptions) -> Result<Sha256Dig
     if !kink_native::solver_answers_keyed(solver) {
         return Err(RESULT_CACHE_Z3);
     }
-    kink_campaign::kink_build().map_err(|_| RESULT_CACHE_NO_BUILD)
+    crate::evaluation::evaluation_identity().map_err(|_| RESULT_CACHE_NO_BUILD)
 }
 
 /// A document's `result_cache` for runs on backends built with `solver`:
@@ -2990,7 +2990,7 @@ struct ProgramContext<'a> {
     spec_digest: Sha256Digest,
     /// The execution digest, which keys the records.
     execution: ExecutionDigest,
-    /// kink's build identity, the key's `kink_build`; `None` when the executable cannot be read.
+    /// The evaluation identity, the key's `evaluation`; `None` when the build is undescribed.
     build: Option<Sha256Digest>,
     /// kink's build identity when the result cache is on, else why it is off ([`result_store`]):
     /// no record is then read or written.

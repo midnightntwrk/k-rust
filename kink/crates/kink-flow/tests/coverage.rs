@@ -575,13 +575,6 @@ fn a_flagged_definition_judges_each_program_by_its_short_circuit_readings() {
     }
 }
 
-/// The build identity of the executable at `path`, as its records name it.
-fn build_of(path: &Path) -> String {
-    kink_campaign::identity::build_identity_of(path)
-        .unwrap()
-        .to_string()
-}
-
 /// The empty generation a zero-mutant campaign runs (as kink-corpus `baseline_only`).
 fn run_together(
     spec: &kink_flow::AdmittedSpec,
@@ -2914,24 +2907,29 @@ endmodule
         assert_eq!(run(&manifest, true).1, EXIT_YES);
     }
 
-    /// Packet CACHE-ID-fix-1 (CACHE-ID review 1 major): every record key holds the build that wrote
-    /// it (`kink_build`, the executable's digest), so a record another build wrote is recomputed even
+    /// Packet CACHE-ID-fix-1 (CACHE-ID review 1 major): every record key holds the code that wrote
+    /// it (`evaluation`, the evaluation identity since 2026-11-30; before, `kink_build`, the
+    /// executable's digest), so a record other code wrote is recomputed even
     /// when every semantics-identity component is equal; the code that decides a result class mostly
     /// has no version constant. Forged first: each forged record claims `unknown` under another
     /// build, or under none (the key of a build before CACHE-ID-fix-1), and the row is the live
     /// `comparable`. Then two real builds: the `kink-flow` binary and this test binary write the
-    /// same cache in turn, and each recomputes every record the other wrote.
+    /// same cache in turn, and each recomputes every record the other wrote: this test binary's
+    /// identity digests its executable, since it runs no declared front end (`evaluation`,
+    /// "Front ends"), and the binary's does not.
     #[test]
     #[ignore = "kink"]
     fn a_record_written_by_another_build_is_recomputed() {
         let manifest = fixture("calc", "build").join("FLOW.toml");
         let programs = ["add", "nested", "sub", "inline"];
-        let this_build = build_of(&std::env::current_exe().unwrap());
+        let this_build = kink_flow::evaluation::evaluation_identity()
+            .unwrap()
+            .to_string();
         let (first, status) = run(&manifest, false);
         assert_eq!(status, EXIT_YES, "{first:#}");
         for id in programs {
             assert_eq!(
-                read_json(&record_path(&manifest, &first, id))["key"]["kink_build"],
+                read_json(&record_path(&manifest, &first, id))["key"]["evaluation"],
                 this_build,
                 "{id}"
             );
@@ -2945,9 +2943,9 @@ endmodule
                 let path = record_path(&manifest, &first, id);
                 let mut record = read_json(&path);
                 match build {
-                    Some(build) => record["key"]["kink_build"] = json!(build),
+                    Some(build) => record["key"]["evaluation"] = json!(build),
                     None => {
-                        record["key"].as_object_mut().unwrap().remove("kink_build");
+                        record["key"].as_object_mut().unwrap().remove("evaluation");
                     }
                 }
                 record["class"] = json!("unknown");
@@ -2970,13 +2968,17 @@ endmodule
             );
             for id in forged {
                 let record = read_json(&record_path(&manifest, &first, id));
-                assert_eq!(record["key"]["kink_build"], this_build, "{build:?}");
+                assert_eq!(record["key"]["evaluation"], this_build, "{build:?}");
                 assert_eq!(record["class"], "comparable", "{build:?}");
             }
         }
         // Two real builds share the cache.
         let binary = Path::new(env!("CARGO_BIN_EXE_kink-flow"));
-        let binary_build = build_of(binary);
+        let binary_build = kink_patch::payload_digest(
+            kink_flow::evaluation::EVALUATION_DOMAIN,
+            kink_flow::evaluation::DESCRIPTION.as_bytes(),
+        )
+        .to_string();
         assert_ne!(binary_build, this_build);
         let results_by_binary = || {
             let output = Command::new(binary)
@@ -2997,7 +2999,7 @@ endmodule
         assert_eq!(rows(&by_binary), all(false));
         for id in programs {
             assert_eq!(
-                read_json(&record_path(&manifest, &first, id))["key"]["kink_build"],
+                read_json(&record_path(&manifest, &first, id))["key"]["evaluation"],
                 binary_build,
                 "{id}"
             );

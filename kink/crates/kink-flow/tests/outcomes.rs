@@ -2604,7 +2604,7 @@ endmodule
     #[test]
     #[ignore = "kink"]
     fn hand_edited_contexts_and_records_are_ignored() {
-        // (c): a hand-changed context field (kink_build, and the k_rust_revision and result_schema
+        // (c): a hand-changed context field (evaluation, and the k_rust_revision and result_schema
         // of the context's kink identity, packet CACHE-ID), a hand-changed baseline run digest
         // (record digest recomputed), a record whose digest does not recompute and a record whose
         // outcome contradicts its slots each miss. One forgery per mutation file, so one run checks
@@ -2615,7 +2615,7 @@ endmodule
         for (id, field, value) in [
             (
                 "add-becomes-sub",
-                "/context/kink_build",
+                "/context/evaluation",
                 json!("0".repeat(64)),
             ),
             (

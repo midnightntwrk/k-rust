@@ -210,7 +210,7 @@ fn key_parts(dir: &Path, list: &str, id: &str) -> KeyParts {
     let mutations = MutationList::read(&dir.join(list)).unwrap();
     KeyParts {
         spec: spec_digest(&manifest, &spec.loaded.files),
-        build: kink_campaign::kink_build().expect("the test binary is readable"),
+        build: kink_flow::evaluation::evaluation_identity().expect("the build is described"),
         mutation: mutations
             .mutations
             .into_iter()
@@ -255,7 +255,7 @@ fn resolution_key_of(
 ) -> Value {
     with_solver(json!({
         "version": version,
-        "kink_build": build.to_string(),
+        "evaluation": build.to_string(),
         "kink": kink,
         "spec": spec.to_string(),
         "mutation": edits_of(mutation),
@@ -267,7 +267,7 @@ fn resolution_key_of(
 fn census_key_of(version: &str, build: Sha256Digest, kink: &Value, spec: Sha256Digest) -> Value {
     with_solver(json!({
         "version": version,
-        "kink_build": build.to_string(),
+        "evaluation": build.to_string(),
         "kink": kink,
         "spec": spec.to_string(),
     }))
@@ -429,7 +429,7 @@ mod kink_tier {
             })
             .collect::<Vec<_>>();
         let spec = spec_digest(&manifest, &files);
-        let build = kink_campaign::kink_build().expect("the test binary is readable");
+        let build = kink_flow::evaluation::evaluation_identity().expect("the build is described");
         let (key, path) = (
             memo::census_key(spec, build, budget()),
             memo::census_path(&cache, spec),

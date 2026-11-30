@@ -68,6 +68,7 @@ pub mod declared_ends;
 pub mod determination;
 pub mod digest;
 pub mod domain;
+pub mod evaluation;
 pub mod evidence;
 pub mod exclusion;
 pub mod expect;
@@ -151,7 +152,7 @@ pub use verdicts::verdicts;
 /// sources; GUIDE-USABILITY 5), so two builds of one k-rust version from different sources are
 /// told apart, as the fuzz report's `identity.k-rust-revision` tells them. The semantics identity's
 /// component `kink.k_rust_revision` and the cache keys keep the version
-/// (`kink_native::K_RUST_REVISION`): a key already names the executable (`kink_build`).
+/// (`kink_native::K_RUST_REVISION`): a key already names the code (`evaluation`, [`evaluation`]).
 #[must_use]
 pub fn k_rust_revision() -> String {
     k_rust::build_identity()

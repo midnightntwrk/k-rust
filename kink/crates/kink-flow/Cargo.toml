@@ -43,6 +43,13 @@ toml.workspace = true
 [target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
 tikv-jemallocator = "0.5.4"
 
+# The build script (build.rs) that writes the evaluation description: `cargo metadata`'s JSON
+# and `Cargo.lock`'s and the registry's TOML, read with the crates the library already uses, so
+# no package is added to the lockfile.
+[build-dependencies]
+serde_json.workspace = true
+toml.workspace = true
+
 [features]
 # The Z3 solver profile, default as for kink-native, kink-campaign and kink-corpus (k-rust's
 # default build is Z3); it forwards to theirs, and lets the tests choose their profile column with

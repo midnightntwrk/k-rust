@@ -45,7 +45,7 @@
 //!   `baseline_run_sha256` names, and of the two definitions.
 //!
 //! The run's stop (`[stop]`, the context's `stop`), the projection (`oracles`, `not_compared`),
-//! the build (`kink_build`, `kink`, `profile`) and the definition (`execution_digest`) are in
+//! the code (`evaluation`, `kink`, `profile`) and the definition (`execution_digest`) are in
 //! the context too. What is not a fact of the run is excluded: a judgement of the run the backend
 //! refused (kink-campaign `RunNotes::unjudged`: a refused stack segment, solver initialization or
 //! prelude makes its slots `unknown`, possibly for the host's reason; and a definition whose
