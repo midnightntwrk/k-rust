@@ -535,7 +535,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // the `RANGEMAP.choice` arm (class `item`) added; -> 1bb0c8ce at the decided hook readings, the
     // `letter-case` arm gone; -> 7921469a at the RANGEMAP remainder, the `rangemap-order` arm
     // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; -> c29fd83a at
-    // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; as the doc
+    // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; -> be2cd109
+    // at rel66, `STRING.string2token` gone from the outside-domain arm, its text naming no element
+    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); as the doc
     // above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
@@ -555,7 +557,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "c29fd83a72dbcb4c60d7e696c55b1ee0d604f1428b2aee5c9cbf745a36bcb025".to_owned()
+                "be2cd10937ab82efae7d1fcc8c2c062c95c18a1ce721b47a28295664bf81226d".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -608,7 +610,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
-            - K_RUST_STRING_ROWS_HOOKS.len(),
+            - K_RUST_STRING_ROWS_HOOKS.len()
+            - K_RUST_STRING_TOKEN_ROW_HOOKS.len(),
         "{hooks:?} {served:?}"
     );
     hooks.extend(served);
@@ -640,6 +643,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(*hook)
                 && !K_RUST_STRING_ROWS_HOOKS.contains(*hook)
+                && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -653,6 +657,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
+            - K_RUST_STRING_TOKEN_ROW_HOOKS.len()
     );
     // rel22: the hook it removed is a decided registry point a run records, on none of kink's
     // lists and no census hook; it was no census hook before either, and k-rust's classes are
@@ -692,6 +697,17 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_GAP_A1_HOOKS.contains(&hook)
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
+    // rel66: the hook it removed was a K2 hook, and none another's.
+    for hook in K_RUST_STRING_TOKEN_ROW_HOOKS {
+        assert!(
+            K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !K_RUST_GAP_A1_HOOKS.contains(&hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
+                && !K_RUST_SILENT_POINT_HOOKS.contains(&hook)
+                && !K_RUST_STRING_ROWS_HOOKS.contains(&hook),
             "{hook}"
         );
     }
@@ -1036,6 +1052,13 @@ const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
 /// that a strict run stops at and a default-mode run records
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "STRING.rfind"];
+
+/// The hook KCore's rel66 (row string-to-token-no-element, kk:t529-string2token-hooked-sort,
+/// decided `unnamed-element`) removed from k-rust's `chosen_value`: `String2Token` of a text that
+/// names no element of its hooked sort, at a partial declaration, was classified `outside-domain`
+/// and is now that decided registry row, which a strict run stops at and a default-mode run
+/// records (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
 
 /// The hook k-rust rel22 (KCore's row float-nan-literal-identity, kk:t90-float-literal-forms,
 /// point nan-literal-identity, decided `one-positive-nan`) removed from k-rust's `chosen_value`:
@@ -2882,6 +2905,13 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
 /// their other values a text's, and the census reads the same.
 ///
+/// Re-pin for rel66 (2026-11-30; k-rust krust-rel66-str2token, re-pinned by e1 in `bff958a4e8`;
+/// text only): the `outside-domain` row (911afa44 -> b92e0511) drops "a partial `String2Token`",
+/// a text naming no element now being the decided row string-to-token-no-element
+/// (`implementation_chosen_hooks_are_k_rusts`). The clause names a `STRING` hook, none of this
+/// list; the ECDSA and BN128 clauses of the row are byte-identical. So the crypto hooks' open
+/// values are still exactly class `outside-domain`, and the census reads the same.
+///
 /// Re-pin for the decided hook readings (2026-11-28; k-rust krust-decided-hook-readings; text
 /// only): the "Not open" line (cd16990f -> 4a67d066) drops its clause "`String2Bytes` and
 /// `Bytes2String` (one byte per code point, AM-1)": AM-1 is retired and the map is the decided
@@ -2934,7 +2964,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "911afa44e4e60a63c83f9aacc6c0e8ee8ec4207008fac736cf815fda2c7dfb22",
+                "b92e051109960b3b17448c4e0ea6aa37271a88a430189abe55975318334a798d",
             ),
             passage(
                 "## Implementation-chosen hook values",
