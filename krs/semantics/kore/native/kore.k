@@ -16798,8 +16798,8 @@ module KORE-NATIVE
   // and exponentFloat is total, so its value is one integer the text does not name (t728 (3), (4)(b);
   // kk:t296-total-silent-hook): the unnamed application, rule t728-exponent-zero-unnamed. Alternative:
   // the reading field, e + 2^(M-1) - 1 at a normal datum and 0 at a zero (t728-field-taken, both
-  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a NaN literal and a
-  // token keep their own tickets, a subnormal datum ticketFloatPointUnread, a past-range literal its
+  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a token keeps its own
+  // ticket (a NaN literal: FLOATNAN, below), a subnormal datum ticketFloatPointUnread, a past-range literal its
   // ticket as at every hook but the four t296 rules name.
   //   FLOATNAN: at a NaN literal, under the decided reading exponent, the value is the e of (+ or -)
   // 1.f x 2^e, and a NaN, no number, has none (t728 (6): "under exponent no exponent"), whichever NaN
