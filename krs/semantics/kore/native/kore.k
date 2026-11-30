@@ -2888,7 +2888,9 @@ module KORE-NATIVE
   // the scope this function reads no one-way fact from the attribute: t801's symbols have their own
   // rule (injFunctionOneWay, below), and at r|-> t469's default
   // states nothing beyond r|->'s equations, which the hook convention adds at every proper range
-  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact there. Every operand is total
+  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact from the attribute
+  // there; what those equations give, r|-> one way at proper Int ranges by what an element is, the
+  // matcher reads (section 4, rule [t469-element-proper-range-one-way]). Every operand is total
   // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
   rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
@@ -3009,7 +3011,8 @@ module KORE-NATIVE
   // kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
   // the facts' first Set), and "it states no value at any argument" (so oneValueWhy reads no one
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
-  // no hook. r|-> is t469's; at every hooked symbol, _|->_ and SetItem among them, the hook
+  // no hook. r|-> is t469's (its one way at proper Int ranges, by what an element is, is the
+  // matcher's rule [t469-element-proper-range-one-way], section 4); at every hooked symbol, _|->_ and SetItem among them, the hook
   // convention (kk:t405-hook-attribute [ruling.kore] (2)) adds the equations that give its values,
   // so the symbol heads an equation and the attribute states nothing. So a hooked symbol is excluded
   // because the hook convention's equations head it (t405 [ruling.kore] (2)), and a convention's
@@ -3493,6 +3496,24 @@ module KORE-NATIVE
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule: it is
   // the mutation t764-maps-taken of rule t764-rest-keeps-models (below, the whole-text check).
   rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
+  // Two range map elements at proper Int ranges (lane T469APART). R1 r|-> V1 at [I1, J1), I1 < J1,
+  // is the range map binding each key of [I1, J1) to V1 (kk:t469-rangemap-element-choice-writings
+  // (1); the hook gives r|-> that operation, one element, kk:t405-hook-attribute [ruling.kore] (2)),
+  // and a range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). A proper range
+  // holds a key, so its key set fixes both bounds: two such elements are one range map exactly where
+  // their bounds are one and their values one element. So r|-> is one way at proper Int ranges, by
+  // what an element is and not by its attribute: the registry's default injectivity-unless-equated
+  // (row rangemap-element-injective) says injective{}() states nothing at r|-> beyond the hook
+  // convention's equations, and this fact is one of theirs, under every reading of the point
+  // (injective-word adds it at every argument; t469's default reason, "r|-> is injective at proper
+  // ranges all the same"). The rule reads it where both terms are ground applications of one symbol
+  // hooked RANGEMAP.elementRng at t405 [ruling.kore] (2)'s signature (c1Sym), each read by RMGUARD's
+  // reader (rmShown, section 12) as exactly one proper-range item: an argument pair apart makes the
+  // two apart ([t469-element-apart-argument]); otherwise the verdict is the same-head rule's
+  // (argsDone). Anywhere else (a variable, a bound no Int literal, an empty or reversed range, an
+  // operand no range term) the same-head rule answers as before, where r|->'s one-way fact is
+  // oneWayWhy's: no attribute reading enters the guard, so the rule holds without injective{}().
+  rule [t469-element-proper-range-one-way]: match(Fa, P:KorePattern, T:KorePattern) => rmElemMatch(Fa, P, rmElemArgs(Fa, P, T)) requires rmElemPair(Fa, P, T) [priority(42)]
   // RANGEMAP.choice at a range map binding two or more keys, compared with a term (lane CHOICEKEYS;
   // kk:t716-rangemap-choice-which-key, under its decided default rest and t469's choice-key; section
   // 12 (d), rmChMatch): the unnamed application ch(M) denotes, in each interpretation, one of the keys
@@ -3503,6 +3524,9 @@ module KORE-NATIVE
   // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
   // side as an Int key (rmKey); any other pair is left to them.
   rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
+  // The two rules of priority 42 are apart by their operands' heads: [t469-element-proper-range-one-way]
+  // reads two applications of one symbol hooked RANGEMAP.elementRng, [t716-choice-keys-match] a pair
+  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead).
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -3580,6 +3604,27 @@ module KORE-NATIVE
   rule t764Held(_, _, _) => false [owise]
   rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => t764Held(Fa, P, T) orBool t764HeldAll(Fa, Ps, Ts)
   rule t764HeldAll(_, _, _) => false [owise]
+  // The two elements' guard and verdict ([t469-element-proper-range-one-way], above). Each operand is
+  // total (c1Sym, hookOf, freeVars, rmShown), so the value does not hang on whether andBool reads its
+  // second operand.
+  syntax Bool  ::= rmElemPair(Facts, KorePattern, KorePattern) [function, total, symbol(rmElemPair)]
+                 | rmElemProper(Facts, KorePattern)            [function, total, symbol(rmElemProper)]
+                 | rmOneItem(Dec)                              [function, total, symbol(rmOneItem)]
+  syntax Acc   ::= rmElemArgs(Facts, KorePattern, KorePattern) [function, total, symbol(rmElemArgs)]
+  syntax Match ::= rmElemMatch(Facts, KorePattern, Acc)        [function, total, symbol(rmElemMatch)]
+  rule rmElemPair(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), `kore'App`(F, .KoreSorts, Ts:KorePatterns))
+    => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.elementRng"
+       andBool rmElemProper(facts(Fu, Di, In, At, Sy), `kore'App`(F, .KoreSorts, Ps))
+       andBool rmElemProper(facts(Fu, Di, In, At, Sy), `kore'App`(F, .KoreSorts, Ts))
+  rule rmElemPair(_, _, _) => false [owise]
+  rule rmElemProper(Fa, P:KorePattern) => freeVars(P, .Set) ==K .Set andBool rmOneItem(rmShown(noWhy, Fa, P))
+  rule rmOneItem(decItems(ListItem(_:RItem))) => true
+  rule rmOneItem(_) => false [owise]
+  rule rmElemArgs(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
+    => matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))
+  rule rmElemArgs(_, _, _) => acc(.Map, false, false, why(unsupported(ticketUnbuilt()))) [owise]   // rmElemPair reads two applications: none reaches it
+  rule [t469-element-apart-argument]: rmElemMatch(_, _, acc(_, true, _, _)) => apart
+  rule rmElemMatch(Fa, P:KorePattern, A) => argsDone(Fa, P, A) [owise]
   // The whole-text check of kk:t764-array-sort's point (read before any step, arrayMapsBy, section
   // 5). The reading maps makes two arrays one element where they have one length and one value at
   // every index below it, and so leaves no model of any text that holds ARRAY's sentences, wherever
@@ -4592,14 +4637,18 @@ module KORE-NATIVE
   // symbol the hook convention adds the equations that give
   // its values (kk:t405-hook-attribute [ruling.kore] (2)), from which neither its one-way fact (rule
   // [t801-unless-equated-one-way] excludes every hooked symbol; at r|-> t469 (1) makes it one way at
-  // proper ranges) nor its apart facts are read (section 3). A missing fact there answers the
+  // proper ranges, which the matcher reads at two ground elements there, rule
+  // [t469-element-proper-range-one-way], and nowhere else) nor its apart facts are read (section 3). A missing fact there answers the
   // ticket an unstated fact answers, so the answer cannot tell them apart; the match can: with the
   // hooked symbols' one-way facts, and their apart facts against every other symbol of L and T,
   // supplied (readSupplied), a verdict that rested on one of them changes, and one that did not
   // is the same term ([t423-condnf-read]). The split is taken only where it is the same: then the
   // verdict does not rest on a hooked symbol's one-way or apart fact, and the ticket stands where
-  // it does (c1784: g(X, X) against g(m1, m2), whose two range maps are apart only by r|->'s one-way
-  // fact, which the hook states and kore.k does not read). The supplied facts decide no answer:
+  // it does (g(X, X) against g([0, 1) r|-> 1, .RangeMap), whose two range maps are apart only by
+  // r|->'s apart fact against the unit, which the hook states and kore.k does not read, by the
+  // rules, not measured; at c1784's
+  // g(m1, m2) the matcher reads r|->'s one way since T469APART, [t469-element-proper-range-one-way],
+  // and no split is asked). The supplied facts decide no answer:
   // only the comparison is read. Its limits: it supplies the facts one way only (apart, one way),
   // so a verdict a hook would decide by equating two terms (p(h(a)) against p(h(b)), p with no
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
@@ -5744,23 +5793,66 @@ module KORE-NATIVE
   //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
   //     operands again, and the combination is made under each; two forks keep the first, and
   //     the other is met again in each branch;
-  //   - an unsupported answer beside anything else is unsupported: the other operand's answer,
-  //     open or no model, may not stand where a construct is not read (beside an open: ruled);
+  //   - an unsupported answer beside anything else but the case below is unsupported: the other
+  //     operand's answer, open or no model, may not stand where a construct is not read (beside an
+  //     open: ruled);
   //     two unsupported give the lesser ticket, either being true, so the result is one whatever
   //     the order;
+  //   - but a no model that rests on the text alone beside an unsupported answer is that no model
+  //     (WORSEEV, k-rust-a8's principle of 2026-11-30): where no reading of any point gives the
+  //     text a model, no reading of the construct the ticket names gives it one, and the theory
+  //     has none whatever that construct means (a theory with no model has no final configuration
+  //     in any model, kk:t340-hook-eq-values [ruling] (6)). Which no models rest on the text alone
+  //     is noModelByText's (below); every other no model beside a ticket keeps the ticket, since
+  //     whether the text has a model may then depend on the point the ticket leaves unread;
   //   - no model beside an open is no model: each operand is evaluated under the same readings
   //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
   //     theory has no model there under each of them; a settled no-model (nomodel(Id)) before the
-  //     interim, and two settled ones the lesser id;
+  //     interim, a no model on the text alone before one that is not, and two others of one rank
+  //     the lesser id;
   //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
   //     commutes.
-  // The stops of t409's live classes combine by the same cases (stopsOfClasses, below).
+  // The stops of t409's live classes combine by the same cases (stopsOfClasses, below). Every
+  // caller of worseEv (the conjuncts of a premise, jAnd; the disjuncts of a right side, unionEv; an
+  // application's arguments, consArg; the members at a number, meetEv; the equalities, against;
+  // the stops of a step, stepAdd, reqStopsAt; a fork's classes, stopsOf, stopsOfClasses) takes the
+  // text-only no model first: it holds of the whole theory, so it holds whichever operand, branch
+  // or class met it, and whatever the others answer.
   syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
   rule evRank(evNeeds(_, _)) => 7
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
   rule evRank(evNoModel) => 4
-  rule evRank(evNoModelAt(_)) => 4
+  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Id)) => #if noModelByText(Id) #then 6 #else 4 #fi
   rule evRank(_) => 0 [owise]
+  // Whether the no model a settled entry Id rules, as kore.k produces it, rests on the text alone
+  // (WORSEEV): decided under every reading of every point, from the written sentences and settled
+  // entries only. The entry being settled is not enough: the producer must read no decided default
+  // and no fact whose source may be one. kore.k's producers of evNoModelAt, by case:
+  //   - kk:t340-hook-eq-values (rule [t340-hook-eq-false-no-model], section 11): a written sentence
+  //     about a BOOL hook at its library signature, false of the hook's values at one valuation of
+  //     its Bool variables. It is decided once where the context is built (hbKeep), from the
+  //     sentence, the hook and sort-hook attributes written on the declarations (h1Sym's signature
+  //     test, domainSort) and the hook's values over Bool's two elements (kk:t405-hook-attribute
+  //     [ruling.kore] (D)); it reads no fact, no reading Sg and no valuation of the run. On the text
+  //     alone: it dominates (rule [worseev-t340-text-alone]).
+  //   - kk:t12-eq-priority-owise (agreed, section 6): an equality's value against the restricted
+  //     equations' value, judged apart by sameSets over the facts. A fact holds where the text
+  //     writes it or where a decided default states it (section 3: kk:t493-injective-attribute-alone's
+  //     injectivity-unless-equated, kk:t400-ctor-functional's one-value, among others), and the
+  //     facts do not carry their source; the equations' value rests too on the walk's order
+  //     (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder) and on numbers a
+  //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: the ticket
+  //     stands (rule [worseev-other-id-not-text]).
+  //   - evOfEnd(noModelEndAt(Id)) (classesAt, section 7): a fork whose every class ended in the one
+  //     id Id; it is that id's case.
+  // evNoModel, a no model by no settled id (noModelAnswer: twoValues, meetJd, agreed's unruled
+  // case, settled), reads the facts as t12's does and has no id: kore.k cannot tell, and the ticket
+  // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
+  // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
+  // modelOf and ioResultBy: unitNoModel, t770NoModel) and never meet worseEv.
+  syntax Bool ::= noModelByText(String) [function, total, symbol(noModelByText)]
+  rule [worseev-t340-text-alone]: noModelByText(Id) => true requires Id ==String hookEqValues()
+  rule [worseev-other-id-not-text]: noModelByText(Id) => false requires Id =/=String hookEqValues()
   syntax Bool ::= isUnsupported(Answer) [function, total, symbol(isUnsupported)]
   rule isUnsupported(unsupported(_)) => true
   rule isUnsupported(_) => false [owise]
@@ -5770,10 +5862,12 @@ module KORE-NATIVE
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires notBool T2 <String T1
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires notBool T2 <String T1
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires T2 <String T1
-  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T)
-  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T)
+  // Two settled no models of one rank (worseev-text-nomodel-rank), the lesser id; of two ranks the
+  // rank rules above decide, the one on the text alone.
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires noModelByText(T1) ==Bool noModelByText(T2) andBool notBool T2 <String T1
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires noModelByText(T1) ==Bool noModelByText(T2) andBool T2 <String T1
+  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires notBool noModelByText(T)
+  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires notBool noModelByText(T)
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
