@@ -4002,8 +4002,8 @@ misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no
     => sCons(sw(Fa, M [ kvIs(\dv { K } ( L )) <- `kore'App`(#token("inj", "KoreId"), `kore'Sorts`(K, `kore'Sorts`(kitemSort(), .KoreSorts)), `kore'Patterns`(strDv(K, unquote(kstring(L)) +String "0"), .KorePatterns)) ], Bd, P), swRest(Fa, M, Bd, \dv { K } ( L ), `kore'Patterns`(Q, Qs)))'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)'''
-  replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ kvarOf(Fa, {M [ X ]}:>KorePattern) ] orDefault M [ X ]}:>KorePattern) requires X in_keys(M)'''
+  find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M:Map [ X ]}:>KorePattern) requires X in_keys(M)'''
+  replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M:Map [ kvarOf(Fa, {M:Map [ X ]}:>KorePattern) ] orDefault M:Map [ X ]}:>KorePattern) requires X in_keys(M)'''
 
 # DEFCITE-B: kk:t796-binder-middle-nonterminals's point kvar-position (row
 # binder-middle-variable-position, default variable-last). Which argument of T[A / B] is the KVar is
