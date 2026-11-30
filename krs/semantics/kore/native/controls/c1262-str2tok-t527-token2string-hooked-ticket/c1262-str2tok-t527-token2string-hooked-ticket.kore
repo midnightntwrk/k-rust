@@ -1,0 +1,19 @@
+[]
+module C1262-STR2TOK-T527-TOKEN2STRING-HOOKED-TICKET
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hasDomainValues{}(), hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // n2s is STRING.token2string out of N, by its hook, declared total
+  hooked-symbol Lbln2s{}(SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.token2string")]
+  // go, every c-term and every n2s-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbln2s{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of the String token2string gives at the literal 07 of N
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbln2s{}(\dv{SortN{}}("07")))) []
+endmodule []
