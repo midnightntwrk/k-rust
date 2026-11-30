@@ -1395,9 +1395,22 @@ mod kink_tier {
     #[ignore = "kink"]
     fn a_waived_program_kills_only_off_the_ruling_and_at_its_reaches() {
         let sum = serde_json::json!("cases/sum.toml");
-        // (b) the mutant meets the ruling: a candidate fix, the row survives.
+        // (b) the mutant meets the ruling: a candidate fix, the row survives, on a warm run as on
+        // a cold one (the counting programs' records decide no kill; the waived one runs live).
         let dir = waived_flow("waived-fix", "<k> 3 </k>", "");
+        let (cold, _) = run_list(&dir, ONE_MORE);
         let (document, _) = run_list(&dir, ONE_MORE);
+        assert_eq!(
+            (
+                &cold["mutations"][0]["status"],
+                &cold["mutations"][0]["waiver_fixes"]
+            ),
+            (
+                &document["mutations"][0]["status"],
+                &document["mutations"][0]["waiver_fixes"]
+            ),
+            "{cold:#}"
+        );
         let row = &document["mutations"][0];
         assert_eq!(row["status"], "survived", "{document:#}");
         assert_eq!(row["waiver_fixes"], serde_json::json!([sum]), "{row:#}");
@@ -1436,7 +1449,20 @@ mod kink_tier {
              cites = \"kk:t1-the-text\"\nreason = \"the case that kills it misses its own \
              expectation\"\nwhile_waived = [\"cases/sum.toml\"]\n",
         );
+        // Cold, then warm: the counting program's agreement is a record, the waived kill is live.
+        let (cold, _) = run_list(&dir, MULTIPLIED);
         let (document, status) = run_list(&dir, MULTIPLIED);
+        assert_eq!(
+            (
+                &cold["mutations"][0]["status"],
+                &cold["mutations"][0]["killer"]
+            ),
+            (
+                &document["mutations"][0]["status"],
+                &document["mutations"][0]["killer"]
+            ),
+            "{cold:#}"
+        );
         let row = &document["mutations"][0];
         assert_eq!(
             (&row["status"], &row["killer"]),

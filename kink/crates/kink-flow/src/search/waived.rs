@@ -18,7 +18,8 @@
 //! first-kill search of a rule mutation runs them, once no counting program kills: one call over
 //! every waived program under [`ScheduleMode::Full`], so that a candidate fix does not hide a
 //! later program's kill; each difference is judged by the ruling against the mutant's ends, and
-//! the tests the fold reads are the call's but those the ruling does not refute. The fold is
+//! the tests the fold reads are the differences the ruling refutes, the kills, alone: an
+//! agreement, an undecided run or a fix of a waived program moves no status. The fold is
 //! kink-campaign's own (`derive_mutant_report`) over the counting programs' plan then those tests,
 //! so a waived program's kill is the row's only where no counting program killed, and its killer
 //! is the first in `FLOW.toml`'s order. No tier-1 record or mutant ends record is read or written
@@ -34,10 +35,10 @@ pub(super) struct WaivedPhase {
     pub(super) order: Vec<usize>,
     pub(super) wall_ms: u64,
     pub(super) live: LiveCall,
-    /// The candidates of the tests the fold reads, in the call's plan order: every test but a
-    /// difference whose mutant ends the ruling does not refute.
+    /// The candidates of the tests the fold reads, in the call's plan order: the differences
+    /// whose mutant ends the ruling refutes, the waived programs' kills.
     pub(super) kept: Vec<usize>,
-    /// The call's plan with only those tests.
+    /// The call's plan with only those tests (empty where the phase kills nothing).
     pub(super) plan: MutantPlan,
     /// The programs whose mutant ends differ and meet the ruling: candidate fixes.
     pub(super) fixes: Vec<String>,
@@ -87,8 +88,11 @@ impl Search<'_, '_> {
             };
             let differs = matches!(&test.run, TestRun::Compared(outcomes)
                 if outcomes.contains(&OracleOutcome::Distinguish));
-            let keep = !differs
-                || match self.mutant_ruling(&live, c) {
+            // Only a kill is folded: an agreement, an undecided or failed run, a candidate fix
+            // and a difference the ruling cannot judge leave the row as the counting programs
+            // give it, since the rule says only when such a program kills.
+            let keep = differs
+                && match self.mutant_ruling(&live, c) {
                     ExpectationVerdict::Unmet => true,
                     ExpectationVerdict::Met => {
                         fixes.push(test.test_id.clone());
