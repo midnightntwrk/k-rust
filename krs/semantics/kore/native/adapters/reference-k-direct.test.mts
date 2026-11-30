@@ -57,6 +57,12 @@
 //   c820-solution-invalid-params  recorded live (same build) on the native control
 //                               c820-kddefcite-t712-chrchar-surrogate: the server answers Invalid
 //                               params to the solution's execute, could-not-apply backend-internal-error;
+//   c1511-solution-runtime-error  recorded live (kore-rpc, binding k-rust-bind/6074fb3cae,
+//                               2026-11-30) on the native control c1511-buffer-one-content, the work
+//                               directory's name written <workdir>: the server answers Runtime error
+//                               (code -32002) to the execute of kore-exec's constrained solution, the
+//                               same on each of three fresh servers (as for c115, c134 and c1512):
+//                               could-not-apply backend-internal-error;
 //   rewrite-off-spine.kore      a definition with a \rewrites under \not, whose sides step 0
 //                               refuses to write (hand-written);
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
@@ -80,7 +86,7 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, FINALS_UNDER_PREDICATE, moduleRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
-  INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
+  INVALID_PARAMS, KORE_RPC_RUNTIME_ERROR, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -144,6 +150,7 @@ const c1 = control("c1-t409-alone", "C1-T409-ALONE");
 const c182 = control("c182-t13-residual-in-successor", "C182-T13-RESIDUAL-IN-SUCCESSOR");
 const c403 = control("c403-setvar-rhs-only", "C403-SETVAR-RHS-ONLY");
 const c820 = control("c820-kddefcite-t712-chrchar-surrogate", "C820-KDDEFCITE-T712-CHRCHAR-SURROGATE");
+const c1511 = control("c1511-buffer-one-content", "C1511-BUFFER-ONE-CONTENT");
 
 // A backend that gives a transcript's replies in order, each to the call it was recorded for.
 class Replay implements Backend {
@@ -516,6 +523,19 @@ describe("no answer of the program", () => {
     (t[3].reply as RpcReply).error = { code: -32603, message: "Internal error" };
     const other = await replayTranscript(t, c820.def, c820.pgm, c820.module, form).catch((e) => e);
     expect((other as Failure).code).toBe(1);
+  });
+
+  test("c1511: the server's Runtime error on its own backend's solution is could-not-apply backend-internal-error, its code and message kept", async () => {
+    const form = formRewrites(binding, c1511.def) as Form;
+    const { answer } = await replay("c1511-solution-runtime-error", c1511.def, c1511.pgm, c1511.module, form);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([START_READING]);
+    if (answer.end !== "could-not-apply") return;
+    expect(answer.class).toBe("backend-internal-error");
+    expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the server fails on solution `)).toBe(true);
+    expect(answer.reason).toContain(`{"code":${KORE_RPC_RUNTIME_ERROR},"message":"Runtime error"}`);
+    // The error's data, which names the work directory, is in no reason.
+    expect(answer.reason).not.toContain("<workdir>");
   });
 
   test("the heap bound reached by the server is exhausted", async () => {
