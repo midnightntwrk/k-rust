@@ -1796,6 +1796,8 @@ fn assert_reads_with_beside(
             start
         }
     };
+    // A leaf lists its readings by parameter.
+    readings.sort_unstable();
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Default)),
         [(end, readings, None)],
@@ -2059,10 +2061,13 @@ fn a_machine_integer_division_by_zero_is_the_point_mint_division_by_zero() {
 /// rule-blocks-with-undefined-result's point and no other: a default-mode run records its
 /// `applied-blocks` alone, and a strict run stops there, at that row, not at the hook. Moved: a
 /// default-mode run recorded `no-value` at kk:t174's registry row and a strict run stopped at
-/// that row (cause: CHRROWS, kk:t174 settled). The same holds at the `total` `totalChrChar`
-/// and `totalOrdChar`: the declaration contradicts the text there, and the application is
-/// `\bottom` as the text states. Moved: there the application was left unevaluated, defined,
-/// reading nothing, the declaration excluding the row's `no-value` (cause: CHRROWS).
+/// that row (cause: CHRROWS, kk:t174 settled). At the `total` `totalChrChar` and
+/// `totalOrdChar` the declaration contradicts the text there, and the application is `\bottom`
+/// as the text states; the declaration states the right-hand side defined, so no reading of
+/// rule-blocks-with-undefined-result is taken either: the run in either mode ends at `go()`,
+/// reading nothing and stopping at no point. Moved: there the application was left
+/// unevaluated, defined, reading nothing, the declaration excluding the row's `no-value`, and
+/// the step applied (cause: CHRROWS).
 #[test]
 fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
     let applications = [1_114_112, -1]
@@ -2085,6 +2090,22 @@ fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
     for (wrap, application) in applications {
         let definition = totals_definition(wrap, &application);
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        if application.starts_with("total") {
+            for mode in MODES {
+                let result = run(&definition, "go{}()", mode);
+                assert_eq!(
+                    leaves(&result),
+                    [(start.clone(), vec![], None)],
+                    "{application}: {mode:?} {:?}",
+                    result
+                        .leaves
+                        .iter()
+                        .map(|leaf| &leaf.halt_reason)
+                        .collect::<Vec<_>>()
+                );
+            }
+            continue;
+        }
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
             [(start.clone(), vec![APPLIED_BLOCKS], None)],
