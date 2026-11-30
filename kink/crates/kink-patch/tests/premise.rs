@@ -676,19 +676,42 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
         lines: 1,
         digest: "545fa1f8f01ccaa5e8f99114e264e626356f1039aca7c923799669f551cd8f78",
     },
+    // Re-pin (2026-11-30; k-rust `7d656825ad`, `95cea2d3ff`, `30abb11781`, the collection hooks
+    // that decide by term identity read the readings that identity rests on; 738932b1 ->
+    // f18d9bd5, 32 -> 38 lines): an element both operands hold, which the union keeps once, is now
+    // kept once only where it denotes at most one element (`Term::at_most_one_element_read`:
+    // kk:t400-ctor-functional's `one-value` at a constructor no written sentence states one value
+    // of, kk:t440's sentence (b) at a hookless literal), asked once the union is built
+    // (`answer_reading_one_values`); where the reading is not taken the builtin gives no value.
+    // Where it gives one, it is the same union of the same element trees as before. A builtin that
+    // gives no value contradicts no equation, as at `==K`'s withheld arm (the `fn kequal(`
+    // paragraph on `the_premise_passages_are_pinned`): `|Set`'s
+    // `[concrete]` equation is left to the simplifier on the same ground operands, and the
+    // premise, that the equation stays true for an added constructor, is a fact of the prelude's
+    // text, which is unchanged. What kink needs of the builtin, that it gives the equation's value
+    // on ground sets of a fresh constructor sharing an element, is what
+    // [`the_prelude_equations_agree_with_the_hooks_on_a_fresh_constructor`] asserts of the builtin
+    // itself (`assert_builtin_gives`), so a union that withheld there would fail that test, not
+    // only this pin.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/set.rs",
         anchor: "fn union(",
         opening: "fn union(arguments",
-        lines: 32,
-        digest: "738932b1ad69eac3631c666006c850674deb0cb2e5e578108c27d775f1311f16",
+        lines: 38,
+        digest: "f18d9bd5565c73a24178914393e2881626b1f6370968fb3a463a3ae0cac07b5b",
     },
+    // Re-pin (2026-11-30; k-rust `194dc5aa1c`, LIST.getMInt, updateMInt and sizeMInt evaluated;
+    // 6472d9e7 -> a71ab63f, 15 -> 18 lines, the passage still running through the fallback arm):
+    // three arms were added, for `LIST.getMInt`, `LIST.updateMInt` and `LIST.sizeMInt`, and the
+    // other arms are unchanged. None names `LIST.push`, which still falls to
+    // `Unsupported(NotImplemented)` and is still in `builtin/evaluated.rs` `NOT_EVALUATED`, so
+    // `pushList` still has no builtin and its equation is still its meaning here.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/list.rs",
         anchor: "pub(super) fn evaluate(",
         opening: "\"LIST.concat\" => concat(arguments, result),",
-        lines: 15,
-        digest: "6472d9e743f5b92c97437701a1aa3a225fc26ac68a675082392392714cdfd95d",
+        lines: 18,
+        digest: "a71ab63f3e791f90769607ca7cecf363f21299b36e16e3e85d2f2eec488f5662",
     },
     // Re-pin (k-rust `959040f550`, one total guard at every hook open point; 11106c35 ->
     // aa27c27c): only the `chr` and `ord` arms changed, neither passing the declaration's `total`
@@ -696,11 +719,18 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
     // as before and none names `STRING.findChar`, which still has no builtin; the guard acts only
     // at an open point, which a hook without a builtin never reaches, so its equations are still
     // its meaning here.
+    //
+    // Re-pin (2026-11-30; k-rust `9784ab64a8`, Float conversions at every format; aa27c27c ->
+    // 3fd7f90c, 24 -> 26 lines, the passage still running through the fallback arm): one arm
+    // and its comment were added, sending `STRING.string2float` and `STRING.float2string` to
+    // `builtin::float`; the other arms are unchanged. Neither hook is `STRING.findChar`, which
+    // still falls to `Unsupported(NotImplemented)` and is still in `builtin/evaluated.rs`
+    // `NOT_EVALUATED`, so its equations are still its meaning here.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/string.rs",
         anchor: "pub(super) fn evaluate(",
         opening: "\"STRING.eq\" =>",
-        lines: 24,
-        digest: "aa27c27c20f6aa66b6eb04b631df142950dc4a0ac3fb9298ea2af763d40e8e00",
+        lines: 26,
+        digest: "3fd7f90c94fd33ab0cf6cf4931f5cc33f8b5e5978d6003c998f921ba016d390f",
     },
 ];
