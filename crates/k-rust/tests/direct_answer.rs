@@ -357,18 +357,16 @@ endmodule []
 /// A theory with a unit law inside one of `kore::unit_law::UnitFragment`'s fragments, whose run
 /// meets no application of the law's symbol once the start is in the law's normal form, answers
 /// the finals of that start, in either mode and resting on no reading: c97 (`plus(x, .E)` is
-/// `x`, no rewrite axiom; the ground terms modulo the law are a model), c98 (the same start, then
-/// `x => .E`), c171 (`c(e, e)` is `e`; `c` one way under kk:t396's constructors-for-sort, and a
-/// one-element `S` is a model under every reading, kk:t400's both among them) and c173 (`c(a, e)`
-/// is `a`; `c`'s `anywhere{}()` leaves it out of t396's and t400's facts).
+/// `x`, no rewrite axiom; the ground terms modulo the law are a model) and c98 (the same start,
+/// then `x => .E`).
+///
+/// c171 and c173 left this list when kk:t710-ctor-terms-finite was ruled (KRS kdfinfollow,
+/// d6bbe66107): their ends are now open, finals under t710's `one-step` and no model under its
+/// default `generated`. krust reads no t710 point yet and still answers the finals resting on no
+/// reading; that is a krust gap (lane T710NOMODEL), not something this test pins.
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
-    for control in [
-        "c97-kerr-t100-unit",
-        "c98-kerr-t100-unit-step",
-        "c171-nomodel-t396-unit-near-miss",
-        "c173-nomodel-unit-c-unvalued",
-    ] {
+    for control in ["c97-kerr-t100-unit", "c98-kerr-t100-unit-step"] {
         let directory = catalogue().join(format!("native/controls/{control}"));
         let (text, start, module) = case_inputs(&directory.join("kore-k.toml"));
         // The control's one end, its `[[end]]` block's finals.
