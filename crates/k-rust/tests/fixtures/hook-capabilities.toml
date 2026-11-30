@@ -287,7 +287,6 @@ hooks = [
   "FLOAT.exponent",
   "FLOAT.log",
   "FLOAT.pow",
-  "FLOAT.rem",
   "FLOAT.sin",
   "FLOAT.tan",
 ]
