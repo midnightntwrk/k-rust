@@ -2,7 +2,7 @@
 //! definition before it is emitted, in the KORE sorts the backend reads.
 //!
 //! A hooked application evaluates in a loaded definition by the kind of its sorts' domain values,
-//! by which sorts have domain values, and by the subsort order
+//! by which sorts have domain values, by which are hooked `KVAR.KVar`, and by the subsort order
 //! ([`k_rust_backend::builtin::DeclarationFacts`]). The emitted definition states each of these
 //! from the main module's declarations:
 //! - a sort head is declared with `hasDomainValues` exactly when the sort catalog admits domain
@@ -81,6 +81,12 @@ impl DeclarationFacts for EmittedDeclarations<'_, '_> {
             self.sorts
                 .head_admits_domain_values(&SortHead::from(&frontend))
         })
+    }
+
+    fn is_kvar_sort(&self, sort: &BackendSort) -> bool {
+        matches!(sort.node(), SortNode::Application { arguments, .. } if arguments.is_empty())
+            && frontend_sort(sort)
+                .is_some_and(|frontend| self.hook(&frontend) == Some(k_rust_domain::KVAR_HOOK))
     }
 
     fn check_subsort(&self, sub: &BackendSort, sup: &BackendSort) -> bool {
@@ -256,6 +262,13 @@ mod tests {
             if folded != loaded {
                 differences.push(format!("has_domain_values({sort:?}): {folded} != {loaded}"));
             }
+            let (folded, loaded) = (
+                facts.is_kvar_sort(sort),
+                DeclarationFacts::is_kvar_sort(&emitted, sort),
+            );
+            if folded != loaded {
+                differences.push(format!("is_kvar_sort({sort:?}): {folded} != {loaded}"));
+            }
         }
         let simple = sorts
             .iter()
@@ -318,6 +331,7 @@ mod tests {
               syntax MyString [hook(STRING.String), token]
               syntax MyBytes [hook(BYTES.Bytes), token]
               syntax MyFloat [hook(FLOAT.Float), token]
+              syntax MyVar [hook(KVAR.KVar), token]
               syntax Low ::= Tok
               syntax Mid ::= Low
               syntax Top ::= Mid | Int
@@ -333,6 +347,7 @@ mod tests {
                 "SortMyString",
                 "SortMyBytes",
                 "SortMyFloat",
+                "SortMyVar",
                 "SortTok",
                 "SortLow",
                 "SortTop",

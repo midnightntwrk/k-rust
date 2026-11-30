@@ -2485,6 +2485,16 @@ impl Grammar {
         )
     }
 
+    /// [`Self::parse`], with the readings of registry rows the parse's answer rests on
+    /// ([`LexingWalk::readings`]), recorded whether it succeeds or fails.
+    pub(crate) fn parse_recording(
+        &self,
+        start: &Sort,
+        input: &str,
+    ) -> (Result<Term, ParseError>, Vec<ParameterReading>) {
+        self.parse_recording_with_context(start, input, false, SourceId(0), 0, false, true)
+    }
+
     #[expect(
         clippy::too_many_arguments,
         reason = "each flag of the parse context is its caller's own"
@@ -2693,8 +2703,10 @@ impl Grammar {
     /// A token the walk lexes by a decided reading's default ([`TokenLexing::Readings`]), a
     /// literal token production's literal beside a regex at its precedence or above
     /// (literal-first), or a literal two productions give two precedences, lexed as the token
-    /// written at the higher (per-production, per-production-token), is no halt; in a program
-    /// view the walk notes it, and the parse records the reading ([`LexingWalk::readings`]).
+    /// written at the higher (per-production, per-production-token), is no halt; in every view
+    /// the walk notes it, and the parse records the reading ([`LexingWalk::readings`]): a
+    /// program parse on its answer, a rule, context, claim or configuration parse on the
+    /// sentence (`AttributeKey::ParseReadings`).
     /// The parse takes the decided lexing itself: a literal ranks over a regex in the scanner
     /// ([`Scanner::winner`]), and only the productions that write the token taken scan it
     /// ([`Scanner::admits`]).

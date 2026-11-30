@@ -603,7 +603,7 @@ fn expand<'a, S: PatternSource<'a>>(stack: &mut Vec<SyntaxTask<'a, S>>, task: Sy
             stack.push(SyntaxTask::Text(text.into()));
         }
         SyntaxTask::Pattern(source) => match source.node() {
-            N::String(value) => stack.push(SyntaxTask::Text(string::quote(&value).into())),
+            N::String(value) => stack.push(SyntaxTask::Text(string::spelled(&value).into())),
             N::Variable(variable) => stack.push(SyntaxTask::Variable(variable)),
             N::Application { symbol, arguments } => {
                 stack.push(delimited_task(
@@ -681,7 +681,7 @@ fn expand<'a, S: PatternSource<'a>>(stack: &mut Vec<SyntaxTask<'a, S>>, task: Sy
             N::DomainValue { sort, value } => {
                 let encoding = string::LiteralEncoding::of_domain_value(&sort);
                 stack.push(SyntaxTask::Text(
-                    format!("}}({})", string::quote_as(&value, encoding)).into(),
+                    format!("}}({})", string::spelled_as(&value, encoding)).into(),
                 ));
                 stack.push(SyntaxTask::Sort(sort));
                 stack.push(SyntaxTask::Text("\\dv{".into()));

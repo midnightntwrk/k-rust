@@ -1,0 +1,15 @@
+<k>
+  done ( ListItem ( "7" )
+  ListItem ( "0" )
+  ListItem ( "-7" )
+  ListItem ( "123456789012345678901234567890" )
+  ListItem ( "0" )
+  ListItem ( "101" )
+  ListItem ( "0" )
+  ListItem ( "ff" )
+  ListItem ( "-101" )
+  ListItem ( "z" )
+  ListItem ( "10" )
+  ListItem ( 1 )
+  ListItem ( 3 ) ) ~> .K
+</k>
