@@ -297,21 +297,35 @@ fn a_kore_root_is_accepted_only_from_a_tree_of_the_binarys_digest() {
     let identity = format!("0.0.0+src.{built}");
     let from = |path: &Path| resolve(Some(path.into()), default.clone(), &identity);
     assert_eq!(from(&corpus), Ok((corpus.clone(), Origin::Variable)));
-    let edits = [
-        ("krs/semantics/kore/texts/t1-p/entry.toml", "\"a\"", "\"b\""),
-        ("kcore/open-points.toml", "name = \"p\"", "name = \"q\""),
+    // A reading renamed in the entry and in the registry row whose default names it (renaming it
+    // in the entry alone leaves the default naming no reading, an unverified build), and a
+    // registry row renamed.
+    let edits: [&[(&str, &str, &str)]; 2] = [
+        &[
+            ("krs/semantics/kore/texts/t1-p/entry.toml", "\"a\"", "\"b\""),
+            ("kcore/open-points.toml", "\"a\"", "\"b\""),
+        ],
+        &[("kcore/open-points.toml", "name = \"p\"", "name = \"q\"")],
     ];
-    for (path, from_text, to_text) in edits {
-        let path = root.join(path);
-        let original = fs::read_to_string(&path).unwrap();
-        fs::write(&path, original.replace(from_text, to_text)).unwrap();
+    for edit in edits {
+        let originals = edit
+            .iter()
+            .map(|(path, from_text, to_text)| {
+                let path = root.join(path);
+                let original = fs::read_to_string(&path).unwrap();
+                fs::write(&path, original.replace(from_text, to_text)).unwrap();
+                (path, original)
+            })
+            .collect::<Vec<_>>();
         let moved = digest_of(&root).digest.expect("verified");
-        assert_ne!(moved, built, "{}", path.display());
+        assert_ne!(moved, built, "{edit:?}");
         let refusal = from(&corpus).unwrap_err();
         for named in [&built, &moved, &corpus.display().to_string()] {
             assert!(refusal.contains(named.as_str()), "{named}: {refusal}");
         }
-        fs::write(&path, original).unwrap();
+        for (path, original) in originals {
+            fs::write(&path, original).unwrap();
+        }
         assert_eq!(from(&corpus), Ok((corpus.clone(), Origin::Variable)));
     }
     let refusal = from(&root.join("krs/semantics")).unwrap_err();
