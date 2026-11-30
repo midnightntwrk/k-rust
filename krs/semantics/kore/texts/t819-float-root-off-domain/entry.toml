@@ -1,0 +1,102 @@
+id = "t819-float-root-off-domain"
+kind = "text"
+family = "float"
+subject = "rootFloat(Float, Int) (FLOAT.root, function and not total) at the finite arguments kk:t522-float-root (6) leaves out: a negative operand, here rootFloat(-8.0, 3), rootFloat(-0.125f, 3), rootFloat(-2.0, 3), rootFloat(-4.0, 2) and sqrtFloat(-4.0); a zero operand, here rootFloat(0.0, 2), rootFloat(-0.0, 2), rootFloat(-0.0, 3) and rootFloat(0.0f, 3); and an index N <= 0, here rootFloat(4.0, 0), rootFloat(1.0, 0) and rootFloat(4.0, -2)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t522-float-root", "kk:t531-float-log-tan-asin-acos", "kk:t247-float-round-integral"]
+holds_under = ["kk:t290-float-literal-neg-zero"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)", quote = "syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.root"]
+statement = "At a negative finite float F and an odd N >= 1, the Nth root of F's value is the one real number r with r^N equal to it, which is negative, and where r is the value of a datum of F's format rootFloat(F, N) is that datum: rootFloat(-8.0, 3) is -2.0 and rootFloat(-0.125f, 3) is -0.5f. Where r is the value of no datum, as at rootFloat(-2.0, 3), the text states neither a value nor that there is none, as at kk:t522-float-root (4). At a negative finite float and an even N >= 1 no real number is an Nth root, and the text states neither a value nor that there is none: rootFloat(-4.0, 2), and sqrtFloat(-4.0), equal to it by domains.md:1671, are silences of a function that is not total. At a zero operand and N >= 1 the root is 0, of which no sign is stated: rootFloat(0.0, 2), rootFloat(-0.0, 2) and rootFloat(-0.0, 3) are a zero of binary64, and rootFloat(0.0f, 3) a zero of binary32, the text naming neither zero. At N <= 0 the sentence names no root, and the text states neither a value nor that there is none: rootFloat(4.0, 0), rootFloat(1.0, 0) and rootFloat(4.0, -2) are silences."
+points = [
+  { at = "rootFloat(-8.0, 3), rootFloat(-0.125f, 3)", value = "-2.0, -0.5f" },
+  { at = "rootFloat(-2.0, 3)", value = "unstated" },
+  { at = "rootFloat(-4.0, 2), sqrtFloat(-4.0)", value = "unstated" },
+  { at = "rootFloat(0.0, 2), rootFloat(-0.0, 2), rootFloat(-0.0, 3)", value = "a zero of binary64, value 0, sign unstated" },
+  { at = "rootFloat(0.0f, 3)", value = "a zero of binary32, value 0, sign unstated" },
+  { at = "rootFloat(4.0, 0), rootFloat(1.0, 0), rootFloat(4.0, -2)", value = "unstated" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "Compute the Nth integer root `rootFloat` of a float." (1577). The declaration carries the hook FLOAT.root, function and not total, with a Float and an Int argument and a Float result (1607): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)). kk:t522-float-root (2) reads "Nth integer root" as the Nth root, N the Int argument, and its (3) gives the result as the datum of the operand's format whose value is the root, where there is one.
+(2) The operand's value. A float names a real value by its format's representation (1478-1490): -8.0 is -8 and -2.0 is -2 in binary64, -0.125f is -1/8 in binary32, and a literal of value 0 has the value 0 whichever of its format's two zeros it names (0.0 ==Float -0.0 is true, 1636-1638). So -0.0 is no negative operand: its value is 0, and it is of (5) below.
+(3) A negative operand and an odd N. For an odd N >= 1 the map r -> r^N is strictly increasing on the reals and takes every real value, so each real x has exactly one real r with r^N = x, and at x < 0 that r is negative: the cube root of -8 is -2. This is what "the Nth root" names at a negative real where N is odd, in ordinary usage ("the cube root of -8 is -2"), and at a positive real it is the root kk:t522-float-root (3) states, the one real r > 0 with r^N = x, which is then the one real r at all. In the complex numbers a nonzero number has N Nth roots, of which the one called principal is at -8 and N = 3 the non-real 1 + i√3; but a Float's value is a real number (1478-1490), and so is the value of a Float result, so the root a result can have as its value is a real root, and at an odd N there is exactly one. Where that root is the value of a datum of the operand's format, the sentence names it, a nonzero real value being the value of at most one datum of a format (kk:t522-float-root (3); kk:t247-float-round-integral (4)): the cube root of -8 is -2, so rootFloat(-8.0, 3) is -2.0, and the cube root of -1/8 is -1/2, so rootFloat(-0.125f, 3) is -0.5f. The cube root of -2 is irrational, the value of no datum, and the sentence names no rounding: rootFloat(-2.0, 3) is kk:t522-float-root (4)'s silence.
+(4) A negative operand and an even N. For an even N, r^N >= 0 at every real r, so at x < 0 no real r has r^N = x: the Nth root has no real value there. The sentence computes the root at an argument outside its domain and says nothing of what that gives, and the declaration is not total: no sentence says that the application has no value there, none gives it one. This is the silence kk:t531-float-log-tan-asin-acos (4) records at logFloat(-1.0), asinFloat(2.0) and acosFloat(2.0), recorded the same way, with no reading. sqrtFloat(-4.0) is rootFloat(-4.0, 2) by the equation sqrtFloat(F:Float) => rootFloat(F, 2) (1671), and its own sentence, "the square root" (1600), names no real either. The non-real roots of the complex numbers are no value of a Float ((3)).
+(5) A zero operand and N >= 1. 0.0, -0.0 and 0.0f have the value 0 ((2)), and the one real r with r^N = 0 is 0, at every N >= 1. So the root is the real 0, which is the value of two data of each format, its two zeros, equal under ==Float and two data (1636-1638). The result is a datum of the operand's format whose value is the root (kk:t522-float-root (3); kk:t247-float-round-integral (4)): a zero of binary64 at 0.0 and -0.0, of binary32 at 0.0f. Neither zero is named by the sentence: the text gives the application the value 0 and does not state its sign, as kk:t247-float-round-integral (4) records a zero result of floorFloat and kk:t531-float-log-tan-asin-acos (3) one of logFloat(1.0). No sentence carries a sense of either sign. That the root of a zero keeps the operand's sign is IEEE 754's square root, which the section's naming of the standard does not bring in (kk:t140-float-ieee-references). That an exact 0 brought into a format is the positive zero is said of what the literal sentence brings into a format ("rounded to the nearest possible value", 1481-1483), a sentence of literals which rootFloat's sentence does not name (kk:t140-float-ieee-references (3), of +Float and its fellows). So the point is recorded as the value 0 with the sign unstated, with no reading. rootFloat is a function, so the application is one datum of the two, the text naming none (SCHEMA.md 2.2, "A value the text leaves open"); it is no open point.
+(6) An index N <= 0. "The Nth root" of a number is said of an index N >= 1: the first, the second (square), the third (cube) root, and kk:t522-float-root (3) states the root at N >= 1. At N = 0 no root is named: r^0 is 1 at every nonzero real r, so no r has r^0 = 4, and at 1 every nonzero r has it, none singled out; at rootFloat(4.0, 0) and rootFloat(1.0, 0) the sentence names no value. At N < 0 the words name no root in ordinary usage: the value 4^(1/-2), which is 1/2, is a power with a negative exponent, and the section computes powers by ^Float, "the exponentation `^Float` of two floats" (1555), not by rootFloat's sentence. The declaration's Int argument admits every N, but the declaration is not total, so that it admits an argument is no sentence that the application has a value there. So at N <= 0 the text states neither a value nor that there is none: the silence of (4), recorded the same way, with no reading.
+(7) Which datum a zero literal names. kk:t290-float-literal-neg-zero leaves open which zero a literal of value 0 names (its readings written-sign and rest). The statement holds under each: at a zero operand (5) turns on the operand's value 0 and its format alone, both stated under each reading, and it names no sign of the result. So the entry does not rest on t290 and lists it in holds_under.
+(8) The step most open to reversal is (6)'s claim that "the Nth root" names nothing at N < 0. If the root were read by its defining equation alone at every nonzero integer N, the real r > 0 with r^N = F at a positive F, rootFloat(4.0, -2) would be 0.5, the datum of value 1/2, and rootFloat(F, -N) the reciprocal of rootFloat(F, N); no sentence states that equation as the root's definition beyond N >= 1, and the word "root" is not said of a negative index in ordinary usage. Next is (3)'s choice of the real root at an odd N over the principal complex one: under the latter every negative operand would join (4)'s silence, and rootFloat(-8.0, 3) would be unstated. Last is (5)'s zero sign: the two senses it sets aside, the operand's sign and the positive zero, are each the sentence of no text that speaks of rootFloat.
+(9) Not ruled here: an infinite or NaN operand and the tokens Infinity and -Infinity (kk:t522-float-root (6)); and, beyond (3)'s and kk:t522-float-root (4)'s silence, nothing of an inexact root. A KORE text: the entry has no [ruling.kore].
+(10) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1577 (K 7.1.337)"
+quote = "* Compute the Nth integer root `rootFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)"
+quote = "  syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1600 (K 7.1.337)"
+quote = "* Compute the square root `sqrtFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1671 (K 7.1.337)"
+quote = "  rule sqrtFloat(F:Float) => rootFloat(F, 2)"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1555 (K 7.1.337)"
+quote = "* Compute the exponentation `^Float` of two floats."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1636-1638 (K 7.1.337)"
+quote = '''the `==` operator of a programming language. In particular, `NaN =/=Float NaN`
+is true, because `NaN` compares unequal to all values, including itself, in
+IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k answers KK-WAVE0-S2-FLOAT-POINT-UNREAD at rootFloat at a zero or negative operand and at a degree N <= 0 (native/kore.k, fRootBy's guard; native/TICKETS.toml, the ticket's prose), at the points this entry states a value as well as at its silences. The silences are no value for kore.k to compute; its rules at the stated points, rootFloat(-8.0, 3) and the zero of the operand's format with its sign unnamed, are kore.k's to write."
+
+[[note]]
+implementation = "llvm"
+text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of rootFloat or sqrtFloat."
+
+[[note]]
+implementation = "haskell"
+text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of rootFloat or sqrtFloat."
