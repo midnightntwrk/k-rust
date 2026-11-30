@@ -29,16 +29,17 @@
 #   other sentence, and there k(b) is final. So the sentence decides the fact, although it applies none
 #   of k, a and b and is written at D, a sort of none of their terms, and D has a base (d1, a valued
 #   nullary symbol): it bears through the count it puts on D, carried by p's read equalities.
-#   What this control kills. kore.k reads p's equalities and not the no-junk sentence. Rule
+#   What kore.k does here. kore.k reads p's equalities and not the no-junk sentence. Rule
 #   [t423-condnf-nojunk-apart] sets a no-junk sentence aside only where it meets nothing of the fact's
 #   element closure; p(d1) = k(a) applies k and a, so it brings p, d1 and D in, the sentence at D meets
 #   it, stays in the gate's List, and meets [t423-condnf-closure]'s set as well ([t423-condnf-unread]):
 #   the ticket stands, kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's
-#   waiver). The mutation t423-condnf-nojunk-own-sorts-taken (MUTATIONS.toml) tests the sentence against
-#   k(a)'s and k(b)'s own symbols and sorts, not closed over the read sentences (CONDNFNARROW's task
-#   wording, a sort with no subsort or injection relation to the terms' sorts): D is none of theirs and
-#   has a base, the sentence is set aside, the split on whether k(b) is k(a)'s element is made, and the
-#   answer is the conditioned list of k(b) cut by k(a) and c under their meet, not the end {c}.
+#   waiver). Since CONDNFNARROW2, d2, a symbol at D, is no generator of the sentence, so rule
+#   [t423-condnf-nojunk-count] holds it as bearing whatever the closure. The mutation written for this
+#   control, t423-condnf-nojunk-own-sorts-taken (the closure left unclosed over the read sentences),
+#   answered the ticket here as kore.k does once that rule held the sentence (CONDNFNARROW2, measured),
+#   and k-rust-a8's ruling of 2026-12-01 retired it from MUTATIONS.toml. The control stays as the pin of
+#   the end {c}.
 
 [inputs]
 DEF = { "$file" = "c3572-condnfnarrow-nojunk-bears-through-read.kore" }
