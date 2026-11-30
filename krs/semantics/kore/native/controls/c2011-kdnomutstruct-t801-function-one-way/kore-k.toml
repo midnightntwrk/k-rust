@@ -35,7 +35,10 @@
 #   t397's defaults bear (under t397's stated-laws-only k(b)'s one value is unstated).
 #   What this control kills. t801-injective-gloss-taken and t801-unique-output-taken (MUTATIONS.toml) each
 #   make rule t801-unless-equated-one-way give k no one-way fact, and the matcher's comparison of k(a) and
-#   k(b), the two values of X, is undecided on it, not apart. A step cannot ask k's one-way fact through a
+#   k(b), the two values of X, is undecided on it, not apart: the end is t423's conditioned list of two
+#   finals, c under \ceil of g(k(a), k(b)) met with \exists X. g(X, X), and g(k(a), k(b)) cut by it
+#   (measured by krust krun of each mutant's own kcompile and answer.ts, lane NOMUT-STRUCT), which is
+#   what injective-gloss and unique-output leave open here. A step cannot ask k's one-way fact through a
 #   left side (a function symbol there answers KK-WAVE0-S2-FN-LHS), so here k stands in the start only, and
 #   the matcher asks it where the variable met twice binds two k-terms (mergeSub's conflict).
 
