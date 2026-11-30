@@ -3191,7 +3191,8 @@ mod tests {
             ),
         ];
         for (point, reading, left, right, expected) in cases {
-            let id = format!("kk:t809-float-rem-special-operands#{reading}");
+            // The entry has five points, so the id names the point.
+            let id = point.parameter().reading_id(reading);
             let named = NamedReadings::from_ids(&[id.as_str()])
                 .unwrap_or_else(|error| panic!("{id}: {error}"));
             let arguments = [float(left), float(right)];
