@@ -5,6 +5,9 @@
 //!
 //! Only a `raw_k!` claim can be unmarked here: a `#[k::claim]` must name `all_paths` or
 //! `one_path` (`krs-syntax`), and the adapter writes that attribute on every structured claim.
+//!
+//! A claim whose KORE writes no modality alias, which only KORE written outside krs's compile can
+//! be, takes no reading: the claim catalog refuses it.
 
 use krs_ir::measure::Timings;
 use krs_ir::{
@@ -297,4 +300,84 @@ fn a_claim_without_a_path_attribute_records_the_decided_all_path_reading() {
             "{strict_marked:?}"
         );
     });
+}
+
+/// A one-sentence KORE definition whose module `CLAIMED` holds the claim `CLAIMED.<label>`,
+/// `\top => right`, built directly rather than compiled: krs's compile writes a modality alias
+/// on every claim, so only KORE written elsewhere can lack one.
+fn kore_claim(label: &str, right: k_rust::kore::ast::Pattern) -> k_rust::kore::ast::Definition {
+    use k_rust::kore::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol};
+    let sort = || Sort::Application {
+        name: "SortGeneratedTopCell".to_owned(),
+        arguments: Vec::new(),
+    };
+    let label = Pattern::Application {
+        symbol: Symbol {
+            name: "label".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: vec![Pattern::String(format!("CLAIMED.{label}").into())],
+    };
+    Definition {
+        attributes: Attributes(Vec::new()),
+        modules: vec![Module {
+            name: "CLAIMED".to_owned(),
+            sentences: vec![Sentence::Claim {
+                parameters: Vec::new(),
+                pattern: Box::new(Pattern::Implies {
+                    sort: sort(),
+                    left: Box::new(Pattern::Top { sort: sort() }),
+                    right: Box::new(right),
+                }),
+                attributes: Attributes(vec![label]),
+            }],
+            attributes: Attributes(Vec::new()),
+        }],
+    }
+}
+
+/// The catalog of `definition`, whose main module is `CLAIMED`.
+fn catalog_of(
+    definition: &k_rust::kore::ast::Definition,
+) -> Result<Vec<crate::report::ClaimInfo>, crate::ExecError> {
+    super::claims_of(
+        definition,
+        Some("CLAIMED"),
+        &krs_k_rust::SentenceProvenance::default(),
+        &mut crate::origin::Origins::new(None),
+    )
+}
+
+/// A claim whose KORE writes no modality alias states no claim type, and the catalog refuses it,
+/// naming the claim and the row `claim-without-path-attribute`, rather than calling it all-path
+/// without recording that reading; the same claim under the all-path alias is all-path.
+#[test]
+fn a_kore_claim_without_a_modality_alias_is_refused() {
+    use k_rust::kore::ast::{Pattern, Sort, Symbol};
+    let top = || Pattern::Top {
+        sort: Sort::Application {
+            name: "SortGeneratedTopCell".to_owned(),
+            arguments: Vec::new(),
+        },
+    };
+    let error = catalog_of(&kore_claim("unmarked", top())).unwrap_err();
+    assert!(
+        matches!(&error, crate::ExecError::ClaimWithoutModality { label } if label == "CLAIMED-SPEC.unmarked"),
+        "{error:?}"
+    );
+    let message = error.to_string();
+    assert!(message.contains("`CLAIMED-SPEC.unmarked`"), "{message}");
+    assert!(message.contains(&format!("`{PARAMETER}`")), "{message}");
+
+    let aliased = Pattern::Application {
+        symbol: Symbol {
+            name: "weakAlwaysFinally".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: vec![top()],
+    };
+    let claims =
+        catalog_of(&kore_claim("marked", aliased)).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(claims.len(), 1);
+    assert_eq!(claims[0].modality, Modality::AllPath);
 }
