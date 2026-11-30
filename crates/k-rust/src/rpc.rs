@@ -3490,10 +3490,13 @@ mod tests {
         sync::{Arc, Mutex, mpsc},
     };
 
+    use k_rust::builtin::embedded;
+    use k_rust::kompile::{CompilationBackend, CompileOptions, compile_loaded_definition};
     use k_rust::kore::{
         ast::Symbol,
         parser::{parse_definition, parse_pattern},
     };
+    use k_rust::outer::{LoadOptions, ResolvedSource, load_with_options};
     use k_rust_backend::term::Term;
 
     use super::*;
