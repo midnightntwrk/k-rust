@@ -279,8 +279,11 @@ impl SimplificationOptions {
 /// `\bottom`) and the instantiated `rhs` simplifies to `\bottom` (`undefined_term` is the
 /// innermost undefined builtin application or repeated collection it reached), the two axioms
 /// contradict each other on this application. The backend keeps trusting the attribute
-/// elsewhere, so this is a diagnostic about the definition, not a change of any verdict: it
-/// only names the symbol, the equation and the input on which the definition is inconsistent.
+/// elsewhere and changes no verdict of its own for it: the record names the symbol, the equation
+/// and the input on which the definition is inconsistent. What a run answers for it is the
+/// front end's: `krun`, `kore-exec` and RPC `execute` answer "no model" for a ground record and
+/// "possibly no model" for a non-ground one, and withhold the finals either way
+/// (`k_rust::backend::execution::claim_means_no_model`).
 ///
 /// Only the equation applied last to a `total` application before the undefined term appeared
 /// in the same lineage is named, and an application nested in the result reports itself first

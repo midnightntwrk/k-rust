@@ -249,58 +249,120 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
 /// status together with an empty standard output and the `error: no model` line.
 pub const NO_MODEL_EXIT: u8 = 3;
 
-/// Whether a contradicted claim shows that no model of the definition takes the path it was
-/// observed on.
-///
-/// A `total` (or `functional`) declaration and an unconditional ceil equation are axioms of the
-/// definition, as its equations and its hooks' settled meanings are: a symbol so declared
-/// denotes exactly one element at every defined argument, and a ceil equation states its
-/// instances defined. Where one of those meanings reduces such an application to `\bottom`, two
-/// axioms disagree on it, and no model holds both there. A ground record is a refutation at that
-/// input (under k-rust's order of console effects), so no model takes the run's path; a
-/// non-ground one rests on the path's own conditions (the state's variables, an assumption, an
-/// open value's reading), and every model that takes the path holds both axioms there, which
-/// none does. Either way no model reaches the path's finals, and they answer nothing.
+/// The process status of a `krun` or `kore-exec` run whose answer is "possibly no model"
+/// ([`NoModel::established`] false): distinct from [`NO_MODEL_EXIT`], since the run did not
+/// establish that the definition has no model, and from `1`, `2` and `111` as that one is. As
+/// there, what tells such a run apart is the status together with an empty standard output and
+/// the `error: possibly no model` line.
+pub const POSSIBLY_NO_MODEL_EXIT: u8 = 4;
+
+/// Whether a contradicted claim is a meaning of the definition its equations or hooks
+/// contradict: a `total` (or `functional`) declaration or an unconditional ceil equation, ground
+/// or not ([`claim_means_no_model`] says when it establishes that there is no model).
 ///
 /// A `preserves-definedness` attribute is no axiom: it states no meaning of any symbol, and only
 /// licenses a step to skip deciding its result's definedness. Where that result is `\bottom`, the
 /// rewrite axiom itself gives the instance no successor, and every axiom of the definition can
-/// still hold together: the record names a false licence, not a theory without a model.
-pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClaim) -> bool {
+/// still hold together: the record names a false licence, not a theory without a model, and the
+/// run keeps its finals.
+pub fn claim_contradicts_an_axiom(claim: &k_rust_backend::path_facts::ContradictedClaim) -> bool {
     claim.total().is_some() || claim.ceil_equation().is_some()
 }
 
-/// The answer "no model" of a run or a search whose path the definition contradicts itself on
-/// ([`claim_means_no_model`]): no model of the definition reaches a final state along that path,
-/// so the run has none to report; its finals are withheld and `krun` exits with
-/// [`NO_MODEL_EXIT`].
+/// Whether a contradicted claim establishes that the definition has no model.
+///
+/// A `total` (or `functional`) declaration and an unconditional ceil equation are axioms of the
+/// definition, as its equations and its hooks' settled meanings are: a symbol so declared
+/// denotes exactly one element at every defined argument, and a ceil equation states its
+/// instances defined. Each is universal: it speaks at every valuation of its variables. Where
+/// one of those meanings reduces such an application to `\bottom` at a valuation that exists,
+/// two axioms disagree there, and no model holds both, so the definition has no model at all.
+///
+/// That needs the valuation to exist. A [`ground`](k_rust_backend::path_facts::ContradictedClaim::ground)
+/// record has one: its application is variable-free and the work that found it `\bottom` assumed
+/// nothing but `\top` and read no value a model may choose, so it is a refutation at that input
+/// (under k-rust's order of console effects) and the answer is "no model". A non-ground record
+/// rests on the path's own condition (the state's variables, an assumption, an open value's
+/// reading): the contradiction holds at the valuations that meet it, and is established only
+/// where that condition is established satisfiable, by a witness or a decided `sat` of an exact
+/// translation. The record carries no such fact, and an execution never asks the solver whether
+/// its path condition has an instance (`rewrite::step`'s `SuccessorSatisfiability::NotAsked`;
+/// a solver's `sat` is a K valuation only when its translation is exact). So a non-ground record
+/// is a possible contradiction, never "no model": where the condition has no instance, every
+/// axiom may hold together. The run then answers "possibly no model" ([`NoModel::established`]
+/// false), with a ticket of its own.
+pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClaim) -> bool {
+    claim_contradicts_an_axiom(claim) && claim.ground
+}
+
+/// The answer of a run or a search whose path the definition contradicts itself on, or may
+/// ([`claim_contradicts_an_axiom`]); its finals are withheld either way.
+///
+/// Where a claim establishes it ([`claim_means_no_model`]), the answer is "no model": no model of
+/// the definition reaches a final state, so the run has none to report, and `krun` exits with
+/// [`NO_MODEL_EXIT`]. Otherwise the answer is "possibly no model": the definition may have no
+/// model on this path, undecided, so a final reported as an answer would rest on a theory that
+/// may have no model there and is no more established than the absence; `krun` exits with
+/// [`POSSIBLY_NO_MODEL_EXIT`] and the message names
+/// [`tickets::POSSIBLY_NO_MODEL`](crate::direct_answer::tickets::POSSIBLY_NO_MODEL).
 #[derive(Debug)]
 pub struct NoModel {
+    /// Whether a claim establishes that there is no model ([`claim_means_no_model`]); then
+    /// `claims` holds only those that do.
+    pub established: bool,
     /// The message of each claim that shows it ([`contradicted_claim_message`]).
     pub claims: Vec<String>,
 }
 
 impl NoModel {
     /// The answer of a result whose list of contradicted claims is `claims`, when one of them
-    /// means no model.
+    /// contradicts an axiom of the definition.
     pub fn of(claims: &[k_rust_backend::path_facts::ContradictedClaim]) -> Option<Self> {
+        let established = claims.iter().any(claim_means_no_model);
         let claims = claims
             .iter()
-            .filter(|claim| claim_means_no_model(claim))
+            .filter(|claim| {
+                if established {
+                    claim_means_no_model(claim)
+                } else {
+                    claim_contradicts_an_axiom(claim)
+                }
+            })
             .map(contradicted_claim_message)
             .collect::<Vec<_>>();
-        (!claims.is_empty()).then_some(Self { claims })
+        (!claims.is_empty()).then_some(Self {
+            established,
+            claims,
+        })
+    }
+
+    /// The process status of the answer: [`NO_MODEL_EXIT`] or [`POSSIBLY_NO_MODEL_EXIT`].
+    pub fn exit(&self) -> u8 {
+        if self.established {
+            NO_MODEL_EXIT
+        } else {
+            POSSIBLY_NO_MODEL_EXIT
+        }
     }
 }
 
 impl fmt::Display for NoModel {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "no model: the definition contradicts itself on the run's path, so no model of it reaches a final state there and none is reported ({}): {}",
-            crate::direct_answer::tickets::NO_MODEL,
-            self.claims.join("; ")
-        )
+        if self.established {
+            write!(
+                formatter,
+                "no model: the definition contradicts itself on the run's path, so no model of it reaches a final state there and none is reported ({}): {}",
+                crate::direct_answer::tickets::NO_MODEL,
+                self.claims.join("; ")
+            )
+        } else {
+            write!(
+                formatter,
+                "possibly no model: the definition may contradict itself on the run's path, undecided, since the condition the contradiction rests on is not established satisfiable; no final state is reported ({}): {}",
+                crate::direct_answer::tickets::POSSIBLY_NO_MODEL,
+                self.claims.join("; ")
+            )
+        }
     }
 }
 

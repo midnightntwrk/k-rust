@@ -26,11 +26,16 @@
 //!   inside a fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
+//! - `nomodel(kk:t190-eq-ens-total)`, found in the search: a `total` declaration that an
+//!   equation or a hook refutes at a ground input ([`claim_reason`]), the gate `krun` answers
+//!   "no model" by (`backend::execution::claim_means_no_model`).
+//!
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
-//! strict run meets, so it cannot tell whether the readings' ends differ, and a run that meets a
-//! claim its equations contradict does not decide that the theory has no model. Each of those
-//! answers `unsupported` with a ticket of its own ([`tickets::STRICT_STOP`],
-//! [`tickets::NO_MODEL`]).
+//! strict run meets, so it cannot tell whether the readings' ends differ, and a contradicted
+//! claim that rests on a condition no fact shows satisfiable (a non-ground record) does not
+//! decide that the theory has no model, nor does a ground refutation of a ceil equation, whose
+//! absence no settled entry rules. Each of those answers `unsupported` with a ticket of its own
+//! ([`tickets::STRICT_STOP`], [`tickets::POSSIBLY_NO_MODEL`], [`tickets::NO_MODEL`]).
 //!
 //! **The table.** Every refusal krust gives, at load or in the search, has exactly one
 //! [`Reason`] here, by an exhaustive match over the types that carry it: a refusal kind added to
@@ -67,9 +72,10 @@
 
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
-    ConditionIndeterminacyOutput, Exhausted, IncompleteSearchOutput, KoreSearchResponse,
-    PickOutput, ReadingModeArg, ReadingOutput, SearchFailureOutput, SearchRequest,
-    SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause, picks_of_readings,
+    ConditionIndeterminacyOutput, ContradictedClaimKind, ContradictedClaimOutput, Exhausted,
+    IncompleteSearchOutput, KoreSearchResponse, PickOutput, ReadingModeArg, ReadingOutput,
+    SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause,
+    picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
@@ -150,11 +156,18 @@ pub mod tickets {
     /// The run read a value the definition leaves open (an implementation-chosen value): in
     /// another model the end may differ.
     pub const CHOSEN_VALUE: &str = "KK-KRUST-L3-CHOSEN-VALUE";
-    /// The run found a claim of the definition contradicted by its own equations: the theory may
-    /// have no model there, an answer krust gives only where it reads a unit law's no model
-    /// before the search ([`super::DirectAnswer::NoModel`]), not here (k-rust's ticket
-    /// `krust-no-model-unsupported`).
+    /// The run found a claim of the definition refuted at a ground input by its own equations or
+    /// hooks ([`crate::backend::execution::claim_means_no_model`]), so the definition has no
+    /// model, but no settled entry of the catalogue rules that absence for the claim's kind
+    /// (an unconditional ceil equation), so the answer is not `nomodel(<entry>)`
+    /// ([`super::claim_reason`]). It is also the ticket `krun` names beside its "no model"
+    /// answer, whatever the kind (k-rust's ticket `krust-no-model-unsupported`).
     pub const NO_MODEL: &str = "KK-KRUST-L3-NO-MODEL";
+    /// The run found a `total` or ceil-equation claim contradicted on a path whose condition is
+    /// not established satisfiable (a non-ground record): the definition may have no model
+    /// there, undecided, and no final is established either
+    /// ([`crate::backend::execution::NoModel`]).
+    pub const POSSIBLY_NO_MODEL: &str = "KK-KRUST-L3-POSSIBLY-NO-MODEL";
     /// The run used the strict definedness of an operand a short-circuiting reading skips.
     pub const SHORT_CIRCUIT: &str = "KK-KRUST-L3-SHORT-CIRCUIT";
     /// The run performed console or other effects, which no KORE text of the catalogue states.
@@ -168,7 +181,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 17] = [
+    pub const ALL: [&str; 18] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -183,6 +196,7 @@ pub mod tickets {
         CYCLE,
         CHOSEN_VALUE,
         NO_MODEL,
+        POSSIBLY_NO_MODEL,
         SHORT_CIRCUIT,
         EFFECTS,
         UNMAPPED,
@@ -209,8 +223,38 @@ pub enum Reason {
     Unsupported(&'static str),
     /// `exhausted`: a deterministic budget of krust's own.
     Exhausted,
+    /// `nomodel(<entry>)`: the full id of the settled catalogue entry whose ruling the absence
+    /// of a model follows from, found in the search ([`claim_reason`]).
+    NoModel(&'static str),
     /// No answer: the stop depends on the host, not on the case and the build.
     HostDependent,
+}
+
+/// The settled entry that rules a `total` declaration and an equation that gives an application
+/// to defined arguments no value: the text has no model (kk:t190-eq-ens-total, form `no-model`;
+/// the declaration states a value at every argument in every model, so a refutation at one
+/// input leaves none).
+pub const TOTAL_CONTRADICTED: &str = "kk:t190-eq-ens-total";
+
+/// What a contradicted claim of the search answers, by the gate `krun` answers by
+/// ([`crate::backend::execution::claim_means_no_model`]): a ground `total` record is a
+/// refutation at an input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a ground ceil-equation
+/// record establishes no model too, but no settled entry rules that absence (an unconditional
+/// `#Ceil` simplification is a claim whose models are the equations', kk:t243-ceil-lemma-fn-undecided),
+/// so it answers [`tickets::NO_MODEL`]; a non-ground `total` or ceil-equation record rests on a
+/// condition no fact shows satisfiable, so it answers [`tickets::POSSIBLY_NO_MODEL`]. A
+/// `preserves-definedness` record answers nothing: the attribute is no axiom, its refutation
+/// leaves every axiom satisfiable, and the step that applied the rule gave the instance no
+/// successor, so the finals stand.
+pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
+    match (&claim.claim, claim.ground) {
+        (ContradictedClaimKind::Total, true) => Some(Reason::NoModel(TOTAL_CONTRADICTED)),
+        (ContradictedClaimKind::CeilEquation, true) => Some(Reason::Unsupported(tickets::NO_MODEL)),
+        (ContradictedClaimKind::Total | ContradictedClaimKind::CeilEquation, false) => {
+            Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
+        }
+        (ContradictedClaimKind::PreservesDefinedness, _) => None,
+    }
 }
 
 /// krust's answer to a native case.
@@ -234,7 +278,8 @@ pub enum DirectAnswer<K = Pattern> {
     /// `nomodel(<entry>)`: the theory has no model, so no start has a final configuration in a
     /// model of it; `entry` is the full id of the catalogue entry whose ruling the absence
     /// follows from, `cause` how. Decided from the theory before any search
-    /// (`kore::unit_law::unit_law_no_model`); the record lists kk:t396's `constructors-for-sort`
+    /// (`kore::unit_law::unit_law_no_model`), or in it, from a `total` declaration refuted at a
+    /// ground input ([`claim_reason`]); the record lists kk:t396's `constructors-for-sort`
     /// where the derivation reads a fact of `constructor{}()`, given only where the request
     /// names that reading (`unit_law_answer`).
     NoModel {
@@ -499,9 +544,10 @@ pub fn incomplete_reason<K>(entry: &IncompleteSearchOutput<K>) -> Reason {
     }
 }
 
-/// The reason of a diagnostic on a state's path.
-pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Reason {
-    match diagnostic {
+/// The reason of a diagnostic on a state's path; `None` for one that answers nothing (a
+/// contradicted `preserves-definedness` claim, [`claim_reason`]).
+pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Option<Reason> {
+    Some(match diagnostic {
         BackendDiagnosticOutput::UndecidedCondition { reason, .. }
         | BackendDiagnosticOutput::UndecidedPredicate { reason, .. } => {
             indeterminacy_reason(reason)
@@ -518,8 +564,8 @@ pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Reason {
         BackendDiagnosticOutput::ImplementationChosenValue { .. } => {
             Reason::Unsupported(tickets::CHOSEN_VALUE)
         }
-        BackendDiagnosticOutput::ContradictedClaim(_) => Reason::Unsupported(tickets::NO_MODEL),
-    }
+        BackendDiagnosticOutput::ContradictedClaim(claim) => return claim_reason(claim),
+    })
 }
 
 fn indeterminacy_reason<K>(reason: &ConditionIndeterminacyOutput<K>) -> Reason {
@@ -595,6 +641,8 @@ pub fn normal_end(
 
 /// Combines the reasons of one case into its answer, whatever their order:
 /// 1. a stop of the host anywhere: no answer, since another host may answer otherwise;
+/// 1a. else an established absence of a model anywhere: `nomodel(<entry>)`, the first found,
+///    since it is a fact of the theory whatever any path left undone ([`claim_reason`]);
 /// 2. else an `unsupported` anywhere: the least ticket in String order (kore.k's rule for two
 ///    tickets that meet, native/README.md, "Where tickets meet"), with the first cause that
 ///    names it; an `unsupported` branch is unsupported whatever the budget gives the others;
@@ -615,11 +663,24 @@ fn combine<K>(
             "the run stopped for a reason of the host: {cause}"
         )));
     }
+    // An established absence of a model is a fact of the theory, not of one path: whatever
+    // else the search left undone, the theory has no model, so no start has a final in one.
+    if let Some((Reason::NoModel(entry), cause)) = reasons
+        .iter()
+        .find(|(reason, _)| matches!(reason, Reason::NoModel(_)))
+    {
+        return Ok(DirectAnswer::NoModel {
+            entry,
+            cause: cause.clone(),
+        });
+    }
     let least = reasons
         .iter()
         .filter_map(|(reason, cause)| match reason {
             Reason::Unsupported(ticket) => Some((*ticket, cause)),
-            Reason::Refused(_) | Reason::Exhausted | Reason::HostDependent => None,
+            Reason::Refused(_) | Reason::Exhausted | Reason::NoModel(_) | Reason::HostDependent => {
+                None
+            }
         })
         .min_by_key(|(ticket, _)| *ticket);
     if let Some((ticket, cause)) = least {
@@ -746,10 +807,12 @@ pub fn search_answer_under<K: Clone>(
             {
                 continue;
             }
-            reasons.push((
-                diagnostic_reason(diagnostic),
-                format!("a path's diagnostic {}", diagnostic_name(diagnostic)),
-            ));
+            if let Some(reason) = diagnostic_reason(diagnostic) {
+                reasons.push((
+                    reason,
+                    format!("a path's diagnostic {}", diagnostic_name(diagnostic)),
+                ));
+            }
         }
     }
     for chosen in &response.implementation_chosen_values {
@@ -762,14 +825,22 @@ pub fn search_answer_under<K: Clone>(
             ),
         ));
     }
-    if !response.contradicted_claims.is_empty() {
-        reasons.push((
-            Reason::Unsupported(tickets::NO_MODEL),
-            format!(
-                "{} contradicted claim(s)",
-                response.contradicted_claims.len()
-            ),
-        ));
+    // Each contradicted claim answers by the gate `krun` answers by ([`claim_reason`]).
+    for claim in &response.contradicted_claims {
+        if let Some(reason) = claim_reason(claim) {
+            reasons.push((
+                reason,
+                format!(
+                    "a contradicted claim{} ({} contradicted claim(s) in all)",
+                    if claim.ground {
+                        ", ground"
+                    } else {
+                        ", not ground"
+                    },
+                    response.contradicted_claims.len()
+                ),
+            ));
+        }
     }
     for refusal in &response.allowance_refusals {
         reasons.push((
@@ -1141,6 +1212,7 @@ fn reason_answer<K>(reason: Reason, cause: String) -> Result<DirectAnswer<K>, Di
         Reason::Refused(entry) => Ok(DirectAnswer::Refused { entry, cause }),
         Reason::Unsupported(ticket) => Ok(DirectAnswer::Unsupported { ticket, cause }),
         Reason::Exhausted => Ok(DirectAnswer::Exhausted { cause }),
+        Reason::NoModel(entry) => Ok(DirectAnswer::NoModel { entry, cause }),
         Reason::HostDependent => Err(DirectFailure(format!(
             "the run stopped for a reason of the host: {cause}"
         ))),
