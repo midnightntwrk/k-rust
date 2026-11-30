@@ -402,6 +402,13 @@ pub(crate) fn run_session(
         let ok = ok && census_mismatch.is_empty();
         return (annotated(document), ok);
     }
+    // The floor of polls is the counting programs' alone, as before a waived program could kill;
+    // the programs whose expectation waiver's deviation holds follow the counting ones, outside O,
+    // and only the first-kill search's waived phase runs them ([`Search::waived_kill`]).
+    let floor = poll_floor(&candidates);
+    let waived_from = candidates.len();
+    let mut candidates = candidates;
+    candidates.extend(waived_candidates(manifest, &update.rows));
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
     let finished = Finished::new(front.implementations, manifest);
@@ -412,8 +419,9 @@ pub(crate) fn run_session(
         &update.rows,
         &finished,
     );
-    // The selected programs' candidates: O holds them alone; every candidate stays a candidate,
-    // so the floor of polls, the stop sets and the tests are the full run's.
+    // The selected programs' candidates: O holds the counting ones alone, and the waived phase
+    // the waived ones ([`Search::waived_order`]); every candidate stays a candidate, so the floor
+    // of polls, the stop sets and the tests are the full run's.
     let chosen = selection.as_ref().map(|ids| Selection {
         candidates: candidates
             .iter()
@@ -433,8 +441,10 @@ pub(crate) fn run_session(
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
         grammar: None,
-        floor: poll_floor(&candidates),
+        in_grammar: false,
+        floor,
         candidates,
+        waived_from,
         mode,
         tier1,
         ends,
@@ -599,14 +609,23 @@ pub(crate) fn run_session(
         let resolutions = jobs.map(|jobs| {
             crate::jobs::Admission::new(jobs.for_resolutions(manifest.budget.resolve_memory_mb))
         });
-        resolve_live(
+        let before = kink_patch::bubble_parse_stats();
+        let resolved = resolve_live(
             manifest,
             &spec.loaded,
             &live,
             resolutions.as_ref(),
             front.progress,
-        )
-        .into_iter()
+        );
+        if let Some(progress) = front.progress
+            && !live.is_empty()
+        {
+            progress(&bubble_parses_line(
+                before,
+                kink_patch::bubble_parse_stats(),
+            ));
+        }
+        resolved.into_iter()
     };
     // Last, on the calling thread in list order, each live resolution's generation, facts, memo
     // record and `--verify` comparison, exactly as when it was resolved here.
@@ -1215,7 +1234,12 @@ impl KillCells for Session<'_, '_, '_> {
     }
 
     fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value> {
-        let candidate = self.search.position(program);
+        // A waived program is no cell of the matrix: only the first-kill search's waived phase
+        // runs it ([`Search::waived_kill`]).
+        let candidate = self
+            .search
+            .position(program)
+            .filter(|c| *c < self.search.waived_from);
         let stated = candidate.is_none() && self.search.stated_at_parse(program);
         if candidate.is_none() && !stated {
             return Ok(None);
@@ -1375,7 +1399,9 @@ pub(crate) fn search_derived(
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
         grammar: None,
+        in_grammar: false,
         floor,
+        waived_from: candidates.len(),
         candidates,
         mode,
         tier1,
@@ -1521,6 +1547,21 @@ fn poll_floor(candidates: &[Candidate<'_>]) -> u64 {
         .unwrap_or(0)
 }
 
+/// The programs of `rows` whose expectation the flow waives and whose baseline reaches what the
+/// waiver states (`crate::expect::waived_at_reaches`), with a record whose class can kill, as
+/// candidates in `FLOW.toml`'s order: killers only where the mutant's ends miss the ruling too
+/// ([`Search::waived_kill`]).
+fn waived_candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Candidate<'r>> {
+    manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .enumerate()
+        .filter(|(_, (_, row))| crate::expect::waived_at_reaches(&row.row["expectation"]))
+        .filter_map(|(index, (program, row))| comparable(index, &program.id, row))
+        .collect()
+}
+
 fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Candidate<'r>> {
     manifest
         .programs
@@ -1563,6 +1604,27 @@ impl Settled<'_> {
 /// refused mutations' targets, is not computed ([`only_document`]).
 #[derive(Clone, Copy)]
 struct Narrowed(bool);
+
+/// The progress line of what the process's bubble-parse cache did while the live resolutions
+/// loaded their edited definitions, from its counters `before` and `after` them
+/// ([`kink_patch::bubble_parse_cache`]). A self-checked hit is also counted as a hit. Only
+/// progress reads it: the counts depend on which loads ran first under `--jobs`.
+fn bubble_parses_line(
+    before: k_rust::inner::BubbleParseCacheStats,
+    after: k_rust::inner::BubbleParseCacheStats,
+) -> String {
+    format!(
+        "run: bubble parses while resolving: {} hit, {} missed, {} not cacheable, {} \
+         self-checked, {} evicted, {} loads uncached (checked inference); {} cached",
+        after.hits - before.hits,
+        after.misses - before.misses,
+        after.uncacheable - before.uncacheable,
+        after.self_checks - before.self_checks,
+        after.evictions - before.evictions,
+        after.bypassed - before.bypassed,
+        after.entries,
+    )
+}
 
 /// The live resolution of each of `mutations` over `loaded`, at its place. With `admission`
 /// (`run --jobs`) each is a job of the command's admission ([`crate::jobs::run_admitted`]),

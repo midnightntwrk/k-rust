@@ -103,8 +103,11 @@ fn fixture_entries_give_their_status() {
     );
 }
 
+#[path = "../../k-rust/tests/support/kore_root.rs"]
+mod kore_root;
+
 fn catalogue() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+    kore_root::kore_root()
 }
 
 /// The frozen copies of krs catalogue entries under `test/fixtures/catalogue`, copied at
