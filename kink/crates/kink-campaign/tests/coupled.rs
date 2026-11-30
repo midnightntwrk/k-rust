@@ -9870,6 +9870,65 @@ mod kink_tier {
         });
     }
 
+    /// The event-free paths of the baseline's run of `test` on `compiled`, each with its leaf's
+    /// readings and whether the leaf carries an `implementation-chosen-value` mark.
+    fn floatmixed_baseline_paths(
+        compiled: &kink_native::ValidatedDefinition,
+        module: &str,
+        test: &TestCase,
+    ) -> Vec<(bool, kink_pattern::PathStop, Vec<String>, bool)> {
+        use k_rust::backend::{Backend, BackendDiagnosticOutput, BackendOptions};
+        use kink_native::bridge::BridgeContext;
+        use kink_native::execution::{ExecutionAdapter, SolverProfile};
+        use kink_native::step_events::ObservationDecider;
+        let mut backend = Backend::new(
+            &compiled.artifacts().definition_kore,
+            module,
+            BackendOptions::default(),
+        )
+        .expect("backend");
+        let execution = ExecutionAdapter::with_profile(SolverProfile::BUILD)
+            .execute(&mut backend, &test.initial_state, BUDGET)
+            .expect("execution adapts");
+        let parsed = k_rust::kore::parser::parse_definition(&compiled.artifacts().definition_kore)
+            .expect("KORE");
+        let sorts = kink_pattern::SymbolSorts::from_definition(&parsed);
+        let bridged = backend
+            .with_solver(None, |definition, solver| {
+                let decider = ObservationDecider::new(
+                    definition,
+                    solver,
+                    TestInitialState::of_test(&test.initial_state),
+                );
+                Ok::<_, k_rust::backend::BackendError>(kink_native::bridge::paths_from_execution(
+                    &execution,
+                    &BridgeContext {
+                        test_id: "fold",
+                        classify: &tv01_classify,
+                        sorts: &sorts,
+                    },
+                    &|term| decider.definition_independent(term),
+                ))
+            })
+            .expect("backend definition")
+            .expect("bridges");
+        assert_eq!(bridged.paths.len(), execution.leaves().len());
+        bridged
+            .paths
+            .iter()
+            .zip(execution.leaves())
+            .map(|(path, leaf)| {
+                let marked = leaf.diagnostics.iter().any(|diagnostic| {
+                    matches!(
+                        diagnostic,
+                        BackendDiagnosticOutput::ImplementationChosenValue { .. }
+                    )
+                });
+                (path.complete, path.stop, leaf.readings.clone(), marked)
+            })
+            .collect()
+    }
+
     /// R3-ADMIT-FLOAT fix round 1: kompile's constant fold writes Float literals the definition
     /// does not. `floatzero.k`'s `fold` writes `0.1 +Float 0.2`; kompile folds the binary64 sum
     /// into a literal, so the compiled definition applies no hook the census reads (its
@@ -9879,20 +9938,35 @@ mod kink_tier {
     /// respelling to `0.3` is killed. That kill rests on k-rust's IEEE 754 addition under
     /// roundTiesToEven (kink's `trust.md`, premises P-F1 and P-F4), which the census, reading only the
     /// compiled rules, never sees. FLOATMIXED's `0.1f +Float 0.2` sums a binary32 and a binary64
-    /// literal, whose result format only an execution chooses, so kompile leaves `FLOAT.add`
-    /// applied.
+    /// literal, to which no sentence gives a result format, so kompile does not fold it and
+    /// leaves `FLOAT.add` applied.
     ///
-    /// Re-pin kink27 R3-CENSUS-RUNLEVEL: `FLOAT.add` is a k-rust class (`float-destination`),
-    /// judged per run, so the census no longer flags FLOATMIXED; the baseline's run from `mixed(0)`
-    /// evaluates the mixed sum, notes it on its `implementationChosenValues` list and is excluded
-    /// (`implementation-chosen-value`), so the baseline is still refused before any mutant runs.
-    /// Before: the census excluded the definition (`implementation-chosen-hook`).
+    /// Re-pin kink27 R3-CENSUS-RUNLEVEL: the census stopped flagging FLOATMIXED, and the
+    /// baseline's run from `mixed(0)` was refused per run instead (`implementation-chosen-value`)
+    /// while k-rust marked the mixed sum. Before: the census excluded the definition
+    /// (`implementation-chosen-hook`).
+    ///
+    /// Re-pin FLOATBATCH (k-rust krust-floatbatch-2): `+Float` at two formats is no k-rust class
+    /// any more but the decided point `float-arith-mixed-formats`
+    /// (`kk:t145-float-arith-two-formats`, `some-value`): the sum has one value, of a format no
+    /// text names. A default-mode run, as kink's are, records that reading on its leaves and
+    /// leaves the application unevaluated; no leaf is marked, so no exclusion refuses the
+    /// baseline, and the run is judged by its own readings. `fchk` of the unevaluated sum meets
+    /// `mpoint`'s literal, and whether the sum is the binary64 element `0.30000000000000004`
+    /// names is a question about that unnamed value which nothing decides, so every path of the
+    /// run is incomplete (`SolverUnknown`; measured: two leaves, each recording the reading,
+    /// neither marked), the baseline's whole-term side is Unknown, and admission refuses the
+    /// campaign (`BaselineOracleFailed`, with no exclusion) before any mutant runs, as it refuses
+    /// an end over a symbolic operand. That is the refusal the meaning calls for: the definition
+    /// does not fix whether the baseline reaches `done(7)` or `done(0)`, so no mutant's end can
+    /// be compared with it. Before: the same refusal, through `implementation-chosen-value`.
     #[test]
     #[ignore = "kink"]
     fn folded_float_literals_are_admitted_and_mixed_formats_are_not() {
         use kink_native::exclusion::DefinitionExclusions;
         with_stack(|| {
             let mut rows = Vec::new();
+            let mut mixed_paths = None;
             for (module, label, start, to, expected) in [
                 (
                     "FLOATZERO",
@@ -9934,6 +10008,9 @@ mod kink_tier {
                     tests: &tests,
                     budget: BUDGET,
                 };
+                if module == "FLOATMIXED" {
+                    mixed_paths = Some(floatmixed_baseline_paths(&compiled, module, &tests[0]));
+                }
                 for mode in [ScheduleMode::Full, ScheduleMode::FirstKill] {
                     let outcome = run_campaign(&campaign, &generation, mode);
                     let result = ViResult::of_outcome(&outcome);
@@ -9941,9 +10018,10 @@ mod kink_tier {
                         .as_ref()
                         .err()
                         .and_then(|failure| failure.exclusion());
+                    let detail = outcome.as_ref().err().map(ToString::to_string);
                     eprintln!(
                         "R3-FLOAT fold {module} -> {to} {mode:?}: {result:?} {exclusion:?} \
-                         census {:?} {hooks:?}",
+                         {detail:?} census {:?} {hooks:?}",
                         exclusions.definition_exclusion()
                     );
                     rows.push((
@@ -9956,6 +10034,14 @@ mod kink_tier {
                         exclusion,
                     ));
                 }
+            }
+            eprintln!("R3-FLOAT FLOATMIXED baseline paths {mixed_paths:?}");
+            let mixed_paths = mixed_paths.expect("the FLOATMIXED row ran");
+            assert_eq!(mixed_paths.len(), 2, "{mixed_paths:?}");
+            for (complete, stop, readings, marked) in &mixed_paths {
+                assert!(!complete && !marked, "{mixed_paths:?}");
+                assert_eq!(*stop, kink_pattern::PathStop::SolverUnknown);
+                assert_eq!(readings, &["kk:t145-float-arith-two-formats#some-value"]);
             }
             for (module, to, expected, mode, census, result, exclusion) in rows {
                 let context = format!("{module} -> {to} {mode:?}");
@@ -9983,7 +10069,7 @@ mod kink_tier {
                             (result, exclusion),
                             (
                                 ViResult::Refused(CampaignFailureKind::BaselineOracleFailed),
-                                Some(Exclusion::ImplementationChosenValue)
+                                None
                             ),
                             "{context}"
                         );

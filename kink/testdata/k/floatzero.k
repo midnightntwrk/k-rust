@@ -19,7 +19,9 @@
 // a zero (point zero-divisor, class `outside-domain`), so each of those baselines read a marked
 // value and was refused (`implementation-chosen-value`). Every row reaches the element it did.
 // kompile folds `fold`'s `0.1 +Float 0.2` into a literal, so no `FLOAT.add` application is left;
-// FLOATMIXED's sum of a binary32 and a binary64 literal is not folded, and its run is marked.
+// FLOATMIXED's sum of a binary32 and a binary64 literal is not folded; since k-rust FLOATBATCH
+// its run records the decided reading `kk:t145-float-arith-two-formats#some-value` and leaves the
+// sum unevaluated, so whether `mpoint` applies is undecided and the baseline's end is unknown.
 module FLOATZERO-SYNTAX
   imports INT-SYNTAX
   imports FLOAT-SYNTAX
