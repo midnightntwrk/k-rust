@@ -51,7 +51,8 @@ reason = '''
   - Before. (5) said that the attribute states no functional axiom under any reading, and [ruling.kore] (1) gave kseq and dotk a value count under none; (9) did not list user_manual.md:1443-1446, 1455.
   - Why it changed. Those sentences state of constructor productions at least one value at arguments that have values (kk:t400-ctor-functional (2)), and (4)'s bridge (kk:t405-hook-attribute [ruling.kore] (1)) carries what K's text states of the productions constructor{}() marks to that attribute, keyed on its string and the declaration's signature.
   - What falls. "No value count" at kseq and dotk: each kseq(x, k) and dotk has at least one element under every reading; (7)'s "contradicts nothing unless the terms have a value"; [ruling.kore] (3)'s models where the claimed equal sequences denote nothing; (10)'s "functionality stated by no reading" for its at-least-one part.
-  - What stands. The upper bound, stated by no reading of this entry and left to kk:t400-ctor-functional's open point; the status, the reading names, the two open points of (4), and the default.'''
+  - What stands. The upper bound, stated by no reading of this entry and left to kk:t400-ctor-functional's open point; the status, the reading names, the two open points of (4), and the default.
+(13) No junk at a sort with a sort hook (a8's ruling, 2026-11-30, a status note: no value changes). No junk, at constructors-for-sort and at the default constructors-unless-equated, says that every element of the sort is built by one of its generators (introduction-to-matching-logic.tex:987-1027), and at a sort that carries a sort hook the domain values are generators too: each is an element of the sort by kk:t405-hook-attribute D (the integers at Int, true and false at Bool). So there "every element is a constructor term" does not hold literally; no junk reads as every element being a constructor term or a domain value. Nothing makes a constructor apart from a domain value: a nullary constructor a at a sort hooked BOOL.Bool may be the element true or the element false, so one or two such constructors at Bool leave a model. A theory has no model there only where the constructors that are pairwise apart outnumber the sort's elements: three constructors of no argument pairwise apart at Bool, where D gives exactly two elements.'''
 
 [[ruling.basis]]
 source = "kore-syntax"
@@ -218,7 +219,7 @@ value = "not-a-value"
 
 [[reading]]
 name = "constructors-for-sort"
-statement = "The attribute constructor marks the symbol as one of the constructors for its result sort in matching logic's sense: no confusion with itself and with the sort's other symbols that carry the attribute, and no junk, every element of the sort built by one of them; and, as no-confusion, at least one value at arguments that have values (reason (5))."
+statement = "The attribute constructor marks the symbol as one of the constructors for its result sort in matching logic's sense: no confusion with itself and with the sort's other symbols that carry the attribute, and no junk, every element of the sort built by one of them, its domain values among the generators at a sort with a sort hook (reason (13)); and, as no-confusion, at least one value at arguments that have values (reason (5))."
 answer = "As no-confusion, and every element of SortK is dotk or a kseq(x, k). At least one value is stated as under every reading (reason (5)); the upper bound is not stated by this entry."
 consequence = "As no-confusion, and a function defined by cases on dotk and kseq (append in the prelude) is covered at every element of SortK."
 value = "not-a-value"
