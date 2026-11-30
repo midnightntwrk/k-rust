@@ -150,18 +150,11 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 }
 
 /// The run from `source` in default mode at kk:t214-eq-nonexec-owise's point, where an owise
-/// equation applies and a non-executable sibling may: the run takes the default `in-order`, so
-/// the owise equation states nothing and the application is kept unevaluated (the sibling's own
-/// value is not computed). It records the reading by its id on its leaves and stops at no open
-/// point; with no solver each leaf is indeterminate (with one, whether a leaf can end stuck or
-/// final holding the kept application is not checked here).
-///
-/// `blocks` says whether the kept application is a rule's right-hand side: its definedness then
-/// stays undecided, so the step's sub-case where it has no value is not shown empty, and the
-/// step also takes `applied-blocks` of `rule-blocks-with-undefined-result` there
-/// (kk:t03-applied-rule-blocks): under it those instances are no final configuration, under
-/// `undefined-rhs-does-not-block` they would be, d having no rule of a larger priority number.
-fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: bool) {
+/// equation applies and a non-executable sibling applies (its premise holds): the run takes the
+/// default `in-order`, so the owise equation states nothing, and the sibling, an equation of the
+/// theory whose attribute states nothing there, gives the application its value. Every leaf holds
+/// `value`, records the reading by its id, and stops at no open point.
+fn assert_takes_in_order_value(definition: &BackendDefinition, source: &str, value: &str) {
     let subject = Pattern {
         term: internal_term(definition, source),
         constraints: Vec::new(),
@@ -176,13 +169,22 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: b
         },
         &k_rust_backend::smt::NoSolver,
     );
+    assert!(!result.leaves.is_empty(), "{source}");
     let mut ids = std::collections::BTreeSet::new();
     for leaf in &result.leaves {
         assert!(
-            matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
-                if !matches!(reason, IndeterminateReason::OpenPoint { .. })),
+            !matches!(
+                &leaf.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { .. })
+                    | HaltReason::Simplification(SimplificationError::OpenPoint { .. })
+            ),
             "{source}: {:?}",
             leaf.halt_reason
+        );
+        assert_eq!(
+            format!("{:?}", leaf.pattern.term),
+            printed(definition, value),
+            "{source}"
         );
         for reading in leaf.readings() {
             let parameter = k_rust_backend::open_point::Parameter::named(reading.parameter)
@@ -190,11 +192,11 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: b
             ids.insert(parameter.reading_id(reading.reading));
         }
     }
-    let mut expected = vec!["kk:t214-eq-nonexec-owise#in-order"];
-    if blocks {
-        expected.insert(0, "kk:t03-applied-rule-blocks#applied-blocks");
-    }
-    assert_eq!(ids.into_iter().collect::<Vec<_>>(), expected, "{source}");
+    assert_eq!(
+        ids.into_iter().collect::<Vec<_>>(),
+        ["kk:t214-eq-nonexec-owise#in-order"],
+        "{source}"
+    );
 }
 
 /// [`run`] from `source`, with each leaf's halt reason as it prints.
@@ -604,7 +606,7 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         )],
         "strict"
     );
-    assert_reads_in_order(&at_one, "Lblc{}()", false);
+    assert_takes_in_order_value(&at_one, "Lblc{}()", "Lblb{}()");
     for mode in MODES {
         assert_eq!(
             run_from(&at_two, "Lblc{}()", mode)
@@ -666,9 +668,8 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         printed(&definition, "Lblf{}(Lbla{}())")
     );
     assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
-    for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
-        assert_stops_strict_and_keeps_in_order(&definition, source);
-    }
+    assert_stops_strict_and_keeps_in_order(&definition, "Lblf{}(Lbla{}())", Some("Lblb{}()"));
+    assert_stops_strict_and_keeps_in_order(&definition, "Lblf{}(VarV:SortS{})", None);
     assert_eq!(
         run(&definition, ReadingMode::Strict),
         [(
@@ -677,14 +678,19 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         )],
         "strict"
     );
-    assert_reads_in_order(&definition, "Lbld{}()", true);
+    assert_takes_in_order_value(&definition, "Lbld{}()", "Lblb{}()");
 }
 
 /// At `source`, an application an owise equation applies to where a non-executable sibling may
 /// apply: a strict simplification stops at equation-nonexecutable-beside-owise; a default-mode
-/// one takes `in-order`, records it, and keeps the application as written, applying no
-/// equation.
-fn assert_stops_strict_and_keeps_in_order(definition: &BackendDefinition, source: &str) {
+/// one takes `in-order` and records it. Where the sibling applies (`value` given) the application
+/// is the sibling's value, by the sibling alone; where it only may, the application is kept as
+/// written, applying no equation.
+fn assert_stops_strict_and_keeps_in_order(
+    definition: &BackendDefinition,
+    source: &str,
+    value: Option<&str>,
+) {
     let point = OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
     match simplified(definition, source, ReadingMode::Strict) {
         Err(SimplificationError::OpenPoint { point: stopped, .. }) => {
@@ -701,10 +707,11 @@ fn assert_stops_strict_and_keeps_in_order(definition: &BackendDefinition, source
     .unwrap_or_else(|error| panic!("default {source}: {error:?}"));
     assert_eq!(
         format!("{:?}", kept.term),
-        printed(definition, source),
+        printed(definition, value.unwrap_or(source)),
         "{source}"
     );
-    assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
+    let expected: &[&str] = if value.is_some() { &["hidden"] } else { &[] };
+    assert_eq!(kept.applied_rules.to_vec(), expected, "{source}");
     assert_eq!(
         scope
             .readings()
@@ -767,9 +774,8 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         );
         assert_eq!(run(&definition, mode), [(c.clone(), None)], "{mode:?}");
     }
-    for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
-        assert_stops_strict_and_keeps_in_order(&definition, source);
-    }
+    assert_stops_strict_and_keeps_in_order(&definition, "Lblf{}(Lbla{}())", Some("Lblb{}()"));
+    assert_stops_strict_and_keeps_in_order(&definition, "Lblf{}(VarV:SortS{})", None);
     let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
     assert_eq!(
         run(&at_a, ReadingMode::Strict),
@@ -779,7 +785,7 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         )],
         "strict"
     );
-    assert_reads_in_order(&at_a, "Lbld{}()", true);
+    assert_takes_in_order_value(&at_a, "Lbld{}()", "Lblb{}()");
 }
 
 /// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its
