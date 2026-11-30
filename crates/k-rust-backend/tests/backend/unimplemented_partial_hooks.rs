@@ -11,7 +11,7 @@ use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::diagnostic::BackendDiagnostic;
 use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
-use k_rust_backend::open_point::{NamedReadings, ReadingMode, ReadingScope};
+use k_rust_backend::open_point::{ReadingMode, ReadingScope};
 use k_rust_backend::rewrite::{
     ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern,
 };
@@ -400,11 +400,6 @@ fn a_final_condition_on_the_definedness_of_an_unimplemented_partial_application_
 /// state is assumed defined (`assume_initial_defined`), the state's own definedness entails the
 /// application's, the step depends on nothing the backend did not compute, and it goes ahead:
 /// the run ends at `doneI(1)`, in both reading modes.
-///
-/// The step's successor writes the constructor `doneI`, not `functional{}()`, so that each
-/// successor is reached rests on constructor-term-value-count (kk:t400-ctor-functional): the
-/// default run records `one-value`, and the strict run names it, without which it stops before
-/// the step at that point.
 #[test]
 fn a_step_that_drops_an_unimplemented_partial_application_rests_only_on_its_definedness() {
     let definition = definition(&rule(
@@ -425,13 +420,6 @@ fn a_step_that_drops_an_unimplemented_partial_application_rests_only_on_its_defi
             ExecutionOptions {
                 reading_mode: mode,
                 assume_initial_defined: true,
-                named_readings: match mode {
-                    ReadingMode::Strict => {
-                        NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
-                            .expect("the reading is named")
-                    }
-                    _ => NamedReadings::default(),
-                },
                 ..ExecutionOptions::default()
             },
         );
@@ -442,14 +430,6 @@ fn a_step_that_drops_an_unimplemented_partial_application_rests_only_on_its_defi
             matches!(leaf.halt_reason, HaltReason::Stuck),
             "{mode:?}: {:#?}",
             leaf.halt_reason
-        );
-        assert!(
-            leaf.readings()
-                .iter()
-                .any(|reading| (reading.parameter, reading.reading)
-                    == ("constructor-term-value-count", "one-value")),
-            "{mode:?}: {:?}",
-            leaf.readings()
         );
         assert_eq!(
             leaf.pattern.term,

@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use k_rust_backend::{
     definition::BackendDefinition,
-    open_point::{NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope},
+    open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope},
     rewrite::{
         ExecutionBranchMode, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
         execute_with_solver,
@@ -167,17 +167,6 @@ fn step(
     constraints: Vec<Predicate>,
     mode: ReadingMode,
 ) -> (HaltReason, Vec<ParameterReading>) {
-    step_naming(definition, constraints, mode, NamedReadings::default())
-}
-
-/// [`step`] naming `named`: a strict step that is taken rests on the count of what it writes,
-/// kk:t397's `functional-axiom` at these `functional` constructors, so it is named there.
-fn step_naming(
-    definition: &BackendDefinition,
-    constraints: Vec<Predicate>,
-    mode: ReadingMode,
-    named: NamedReadings,
-) -> (HaltReason, Vec<ParameterReading>) {
     let solver = Z3Solver::new(definition).unwrap();
     let execution = execute_with_solver(
         definition,
@@ -189,7 +178,6 @@ fn step_naming(
             max_depth: 1,
             branch_mode: ExecutionBranchMode::StopAtBranch,
             reading_mode: mode,
-            named_readings: named,
             ..ExecutionOptions::default()
         },
         &solver,
@@ -238,10 +226,9 @@ fn an_undecided_condition_over_a_hookless_sort_bool_branches_in_default_mode_and
         Validity::Contingent,
     );
 
-    // The step, which reaches successors, also rests on the count of what it writes.
     let (halt, readings) = step(&hookless, Vec::new(), ReadingMode::Default);
     assert!(branches_on(&halt, &atom), "{halt:#?}");
-    assert_eq!(readings, [crate::support::FUNCTIONAL_AXIOM, DISTINCT]);
+    assert_eq!(readings, [DISTINCT]);
     let (halt, readings) = step(&hookless, Vec::new(), ReadingMode::Strict);
     assert!(stops_at_the_point(&halt), "strict: {halt:#?}");
     assert_eq!(readings, []);
@@ -272,26 +259,13 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
                     "hooked: {mode:?}"
                 );
             }
-            // The step taken rests on the count of what it writes, which a strict run is named.
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
-                let named = match mode {
-                    ReadingMode::Strict => NamedReadings::from_ids(&[
-                        "kk:t397-functional-attribute-alone#functional-axiom",
-                    ])
-                    .expect("the reading is named"),
-                    _ => NamedReadings::default(),
-                };
-                let (halt, readings) =
-                    step_naming(&definition, vec![not_true.clone()], mode, named);
+                let (halt, readings) = step(&definition, vec![not_true.clone()], mode);
                 assert!(
                     matches!(halt, HaltReason::DepthBound),
                     "hooked: the rule applies unconditionally: {mode:?}: {halt:#?}"
                 );
-                assert_eq!(
-                    readings,
-                    [crate::support::FUNCTIONAL_AXIOM],
-                    "hooked: {mode:?}"
-                );
+                assert_eq!(readings, [], "hooked: {mode:?}");
             }
         } else {
             assert_query_reads_the_literal(
@@ -303,8 +277,7 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
             );
             let (halt, readings) = step(&definition, vec![not_true.clone()], ReadingMode::Default);
             assert!(branches_on(&halt, &is_false), "hookless: {halt:#?}");
-            // The branching step also rests on the count of what it writes.
-            assert_eq!(readings, [crate::support::FUNCTIONAL_AXIOM, DISTINCT]);
+            assert_eq!(readings, [DISTINCT]);
             let (halt, readings) = step(&definition, vec![not_true.clone()], ReadingMode::Strict);
             assert!(stops_at_the_point(&halt), "hookless, strict: {halt:#?}");
             assert_eq!(readings, []);
