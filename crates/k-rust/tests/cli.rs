@@ -706,6 +706,93 @@ fn kcompile_keeps_the_inferred_sort_of_a_variable_under_a_later_semantic_cast() 
     }
 }
 
+/// Two rules whose `h(X)` reads as `hA` or `hB`; in each, one reading gives `X` no greatest
+/// typing (the common subsorts `C1` and `C2` of `A` and `B` are incomparable), so the portable
+/// decision leaves the rule to Z3, which keeps the other reading
+/// (`inner_rules::every_rule_needing_z3_inference_is_listed_in_one_load`).
+const Z3_REQUIRED_DEFINITION: &str = r#"
+module TEST
+  syntax C1 ::= "c1"
+  syntax C2 ::= "c2"
+  syntax A ::= C1 | C2
+  syntax B ::= C1 | C2
+  syntax KItem ::= f(A) [symbol(f)] | g(B) [symbol(g)]
+  syntax P ::= "h" "(" A ")" [symbol(hA)]
+  syntax Q ::= "h" "(" B ")" [symbol(hB)]
+  rule [first]: f(X) ~> h(X) => .K
+  rule [second]: g(X) ~> h(X) => .K
+endmodule
+"#;
+
+fn kcompile_z3_required(mode: Option<&str>) -> Output {
+    let (root, definition) = fixture();
+    fs::write(&definition, Z3_REQUIRED_DEFINITION).unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command
+        .args(["kcompile", definition.to_str().unwrap(), "-m", "TEST", "-o"])
+        .arg(root.join("compiled"))
+        .env_remove("KRUST_TYPE_INFERENCE_MODE");
+    if let Some(mode) = mode {
+        command.env("KRUST_TYPE_INFERENCE_MODE", mode);
+    }
+    let output = command.output().unwrap();
+    fs::remove_dir_all(root).unwrap();
+    output
+}
+
+/// `krust kcompile` under `KRUST_TYPE_INFERENCE_MODE=list` reports both rules in one load, each
+/// at its place with its ambiguous node, the alternatives' sorts, and Z3's pick (`krust` is
+/// always built with Z3 inference; the build without it is covered by `inner_rules`).
+#[test]
+fn kcompile_lists_every_rule_that_needs_z3_inference_in_one_load() {
+    let output = kcompile_z3_required(Some("list"));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("2 rule-like sentence(s) need Z3 sort inference"),
+        "{stderr}"
+    );
+    for (label, line, column, kept) in [
+        ("first", 10, 25, "Z3 picks P (hA)"),
+        ("second", 11, 26, "Z3 picks Q (hB)"),
+    ] {
+        // An entry is its sentence's line and the indented lines of its nodes below it.
+        let lines = stderr.lines().collect::<Vec<_>>();
+        let start = lines
+            .iter()
+            .position(|line| line.contains(&format!("{label}`] in module \"TEST\"")))
+            .unwrap_or_else(|| panic!("no entry for {label}: {stderr}"));
+        let end = lines[start + 1..]
+            .iter()
+            .position(|line| !line.starts_with("    "))
+            .map_or(lines.len(), |offset| start + 1 + offset);
+        let entry = lines[start..end].join("\n");
+        assert!(
+            entry.contains(&format!("definition.k:{line}:3: rule")),
+            "{entry}"
+        );
+        assert!(
+            entry.contains("ambiguous node at ")
+                && entry.contains(&format!("definition.k:{line}:{column}: alternatives ")),
+            "{entry}"
+        );
+        assert!(
+            entry.contains("P (hA)") && entry.contains("Q (hB)"),
+            "{entry}"
+        );
+        assert!(entry.contains(kept), "{entry}");
+    }
+}
+
+/// Without the listing mode the same definition compiles: Z3 decides both rules.
+#[test]
+fn kcompile_without_the_listing_mode_is_unchanged() {
+    let output = kcompile_z3_required(None);
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stderr}");
+    assert!(!stderr.contains("need Z3 sort inference"), "{stderr}");
+}
+
 #[test]
 fn runnable_compiled_artifact_is_equivalent_and_validated() {
     let (root, definition) = fixture();

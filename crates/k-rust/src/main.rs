@@ -435,6 +435,11 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Compile a K definition to backend-facing KORE files.
+    ///
+    /// With KRUST_TYPE_INFERENCE_MODE=list in the environment, loading parses every rule-like
+    /// sentence and, if any needs Z3 sort inference, fails listing each one: its location and
+    /// label, every ambiguous node the portable inference leaves undecided, the result sort of
+    /// each alternative, and the alternative Z3 picks (unknown in a build without Z3 inference).
     Kcompile(KcompileArgs),
     /// Parse a program using a K definition and print its KAST.
     Kast(KastArgs),
