@@ -48,6 +48,7 @@ use crate::support::{
     ScriptedQuery, ScriptedSolver, ceil_div_definition, condition_exhausted, first_origin,
     ground_cell_set_definition, ground_overload_definition, internal_term, rule, search_definition,
     unstopped::{rewrite_step, rewrite_step_sequential_with_solver, rewrite_step_with_solver},
+    with_constructor_axioms,
 };
 
 /// The pins hash a result's `Debug` rendering without the lines of fields added after they were
@@ -203,7 +204,10 @@ impl SmtSolver for FixedSolver {
 /// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
 /// different texts as different values and each as one element, which a hookless sort's literals
 /// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
-/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant. The text
+/// states kompile's no-confusion and injectivity sentences for `wrap` and `done`
+/// (`support::with_constructor_axioms`), so they are apart and decompose by written sentences,
+/// not by kk:t396-ctor-attribute-alone.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
@@ -221,7 +225,8 @@ fn definition(axioms: &str) -> BackendDefinition {
                 {axioms}
             endmodule []"#
     );
-    let syntax = parse_definition(&source).expect("definition should parse");
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
@@ -851,9 +856,17 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
     }
 }
 
+/// The coverage fixtures (`rewrite-coverage.kore`, `cell-map-coverage.kore`,
+/// `cell-set-coverage.kore`) model kompiled heating and lookup texts, so their builders here add
+/// kompile's no-confusion and injectivity sentences for the constructors
+/// (`support::with_constructor_axioms`): the tests' subject is the anywhere heads' rigidity, and
+/// a constructor root they meet is apart from another, or decomposed, by a written sentence,
+/// not by kk:t396-ctor-attribute-alone. The fixture files stay bare; other modules read them.
 fn rewrite_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/rewrite-coverage.kore"))
-        .expect("coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/rewrite-coverage.kore"))
+            .expect("coverage fixture should parse"),
+    );
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("coverage fixture should internalize")
 }
@@ -902,7 +915,9 @@ fn rigid_coverage_definition(source: &str, module: &str, heads: &[&str]) -> Back
         "[anywhere{}(), injective{}()]",
         "[functional{}(), anywhere{}(), injective{}()]",
     );
-    let syntax = parse_definition(&source).expect("rigid coverage definition should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(&source).expect("rigid coverage definition should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, module)
         .expect("rigid coverage definition should internalize");
     assert_rigid_heads(&definition, heads, true);
@@ -935,8 +950,10 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
 }
 
 fn cell_map_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
-        .expect("cell-map coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
+            .expect("cell-map coverage fixture should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
         .expect("cell-map coverage fixture should internalize");
     assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
@@ -983,8 +1000,10 @@ fn cell_map_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
 }
 
 fn cell_set_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
-        .expect("cell-set coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
+            .expect("cell-set coverage fixture should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
         .expect("cell-set coverage fixture should internalize");
     assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
@@ -1312,8 +1331,10 @@ endmodule []"#,
 }
 
 fn ground_anywhere_defense_definition() -> BackendDefinition {
-    let syntax = parse_definition(&ground_anywhere_defense_source())
-        .expect("ground defense definition should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(&ground_anywhere_defense_source())
+            .expect("ground defense definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("ground defense definition should internalize")
 }
@@ -6054,7 +6075,11 @@ fn ite_rewrite_definition(lhs: &str) -> BackendDefinition {
                 ) [label{}("choose")]
             endmodule []"#
         .replace("$LHS", lhs);
-    let syntax = parse_definition(&source).expect("ITE definition should parse");
+    // Kompile's constructor sentences (`support::with_constructor_axioms`): `chosen` and
+    // `rejected` are apart, and `state` decomposes, by written sentences, so each branch's match
+    // rests on the `ite` split alone, not on kk:t396-ctor-attribute-alone.
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("ITE definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("ITE definition should internalize")
 }
 
