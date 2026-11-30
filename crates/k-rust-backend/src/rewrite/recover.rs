@@ -49,7 +49,8 @@ use crate::{
     stop::{Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute},
     term::{
-        HeadRole, Sort, Sorts, Symbol, Term, TermKind, Variable, VariableKind, Variables,
+        ConstructorCountAsks, HeadRole, Sort, Sorts, Symbol, Term, TermKind, Variable,
+        VariableKind, Variables,
         names::{VariableProvenance, split_marker},
     },
     unification::{
@@ -223,6 +224,9 @@ fn recover_by_simplifying_pairs(
                 } => {
                     retain_pattern_bindings(&mut found);
                     let mut complete = true;
+                    // The constructor readings the pairs owe are asked once every pair is
+                    // taken, never on a decline (ruling a8, which sites ask t400 (3)).
+                    let mut owed = ConstructorCountAsks::default();
                     for (left, right) in remainder {
                         let left = substitute(&left, &found);
                         let right = substitute(&right, &found);
@@ -232,10 +236,14 @@ fn recover_by_simplifying_pairs(
                             .iter()
                             .chain(right.attributes().variables.iter())
                             .any(|v| pattern_variables.contains(v));
-                        if !is_functional_pattern(&left) || !is_functional_pattern(&right) {
+                        let (Some(left_owed), Some(right_owed)) = (
+                            functional_pattern_owing(&left),
+                            functional_pattern_owing(&right),
+                        ) else {
                             complete = false;
                             break;
-                        }
+                        };
+                        owed = owed.join(left_owed).join(right_owed);
                         if unknown {
                             if is_collection_term(&left) || is_collection_term(&right) {
                                 complete = false;
@@ -250,7 +258,7 @@ fn recover_by_simplifying_pairs(
                             Predicate::Equals(left, right),
                         ]);
                     }
-                    complete.then_some(found)
+                    (complete && owed.read()).then_some(found)
                 }
                 MatchResult::Failed(_) | MatchResult::Undecided(_) => None,
             };
@@ -758,10 +766,20 @@ fn is_collection_term(term: &Term) -> bool {
     )
 }
 
-/// The local part of functional-pattern checking, shared with memoized query walks.
-/// The caller must also establish this property for every immediate subterm.
-pub(crate) fn functional_pattern_node(term: &Term) -> bool {
-    match term.kind() {
+/// The local part of functional-pattern checking, shared with memoized query walks: `None`
+/// where the node does not denote at most one element, else what its reading as at most one
+/// element owes. A constructor whose at most one value rests on a reading
+/// ([`crate::term::SymbolAttributes::one_value_rests_on_constructor_reading`]) is not asked
+/// here: it is owed ([`ConstructorCountAsks`]), and the site asks it only where it takes the
+/// answer that rests on one value (ruling a8, which sites ask t400 (3)). The caller must also
+/// establish this property for every immediate subterm.
+pub(crate) fn functional_pattern_node_owing(term: &Term) -> Option<ConstructorCountAsks> {
+    let functional = match term.kind() {
+        TermKind::Application { symbol, .. }
+            if symbol.attributes.one_value_rests_on_constructor_reading() =>
+        {
+            return Some(ConstructorCountAsks::of_symbol(&symbol.attributes));
+        }
         TermKind::Application { symbol, .. } => symbol
             .attributes
             .has_one_value(crate::term::OneValue::AtMost),
@@ -780,7 +798,8 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
         | TermKind::Map { .. }
         | TermKind::List { .. }
         | TermKind::Set { .. } => true,
-    }
+    };
+    functional.then(ConstructorCountAsks::default)
 }
 
 /// Whether `term` denotes at most one element: every symbol is interpreted as a partial function
@@ -788,35 +807,45 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
 /// concatenation and element symbols, and an element variable denotes one element. It answers
 /// no at an `\and`, which also denotes at most one element when an operand does, because a
 /// conjunction is no term a caller can state in place of a variable or bind a variable to.
+///
+/// [`functional_pattern_owing`] read: the constructor readings are asked only once the whole
+/// term is otherwise functional. A site that may still decline after this answer uses
+/// [`functional_pattern_owing`] and asks where it takes the answer.
 pub(crate) fn is_functional_pattern(term: &Term) -> bool {
-    if !functional_pattern_node(term) {
-        return false;
+    functional_pattern_owing(term).is_some_and(ConstructorCountAsks::read)
+}
+
+/// [`is_functional_pattern`] asking no constructor reading: `None` where `term` does not denote
+/// at most one element whatever those readings say, else what reading it as at most one element
+/// owes ([`functional_pattern_node_owing`]).
+pub(crate) fn functional_pattern_owing(term: &Term) -> Option<ConstructorCountAsks> {
+    fn all<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Option<ConstructorCountAsks> {
+        terms
+            .into_iter()
+            .try_fold(ConstructorCountAsks::default(), |asks, term| {
+                functional_pattern_owing(term).map(|owed| asks.join(owed))
+            })
     }
-    match term.kind() {
-        TermKind::Application { arguments, .. } => arguments.iter().all(is_functional_pattern),
-        TermKind::Map { entries, rest, .. } => {
-            entries
-                .iter()
-                .all(|(key, value)| is_functional_pattern(key) && is_functional_pattern(value))
-                && rest.as_ref().is_none_or(is_functional_pattern)
-        }
-        TermKind::List { heads, rest, .. } => {
-            heads.iter().all(is_functional_pattern)
-                && rest.as_ref().is_none_or(|(middle, tails)| {
-                    is_functional_pattern(middle) && tails.iter().all(is_functional_pattern)
-                })
-        }
-        TermKind::Set { elements, rest, .. } => {
-            elements.iter().all(is_functional_pattern)
-                && rest.as_ref().is_none_or(is_functional_pattern)
-        }
-        // A hookless literal was answered by `functional_pattern_node` above.
-        TermKind::DomainValue { .. } => true,
+    let node = functional_pattern_node_owing(term)?;
+    let below = match term.kind() {
+        TermKind::Application { arguments, .. } => all(arguments),
+        TermKind::Map { entries, rest, .. } => all(entries
+            .iter()
+            .flat_map(|(key, value)| [key, value])
+            .chain(rest.as_ref())),
+        TermKind::List { heads, rest, .. } => all(heads.iter().chain(
+            rest.iter()
+                .flat_map(|(middle, tails)| std::iter::once(middle).chain(tails.iter())),
+        )),
+        TermKind::Set { elements, rest, .. } => all(elements.iter().chain(rest.as_ref())),
+        // A hookless literal was answered by `functional_pattern_node_owing` above.
+        TermKind::DomainValue { .. } => Some(ConstructorCountAsks::default()),
         // An element variable denotes one element; a set variable denotes an arbitrary pattern.
-        TermKind::Variable(_) => true,
-        TermKind::Injection { term, .. } => is_functional_pattern(term),
-        TermKind::And(..) => unreachable!("rejected by functional_pattern_node"),
-    }
+        TermKind::Variable(_) => Some(ConstructorCountAsks::default()),
+        TermKind::Injection { term, .. } => functional_pattern_owing(term),
+        TermKind::And(..) => unreachable!("rejected by functional_pattern_node_owing"),
+    }?;
+    Some(node.join(below))
 }
 
 fn contains_function_pattern(term: &Term) -> bool {
@@ -1797,5 +1826,37 @@ mod tests {
         )));
         assert!(!is_functional_pattern(&set));
         assert!(!is_functional_pattern(&pair(element, set)));
+    }
+
+    /// A constructor whose at most one value rests on kk:t400-ctor-functional's `one-value`
+    /// (no written sentence states it) is asked only where the whole term is taken as a
+    /// functional pattern (ruling a8, which sites ask t400 (3)). Beside a set variable the term
+    /// is no functional pattern whatever the reading says: that "no" relies on nothing, so a
+    /// default-mode scope records nothing and a strict one does not stop. Alone, the term's
+    /// "yes" rests on the reading: a default-mode scope records it, a strict one stops.
+    #[test]
+    fn a_constructor_reading_is_asked_only_where_the_term_is_taken_as_functional() {
+        use crate::open_point::{ReadingMode, ReadingScope, stopped_since, stops};
+        let sort = Sort::simple("SortS");
+        let set = Term::variable(Variable::set("Y", sort));
+        let pair_symbol = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+        let unit_symbol = Arc::new(Symbol::constructor("unit", vec![], sort));
+        let unit = Term::application(unit_symbol, Vec::new(), Vec::new());
+        let declined = Term::application(pair_symbol, Vec::new(), vec![unit.clone(), set]);
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(!is_functional_pattern(&declined));
+            assert!(scope.readings().is_empty());
+            assert!(is_functional_pattern(&unit));
+            assert!(!scope.readings().is_empty());
+        }
+        {
+            let mark = stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!is_functional_pattern(&declined));
+            assert_eq!(stopped_since(&mark), None);
+            assert!(!is_functional_pattern(&unit));
+            assert!(stopped_since(&mark).is_some());
+        }
     }
 }

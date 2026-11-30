@@ -279,6 +279,64 @@ impl WrittenSelectedCount {
     }
 }
 
+/// The readings a decision owes where it reads applications of constructors whose at most one
+/// value rests on a reading ([`SymbolAttributes::one_value_rests_on_constructor_reading`]) as
+/// denoting at most one element, gathered by a walk that asks nothing (ruling a8, which sites
+/// ask t400 (3)). A walk that decides whether a term denotes at most one element may still
+/// decline for a reason that rests on no reading: a node further on that is not functional, an
+/// effect, a budget. A decline relies on nothing, so it records nothing and never stops a
+/// strict run. The walk gathers what it owes here and the site asks it ([`Self::read`]) only
+/// where it takes the answer that rests on one value.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ConstructorCountAsks {
+    /// Some application's at most one value rests on kk:t397's `functional-axiom`.
+    functional_axiom: bool,
+    /// Some application's at most one value rests on kk:t400's `one-value`.
+    one_value: bool,
+}
+
+impl ConstructorCountAsks {
+    /// What reading an application of `symbol` read as at most one element owes: nothing where
+    /// its at most one value rests on no constructor reading.
+    #[must_use]
+    pub(crate) fn of_symbol(symbol: &SymbolAttributes) -> Self {
+        use crate::open_point::ValueCountReading;
+        let reading = symbol.constructor_count_reading();
+        Self {
+            functional_axiom: reading == Some(ValueCountReading::FunctionalAxiom),
+            one_value: reading == Some(ValueCountReading::ConstructorOneValue),
+        }
+    }
+
+    /// What both owe.
+    #[must_use]
+    pub(crate) fn join(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+            one_value: self.one_value || other.one_value,
+        }
+    }
+
+    /// Asks each reading owed, `functional-axiom` first, as
+    /// [`SymbolAttributes::constructor_one_value_read`] asks it of one symbol: a default-mode
+    /// run takes and records it, a strict run stops at the first it does not name, and work
+    /// that must hold in every reading answers no. True, asking nothing, where nothing is owed.
+    /// Called only where the site takes the answer that rests on one value.
+    #[must_use]
+    pub(crate) fn read(self) -> bool {
+        use crate::open_point::{Answer, ValueCountReading, constructor_one_value_answer};
+        [
+            self.functional_axiom
+                .then_some(ValueCountReading::FunctionalAxiom),
+            self.one_value
+                .then_some(ValueCountReading::ConstructorOneValue),
+        ]
+        .into_iter()
+        .flatten()
+        .all(|reading| constructor_one_value_answer(reading) == Answer::Read)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,

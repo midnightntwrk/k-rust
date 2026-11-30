@@ -478,7 +478,7 @@ pub struct TranslationState {
     /// The scope index of each `let` name and bound variable name of an open scope, which a
     /// text referring to it must lie inside (`text_level`).
     name_levels: FxHashMap<String, usize>,
-    eligible_operands: FxHashMap<Term, bool>,
+    eligible_operands: FxHashMap<Term, Option<crate::term::ConstructorCountAsks>>,
     word_predicates: BTreeMap<Predicate, SExpr>,
     word_demands: BTreeSet<Predicate>,
     #[cfg(any(feature = "z3", test))]
@@ -1412,9 +1412,12 @@ impl TranslationState {
             if self.eligible_operands.contains_key(&term) {
                 continue;
             }
-            let local = (crate::rewrite::functional_pattern_node(&term)
-                || matches!(term.kind(), TermKind::And(..)))
-                && match term.kind() {
+            let local = crate::rewrite::functional_pattern_node_owing(&term)
+                .or_else(|| {
+                    matches!(term.kind(), TermKind::And(..))
+                        .then(crate::term::ConstructorCountAsks::default)
+                })
+                .filter(|_| match term.kind() {
                     TermKind::Application { symbol, .. } => {
                         !symbol.attributes.binder
                             && !symbol.attributes.macro_or_alias
@@ -1427,23 +1430,33 @@ impl TranslationState {
                     | TermKind::Map { .. }
                     | TermKind::List { .. }
                     | TermKind::Set { .. } => true,
-                };
-            if !local {
-                self.eligible_operands.insert(term, false);
+                });
+            let Some(local) = local else {
+                self.eligible_operands.insert(term, None);
                 continue;
-            }
+            };
             let children = crate::deferred::children(&term);
             if visited || children.is_empty() {
-                let eligible = children
-                    .iter()
-                    .all(|child| self.eligible_operands.get(*child) == Some(&true));
+                let eligible = children.iter().try_fold(local, |owed, child| {
+                    self.eligible_operands
+                        .get(*child)
+                        .copied()
+                        .flatten()
+                        .map(|of| owed.join(of))
+                });
                 self.eligible_operands.insert(term, eligible);
             } else {
                 pending.push((term.clone(), true));
                 pending.extend(children.into_iter().map(|child| (child.clone(), false)));
             }
         }
-        self.eligible_operands.get(term) == Some(&true)
+        // The memo holds structure alone; the constructor readings are asked where the operand
+        // is taken as eligible, never on a decline (ruling a8, which sites ask t400 (3)).
+        self.eligible_operands
+            .get(term)
+            .copied()
+            .flatten()
+            .is_some_and(crate::term::ConstructorCountAsks::read)
     }
 
     fn congruence_head(&mut self, term: &Term) -> Option<CongruenceHead> {

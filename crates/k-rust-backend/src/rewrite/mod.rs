@@ -57,7 +57,7 @@ use recover::{
     solve_collection_remainders_with_narrowing,
 };
 pub(crate) use recover::{
-    RecoveredMatch, collection_unification_definedness, functional_pattern_node,
+    RecoveredMatch, collection_unification_definedness, functional_pattern_node_owing,
     is_functional_pattern, recover_indeterminate_match,
 };
 use roles::{Applicability, Remainder};

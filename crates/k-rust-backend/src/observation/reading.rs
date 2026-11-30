@@ -85,7 +85,7 @@ pub(crate) struct Builder<'a> {
     memo: BTreeMap<Term, Option<Arc<Reading>>>,
     #[cfg(any(feature = "z3", test))]
     observations: BTreeMap<(usize, Term), Arc<Reading>>,
-    pure: BTreeMap<Term, bool>,
+    pure: BTreeMap<Term, Option<crate::term::ConstructorCountAsks>>,
     effects: Option<BTreeSet<String>>,
     remaining: usize,
 }
@@ -126,7 +126,10 @@ impl<'a> Builder<'a> {
         let Some(operations) = self.definition.map_operations(&left.sort()) else {
             return Ok(None);
         };
-        if !self.pure(left)? || !self.pure(right)? {
+        let (Some(left_owed), Some(right_owed)) = (self.purity(left)?, self.purity(right)?) else {
+            return Ok(None);
+        };
+        if !left_owed.join(right_owed).read() {
             return Ok(None);
         }
         let views = self
@@ -289,9 +292,23 @@ impl<'a> Builder<'a> {
         Ok(result)
     }
 
+    /// Whether `root` is pure ([`Self::purity`]), asking the constructor readings it owes.
     pub(crate) fn pure(&mut self, root: &Term) -> Stoppable<bool> {
+        Ok(self
+            .purity(root)?
+            .is_some_and(crate::term::ConstructorCountAsks::read))
+    }
+
+    /// Whether `root` is a functional pattern without binders, macros or console effects,
+    /// asking no constructor reading: `None` where it is not whatever those readings say, else
+    /// what reading it as pure owes. The memo holds that structure alone, so a hit asks nothing
+    /// either; the site asks where it takes the answer (ruling a8, which sites ask t400 (3)).
+    pub(crate) fn purity(
+        &mut self,
+        root: &Term,
+    ) -> Stoppable<Option<crate::term::ConstructorCountAsks>> {
         let Some(effects) = &self.effects else {
-            return Ok(false);
+            return Ok(None);
         };
         let mut pending = vec![(root.clone(), false)];
         while let Some((term, visited)) = pending.pop() {
@@ -300,37 +317,41 @@ impl<'a> Builder<'a> {
                 continue;
             }
             if self.remaining == 0 {
-                return Ok(false);
+                return Ok(None);
             }
             self.remaining -= 1;
-            let local = crate::rewrite::functional_pattern_node(&term)
-                && match term.kind() {
-                    TermKind::Application { symbol, .. } => {
-                        !symbol.attributes.binder
-                            && !symbol.attributes.macro_or_alias
-                            && !effects.contains(symbol.name.as_ref())
-                    }
-                    _ => true,
-                };
-            if !local {
-                self.pure.insert(term, false);
+            let allowed = match term.kind() {
+                TermKind::Application { symbol, .. } => {
+                    !symbol.attributes.binder
+                        && !symbol.attributes.macro_or_alias
+                        && !effects.contains(symbol.name.as_ref())
+                }
+                _ => true,
+            };
+            let local = crate::rewrite::functional_pattern_node_owing(&term).filter(|_| allowed);
+            let Some(local) = local else {
+                self.pure.insert(term, None);
                 continue;
-            }
+            };
             let children = crate::deferred::children(&term);
             if children.len() > self.remaining {
-                return Ok(false);
+                return Ok(None);
             }
             if visited || children.is_empty() {
-                let pure = children
-                    .iter()
-                    .all(|child| self.pure.get(*child) == Some(&true));
+                let pure = children.iter().try_fold(local, |owed, child| {
+                    self.pure
+                        .get(*child)
+                        .copied()
+                        .flatten()
+                        .map(|of| owed.join(of))
+                });
                 self.pure.insert(term, pure);
             } else {
                 pending.push((term.clone(), true));
                 pending.extend(children.into_iter().map(|child| (child.clone(), false)));
             }
         }
-        Ok(self.pure.get(root) == Some(&true))
+        Ok(self.pure.get(root).copied().flatten())
     }
 
     #[cfg(any(feature = "z3", test))]

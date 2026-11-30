@@ -41,7 +41,14 @@ pub(crate) fn map_match(
         return Ok(None);
     }
     let mut purity = super::reading::Builder::new(definition);
-    if !purity.pure(subject)? || !purity.pure(pattern)? {
+    // Both sides' constructor readings asked once both are otherwise pure (ruling a8, which
+    // sites ask t400 (3)).
+    let (Some(subject_owed), Some(pattern_owed)) =
+        (purity.purity(subject)?, purity.purity(pattern)?)
+    else {
+        return Ok(None);
+    };
+    if !subject_owed.join(pattern_owed).read() {
         return Ok(None);
     }
     let mut remaining = 16_384usize;

@@ -336,13 +336,17 @@ pub(crate) fn pure_functional_term(definition: &BackendDefinition, term: &Term) 
     }
     let mut seen = rustc_hash::FxHashSet::default();
     let mut pending = vec![term];
+    // A constructor's reading is asked once the term is otherwise pure, so that a decline
+    // records nothing (ruling a8, which sites ask t400 (3)).
+    let mut owed = crate::term::ConstructorCountAsks::default();
     while let Some(term) = pending.pop() {
         if !seen.insert(term.clone()) {
             continue;
         }
-        if !crate::rewrite::functional_pattern_node(term) {
+        let Some(node) = crate::rewrite::functional_pattern_node_owing(term) else {
             return false;
-        }
+        };
+        owed = owed.join(node);
         if let TermKind::Application { symbol, .. } = term.kind()
             && (symbol.attributes.binder
                 || symbol.attributes.macro_or_alias
@@ -352,7 +356,7 @@ pub(crate) fn pure_functional_term(definition: &BackendDefinition, term: &Term) 
         }
         pending.extend(children(term));
     }
-    true
+    owed.read()
 }
 
 /// Whether every root is a functional pattern without console effects, with the same
@@ -376,14 +380,17 @@ pub(crate) fn functional_without_console_effects<'a>(
     }
     let mut seen = rustc_hash::FxHashSet::default();
     let mut pending: Vec<_> = roots.into_iter().collect();
+    // Asked once every root is otherwise eligible ([`pure_functional_term`]).
+    let mut owed = crate::term::ConstructorCountAsks::default();
     while let Some(term) = pending.pop() {
         if !seen.insert(term) {
             continue;
         }
         crate::stop::check()?;
-        if !crate::rewrite::functional_pattern_node(term) {
+        let Some(node) = crate::rewrite::functional_pattern_node_owing(term) else {
             return Ok(false);
-        }
+        };
+        owed = owed.join(node);
         // Constructor-likeness is hereditary; the old effect scan skips these subtrees.
         // Functionality still has to be checked, including element versus set variables.
         if !term.attributes().constructor_like
@@ -394,7 +401,7 @@ pub(crate) fn functional_without_console_effects<'a>(
         }
         pending.extend(children(term));
     }
-    Ok(true)
+    Ok(owed.read())
 }
 
 /// Whether `term` holds an application that may perform a console effect when it is

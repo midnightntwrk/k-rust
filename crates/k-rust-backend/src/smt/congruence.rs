@@ -166,6 +166,9 @@ pub(super) fn admit_graph(
     let mut state = TranslationState::new();
     state.congruence = Some(policy.clone());
     let mut terms = roots.to_vec();
+    // Constructor readings asked once every root is otherwise eligible, never on a decline
+    // (ruling a8, which sites ask t400 (3)).
+    let mut owed = crate::term::ConstructorCountAsks::default();
     while let Some(term) = terms.pop() {
         stop::check()?;
         if *remaining == 0 {
@@ -178,9 +181,10 @@ pub(super) fn admit_graph(
         {
             continue;
         }
-        if !crate::rewrite::functional_pattern_node(term) {
+        let Some(node) = crate::rewrite::functional_pattern_node_owing(term) else {
             return Ok(false);
-        }
+        };
+        owed = owed.join(node);
         let arity = match term.kind() {
             TermKind::Application {
                 symbol,
@@ -230,7 +234,7 @@ pub(super) fn admit_graph(
         }
         terms.extend(crate::term::immediate_children(term.kind()));
     }
-    Ok(true)
+    Ok(owed.read())
 }
 
 #[cfg(test)]
