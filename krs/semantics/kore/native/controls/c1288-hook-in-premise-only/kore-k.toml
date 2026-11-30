@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1288-hook-in-premise-only.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int") and a sort B with hook{}("BOOL.Bool"); gt
+#   declared with hook{}("INT.gt") at (N, N) : B, function{}() and total{}(); a function f of the text's
+#   own at (N) : N with no hook; constants go and c of two arguments at N; the one-value axioms of go
+#   and of every c-term; the apart axiom \not(\and(go, c(X0, X1))); two equation axioms of f,
+#     f(X) = 1 under the premise gt(X, 0) = true, and
+#     f(X) = 0 under the premise gt(X, 0) = false,
+#   each argument of gt there other than X a \dv{N}, each right side a \dv{N}, true and false each a
+#   \dv{B}; and the rewrite axiom go => c(f(2), f(-1)), each argument a \dv{N}. The run starts at go.
+#   The one hooked symbol is applied only in the equations' premises, and no right side applies any
+#   symbol. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature. K's text states INT.gt at (Int, Int) : Bool (domains.md:1331), and every sort of gt is
+#   declared with the sort hook of the domain K's text states there, so gt passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test.
+#   What the hook and literals are in an equation. kk:t405-hook-attribute (A): a production declared with
+#   hook(H) is H's operation as K's text states it; (D) and [ruling.kore] (3): each literal of a domain is
+#   one element, literals of different values apart. Neither sentence names a place in the text, so
+#   gt(2, 0) is true and gt(-1, 0) is false in an equation's premise as at the start, and \dv{N}("1") and
+#   \dv{N}("0") there are the integers 1 and 0.
+#   The values of f. An equation states its right side at every valuation under which its argument
+#   patterns denote the arguments and its premise holds (kk:t11-eq-applies). At f(2), X = 2: the first
+#   premise gt(2, 0) = true holds, and the second, gt(2, 0) = false, fails, true and false being apart
+#   literals; so f(2) = 1. At f(-1), X = -1: the first premise fails and the second holds, so f(-1) = 0.
+#   Each equation applies where the other does not, so no two values meet.
+#   The step. go steps to c(1, 0), one element by c's one-value axiom, and to no other
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom,
+#   so it is final (kk:t06-final-configuration).
+#   The end: that finals pattern, each value in its one spelling. The mutation hook-in-equation-unread
+#   applies a hook and reads a \dv only at the start and a right side of a rewrite rule, which leaves
+#   gt(X, 0) in the premises and the literals in the right sides unread and answers KK-EQ-S1 here, not
+#   this end. c1288 is c600-intb2-hook-in-equation with its plus(X, 1) right side replaced by the
+#   literal 1, so no equation of f is also an equality of a hooked symbol.
+
+[inputs]
+DEF = { "$file" = "c1288-hook-in-premise-only.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1288-HOOK-IN-PREMISE-ONLY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
