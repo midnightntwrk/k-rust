@@ -1789,6 +1789,90 @@ fn c1415_default_run_names_krusts_least_first_pick() {
     }
 }
 
+/// The native controls of kk:t451-collection-member-order at two or more members: `SET.choice`
+/// and `MAP.choice` (c422 to c425, c780, c781), `Set2List` (c1131), `keys_list` (c1132) and
+/// `values` of two different values (c1133). The text gives each application exactly one value
+/// and names none, and which member or order it is differs between the interpretations of every
+/// reading of the point, so the end is the application itself, unevaluated, which denotes the
+/// right element in every model (ruling a8, 2026-11-30; SCHEMA.md 2.3): settled, in both modes,
+/// with no reading recorded. The finals are those of each control's `end.toml` on KRS's branches
+/// kdchoiceres and kdlistres (batches 2 and 3), not yet on main, whose `end.toml` still refuses
+/// the default-mode end; once they land, read them with `control_finals`. (Moved: krust's
+/// default run took `value-order` and gave its least member or increasing listing, and a strict
+/// run stopped at the point.)
+#[test]
+fn t451_controls_end_at_the_unevaluated_application() {
+    for (control, end) in [
+        (
+            "c422-nd-t451-choice-numerals",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblk{}(\dv{SortN{}}("10"))), Lblit{}(Lblk{}(\dv{SortN{}}("9"))))))"#,
+        ),
+        (
+            "c423-nd-t451-choice-written-order",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblk{}(\dv{SortN{}}("1"))), Lblit{}(Lblk{}(\dv{SortN{}}("2"))))))"#,
+        ),
+        (
+            "c424-nd-t451-map-choice",
+            r#"Lblr{}(Lblch{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+        (
+            "c425-nd-choice-unnamed",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblj{}(Lblf{}())), Lblit{}(Lblk{}(\dv{SortN{}}("1"))))))"#,
+        ),
+        (
+            "c780-nd-t451-choice-int-injections",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))"#,
+        ),
+        (
+            "c781-nd-choice-inj-source-below",
+            r#"Lblr2{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortA{}, SortKItem{}}(Lbla{}())), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))), Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblit{}(inj{SortZ{}, SortKItem{}}(Lblz{}())))))"#,
+        ),
+        (
+            "c1131-kdcollq2-t451-set2list-integers",
+            r#"Lblr{}(Lbls2l{}(Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))"#,
+        ),
+        (
+            "c1132-kdcollq2b-t451-keys-list-two-keys",
+            r#"Lblr{}(Lblkl{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+        (
+            "c1133-kdcollq2b-t451-values-apart",
+            r#"Lblr{}(Lblvals{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.iter().all(|taken| !taken.contains("collection-member-order")),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c1130: `keys_list` and `Set2List` of one member or none, and `values` of two bindings that
+/// share one value, list the same in every order, so no reading of kk:t451-collection-member-order
+/// parts the end, which is end.toml's computed listing in both modes.
+#[test]
+fn c1130_listings_that_no_order_parts_are_computed() {
+    let control = "c1130-kdcollq2-t451-lists-value-order";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than
 /// `SortBool`. The library's value `true` is a Boolean, an element of `B` (kk:t405-hook-attribute
 /// D), so it stands at the declared sort as `\dv{SortB{}}("true")` (kk:t207-hook-result-sort
