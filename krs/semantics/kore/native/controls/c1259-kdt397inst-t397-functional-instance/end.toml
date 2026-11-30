@@ -22,12 +22,15 @@ is kk:t397-functional-attribute-alone's open point (4), which the registry decid
 functional-axiom (parameter functional-attribute-meaning). Under functional-axiom sx{N, N}(5) is one
 element; under stated-laws-only the attribute states nothing at any instance, as at a plain symbol
 (c131), and no sentence bounds sx{N, N}(5).
-The hook. N is hooked INT.Int, which is no MInt sort, so {N, N} is no instance of the library's
-signature of MINT.sext ({Width1, Width2}, MInt{Width1} to MInt{Width2}), and the hook's test
-(kk:t405-hook-attribute [ruling.kore] (2)) is failed at this instance
-(kk:t454-sort-parametric-hook-signature, its statement's second paragraph): the hook gives no value
-here, and no sentence of the text names one. So under functional-axiom sx{N, N}(5) is one element
-that no sentence names, and the term c(sx{N, N}(5)) is written as the final, as c131's k(b) is.
+The hook. K's text names no value of MINT.sext at any argument (kk:t563-mint-sext's statement: "no
+sentence describes the operation"), so the symbol convention adds no sentence of sx at any sort, and
+the answer is the same at every signature, {N, N} included, with no instance's sorts tested against
+the library's (kk:t405-hook-attribute [ruling.kore] (2), its last sentence; kore.k section 11's
+undescribed hooks, read at an instance as at a declaration without sort parameters, KDPARAM). No
+sentence of the text names sx{N, N}(5)'s value either. So under functional-axiom sx{N, N}(5) is one
+element that no sentence names, which kore.k writes as the application itself, its sort arguments
+kept (the instance is the symbol, t454 (1); rule t296-undescribed-unnamed), and the final is the
+term c(sx{N, N}(5)).
 The default run. kore.k computes the decided defaults in every run (KDEFAULTS): go steps to
 c(sx{N, N}(5)). It has no successor: the one rule's left side go and a c-term are apart by the
 written axiom, so no rule applies (kk:t06-final-configuration). The end is {c(sx{N, N}(5))}, the
