@@ -1536,7 +1536,8 @@ pub(super) fn rewrite_step_all(
 /// instead of repeating it). Where the normalization shows the successor undefined (a `total`
 /// function's equation reducing to `\bottom`, whose attribute the step trusted) the step has no
 /// successor through the candidate, and nothing is asked: the successor's own normalization
-/// reports the undefined step, as without this ask. Where it stops at an open point, or fails,
+/// reports the undefined step, as without this ask. Where it stops at an open point, runs out of
+/// native stack, or fails,
 /// the successor is not settled either, and nothing is asked: the successor's own normalization
 /// meets that point first and stops there, the stop met here being withdrawn
 /// (`open_point::withdraw_stops`) since it is the successor's to report, at the successor. Where
@@ -1655,6 +1656,7 @@ fn successor_introduced_count(
             .and_then(|term| introduced(applied, term)));
     }
     let mark = crate::open_point::stops();
+    let stack_stops = crate::stop::StackStopCount::start();
     let rule = applied.observing_rule();
     let checked = crate::path_facts::observed_by(
         || Some(rule.clone()),
@@ -1673,9 +1675,24 @@ fn successor_introduced_count(
     // and meets again whatever this one stopped at, a stop returned or one its simplification
     // reports as an error (`SimplificationError::OpenPoint`), so every stop since the mark is
     // withdrawn: it is the successor's to report, and the step's callers see none of it.
-    // A stop of the run (a cancellation, a spent budget) is no answer of the successor's: it is
-    // the step's, and goes up as every stop of its work does.
-    let normalization = match checked? {
+    // A stop for lack of native stack is no open point and asks nothing either: the step is
+    // taken without the count, and the successor's own normalization meets the same recursion
+    // at the next depth and stops there, as it does where no count is asked. The stack stops
+    // met here, and those of a normalization set aside, are withdrawn from the run's count
+    // (`StackStopCount::withdraw`), that one being counted once, at the successor; a kept
+    // normalization's are the successor's own and stay counted.
+    // A stop of the run (a cancellation, a spent budget) and the step's deadline are no answer
+    // of the successor's: they are the step's, and go up as every stop of its work does.
+    let checked = match checked {
+        Err(stop) if matches!(stop.cause(), crate::stop::StopCause::StackExhausted(_)) => {
+            let _met_again_at_the_successor = stop.into_cause();
+            crate::open_point::withdraw_stops(mark);
+            stack_stops.withdraw();
+            return Ok(None);
+        }
+        checked => checked?,
+    };
+    let normalization = match checked {
         SuccessorCheck {
             undefined: None,
             normalization: Some(normalization),
@@ -1683,9 +1700,11 @@ fn successor_introduced_count(
         } => normalization,
         _ => {
             crate::open_point::withdraw_stops(mark);
+            stack_stops.withdraw();
             return Ok(None);
         }
     };
+    drop(stack_stops);
     let count = normalization
         .term()
         .and_then(|term| introduced(applied, term));
