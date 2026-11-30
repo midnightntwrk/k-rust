@@ -1373,6 +1373,54 @@ impl Lock {
             .collect()
     }
 
+    /// The document's `lock` under `run --baselines-only --locked` (`crate::search::RunMode::
+    /// BaselinesOnly`): the run section's `[[run.program]]` rows compared with `document`'s
+    /// program rows ([`Self::program_changes`]), and nothing else of the section. That run
+    /// judged no mutation list, so the mutation rows and the section's header (the solver build
+    /// and work budget its mutation verdicts were decided under) are not compared, and nothing
+    /// is written. A program whose baseline the clock stopped keeps its recorded verdict
+    /// ([`Self::keep_expectations`]), as under a run of a list. The status is `stale` where some
+    /// expectation row moved (`program_changes` names each), else `undecided` where a recorded
+    /// verdict rests on a baseline the clock stopped, else `unchanged`; the value has the members
+    /// [`Self::settle`] gives under `--locked`, with `reason` `baselines-only`, `header` false
+    /// and no `changes` or `difference`, so every reader of a locked run's `lock` reads it.
+    #[must_use]
+    pub fn check_expectations(&self, document: &Value) -> Value {
+        if document["spec"]["outcome"] == "refused" {
+            return self.not_written("refused");
+        }
+        let mut clock = crate::clock::Kept {
+            document: document.clone(),
+            stopped: Vec::new(),
+            kept: Vec::new(),
+            failed: Vec::new(),
+        };
+        self.keep_expectations(&mut clock);
+        let program_changes = self.program_changes(&clock.document);
+        let status = if !program_changes.is_empty() {
+            "stale"
+        } else if clock.stopped.is_empty() {
+            "unchanged"
+        } else {
+            "undecided"
+        };
+        let mut value = json!({
+            "path": self.path.display().to_string(),
+            "status": status,
+            "reason": crate::search::BASELINES_ONLY,
+            "header": false,
+            "header_changes": [],
+            "changes": [],
+            "difference": null,
+            "clock_stopped": clock.stopped,
+            "kept": clock.kept,
+        });
+        if !program_changes.is_empty() {
+            value["program_changes"] = json!(program_changes);
+        }
+        value
+    }
+
     /// Each program id of a run section with the expectation verdict its `[[run.program]]` row
     /// records (module documentation, "Each program's expectation"); empty for every other
     /// section, for a run section written before the rows, and for a corpus that states no

@@ -1580,15 +1580,25 @@ fn a_grammar_mutant_that_rejects_an_accepted_case_is_killed() {
 }
 
 /// A halt of lexing is no rejection (kink/trust.md, "What a grammar kill trusts"). calc with a
-/// token sort `Digit ::= "7" [token]` beside `Int`: a literal without `prec` lexes before a regex,
-/// so nothing halts. The mutant writes the literal `"1" [token, prec(1)]` instead, which `Int`'s
-/// regex matches at its whole length at `prec(2)`, so k-rust stops lexing a program that writes
-/// `1`, taking no reading of the token (`ParseError::LexingHalt`,
-/// `kk:t433-literal-own-prec-before-regex`). The mutant compiles and the baseline accepts
-/// `1 + 2`, so a rejection would be a `mutant-rejects` kill; the halt is `refused`, `unknown`
-/// (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), while a case without the token parses
-/// alike. A specification that writes the literal so refuses the program `inputs`/`lexing-halt`,
-/// and its `rejected = "parse"` statement is not met.
+/// token sort `Digit ::= "7" [token]` and a token sort `Mark ::= "(" [token, prec(-1)]`: the
+/// literal `(` is written by the bracket's keyword, at precedence 0, and by `Mark` at -1, so it
+/// lexes as the keyword alone (KCore rel51, `literal-keyword-and-token-production`,
+/// `per-production-token`: the higher precedence is tried first). The mutant writes
+/// `Digit ::= "(" [token]` instead: the keyword and `Digit`'s token then share the highest
+/// precedence, 0, which orders neither, while `Mark` gives the literal another, so k-rust stops
+/// lexing a program that writes `(`, taking no reading of the choice (`ParseError::LexingHalt`,
+/// `kk:t431-literal-keyword-and-token`; docs/compatibility.md, "The tie stops lexing only where
+/// another production gives the literal another precedence"). A tie stops a sentence that writes
+/// the literal too, and no sentence of calc writes `(`, so the mutant compiles; the baseline
+/// accepts `(1 + 2)`, so a rejection would be a `mutant-rejects` kill. The halt is `refused`,
+/// `unknown` (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), while a case without the token,
+/// `1 + 2`, parses alike. A specification that writes the literal so refuses the program
+/// `inputs`/`lexing-halt`, and its `rejected = "parse"` statement is not met.
+///
+/// Until KCore rel51 the case was `Digit ::= "1" [token, prec(1)]` beside `Int`'s regex at
+/// `prec(2)` (`kk:t433-literal-own-prec-before-regex`), at which k-rust stopped; rel51 decides that
+/// row literal-first (`literal-own-prec-below-regex`), so the literal lexes ahead of the regex and
+/// nothing halts there.
 #[test]
 fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
     use serde_json::json;
@@ -1596,7 +1606,7 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         CALC_K.replacen(
             "  syntax Exp ::= Int\n",
             &format!(
-                "  syntax Digit ::= {literal}\n  syntax Exp ::= Int\n               | Digit\n"
+                "  syntax Mark ::= \"(\" [token, prec(-1)]\n  syntax Digit ::= {literal}\n  syntax Exp ::= Int\n               | Digit\n"
             ),
             1,
         )
@@ -1607,8 +1617,8 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
          [stop]\nbefore = [\"CALC.add\"]\n\n\
-         [[program]]\nid = \"halts\"\ntext = \"1 + 2\"\n\n\
-         [[program]]\nid = \"lexes\"\ntext = \"2 + 3\"\n",
+         [[program]]\nid = \"halts\"\ntext = \"(1 + 2)\"\n\n\
+         [[program]]\nid = \"lexes\"\ntext = \"1 + 2\"\n",
     );
     let manifest = dir.join("FLOW.toml");
     let mutations = dir.join("MUTATIONS.toml");
@@ -1616,7 +1626,7 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         &mutations,
         &one_edit(
             "halting-literal",
-            "  find = \"\\\"7\\\" [token]\"\n  replace = \"\\\"1\\\" [token, prec(1)]\"",
+            "  find = \"\\\"7\\\" [token]\"\n  replace = \"\\\"(\\\" [token]\"",
         ),
     );
     let (check, _) = check_list(&manifest, &mutations, None);
@@ -1655,19 +1665,19 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
     );
     let detail = halts["detail"].as_str().unwrap();
     assert!(
-        detail.contains("inputs/lexing-halt") && detail.contains("stopped at the token \"1\""),
+        detail.contains("inputs/lexing-halt") && detail.contains("stopped at the token \"(\""),
         "{halting:#}"
     );
     assert_eq!(halting["grammar"][1]["reparse"], "same", "{halting:#}");
     // The specification itself writing the literal so: the program that writes `1` is refused
     // `inputs`/`lexing-halt`, so its statement that it must be rejected at parse is not met.
     let spec = scratch("admit-grammar-halt");
-    write(&spec.join("calc.k"), &digit("\"1\" [token, prec(1)]"));
+    write(&spec.join("calc.k"), &digit("\"(\" [token]"));
     write(
         &spec.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
-         [[program]]\nid = \"halts\"\ntext = \"1 + 2\"\nexpect = { rejected = \"parse\" }\n\n\
-         [[program]]\nid = \"lexes\"\ntext = \"2 + 3\"\n",
+         [[program]]\nid = \"halts\"\ntext = \"(1 + 2)\"\nexpect = { rejected = \"parse\" }\n\n\
+         [[program]]\nid = \"lexes\"\ntext = \"1 + 2\"\n",
     );
     let admission = admit_manifest(&spec.join("FLOW.toml"));
     assert!(
@@ -3240,11 +3250,13 @@ fn cases_flow(name: &str, programs: &str) -> PathBuf {
 /// of `int-pow-negative` that states one at `|A| = 1`; its policy `stated-value-else-none` picks
 /// `no-value` at `A = 2`. In default mode the depth-0 run takes that decided reading and records
 /// it, the start has no value under it, and the case is refused (`initial-undefined`), as before
-/// strict runs. In strict mode the run stops at the open point before the vacuity, taking no
-/// reading of it: the case is admitted, and the run is unknown (one `Indeterminate` leaf, which
-/// lists only its start's reading, [`START_COUNTER`]) and names the point (its cause
-/// `open-point`, parameter `int-pow-negative`). Every leaf of either mode lists the start's
-/// reading.
+/// strict runs. In strict mode the case is admitted and the run is unknown: since STARTREAD
+/// (krust-integ-3) kink passes the admitted start's readings to k-rust (`startReadings`), and a
+/// strict run stops at the start, taking no reading of the point its content rests on, as krun's
+/// strict run does: one `Indeterminate` leaf that lists no reading and names that point (its
+/// cause `open-point`, parameter `start-counter`, [`START_POINT`]), before any step reaches the
+/// power. Until STARTREAD kink added the start's reading to each leaf after the run, so the
+/// strict run went on to the power's point. Every default-mode leaf lists the start's reading.
 #[test]
 fn a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only() {
     use k_rust::backend::{ReadingModeArg, SearchFailureOutput};
@@ -3289,12 +3301,12 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert_eq!(leaf.readings, [START_COUNTER]);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
         assert!(
             matches!(
                 &leaf.cause,
                 Some(SearchFailureOutput::OpenPoint { parameter, .. })
-                    if parameter == "int-pow-negative"
+                    if parameter == START_POINT
             ),
             "{:?}",
             leaf.cause
@@ -3325,9 +3337,10 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
 /// k-rust's DECIDE4. In default mode, kink's, the depth-0 run takes that reading and records it,
 /// the start has no value under it, and the case is refused (`initial-undefined`), as
 /// `a_start_with_no_value_under_a_decided_reading_is_refused_in_default_mode_only` refuses its
-/// power. In strict mode the run stops at the point, taking no reading of it: one `Indeterminate`
-/// leaf, which lists only its start's reading ([`START_COUNTER`]), whose cause is the typed
-/// `OpenPoint` naming the parameter.
+/// power. In strict mode the run stops at the start, taking no reading of the point its content
+/// rests on, before any step reaches `replaceAtBytes` (STARTREAD, as in that test): one
+/// `Indeterminate` leaf that lists no reading, whose cause is the typed `OpenPoint` naming
+/// `start-counter` ([`START_POINT`]).
 ///
 /// Until DECIDE4 the parameter was undecided, so the default-mode start was admitted and the
 /// program's baseline run stopped at the point: it was `unknown`, its cause naming the point
@@ -3379,12 +3392,12 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
             panic!("one leaf: {:?}", run.leaves())
         };
         assert_eq!(leaf.halt, HaltClass::Indeterminate);
-        assert_eq!(leaf.readings, [START_COUNTER]);
+        assert!(leaf.readings.is_empty(), "{:?}", leaf.readings);
         assert!(
             matches!(
                 &leaf.cause,
                 Some(SearchFailureOutput::OpenPoint { parameter, .. })
-                    if parameter == "bytes-negative-start"
+                    if parameter == START_POINT
             ),
             "{:?}",
             leaf.cause
@@ -3409,12 +3422,17 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
     });
 }
 
-/// The reading every leaf of a run from `CASES_K`'s admitted start lists, in every mode: the
+/// The reading every leaf of a default-mode run from `CASES_K`'s admitted start lists (a strict
+/// run stops at the start since STARTREAD, [`START_POINT`]): the
 /// start writes `<generatedCounter>`'s content itself, which takes kk:t439-kompiled-start's
 /// reading `initializer-value` (k-rust `KompiledStart::admit`, kink-native `admitted_start`).
 /// The admitted start compares no configuration keys, so no leaf lists
 /// kk:t440-hookless-token-dv's `distinct-elements`.
 const START_COUNTER: &str = "kk:t439-kompiled-start#initializer-value";
+
+/// The registry parameter of [`START_COUNTER`], at which a strict run from the admitted start
+/// stops before its first step, taking no reading of it (k-rust `startReadings`, STARTREAD).
+const START_POINT: &str = "start-counter";
 
 #[track_caller]
 fn refusal_detail(admission: &FlowAdmission, id: &str) -> String {

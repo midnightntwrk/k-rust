@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-mkdir -p "$scratch/texts/sample" "$scratch/cases"
+mkdir -p "$scratch/texts/sample" "$scratch/texts/withrest" "$scratch/cases"
 printf '[[reading]]\nname = "%s"\n' chosen other > "$scratch/texts/sample/entry.toml"
 registry="$scratch/registry.toml"
 expected="$scratch/expected"
@@ -65,12 +65,17 @@ bad_column absolute-path reg-evidence "{ $agree, evidence = \"$PWD/test/kkids.py
 bad_column bad-line reg-evidence "{ $agree, evidence = \"kcore/open-points.toml:zero\" }"
 bad_column missing-mutant reg-mutant "{ source = \"text\", outcome = \"abort\", relation = \"departs\", $evidence }"
 
-# rest is the decision's reserved outcome (a8, 2026-11-28): a departure may decide it with no [[reading]] of
-# that name, by default or as a pick; any other row may not.
+# rest is decided only where the entry has a [[reading]] rest (a8, 2026-11-30, withdrawing the departure
+# exemption of 2026-11-28): no row may decide it without one, by default or as a pick, a departure included.
 row rest-depart 'status = "decided"' 'default = "rest"' 'kind = "depart"' "columns = [$departure]"
+printf 'reg-default\tkk:sample#rest\tregistry.toml:rest-depart\n' >> "$expected"
 row rest-pick 'status = "decided"' 'policy = "by-instance"' 'picks = ["chosen", "rest"]' 'kind = "depart"' "columns = [$departure]"
+printf 'reg-default\tkk:sample#rest\tregistry.toml:rest-pick\n' >> "$expected"
 row rest-plain 'status = "decided"' 'default = "rest"'
 printf 'reg-default\tkk:sample#rest\tregistry.toml:rest-plain\n' >> "$expected"
+# A row deciding rest where the entry has the reading rest is no finding.
+printf '[[reading]]\nname = "%s"\n' chosen other rest > "$scratch/texts/withrest/entry.toml"
+printf '[[parameter]]\nname = "rest-read"\npoint = "rest-read"\nentry = "kk:withrest"\nstatus = "decided"\ndefault = "rest"\nkind = "depart"\ncolumns = [%s]\n' "$departure" >> "$registry"
 
 # An alternative only an implementation shows is no reading (a8, 2026-11-30): a departure may not decide it,
 # even where a measured kompile, haskell or llvm column agrees with it, nor where only krust shows it, nor

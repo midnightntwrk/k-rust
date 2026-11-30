@@ -20,9 +20,9 @@ DOC = f'native/controls/{CTRL}/kore-k.toml'
 OTHER_DOC = f'native/controls/{OTHER}/kore-k.toml'
 DECIDED = {
     'one-param': {'entry': 't90-one', 'point': 't90-one', 'points': ['t90-one'], 'readings': ['dflt'],
-                  'policy': False, 'departures': []},
+                  'policy': False},
     'pol-param': {'entry': 't91-pol', 'point': 't91-pol', 'points': ['t91-pol'], 'readings': ['pick-a', 'pick-b'],
-                  'policy': True, 'policy_name': 'p', 'departures': []},
+                  'policy': True, 'policy_name': 'p'},
 }
 TAKERS = {('t90-one', 'other'): ['t90-other-taken'],
           ('t91-pol', 'pick-a'): ['t91-pick-a-taken'],
@@ -178,8 +178,8 @@ class Check(unittest.TestCase):
         self.assertTrue(any('spurious t90-other-taken: no reason' in f for f in faults), faults)
 
 
-# the points that take another entry's row (row_takers), and a departure at a settled point
-# (settled_point, depart_mutants, departure_takers): entries and registry rows as tomllib gives them
+# the points that take another entry's row (row_takers); a departure at a settled point decides no
+# parameter (a8, 2026-11-30): entries and registry rows as tomllib gives them
 READINGS3 = [{'name': 'closure-none'}, {'name': 'any-member'}, {'name': 'rest'}]
 OWNER = {'id': 't95-owner', 'ruling': {'status': 'unsettled'}, 'reading': READINGS3,
          'default': {'parameter': 'owner-row', 'reading': 'rest'}}
@@ -249,52 +249,21 @@ class Takers(unittest.TestCase):
                                        {}, KNOWN, {'t97-closure-none-taken'})
         self.assertTrue(any('no mutant takes another reading at kk:t95-owner' in f for f in out['faults']), out)
 
-    def test_a_settled_departure_decides_a_parameter(self):
-        d = check.decided_parameters([SETTLED], [DEPART_ROW])
-        self.assertEqual(d, {'settled-depart': {'entry': 't96-settled', 'point': 't96-settled',
-                                                'points': ['t96-settled'], 'readings': ['rest'],
-                                                'policy': False, 'departures': ['text-value', 'llvm-value']}})
-        # its text column must cite the entry (settled_departure), and it is decided and of kind depart
-        bad = dict(DEPART_ROW, columns=[dict(DEPART_ROW['columns'][0], evidence='elsewhere.toml')])
-        self.assertEqual(check.decided_parameters([SETTLED], [bad]), {})
-        self.assertEqual(check.decided_parameters([SETTLED], [dict(DEPART_ROW, kind=None)]), {})
-        self.assertEqual(check.decided_parameters([SETTLED], [dict(DEPART_ROW, status='undecided')]), {})
-
-    def test_a_settled_point_of_an_entry_of_several(self):
+    def test_a_settled_departure_decides_no_parameter(self):
+        # a decided departure row at a settled entry, or at a point of an entry of several that no
+        # reading names, gives no decided parameter: only an entry's [default] tables do
+        self.assertEqual(check.decided_parameters([SETTLED], [DEPART_ROW]), {})
         entry = {'id': 't99-sev', 'ruling': {'status': 'unsettled'},
                  'reading': [{'name': 'a', 'points': ['open-one']}, {'name': 'b', 'points': ['open-one']}],
-                 'default': [{'parameter': 'sev-open', 'point': 'open-one', 'reading': 'a'},
-                             {'parameter': 'sev-settled', 'point': 'fixed', 'reading': 'rest'}]}
+                 'default': [{'parameter': 'sev-open', 'point': 'open-one', 'reading': 'a'}]}
         rows = [{'name': 'sev-open', 'entry': 'kk:t99-sev', 'point': 'open-one', 'status': 'decided',
                  'kind': 'depart', 'default': 'a', 'columns': [{'source': 'llvm', 'mutant': 'b'}]},
                 dict(DEPART_ROW, name='sev-settled', entry='kk:t99-sev', point='fixed')]
-        d = check.decided_parameters([entry], rows)
-        self.assertEqual(d['sev-settled']['point'], 't99-sev/fixed')
-        self.assertEqual(d['sev-settled']['departures'], ['text-value', 'llvm-value'])
-        # a point with readings takes its alternatives from them, not from the columns
-        self.assertEqual(d['sev-open']['departures'], [])
-
-    def test_departure_takers_by_the_name_rule(self):
-        d = check.decided_parameters([SETTLED], [DEPART_ROW])
-        mutants = ['t96-text-value-taken', 't96-llvm-value-taken-site', 't96-llvm-value-taken-two-words',
-                   't96-rest-taken', 'unrelated']
-        self.assertEqual(check.departure_takers(d, mutants, {'t96-text-value-taken': 'KK-X'}),
-                         {('t96-settled', 'text-value'): [],
-                          ('t96-settled', 'llvm-value'): ['t96-llvm-value-taken-site']})
-        sev = {'p': {'entry': 't99-sev', 'point': 't99-sev/fixed', 'points': ['t99-sev/fixed'],
-                     'readings': ['rest'], 'policy': False, 'departures': ['x']}}
-        self.assertEqual(check.departure_takers(sev, ['t99-fixed-x-taken', 't99-x-taken']),
-                         {('t99-sev/fixed', 'x'): ['t99-fixed-x-taken']})
-        # held, and the fault where every one survives
-        takers = check.departure_takers(d, mutants)
-        out = check.end_defaults_check({CTRL: ctrl({'settled-depart': 'rest'})}, d, takers,
-                                       {'t96-text-value-taken': killed(DOC), 't96-llvm-value-taken-site': SURVIVED},
-                                       KNOWN, set(mutants))
-        self.assertEqual([(c, p, s) for c, p, _, s, _ in out['rows']], [(CTRL, 'settled-depart', check.HELD)])
-        out = check.end_defaults_check({CTRL: ctrl({'settled-depart': 'rest'})}, d, takers,
-                                       {'t96-text-value-taken': SURVIVED, 't96-llvm-value-taken-site': SURVIVED},
-                                       KNOWN, set(mutants))
-        self.assertTrue(any('every alternative mutant survives' in f for f in out['faults']), out)
+        self.assertEqual(set(check.decided_parameters([entry], rows)), {'sev-open'})
+        for name in ('settled_point', 'depart_mutants', 'departure_takers', 'DEPART_ALTERNATIVES',
+                     'settled_departure', 'settled_depart_faults'):
+            with self.subTest(name=name):
+                self.assertFalse(hasattr(check, name))
 
 
 class Readers(unittest.TestCase):
@@ -326,15 +295,6 @@ class Readers(unittest.TestCase):
                     'default': {'parameter': 'pol-param', 'policy': 'p', 'picks': ['pick-a', 'pick-b']}}]
         self.assertEqual(check.decided_parameters(entries), DECIDED)
 
-    def test_decided_parameters_carry_a_settled_departure_policy_name(self):
-        # the registry path: a decided departure at a settled point whose row is a policy
-        row = dict(DEPART_ROW, policy='per-case', picks=['text-value', 'llvm-value'])
-        del row['default']
-        d = check.decided_parameters([SETTLED], [row])['settled-depart']
-        self.assertEqual((d['policy'], d['policy_name'], d['readings']),
-                         (True, 'per-case', ['text-value', 'llvm-value']))
-        # a row of one default carries no policy name
-        self.assertNotIn('policy_name', check.decided_parameters([SETTLED], [DEPART_ROW])['settled-depart'])
 
 
 if __name__ == '__main__':
