@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c55-h3-lhs-bool.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort B declared with hook{}("BOOL.Bool"), a symbol g at (B) and constants yes and no, the
@@ -18,7 +19,13 @@
 #   denotes the start's element: it applies. Its result no is one element (t02 (3)), so the start steps
 #   to no and to no other. No g-term is no's element, so neither rule applies at no, and it is final
 #   (kk:t06-final-configuration).
-#   The end: the finals pattern no. No unsettled entry bears: the end is the same in every model.
+#   The end: the finals pattern no. No unsettled entry bears but kk:t400-ctor-functional: under its
+#   default the end is the same in every model.
+#   The count of no (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under t400's at-least-one,
+#   no's written one-value axiom keeps its at-least part alone, so no may denote {n1, n2}: the step from
+#   g(false) reaches n1 only in one model and both in another, so no pattern list gives the finals in
+#   every model, and the strict end is open on t400. Under one-value, the registry's decided default,
+#   the end is {no}, the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c55-h3-lhs-bool.kore" }
