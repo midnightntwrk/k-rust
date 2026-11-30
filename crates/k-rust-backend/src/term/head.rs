@@ -1390,9 +1390,12 @@ impl ConstructorGround {
 /// ([`crate::matching::MissingFact::Apartness`]) and records no reading.
 ///
 /// The cases that refute (an entry ruling that the application has no value: kk:t10-fn-innermost
-/// at an argument that denotes nothing, kk:t405-hook-attribute (B), kk:t07) and an overload
-/// family's (kk:t197 at covered arguments, kk:t407 at uncovered ones) are decided elsewhere or
-/// not yet; this type withholds where it is asked, which is never a refutation without warrant.
+/// at an argument that denotes nothing, kk:t405-hook-attribute (B), kk:t07) are not yet decided
+/// here. An overload family's are decided by its rows before this type is asked: kk:t197 at
+/// covered arguments (the overload equation evaluates the term), and at uncovered ones
+/// kk:t407's `overload-uncovered-arguments` or kk:t330's `constructor-overloading-function`
+/// (the matcher's `separated_by_overload_row`). This type withholds where it is asked, which is
+/// never a refutation without warrant.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum UnvaluedHead {
     /// kk:t14-total-no-equation (settled): a total function where no equation applies has one

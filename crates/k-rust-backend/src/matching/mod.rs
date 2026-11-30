@@ -2279,9 +2279,10 @@ impl<'a> Matcher<'a> {
             .or_else(|| self.map_queue.pop_front())
         {
             if let Err(reason) = self.match_one(pattern, subject) {
-                if let Some(fact) = unvalued_head_clash(&reason) {
+                let overload_row = self.separated_by_overload_row(&reason);
+                if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
                     self.unvalued_clash.get_or_insert(fact);
-                } else if self.refutes_on_attribute_alone(&reason) {
+                } else if self.refutes_on_attribute_alone(&reason, overload_row) {
                     self.attribute_clash.get_or_insert(reason);
                 } else {
                     return Err(reason);
@@ -2295,15 +2296,38 @@ impl<'a> Matcher<'a> {
     /// `constructor{}()` states (`head::ConstructorGround::AttributeOnly`): a clash of two roots
     /// at that ground (`ConstructorGround::of_differing_roots`), or any refutation after a
     /// decomposition at it (`constructor_decomposed`). Written no-confusion sentences, `kseq`
-    /// and `dotk`, and a constructor against an injection read nothing of kk:t396.
-    fn refutes_on_attribute_alone(&self, reason: &FailReason) -> bool {
+    /// and `dotk`, and a constructor against an injection read nothing of kk:t396; nor does a
+    /// clash an overload row separated (`overload_row`, [`Self::separated_by_overload_row`]),
+    /// whose leaf rests on that row alone, though a decomposition above it still may.
+    fn refutes_on_attribute_alone(&self, reason: &FailReason, overload_row: bool) -> bool {
         let leaf = match reason {
-            FailReason::DifferentSymbols(clash) => {
+            FailReason::DifferentSymbols(clash) if !overload_row => {
                 ConstructorGround::of_differing_roots(clash.left(), clash.right())
             }
             _ => None,
         };
         leaf.max(self.constructor_decomposed) == Some(ConstructorGround::AttributeOnly)
+    }
+
+    /// Whether `reason` is a clash of roots that an overload row separated (ruling a8, case (d)):
+    /// one side an application, directly or under one injection, of a production of an overload
+    /// family kk:t407-overload-uncovered rules, or of a constructor production overloading a
+    /// function production (kk:t330-ovl-fun-ctor, [`Self::overloads_function`]). The only
+    /// `DifferentSymbols` clash is built past [`Self::separates_overloaded_roots`], which
+    /// separates such a pair only where the row's reading gives it (recording it, or under
+    /// strict naming the point and deferring), so the refutation already rests on that row: the
+    /// family's own sentences govern the production's value at uncovered arguments (at covered
+    /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
+    /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
+    /// rules, separated with nothing read, is not one.
+    fn separated_by_overload_row(&self, reason: &FailReason) -> bool {
+        let FailReason::DifferentSymbols(clash) = reason else {
+            return false;
+        };
+        let (left, right) = (clash.left(), clash.right());
+        ruled_overload_family(&[left, right]).is_some()
+            || self.overloads_function(left)
+            || self.overloads_function(right)
     }
 
     /// The end of a match refuted by `reason` under a reading taken (a hookless clash, a Float

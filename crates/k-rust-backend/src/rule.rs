@@ -856,9 +856,19 @@ pub struct RuleIndex {
 /// The index takes no reading: it keeps such a rule and the matcher, which records the reading
 /// where it is taken, decides it.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-struct HeadRoot {
-    sort: Sort,
-    symbol: Option<Arc<Symbol>>,
+enum HeadRoot {
+    /// One root: its sort and, where it is an application, its symbol.
+    Term {
+        sort: Sort,
+        symbol: Option<Arc<Symbol>>,
+    },
+    /// A conjunction of two terms of one sort whose roots are different free constructors
+    /// apart on a written or reading-free ground ([`ConstructorGround::WrittenAxiom`],
+    /// [`ConstructorGround::ReadingFree`]): no element has both roots, so the conjunction
+    /// denotes nothing and no term is an instance of it. Its separation from any other key
+    /// reads nothing of kk:t396 (`\and(inj(a1), inj(b1))` where a written F2 states `a1` and
+    /// `b1` apart).
+    Empty,
 }
 
 impl HeadRoot {
@@ -866,32 +876,74 @@ impl HeadRoot {
         match term.kind() {
             TermKind::Injection { term, .. } => Self::of(term),
             TermKind::Variable(_) | TermKind::And(..) => None,
-            TermKind::Application { symbol, .. } => Some(Self {
+            TermKind::Application { symbol, .. } => Some(Self::Term {
                 sort: term.sort(),
                 symbol: Some(symbol.clone()),
             }),
             TermKind::DomainValue { .. }
             | TermKind::Map { .. }
             | TermKind::List { .. }
-            | TermKind::Set { .. } => Some(Self {
+            | TermKind::Set { .. } => Some(Self::Term {
                 sort: term.sort(),
                 symbol: None,
             }),
         }
     }
 
+    /// The root of a conjunction of two conjuncts keyed differently, with the roots `left` and
+    /// `right`: [`Self::Empty`] where either conjunct denotes nothing or the two roots are
+    /// different free constructors of one sort apart on a written or reading-free ground, and
+    /// unknown otherwise (the conjunction may denote an element of either root's form).
+    fn of_conjunction(left: Option<&Self>, right: Option<&Self>) -> Option<Self> {
+        match (left?, right?) {
+            (Self::Empty, _) | (_, Self::Empty) => Some(Self::Empty),
+            (
+                Self::Term {
+                    sort: left_sort,
+                    symbol: Some(left),
+                },
+                Self::Term {
+                    sort: right_sort,
+                    symbol: Some(right),
+                },
+            ) if left_sort == right_sort
+                && left.attributes.head_role() == HeadRole::FreeConstructor
+                && right.attributes.head_role() == HeadRole::FreeConstructor
+                && matches!(
+                    ConstructorGround::of_differing_root_symbols(Some(left), Some(right)),
+                    Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree)
+                ) =>
+            {
+                Some(Self::Empty)
+            }
+            _ => None,
+        }
+    }
+
     /// Whether the separation of the rule's root `rule` from the subject's root `subject`, whose
     /// keys differ, rests on `constructor{}()`'s reading alone (the type documentation); an
-    /// unknown root is taken to.
+    /// unknown root is taken to. A root that denotes nothing ([`Self::Empty`]) rests on none.
     fn separation_reads_the_attribute(rule: Option<&Self>, subject: Option<&Self>) -> bool {
-        let (Some(rule), Some(subject)) = (rule, subject) else {
-            return true;
-        };
-        rule.sort == subject.sort
-            && ConstructorGround::of_differing_root_symbols(
-                rule.symbol.as_deref(),
-                subject.symbol.as_deref(),
-            ) == Some(ConstructorGround::AttributeOnly)
+        match (rule, subject) {
+            (Some(Self::Empty), _) | (_, Some(Self::Empty)) => false,
+            (
+                Some(Self::Term {
+                    sort: rule_sort,
+                    symbol: rule_symbol,
+                }),
+                Some(Self::Term {
+                    sort: subject_sort,
+                    symbol: subject_symbol,
+                }),
+            ) => {
+                rule_sort == subject_sort
+                    && ConstructorGround::of_differing_root_symbols(
+                        rule_symbol.as_deref(),
+                        subject_symbol.as_deref(),
+                    ) == Some(ConstructorGround::AttributeOnly)
+            }
+            (None, _) | (_, None) => true,
+        }
     }
 }
 
@@ -976,6 +1028,10 @@ impl RuleIndex {
 pub enum KeptSeparation {
     /// One side has no one known root (a variable, a conjunction): nothing separates the keys.
     UnknownRoot,
+    /// One side denotes nothing (a conjunction of two constructors apart on a written or
+    /// reading-free ground): the index drops the candidate there, so a kept rule never has
+    /// this separation; it is named only when the separations of a dropped one are asked.
+    EmptyConjunction,
     /// A free constructor against a domain value or a collection of its sort: apart by
     /// `constructor{}()` alone, kk:t396's point, which the matcher decides and records.
     ConstructorAgainstValue,
@@ -995,13 +1051,29 @@ pub enum KeptSeparation {
 
 impl KeptSeparation {
     fn of(rule: Option<&HeadRoot>, subject: Option<&HeadRoot>) -> Self {
-        let (Some(rule), Some(subject)) = (rule, subject) else {
-            return Self::UnknownRoot;
+        let (
+            Some(HeadRoot::Term {
+                sort: rule_sort,
+                symbol: rule_symbol,
+            }),
+            Some(HeadRoot::Term {
+                sort: subject_sort,
+                symbol: subject_symbol,
+            }),
+        ) = (rule, subject)
+        else {
+            return if matches!(rule, Some(HeadRoot::Empty))
+                || matches!(subject, Some(HeadRoot::Empty))
+            {
+                Self::EmptyConjunction
+            } else {
+                Self::UnknownRoot
+            };
         };
         let free = |symbol: Option<&Symbol>| {
             symbol.is_some_and(|symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor)
         };
-        let (left, right) = (rule.symbol.as_deref(), subject.symbol.as_deref());
+        let (left, right) = (rule_symbol.as_deref(), subject_symbol.as_deref());
         match (left, right) {
             (Some(_), None) | (None, Some(_)) if free(left) || free(right) => {
                 return Self::ConstructorAgainstValue;
@@ -1011,7 +1083,7 @@ impl KeptSeparation {
                     (true, false) => Some((right, left)),
                     (false, true) => Some((left, right)),
                     (true, true) => {
-                        if rule.sort == subject.sort
+                        if rule_sort == subject_sort
                             && !left.attributes.stated_facts().apart_from(&right.name)
                             && !right.attributes.stated_facts().apart_from(&left.name)
                         {
@@ -3381,8 +3453,9 @@ fn cell_keys(definition: &BackendDefinition, cell: Option<&Term>, side: KeySide)
 }
 
 /// The key of `term` ([`cell_index`]) with its root ([`HeadRoot`]): a conjunction's is the root
-/// of its one keyed conjunct, the other keyed `Anything`, and unknown where both are keyed
-/// differently.
+/// of its one keyed conjunct, the other keyed `Anything`, and where both are keyed differently
+/// [`HeadRoot::of_conjunction`]: empty where the two are constructors apart on a written or
+/// reading-free ground, unknown otherwise.
 fn cell_entry(
     definition: &BackendDefinition,
     term: &Term,
@@ -3397,7 +3470,7 @@ fn cell_entry(
                 (CellIndex::Anything, _) => right_root,
                 (_, CellIndex::Anything) => left_root,
                 _ if left_root == right_root => left_root,
-                _ => None,
+                _ => HeadRoot::of_conjunction(left_root.as_ref(), right_root.as_ref()),
             };
             (left_key.meet(right_key), root)
         }

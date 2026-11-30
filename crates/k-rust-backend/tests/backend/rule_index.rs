@@ -903,13 +903,17 @@ fn shape_definition() -> BackendDefinition {
 #[test]
 fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
     use super::support::with_constructor_axioms_of;
-    // Kompile-shaped: every constructor apart and injective by written sentences. The index is
-    // not as selective as the keys alone (`CellIndex::covers` per cell) even here: it keeps a
-    // candidate wherever the keys differ only on a ground no sentence writes and no reading-free
-    // fact gives, which the matcher, not the index, decides. Each kept separation is named:
-    // a constructor against a domain value or a collection of its sort (kk:t396's point,
-    // AttributeOnly), and a constructor against a function or anywhere head (ruling a8, withheld
-    // naming its entry). Any other kept separation would be a selectivity defect.
+    // Kompile-shaped: every constructor apart and injective by written sentences. The index
+    // keeps a candidate the keys alone (`CellIndex::covers` per cell) drop only where the keys
+    // differ on a ground no sentence writes and no reading-free fact gives, which the matcher,
+    // not the index, decides: a constructor against a domain value or a collection of its sort
+    // (kk:t396's point, AttributeOnly), or against a function or anywhere head (ruling a8,
+    // withheld naming its entry). Any other kept separation would be a selectivity defect. A
+    // rule item `\and(inj(a1), inj(b1))`, two constructors a written F2 states apart, denotes
+    // nothing (`HeadRoot::Empty`), so its candidates are dropped, and each fails to match. In
+    // this fixture every subject key the keys alone separate from a rule's is a constructor,
+    // a value or a collection the rule's constructor key is apart from by a written sentence,
+    // so the index keeps nothing beyond the keys.
     let definition = shape_definition();
     let (dropped, _) = item_shape_drops(&definition);
     assert!(dropped > 1000, "only {dropped} dropped candidates");
@@ -917,10 +921,7 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
     assert!(other.is_empty(), "kept for no named ground: {kept:?}, first: {other:?}");
     assert_eq!(
         kept,
-        std::collections::BTreeMap::from([
-            ("a8 KK-KRUST-L3-ANYWHERE-APARTNESS".to_owned(), 0),
-            ("kk:t396 constructor against a value".to_owned(), 0),
-        ]),
+        std::collections::BTreeMap::new(),
         "the separations a kompiled text's index keeps, by ground"
     );
     // Written F3 on the path only: heads apart by the attribute alone are kept.
