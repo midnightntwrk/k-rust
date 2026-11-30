@@ -10,11 +10,16 @@ f(a).
 No model. A sentence with a set variable states its two sides equal at every assignment of a set of
 elements of the variable's sort, the empty set among them (kk:t91-set-variable-lemmas, settled). At
 @X the empty set, f(@X) is f applied to the empty set, which denotes nothing (a symbol applied to the
-empty set is empty; kk:t308-rule-rhs-bottom-inside [ruling] (1)), and c() denotes one element (its
-one-value sentence). \equals of two patterns that denote different sets denotes nothing
-(introduction-to-matching-logic.tex:882-883, as kk:t191-eq-rhs-unbound-var [ruling.kore] quotes it), so
-the equation does not hold at that assignment, in any model: the text has no model. No open point is
-met, so the end is no model whatever is started: nomodel("kk:t91-set-variable-lemmas").
+empty set is empty; kk:t308-rule-rhs-bottom-inside [ruling] (1), settled, with kk:t10-fn-innermost (2),
+settled), and c() denotes one element, at least one in particular, under every reading: its written
+one-value sentence states it, and a written functional axiom makes its symbol functional under every
+reading of kk:t396-ctor-attribute-alone ((3); c carries no attribute, so t396 (5)'s lower bound, the
+constructor attribute's, is not needed here). \equals of two patterns that denote different sets
+denotes nothing (introduction-to-matching-logic.tex:882-883, as kk:t191-eq-rhs-unbound-var
+[ruling.kore] quotes it), so the equation does not hold at that assignment, in any model: the text has
+no model. No open point is met (t91, t308 and t10 are settled; t396's open points, no junk and
+equated constructors, are not met), so the end is no model whatever is started:
+nomodel("kk:t91-set-variable-lemmas").
 What kore.k reaches. It evaluates f(a) by the equation, whose argument pattern @X is no term the
 matcher reads: the form ticket of a set variable, KK-WAVE0-S2-SETVAR (formTicket, KDRENAME2;
 KK-WAVE0-S2-SIDE before, and KK-EQ-S1 before KDONETICKET), waived in FLOW.toml. A reader that read @X as

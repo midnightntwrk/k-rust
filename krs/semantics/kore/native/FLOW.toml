@@ -277,6 +277,36 @@ cites = "kk:t91-set-variable-lemmas"
 ticket = "KK-WAVE0-S2-SETVAR"
 reason = "t91 (settled): the equation f(@X) = c() holds at every set of S's elements, and at the empty set f(@X) denotes nothing while c() denotes one element, so the text has no model; kore.k evaluates f(a) by the equation, whose argument pattern @X it does not read, and answers the form ticket of a set variable"
 
+# KDRENAME3 (k-rust-a8's rulings of 2026-11-30): c3622 pins a premise's \exists-bound variable that no
+# \in binds (bound, unwitnessed: KK-WAVE0-S2-EXISTS-WITNESS, not -UNBOUND-VAR), and c3623 a right
+# side's \exists (KK-WAVE0-S2-CONNECTIVE in an equation). Both ends are values by settled entries.
+# `reaches` by krust krun of kore.k at kdrename2 plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3622-rename3-exists-witness-premise/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "the premise \\exists Y. Y = X holds at every element x of S (Y at x), so the equation states f(x) = c() at every x and f(a) is c(); kore.k judges the premise, meets Y bound by the \\exists and bound by no \\in conjunct, and lacks a witness for it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3623-rename3-connective-eq-rhs/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
+cites = "kk:t312-eq-exists-unconfined"
+ticket = "KK-WAVE0-S2-CONNECTIVE"
+reason = "t312 (3) (settled): a binder over a sort with elements that the body does not hold adds no condition, so f(x) = x at every x and f(a) is a; kore.k evaluates f(a) by the equation and meets the right side's \\exists, a connective ev does not read"
+
+# KDRENAME3: c3624 pins an equation's unread mark (a priority string with an escape) at the rule
+# attribute's ticket, KK-WAVE0-S2-ATTR (KK-EQ-S1 before).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3624-rename3-attr-eq-escape/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t12-eq-priority-owise"
+ticket = "KK-WAVE0-S2-ATTR"
+reason = "f has one equation, so its priority orders it against none and f() = c() stands whatever number its attribute names; kore.k does not decode a priority string with an escape and answers the rule attribute's ticket"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2184-nonground-t711-inj-hooked-sort/kore-k.toml"
