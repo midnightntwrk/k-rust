@@ -4492,22 +4492,26 @@ fn folds_binary64_float_constants_in_every_build() {
 
 /// The exact Float operations at a format other than binary32 and binary64 whose fields are at
 /// least 2 are determined, and the backend computes them outside an execution, so they fold, in
-/// every build: `roundFloat` to binary128 and to binary16 (rounded once, ties to even, an
-/// overflow to the infinity of the sign: AM-4), `Int2Float` there, `absFloat` and
-/// `minValueFloat`, each to the canonical text of its value; and `String2Float` of a string of
-/// Float's syntax, to the canonical text of the literal that string spells, whatever its format.
-/// `Float2String` does not fold: which string it is, the text does not name
-/// (kk:t471-float2string-spelling, the class `float-spelling`).
+/// every build: an exact `roundFloat` to binary128, an exact `Int2Float` to binary16,
+/// `absFloat` and `minValueFloat`, each to the canonical text of its value; and `String2Float`
+/// of a string of Float's syntax, to the canonical text of the literal that string spells,
+/// whatever its format. `Float2String` does not fold: which string it is, the text does not
+/// name (kk:t471-float2string-spelling, the class `float-spelling`). An inexact `roundFloat` or
+/// `Int2Float` does not fold either: its value is the open point float-inexact-conversion
+/// (kk:t142-float-inexact-rounding), whose reading only a run records.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2):
 /// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` were pinned unfolded in
-/// `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`.
+/// `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`. Moved: `roundFloat(0.1, 11, 5)`
+/// and `Int2Float(70000, 11, 5)` (an overflow) folded to their nearest-even values under AM-4
+/// (cause: an inexact conversion now asks float-inexact-conversion, which a fold withholds).
 #[test]
 fn folds_exact_float_operations_at_every_format() {
     let applications = [
         ("roundFloat(1.0, 113, 15)", Some("1e0p113x15")),
-        ("roundFloat(0.1, 11, 5)", Some("999755859375e-13p11x5")),
-        ("Int2Float(70000, 11, 5)", Some("Infinityp11x5")),
+        ("roundFloat(0.1, 11, 5)", None),
+        ("Int2Float(70000, 11, 5)", None),
+        ("Int2Float(1024, 11, 5)", Some("1024e0p11x5")),
         ("absFloat(-1.5p20x8)", Some("15e-1p20x8")),
         ("String2Float(\"0.1p11x5\")", Some("999755859375e-13p11x5")),
         (
@@ -4658,6 +4662,11 @@ module MAIN
 /// `ceilFloat(-0.0)` and the odd root `rootFloat(-0.0, 3)`, stays; so does the even root
 /// `rootFloat(0.0, 2)`: +0 at the positive zero, and left open at the negative zero (an even root
 /// of -0.0), so it is no one datum at both.
+///
+/// kk:t142-float-inexact-rounding: an inexact `Int2Float` or `roundFloat` is the open point
+/// float-inexact-conversion, decided `nearest-even`, whose reading only a run records, so
+/// `Int2Float(16777217, 24, 8)` and `roundFloat(0.1, 24, 8)` stay. Moved: both folded, as
+/// determined by AM-4 (cause: the hooks now ask the registry row at an inexact conversion).
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4669,6 +4678,8 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "ceilFloat(-0.0)",
         "rootFloat(-0.0, 3)",
         "rootFloat(0.0, 2)",
+        "Int2Float(16777217, 24, 8)",
+        "roundFloat(0.1, 24, 8)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
@@ -4677,9 +4688,7 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "rootFloat(4.0, 2)",
         "floorFloat(-0.5)",
         "truncFloat(2.7)",
-        "Int2Float(16777217, 24, 8)",
         "Int2Float(0, 53, 11)",
-        "roundFloat(0.1, 24, 8)",
         "rootFloat(2.0, 2)",
         "floorFloat(0.5)",
         "ceilFloat(-0.5)",

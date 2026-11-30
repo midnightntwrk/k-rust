@@ -40,13 +40,14 @@
 //! A literal is above range when its exact value, rounded to the format's precision with an
 //! unbounded exponent under roundTiesToEven, exceeds the format's largest finite value `MAX` in
 //! magnitude: IEEE 754's overflow condition ([`exceeds_largest_finite`]; at every format k-rust
-//! computes, `|x| >= T = MAX + 1/2 ulp(MAX)`, inclusive). Such a literal names no value of the
-//! format: the registry row `float-literal-above-range` (kk:t90-float-literal-forms,
-//! `out-of-range-literal`) is decided `rest`, under which a consumer computes no value for it.
+//! computes, `|x| >= T = MAX + 1/2 ulp(MAX)`, inclusive). Which value such a literal names is
+//! the registry row `float-literal-above-range` (kk:t90-float-literal-forms,
+//! `out-of-range-literal`), whose decided default `overflow-to-infinity` reads it as the infinity
+//! of its sign; the text names none, and a consumer reads the row where it computes with one.
 //! It is classified when it is read, on its exact rational, never on a canonical decimal, and is
 //! kept as a term of its own, keyed by its format and its exact rational: its above-range text
-//! (below). It is never read as an infinity. Every other literal rounds to nearest, so one
-//! between `MAX` and `T` reads as `MAX`.
+//! (below). This module never reads it as an infinity; the backend's hooks do so, recording the
+//! reading. Every other literal rounds to nearest, so one between `MAX` and `T` reads as `MAX`.
 //!
 //! The canonical text of a value is:
 //! - binary32 and binary64: the text the Float hooks write (`canonical_f32`, `canonical_f64`:

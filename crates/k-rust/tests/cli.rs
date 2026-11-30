@@ -16629,11 +16629,14 @@ endmodule
 /// retired: it is proven now by the recorded reading `latin1`.
 ///
 /// GAP A2 re-pin: `i2f-inexact`, `rtf-inexact` and `fl-half` are proven, and `i2f-zero` with
-/// them. `Int2Float` and an inexact root are correctly rounded under roundTiesToEven, `Int2Float`
-/// of 0 is `+0`, and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result
-/// keeping the argument's sign (`docs/amendments.md`, AM-4 to AM-6), so each claim holds in every
-/// model the amended text admits: 2^24 + 1 is a tie to the even 2^24, sqrt(2) rounds to
-/// `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// them. An inexact root is correctly rounded under roundTiesToEven, `Int2Float` of 0 is `+0`,
+/// and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result keeping the
+/// argument's sign (`docs/amendments.md`, AM-4 to AM-6), so those claims hold in every model the
+/// amended text admits: sqrt(2) rounds to `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// `i2f-inexact` and `i2f-some` are proven by the recorded reading
+/// `float-inexact-conversion=nearest-even`, the registry's default: 2^24 + 1 is a tie to the
+/// even 2^24. Moved: they were proven with no reading recorded, by AM-4 (cause: `Int2Float` now
+/// asks the row at an inexact conversion; the verdict stands, the reading is new).
 ///
 /// GAP A3: `rtf-odd-negative`, `rtf-odd-zero` and `rtf-nan` are proven: in a positive degree the
 /// root of a NaN is the NaN, of `-0.0` in an odd degree `-0.0`, and an odd root of a negative value
@@ -16748,6 +16751,7 @@ endmodule
     for reading in [
         "base2string-letter-case=lowercase",
         "bytes-string-char-map=latin1",
+        "float-inexact-conversion=nearest-even",
     ] {
         assert!(
             readings.iter().any(|taken| taken == reading),

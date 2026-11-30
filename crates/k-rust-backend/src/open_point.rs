@@ -259,11 +259,19 @@ open_points! {
     pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self::at("float-zero-literal-sign");
 
     /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
-    /// (IEEE 754 overflows at its exact value) names no value the text states (`rest`), so an
-    /// answer that computes with it, or compares, identifies or separates it with another value,
-    /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
-    /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
+    /// (IEEE 754 overflows at its exact value) is a value the text does not name, so an answer
+    /// that computes with it, or compares, identifies or separates it with another value, rests
+    /// on the row (`builtin::float`, `term::float_class`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]: a default-mode run takes it at each such step and records it, a
+    /// strict run stops there, and work that holds in every reading withholds.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
+
+    /// kk:t142-float-inexact-rounding: `Int2Float(I, P, E)` and `roundFloat(F, P, E)` where the
+    /// integer or the value is no datum of the target format, so that the conversion changes the
+    /// number (a tie, any other inexact value, an overflow, a nonzero value that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// conversion is the input itself under every reading and reads nothing.
+    pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
 
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
@@ -1225,14 +1233,19 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         name: SIGN_KEPT,
     },
 ];
-/// krust's pick at float-literal-above-range (kk:t90-float-literal-forms, `out-of-range-literal`,
-/// decided `rest`; owner ruling relayed by a8, 2026-11-28), the mutant id of the row's krust
-/// column: a Float literal above range is read as the infinity of its format and sign, IEEE 754's
-/// overflow of a conversion under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`).
-/// The literal stays its own term; a step that computes with it, or compares or matches it with
-/// a value of another text, reads it so and records the pick. No reading of the entry, so no
-/// registry choice admits it ([`Parameter::krust_pick`]).
+/// The registry's decided default at float-literal-above-range (kk:t90-float-literal-forms,
+/// `out-of-range-literal`), the entry's reading `overflow-to-infinity`: a Float literal above
+/// range is read as the infinity of its format and sign, IEEE 754's overflow of a conversion
+/// under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`). The literal stays
+/// its own term; a step that computes with it, or compares or matches it with a value of another
+/// text, reads it so and records the reading. The row was decided `rest` before, when this was
+/// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// kk:t142-float-inexact-rounding's reading `nearest-even`, the registry's default at
+/// float-inexact-conversion: an inexact `Int2Float` or `roundFloat` is the input rounded to
+/// nearest, ties to even, in the target format, IEEE 754's roundTiesToEven with an overflow to
+/// the infinity and an underflow to the zero of the input's sign.
+pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -3802,6 +3815,7 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_EVEN,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,
