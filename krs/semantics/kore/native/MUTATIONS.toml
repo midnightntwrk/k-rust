@@ -3013,6 +3013,22 @@ file = "kore.k"
 find = "rule [t330-overload-equal]: ovlFnEqual() => true"
 replace = "rule [t330-overload-equal]: ovlFnEqual() => false"
 
+[[mutation]]
+id = "t332-owise-at-every-integer-taken"
+misunderstanding = "kk:t332-ovl-fun-lhs-int's departing column owise-at-every-integer is taken (the registry row overloading-constructor-in-left-side's LLVM and Haskell columns, which step run(4) to done(1)): a pattern Q(V) of a constructor overloading a function never matches an injected integer, the overload axiom unused by the matcher (against t332 (1), (3): at an even n the first rule applies with V = inj(n / 2) under both readings, dblExp(inj(i)) = inj(dblInt(i)) = inj(2 *Int i)). The edit is rule [t332-overload-preimage]'s right side, which becomes apart. native/controls/c1881-kdjsoninj-t332-even-inverts kills it: the start run(inj(4)); its end is {done(0)}; taken, the owise rule applies and the end is {done(1)}"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t332-overload-preimage]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))\n    => ovlPreMatch(Fa, Gp, ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))"
+replace = "rule [t332-overload-preimage]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))\n    => apart"
+
+[[mutation]]
+id = "t332-rest-taken"
+misunderstanding = "kk:t332-ovl-fun-lhs-int's reading rest is taken: the text does not state that Exp holds only the elements its terms denote, so whether some element of Exp outside the injected integers is taken by dblExp to inj(n) at an odd n is each interpretation's, and the match of run(dblExp(V)) against run(inj(n)) rests on a fact no sentence states (against the registry's decided default terms-only, parameter overloading-constructor-in-left-side: under constructor-terms-finite's generated every element of Exp is an injected integer, so none is taken to inj(n)). The edit is rule [t332-terms-only]'s right side, which becomes the unstated fact's ticket. Its killer is native/controls/c1940-kdv2-t332-odd-terms-only: the start run(inj(3)); its default end is {done(1)}; taken, the verdict is undecided, which section 5b's split would write as rest's conditioned end, done(0) where some V has run(dblExp(V)) = run(inj(3)) and done(1) where none has"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t332-terms-only]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))\n    => apart"
+replace = "rule [t332-terms-only]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))\n    => undecided(unsupported(ticketUnstated()))"
+
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
 [[mutation]]

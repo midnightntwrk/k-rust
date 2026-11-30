@@ -2667,6 +2667,109 @@ module KORE-NATIVE
   rule declResult(sym(_, _, R:KoreSort, _)) => someSort(R)
   rule declResult(_) => noSort [owise]
 
+  // kk:t332-ovl-fun-lhs-int (T332READ): a pattern of such a Q against an injected integer, the
+  // matcher's (KCore's registry row overloading-constructor-in-left-side, decided terms-only). The
+  // pattern Q(V) denotes Q(v) at each element v of Q's argument sort (t332 (2)); at v = inj(i) that
+  // is inj(P(i)) by the overload axiom read under t330's overload-equal (t332 (1)). So at a term
+  // inj(n) the match asks for the i with P(i) = n: inverting P. Read only in the narrow case the
+  // catalogue rules, t332's shape, nothing wider:
+  //   - the overload axiom Q(inj{S1, S2}(K)) = inj{S1, S2}(P(K)) of section 3b's function form
+  //     (ovlFnAxiom), Q and P unary, P at (S1) : S1 and Q at (S2) : S2, read under overload-equal
+  //     (ovlFnEqual: under distinct the axiom holds nowhere and nothing is inverted);
+  //   - P's one equation axiom, of kompile's unconditional form (kk:t11-eq-applies), P(X) = c *Int Y
+  //     or Y *Int c under the premise \in(X, Y), _*Int_ by its hook INT.mul, S1 the INT.Int domain,
+  //     c a non-zero literal, and no equality of P (section 6); P is then total, one value
+  //     c * i at each integer i (domains.md:1232), and c * i = n has a solution exactly where c
+  //     divides n, the one i = n / c (invFactor).
+  // At such an n the preimage inj(n / c) is an element v with Q(v) = inj(n) (rule
+  // [t332-overload-preimage]), and the only one where Q is one way (its written no-confusion with
+  // itself, t332's kore.txt:76; kk:t331-ovl-fun-lhs (4)'s argument): the match is V's pattern
+  // against inj(n / c). That holds under both of t332's readings. At an n c does not divide, no
+  // injected integer is taken to inj(n) (inj{S1, S2} one way, section 16), and whether another
+  // element of S2 is is t332's point (3). Its decided default terms-only (rel51, under
+  // constructor-terms-finite's generated, kk:t710-ctor-terms-finite) says none is where S2's
+  // constructors are Q and inj{S1, S2} alone: every element of S2 is built finitely from them, and
+  // by induction every one is an injected integer, Q(inj(i)) being inj(c * i). That is read from
+  // S2's written no-junk sentence, \or{S2}(\exists X:S2. Q(X), \exists V:S1. inj{S1, S2}(V),
+  // \bottom), either order (t332's kore.txt:106; ovlGenIn). There the match is apart (rule
+  // [t332-terms-only]); the alternative rest leaves the fact unstated (mutation t332-rest-taken).
+  // Outside these forms nothing is recorded and the match stays as before (KK-WAVE0-L3-UNSTATED).
+  // The record is invHit(Q, inj, S1, S2, c, G), G whether the no-junk sentence of that form is
+  // written, held in the attributes' index under attrIdx(ovlInvIdx), a Map from Q (as hookIdx's
+  // map is, section "attributes by name"); two overload axioms of Q of the form leave invTwo, which
+  // nothing reads.
+  syntax AttrFact ::= "ovlInvIdx" [symbol(ovlInvIdx)]
+  syntax InvHit ::= invHit(KoreSymbolId, KoreSymbolId, KoreSort, KoreSort, Int, Bool) [symbol(invHit)]   // Q, the injection, S1, S2, c, G
+                  | "noInvHit" [symbol(noInvHit)]
+                  | "invTwo"   [symbol(invTwo)]
+  syntax InvFactor ::= someFactor(Int) [symbol(someFactor)]
+                     | "noFactor"      [symbol(noFactor)]
+  syntax Facts ::= ovlInvRecord(List, List, Facts, Map, Map) [function, total, symbol(ovlInvRecord)]   // to read, the stated sentences, the facts, equations, equalities
+                 | ovlInvPut(Facts, InvHit)                  [function, total, symbol(ovlInvPut)]
+  syntax InvHit ::= ovlInvOf(List, Map, KorePattern, KorePattern, Map, Map) [function, total, symbol(ovlInvOf)]
+                  | ovlInvItem(KoreSymbolId, KoreSymbolId, KoreSort, KoreSort, InvFactor, Bool) [function, total, symbol(ovlInvItem)]
+                  | ovlInvAt(Map, KoreSymbolId)               [function, total, symbol(ovlInvAt)]   // attributes, Q
+  syntax Map ::= ovlInvIdxOf(Map) [function, total, symbol(ovlInvIdxOf)]
+  rule ovlInvIdxOf(At) => {At:Map [ attrIdx(ovlInvIdx) ]}:>Map requires attrIdx(ovlInvIdx) in_keys(At)
+  rule ovlInvIdxOf(_) => .Map [owise]
+  rule ovlInvAt(At, Q:KoreSymbolId) => {ovlInvIdxOf(At) [ Q ]}:>InvHit requires Q in_keys(ovlInvIdxOf(At))
+  rule ovlInvAt(_, _) => noInvHit [owise]
+  rule ovlInvPut(facts(Fu, Di, In, At, Sy), invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, B:Bool))
+    => facts(Fu, Di, In, At [ attrIdx(ovlInvIdx) <- ovlInvIdxOf(At) [ Q <- #if Q in_keys(ovlInvIdxOf(At)) #then invTwo #else invHit(Q, I, S1, S2, C, B) #fi ] ], Sy)
+  rule ovlInvPut(Fa, _) => Fa [owise]
+  syntax InvFactor ::= invFactor(Map, List, List)            [function, total, symbol(invFactor)]   // attributes, P's equations, P's equalities
+                     | mulFactor(Map, KorePattern, KorePattern) [function, total, symbol(mulFactor)]
+                     | litFactor(DvLit)                       [function, total, symbol(litFactor)]
+  syntax Bool ::= ovlGenIn(List, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlGenIn)]
+                | genQ(KorePattern, KoreSymbolId, KoreSort)                    [function, total, symbol(genQ)]
+                | genInj(KorePattern, KoreSymbolId, KoreSort, KoreSort)        [function, total, symbol(genInj)]
+  rule ovlInvRecord(.List, _, Fa, _, _) => Fa
+  rule ovlInvRecord(ListItem(stated(_, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), L)) Ls, St, facts(Fu, Di, In, At, Sy), E, Eq)
+    => ovlInvRecord(Ls, St, ovlInvPut(facts(Fu, Di, In, At, Sy), ovlInvOf(St, At, A, B, E, Eq)), E, Eq)
+    requires ovlFnEqual() andBool notBool hasNamed(L, #token("simplification", "KoreId"))
+             andBool ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), L)
+  rule ovlInvRecord(ListItem(_) Ls, St, Fa, E, Eq) => ovlInvRecord(Ls, St, Fa, E, Eq) [owise]
+  rule ovlInvOf(St, At, `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
+                 `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)), E, Eq)
+    => ovlInvItem(Q, I, S1, S2, invFactor(At, eqsAt(E, P), eqsAt(Eq, P)), ovlGenIn(St, Q, I, S1, S2))
+    requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2
+  rule ovlInvOf(_, _, _, _, _, _) => noInvHit [owise]
+  rule ovlInvItem(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, someFactor(C), G) => invHit(Q, I, S1, S2, C, G)
+  rule ovlInvItem(_, _, _, _, noFactor, _) => noInvHit
+  // P's one equation, kompile's unconditional form: P(X) with the premise \and(\top, \and(\in(X, Y), \top))
+  // and the right side \and(M, \top), M the product of Y and a literal.
+  rule invFactor(At, ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
+                   \and { _:KoreSort } ( `kore'Patterns`(\top { _:KoreSort } ( ), `kore'Patterns`(\and { _:KoreSort } ( `kore'Patterns`(
+                     \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X2:KoreId, S3:KoreSort) , `kore'ElemVar`(Y:KoreId, S4:KoreSort) ),
+                     `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), .KorePatterns)) ),
+                   \and { _:KoreSort } ( `kore'Patterns`(M:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), _)), Eq)
+    => mulFactor(At, M, `kore'ElemVar`(Y, S))
+    requires Eq ==K .List andBool X ==K X2 andBool S ==K S3 andBool S ==K S4 andBool domainSort(At, S, "INT.Int")
+  rule invFactor(_, _, _) => noFactor [owise]
+  rule mulFactor(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), `kore'Patterns`(Y:KorePattern, .KorePatterns))), Y2:KorePattern)
+    => litFactor(litOf(At, S, L))
+    requires hookOf(At, F) ==String "INT.mul" andBool Y ==K Y2
+  rule mulFactor(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))), Y2:KorePattern)
+    => litFactor(litOf(At, S, L))
+    requires hookOf(At, F) ==String "INT.mul" andBool Y ==K Y2
+  rule mulFactor(_, _, _) => noFactor [owise]
+  rule litFactor(dvLitInt(C)) => someFactor(C) requires C =/=Int 0
+  rule litFactor(_) => noFactor [owise]
+  // S2's no-junk sentence naming Q and inj{S1, S2} alone.
+  rule ovlGenIn(.List, _, _, _, _) => false
+  rule ovlGenIn(ListItem(stated(_, \or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ), _)) L,
+                Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => (Y ==K S2 andBool Y2 ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2))))
+       orBool ovlGenIn(L, Q, I, S1, S2)
+  rule ovlGenIn(ListItem(_) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => ovlGenIn(L, Q, I, S1, S2) [owise]
+  rule genQ(\exists { Y:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X2:KoreId, S5:KoreSort), .KorePatterns)) ), Q2:KoreSymbolId, S2:KoreSort)
+    => Y ==K S2 andBool S ==K S2 andBool S5 ==K S2 andBool X ==K X2 andBool Q ==K Q2
+  rule genQ(_, _, _) => false [owise]
+  rule genInj(\exists { Y:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , `kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(V2:KoreId, S5:KoreSort), .KorePatterns)) ),
+              I2:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => Y ==K S2 andBool S ==K S1 andBool S5 ==K S1 andBool V ==K V2 andBool I ==K I2 andBool A1 ==K S1 andBool A2 ==K S2
+  rule genInj(_, _, _, _) => false [owise]
+
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
   // decided policy meet-closed-family picks it (registry row overload-uncovered-arguments). The
   // case is a P-pattern against a Q-term (rule [t197-overload-equal-down]) whose covered positions
@@ -3343,9 +3446,57 @@ module KORE-NATIVE
                  | conflict(Acc, Match)                              [function, total, symbol(conflict)]
 
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
-  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, _:KorePatterns))
+  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
     => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartAt(Fa, F, Fs, G, Gs))   // apartWhy, or t401 (1) at an injection (section 18)
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+             andBool ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff
+  // kk:t332-ovl-fun-lhs-int (section 3b, ovlInv): a pattern Q(V) of a constructor overloading a
+  // function P against inj(n), P's equation invertible. Where P(i) = n has its one solution i, the
+  // element inj(i) is the one Q takes to inj(n) (Q one way), under both of t332's readings: the
+  // match is V's pattern against inj(i). The alternative owise-at-every-integer (the registry's
+  // departing LLVM and Haskell columns, which never match Q's pattern at an injected integer) is
+  // mutation t332-owise-at-every-integer-taken, this rule's right side apart.
+  rule [t332-overload-preimage]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
+    => ovlPreMatch(Fa, Gp, ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+             andBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
+  // Where c does not divide n no injected integer is taken to inj(n), and under the registry's
+  // decided terms-only (row overloading-constructor-in-left-side; the no-junk sentence naming Q and
+  // the injection alone, ovlGenIn) no other element of Q's sort is: apart. The alternative rest
+  // (t332 [[reading]] rest: whether another element is taken is each interpretation's) is mutation
+  // t332-rest-taken, this rule's right side the unstated fact's ticket.
+  rule [t332-terms-only]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
+    => apart
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+             andBool ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invNone
+  // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff.
+  syntax InvCase ::= invPre(KoreSymbolId, KoreSort, KoreSort, Int) [symbol(invPre)]   // the injection, its sorts, the preimage i
+                   | "invNone" [symbol(invNone)]
+                   | "invOff"  [symbol(invOff)]
+  syntax InvCase ::= ovlCase(Facts, KorePattern, KorePattern) [function, total, symbol(ovlCase)]
+                   | ovlCaseBy(Facts, InvHit, KorePattern)    [function, total, symbol(ovlCaseBy)]
+                   | ovlCaseN(Facts, InvHit, DvLit)           [function, total, symbol(ovlCaseN)]
+  syntax Bool ::= isInvPre(InvCase) [function, total, symbol(isInvPre)]
+  syntax Match ::= ovlPreMatch(Facts, KorePatterns, InvCase) [function, total, symbol(ovlPreMatch)]
+  rule ovlCase(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)), T:KorePattern)
+    => ovlCaseBy(facts(Fu, Di, In, At, Sy), ovlInvAt(At, G), T)
+    requires ovlFnHead(G) in Di
+  rule ovlCase(_, _, _) => invOff [owise]
+  rule ovlCaseBy(facts(Fu, Di, In, At, Sy), invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, B:Bool),
+                 `kore'App`(F:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns)))
+    => ovlCaseN(facts(Fu, Di, In, At, Sy), invHit(Q, I, S1, S2, C, B), litOf(At, S, L))
+    requires F ==K I andBool T1 ==K S1 andBool T2 ==K S2 andBool S ==K S1
+  rule ovlCaseBy(_, _, _) => invOff [owise]
+  rule ovlCaseN(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, _), dvLitInt(N:Int)) => invPre(I, S1, S2, N /Int C)
+    requires N %Int C ==Int 0 andBool oneWayWhy(Fa, Q) ==K noWhy
+  rule ovlCaseN(Fa, invHit(_, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true), dvLitInt(N:Int)) => invNone
+    requires N %Int C =/=Int 0 andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
+  rule ovlCaseN(_, _, _) => invOff [owise]
+  rule isInvPre(invPre(_, _, _, _)) => true
+  rule isInvPre(_) => false [owise]
+  rule ovlPreMatch(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns), invPre(I:KoreSymbolId, S1:KoreSort, S2:KoreSort, K:Int))
+    => match(Fa, V, `kore'App`(I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts)), `kore'Patterns`(intDv(S1, K), .KorePatterns)))
+  rule ovlPreMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // not reached: the rule's guard
   // Two heads an overload axiom relates (section 3b): kk:t197-overload-ctor's decided default
   // overload-equal (registry row overload-covered-arguments), the restriction at covered arguments,
   // which both picks of kk:t407-overload-uncovered's meet-closed-family also hold. A Q-pattern
@@ -5165,7 +5316,7 @@ module KORE-NATIVE
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
+    => ectx(ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
