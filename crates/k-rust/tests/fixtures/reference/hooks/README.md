@@ -2087,7 +2087,7 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 
 ## PROBE28 · A domain value whose string names no element of its sort's domain (kk:t815-dv-outside-domain)
 
-Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lbla` and one axiom equating `Lbla{}()` to a `\dv`. They differ only in the `\dv` and its sort's declaration. Each was loaded with `kore-exec` 0.1.155 (K 7.1.337) at the start `Lbla{}()` ([dvlit-start.kore](dvlit-start.kore)), as `kore-exec dvlit-<name>.kore --module DVLIT --pattern dvlit-start.kore --output OUT +RTS -M6g -RTS`, on 2026-11-30. At `-M1g` the accepted texts stop with "heap overflow", so that size proves nothing. In the table, a refusal is kore-exec's `ErrorVerify` at definition load, exit 1, with the line of its message that names the cause. Process ids are not shown.
+Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lbla` and one axiom equating `Lbla{}()` to a `\dv`. They differ only in the `\dv` and its sort's declaration. Each was loaded with `kore-exec` 0.1.155 (K 7.1.337) at the start `Lbla{}()` ([dvlit-start.kore](dvlit-start.kore)), as `kore-exec dvlit-<name>.kore --module DVLIT --pattern dvlit-start.kore --output OUT +RTS -M1g -RTS`, on 2026-11-30. The five refused texts were refused at that heap size. The three accepted texts (control, Float, hasDomainValues) stopped there with "heap overflow", so they were run again at `+RTS -M6g -RTS`, and the table shows that second run. In the table, a refusal is kore-exec's `ErrorVerify` at definition load, exit 1, with the line of its message that names the cause. Process ids are not shown.
 
 | Text | The `\dv` and its sort | kore-exec |
 |---|---|---|
@@ -2100,6 +2100,6 @@ Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lb
 | [dvlit-nohook.kore](dvlit-nohook.kore) | `"x"` at a sort with no attribute | refused: "Sorts used with domain value must have the hasDomainValues attribute." |
 | [dvlit-hdv.kore](dvlit-hdv.kore) | `"x"` at a sort with `hasDomainValues{}()` and no hook | exit 0, `\dv{SortT{}}("x")` |
 
-The kore engine verifies a `\dv` at load by its sort's hook. It has a verifier for Int, Bool and Bytes, and none for Float, so `"f"` is loaded as written. A sort with no `hasDomainValues` attribute holds no `\dv` at all.
+The kore engine verifies a `\dv` at load by its sort's hook. The messages name the builtin sorts INT.Int, BOOL.Bool and BYTES.Bytes. From the source, `haskell-backend/kore/src/Kore/Builtin/` has modules for Int, Bool and InternalBytes but none for Float, which fits `"f"` being loaded as written. A sort with no `hasDomainValues` attribute holds no `\dv` at all.
 
 LLVM was not measured. `llvm-kompile-matching dvlit-int-7.0.kore qbaL DT 1` writes its decision trees with exit 0. `llvm-kompile dvlit-int-7.0.kore DT main` aborts with `std::out_of_range` (`map::at`), and so does the control `dvlit-int-7.kore`. Since the control aborts the same way, the abort says nothing about the `\dv`: the hand-written text likely lacks something the code generator expects from a kompiled text (not investigated). The booster (`kore-rpc-booster`) was not run.
