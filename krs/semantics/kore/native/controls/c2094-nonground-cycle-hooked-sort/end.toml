@@ -11,32 +11,41 @@ priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation.
 check(Y, s(Y)), Y an element variable of T.
 The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation
 exactly where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
-constructors property). Whether some y is s(y) is kk:t710-ctor-terms-finite's point, as in c2090. That
-T's carrier is fixed by a hook changes nothing in the readings (k-rust-a8's ruling of 2026-11-30):
-kk:t103-ctor-hooked-sort is a refusal of K's frontend, not a sentence of the KORE theory, and none of
-t396's, t710's or t711's statements makes an exception of a sort whose carrier a hook fixes.
-kk:t405-hook-attribute's D fixes the carrier, INT's integers, and the readings add their sentences
-over it. So the strict end is open on t396 and t710 (../SCHEMA.md 2.3), as c2090's is.
-The default end. The registry decides constructor-terms-finite = generated and constructor-attribute-
-meaning = constructors-unless-equated (kcore/open-points.toml): z, s and check carry constructor{}()
-and head no equation, so they are constructors of their sorts with no confusion and no junk, and under
-generated every element of T is a finite term of z and s, so y = s(y) has no solution (t710's
-consequence). The theory has a model, as the finals row presupposes: enumerate the integers
-e0 = 0, e1, e2, ... (0, 1, -1, 2, -2, ...), and take z to be e0 and s(e_n) to be e_(n+1); s is one to
-one, z is no s-value, and every integer is s^n(z), a finite term; P is interpreted by its constructor
-terms. So r1 applies at no valuation, r2 does, and every element of the start steps to other alone,
-the same at every valuation (kk:t02-step-successors). other is apart from check's terms (t396's
-default), so no left side holds it, and it is final (kk:t06-final-configuration). The end holds no
-variable: the [default_end] is {other}.
-What this control tells. A reader that keeps a hooked sort out of t396's and t710's defaults (kore.k at
-aa8f52497c, cycSortPlain) leaves r1's verdict undecided and answers the non-ground start's ticket,
-KK-WAVE0-S2-NONGROUND; one that takes y and s(y) for one element gives {found}. Neither is {other}.
-kore.k at ca09a1800c, before cycSortPlain, gave {other} (measured).
+constructors property). Whether some y is s(y) is what the end turns on.
+The cycle is possible (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
+kk:t396-ctor-attribute-alone (13)). kk:t405-hook-attribute's D fixes T's carrier, INT's integers, each
+a domain value of T, and at a sort with a sort hook the domain values are generators: no junk, at
+constructors-for-sort and at the default constructors-unless-equated, reads as every element being a
+constructor term or a domain value (t396 (13)). Nothing makes s's or z's terms apart from the domain
+values. Two interpretations over D's integers, z the integer 0 in both:
+  - enumerate the integers e0 = 0, e1, e2, ... (0, 1, -1, 2, -2, ...) and take s(e_n) = e_(n+1): s
+    is one to one, z is no s-value, and no y is s(y);
+  - s(n) = n for n >= 1 and s(-k) = -(k + 1) for k >= 0: s is one to one (the positives go to
+    themselves, the others to the negatives, apart), z = 0 is no s-value, and every y >= 1 is s(y).
+In both s's and z's no confusion hold (s one to one, z no s-value), no junk holds (every element is a
+domain value), and every element is a finite term of the generators (a domain value is a leaf), so
+kk:t710-ctor-terms-finite's generated holds as well as its one-step; P is interpreted by its
+constructor terms. So both are models under every reading of t396 and t710 (and of
+kk:t711-ctor-cycle-through-inj: no injection here), and those readings do not part the end. Before
+FINFOLLOW2 this control was open on t396 and t710 with the [default_end] {other}, read from
+generated's acyclicity taken at a hooked sort as at any other; the ruling withdraws that step there.
+The end. At a valuation the start's element steps to found where y is s(y) and to other where it is
+not (kk:t02-step-successors), other and found apart from check's terms (t396's default) and final
+(kk:t06-final-configuration). So the end varies with the model (the first: other at every valuation;
+the second: found at y >= 1, other elsewhere) and with the valuation. The ruled end is the list
+conditioned on Y (../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of 2026-11-30):
+found where the start meets r1's left side, other where it does not, W2's predicate and W1's cut
+carried past r2's step, Y free in both, as at native/controls/c2093-nonground-verdict-varies.
+kore.k does not build that end yet (native/kore.k section 4b), so it answers the ticket of the
+non-ground start, KK-WAVE0-S2-NONGROUND, the interim answer, not the ruled end; rule
+t710-generated-acyclic reads no sort with a sort hook (cycUnhooked). Under
+kk:t400-ctor-functional's at-least-one the at-most part of s's written axiom is an erratum and s(y)
+may be several elements; this interim end does not argue that reading's list.
+What this control tells. A reader that refutes y = s(y) at a hooked sort by t710's acyclicity (kore.k
+at ea56b28f88 and at ca09a1800c, measured) gives {other}, an end the second model denies; one that
+takes y and s(y) for one element gives {found}, which the first denies. native/controls/c2252 is the
+same text without z, where s the identity is a model.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
-
-[default_end]
-finals = ['Lblother{}()']
-defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated" }
+unsupported = "KK-WAVE0-S2-NONGROUND"

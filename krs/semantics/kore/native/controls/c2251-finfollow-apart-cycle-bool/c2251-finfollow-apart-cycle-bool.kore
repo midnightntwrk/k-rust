@@ -1,5 +1,5 @@
 []
-module C2200-FINFOLLOW-APART-CYCLE-BOOL
+module C2251-FINFOLLOW-APART-CYCLE-BOOL
   // B is Bool's domain by its sort hook; a, b, c, d and e carry no attribute
   hooked-sort SortB{} [hook{}("BOOL.Bool")]
   sort SortP{} []

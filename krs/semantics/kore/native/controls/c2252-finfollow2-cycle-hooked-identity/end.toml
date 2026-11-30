@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c2252-finfollow2-cycle-hooked-identity (README.md,
+# "Controls"; FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C2252-FINFOLLOW2-CYCLE-HOOKED-IDENTITY"
+argument = '''
+The text: native/controls/c2094-nonground-cycle-hooked-sort's without z. T is declared by a
+hooked-sort sentence with hook{}("INT.Int"), and s(T) : T, carrying constructor{}(), is its one
+symbol; check(T, T), found and other of P carry constructor{}(); each symbol is stated by a written
+sentence to have one value at every argument; r1 check(X, X) => found of priority 40, r2
+check(X, Z) => other of priority 50. No sentence is an equation. The start is check(Y, s(Y)), Y an
+element variable of T: at each valuation one element (kk:t750-element-variable (2)).
+The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation
+exactly where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
+constructors property, its default constructors-unless-equated, check heading no equation).
+The cycle is possible (k-rust-a8's ruling Q2, 2026-11-30, on t396 (13)). kk:t405-hook-attribute's D
+gives T the integers, each a domain value of T, and at a sort with a sort hook the domain values are
+generators: no junk reads as every element being a constructor term or a domain value (t396 (13)).
+Two interpretations of s over D's integers:
+  - s(n) = n + 1: one to one, so s's no confusion with itself holds; every element is a domain
+    value, so no junk holds, and every element is a finite term of the generators (a domain value
+    is a leaf), so kk:t710-ctor-terms-finite's generated holds, as does its one-step's pattern;
+    no y is s(y);
+  - s the identity: one to one and onto, the same three facts hold, and every y is s(y).
+No other symbol of T carries constructor{}(), so no apart fact of s is stated, and no sentence
+makes s's terms apart from the domain values. P is interpreted by its constructor terms in both. So
+both are models under every reading of t396, t710 and kk:t711-ctor-cycle-through-inj (no injection
+here), and the readings do not part the end: no reading excludes the identity, and none forces it.
+The end. At a valuation the start's element steps to found where y is s(y) and to other where it
+is not, other being apart from check's terms (t396's default) and final
+(kk:t06-final-configuration); found likewise. So the end varies with the model (the identity: found
+at every valuation; the shift: other at every valuation) and with the valuation (an s with a fixed
+point at one integer only: found there, other elsewhere). The ruled end is the list conditioned on
+Y (../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of 2026-11-30): found where
+the start meets r1's left side, other where it does not, W2's predicate and W1's cut carried past
+r2's step, Y free in both, as at native/controls/c2093-nonground-verdict-varies. kore.k does not
+build that end yet (native/kore.k section 4b: section 5b's split admits no verdict undecided by
+valuation), so it answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND, the interim
+answer, not the ruled end. Under kk:t400-ctor-functional's at-least-one the at-most part of s's
+written axiom is an erratum and s(y) may be several elements; this interim end does not argue that
+reading's list.
+What this control tells. A reader that refutes y = s(y) at a hooked sort by t710's acyclicity, as
+kore.k did before FINFOLLOW2 (at ea56b28f88 rule t710-generated-acyclic read a sort with a sort hook
+as any other, and c2094's text answered {other}), gives {other} here, an end the identity model
+denies; one that takes y and s(y) for one element gives {found}, which the shift model denies.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-NONGROUND"

@@ -14,37 +14,42 @@ element variable of A: at each valuation one element (kk:t750-element-variable (
 The point. r2 matches the start at every valuation, its right side other one element, ground. r1
 holds the start's element at a valuation exactly where y = c(inj{A,B}(y)) for y the variable's value,
 check being one way under kk:t396-ctor-attribute-alone's constructors property. Whether some element
-of A is so is kk:t711-ctor-cycle-through-inj's point, met under kk:t710-ctor-terms-finite's generated,
-as in c2091. That B's carrier is fixed by a hook changes nothing in the readings (k-rust-a8's ruling of
-2026-11-30): kk:t103-ctor-hooked-sort is a refusal of K's frontend, not a sentence of the KORE theory,
-and none of t396's, t710's or t711's statements makes an exception of a sort whose carrier a hook
-fixes; kk:t405-hook-attribute's D fixes B's carrier, INT's integers, and the readings add their
-sentences over it. So the strict end is open on the three entries (../SCHEMA.md 2.3), as c2091's is.
-The default end. The registry decides constructor-cycle-through-injection = injection-inclusion,
-constructor-terms-finite = generated and constructor-attribute-meaning = constructors-unless-equated
-(kcore/open-points.toml). z, c and check carry constructor{}() and head no equation, so they are
-constructors with no confusion and no junk. Read literally, injection-inclusion takes inj{A,B}(v) to be
-v as an element of B along the written pair A < B, so the finite construction of an element of A
-passes through the injection; no constructor sits at B, so the path c, inj{A,B} meets the hooked sort
-only as the injection's target, and t711's statement asks nothing of B's own elements. A solution of
-y = c(inj{A,B}(y)) would be a finite construction holding itself properly: none (t711's consequence).
-The theory has a model, as the finals row presupposes: take A's elements to be all the integers, inj
-the identity into B, z the integer 0, and c(e_n) = e_(n+1) for an enumeration e0 = 0, e1, e2, ...
-(0, 1, -1, 2, -2, ...) of the integers; c is one to one, z is no c-value, and every element of A is
-c^n(z) through n injections, a finite construction; P is interpreted by its constructor terms. So r1
-applies at no valuation, r2 does, and every element of the start steps to other alone. other is apart
-from check's terms (t396's default) and final (kk:t06-final-configuration). The end holds no variable:
-the [default_end] is {other}.
-What this control tells. Beside c2094 (a cycle through a constructor of a hooked sort) it pins the cycle
-through an injection into a hooked sort: a reader that keeps a hooked sort out of the defaults (kore.k
-at aa8f52497c, cycSortPlain at the injection's target), or that stops the construction at the
-injection (injection-leaf), leaves the verdict undecided and answers the non-ground start's ticket;
-one that takes y and c(inj(y)) for one element gives {found}. Neither is {other}.
+of A is so is what the end turns on.
+The cycle is possible (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
+kk:t396-ctor-attribute-alone (13)). kk:t405-hook-attribute's D fixes B's carrier, INT's integers, each
+a domain value of B, and at a sort with a sort hook the domain values are generators (t396 (13)). The
+construction of an element c(b) of A takes b at B, and under kk:t711-ctor-cycle-through-inj's
+injection-inclusion an element of A is itself an element of B through inj{A,B}; so a finite
+construction of c(b) may stop at b as a domain value of B, a leaf, whatever b is as an element of A.
+Two interpretations, A's elements all the integers, inj{A,B} the identity into B, z the integer 0:
+  - enumerate the integers e0 = 0, e1, e2, ... (0, 1, -1, 2, -2, ...) and take c(e_n) = e_(n+1): c is
+    one to one, z is no c-value, and no y is c(inj(y));
+  - c(b) = b + 1 for b >= 0 and c(b) = b for b < 0: c is one to one (images {1, 2, ...} and the
+    negatives, apart), z = 0 is no c-value, every element of A is z or c(b) for some b, and every
+    y < 0 is c(inj(y)).
+In both z's and c's no confusion and A's no junk hold, every element of A is a finite term of z and c
+over B's domain values, and every element of B is a domain value, so kk:t710-ctor-terms-finite's
+generated holds, as do its one-step and t711's injection-leaf; P is interpreted by its constructor
+terms. So both are models under every reading of t396, t710 and t711, and those readings do not part
+the end. Before FINFOLLOW2 this control was open on the three entries with the [default_end] {other},
+read from the finite construction passing through the injection into the hooked sort as into any
+other; the ruling withdraws that step at a sort with a sort hook.
+The end. At a valuation the start's element steps to found where y is c(inj{A,B}(y)) and to other
+where it is not (kk:t02-step-successors), found and other apart from check's terms (t396's default)
+and final (kk:t06-final-configuration). So the end varies with the model (the first: other at every
+valuation; the second: found at y < 0, other elsewhere) and with the valuation. The ruled end is the
+list conditioned on Y (../SCHEMA.md 2.3, the finals row, k-rust-a8's per-valuation ruling of
+2026-11-30), as at native/controls/c2093-nonground-verdict-varies; kore.k does not build that end yet
+(native/kore.k section 4b), so it answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND,
+the interim answer, not the ruled end; rule t711-injection-inclusion reads no injection whose target
+sort has a sort hook (cycUnhooked). Under kk:t400-ctor-functional's at-least-one the at-most part of
+c's written axiom is an erratum and c(b) may be several elements; this interim end does not argue
+that reading's list.
+What this control tells. Beside c2094 (a cycle through a constructor of a hooked sort) it pins the
+cycle through an injection into a hooked sort: a reader that refutes y = c(inj(y)) there (kore.k at
+ea56b28f88, measured) gives {other}, an end the second model denies; one that takes y and c(inj(y))
+for one element gives {found}, which the first denies.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite", "kk:t711-ctor-cycle-through-inj"]
-
-[default_end]
-finals = ['Lblother{}()']
-defaults = { constructor-cycle-through-injection = "injection-inclusion", constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated" }
+unsupported = "KK-WAVE0-S2-NONGROUND"

@@ -237,7 +237,7 @@ reason = "true and false are generators of T beside s (t396 (13)), so T has a ba
 # answer.ts.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c2200-finfollow-apart-cycle-bool/kore-k.toml"
+program = "native/controls/c2251-finfollow-apart-cycle-bool/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOMODEL-FINITE-APART\\\"\",\"String\"))" } }] }
 cites = "kk:t405-hook-attribute"
 ticket = "KK-NOMODEL-FINITE-APART"

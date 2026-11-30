@@ -1,8 +1,8 @@
-# The end the native kore.k must give the control c2200-finfollow-apart-cycle-bool (README.md,
+# The end the native kore.k must give the control c2251-finfollow-apart-cycle-bool (README.md,
 # "Controls"; FINFOLLOW, k-rust-a8's ruling (c) of 2026-11-30): the module whose theory is read, the
 # end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
-module = "C2200-FINFOLLOW-APART-CYCLE-BOOL"
+module = "C2251-FINFOLLOW-APART-CYCLE-BOOL"
 argument = '''
 The text: a sort B declared with hook{}("BOOL.Bool"); five symbols a, b, c, d and e of no argument
 and result B, carrying no attribute; a sort P with go, carrying constructor{}(). The written

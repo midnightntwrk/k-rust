@@ -3372,7 +3372,7 @@ module KORE-NATIVE
   // pairwise apart. kore.k decides no such graph: where a written apart pair (dpair, a written
   // \not(\and(f(..), g(..))) at distinct variables) has a side of result sort hooked BOOL.Bool or
   // MINT.MInt and the checks above give no model, the run answers KK-NOMODEL-FINITE-APART
-  // (finApartOpen, ticketFinApart; control c2200), never a value (FINFOLLOW, k-rust-a8's ruling (c),
+  // (finApartOpen, ticketFinApart; control c2251), never a value (FINFOLLOW, k-rust-a8's ruling (c),
   // 2026-11-30). It is a sufficient test for the ticket, not a decision: two apart valued constants
   // at Bool have a model, and still answer it.
   // A sort hooked MINT.MInt: kk:t810-mint-carrier (settled) states that MInt{N} at a width N has
@@ -4080,8 +4080,9 @@ module KORE-NATIVE
   //   - a variable met twice by a left side (mergeSub) at two subterms U and W of the start: where
   //     both are ground, they are compared as before (match); where one is a variable Y and the other
   //     holds Y below the family's constructors, with or without injections along the written subsort
-  //     relation between them (cycleIn), the two are apart at every valuation (rules
-  //     t710-generated-acyclic and t711-injection-inclusion, below); any other pair is undecided,
+  //     relation between them (cycleIn), every sort on the path with no sort hook, the two are apart
+  //     at every valuation (rules t710-generated-acyclic and t711-injection-inclusion, below; at a
+  //     hooked sort the cycle is possible, FINFOLLOW2); any other pair is undecided,
   //     KK-WAVE0-S2-NONGROUND, as is a left side's application or domain value met at a variable
   //     (the match is that variable's value, which varies by valuation);
   //   - the state steps only where no verdict that bears is undecided, no rule of the run's sort
@@ -4173,7 +4174,8 @@ module KORE-NATIVE
 
   // cycleIn(Fa, Y, T): Y is a variable that T holds strictly below a path of symbols each of which is
   // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
-  // at least one a constructor. Then Y = T has no solution:
+  // at least one a constructor, and no constructor's result sort or injection's target sort on it
+  // carries a sort hook (cycUnhooked, below). Then Y = T has no solution:
   //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
   //     registry): every element of each sort of a family is the value of a finite term of the
   //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
@@ -4222,22 +4224,39 @@ module KORE-NATIVE
   rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
     => ctorOneWay(Fu, At, F) andBool ctorDecl({Sy:Map [ F ]}:>SymDecl)
        andBool cycSortClean(keys_list(Sy), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
+       andBool cycUnhooked(At, resultOf({Sy:Map [ F ]}:>SymDecl))
     requires F in_keys(Sy)
   rule cycFam(_, _) => false [owise]
   rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
+       andBool cycUnhooked(At, B)
   rule cycInj(_, _, _) => false [owise]
-  // A sort whose carrier a hook fixes is no exception, at a constructor's result sort (cycFam) or an
-  // injection's target sort (cycInj) (k-rust-a8's ruling of 2026-11-30): kk:t103-ctor-hooked-sort is
-  // a refusal of K's frontend, not a sentence of the KORE theory, and none of t396's, t710's or
-  // t711's statements makes an exception of a hooked sort. kk:t405-hook-attribute's D fixes the
-  // carrier, and the decided defaults add their sentences over it; where the two together have no
-  // model the answer is no model, never this ticket. So the cycle is read there as anywhere
-  // (native/controls/c2094, c2184). The run never reaches a cycle at a finite hooked carrier under
-  // a recursive constructor with a base apart from it: that theory has no model, and modelOf
-  // answers nomodel before any step (section 3, "no model at a finite hooked carrier"; c2185); a
-  // constructor with an argument at such a carrier that check does not decide answers its ticket
-  // there too (finOpen).
+  // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
+  // injection's target sort (cycInj) (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
+  // kk:t396-ctor-attribute-alone (13)). The acyclicity above rests on every element of each sort on
+  // the path being the value of one finite term of the family's constructors, so that Y = T, Y held
+  // properly in T, would make a term its own proper subterm, of smaller size. At a sort with no hook
+  // that holds: the constructors are the sort's only generators. At a sort with a sort hook the
+  // domain values are generators too (t396 (13): no junk reads as every element being a constructor
+  // term or a domain value; kk:t405-hook-attribute's D gives them), and nothing makes a
+  // constructor's terms apart from the domain values: at a sort hooked INT.Int with s(T) : T, both
+  // s(n) = n + 1 and s the identity meet no junk, s's no confusion and generated (each integer is a
+  // domain value, a finite term), and the identity is cyclic. So the cycle is possible there under
+  // every reading of t396, t710 and t711, and the verdict stays undecided: KK-WAVE0-S2-NONGROUND,
+  // whose end is the list conditioned on the start's variables that section 4b does not build yet
+  // (native/controls/c2094, c2184, c2252). Not read: a written sentence, no erratum, that makes the
+  // constructor's terms apart from the domain values, which would bring the acyclicity back (the
+  // ruling's exception); kore.k keeps the ticket there too. A sort with hasDomainValues{}() and no
+  // hook is read as before, and a sort variable as a result or target sort is outside both rules.
+  // Before FINFOLLOW2 both rules read a hooked sort as any other (kore.k at ea56b28f88, where c2094
+  // and c2184 answered {other}). The run never reaches a cycle at a finite hooked carrier under a
+  // recursive constructor with a base apart from it: that theory has no model, and modelOf answers
+  // nomodel before any step (section 3, "no model at a finite hooked carrier"; c2185); a constructor
+  // with an argument at such a carrier that check does not decide answers its ticket there too
+  // (finOpen).
+  syntax Bool ::= cycUnhooked(Map, KoreSort)  [function, total, symbol(cycUnhooked)]
+  rule cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts)) => notBool symHasNamed(At, N, #token("hook", "KoreId"))
+  rule cycUnhooked(_, _) => false [owise]
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
   // constructor{}() and heads an equation (equatedSym, the facts' first Set).
   rule cycSortClean(.List, _, _, _, _) => true
