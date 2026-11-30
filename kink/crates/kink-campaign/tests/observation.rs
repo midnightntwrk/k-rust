@@ -12,7 +12,6 @@
 mod support;
 
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::definition::{AttributeKey, Attributes, Sentence};
@@ -41,7 +40,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 
 fn validator() -> NativeValidator {
     NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("console.k"), "CONSOLE"),
+        support::load_path(&support::dir().join("console.k"), "CONSOLE"),
         CompileOptions::default(),
     )
 }
@@ -1470,7 +1469,7 @@ mod several_paths {
 
     fn choice() -> NativeValidator {
         NativeValidator::bind(
-            support::load_path(&Path::new(support::DIR).join("choice.k"), "CHOICE"),
+            support::load_path(&support::dir().join("choice.k"), "CHOICE"),
             CompileOptions::default(),
         )
     }
@@ -1676,7 +1675,7 @@ mod several_paths {
     /// discards it.
     fn discard() -> NativeValidator {
         NativeValidator::bind(
-            support::load_path(&Path::new(support::DIR).join("discard.k"), "DISCARD"),
+            support::load_path(&support::dir().join("discard.k"), "DISCARD"),
             CompileOptions::default(),
         )
     }
@@ -1862,7 +1861,7 @@ mod several_paths {
     /// `testdata/k/paths.k`, whose runs from `pick` and from `fan` split into paths.
     fn paths() -> NativeValidator {
         NativeValidator::bind(
-            support::load_path(&Path::new(support::DIR).join("paths.k"), "PATHS"),
+            support::load_path(&support::dir().join("paths.k"), "PATHS"),
             CompileOptions::default(),
         )
     }
@@ -2556,7 +2555,7 @@ mod latch {
     fn a_run_with_a_leaf_before_the_difference_latches() {
         on_a_big_stack(|| {
             let validator = NativeValidator::bind(
-                support::load_path(&Path::new(support::DIR).join("choice.k"), "CHOICE"),
+                support::load_path(&support::dir().join("choice.k"), "CHOICE"),
                 CompileOptions::default(),
             );
             let tests = [several_paths_test(0)];

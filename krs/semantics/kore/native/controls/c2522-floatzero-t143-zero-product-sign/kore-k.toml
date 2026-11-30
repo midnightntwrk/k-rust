@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2522-floatzero-t143-zero-product-sign.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); mul and div at (F, F) : F declared with
+#   hook{}("FLOAT.mul") and hook{}("FLOAT.div"), function and not total, as K's text declares *Float and
+#   /Float (domains.md:1565-1566); constructors go and c of three arguments, K-shaped; and the one rewrite
+#   axiom go => c(mul(-0.0, 1.0), div(0.0, -1.0), mul(-0.0f, -2.0f)), each literal a \dv of F. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals are data of binary64 and binary32 (kk:t90-float-literal-forms (2)); the zeros are the
+#   zeros of their written signs, kk:t290-float-literal-neg-zero's decided written-sign. Each application
+#   is of one format, its operands finite, the divisor nonzero, and its exact value 0 (the sentences,
+#   1556-1558): kk:t143-float-special-operands's point zero-product-sign, which KCore's registry decides
+#   operand-signs (parameter float-zero-product-sign): the sign of a product or a quotient is the product
+#   of the operands' signs, a zero's included. So mul(-0.0, 1.0) and div(0.0, -1.0), one operand negative,
+#   are binary64's negative zero, and mul(-0.0f, -2.0f), both negative, binary32's positive zero. c of the
+#   three is one element and final (kk:t06-final-configuration), each zero written in its one spelling.
+#   What this control tells. A reader that brings the exact value 0 into the format as a literal's rational
+#   is brought, the positive zero at each (t143's reading exact-value-sign; mutation
+#   t143-zero-product-sign-exact-value-sign-taken), writes 0.0 at the first two arguments.
+#   The strict end. The readings of t143's point give different ends (above), and so do the literals
+#   -0.0 and -0.0f: which zero each names is kk:t290-float-literal-neg-zero's point, and under t290's rest
+#   (mutation t290-rest-taken) it names a zero the text does not name. So the strict end is open on
+#   kk:t143-float-special-operands and kk:t290-float-literal-neg-zero, and {c(-0.0, -0.0, 0.0f)} is the
+#   default end, under the registry's decided readings: t143's operand-signs (row
+#   float-zero-product-sign) and t290's written-sign (row float-zero-literal-sign).
+
+[inputs]
+DEF = { "$file" = "c2522-floatzero-t143-zero-product-sign.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2522-FLOATZERO-T143-ZERO-PRODUCT-SIGN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

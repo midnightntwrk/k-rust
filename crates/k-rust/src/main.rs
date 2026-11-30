@@ -193,7 +193,13 @@ fn main() -> ExitCode {
         Ok(exit_code) => exit_code,
         Err(error) => {
             eprintln!("error: {error}");
-            ExitCode::from(1)
+            // A run whose path the definition contradicts itself on answers "no model", and one
+            // whose path it may contradict itself on "possibly no model"; neither is a failure
+            // of krust's, and each has its own status.
+            match error.downcast_ref::<k_rust::backend::execution::NoModel>() {
+                Some(no_model) => ExitCode::from(no_model.exit()),
+                None => ExitCode::from(1),
+            }
         }
     }
 }
@@ -435,6 +441,11 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Compile a K definition to backend-facing KORE files.
+    ///
+    /// With KRUST_TYPE_INFERENCE_MODE=list in the environment, loading parses every rule-like
+    /// sentence and, if any needs Z3 sort inference, fails listing each one: its location and
+    /// label, every ambiguous node the portable inference leaves undecided, the result sort of
+    /// each alternative, and the alternative Z3 picks (unknown in a build without Z3 inference).
     Kcompile(KcompileArgs),
     /// Parse a program using a K definition and print its KAST.
     Kast(KastArgs),

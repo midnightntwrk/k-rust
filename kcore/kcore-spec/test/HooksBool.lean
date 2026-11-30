@@ -28,7 +28,7 @@
   | `KEQUAL.eq` | 2312-2313 "Returns `true` if they are equal and `false` if they are not equal"; `total` 2325 | two terms are equal or not (`kEq_all`) |
   | `KEQUAL.ne` | `total` 2326; equation 2355 | 2355 at every pair (`kNe_all`) |
   | `KEQUAL.ite` | 2314-2316; `total` 2330; equations 2357, 2358 | 2357 at a condition `true`, 2358 at `false` (`kIte_all`) |
-  | `KVAR.KVar` (sort) | substitution.md:44 `syntax KVar [token, hook(KVAR.KVar)]` | a token sort: every token literal is a value (`kvar_values`); no symbol, so no silent predicate |
+  | `KVAR.KVar` (sort) | substitution.md:44 `syntax KVar [token, hook(KVAR.KVar)]` | a token sort of identifiers (`kvar_values`); no symbol, so no silent predicate |
 
   Statements:
   - **(1) values.** `vals`: the whole truth table of the nine BOOL symbols (34 points), each value
@@ -52,16 +52,9 @@
     an argument without a value gives is not a statement of this file.
   - `ite` is declared at every sort (`{Sort}`, 2330). Its two equations hold at values of every
     sort at which the registry instance is applied (`ite_gamma`).
-  - `KVAR.KVar`: substitution.md:38-40 gives the syntax of KVar tokens in a program
-    (`[A-Za-z_][A-Za-z0-9_]*`, `#LowerId`, `#UpperId`), and 50 declares `String2KVar(String)` `total`.
-    The carrier of a token sort is every string (`kvar_values` at `"1x"`), which is no region of a
-    hook: the row is a sort.
-    Finding: the row `hook:KVAR.KVar:SortKVar` of rows.toml has status `supported`, and the reader
-    refuses the sentence: test/constructs/fixtures/e2-binder/account.txt lists
-    `hooked-sort SortKVar{} [hasDomainValues{}(), hook{}("KVAR.KVar"), …, token{}()]` under
-    `refused builtinText` (the row's evidence says "extend to this hooked sort"). `kvar_values` and
-    `kvar_at` are about a token sort of a semantics (`Lib.tokenSorts`), the carrier the row names;
-    nothing here ties them to KVar as read from a kompiled text.
+  - `KVAR.KVar`: the identifier syntax bounds KVar's elements (kk:t742).
+    `kvar_at` checks the boundary under every interpretation.
+    test/ParamE6KVar.lean checks the sort hook on the compiled fixture.
 -/
 import KcoreSpec.ParamsTotal
 import KcoreSpec.RegistryIte
@@ -387,41 +380,27 @@ theorem bool_only (c : Semantics) (H : HookParams) (hs : (c.withHooks H).shapesO
   · exact Or.inr rfl
   · exact Or.inl rfl
 
-/-- **`KVAR.KVar` (1), (3)**: at a token sort `s` of the semantics (substitution.md:44: `KVar` is
-declared `token`), every token literal is a value of `s`, under every interpretation; no symbol is
-involved, so there is no silent predicate. -/
+/-- Each identifier is a value of a KVar token sort in every interpretation. -/
 theorem kvar_values (c : Semantics) (H : HookParams) {s : Srt} (hc : (c.withHooks H).lib.carrier s = s)
-    (ht : (c.withHooks H).lib.tokenSorts.contains s = true) (t : String) :
+    (ht : (c.withHooks H).lib.tokenSorts.contains s = true) {t : String} (id : kvarText t = true) :
     (c.withHooks H).sortOf (.dv s (.tok t)) = some s :=
-  sortOf_dv.mpr ⟨by simp only [dvOK, hc, ht, Bool.or_true, Bool.true_or], rfl⟩
+  sortOf_dv.mpr ⟨by simp only [dvOK, hc, ht, id, Bool.or_true, Bool.and_true, Bool.true_or], rfl⟩
 
-/-- `sem` with one token sort, the first sort number after the registry's. -/
+/-- The first local sort is declared with the KVar hook. -/
 def semK : Semantics :=
-  { sem with lib := { sortsBelowKItem := [Srt.int, Srt.string, Srt.bool], tokenSorts := [nRegSorts] } }
+  { sem with lib := { sortsBelowKItem := [Srt.int, Srt.string, Srt.bool], tokenSorts := [nRegSorts],
+                      kvarSorts := [nRegSorts] } }
 
 theorem semK_lit : dvOK semK.lib nRegSorts (.bool true) = false ∧ dvOK semK.lib nRegSorts (.int 0) = false := by
   decide +kernel
 
-/-- At `semK`: `x` and `1x` are values of the token sort, under every interpretation; a Bool and
-an Int literal written at that sort are not. -/
+/-- A digit in the first position is outside the identifier domain (kk:t742). -/
 theorem kvar_at (H : HookParams) :
     (semK.withHooks H).sortOf (.dv nRegSorts (.tok "x")) = some nRegSorts ∧
-    (semK.withHooks H).sortOf (.dv nRegSorts (.tok "1x")) = some nRegSorts ∧
+    (semK.withHooks H).sortOf (.dv nRegSorts (.tok "1x")) = none ∧
     (semK.withHooks H).sortOf (.dv nRegSorts (.bool true)) = none ∧
-    (semK.withHooks H).sortOf (.dv nRegSorts (.int 0)) = none := by
-  have hc : (semK.withHooks H).lib.carrier nRegSorts = nRegSorts := by
-    show semK.lib.carrier nRegSorts = nRegSorts
-    decide +kernel
-  have ht : (semK.withHooks H).lib.tokenSorts.contains nRegSorts = true := by
-    show semK.lib.tokenSorts.contains nRegSorts = true
-    decide +kernel
-  refine ⟨kvar_values semK H hc ht _, kvar_values semK H hc ht _, ?_, ?_⟩
-  · cases h : (semK.withHooks H).sortOf (.dv nRegSorts (.bool true)) with
-    | none => rfl
-    | some t => exact absurd (sortOf_dv.mp h).1 (by show ¬ dvOK semK.lib _ _ = true; rw [semK_lit.1]; decide)
-  · cases h : (semK.withHooks H).sortOf (.dv nRegSorts (.int 0)) with
-    | none => rfl
-    | some t => exact absurd (sortOf_dv.mp h).1 (by show ¬ dvOK semK.lib _ _ = true; rw [semK_lit.2]; decide)
+    (semK.withHooks H).sortOf (.dv nRegSorts (.int 0)) = none :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 #print axioms vals_gamma
 #print axioms vals_complete

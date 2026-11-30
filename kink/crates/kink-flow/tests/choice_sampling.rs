@@ -47,7 +47,7 @@ use kink_native::execution::{
 };
 
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 /// Every manifest under `testdata/flow` (nested directories included), in path order.

@@ -21,8 +21,8 @@ use std::{
 
 /// The testdata/flow fixture `name`.
 pub fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 

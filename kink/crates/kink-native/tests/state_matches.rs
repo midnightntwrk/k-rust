@@ -19,7 +19,6 @@
 mod support;
 
 use std::num::NonZeroU64;
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::backend::{Backend, BackendOptions};
@@ -35,7 +34,7 @@ use kink_native::execution::{
 
 fn backend() -> Backend {
     let side = NativeValidator::bind(
-        support::load_path(&Path::new(support::DIR).join("clock.k"), "CLOCK"),
+        support::load_path(&support::dir().join("clock.k"), "CLOCK"),
         CompileOptions::default(),
     )
     .compile_baseline()

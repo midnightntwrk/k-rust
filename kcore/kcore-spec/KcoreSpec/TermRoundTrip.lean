@@ -194,7 +194,7 @@ def dvRT (N : Parse.Names) (s : Kore.KSort) (text : String) : Bool :=
   match N.sortE s with
   | .ok s' =>
     match Parse.lit? (((N.carriers.find? (fun p => some p.1 == KoreAML.Parse.sortName? s)).bind
-        fun p => regSortNames.idxOf? p.2).getD s') text with
+        fun p => regSortNames.idxOf? p.2).getD s') text (N.kvarSorts.contains s') with
     | some l => l.text == text
     | none => false
   | .error _ => false

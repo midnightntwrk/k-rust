@@ -18,6 +18,7 @@
   sort, the sort has no value. The search may miss a value; it states nothing where it finds none.
 -/
 import KcoreSpec.Tables
+import KcoreSpec.HasValue
 import KcoreSpec.Kore.KernelRfl
 
 set_option autoImplicit false
@@ -28,14 +29,14 @@ namespace KCore.Parse
 def firstPerSort (l : List (Srt × GroundTerm)) : List (Srt × GroundTerm) :=
   l.foldl (fun acc (s, v) => if acc.any (·.1 == s) then acc else acc ++ [(s, v)]) []
 
-/-- Literals (`0`, `false`, the empty token) of Int, Bool, String, KConfigVar, Bytes and the
+/-- Literals (`0`, `false`, `_` for KVar or the empty token) of Int, Bool, String, KConfigVar, Bytes and the
 library's token, byte and carrier sorts, and the empty collections of the collection sorts, each
 with the sort the tables `T` give it. -/
 def exhibitSeeds (c : Semantics) (T : Tables) : List (Srt × GroundTerm) :=
   let litSorts := [Srt.int, Srt.bool, Srt.string, Srt.kconfigVar, Srt.bytes] ++ c.lib.tokenSorts ++
     c.lib.byteSorts ++ c.lib.carriers.map (·.1)
   let lits := litSorts.flatMap fun s =>
-    [(s, GroundTerm.dv s (.int 0)), (s, .dv s (.bool false)), (s, .dv s (.tok ""))]
+    [(s, GroundTerm.dv s (.int 0)), (s, .dv s (.bool false)), (s, .dv s (.tok (c.lib.tokenWitness s)))]
   let colls := c.colls.flatMap fun k =>
     [(k.sort, GroundTerm.map k.sort []), (k.sort, .set k.sort []), (k.sort, .list k.sort [])]
   firstPerSort ((lits ++ colls).filter fun (s, v) => sortOfT T c.lib v == some s)

@@ -575,8 +575,8 @@ export interface ParameterReading {
  * A value krust picks for itself at a registry row whose choice gives `rest` (`unspecified`
  * included): `row` the row's registry name, `pick` the pick's name. A result's `readings` list
  * a pick as any other reading; its `picks` tell it from a decided reading of the same name at
- * another row (`no-value` at chrchar-surrogate-number, a pick, and at int-pow-negative, a
- * decided reading).
+ * another row (`unspecified` at float-to-int-non-finite is a pick; a reading of that name at a
+ * row whose choice admits it would be a decided reading).
  */
 export interface KrustPick {
   row: string
@@ -3515,10 +3515,11 @@ export function parseKoreSentences(source: string): KoreSentenceSequence {
  */
 export interface ExpectedEnd {
   assignment: Record<string, string> | null
-  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable'
+  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
    * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
-   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable`; none for `finals`.
+   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
+   * none for `finals`.
    */
   ids: string[]
   /**

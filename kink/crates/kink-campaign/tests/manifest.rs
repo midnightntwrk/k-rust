@@ -622,12 +622,19 @@ fn check_manifest(manifest: &CampaignManifest) {
             manifest.text().as_bytes()
         )
     );
-    assert!(!manifest.text().contains(env!("CARGO_MANIFEST_DIR")));
     assert!(
-        !manifest
-            .baseline_input()
-            .text()
-            .contains(env!("CARGO_MANIFEST_DIR"))
+        !manifest.text().contains(
+            kink_patch::repo::kink_crate("kink-campaign")
+                .to_str()
+                .unwrap()
+        )
+    );
+    assert!(
+        !manifest.baseline_input().text().contains(
+            kink_patch::repo::kink_crate("kink-campaign")
+                .to_str()
+                .unwrap()
+        )
     );
     fn walk(value: &Value, parent: &str) {
         match value {
