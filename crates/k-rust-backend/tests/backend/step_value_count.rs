@@ -212,7 +212,10 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_first() {
         "{t397:#?}"
     );
     let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
-    assert!(ends_at_g_with(&t400, ONE_VALUE, FUNCTIONAL_AXIOM), "{t400:#?}");
+    assert!(
+        ends_at_g_with(&t400, ONE_VALUE, FUNCTIONAL_AXIOM),
+        "{t400:#?}"
+    );
     // krust has no code path under `stated-laws-only`: no run is named it.
     assert!(matches!(
         NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#stated-laws-only"]),
@@ -351,7 +354,10 @@ fn granted(grant: bool) -> NamedReadings {
 /// `readings` as a run with or without the named `one-value` lists them: a run under named
 /// readings takes each before its first step and lists it on every path, whatever its steps ask
 /// (`open_point::take_load_readings`), so a granted run's leaves list `one-value` beside what its
-/// steps recorded, and nothing else.
+/// steps recorded, and nothing else. That listing is by design and is not a step's record: a
+/// named reading is the run's, stated of the whole run by its request, so every path is under
+/// it; what a step records is only what that step used. So the grant moves nothing but the
+/// listed reading: the records of the steps and the halts are those of the unnamed run.
 fn listed(grant: bool, readings: &[(String, String)]) -> Vec<(String, String)> {
     let mut readings = readings.to_vec();
     if grant && !one_value(&readings) {
@@ -487,5 +493,155 @@ fn a_bound_variable_a_function_and_a_domain_value_rest_on_no_count() {
                 "{start} {mode:?}: {leaves:#?}"
             );
         }
+    }
+}
+
+/// Steps whose right side writes the selected `done`, at which only the successor's own
+/// normalization settles the step: `nothing` and `power` are `function{}()` and `total{}()`, so
+/// the step carries no definedness obligation of them (the attribute is trusted) and their
+/// equations are first evaluated in the successor's normalization. `gone => done(nothing())`:
+/// `nothing() = \bottom`, so the successor is undefined and the step has none.
+/// `held => done(power())`: `power() = doneI(2 ^Int -1)`, at which a strict run stops at
+/// int-pow-negative (kk:t202-int-pow-negative) in the successor's normalization.
+/// `7 => size(done(z()))`: `size(X) = 1` at every `X`, so the normalized successor is the domain
+/// value `1`, which holds no application of a selected symbol.
+const PRODUCER_TEXT: &str = r#"
+[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow")]
+  sort SortC{} []
+  symbol gone{}() : SortC{} [constructor{}()]
+  symbol held{}() : SortC{} [constructor{}()]
+  symbol z{}() : SortC{} [constructor{}()]
+  symbol done{}(SortC{}) : SortC{} [constructor{}()]
+  symbol doneI{}(SortInt{}) : SortC{} [constructor{}()]
+  symbol nothing{}() : SortC{} [function{}(), total{}()]
+  symbol power{}() : SortC{} [function{}(), total{}()]
+  symbol size{}(SortC{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortC{}, R}(nothing{}(), \and{SortC{}}(\bottom{SortC{}}(), \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortC{}, R}(power{}(), \and{SortC{}}(
+          doneI{}(pow{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("-1"))), \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, Y:SortC{}), \top{R}())),
+      \equals{SortInt{}, R}(size{}(X0:SortC{}), \and{SortInt{}}(\dv{SortInt{}}("1"),
+          \top{SortInt{}}()))
+  ) []
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(gone{}(), \top{SortC{}}()),
+      \and{SortC{}}(done{}(nothing{}()), \top{SortC{}}())
+  ) [label{}("undefined")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(held{}(), \top{SortC{}}()),
+      \and{SortC{}}(done{}(power{}()), \top{SortC{}}())
+  ) [label{}("held")]
+  axiom{} \rewrites{SortInt{}}(
+      \and{SortInt{}}(\dv{SortInt{}}("7"), \top{SortInt{}}()),
+      \and{SortInt{}}(size{}(done{}(z{}())), \top{SortInt{}}())
+  ) [label{}("evaluated")]
+endmodule []
+"#;
+
+/// The depth and halt of each leaf of the run from `start` of [`PRODUCER_TEXT`] in `mode`, with
+/// no named reading.
+fn producer_halts(start: &str, mode: ReadingMode) -> Vec<(u64, HaltReason)> {
+    let definition = definition_of(PRODUCER_TEXT);
+    k_rust_backend::rewrite::execute_with_solver(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| (leaf.depth, leaf.halt_reason))
+    .collect()
+}
+
+/// `gone => done(nothing())` with `nothing() = \bottom` and `nothing` `total{}()`: the step
+/// applies, and only its successor's normalization finds `done(nothing())` undefined, so the
+/// step is undefined on `gone` and has no successor. Nothing rests on the count of a successor
+/// that does not exist: in both modes, with no named reading, the run ends at `gone` with the
+/// undefined step's `Trivial` leaf, recording no `one-value` and stopping at no point.
+#[test]
+fn a_successor_its_normalization_shows_undefined_records_no_count() {
+    let definition = definition_of(PRODUCER_TEXT);
+    let start = internal_term(&definition, "gone{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(&definition, "gone{}()", mode, NamedReadings::default());
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == start && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+        let halts = producer_halts("gone{}()", mode);
+        assert!(
+            matches!(
+                halts.as_slice(),
+                [(
+                    _,
+                    HaltReason::Trivial {
+                        rule_id: Some(_),
+                        ..
+                    }
+                )]
+            ),
+            "{mode:?}: {halts:#?}"
+        );
+    }
+}
+
+/// `held => done(power())` with `power() = doneI(2 ^Int -1)`: a strict run with no named
+/// reading meets int-pow-negative in the successor's normalization, before the step's answer is
+/// settled, and stops there: it reports that point, not the step's count, which nothing has yet
+/// rested on.
+#[test]
+fn a_strict_stop_in_the_successors_normalization_comes_before_the_count() {
+    let definition = definition_of(PRODUCER_TEXT);
+    let leaves = leaves(
+        &definition,
+        "held{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(leaves.as_slice(), [(_, readings, Some(point))]
+            if !one_value(readings) && point == "int-pow-negative"),
+        "{leaves:#?}"
+    );
+}
+
+/// `7 => size(done(z()))` with `size(X) = 1`: the right side as written applies the
+/// selected `done`, but the successor's normalization, a chain of equalities, shows it the one
+/// domain value `1`, which holds no selected application: its count is fixed whatever t400
+/// reads, so no run records `one-value` and a strict run with no named reading ends at `1`.
+#[test]
+fn a_written_selected_application_normalization_evaluates_away_rests_on_no_count() {
+    let definition = definition_of(PRODUCER_TEXT);
+    let end = internal_term(&definition, r#"\dv{SortInt{}}("1")"#);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(
+            &definition,
+            r#"\dv{SortInt{}}("7")"#,
+            mode,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == end && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
     }
 }

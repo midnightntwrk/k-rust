@@ -13,11 +13,11 @@
 //!
 //! [[cost]]
 //! mode = "All"
-//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance)"
+//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance), plus one normalization (execute::normalize_successor_unnoted) of each candidate's successor whose rule's right side as written applies a symbol kk:t400-ctor-functional's test selects, where the step did not normalize it already, which a successor shown defined takes instead of normalizing itself (with_successor_count)"
 //!
 //! [[cost]]
 //! mode = "Any"
-//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance)"
+//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance), plus one normalization (execute::normalize_successor_unnoted) of each candidate's successor whose rule's right side as written applies a symbol kk:t400-ctor-functional's test selects, where the step did not normalize it already, which a successor shown defined takes instead of normalizing itself (with_successor_count)"
 //!
 //! [[cost]]
 //! mode = "collecting the offered coverage level (ExecutionOptions::collect_offered)"
@@ -1501,7 +1501,14 @@ pub(super) fn rewrite_step_all(
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
     let result = with_order_readings(definition, pattern, result);
-    with_successor_count(pattern, result)
+    with_successor_count(
+        definition,
+        pattern,
+        simplification_options,
+        solver,
+        io,
+        result,
+    )
 }
 
 /// `result`, a step from `pattern`, once its answer is settled, with the count of each
@@ -1521,15 +1528,37 @@ pub(super) fn rewrite_step_all(
 /// and only of a step that gives candidates (`Finished`, `Branch`): a step refused for an
 /// unsupported hook, stopped at another point, left undecided, or with no defined candidate
 /// gives no successor, so nothing rests on the count, and it records nothing and stops nowhere
-/// at it. A default-mode run records the reading where the step is taken, on its paths (the
-/// reading is also put on each candidate it rests on, as its own work's readings are); a strict
-/// run with no named reading stops here, before the step, naming the candidate's rule. That the
-/// rule applies, and that each successor is an element of the built term, hold in every reading,
-/// so work no run answers with (no scope, or a withholding one) takes the step as built: the
-/// term states where every successor lies, the weaker statement, and only the claim that each
-/// of its elements is reached rests on the reading.
+/// at it.
+///
+/// A candidate is a successor only once its normalization settles it, so each is asked after
+/// that normalization (the step's own where it did one, [`AppliedRule::normalized`], else one
+/// done here, `execute::normalize_successor_unnoted`, which the successor state then takes
+/// instead of repeating it). Where the normalization shows the successor undefined (a `total`
+/// function's equation reducing to `\bottom`, whose attribute the step trusted) the step has no
+/// successor through the candidate, and nothing is asked: the successor's own normalization
+/// reports the undefined step, as without this ask. Where it stops at an open point, or fails,
+/// the successor is not settled either, and nothing is asked: the successor's own normalization
+/// meets that point first and stops there, the stop met here being withdrawn
+/// (`open_point::withdraw_stops`) since it is the successor's to report, at the successor. Where
+/// the normalized term holds no application of a selected symbol, no count is in question: the
+/// normalization is a chain of equalities, so the successor is the normalized term, every
+/// application the right side wrote was evaluated away (a function's equation discarding it),
+/// and the elements of what is left are fixed whatever t400 reads. Only then is the count
+/// asked.
+///
+/// A default-mode run records the reading where the step is taken, on its paths (the reading is
+/// also put on each candidate it rests on, as its own work's readings are); a strict run with no
+/// named reading stops here, before the step, naming the candidate's rule. That the rule
+/// applies, and that each successor is an element of the built term, hold in every reading, so
+/// work no run answers with (no scope, or a withholding one) takes the step as built: the term
+/// states where every successor lies, the weaker statement, and only the claim that each of its
+/// elements is reached rests on the reading.
 fn with_successor_count(
+    definition: &BackendDefinition,
     pattern: &Pattern,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
     mut result: Stoppable<RewriteResult>,
 ) -> Stoppable<RewriteResult> {
     let candidates = match &mut result {
@@ -1541,6 +1570,15 @@ fn with_successor_count(
         let Some(count) = applied.written_count else {
             continue;
         };
+        if !successor_holds_selected_application(
+            definition,
+            simplification_options,
+            solver,
+            io,
+            applied,
+        ) {
+            continue;
+        }
         let (stopped, facts) = crate::path_facts::owned(|| {
             crate::open_point::written_successor_count_stop(
                 count == crate::term::WrittenSelectedCount::FunctionalAttribute,
@@ -1561,6 +1599,58 @@ fn with_successor_count(
         );
     }
     result
+}
+
+/// Whether `applied`'s successor, once its normalization settles it, is defined and its
+/// normalized term holds an application of a symbol kk:t400-ctor-functional's reader's test
+/// selects ([`with_successor_count`]). The normalization is the step's own where it did one of
+/// this successor, else one done here under the step's options and console, kept on the
+/// candidate where it shows the successor defined. A stop it meets is withdrawn, the successor
+/// meeting it again in its own normalization.
+fn successor_holds_selected_application(
+    definition: &BackendDefinition,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+    applied: &mut AppliedRule,
+) -> bool {
+    if let Some(normalization) = &applied.normalized.0
+        && normalization.is_of(&applied.pattern)
+    {
+        return normalization
+            .term()
+            .is_some_and(|term| term.written_selected_count().is_some());
+    }
+    let mark = crate::open_point::stops();
+    let rule = applied.observing_rule();
+    let checked = crate::path_facts::observed_by(
+        || Some(rule.clone()),
+        || {
+            super::execute::normalize_successor_unnoted(
+                definition,
+                &applied.pattern,
+                &applied.before.constraints,
+                simplification_options,
+                solver,
+                applied.io.as_ref().or(io),
+            )
+        },
+    );
+    let checked = match checked {
+        Ok(checked) => checked,
+        Err(_) => {
+            crate::open_point::withdraw_stops(mark);
+            return false;
+        }
+    };
+    let (None, Some(normalization)) = (checked.undefined, checked.normalization) else {
+        return false;
+    };
+    let holds = normalization
+        .term()
+        .is_some_and(|term| term.written_selected_count().is_some());
+    applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
+    holds
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2320,7 +2410,14 @@ pub(super) fn rewrite_step_any(
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
     let result = with_order_readings(definition, pattern, result);
-    with_successor_count(pattern, result)
+    with_successor_count(
+        definition,
+        pattern,
+        simplification_options,
+        solver,
+        io,
+        result,
+    )
 }
 
 /// How the sequential step answers `rule-blocks-with-undefined-result` as it ends the priority

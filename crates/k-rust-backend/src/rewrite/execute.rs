@@ -4770,6 +4770,17 @@ impl SuccessorNormalization {
             diagnostic::emit(diagnostic);
         }
     }
+
+    /// Whether this is the normalization of `successor`, a candidate's successor as its step
+    /// built it: a normalization of another pattern stands for nothing there.
+    pub(crate) fn is_of(&self, successor: &Pattern) -> bool {
+        self.built == *successor
+    }
+
+    /// The normalized successor's term; `None` when the constraints are `\bottom`.
+    pub(crate) fn term(&self) -> Option<&crate::term::Term> {
+        self.term.as_ref().map(|term| &term.simplified.term)
+    }
 }
 
 impl std::fmt::Debug for SuccessorNormalization {
@@ -4813,6 +4824,29 @@ pub(crate) fn normalize_successor(
         solver,
         io,
         ResultClaim::Note,
+    )
+    .map(|(check, _)| check)
+}
+
+/// [`normalize_successor`] noting nothing of a result term found `\bottom`: a check made before
+/// the successor's own normalization, which notes it where the check leaves the successor to
+/// normalize itself (`step::with_successor_count`).
+pub(crate) fn normalize_successor_unnoted(
+    definition: &BackendDefinition,
+    successor: &Pattern,
+    base: &[Predicate],
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+) -> Stoppable<SuccessorCheck> {
+    normalize_successor_with(
+        definition,
+        successor,
+        base,
+        options,
+        solver,
+        io,
+        ResultClaim::Report,
     )
     .map(|(check, _)| check)
 }
