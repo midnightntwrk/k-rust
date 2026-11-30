@@ -1816,7 +1816,21 @@ impl std::error::Error for NamedReadingError {}
 ///   `mint_integers` computes the integers of both readings, `unsigned` and `signed`, and takes
 ///   those of the reading it is given; the Int operation then answers at them, reading its own
 ///   points in their own right.
-const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
+/// - the five points of kk:t809-float-rem-special-operands (float-rem-zero-result-sign,
+///   float-rem-zero-divisor, float-rem-infinite-dividend, float-rem-infinite-divisor,
+///   float-rem-nan-operand): `%Float`'s one evaluator (`builtin::float`'s `remainder_at_point`)
+///   gives the answer of each of the entry's readings, `positive-zero` and `dividend-sign`'s
+///   zeros, each `nan` reading's NaN, `infinite-divisor-dividend`'s dividend, and each
+///   `no-value` reading's `\bottom`, and takes that of the reading it is given. No other site
+///   reads these rows: the SMT translation leaves every `FLOAT` hook opaque.
+const ALTERNATIVE_READINGS: &[&str] = &[
+    "bytes-mint-argument-signedness",
+    "float-rem-zero-result-sign",
+    "float-rem-zero-divisor",
+    "float-rem-infinite-dividend",
+    "float-rem-infinite-divisor",
+    "float-rem-nan-operand",
+];
 
 /// The decided readings, picks of a policy rather than a default, that every site meeting their
 /// parameter takes where it computes at all: a run under named readings takes each.
