@@ -76,7 +76,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, definitionRefusal, INPUT_REFUSED_END, programRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, definitionRefusal, FINALS_UNDER_PREDICATE, INPUT_REFUSED_END, programRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
   INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
@@ -221,7 +221,7 @@ describe("a final answer", () => {
     const { answer } = await replay("c111", c111.def, c111.pgm, c111.module, form);
     expect(answer.readings).toEqual([START_READING]);
     if (answer.end !== "final") throw new Error(`the answer is ${JSON.stringify(answer)}, not final`);
-    expect(answer.metrics).toEqual(formMetrics(form));
+    expect(answer.metrics).toEqual({ ...formMetrics(form), [FINALS_UNDER_PREDICATE]: 0 });
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
     const fromStart = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c111.def), { module: c111.module, sort }, [{ text: c111.pgm }]).text;
     expect(sameCell(answer.cells.answer, fromStart)).toBe(true);
@@ -295,6 +295,8 @@ describe("a final answer", () => {
     expect(answer.assumes).toBeUndefined(); // every symbol of c182 is marked: nothing assumed
     expect(executed.length).toBe(1);
     expect(sameCell(cell(answer), done(executed))).toBe(true);
+    // The mark counts the final under a predicate, though CONDNF absorbed the predicate.
+    if (answer.end === "final") expect(answer.metrics?.[FINALS_UNDER_PREDICATE]).toBe(1);
     // kore.k's end at the strict run's decided defaults: \ceil(f(c)) is absorbed by e(f(c)) in CONDNF.
     const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls/c182-t13-residual-in-successor/end.toml"), "utf8")) as { default_end: { finals: string[] } };
     expect(sameCell(cell(answer), done(end.default_end.finals.map((text) => binding.parseKoreNative(text).json)))).toBe(true);
@@ -306,6 +308,7 @@ describe("a final answer", () => {
     expect(solutions.length).toBe(2);
     expect(solutions.every((s) => s.predicate !== null)).toBe(true);
     expect(executed.length).toBe(2);
+    if (answer.end === "final") expect(answer.metrics?.[FINALS_UNDER_PREDICATE]).toBe(2);
     // What execute was given is what the answer holds: the two conjunctions, through CONDNF.
     expect(sameCell(cell(answer), done(executed))).toBe(true);
     // Not the bare configurations a and b: the bare a steps by r (the live server answers it

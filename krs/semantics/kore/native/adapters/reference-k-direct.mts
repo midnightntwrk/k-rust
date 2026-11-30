@@ -157,8 +157,11 @@
 //
 // The answer:
 //   finals F1..Fn        {"end": "final", "cells": {"answer": done(..)}, "readings": [..],
-//                        "metrics": {formMetrics..}, "assumes": ["free-constructors"] where step 0
-//                        marked a symbol}; n = 0 (done(.Set)) where every node is vacuous (step 4);
+//                        "metrics": {formMetrics.., "finals-under-predicate": k}, "assumes":
+//                        ["free-constructors"] where step 0 marked a symbol}; n = 0 (done(.Set))
+//                        where every node is vacuous (step 4); k the finals that came from a
+//                        solution under a predicate (FINALS_UNDER_PREDICATE), a mark for a reader
+//                        that the end's conditions are the backend's, compared by no view;
 //   could-not-apply      {"end": "could-not-apply", "reason": ..}, the reason starting with exactly
 //                        one prefix of REASON_PREFIXES, chosen by the phase that stopped the run,
 //                        never by reading a message: `backend-refused:` the server refused to load
@@ -609,6 +612,14 @@ async function start(r: Run, init: Init): Promise<{ json: string; by: "simplify"
 
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
 
+// A final's metric (header, "The answer"): how many of its finals came from a solution kore-exec
+// gave under a predicate (step 3), counted before the normal form. Evidence for a reader, compared
+// by no view: a row that differs from kore.k's and counts some may differ only in how a condition
+// is spelled past CONDNF's laws, which this adapter cannot tell (if it could, the normal form
+// would hold it). It says nothing of the finals the normal form leaves conditioned: CONDNF may
+// absorb a predicate (c182's \ceil(f(c))).
+export const FINALS_UNDER_PREDICATE = "finals-under-predicate";
+
 // The server's answer `vacuous` at depth 0 to execute at max-depth 1: the state's one step was
 // taken and leads to no configuration (a rule applies to it and its result denotes nothing, as in
 // c08 and c10, whose applied rule's right side divides by zero), or the state itself denotes
@@ -709,7 +720,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   // c10). So the server is asked what the start's step gives: `stuck` at depth 0 makes it the
   // run's one final; `vacuous` at depth 0 (VACUOUS, below) makes the end one with no final;
   // anything else leaves the empty result unexplained, and it is no answer.
-  const finals: { json: string }[] = [];
+  const finals: { json: string; constrained?: boolean }[] = [];
   if (solutions.length === 0) {
     const next = await r.backend.execute(begun.json, 1);
     if (isHalt(next)) return haltAnswer(next, "the reference's execute of the start at max-depth 1");
@@ -757,7 +768,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
         `solution ${i} of the FINAL search at depth ${DEPTH} is no final: execute at max-depth 1 from it answers ${JSON.stringify(reason)} at depth ${JSON.stringify(depth)}, so the search's depth bound cut it`,
       );
     }
-    finals.push({ json });
+    finals.push({ json, constrained });
   }
 
   // Step 5: the finals read against MODULE at the start's sort, then the end's normal form, each
@@ -765,7 +776,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   try {
     const spelled = koreSpelled(r, finals);
     const done = doneAnswer(r.binding, r.koreK(), spelled, { module: r.module, sort: JSON.stringify(sort) }, finals);
-    return { end: "final", cells: { answer: done.text }, readings: [] };
+    return { end: "final", cells: { answer: done.text }, readings: [], metrics: { [FINALS_UNDER_PREDICATE]: finals.filter((f) => f.constrained).length } };
   } catch (e) {
     if (e instanceof FinalUnread) fail(1, e.message);
     throw e;
