@@ -1794,11 +1794,25 @@ impl Backend {
         initial: Vec<Pattern>,
         options: BackendRunOptions,
     ) -> Result<BackendRunOutput, Box<dyn Error>> {
-        self.with_solver(module, |definition, solver| {
-            run_backend_with_solver(definition, solver, initial, options)
-                .map_err(|error| BackendError::new(error.to_string()))
-        })
-        .map_err(Into::into)
+        // A "no model" or "possibly no model" answer is no failure: it keeps its type, by which
+        // `main` gives it its own status ([`NoModel::exit`]).
+        let mut no_model = None;
+        let result = self.with_solver(module, |definition, solver| {
+            run_backend_with_solver(definition, solver, initial, options).map_err(|error| {
+                match error.downcast::<NoModel>() {
+                    Ok(found) => {
+                        let message = found.to_string();
+                        no_model = Some(found);
+                        BackendError::new(message)
+                    }
+                    Err(error) => BackendError::new(error.to_string()),
+                }
+            })
+        });
+        match (result, no_model) {
+            (Err(_), Some(found)) => Err(found as Box<dyn Error>),
+            (result, _) => result.map_err(Into::into),
+        }
     }
 
     /// The executable patterns of the file `path`, for a run of a program, with their literals
