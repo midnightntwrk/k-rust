@@ -598,11 +598,18 @@ impl Search<'_, '_> {
         }
         for (key, record) in &stored.records {
             let program = key_program(key);
+            // A waived program at its waiver's reaches is comparable, whether or not this search
+            // holds it as a candidate (`search::waived`; a derived search does not): its kill is
+            // no unusable one.
             if record.outcome == CachedOutcome::Killed
                 && !self
                     .candidates
                     .iter()
                     .any(|c| c.digest.to_string() == program)
+                && !self.rows.iter().any(|row| {
+                    row.digest.is_some_and(|d| d.to_string() == program)
+                        && crate::expect::waived_at_reaches(&row.row["expectation"])
+                })
             {
                 self.unusable(row, program, SOURCE_OUTCOME_CACHE);
             }
@@ -810,7 +817,8 @@ impl Search<'_, '_> {
             (Some(candidate), _) => vec![candidate],
             // A cell of a stated program: no candidate is in O.
             (None, Some(_)) => Vec::new(),
-            (None, None) => (0..self.candidates.len())
+            // The waived programs ([`Search::waived_from`]) are in no O.
+            (None, None) => (0..self.waived_from)
                 .filter(|c| !self.excluded.contains(c))
                 .filter(|c| {
                     self.selection
@@ -835,6 +843,8 @@ impl Search<'_, '_> {
         self.recorded
             .get(id)
             .and_then(|program| self.position(program))
+            // A waived program is run only by the waived phase ([`Search::waived_kill`]).
+            .filter(|c| *c < self.waived_from)
             .filter(|c| !self.excluded.contains(c))
             .filter(|c| {
                 self.selection
@@ -1022,7 +1032,9 @@ impl Search<'_, '_> {
             .iter()
             .filter_map(|id| self.position(id))
             .collect::<Vec<_>>();
-        killers.sort_unstable();
+        // Corpus order: a waived program's candidate follows the counting ones
+        // ([`Search::waived_from`]), its program need not.
+        killers.sort_unstable_by_key(|c| (self.candidates[*c].index, *c));
         killers.dedup();
         Some(
             killers

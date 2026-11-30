@@ -318,7 +318,9 @@ export interface KoreSentenceSpan {
 /**
  * Where a KORE text breaks a condition of kore-syntax.md's validity (`KoreDefinition.validity`).
  * `entry` is the full id of the catalogue entry that rules such a text (kk:t412 and kk:t414 to
- * kk:t419); `sentence` is absent for a module declared twice; `span` is present for a definition
+ * kk:t419; kk:t492 and kk:t807 for a string literal that writes a character at or above U+0080,
+ * or a C0 control character or DEL, as itself); `sentence` is absent for a module declared twice;
+ * `span` is present for a definition
  * read from text. The first violation is chosen by entry rank, then no-meaning before definite,
  * then text order.
  */

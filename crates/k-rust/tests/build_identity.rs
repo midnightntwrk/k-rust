@@ -127,21 +127,28 @@ fn the_digest_names_exactly_the_files_the_compiler_reads() {
 }
 
 /// The backend's registry table is generated from the registry and the entries its rows name,
-/// and the identity hashes the table: an edit that changes it (a reading renamed) moves the
-/// identity, one that does not (a comment) leaves it, and a registry the generator cannot read
-/// makes the build unverified.
+/// and the identity hashes the table: an edit that changes it (a reading renamed, in the entry
+/// and in the row whose default names it) moves the identity, one that does not (a comment)
+/// leaves it, and a registry the generator cannot read, or whose default names no reading of its
+/// entry, makes the build unverified.
 #[test]
 fn the_digest_follows_the_registry_table() {
     let root = layout("registry");
     let before = digest_of(&root).digest.expect("verified");
     let entry = root.join("krs/semantics/kore/texts/t1-p/entry.toml");
+    let registry = root.join("kcore/open-points.toml");
     let original = fs::read_to_string(&entry).unwrap();
+    let original_registry = fs::read_to_string(&registry).unwrap();
     fs::write(&entry, format!("# a comment\n{original}")).unwrap();
     assert_eq!(digest_of(&root).digest.as_deref(), Some(before.as_str()));
+    // The entry's reading renamed alone: the row's default then names no reading of its entry.
     fs::write(&entry, original.replace("\"a\"", "\"b\"")).unwrap();
+    assert_eq!(digest_of(&root).digest, None);
+    fs::write(&registry, original_registry.replace("\"a\"", "\"b\"")).unwrap();
     let renamed = digest_of(&root).digest.expect("verified");
     assert_ne!(renamed, before);
     fs::write(&entry, &original).unwrap();
+    fs::write(&registry, &original_registry).unwrap();
     assert_eq!(digest_of(&root).digest.as_deref(), Some(before.as_str()));
     fs::remove_file(root.join("kcore/open-points.toml")).unwrap();
     assert_eq!(digest_of(&root).digest, None);
