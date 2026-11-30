@@ -147,7 +147,7 @@ impl<'a> Progress<'a> {
 
 /// The time `left` units take at `per_second` units a second: `0s` when nothing is left,
 /// `unknown` at no rate.
-fn estimate(left: f64, per_second: f64) -> String {
+pub(crate) fn estimate(left: f64, per_second: f64) -> String {
     if left <= 0.0 {
         return "0s".to_owned();
     }
@@ -160,6 +160,11 @@ fn estimate(left: f64, per_second: f64) -> String {
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let seconds = seconds as u64;
+    span(seconds)
+}
+
+/// `seconds` read as a span: `42s`, `2m 05s`, `2h 01m`.
+pub(crate) fn span(seconds: u64) -> String {
     match seconds {
         0..60 => format!("{seconds}s"),
         60..3600 => format!("{}m {:02}s", seconds / 60, seconds % 60),
@@ -173,11 +178,25 @@ pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
     let Some((line, text)) = beat else {
         return work();
     };
+    with_heartbeat_of(Some(line), &|| text.clone(), work)
+}
+
+/// `work`, with the line `text` gives at each beat printed to `line` every [`HEARTBEAT`] while
+/// it runs; without a line, `work` alone. `text` is asked at each beat, so it may read counts
+/// the work moves.
+pub(crate) fn with_heartbeat_of<R>(
+    line: Option<&(dyn Fn(&str) + Sync)>,
+    text: &(dyn Fn() -> String + Sync),
+    work: impl FnOnce() -> R,
+) -> R {
+    let Some(line) = line else {
+        return work();
+    };
     let (stop, stopped) = channel::<()>();
     std::thread::scope(|scope| {
         scope.spawn(move || {
             while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(HEARTBEAT) {
-                line(&text);
+                line(&text());
             }
         });
         // However `work` ends, a panic included, `stop` is dropped and the heartbeat ends.

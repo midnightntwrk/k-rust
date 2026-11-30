@@ -126,6 +126,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
@@ -2867,8 +2868,18 @@ pub fn update_results(
 /// ([`BaselineAnswer::inside_promise`]), adopting the worker's live run into the command's runner
 /// in that order ([`BaselineRunner::adopt`]), and otherwise runs the program there, alone, as the
 /// serial run does. So every row, record and count is the serial run's wherever that is a
-/// function of its inputs, and every input read, record written and progress line of a row is
-/// made on the calling thread in corpus order, as with one job: two jobs never write a record.
+/// function of its inputs, and every input read and progress line of a row is made on the
+/// calling thread in corpus order, as with one job.
+///
+/// The record of a live run is written by its job as the job ends ([`Queued::record`]), so a
+/// run stopped before its rows are judged keeps every baseline that ended, and the next run
+/// reads them as stored. A job writes only the record its row would write: the first pass read
+/// no stored record for it, the store is on, its result is a function of its key and no
+/// judgement of it was left unjudged ([`ProgramContext::keeps`]), and no program queued before
+/// it has the same record path, so two jobs never write one record. Its row then reads no
+/// stored record, as the serial run read none before it ran, and writes nothing again where it
+/// takes that job's answer; where it does not, it runs the program and writes its record as the
+/// serial run does, over the job's.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r>(
     spec: &AdmittedSpec,
@@ -2902,42 +2913,99 @@ pub(crate) fn update_results_with<'r>(
         .map(|_| None)
         .collect::<Vec<Option<BaselineAnswer<'r>>>>();
     if let Some(jobs) = jobs {
-        let queued = manifest
+        let mut queued = manifest
             .programs
             .iter()
             .enumerate()
             .filter_map(|(index, program)| {
-                queued_test(manifest, inputs, runner, &context, program).map(|test| (index, test))
+                queued_test(manifest, inputs, runner, &context, program)
+                    .map(|queued| (index, queued))
             })
             .collect::<Vec<_>>();
+        // Programs whose inputs have one digest share a record path: only the first in corpus
+        // order writes it as its job ends; the rows after it read it, as the serial run's do.
+        let mut paths = BTreeSet::new();
+        for (_, queued) in &mut queued {
+            if let Some((_, path)) = &queued.record
+                && !paths.insert(path.clone())
+            {
+                queued.record = None;
+            }
+        }
+        let count = queued.len();
         if let Some(progress) = progress {
             progress(&format!(
                 "run: {} to run live, up to {} at once",
-                crate::search::plural(queued.len(), "baseline"),
+                crate::search::plural(count, "baseline"),
                 jobs.ceiling
             ));
         }
         let (spec_of, manifest_of, depth) = runner.parts();
-        let ran = crate::jobs::run_all(jobs, queued, &|(index, test): (usize, TestCase)| {
+        let started = std::time::Instant::now();
+        let begun = AtomicUsize::new(0);
+        let ended = AtomicUsize::new(0);
+        let stored = AtomicUsize::new(0);
+        let work = |(index, queued): (usize, Queued)| {
+            let Queued { test, record } = queued;
+            let program = &manifest.programs[index];
+            begun.fetch_add(1, Ordering::Relaxed);
+            let job_started = std::time::Instant::now();
             let answer = BaselineRunner::with_depth(spec_of, manifest_of, depth)
                 .ok()
                 .map(|worker| {
                     let (result, unjudged) = worker.run_noted(test.clone());
+                    // The record, written now, is the one this program's row would write: of
+                    // its key, the result of its own test, read where the row reads it.
+                    let written = record
+                        .filter(|_| !unjudged && context.keeps(&result))
+                        .and_then(|(key, path)| {
+                            let facts =
+                                record_value(spec, &key, context.spec_digest, &program.id, &result);
+                            // A write that fails is left to the row, which writes again and
+                            // says why it could not.
+                            write_record(context.writer, &path, &facts, &result)
+                                .ok()
+                                .map(|()| path)
+                        });
                     BaselineAnswer {
                         test,
                         result,
                         unjudged,
                         runner: worker,
+                        written,
                     }
                 });
+            if answer
+                .as_ref()
+                .is_some_and(|answer| answer.written.is_some())
+            {
+                stored.fetch_add(1, Ordering::Relaxed);
+            }
+            let done = ended.fetch_add(1, Ordering::Relaxed) + 1;
             // In the order the jobs end; the rows' lines follow in corpus order.
             if let Some(progress) = progress {
-                progress(&format!(
-                    "run: baseline of `{}` ran on a job thread",
-                    manifest.programs[index].id
+                progress(&baseline_done_line(
+                    done,
+                    count,
+                    stored.load(Ordering::Relaxed),
+                    &program.id,
+                    job_started.elapsed(),
+                    started.elapsed(),
                 ));
             }
             (index, answer)
+        };
+        let heartbeat = || {
+            let done = ended.load(Ordering::Relaxed);
+            format!(
+                "run: {done} of {count} baselines done ({} stored), {} running, {} elapsed",
+                stored.load(Ordering::Relaxed),
+                begun.load(Ordering::Relaxed).saturating_sub(done),
+                crate::search::progress::span(started.elapsed().as_secs()),
+            )
+        };
+        let ran = crate::search::progress::with_heartbeat_of(progress, &heartbeat, || {
+            crate::jobs::run_all(jobs, queued, &work)
         });
         for (index, answer) in ran {
             answers[index] = answer;
@@ -2988,6 +3056,37 @@ pub(crate) fn update_results_with<'r>(
     }
 }
 
+/// `run --jobs --progress`'s line as a job of the baseline pool ends: `done` of the pool's
+/// `count` jobs ended, `stored` of them with their record written, the program's id, how long
+/// its job took, how long the pool has run, its rate per hour and the time the jobs left take at
+/// that rate (``run: baseline 3 of 71 done (3 stored), `t2` in 4m 10s, 25m 02s elapsed,
+/// 7.2/h, ETA 9h 05m``). It reads the clock; nothing reads it.
+fn baseline_done_line(
+    done: usize,
+    count: usize,
+    stored: usize,
+    id: &str,
+    job: Duration,
+    elapsed: Duration,
+) -> String {
+    let seconds = elapsed.as_secs_f64();
+    #[allow(clippy::cast_precision_loss)]
+    let per_second = if seconds > 0.0 {
+        done as f64 / seconds
+    } else {
+        0.0
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let eta = crate::search::progress::estimate(count.saturating_sub(done) as f64, per_second);
+    format!(
+        "run: baseline {done} of {count} done ({stored} stored), `{id}` in {}, {} elapsed, \
+         {:.1}/h, ETA {eta}",
+        crate::search::progress::span(job.as_secs()),
+        crate::search::progress::span(elapsed.as_secs()),
+        per_second * 3600.0,
+    )
+}
+
 /// Why the result cache is off under the Z3 profile when solver queries are bounded by the clock.
 pub const RESULT_CACHE_Z3: &str = "the result cache is off under the z3 profile when solver \
      queries are bounded by the clock: an answer then depends on the host's load, which no key \
@@ -3031,6 +3130,14 @@ struct ProgramContext<'a> {
     verify: bool,
 }
 
+impl ProgramContext<'_> {
+    /// Whether a row writes the record of a live run that gave `result`: the store is on, with
+    /// kink's build identity known, and the result is a function of its key ([`program_row`]).
+    fn keeps(&self, result: &ProgramResult) -> bool {
+        self.build.is_some() && self.store.is_ok() && result.host.is_none()
+    }
+}
+
 /// A worker thread's baseline run of one program (`run --jobs`, [`update_results_with`]): the
 /// test it ran, its result, whether a judgement of it was left unjudged
 /// ([`BaselineRunner::run_noted`]), and the worker's runner, which holds the live run.
@@ -3039,6 +3146,17 @@ pub(crate) struct BaselineAnswer<'r> {
     result: ProgramResult,
     unjudged: bool,
     runner: BaselineRunner<'r>,
+    /// The path of the record of `result` the job wrote as it ended ([`Queued::record`]);
+    /// `None` where it wrote none.
+    written: Option<PathBuf>,
+}
+
+/// A program's test queued to run on a job thread ([`queued_test`]), and its record's key and
+/// path where its job writes that record as it ends: where the first pass read no stored
+/// record for it and the store is on; `None` otherwise, and its row alone writes its record.
+struct Queued {
+    test: TestCase,
+    record: Option<(Value, PathBuf)>,
 }
 
 /// The panic message of a test's stop of the command ([`STOP_AFTER_SLICES`]).
@@ -3252,24 +3370,28 @@ fn stored_record(
 /// The test [`program_row`] runs live for `program`, read as it reads it: none for a program
 /// that states a rejection, whose inputs are refused, or whose stored record answers outside
 /// `--verify`. The judging pass takes a worker's answer only for the test it builds itself, so
-/// this decides what runs ahead, never what a row is.
+/// this decides what runs ahead, never what a row is. With it, the key and path its row writes
+/// the record at where no stored record answers and the store is on ([`Queued`]).
 fn queued_test(
     manifest: &FlowManifest,
     inputs: &mut InputSession<'_>,
     runner: &BaselineRunner<'_>,
     context: &ProgramContext<'_>,
     program: &Program,
-) -> Option<TestCase> {
+) -> Option<Queued> {
     if program.rejected.is_some() {
         return None;
     }
     let case = inputs.read(program).ok()?;
     let digest = program_digest(program, &case);
-    let (_, _, stored) = stored_record(manifest, runner, context, program, digest);
+    let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
     if stored.is_some() && !context.verify {
         return None;
     }
-    inputs.test_case(program, &case).ok()
+    let test = inputs.test_case(program, &case).ok()?;
+    let record = (stored.is_none() && context.build.is_some() && context.store.is_ok())
+        .then_some((key, path));
+    Some(Queued { test, record })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3433,6 +3555,12 @@ fn program_row<'r>(
     };
     let digest = program_digest(program, &case);
     let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
+    // A record this program's job wrote as it ended (`run --jobs`, [`Queued::record`]) is not
+    // read as stored: none was when the job was queued, as none was before the serial run ran.
+    let written_ahead = answer
+        .as_ref()
+        .is_some_and(|answer| answer.written.as_deref() == Some(path.as_path()));
+    let stored = stored.filter(|_| !written_ahead);
     let stop = manifest.stop.as_ref();
     if let (Some(record), false) = (&stored, context.verify) {
         return ProgramRow {
@@ -3468,9 +3596,10 @@ fn program_row<'r>(
         Err(refusal) => return refused(Some(digest), refusal),
     };
     // A worker's answer of this very test, inside the promise (`run --jobs`), else the run here.
-    let result = answer
-        .and_then(|answer| answer.take(&test, runner))
-        .unwrap_or_else(|| runner.run(test.clone()));
+    let taken = answer.and_then(|answer| answer.take(&test, runner));
+    // Its record is already written where its job wrote it and the row takes its answer.
+    let written_ahead = written_ahead && taken.is_some();
+    let result = taken.unwrap_or_else(|| runner.run(test.clone()));
     if let Some(record) = stored {
         let differences = verify_record(&record, &result);
         let relative = path
@@ -3548,7 +3677,7 @@ fn program_row<'r>(
         // The document's `result_cache` says why the store is off.
     } else if let Some(host) = result.host {
         row["not_cached"] = json!(host.reason(result.class, runner.time_ms()));
-    } else if let Err(e) = write_record(context.writer, &path, &record, &result) {
+    } else if !written_ahead && let Err(e) = write_record(context.writer, &path, &record, &result) {
         row["cache_error"] = json!(format!("cannot write the result record: {e}"));
         failed = true;
     }

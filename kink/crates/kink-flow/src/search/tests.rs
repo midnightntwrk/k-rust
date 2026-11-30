@@ -1215,6 +1215,94 @@ mod jobs {
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
 
+    /// The result records the cache holds, by path, each untimed.
+    fn result_records(cache: &Path) -> BTreeMap<PathBuf, Value> {
+        if !cache.exists() {
+            return BTreeMap::new();
+        }
+        cache_files(cache)
+            .into_iter()
+            .filter(|(path, _)| path.starts_with("results"))
+            .collect()
+    }
+
+    /// `run --jobs` writes each live baseline's record as its job ends, before any row is
+    /// judged: a run stopped at the first job's end (its progress line panics, on the job's
+    /// thread) has that record on disk as the line prints, the line counts it, every record kept
+    /// is the uninterrupted run's, and the next run reads each kept record as stored.
+    #[test]
+    fn a_baseline_record_is_written_as_its_job_ends() {
+        const STOP: &str = "stopped at the first baseline job's end by the test";
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("persist");
+        let directory = manifest.parent().unwrap().to_path_buf();
+        let cache = directory.join(crate::results::CACHE_DIRECTORY);
+        let _ = cold(&manifest, 1);
+        let whole = result_records(&cache);
+        assert!(!whole.is_empty());
+        let _ = fs::remove_dir_all(&cache);
+        let flow = FlowManifest::read(&manifest).unwrap();
+        let list = MutationList::read(&directory.join("MUTATIONS.toml")).unwrap();
+        let options = RunOptions {
+            jobs: std::num::NonZeroUsize::new(2),
+            ..RunOptions::default()
+        };
+        let seen = std::sync::Mutex::new(Vec::<(String, BTreeMap<PathBuf, Value>)>::new());
+        let progress = |line: &str| {
+            if line.starts_with("run: baseline 1 of ") {
+                seen.lock()
+                    .unwrap()
+                    .push((line.to_owned(), result_records(&cache)));
+                std::panic::panic_any(STOP.to_owned());
+            }
+        };
+        let front = FrontEnd {
+            progress: Some(&progress),
+            ..FrontEnd::default()
+        };
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            run_front(&flow, &list, &options, RunMode::Search, &front)
+        }));
+        let message = stopped.expect_err("the run stopped");
+        assert_eq!(
+            message.downcast_ref::<String>().map(String::as_str),
+            Some(STOP)
+        );
+        let seen = seen.into_inner().unwrap();
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        let (line, at_end) = &seen[0];
+        assert!(
+            line.contains(" stored), `")
+                && line.contains(" elapsed, ")
+                && line.contains("/h, ETA "),
+            "{line}"
+        );
+        // The ended job's record was on disk as its line printed.
+        assert!(!at_end.is_empty(), "{line}");
+        let kept = result_records(&cache);
+        for (path, record) in at_end.iter().chain(&kept) {
+            assert_eq!(whole.get(path), Some(record), "{path:?}");
+        }
+        // The next run reads every kept record as stored, and no other, and ends with the
+        // uninterrupted run's records.
+        let (restarted, ok) = run(&flow, &list, &RunOptions::default());
+        assert!(ok, "{restarted:#}");
+        let kept_digests = kept
+            .keys()
+            .filter_map(|path| path.file_stem()?.to_str().map(str::to_owned))
+            .collect::<BTreeSet<_>>();
+        for row in restarted["programs"].as_array().unwrap() {
+            let digest = row["digest"].as_str().unwrap_or_default();
+            assert_eq!(
+                row["cached"] == true,
+                kept_digests.contains(digest),
+                "{row:#}"
+            );
+        }
+        assert_eq!(result_records(&cache), whole);
+        let _ = fs::remove_dir_all(&directory);
+    }
+
     /// The outcome records the cache holds, by mutation identity and record key.
     fn outcome_records(files: &BTreeMap<PathBuf, Value>) -> BTreeMap<(PathBuf, String), Value> {
         files
