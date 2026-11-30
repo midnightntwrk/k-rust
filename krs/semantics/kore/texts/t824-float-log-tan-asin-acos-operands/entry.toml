@@ -1,4 +1,4 @@
-id = "t820-float-log-tan-asin-acos-operands"
+id = "t824-float-log-tan-asin-acos-operands"
 kind = "text"
 family = "float"
 subject = "logFloat, tanFloat, asinFloat and acosFloat (FLOAT.log, FLOAT.tan, FLOAT.asin, FLOAT.acos, each function and not total) at every finite binary64 operand that kk:t531-float-log-tan-asin-acos does not list: the operands where the real value is 0 (tanFloat(-0.0), asinFloat(-0.0)); the operands where the real value exists and is no datum, which are all the others in the function's domain (logFloat(3.0), logFloat(0.5), tanFloat(0.5), asinFloat(-0.5), asinFloat(1.0), acosFloat(0.0), acosFloat(-1.0)); and the operands where the function has no real value (logFloat(-3.0), asinFloat(-2.0), acosFloat(1.5)). The open point is the value at an operand of the second kind."
@@ -21,7 +21,7 @@ What is stated, under every reading.
 Where the readings part: the value at an operand of the second kind.
 (6) FLOAT's one sentence that brings an exact value into a format is the literal sentence: the rational "is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" with the suffix's precision and exponent (1481-1483). nearest-even carries it to the result of the four at the operand's format, as kk:t804-float-inexact-arithmetic's reading nearest-even carries it to +Float, -Float, *Float and /Float, in the sense kk:t90-float-literal-forms's reading overflow-to-infinity gives those words. No tie arises: the real value is irrational, and the point midway between two data of binary64 is rational. No sentence says that the four round as a literal is rounded: that is the choice nearest-even makes. rest keeps the choice open per interpretation.
 (7) The step most open to reversal is the settled silence of kk:t531-float-log-tan-asin-acos (4) and kk:t725-float-exp-sin-cos-atan (4), (6), which record the like value at their own operands as unstated with no reading, where kk:t804-float-inexact-arithmetic and kk:t142-float-inexact-rounding admit nearest-even beside rest at an inexact result. This entry follows the second: the literal sentence reaches these four as it reaches the arithmetic operations. Its first kind does not turn on it.
-(8) Not ruled here: logFloat at 0.0 and at -0.0; an infinite or NaN operand; the tokens Infinity and -Infinity; operands of formats other than binary64; the operands kk:t531-float-log-tan-asin-acos lists, which stay as it rules them. A KORE text: the entry has no [ruling.kore].
+(8) Not ruled here: logFloat at 0.0 and at -0.0, which kk:t820-float-log-zero rules; an infinite or NaN operand; the tokens Infinity and -Infinity; operands of formats other than binary64; the operands kk:t531-float-log-tan-asin-acos lists, which stay as it rules them. A KORE text: the entry has no [ruling.kore].
 (9) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
 
 [[ruling.basis]]

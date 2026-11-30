@@ -1,4 +1,4 @@
-id = "t821-float-exponent-subnormal"
+id = "t825-float-exponent-subnormal"
 kind = "text"
 family = "float"
 subject = "exponentFloat (FLOAT.exponent, function and total) at a subnormal datum, finite, nonzero and below its format's normal range: exponentFloat(4.9406564584124654e-324) at binary64's least positive datum 2^-1074, exponentFloat(1.1125369292536007e-308) at 2^-1023, and exponentFloat(1.0e-45f) at binary32's least positive datum 2^-149; the point kk:t728-float-exponent (6) leaves out, under each of its readings."
