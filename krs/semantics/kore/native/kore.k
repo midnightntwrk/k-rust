@@ -14551,7 +14551,9 @@ module KORE-NATIVE
   // fFmtSign (rule t472-floatformat-negative-sign) at the zero's significand 0, so
   // t472-zero-sign-negative-value-taken reaches it too. A NaN and the infinities never reach here: fVal holds a number, a
   // NaN literal, the token Infinity and a past-range literal having constructors of their own (fNaN,
-  // fInf, fOvf; t144-floatformat-infinity-ends writes the infinities). K, the greatest K with
+  // fInf, fOvf; t144-floatformat-infinity-ends writes the infinities), and a hook's Float result
+  // reaches another hook only as the \dv floatDv writes, which stops at a NaN or an infinite result
+  // (floatDvBy) and is read back as a literal. K, the greatest K with
   // 2^K <= |F| (fE2, as exponentFloat finds it, by exact comparisons with powers of two, the subnormal
   // range included), is the exponent the alternatives' strings are written from; the default does not
   // read it. Dispatched by Bool, one rule per value, so no two overlap. Alternatives:
