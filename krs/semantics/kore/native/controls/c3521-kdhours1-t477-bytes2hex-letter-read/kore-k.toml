@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3521-kdhours1-t477-bytes2hex-letter-read.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c309-bytesslice-t477-bytes2hex-letter's, K-shaped (go, c of one String argument, d and LE
+#   constructors with their one-value, no-confusion and no-junk axioms; i2b and bh each function{}() and
+#   total{}() with their one-value axioms), and a second rewrite axiom c(X) => d at X a String variable.
+#   The rewrite axioms: go => c(bh(i2b(1, 171, LE))) and c(X) => d. The run starts at go.
+#   The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
+#   letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
+#   Bytes2Hex there one String no sentence names. bh is declared total, so bh(0xab) denotes exactly one
+#   String (kk:t296-total-silent-hook (1), (3)), one element in every model, though no sentence says which.
+#   The steps. go's rule applies at go and gives c(bh(0xab)), one element (c's one-value axiom; its
+#   argument one element), so kk:t03-applied-rule-blocks's point (a right side with no value) is not met
+#   (kk:t01-rule-applies, kk:t02-step-successors). At that c-term only c(X) => d's left side holds it: X
+#   binds the one String bh(0xab) denotes, whichever it is, and no rule's application needs to know which
+#   (go's left side does not hold a c-term, apart by no-confusion). So it steps to d, in every model.
+#   No rule's left side holds d, so d is final (kk:t06-final-configuration). The end is {d}.
+#   What this control tells. A Bytes2Hex read as having no value at a letter digit (against t477 (4) and
+#   t296: the symbol is total) leaves go's right side without one, so go's rule blocks under t03's
+#   decided default applied-blocks and the end is {}. c309 states the same value as a final, where the
+#   final's Bytes argument has no written form (gap G10).
+
+[inputs]
+DEF = { "$file" = "c3521-kdhours1-t477-bytes2hex-letter-read.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3521-KDHOURS1-T477-BYTES2HEX-LETTER-READ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

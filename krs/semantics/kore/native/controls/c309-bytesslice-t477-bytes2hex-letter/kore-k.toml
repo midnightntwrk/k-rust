@@ -10,11 +10,20 @@
 #   letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
 #   Bytes2Hex there one String no sentence names, "ab", "aB", "Ab" and "AB" being hypotheses, not
 #   readings. Those strings are apart as values of String (kk:t405-hook-attribute [ruling.kore] (3)), so
-#   c of it is one final whose String no sentence names. kore.k carries no such value: it answers
-#   KK-WAVE0-S2-STR-UNNAMED, decided before any host call, whatever the host computes.
+#   c of it is one final whose String no sentence names. bh is declared total, so bh(0xab) denotes
+#   exactly one String in every model (kk:t296-total-silent-hook (1), (3)): the unnamed application,
+#   written at its argument's value, bh(0xab) (../SCHEMA.md 2.3, "A value the text names none of"), and
+#   the final is c(bh(0xab)) (KDHOURS1; before it kore.k answered KK-WAVE0-S2-STR-UNNAMED here).
+#   The end. That final holds a Bytes value, the unnamed application's argument 0xab, and no written form
+#   of a Bytes value in an end is given: K's text states no value of a Bytes literal
+#   (kk:t405-hook-attribute [ruling] D, reason (12)), so a \dv of B would state nothing of the value it
+#   was meant to write (HOOK-PLAN.md 6.2 (a), gap G10), as at native/controls/c301-bytesslice-g10-bytes-end.
+#   The end is not written: KK-WAVE0-S2-BYTES-END, until G10 gives the written form, when it is
+#   {c(bh(0xab))}.
 #   What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
-#   {c("ab")} or {c("AB")}, a value no sentence states; this control ends at the ticket instead, and
-#   c308 the stated side.
+#   {c("ab")} or {c("AB")}, a value no sentence states, and one read as having no value there no final;
+#   c3521-kdhours1-t477-bytes2hex-letter-read reads the same value without writing it in the end, and
+#   c308 is the stated side.
 
 [inputs]
 DEF = { "$file" = "c309-bytesslice-t477-bytes2hex-letter.kore" }
@@ -23,4 +32,4 @@ MODULE = "C309-BYTESSLICE-T477-BYTES2HEX-LETTER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }]

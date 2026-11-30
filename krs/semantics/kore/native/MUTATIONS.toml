@@ -2397,6 +2397,14 @@ misunderstanding = "kk:t461-bytes-string-char-map's point (the map between a byt
   replace = '''rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketBytesStringMap())'''
 
 [[mutation]]
+id = "t477-letter-no-value-taken"
+misunderstanding = "A probe, no reading (kk:t477-bytes2hex-letter-case (4) names no reading at a letter digit, only the hypotheses of a case): Bytes2Hex at a Bytes holding a hexadecimal digit a to f is taken to have no value, the silence on the letter case read as an absence of the String (against t477 (4), settled: one String no sentence names, and kk:t296-total-silent-hook (1), (3): bytes2hex is declared total, so its application denotes exactly one element there, the unnamed application). The edit is rule [t477-bytes2hex-letter-unnamed], whose right side becomes hNone. native/controls/c3521-kdhours1-t477-bytes2hex-letter-read kills it: go => c(bh(i2b(1, 171, LE))) and c(X) => d, the end {d}; taken, go's right side has no value, go's rule blocks under kk:t03-applied-rule-blocks's decided default applied-blocks, and the end is {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t477-bytes2hex-letter-unnamed]: hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hUnnamed'''
+  replace = '''rule [t477-bytes2hex-letter-unnamed]: hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hNone'''
+
+[[mutation]]
 id = "t143-abs-zero-rest-taken"
 misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros, 0.0p53x11 and 0.0p24x8, in the c-term; taken, the unnamed application is no \\dv, and a hook c321 applies to an abs result answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile). The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
   [[mutation.edit]]

@@ -709,7 +709,8 @@ reason = "the ruling gives memset of a run ending at the length the description'
 # (settled) states the value, two digits per byte in order, the host's BYTES.bytes2hex, which krust
 # does not evaluate; kore.k answers its host ticket (TICKETS.toml,
 # KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX). The letter side, one String no sentence names, is
-# c309's, an end at KK-WAVE0-S2-STR-UNNAMED with no waiver.
+# c309's, since KDHOURS1 the unnamed application, whose Bytes argument answers KK-WAVE0-S2-BYTES-END
+# (gap G10, as c301), and c3521's, which reads it without writing it.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c308-bytesslice-t477-bytes2hex-host/kore-k.toml"

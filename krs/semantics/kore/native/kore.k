@@ -11396,8 +11396,10 @@ module KORE-NATIVE
   // writes a digit a to f (both digits of every byte 0 to 9, .Bytes included) that is the value,
   // the host's BYTES.bytes2hex, which krust, kore.k's host, does not evaluate: the hook's host
   // ticket, never the value computed in K. At a Bytes holding such a digit the value is one String
-  // no sentence names (t477 (4): no sentence names the letter case), which kore.k does not carry.
-  rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketStrUnnamed())
+  // no sentence names (t477 (4): no sentence names the letter case; the symbol is total, so it has
+  // one value there, kk:t296-total-silent-hook (1), (3)): the unnamed application, hUnnamed, which
+  // hookApp writes as the application itself, decided before any host call.
+  rule [t477-bytes2hex-letter-unnamed]: hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hUnnamed
     requires hexLetter(B, 0)
   rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketBytes2HexHost())
     requires notBool hexLetter(B, 0)
