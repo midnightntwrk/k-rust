@@ -555,7 +555,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "c29fd83a72dbcb4c60d7e696c55b1ee0d604f1428b2aee5c9cbf745a36bcb025".to_owned()
+                "be2cd10937ab82efae7d1fcc8c2c062c95c18a1ce721b47a28295664bf81226d".to_owned()
             ),
             (
                 "float::mixed_destination",
