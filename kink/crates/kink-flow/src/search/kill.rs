@@ -350,7 +350,10 @@ impl Search<'_, '_> {
         let mut killer = None;
         // Tier 2: the recorded killer, when it is a program of O with no valid record, alone.
         if let Some(k) = self.recorded_candidate(&mutation.id).filter(|k| !known(*k)) {
-            match self.call(generation, &[k]) {
+            // The recorded killer alone: no slice, but a heartbeat while it runs.
+            let beat = self.progress.slice_started(0, 1, 1);
+            let alone = progress::with_heartbeat(beat, || self.call(generation, &[k]));
+            match alone {
                 (wall_ms, Err(error)) => {
                     calls.push((vec![k], json!("error"), wall_ms));
                     return Some(self.corpus_error(row, error, &calls, executed));
@@ -767,8 +770,14 @@ impl Search<'_, '_> {
                     }
                 });
                 done += slice.len();
-                self.progress
-                    .slice_done(index + 1, count, done, live_order.len(), slice.len());
+                self.progress.slice_done(
+                    index + 1,
+                    count,
+                    done,
+                    live_order.len(),
+                    slice.len(),
+                    index + 1 == count,
+                );
                 folded += 1;
                 merged = Some(match merged {
                     None => live,
@@ -1687,8 +1696,14 @@ impl Search<'_, '_> {
                 .count();
             let killed = first_killer(&slice).is_some();
             done += ran;
-            self.progress
-                .slice_done(index + 1, slices, done, total, ran);
+            self.progress.slice_done(
+                index + 1,
+                slices,
+                done,
+                total,
+                ran,
+                killed || done >= total,
+            );
             let merged_now = match merged {
                 None => slice,
                 Some(earlier) => merge_kill_slice(earlier, slice),

@@ -1418,9 +1418,9 @@ mod kink_tier {
         expected.push(format!(
             "kink-flow: run: bubble parses while resolving: {bubbles}"
         ));
-        // Each live call's slices (calc's calls are one slice each), then the row's line and the
-        // run's rate; the rates and estimates read the clock, so those lines are compared up to
-        // them. A heartbeat comes only after a minute, which no call here takes.
+        // Each live call's slices, then the row's line and the run's rate; the rates and
+        // estimates read the clock, so those lines are compared up to them, and a heartbeat
+        // (after a minute of one slice, on a loaded host) is left out.
         let clocked = |line: &str| -> String {
             match line.split_once(" live this slice, ") {
                 Some((head, _)) => format!("{head} live this slice, <rate>"),
@@ -1437,8 +1437,15 @@ mod kink_tier {
                 rows.len(),
                 row["id"].as_str().unwrap()
             );
-            for call in row["calls"].as_array().into_iter().flatten() {
-                let programs = call["programs"].as_array().unwrap().len();
+            // One slice per call that ran programs live (a mutant refused as a whole runs
+            // none, and prints no slice line): calc's full calls are one slice each.
+            let programs = row["executed"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|entry| entry["cached"] == false)
+                .count();
+            if programs > 0 {
                 expected.push(format!(
                     "{prefix}: slice 1 of 1 ({programs} of {programs} programs), {programs} live \
                      this slice, <rate>"
@@ -1452,7 +1459,11 @@ mod kink_tier {
             ));
         }
         assert_eq!(
-            stderr.lines().map(clocked).collect::<Vec<_>>(),
+            stderr
+                .lines()
+                .filter(|line| !line.ends_with(" running"))
+                .map(clocked)
+                .collect::<Vec<_>>(),
             expected,
             "{stderr}"
         );

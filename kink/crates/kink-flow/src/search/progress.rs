@@ -25,11 +25,11 @@ pub(super) struct Progress<'a> {
     pub(super) line: Option<&'a (dyn Fn(&str) + Sync)>,
     /// The mutation now searched: its place (from 1), how many the run selected, and its id.
     turn: Option<(usize, usize, String)>,
-    /// Each finished slice of the run within [`WINDOW`]: when it ended and how many programs
-    /// the mutant ran in it.
-    finished: VecDeque<(Instant, usize)>,
-    /// When the run's first slice started.
-    first_slice: Option<Instant>,
+    /// Each slice of the run that ended within [`WINDOW`]: when it started, when it ended and
+    /// how many programs the mutant ran in it.
+    finished: VecDeque<(Instant, Instant, usize)>,
+    /// When the slice now running started.
+    slice_start: Option<Instant>,
     /// When the run's first mutation started.
     started: Option<Instant>,
 }
@@ -62,7 +62,7 @@ impl<'a> Progress<'a> {
     /// A slice of the mutation's live call starts; what its heartbeat prints, with `done` of
     /// `total` programs of the call run and `running` in the slice.
     pub(super) fn slice_started(&mut self, done: usize, total: usize, running: usize) -> Beat<'a> {
-        self.first_slice.get_or_insert_with(Instant::now);
+        self.slice_start = Some(Instant::now());
         let (line, prefix) = self.prefix()?;
         Some((
             line,
@@ -71,7 +71,13 @@ impl<'a> Progress<'a> {
     }
 
     /// Slice `slice` (from 1) of `slices` of the mutation's live call finished, the mutant having
-    /// run `live` programs in it and `done` of the call's `total` so far.
+    /// run `live` programs in it and `done` of the call's `total` so far; `last` when the call
+    /// runs no slice after it (it killed, or ran every program), whose estimate is then `0s`.
+    ///
+    /// The rate is the programs of the slices that ended within the last [`WINDOW`] over the
+    /// time since the earliest of them started, so a slice longer than the window counts at its
+    /// own pace.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn slice_done(
         &mut self,
         slice: usize,
@@ -79,30 +85,38 @@ impl<'a> Progress<'a> {
         done: usize,
         total: usize,
         live: usize,
+        last: bool,
     ) {
         let now = Instant::now();
-        self.finished.push_back((now, live));
+        let start = self.slice_start.take().unwrap_or(now);
+        self.finished.push_back((start, now, live));
         while self
             .finished
             .front()
-            .is_some_and(|(at, _)| now.duration_since(*at) > WINDOW)
+            .is_some_and(|(_, end, _)| now.duration_since(*end) > WINDOW)
         {
             self.finished.pop_front();
         }
         let Some((line, prefix)) = self.prefix() else {
             return;
         };
-        let since = self.first_slice.unwrap_or(now);
-        let span = now.duration_since(since).min(WINDOW).as_secs_f64() / 60.0;
-        let programs = self.finished.iter().map(|(_, live)| live).sum::<usize>();
+        let since = self
+            .finished
+            .iter()
+            .map(|(start, ..)| *start)
+            .min()
+            .unwrap_or(now);
+        let span = now.duration_since(since).as_secs_f64() / 60.0;
+        let programs = self.finished.iter().map(|(.., live)| live).sum::<usize>();
         #[allow(clippy::cast_precision_loss)]
         let rate = if span > 0.0 {
             programs as f64 / span
         } else {
             0.0
         };
+        let left = if last { 0 } else { total.saturating_sub(done) };
         #[allow(clippy::cast_precision_loss)]
-        let eta = estimate(total.saturating_sub(done) as f64, rate / 60.0);
+        let eta = estimate(left as f64, rate / 60.0);
         line(&format!(
             "{prefix}: slice {slice} of {slices} ({done} of {total} programs), {live} live this \
              slice, {rate:.1} programs/min over the last 10 min, ETA for this mutation {eta}"
@@ -198,7 +212,7 @@ mod tests {
             Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
         );
         assert_eq!(with_heartbeat(beat, || 7), 7);
-        progress.slice_done(1, 2, 32, 40, 32);
+        progress.slice_done(1, 2, 32, 40, 32, false);
         progress.mutation_done(2, 4);
         let lines = lines.lock().unwrap().clone();
         assert_eq!(lines.len(), 2, "{lines:?}");
