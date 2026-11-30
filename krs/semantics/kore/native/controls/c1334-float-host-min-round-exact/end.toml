@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c1334-float-host-min-round-exact (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1334-FLOAT-HOST-MIN-ROUND-EXACT"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps. KSHAPE3: the
+added axioms are go's and c's (apart, one-to-one, no junk); mv and rf, not total, gain no one-value
+axiom, so they state nothing of their applications.
+Why this control. kore.k's FLOAT.minValue and FLOAT.round (FLOATHOOK) had no program at a format the
+host computes: c1330, c1331 and c1333 apply them where they have no value or answer a ticket. This
+one applies them where each has one value: minValueFloat at binary32 and at binary64, and roundFloat
+at a datum of the target format.
+The text: a sort N declared with hook{}("INT.Int") and a sort F with hook{}("FLOAT.Float"); mv
+declared with hook{}("FLOAT.minValue") at (N, N) : F and rf with hook{}("FLOAT.round") at
+(F, N, N) : F, each function{}() and no total{}(), as K's text declares minValueFloat and roundFloat
+(domains.md:1626, 1609); a constant go and c of three arguments at F; the one-value axioms of go and
+every c-term; the apart axiom; and one rewrite axiom, go => c(mv(24, 8), mv(53, 11),
+rf(1.0, 24, 8)). 1.0 is a \dv of F, a binary64 literal (no suffix). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): N is Int's domain and F Float's by their sort
+hooks, and mv and rf pass t405 (2)'s test at the sorts K's text states them at, (Int, Int) : Float
+and (Float, Int, Int) : Float.
+The values. (24, 8) and (53, 11) are binary32 and binary64 (domains.md:1478-1490;
+kk:t140-float-ieee-references (1), (7)). minValueFloat is "the smallest positive finite value
+expressible" in the format (domains.md:1603-1604): in binary32 the least positive subnormal, 2^-149,
+and in binary64 2^-1074, IEEE 754's encodings at those widths (t140 (1), (7)). roundFloat(1.0, 24, 8)
+rounds the binary64 datum 1.0 to binary32 (domains.md:1609), where 1.0 is a datum, so its value is
+1.0 under every rounding and no point of kk:t142-float-inexact-rounding is met. Each value is
+written by its exact decimal and the format's suffix (domains.md:1474-1490), as c326 writes host
+values.
+The end. (1) is go's one rule; c of three values is final (kk:t02-step-successors,
+kk:t06-final-configuration): {c(2^-149 at p24x8, 2^-1074 at p53x11, 1.0 at p24x8)}, settled: no
+unsettled entry bears.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("0.00000000000000000000000000000000000000000000140129846432481707092372958328991613128026194187651577175706828388979108268586060148663818836212158203125p24x8"), \dv{SortF{}}("0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004940656458412465441765687928682213723650598026143247644255856825006755072702087518652998363616359923797965646954457177309266567103559397963987747960107818781263007131903114045278458171678489821036887186360569987307230500063874091535649843873124733972731696151400317153853980741262385655911710266585566867681870395603106249319452715914924553293054565444011274801297099995419319894090804165633245247571478690147267801593552386115501348035264934720193790268107107491703332226844753335720832431936092382893458368060106011506169809753078342277318329247904982524730776375927247874656084778203734469699533647017972677717585125660551199131504891101451037862738167250955837389733598993664809941164205702637090279242767544565229087538682506419718265533447265625p53x11"), \dv{SortF{}}("1.0p24x8"))']
