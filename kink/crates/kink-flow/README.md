@@ -2352,8 +2352,9 @@ It needs no `MUTATIONS` operand (`kink-flow run FLOW.toml --baselines-only`), an
   `--locked` compares the `[run]` section's `[[run.program]]` expectation rows with the program rows, and nothing else: `stale` (exit 1) where a verdict moved (`program_changes`, one stderr line each, as a run of a list names it), `undecided` where a recorded verdict rests on a baseline the clock stopped (the recorded verdict is kept, as under a run of a list), else `unchanged`, with `reason` `baselines-only`.
   The mutation rows and the section's header (the solver build and `work_factor` the mutation verdicts were decided under) are not compared; a full `run --locked` still owes them.
 - It stores no `report.json`: the cache's last run report stays the last run of a list, which `report` prints and `fuzz --kill` reads.
-- The exit status is a run's (`run_status`) over a document with no mutation row: the join of each program's baseline row (its class: `timeout` and `unknown` 3, a refused program 2; a record it could not write 2), `--locked`'s lock status, and 2 for a refused specification.
-  Under `run` a program's expectation verdict is measured, not asserted (`reference/checks.toml`, check `expectation`), so an expectation that does not hold moves the exit status of neither run; it is in the document, and `coverage` asserts it.
+- The exit status is a run's (`run_status`) over a document with no mutation row: the join of each program's baseline row, `--locked`'s lock status, and 2 for a refused specification.
+  Under `run` both a program's baseline class and its expectation verdict are measured, not asserted (`reference/checks.toml`, checks `baseline` and `expectation`): a `timeout` or `unknown` baseline and an expectation that does not hold move the exit status of neither run; they are in the document, and `coverage` asserts them.
+  So without `--locked` it exits 0, or 2 for a program refused or in error, a record it could not write or a refused specification; `--locked` adds 1 for a `stale` expectation row and 3 for an `undecided` one.
 - `--only`, `--full`, `--program`, `--programs-from`, `--verify` and `--output verdicts` (the lock section a run of a list writes) are refused with it (exit 2); `--jobs`, `--memory-reserve`, `--no-memo`, `--progress` and `--cache` work as in any run.
 
 ### Kills under each projection
