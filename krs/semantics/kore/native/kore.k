@@ -1415,10 +1415,41 @@ module KORE-NATIVE
        <missing> X:Set </missing>
        <answer> _ => unsupported(T) </answer>
     requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
-  // A valid text: its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
+  // A valid text, every construct of it read: first its function attributes (fnArgsChecked, below);
+  // then its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
   // (1)(e)), by kind, then the step from the start, read so too.
+  //
+  // KK-FUNCTION-ATTR-ARGS-UNRULED (FNARGS; native/TICKETS.toml). A symbol in $MODULE's scope whose
+  // attributes hold one named function other than function{}() (written with a sort or a pattern
+  // argument, function{}("x"), function{SortS{}}(); function{}() beside it or not): no entry rules
+  // what that attribute means (k-rust-a8's ruling of 2026-11-30: e5 is judging it), whether the
+  // symbol is a function symbol, whether kk:t400-ctor-functional's reader's test leaves it out, and
+  // whether total{}() beside it is kk:t465-total-with-function's case or kk:t464-total-attribute-
+  // alone's. The readers of the attribute read it in two forms: by its name in any form
+  // (symHasNamed: fnSym, fnApp, the equation readers, declGate) and as function{}() alone (symHas:
+  // ctorExcluded, totalAtLeastOne, injFunctionOneWay, the hook readers). So the ticket is answered
+  // here, once, before the step and so before any of them reads such a symbol, whether or not the
+  // step meets it: a reader may ask of any symbol in scope (valuedAt reads every symbol of a sort).
+  // Where an entry rules the meaning, the readers read that one meaning and this gate goes.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
-  rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+                 | fnArgsChecked(Bool, List) [symbol(fnArgsChecked)]   // a function attribute with arguments in scope; the axioms
+  syntax Bool ::= fnAttrArgsIn(Map, List) [function, total, symbol(fnAttrArgsIn)]   // the attributes, the symbols in scope
+                | fnAttrArgs(List)        [function, total, symbol(fnAttrArgs)]     // a symbol's attributes
+  syntax String ::= ticketFnAttrArgs() [function, total, symbol(ticketFnAttrArgs)]
+  rule ticketFnAttrArgs() => "KK-FUNCTION-ATTR-ARGS-UNRULED"
+  rule fnAttrArgsIn(_, .List) => false
+  rule fnAttrArgsIn(At, ListItem(F:KoreSymbolId) L) => fnAttrArgs({At:Map [ F ]}:>List) orBool fnAttrArgsIn(At, L) requires F in_keys(At)
+  rule fnAttrArgsIn(At, ListItem(_) L) => fnAttrArgsIn(At, L) [owise]   // an alias, or a name with no attributes read
+  rule fnAttrArgs(.List) => false
+  rule fnAttrArgs(ListItem(A:KoreApp) L)
+    => (attrNamed(A, #token("function", "KoreId")) andBool A =/=K `kore'App`(#token("function", "KoreId"), .KoreSorts, .KorePatterns))
+       orBool fnAttrArgs(L)
+  rule <k> verdict(pass, Ax) => fnArgsChecked(fnAttrArgsIn(At, keys_list(Sy)), Ax) </k>
+       <symbols> Sy </symbols>
+       <attrs> At </attrs>
+  rule [fn-attr-args-unruled]: <k> fnArgsChecked(true, _) => .K </k>
+       <answer> _ => unsupported(ticketFnAttrArgs()) </answer>
+  rule <k> fnArgsChecked(false, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
@@ -1579,10 +1610,13 @@ module KORE-NATIVE
   rule idxIn(At, X) => {At:Map [ attrIdx(X) ] orDefault .Map}:>Map
   rule hookPut(Hs, N:KoreSymbolId, L, H) => #if hooksAre(L, H, false) #then Hs:Map [ N <- H ] #else removeAll(Hs, SetItem(N)) #fi
   rule bareNames(.List) => .Set
-  rule bareNames(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) L) => SetItem(F) bareNames(L)
+  // A name may be written twice among one sentence's attributes (function{}() beside function{}("x"),
+  // or one attribute twice): the Set holds it once (|Set; a Set concatenation of two sets sharing an
+  // element denotes no set, and before FNARGS such a text ended with no successor here).
+  rule bareNames(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) L) => SetItem(F) |Set bareNames(L)
   rule bareNames(ListItem(_) L) => bareNames(L) [owise]
   rule attrNames(.List) => .Set
-  rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) attrNames(L)
+  rule attrNames(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L) => SetItem(F) |Set attrNames(L)
   rule attrNames(ListItem(_) L) => attrNames(L) [owise]
   rule symHas(At, F:KoreSymbolId, N:KoreId) => N in {{At:Map [ attrIdx(bareIdx) ]}:>Map [ F ] orDefault .Set}:>Set
     requires attrIdx(bareIdx) in_keys(At)
@@ -2911,7 +2945,9 @@ module KORE-NATIVE
   // the scope this function reads no one-way fact from the attribute: t801's symbols have their own
   // rule (injFunctionOneWay, below), and at r|-> t469's default
   // states nothing beyond r|->'s equations, which the hook convention adds at every proper range
-  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact there. Every operand is total
+  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact from the attribute
+  // there; what those equations give, r|-> one way at proper Int ranges by what an element is, the
+  // matcher reads (section 4, rule [t469-element-proper-range-one-way]). Every operand is total
   // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
   rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
@@ -3032,7 +3068,8 @@ module KORE-NATIVE
   // kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
   // the facts' first Set), and "it states no value at any argument" (so oneValueWhy reads no one
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
-  // no hook. r|-> is t469's; at every hooked symbol, _|->_ and SetItem among them, the hook
+  // no hook. r|-> is t469's (its one way at proper Int ranges, by what an element is, is the
+  // matcher's rule [t469-element-proper-range-one-way], section 4); at every hooked symbol, _|->_ and SetItem among them, the hook
   // convention (kk:t405-hook-attribute [ruling.kore] (2)) adds the equations that give its values,
   // so the symbol heads an equation and the attribute states nothing. So a hooked symbol is excluded
   // because the hook convention's equations head it (t405 [ruling.kore] (2)), and a convention's
@@ -3516,6 +3553,24 @@ module KORE-NATIVE
   // has no model in every text importing ARRAY, not at the pair, and is no edit of this rule: it is
   // the mutation t764-maps-taken of rule t764-rest-keeps-models (below, the whole-text check).
   rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]
+  // Two range map elements at proper Int ranges (lane T469APART). R1 r|-> V1 at [I1, J1), I1 < J1,
+  // is the range map binding each key of [I1, J1) to V1 (kk:t469-rangemap-element-choice-writings
+  // (1); the hook gives r|-> that operation, one element, kk:t405-hook-attribute [ruling.kore] (2)),
+  // and a range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). A proper range
+  // holds a key, so its key set fixes both bounds: two such elements are one range map exactly where
+  // their bounds are one and their values one element. So r|-> is one way at proper Int ranges, by
+  // what an element is and not by its attribute: the registry's default injectivity-unless-equated
+  // (row rangemap-element-injective) says injective{}() states nothing at r|-> beyond the hook
+  // convention's equations, and this fact is one of theirs, under every reading of the point
+  // (injective-word adds it at every argument; t469's default reason, "r|-> is injective at proper
+  // ranges all the same"). The rule reads it where both terms are ground applications of one symbol
+  // hooked RANGEMAP.elementRng at t405 [ruling.kore] (2)'s signature (c1Sym), each read by RMGUARD's
+  // reader (rmShown, section 12) as exactly one proper-range item: an argument pair apart makes the
+  // two apart ([t469-element-apart-argument]); otherwise the verdict is the same-head rule's
+  // (argsDone). Anywhere else (a variable, a bound no Int literal, an empty or reversed range, an
+  // operand no range term) the same-head rule answers as before, where r|->'s one-way fact is
+  // oneWayWhy's: no attribute reading enters the guard, so the rule holds without injective{}().
+  rule [t469-element-proper-range-one-way]: match(Fa, P:KorePattern, T:KorePattern) => rmElemMatch(Fa, P, rmElemArgs(Fa, P, T)) requires rmElemPair(Fa, P, T) [priority(42)]
   // RANGEMAP.choice at a range map binding two or more keys, compared with a term (lane CHOICEKEYS;
   // kk:t716-rangemap-choice-which-key, under its decided default rest and t469's choice-key; section
   // 12 (d), rmChMatch): the unnamed application ch(M) denotes, in each interpretation, one of the keys
@@ -3526,6 +3581,9 @@ module KORE-NATIVE
   // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
   // side as an Int key (rmKey); any other pair is left to them.
   rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
+  // The two rules of priority 42 are apart by their operands' heads: [t469-element-proper-range-one-way]
+  // reads two applications of one symbol hooked RANGEMAP.elementRng, [t716-choice-keys-match] a pair
+  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead).
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
@@ -3605,6 +3663,27 @@ module KORE-NATIVE
   rule t764Held(_, _, _) => false [owise]
   rule t764HeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns)) => t764Held(Fa, P, T) orBool t764HeldAll(Fa, Ps, Ts)
   rule t764HeldAll(_, _, _) => false [owise]
+  // The two elements' guard and verdict ([t469-element-proper-range-one-way], above). Each operand is
+  // total (c1Sym, hookOf, freeVars, rmShown), so the value does not hang on whether andBool reads its
+  // second operand.
+  syntax Bool  ::= rmElemPair(Facts, KorePattern, KorePattern) [function, total, symbol(rmElemPair)]
+                 | rmElemProper(Facts, KorePattern)            [function, total, symbol(rmElemProper)]
+                 | rmOneItem(Dec)                              [function, total, symbol(rmOneItem)]
+  syntax Acc   ::= rmElemArgs(Facts, KorePattern, KorePattern) [function, total, symbol(rmElemArgs)]
+  syntax Match ::= rmElemMatch(Facts, KorePattern, Acc)        [function, total, symbol(rmElemMatch)]
+  rule rmElemPair(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), `kore'App`(F, .KoreSorts, Ts:KorePatterns))
+    => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.elementRng"
+       andBool rmElemProper(facts(Fu, Di, In, At, Sy), `kore'App`(F, .KoreSorts, Ps))
+       andBool rmElemProper(facts(Fu, Di, In, At, Sy), `kore'App`(F, .KoreSorts, Ts))
+  rule rmElemPair(_, _, _) => false [owise]
+  rule rmElemProper(Fa, P:KorePattern) => freeVars(P, .Set) ==K .Set andBool rmOneItem(rmShown(noWhy, Fa, P))
+  rule rmOneItem(decItems(ListItem(_:RItem))) => true
+  rule rmOneItem(_) => false [owise]
+  rule rmElemArgs(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
+    => matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))
+  rule rmElemArgs(_, _, _) => acc(.Map, false, false, why(unsupported(ticketUnbuilt()))) [owise]   // rmElemPair reads two applications: none reaches it
+  rule [t469-element-apart-argument]: rmElemMatch(_, _, acc(_, true, _, _)) => apart
+  rule rmElemMatch(Fa, P:KorePattern, A) => argsDone(Fa, P, A) [owise]
   // The whole-text check of kk:t764-array-sort's point (read before any step, arrayMapsBy, section
   // 5). The reading maps makes two arrays one element where they have one length and one value at
   // every index below it, and so leaves no model of any text that holds ARRAY's sentences, wherever
@@ -4099,7 +4178,16 @@ module KORE-NATIVE
   syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
   rule <k> arrayMapsBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(t764MapsReading()) </answer>
-  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => cellCollBy(t260NoModel(cxFa(Cx)), Cx, S, P) </k>
+  // Then a cell below its collection (section 18, "a cell below its collection"), which reads the
+  // facts alone, as the unit law's and t770's checks do: under t260's decided one-cell-collection it
+  // leaves every theory a model, and the run goes on. Each of these checks answers nomodel of a text
+  // that has none, so their order names which reason a text with two of them is answered by, and
+  // changes no other answer.
+  syntax KItem ::= cellCollBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cellCollBy)]
+  rule <k> cellCollBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(t260ClashEntry()) </answer>
+  rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -4617,14 +4705,18 @@ module KORE-NATIVE
   // symbol the hook convention adds the equations that give
   // its values (kk:t405-hook-attribute [ruling.kore] (2)), from which neither its one-way fact (rule
   // [t801-unless-equated-one-way] excludes every hooked symbol; at r|-> t469 (1) makes it one way at
-  // proper ranges) nor its apart facts are read (section 3). A missing fact there answers the
+  // proper ranges, which the matcher reads at two ground elements there, rule
+  // [t469-element-proper-range-one-way], and nowhere else) nor its apart facts are read (section 3). A missing fact there answers the
   // ticket an unstated fact answers, so the answer cannot tell them apart; the match can: with the
   // hooked symbols' one-way facts, and their apart facts against every other symbol of L and T,
   // supplied (readSupplied), a verdict that rested on one of them changes, and one that did not
   // is the same term ([t423-condnf-read]). The split is taken only where it is the same: then the
   // verdict does not rest on a hooked symbol's one-way or apart fact, and the ticket stands where
-  // it does (c1784: g(X, X) against g(m1, m2), whose two range maps are apart only by r|->'s one-way
-  // fact, which the hook states and kore.k does not read). The supplied facts decide no answer:
+  // it does (g(X, X) against g([0, 1) r|-> 1, .RangeMap), whose two range maps are apart only by
+  // r|->'s apart fact against the unit, which the hook states and kore.k does not read, by the
+  // rules, not measured; at c1784's
+  // g(m1, m2) the matcher reads r|->'s one way since T469APART, [t469-element-proper-range-one-way],
+  // and no split is asked). The supplied facts decide no answer:
   // only the comparison is read. Its limits: it supplies the facts one way only (apart, one way),
   // so a verdict a hook would decide by equating two terms (p(h(a)) against p(h(b)), p with no
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
@@ -4873,8 +4965,13 @@ module KORE-NATIVE
   // state a second visit, so such a term reached again (as a state under no condition, the only
   // kind a queued state's successors are) is explored once more under no condition, which reaches
   // what it reached before: the finals are the same Set (done reads the Set, endAnswer).
+  // The two cases are two rules with complementary requires, not an #if: the Set an #if does not
+  // select would still owe its definedness (a Set is a concatenation, defined only where its items
+  // are apart), so whether the states seen are defined would rest on whether the branch not taken
+  // is evaluated, which is no meaning of the search (SHORTCIRC).
   syntax Set ::= condSeen(Map, Set, List) [function, total, symbol(condSeen)]
-  rule condSeen(Sg, Seen, Q) => #if pCond in_keys(Sg) #then Seen #else listSet(Q) #fi
+  rule condSeen(Sg, Seen, _) => Seen requires pCond in_keys(Sg)
+  rule condSeen(Sg, _, Q) => listSet(Q) requires notBool pCond in_keys(Sg)
 
   // W2's predicate, the start meets L: \ceil{S, S}(\and{S}(L, T)), the \and's operands in order.
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
@@ -5605,11 +5702,16 @@ module KORE-NATIVE
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
   // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
-  // read beside the equation axioms (ctxBy).
-  syntax Ctx ::= ctxBy(List, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms
+  // read beside the equation axioms as written (ctxBy, Ex).
+  // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
+  // T244STEP), read from the equation axioms as kept here (ctxWith, E), so from the one reading the
+  // evaluation takes.
+  syntax Ctx ::= ctxBy(List, Map, Map, Map)        [function, total, symbol(ctxBy)]     // stated, attributes, symbols, the equation axioms
+               | ctxWith(List, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // .., the equation axioms, the kept ones
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map))
-  rule ctxBy(St, At, Sy, Ex)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))
+  rule ctxBy(St, At, Sy, Ex) => ctxWith(St, At, Sy, Ex, ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy))
+  rule ctxWith(St, At, Sy, Ex, E)
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), E, ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy) readSens(St, At, Sy))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -5769,23 +5871,66 @@ module KORE-NATIVE
   //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
   //     operands again, and the combination is made under each; two forks keep the first, and
   //     the other is met again in each branch;
-  //   - an unsupported answer beside anything else is unsupported: the other operand's answer,
-  //     open or no model, may not stand where a construct is not read (beside an open: ruled);
+  //   - an unsupported answer beside anything else but the case below is unsupported: the other
+  //     operand's answer, open or no model, may not stand where a construct is not read (beside an
+  //     open: ruled);
   //     two unsupported give the lesser ticket, either being true, so the result is one whatever
   //     the order;
+  //   - but a no model that rests on the text alone beside an unsupported answer is that no model
+  //     (WORSEEV, k-rust-a8's principle of 2026-11-30): where no reading of any point gives the
+  //     text a model, no reading of the construct the ticket names gives it one, and the theory
+  //     has none whatever that construct means (a theory with no model has no final configuration
+  //     in any model, kk:t340-hook-eq-values [ruling] (6)). Which no models rest on the text alone
+  //     is noModelByText's (below); every other no model beside a ticket keeps the ticket, since
+  //     whether the text has a model may then depend on the point the ticket leaves unread;
   //   - no model beside an open is no model: each operand is evaluated under the same readings
   //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
   //     theory has no model there under each of them; a settled no-model (nomodel(Id)) before the
-  //     interim, and two settled ones the lesser id;
+  //     interim, a no model on the text alone before one that is not, and two others of one rank
+  //     the lesser id;
   //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
   //     commutes.
-  // The stops of t409's live classes combine by the same cases (stopsOfClasses, below).
+  // The stops of t409's live classes combine by the same cases (stopsOfClasses, below). Every
+  // caller of worseEv (the conjuncts of a premise, jAnd; the disjuncts of a right side, unionEv; an
+  // application's arguments, consArg; the members at a number, meetEv; the equalities, against;
+  // the stops of a step, stepAdd, reqStopsAt; a fork's classes, stopsOf, stopsOfClasses) takes the
+  // text-only no model first: it holds of the whole theory, so it holds whichever operand, branch
+  // or class met it, and whatever the others answer.
   syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
   rule evRank(evNeeds(_, _)) => 7
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
   rule evRank(evNoModel) => 4
-  rule evRank(evNoModelAt(_)) => 4
+  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Id)) => #if noModelByText(Id) #then 6 #else 4 #fi
   rule evRank(_) => 0 [owise]
+  // Whether the no model a settled entry Id rules, as kore.k produces it, rests on the text alone
+  // (WORSEEV): decided under every reading of every point, from the written sentences and settled
+  // entries only. The entry being settled is not enough: the producer must read no decided default
+  // and no fact whose source may be one. kore.k's producers of evNoModelAt, by case:
+  //   - kk:t340-hook-eq-values (rule [t340-hook-eq-false-no-model], section 11): a written sentence
+  //     about a BOOL hook at its library signature, false of the hook's values at one valuation of
+  //     its Bool variables. It is decided once where the context is built (hbKeep), from the
+  //     sentence, the hook and sort-hook attributes written on the declarations (h1Sym's signature
+  //     test, domainSort) and the hook's values over Bool's two elements (kk:t405-hook-attribute
+  //     [ruling.kore] (D)); it reads no fact, no reading Sg and no valuation of the run. On the text
+  //     alone: it dominates (rule [worseev-t340-text-alone]).
+  //   - kk:t12-eq-priority-owise (agreed, section 6): an equality's value against the restricted
+  //     equations' value, judged apart by sameSets over the facts. A fact holds where the text
+  //     writes it or where a decided default states it (section 3: kk:t493-injective-attribute-alone's
+  //     injectivity-unless-equated, kk:t400-ctor-functional's one-value, among others), and the
+  //     facts do not carry their source; the equations' value rests too on the walk's order
+  //     (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder) and on numbers a
+  //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: the ticket
+  //     stands (rule [worseev-other-id-not-text]).
+  //   - evOfEnd(noModelEndAt(Id)) (classesAt, section 7): a fork whose every class ended in the one
+  //     id Id; it is that id's case.
+  // evNoModel, a no model by no settled id (noModelAnswer: twoValues, meetJd, agreed's unruled
+  // case, settled), reads the facts as t12's does and has no id: kore.k cannot tell, and the ticket
+  // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
+  // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
+  // modelOf and ioResultBy: unitNoModel, t770NoModel) and never meet worseEv.
+  syntax Bool ::= noModelByText(String) [function, total, symbol(noModelByText)]
+  rule [worseev-t340-text-alone]: noModelByText(Id) => true requires Id ==String hookEqValues()
+  rule [worseev-other-id-not-text]: noModelByText(Id) => false requires Id =/=String hookEqValues()
   syntax Bool ::= isUnsupported(Answer) [function, total, symbol(isUnsupported)]
   rule isUnsupported(unsupported(_)) => true
   rule isUnsupported(_) => false [owise]
@@ -5801,10 +5946,12 @@ module KORE-NATIVE
     requires S1 <String S2 orBool (S1 ==String S2 andBool notBool E2 <String E1)
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
     requires S2 <String S1 orBool (S1 ==String S2 andBool E2 <String E1)
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires notBool T2 <String T1
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires T2 <String T1
-  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T)
-  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T)
+  // Two settled no models of one rank (worseev-text-nomodel-rank), the lesser id; of two ranks the
+  // rank rules above decide, the one on the text alone.
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires noModelByText(T1) ==Bool noModelByText(T2) andBool notBool T2 <String T1
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires noModelByText(T1) ==Bool noModelByText(T2) andBool T2 <String T1
+  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires notBool noModelByText(T)
+  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires notBool noModelByText(T)
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
@@ -6983,7 +7130,8 @@ module KORE-NATIVE
     => hookRestBy(F, Vs, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs)))))
+              tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), oneValueWhy(cxFa(Cx), F) ==K noWhy, hookOf(cxAt(Cx), F),   // STR2TOK, section 17
+                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))))
     requires F in_keys(cxSy(Cx))
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
@@ -11058,12 +11206,14 @@ module KORE-NATIVE
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt("LIST.make", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => makeAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // no list place (KDLIST)
   rule collAt("LIST.in", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => inAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)       // the list is the second place (KDLIST)
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listingAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+    requires listingOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12b, the listings (LISTRES); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
-    requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
+    requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool listingOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the rules above are refuted
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => rmAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
-    requires rangeOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool bufOp(H)   // section 12 (d); disjoint from the hook sets above and below, as written
+    requires rangeOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool listingOp(H) andBool notBool bufOp(H)   // section 12 (d); disjoint from the hook sets above and below, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => bufAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
-    requires bufOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool rangeOp(H)   // section 12 (e); disjoint from the hook sets above, as written
+    requires bufOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H) andBool notBool listingOp(H) andBool notBool rangeOp(H)   // section 12 (e); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -11645,6 +11795,12 @@ module KORE-NATIVE
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
     requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
      andBool notBool unitElemHooked(facts(Fu, Di, In, At, Sy), F)
+     andBool notBool fnBoundAt(facts(Fu, Di, In, At, Sy), F)
+  rule [t244-function-bound-step]: headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
+    => unnamedBy(fnBoundSome(W, someHead(true, facts(Fu, Di, In, At, Sy), F, Ps)), hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
+     andBool notBool unitElemHooked(facts(Fu, Di, In, At, Sy), F)   // the hook's one value at a unit or an element first, as for the range map's guarded facts
+     andBool fnBoundAt(facts(Fu, Di, In, At, Sy), F)   // the function's bound at an equated term, below; a range map's guarded facts first, as written
   // RANGEMAP.choice at a range map binding a key (lane CHOICEKEYS): one value, the key the
   // interpretation chooses (kk:t469-rangemap-element-choice-writings's decided choice-key, "one of the
   // keys M binds, the same at every occurrence of M"; kk:t716-rangemap-choice-which-key (7) at two or
@@ -11662,7 +11818,8 @@ module KORE-NATIVE
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
   rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
-    => hookUnnamedBy(hookOf(At, F), unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps)))
+    => hookUnnamedBy(hookOf(At, F), tokArgs(tokDomOf(At, Sy, F), oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F),   // STR2TOK, section 17
+         unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps))))
   rule hookUnnamedAt(false, _, _, _) => false
   rule hookUnnamedBy(H, hargs(L)) => isUnnHVal(hookValue(H, L))   // hUnnamed, or FLOATZERO's hZeroAny and hF2s (section 15)
   rule hookUnnamedBy(H, hargsUnnamed) => unnValue(H) ==K hUnnamed   // at an unnamed argument (KDUNNAMED, section 11)
@@ -11670,6 +11827,89 @@ module KORE-NATIVE
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
   rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
+  // The function's bound at an equated term (lane T244STEP, k-rust-a8's ruling of 2026-11-30, route
+  // (a)). A symbol f that carries function{}() has at most one value at every argument: the theory
+  // holds that bound by the attribute's convention (kk:t244-eq-many-valued-no-functional [ruling.kore]
+  // (1) and (5)). Where f's one equation axiom states f(X1, .., Xn) = G(X1, .., Xn) at every argument,
+  // G(P1, .., Pn) denotes what f(P1, .., Pn) denotes (kk:t11-eq-applies), so it is at most one element;
+  // where G carries total{}() and no function{}(), it is at least one (kk:t464-total-attribute-alone's
+  // default at-least-one, totalAtLeastOne) at arguments that each have a value (someHead's walk). So
+  // G(P1, .., Pn) is exactly one element, and headGuard gives it noWhy (rule t244-function-bound-step).
+  // The fact is of the term, never of G: oneValueWhy cannot carry it, since noWhy there is read as
+  // exactly one value at every argument (unnTotal, elemIn, valuedAt, NOMODEL (c)), and G's applications
+  // that no such equation reaches (a rest default among them) are no one value. It is decided from the
+  // facts alone, as the guarded facts above are: the equation axioms are read once, where the context
+  // is built (ctxWith), into the items fnBoundSym(G) of the facts' first Set (read by `in` only), one
+  // for each G some such f's equation names. Each condition of the ruling is a guard clause of
+  // fnBoundEq (below), citing its entry:
+  //   (1) the equation is one kore.k reads as stated: an equation axiom eqsOf holds, as ccKeep and
+  //       hbKeep keep it (so under the current readings; errata are left out before, keptAxioms), no
+  //       simplification axiom (a claim, kk:t217-simp-ens), not non-executable, with no open number
+  //       (numOpen), and f's only equation axiom, so no sibling's number restricts its premise
+  //       (kk:t12-eq-priority-owise [ruling.kore]); f a function symbol the evaluation reads (fnSym:
+  //       declared without sort parameters, no hook, whose convention adds equations of its own and
+  //       at which a written equation is refused, eqTicket);
+  //   (2) its argument patterns are distinct element variables, so every sort-correct argument
+  //       matches them, and its right side is G applied with no sort arguments to exactly those
+  //       variables, in that order, read through the \in conjuncts \in(Xi, Vi) that name Vi for Xi
+  //       (kompile's form, kk:t11-eq-applies; fnBoundRen), under an ensures \top
+  //       (kk:t15-eq-ensures [ruling.kore]);
+  //   (3) its condition is absent: every other conjunct of the premise is \top. A premise to be decided
+  //       at the arguments needs the run's context and readings, which the facts do not hold, so a
+  //       conditioned equation gives no item (the ruling's "decided true at Ps" is not read: no route,
+  //       on the sound side);
+  //   (4) f carries function{}(), so t244 (5)'s bound holds of it; and f is no symbol
+  //       kk:t400-ctor-functional's reader's test selects (ctorSelected; one carrying function{}() is
+  //       none), whose value count is t400's;
+  //   (5) at headGuard: G(P1, .., Pn)'s existence by t464 (fnBoundAt's totalAtLeastOne, then
+  //       someHead(true, ..)'s arguments). Where it is not shown the head's Why stays oneValueWhy's.
+  syntax EqItem ::= fnBoundSym(KoreSymbolId) [symbol(fnBoundSym)]
+  syntax FnRen  ::= fnRen(Map)   [symbol(fnRen)]   // Vi |-> Xi, read from the premise's \in conjuncts
+                  | "fnRenNone"  [symbol(fnRenNone)]
+  syntax Set ::= fnBoundOf(Map, Map, Map, List)               [function, total, symbol(fnBoundOf)]   // f |-> its kept eqn List, symbols, attributes, the fs to visit
+               | fnBoundEq(Map, Map, KoreSymbolId, List)      [function, total, symbol(fnBoundEq)]   // symbols, attributes, f, its eqn List
+               | fnBoundRhs(KorePatterns, FnRen, List)        [function, total, symbol(fnBoundRhs)]  // the argument variables, the premise's names, the right side's conjuncts
+  syntax FnRen ::= fnBoundRen(List, Set, Map)                 [function, total, symbol(fnBoundRen)]  // the premise's conjuncts, the argument variables' names, Vi |-> Xi
+  syntax KorePatterns ::= fnRenAll(KorePatterns, Map)         [function, total, symbol(fnRenAll)]
+  syntax Bool ::= fnBoundAt(Facts, KoreSymbolId)              [function, total, symbol(fnBoundAt)]
+  syntax Why  ::= fnBoundSome(Why, Why)                       [function, total, symbol(fnBoundSome)]
+  rule fnBoundOf(_, _, _, .List) => .Set
+  rule fnBoundOf(E, Sy, At, ListItem(F:KoreSymbolId) L) => fnBoundEq(Sy, At, F, eqsAt(E, F)) |Set fnBoundOf(E, Sy, At, L)
+  rule fnBoundOf(E, Sy, At, ListItem(_) L) => fnBoundOf(E, Sy, At, L) [owise]
+  rule [t244-function-bound-equation]: fnBoundEq(Sy, At, F:KoreSymbolId, ListItem(eqn(I, F, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)))
+    => fnBoundRhs(Ts, fnBoundRen(conjOf(P), varNames(Ts), .Map), conjOf(Q))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))       // (1) a claim is no sentence: kk:t217-simp-ens
+     andBool notBool isNonExec(eqn(I, F, Ts, P, Q, As))                      // (1) kore.k evaluates it as stated
+     andBool notBool numOpen(eqn(I, F, Ts, P, Q, As))                        // (1) its number decided: kk:t12-eq-priority-owise [ruling.kore], 5th bullet
+     andBool fnSym(Sy, At, F)                                                // (1) a function the evaluation reads by its equations: no hook, whose convention adds equations of its own (kk:t405-hook-attribute [ruling.kore] (2))
+     andBool distinctVars(Ts, .Set)                                          // (2) the inverse match total: kk:t11-eq-applies
+     andBool symHas(At, F, #token("function", "KoreId"))                     // (4) the bound: kk:t244-eq-many-valued-no-functional [ruling.kore] (5)
+     andBool notBool ctorSelected(Sy, At, F)                                 // (4) not t400's: kk:t400-ctor-functional [ruling.kore] (3)
+  rule fnBoundEq(_, _, _, _) => .Set [owise]   // no equation, two or more (a sibling may restrict it), or a clause fails
+  // (3): every conjunct of the premise is \top or an \in(Xi, Vi) naming the variable Vi, not itself an
+  // argument variable, for the argument variable Xi of its sort, each Vi once.
+  rule fnBoundRen(.List, _, M) => fnRen(M)
+  rule fnBoundRen(ListItem(\top { _:KoreSort } ( )) L, Xs, M) => fnBoundRen(L, Xs, M)
+  rule fnBoundRen(ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S) )) L, Xs, M)
+    => fnBoundRen(L, Xs, M[`kore'ElemVar`(V, S) <- `kore'ElemVar`(X, S)])
+    requires X in Xs andBool notBool V in Xs andBool notBool `kore'ElemVar`(V, S) in_keys(M)
+  rule fnBoundRen(_, _, _) => fnRenNone [owise]   // a condition (3), or a binding of another shape (2)
+  // (2): the right side, \and(G(W1, .., Wn), \top) (an ensures \top, kk:t15-eq-ensures) or G(W1, .., Wn),
+  // whose arguments, each Vi read as its Xi, are the argument variables in their order.
+  rule fnBoundRhs(Ts:KorePatterns, fnRen(M), ListItem(`kore'App`(G:KoreSymbolId, .KoreSorts, Ws:KorePatterns)))
+    => #if fnRenAll(Ws, M) ==K Ts #then SetItem(fnBoundSym(G)) #else .Set #fi
+  rule fnBoundRhs(Ts:KorePatterns, fnRen(M), ListItem(`kore'App`(G:KoreSymbolId, .KoreSorts, Ws:KorePatterns)) ListItem(\top { _:KoreSort } ( )))
+    => #if fnRenAll(Ws, M) ==K Ts #then SetItem(fnBoundSym(G)) #else .Set #fi
+  rule fnBoundRhs(_, _, _) => .Set [owise]
+  rule fnRenAll(.KorePatterns, _) => .KorePatterns
+  rule fnRenAll(`kore'Patterns`(W:KorePattern, Ws:KorePatterns), M) => `kore'Patterns`({M[W] orDefault W}:>KorePattern, fnRenAll(Ws, M))
+  // (5) and the item of (1)-(4). Both operands total, so the value does not hang on whether andBool
+  // reads its second.
+  rule fnBoundAt(facts(Fu, _, _, At, _), G:KoreSymbolId)
+    => fnBoundSym(G) in Fu                // (1)-(4), fnBoundEq
+       andBool totalAtLeastOne(At, G)     // (5) at least one value: kk:t464-total-attribute-alone, default at-least-one
+  rule fnBoundSome(_, noWhy) => noWhy     // every argument has a value: G(Ps) exactly one element
+  rule fnBoundSome(W, _) => W [owise]     // an argument's value not shown: oneValueWhy's answer
   // The hook's one value at a unit or an element (lane C36TRACE). A term F() or F(A, B), F hooked
   // MAP.unit or MAP.element, or F() or F(A), F hooked SET.unit or SET.element, at
   // kk:t405-hook-attribute [ruling.kore] (2)'s signature or at a cell collection's sort by its (5)
@@ -12266,8 +12506,7 @@ module KORE-NATIVE
   syntax Bool ::= queryOp(String) [function, total, symbol(queryOp)]
   rule queryOp(H) => H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                      orBool H ==String "MAP.inclusion" orBool H ==String "MAP.updateAll" orBool H ==String "SET.difference"
-                     orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"
-                     orBool H ==String "SET.set2list" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"   // section 12b, KDCOLLQ2
+                     orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"   // the listings (KDCOLLQ2) read by listingAt since LISTRES, section 12b
   syntax List ::= csigArgs(CollSig)                                  [function, total, symbol(csigArgs)]
                 | decsOf(List, Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(decsOf)]
                 | decsResids(Map, List)                              [function, total, symbol(decsResids)]
@@ -13328,43 +13567,72 @@ module KORE-NATIVE
 
   // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
   // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
-  // 349, 365, 1069), read through section 12 (c)'s route (queryAt: each argument read by dec, keptOf,
-  // a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's). The value is a List written in the result
-  // sort's own unit, element and concatenation symbols (collOut at collList; KK-WAVE0-S2-LIST-UNWRITTEN
-  // where the sort names none). What every reading of kk:t451-collection-member-order states:
+  // 349, 365, 1069), each read as choice is above (listingAt; until lane LISTRES through section 12
+  // (c)'s route, queryAt, whose reading of a one-argument hook it keeps: the argument read by dec,
+  // keptOf, a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's). A value kore.k computes is a List
+  // written in the result sort's own unit, element and concatenation symbols (collOut at collList;
+  // KK-WAVE0-S2-LIST-UNWRITTEN where the sort names none). What every reading of
+  // kk:t451-collection-member-order states:
   //   - Set2List(S) lists each member of S once, so its set is S, and has a value at every set (t451
   //     (1), domains.md:1051-1053, 1069); keys_list(M) lists each key of M once and values(M) the value
   //     of each binding, once per key, so a value two keys share twice (t451 (3), every reading);
   //   - at none or one member (key) no order is reached: .List, or the one item (t451 (1)); and values
   //     at bindings whose values are pairwise one element is the same list under every order (t451 (3):
-  //     values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)), so no order is chosen there either.
-  // The order, at two or more members (keys), and at values where two bindings' values are apart:
-  // kk:t451-collection-member-order (2), the registry's decided default value-order (parameter
-  // collection-member-order; native/DEFAULTS.toml) takes one total order on KItem and names none, so its
-  // interpretations are the total orders, and each lists by its own. dec has decided the members (keys)
-  // pairwise apart, so at two of them, e and d, one order lists e first and another d first: no listing
-  // is the same under every interpretation. The request then has no end that is the same in every
-  // model of the default, and the run is refused naming the entry, rule [t451-list-order-refused]
-  // (../SCHEMA.md 2.3, the refused row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at
-  // kk:t409-priority-not-numeral's classes, section 5's orderEnds). It is answered where the listing is
-  // made, evStop(refused(..)) in place of a value, and so reaches the answer cell as refused(Id) (endOfEv,
-  // outAnswer). values at keys whose values are pairwise one element is one list under every order and
-  // is computed (kSame); where a pair of values is undecided, the facts' own answer (kUndec), as section
-  // 12 (c)'s tests answer. Known limitation (native/TICKETS.toml, KK-NDHOOKS-ORDER-FREE): the refusal is
-  // made at the listing, whatever the run does with it next, so a run whose end reads only what every
-  // order agrees on (the listing's size, its set) is refused too.
-  rule [t451-set2list]: queryVal("SET.set2list", Cx, _, R:KoreSort, ListItem(S:List)) => listOut("SET.set2list", Cx, R, S)
-  rule [t451-map-keys-list]: queryVal("MAP.keys_list", Cx, _, R:KoreSort, ListItem(M:List)) => listOut("MAP.keys_list", Cx, R, keysOf(collMap, M))
-  rule [t451-map-values]: queryVal("MAP.values", Cx, Fa, R:KoreSort, ListItem(M:List)) => valuesOut(Cx, R, sameAll(Fa, valsOf(M)), valsOf(M))
+  //     values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)), so no order is chosen there either;
+  //   - at two or more members (keys), and at values where two bindings' values are apart, each is
+  //     exactly one list of the collection's entries, the same at every occurrence (t34: one value of
+  //     one collection), under every reading and every interpretation of each: value-order, the
+  //     registry's decided default (parameter collection-member-order; native/DEFAULTS.toml), lists in
+  //     increasing order under one total order on KItem it names none of; rest by an order it does not
+  //     state; least-first and greatest-first by the integers' order where they speak, as rest
+  //     elsewhere. Under the readings that speak (least-first at integers) the text names that list;
+  //     under the default it names none, and the application itself, Set2List(S'), keys_list(M') or
+  //     values(M') (S', M' the collection's standing term, standTerm, section 12), denotes that one list
+  //     in every model, under the readings that name one too. So the value is the unnamed application,
+  //     rule [t451-list-unnamed] (../SCHEMA.md 2.3, "A value the text names none of"; k-rust-a8's
+  //     re-ruling of 2026-11-30, for the listings as for SET.choice and MAP.choice above). Where no rule
+  //     inspects it the end holds it, settled; where a rule's left side or a requires inspects it (a
+  //     match of ListItem(X) Rest), SCHEMA 2.3 conditions the end on it (kk:t423-unstated-fact-
+  //     conditional-end), the application read as any other unnamed value (no control measures that
+  //     case yet).
+  // values at keys whose values are pairwise one element is computed (kSame); where a pair of values is
+  // undecided, the facts' own answer (kUndec), as section 12 (c)'s tests answer (the residual would
+  // denote the list there too; not built). From lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29, option
+  // (a)) to the re-ruling, a listing at two or more entries was refused naming the entry (rule
+  // t451-list-order-refused, gone), the argument that no list of patterns denotes the finals in every
+  // model forgetting the application itself; before KKCOLLQ2b kore.k listed by ../SCHEMA.md 2.3's order
+  // of patterns, one interpretation's end given as the default's.
+  syntax Bool ::= listingOp(String) [function, total, symbol(listingOp)]
+  rule listingOp(H) => H ==String "SET.set2list" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
+  syntax CollSort ::= listingKind(String) [function, total, symbol(listingKind)]
+  rule listingKind("SET.set2list") => collSet
+  rule listingKind(H) => collMap requires H =/=String "SET.set2list"
+  // listingAt carries the application F(C'), C' the standing term of the collection's argument C, as
+  // choiceAt does, and the result sort; listingBy reads it only where dec gave items.
+  syntax EvRes ::= listingAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(listingAt)]
+                 | listingDec(Map, String, Ctx, KoreSort, KorePattern, Dec)                [function, total, symbol(listingDec)]
+                 | listingBy(String, Ctx, KoreSort, KorePattern, Dec)                      [function, total, symbol(listingBy)]
+  rule listingAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule listingAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
+    => listingDec(Sg, H, Cx, resultAt(cxSy(Cx), F), `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(listingKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)),
+                  dec(listingKind(H), Cx, Sg, Stk, Th, C))
+  rule listingAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptOf(decResids(Sg, D), listingBy(H, Cx, R, A, D))
+  rule listingBy(_, _, _, _, decNone) => vals(.List)
+  rule listingBy(_, _, _, _, decStop(E)) => E
+  rule [t451-set2list]: listingBy("SET.set2list", Cx, R:KoreSort, A:KorePattern, decItems(S)) => listOut("SET.set2list", Cx, R, A, S)
+  rule [t451-map-keys-list]: listingBy("MAP.keys_list", Cx, R:KoreSort, A:KorePattern, decItems(M)) => listOut("MAP.keys_list", Cx, R, A, keysOf(collMap, M))
+  rule [t451-map-values]: listingBy("MAP.values", Cx, R:KoreSort, A:KorePattern, decItems(M)) => valuesOut(Cx, R, A, sameAll(cxFa(Cx), valsOf(M)), valsOf(M))
+  rule listingBy(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // listingOp's hooks, dec's three answers: none reaches it
   syntax String ::= memberOrder() [function, total, symbol(memberOrder)]
   rule memberOrder() => "kk:t451-collection-member-order"
-  syntax EvRes ::= listOut(String, Ctx, KoreSort, List)   [function, total, symbol(listOut)]
-                 | valuesOut(Ctx, KoreSort, KeyV, List)   [function, total, symbol(valuesOut)]
+  syntax EvRes ::= listOut(String, Ctx, KoreSort, KorePattern, List)   [function, total, symbol(listOut)]
+                 | valuesOut(Ctx, KoreSort, KorePattern, KeyV, List)   [function, total, symbol(valuesOut)]
   syntax List ::= valsOf(List)                            [function, total, symbol(valsOf)]   // the values of pairs, in order
   syntax KeyV ::= sameAll(Facts, List)                    [function, total, symbol(sameAll)]
-  rule listOut(_, Cx, R:KoreSort, .List) => collOut(Cx, collList, R, .List)
-  rule listOut(_, Cx, R:KoreSort, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))
-  rule [t451-list-order-refused]: listOut(_, _, _, ListItem(_) ListItem(_) _) => evStop(refused(memberOrder()))
+  rule listOut(_, Cx, R:KoreSort, _, .List) => collOut(Cx, collList, R, .List)
+  rule listOut(_, Cx, R:KoreSort, _, ListItem(I)) => collOut(Cx, collList, R, ListItem(I))
+  rule [t451-list-unnamed]: listOut(_, _, _, A:KorePattern, ListItem(_) ListItem(_) _) => vals(ListItem(A))
   rule valsOf(.List) => .List
   rule valsOf(ListItem(pr(_, V:KorePattern)) L) => ListItem(V) valsOf(L)
   rule valsOf(ListItem(_) L) => valsOf(L) [owise]
@@ -13373,10 +13641,10 @@ module KORE-NATIVE
   rule sameAll(_, .List) => kSame
   rule sameAll(Fa, ListItem(V:KorePattern) Vs) => qAll(Fa, qItemIn, Vs, ListItem(V))
   rule sameAll(_, _) => kNoItems [owise]   // valsOf's items are patterns: none reaches it
-  rule valuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)
-  rule valuesOut(Cx, R:KoreSort, kApart, Vs) => listOut("MAP.values", Cx, R, Vs)
-  rule valuesOut(_, _, kUndec(why(A:Answer)), _) => evStop(A)
-  rule valuesOut(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // qAll's answers above, kUndec of a why: none reaches it
+  rule valuesOut(Cx, R:KoreSort, _, kSame, Vs) => collOut(Cx, collList, R, Vs)
+  rule valuesOut(Cx, R:KoreSort, A:KorePattern, kApart, Vs) => listOut("MAP.values", Cx, R, A, Vs)
+  rule valuesOut(_, _, _, kUndec(why(A:Answer)), _) => evStop(A)
+  rule valuesOut(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // qAll's answers above, kUndec of a why: none reaches it
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //
@@ -16767,11 +17035,36 @@ module KORE-NATIVE
   // (sigPasses), each argument and result sort by its domain, the token side being a token sort
   // with no hook (tokenDomain in place of a sort hook, sigSort): at a sort with a hook two texts can
   // write one element (Int's 7 and 07), and a token's text is not a function of its element there
-  // (t19 (6), second bullet), so this increment reads the token hooks at hookless sorts alone. The
+  // (t19 (6), second bullet), so token2string is read at hookless sorts alone (at a sort with a hook
+  // which String it gives is kk:t527-token2string (4)'s point, which kk:t529-string2token-hooked-sort
+  // (5) leaves unruled; it keeps the gate's ticket, control c1262). The
   // token of a text is written as the \dv of that text, which denotes it where the one-element fact
   // holds; under a reading without that fact a \dv argument has no literal (litArg) and the hook
   // answers its literal ticket. Which texts a K sort has tokens of beyond those its productions parse
   // is t443's point, of K's #token term; it adds no sentence to a written KORE text (t443 (6)).
+  //
+  // string2token into a sort with a hook (STR2TOK; kk:t529-string2token-hooked-sort). Its result side
+  // is tokenOrHooked: a hookless token sort as above, or a sort hooked INT.Int, BOOL.Bool or
+  // KVAR.KVar (tokHookOf), the three domains whose \dv text is the text of the sort's K token, so
+  // that a literal of the token syntax is read by the domain's own literal reader: Int's
+  // r"[\+\-]?[0-9]+" (domains.md:1210, 1215) by intLit, Bool's true and false (BOOL-SYNTAX), KVar's
+  // identifiers by kvarText (kk:t742-kvar-sort (3)). At every other sort with a hook the hook keeps
+  // the gate's ticket, KK-WAVE0-S2-HOOK: a String's or a Bytes' K token is a quoted literal whose
+  // text is not the \dv's, Float's literal forms are kk:t90-float-literal-forms's point (HOOK-PLAN
+  // 6.2), and MInt, a sort with a parameter, is not read. The production is a function and, where
+  // the text writes its one-value fact (oneValueWhy, the functional axiom kompile writes for a
+  // symbol declared total), has exactly one value at every string (user_manual.md:546-551;
+  // kk:t296-total-silent-hook (1)). The value at a string T (tokValue; tokArgs carries the result
+  // sort's domain to it, read at hookApp and at hookUnnamedAt alike):
+  //   - T a literal of the sort's token syntax: the token of the sort whose text is T is that
+  //     literal, which denotes the element it writes (kk:t405-hook-attribute D; t529 (3), under every
+  //     reading), written in its one spelling (intDv, boolDv, strDv): StringToInt("07") is 7;
+  //   - T no literal of it, the one value stated: t529 (4)'s open point, decided by the registry,
+  //     parameter string-to-token-no-element, default unnamed-element: one element of the sort that
+  //     no sentence names, the unnamed application itself (rule t529-unnamed-element, tokEv).
+  //     Its alternatives are -taken mutations of that rule (MUTATIONS.toml): no-model and rest;
+  //   - T no literal of it and no one-value fact written: outside t529's point, which is of a
+  //     production written total; the missing fact's answer, KK-WAVE0-L3-UNSTATED.
   syntax Bool ::= tokenSort(Map, KoreSort)          [function, total, symbol(tokenSort)]
                 | tokAttrs(List, Bool, Bool)        [function, total, symbol(tokAttrs)]   // the attributes, hasDomainValues seen, a hook seen
                 | sigSort(Map, KoreSort, String)    [function, total, symbol(sigSort)]    // a signature's sort at its row's domain
@@ -16785,8 +17078,18 @@ module KORE-NATIVE
   // which sigSort alone reads and domainSort never sees.
   syntax String ::= tokenDomain() [function, total, symbol(tokenDomain)]
   rule tokenDomain() => "hasDomainValues"
+  // string2token's result side: a hookless token sort, or a sort of tokHookOf's domains (STR2TOK).
+  syntax String ::= tokenOrHooked()           [function, total, symbol(tokenOrHooked)]
+                  | tokHookOf(Map, KoreSort)  [function, total, symbol(tokHookOf)]   // the sort's domain where it is one string2token reads, else ""
+  rule tokenOrHooked() => "hasDomainValues or a token hook"
+  rule tokHookOf(At, S:KoreSort)
+    => #if domainSort(At, S, "INT.Int") #then "INT.Int"
+       #else #if domainSort(At, S, "BOOL.Bool") #then "BOOL.Bool"
+       #else #if domainSort(At, S, "KVAR.KVar") #then "KVAR.KVar" #else "" #fi #fi #fi
   rule sigSort(At, S:KoreSort, D) => tokenSort(At, S) requires D ==String tokenDomain()
-  rule sigSort(At, S:KoreSort, D) => domainSort(At, S, D) requires D =/=String tokenDomain()
+  rule sigSort(At, S:KoreSort, D)
+    => #if D ==String tokenOrHooked() #then tokenSort(At, S) orBool tokHookOf(At, S) =/=String "" #else domainSort(At, S, D) #fi
+    requires D =/=String tokenDomain()
 
   // The \dv read (dvRead, litOf: these are tried before H1's rules, as STRSLICE's are).
   syntax DvLit ::= dvLitTok(Bool, Bool, String)  [symbol(dvLitTok)]                     // one element stated, apart stated, the decoded text
@@ -16814,10 +17117,44 @@ module KORE-NATIVE
   syntax HVal ::= hTok(String) [symbol(hTok)]
   rule litArg(dvLitTok(true, _, T), hargs(L)) => hargs(ListItem(hTok(T)) L)
   rule hookSig("STRING.token2string") => hsig(ListItem(tokenDomain()), "STRING.String")
-  rule hookSig("STRING.string2token") => hsig(ListItem("STRING.String"), tokenDomain())
+  rule hookSig("STRING.string2token") => hsig(ListItem("STRING.String"), tokenOrHooked())
   rule hookValue("STRING.token2string", ListItem(hTok(T))) => hStr(T)
   rule hookValue("STRING.string2token", ListItem(hStr(T))) => hTok(T)
   rule encodeH(R:KoreSort, hTok(T)) => vals(ListItem(strDv(R, T)))
+
+  // string2token into a sort with a hook (STR2TOK, above). tokArgs takes the arguments as hookArgs
+  // read them and, at string2token whose result sort's domain D is tokHookOf's, the String T,
+  // gives hargsTok(D, T, O), O whether the symbol's one value is stated; hookBy and hookUnnamedBy
+  // read it by tokValue. At a hookless result sort D is "" and the arguments stand (hookValue above).
+  syntax HArgs ::= hargsTok(String, String, Bool)        [symbol(hargsTok)]   // the domain, the string, the one value stated
+                 | tokArgs(String, Bool, String, HArgs)  [function, total, symbol(tokArgs)]   // the result's domain, the one value stated, the hook, its arguments read
+  syntax String ::= tokDomOf(Map, Map, KoreSymbolId)     [function, total, symbol(tokDomOf)]   // tokHookOf at the symbol's result sort
+  rule tokDomOf(At, Sy, F:KoreSymbolId) => tokHookOf(At, resultOf({Sy:Map [ F ]}:>SymDecl)) requires F in_keys(Sy)
+  rule tokDomOf(_, Sy, F:KoreSymbolId) => "" requires notBool F in_keys(Sy)
+  rule tokArgs(D, O, H, hargs(ListItem(hStr(T)))) => hargsTok(D, T, O)
+    requires H ==String "STRING.string2token" andBool D =/=String ""
+  rule tokArgs(_, _, _, A) => A [owise]
+  rule hookBy(true, _, R:KoreSort, hargsTok(D, T, O)) => tokEv(R, tokValue(D, T, O))
+  rule hookUnnamedBy(_, hargsTok(D, T, O)) => tokValue(D, T, O) ==K hTokOff   // its head's one value (section 12)
+  syntax HVal ::= tokValue(String, String, Bool) [function, total, symbol(tokValue)]   // the domain, the text, the one value stated
+                | tokInt(IntLit, Bool)           [function, total, symbol(tokInt)]
+                | tokOff(Bool)                   [function, total, symbol(tokOff)]     // T no literal of the sort; the one value stated
+                | "hTokOff"                      [symbol(hTokOff)]                     // T no literal of the sort, the one value stated
+  syntax EvRes ::= tokEv(KoreSort, HVal)         [function, total, symbol(tokEv)]      // the result sort, tokValue's value
+  // At a literal, the element it writes (kk:t405-hook-attribute D; t529 (3)), in its one spelling.
+  rule tokValue("INT.Int", T, O) => tokInt(intLit(T), O)
+  rule tokValue("BOOL.Bool", T, O) => #if T ==String "true" orBool T ==String "false" #then hBool(T ==String "true") #else tokOff(O) #fi
+  rule tokValue("KVAR.KVar", T, O) => #if kvarText(T) #then hTok(T) #else tokOff(O) #fi
+  rule tokValue(_, _, _) => hTicket(ticketHook()) [owise]   // another domain: no signature passes there (tokHookOf), so none reaches it
+  rule tokInt(intVal(I), _) => hInt(I)
+  rule tokInt(noIntLit, O) => tokOff(O)
+  rule tokOff(true) => hTokOff
+  rule tokOff(false) => hTicket(ticketUnstated())   // no one-value fact written: outside t529's point
+  // kk:t529-string2token-hooked-sort, parameter string-to-token-no-element, decided default
+  // unnamed-element: off the literals, one element of the sort no sentence names (t529 (4), first
+  // bullet), the unnamed application (evHookUnnamed, which hookRestBy writes as unnamedValue).
+  rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed
+  rule tokEv(R:KoreSort, V) => encodeH(R, V) [owise]
 
   // The token hooks at an argument that is no \dv (T766READ). kk:t296-total-silent-hook: a hooked
   // symbol declared total has exactly one value at every argument of its sorts, an argument at which
@@ -16922,7 +17259,51 @@ module KORE-NATIVE
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
     => facts(Fu |Set subClosure(supersOf(Ps, .Map)) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps), Di, In, At, Sy)
+             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
+
+  // ---- a cell below its collection (T260)
+  //
+  // A kompiled text with a cell collection writes the subsort pair of the instance's sort C into the
+  // collection's sort Y (subsort{C, Y}()), Y a cell collection's sort and C its instance sort by
+  // kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (instanceSort, section 3, "errata"), and
+  // writes both C and Y below SortKItem{} (kk:t260-cell-collection-subsort [ruling.kore]). With the
+  // prelude's triangle at the chain C < Y < SortKItem{}, in the text's theory by
+  // kk:t399-inj-coherence-convention, a cell's injection into KItem is the injection into KItem of the
+  // collection inj{C, Y}(c). Which element of Y that collection is, is t260's open point (3), the
+  // registry's parameter cell-below-its-collection, decided by KCore at the default
+  // one-cell-collection: inj{C, Y}(c) is the collection of the one instance c, as the K text's cell
+  // written where its collection stands is (t260 (1)).
+  // Under one-cell-collection (rule t260-cell-below-its-collection) the subsort sentence and the
+  // triangle hold, and the closure above keeps the pair as every written pair: subPairs reads every
+  // subsort{A, B}() attribute, the cell's into its collection among them, so section 16's match of
+  // inj{Y, KItem}(P) against inj{C, KItem}(v) is P's against inj{C, Y}(v) (matchOther, the triangle at
+  // C < Y < KItem). The reading adds no fact here and no item, and the run goes on (cellCollBy, after
+  // t770's check). What it states beyond the triangle, that inj{C, Y}(c) is Y's element symbol at c,
+  // no rule here reads: where a run turns on it, the match keeps its own answer. Under apart a cell's
+  // injection into KItem is the injection into KItem of no collection, which the subsort sentence and
+  // the triangle at a chain C < Y < SortKItem{} the text writes deny: the theory would have no model,
+  // ruled by the triangle's instance the reading refutes (t260ClashEntry). That reading is the mutation
+  // t260-apart-taken (MUTATIONS.toml), whose right side is t260Chains below. t260Items takes the text,
+  // not the point's value, so the chains are computed only by a reading that reads them: under
+  // one-cell-collection no pair is tested.
+  syntax SubItem ::= "t260Clash" [symbol(t260Clash)]
+  syntax Set ::= t260Items(Map, Map, List)               [function, total, symbol(t260Items)]    // symbols, attributes, the written pairs
+               | t260Chains(Map, Map, List, List, Map)   [function, total, symbol(t260Chains)]   // .., the cell declarations, the written pairs, supersOf
+               | t260At(Bool)                            [function, total, symbol(t260At)]
+  syntax Bool ::= t260NoModel(Facts)                     [function, total, symbol(t260NoModel)]
+  syntax String ::= t260ClashEntry() [function, total, symbol(t260ClashEntry)]
+  rule t260ClashEntry() => "kk:t399-inj-coherence-convention"
+  rule t260NoModel(facts(Fu, _, _, _, _)) => t260Clash in Fu
+  rule [t260-cell-below-its-collection]: t260Items(_:Map, _:Map, _:List) => .Set
+  // A written pair (C, Y), Y a cell collection's sort whose instance sort is C, and SortKItem{} in Y's
+  // cone (coneList, every sort reached from Y upward): the chain C < Y < SortKItem{}.
+  rule t260Chains(_, _, _, .List, _) => .Set
+  rule t260Chains(Sy, At, Cs, ListItem(subPair(C:KoreSort, Y:KoreSort)) L, M)
+    => t260At(instanceSort(Sy, At, Cs, Y) ==K someSort(C) andBool kitemSort() in coneList(M, supersAt(M, Y), SetItem(Y)))
+       |Set t260Chains(Sy, At, Cs, L, M)
+  rule t260Chains(Sy, At, Cs, ListItem(_) L, M) => t260Chains(Sy, At, Cs, L, M) [owise]
+  rule t260At(true) => SetItem(t260Clash)
+  rule t260At(false) => .Set
 
   // The sorts with a sort below them in the closed relation (section 12b's named injections, lane
   // KDCOLL4): each sort B of a written pair (A, B). A chain X < .. < B of the closure ends in a

@@ -439,39 +439,26 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "no sentence fixes f()'s value, so whether k(b) is k(a)'s element is a fact the theory does not decide and the default end is the conditioned list of k(b) cut by k(a) and c under their meet (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = f() (rule t12-ctor-equation-read), and f() is t13's rest, a request for a reading (rule t13-rest), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation, which may bear on that fact, among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
 
-# r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2).
-# t469 (1) makes the two range maps two elements under every reading, so the text settles the start
-# final (end.toml's argument); kore.k reads no one-way fact at a hooked function symbol (rule
-# t801-unless-equated-one-way) and answers KK-WAVE0-L3-UNSTATED (krust krun of this branch's kore.k
-# plus answer.ts). While waived the control kills nothing: the injective-word mutant it was written for
-# reaches the expectation itself, and rests on the mutation waiver below. From CONDEND2 to SPLITGATE
-# kore.k split on \exists X. g(X, X) there and answered a conditioned list; since SPLITGATE a split
-# whose verdict rests on a fact kore.k does not read (here the hooked elem's one-way fact) keeps the
-# ticket (kore.k rule t423-condnf-read), so the answer is `reaches` again, and the mutant that takes
-# the split there rests on the second mutation waiver below.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t469-rangemap-element-choice-writings"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "t469 (1) states [0, 1) r|-> 1 and [0, 1) r|-> 2 as the range maps binding 0 to 1 and 0 to 2, two elements under every reading, so g(X, X) => b does not apply and the start is final (end.toml's argument); kore.k does not read r|->'s one-way fact from the hook, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether the two are apart"
-
+# r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
+# (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
+# elements under every reading, so the text settles the start final. Until T469APART kore.k read no
+# one-way fact at the hooked elem and answered KK-WAVE0-L3-UNSTATED, and c1784's expectation was
+# waived; since T469APART the matcher reads r|->'s one way at two ground elements at proper Int
+# ranges (rule t469-element-proper-range-one-way) and c1784 reaches its end (krust krun and answer.ts,
+# T469APART), so that waiver is gone. The two mutation waivers below rested on it (while_waived c1784)
+# and now stand on their own arguments.
 [[waiver]]
 check = "mutation"
 mutation = "t469-injective-attribute-injective-word-taken"
-while_waived = ["native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"]
 cites = "kk:t469-rangemap-element-choice-writings"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1784's waived expectation: taken, r|-> is one way by its attribute and the run reaches c1784's end, {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k reads r|->'s one-way fact at proper ranges and the expectation waiver goes, the two answer alike and this mutation has no killer at Int keys, the readings of injective-attribute giving one end at every text whose values are stated there. A text at non-Int bounds no longer separates them: under kk:t806-rangemap-non-int-arguments a pair with a non-Int bound has no value, so such a start has none under both readings. The remaining routes (a junk Range element, kk:t761 (4)/(5) leaving r|->'s value there unstated; a signature kk:t405-hook-attribute (2) does not cover) give one end under both readings wherever r|->'s values are stated, except where injective-word leaves no model (t469 (3)); the equivalence argument is on the owner's list (lane T806, 2026-11-30)"
+reason = "no killer found by meaning (T469FIX, a8's ruling 3 (a) tried): taken, r|-> is one way by its attribute at every argument, whatever sentences stand (t469's injective-word). Every other point at its decided default, the sentence it adds is entailed by the default wherever r|-> is at a RangeMap:Range pair: at a proper Int range (1) makes r|-> one way under every reading; at an empty or reversed Int range r|-> has no value under the decided empty-range-no-value (row rangemap-empty-range-element), and an application with no value shares nothing (t469 (3)); at a bound that is no Int it has none by kk:t806-rangemap-non-int-arguments (3); at a signature kk:t405-hook-attribute [ruling.kore] (2) does not cover, under the decided hook-carries (kk:t207-hook-result-sort (7), row hook-at-declared-sort) the symbol is RANGEMAP.elementRng at its declared sorts, and these hold there as at a covered signature (a8's ruling of 2026-11-30, T469PSIG; at (Range, N) : R, N hooked INT.Int, kore.k answers KK-WAVE0-S2-HOOK now, TICKETS.toml's KK-HOOK-DECLARED-SORT-UNREAD). The two part only at a Range element that is no RangeMap:Range pair (kk:t761-library-constructor-sorts (5) states no no-junk, so such elements exist in some model of every text; a further constructor of Range, as the probe's j, builds one), where r|->'s value is unstated under the default and injective-word adds its no confusion: there kore.k answers a ticket before the point, so no answer by value parts them (probed by krust krun of kore.k and answer.ts, T469FIX: g(X, X) => b at g(elem(j, 1), [0, 1) r|-> 1), j a second constructor of Range, answers unsupported(\"KK-WAVE0-S2-RANGE-ARG\"); with a sentence elem(j, 1) = [0, 1) r|-> 1 added, unsupported(\"KK-WAVE0-S2-HOOK-EQ\")). Since T469APART the matcher reads r|->'s one way at two ground elements at proper Int ranges (rule t469-element-proper-range-one-way), tried before the one-way fact the edit changes, so at native/controls/c1784-kdfollowc-t469-rangemap-nonlinear the mutant reaches kore.k's answer, the end (by the rules; the mutant not built). Whether the two give one end wherever no term denotes such an element (the argument by model repair: a default model with r|-> given no value off the pairs) is with the owner (T469FIX hand-back, 2026-11-30); reading such an element is the work ticket KK-RANGE-NONPAIR-ELEMENT (TICKETS.toml, NOT BUILT), which would give this mutant a killer"
 
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-unread-split-taken"
-while_waived = ["native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"]
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1784's waived expectation: taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; once kore.k reads the fact (r|->'s one way at proper ranges) the verdict at c1784 is apart under both and the mutant needs another unread source to be told apart (a hooked symbol whose fact kore.k still does not read, or a sentence no reader takes)"
+reason = "no unwaived killer by construction: the mutant splits exactly where kore.k keeps a ticket, so wherever the two part kore.k's answer is a ticket, which no control's end states. Until T469APART c1784's waived expectation carried this waiver (while_waived): taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; since T469APART kore.k reads the fact (r|->'s one way at two ground elements at proper Int ranges, rule t469-element-proper-range-one-way), the verdict at c1784 is apart under both, c1784's expectation waiver is gone, and the mutant's other unread sources (a hooked symbol whose fact kore.k still does not read, such as r|->'s apart fact against .RangeMap at g(X, X) against g([0, 1) r|-> 1, .RangeMap), or a sentence no reader takes) likewise leave kore.k a ticket wherever the two part"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops (c1275, c1277, c1279, c1281,
@@ -600,6 +587,21 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t336-ite-own-hook"
 ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
 reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
+
+# RANGEMAP.elementRng declared at (Range, N) : R, a signature K's text does not state (T469PSIG; a8's
+# ruling of 2026-11-30): under the registry's decided hook-carries (kk:t207-hook-result-sort (7)) elem
+# is the library operation at its declared sorts, so the default end is {g(m1, m2)}, the two range
+# maps binding the key 0 to 1 and to 2 (end.toml's argument). kore.k does not carry this hook to the
+# declared sorts and answers KK-WAVE0-S2-HOOK (TICKETS.toml, KK-WAVE0-S2-HOOK). The work
+# that closes it is reading such a symbol as the library operation at those sorts (TICKETS.toml,
+# KK-HOOK-DECLARED-SORT-UNREAD, NOT BUILT).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2186-kdt469apart-t469-hook-declared-sort/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t207-hook-result-sort"
+ticket = "KK-HOOK-DECLARED-SORT-UNREAD"
+reason = "hook-carries (row hook-at-declared-sort, decided): a production of the text's own at sorts at which K's text does not state its hook is the library operation at its declared signature, so elem([0, 1), 1) and elem([0, 1), 2) are the range maps binding 0 to 1 and to 2 by kk:t469-rangemap-element-choice-writings (1), two range maps, g(X, X) => b does not apply and the start is final; kore.k does not read RANGEMAP.elementRng at this declared signature and answers KK-WAVE0-S2-HOOK (krust krun and answer.ts, T469PSIG)"
 
 # A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
 # every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
