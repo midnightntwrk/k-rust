@@ -1406,6 +1406,12 @@ mod tests {
     /// by the unifier's own substitution (`X := s(z)` into `wrap(X)`).
     #[test]
     fn keeps_a_ground_anywhere_redex_an_equation() {
+        // `s` and `z` are constructors kk:t400's reader's test selects, their F1 sentences
+        // written, so binding `X` to `s(z)` rests on t400's `one-value`, which a default run
+        // takes; outside every run it withholds and keeps `X = s(z)` an equation. The subject
+        // here is the anywhere redex, not that count.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let result = unify_anywhere("wrap{}(s{}(z{}()))", "wrap{}(z{}())");
         let UnificationResult::Unified(unified) = &result else {
             panic!("wrap(s(z)) equals wrap(z): {result:?}");
@@ -1499,6 +1505,10 @@ mod tests {
 
     #[test]
     fn keeps_constructor_pairs_unchanged_beside_anywhere_symbols() {
+        // As in `keeps_a_ground_anywhere_redex_an_equation`: binding `X` to `z` rests on t400's
+        // `one-value` at the selected constructor `z`, which a default run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert!(matches!(
             unify_anywhere("s{}(X:SortNat{})", "z{}()"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
