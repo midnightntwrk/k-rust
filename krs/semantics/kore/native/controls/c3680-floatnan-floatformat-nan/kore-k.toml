@@ -17,16 +17,18 @@
 #   version read: a value that is not real is written nan at a, b, e, f and g and NAN at A, E, F and G, with
 #   a minus sign before it where the value's sign is negative and nothing more with no flag; (5)(a): no
 #   width, no padding. So at a positive NaN the strings are "nan" and "NAN" (rule
-#   t472-floatformat-nan-sign, lane FLOATNAN). ff is not total, but t472 states its value here, so each
+#   t90-nan-literal-sign-floatformat, lane CLOSE3, which c2346 controls at binary64; this control adds a
+#   NaN of binary32 and an upper-case letter). ff is not total, but t472 states its value here, so each
 #   application has that one value. c is a constructor and nothing applies to c-terms: the default end
 #   {c("nan", "NAN")}.
 #   The strict end. Under nan-literal-sign's reading rest the sign is the interpretation's, so each string
 #   is "nan" or "-nan" ("NAN" or "-NAN"), the text naming neither (t472 (4)(d): "which sign the NaN
 #   literal's value has is not stated"). So the strict end is open on kk:t90-float-literal-forms, and the
 #   default end follows from the registry's decided reading.
-#   What this control tells. Before lane FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under the
-#   probe t90-nan-literal-identity-negative-nan-taken the end is {c("-nan", "-NAN")}; under
-#   t90-nan-literal-sign-rest-taken, c of the two unnamed applications.
+#   What this control tells. Before lanes CLOSE3 and FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here.
+#   Under t90-nan-literal-sign-floatformat-rest-taken, c of the two unnamed applications. (kore.k writes
+#   the sign at floatFormat by its own rule, not through signFloat, so t90's negative-nan and rest mutants
+#   at signFloat do not reach this control.)
 
 [inputs]
 DEF = { "$file" = "c3680-floatnan-floatformat-nan.kore" }
