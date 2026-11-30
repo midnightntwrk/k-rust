@@ -5490,37 +5490,32 @@ module KORE-NATIVE
   //     the matching's valuation (k(c) is a);
   //   - where they are apart or the premise fails, it says nothing of Q(Vs);
   //   - where the match or the premise has no verdict (k(b) against k(c) = a, b and c stated apart
-  //     by no sentence), whether it applies is not known: Q(Vs) is that element whether it does or
-  //     not (where b is c's element, k(b) is a's), but which other element the equation makes it is
-  //     a fact the matcher does not decide, and the evaluation stops on that verdict's reason, as an
-  //     overload equality's does (rule [t12-ctor-equation-undecided]; k-rust-a8's ruling of
-  //     2026-11-30, READCTOR2).
-  // The reason it stops: an equation that bears on Q(Vs) at an undecided verdict may, together with
-  // other sentences, decide a fact the step at Q(Vs) rests on (c = b written beside k(c) = k(a), at
-  // k(b) against k(a)), and that combination is not derived here, as a function's read equations'
-  // is not (f(a) = b and f(c) = d, b and d apart, decide that a is not c, which the matcher does not
-  // derive). The alternative, the term standing at an undecided verdict (mutation
-  // t12-ctor-equation-undecided-stands-taken, kore.k from READCTOR to READCTOR2), gives the step the
-  // term Q(Vs) as if the equation said nothing of it.
-  // Stop or stand (k-rust-a8's question of 2026-11-30, READCTOR3; its ruling, READCTOR4). Since
-  // READCTOR4 every constructor equation is unread in section 5b's split gate, which keeps the
-  // ticket where the equation meets its closed set (rule [t423-condnf-ctor-combined]); a standing
-  // Q(Vs) is within the state of every split it reaches, so Q is among the split's terms, and there
-  // the gate keeps the ticket whichever rule is here (c1286, c1287, c1660: krust krun of this
-  // rule's mutant, READCTOR4). It was asked whether the term may stand, the conditioned end then
-  // denoting exactly where the equation's match or premise holds. It does not. The end's condition
-  // is W2's predicate \ceil(\and(L, T)) and W1's
-  // cut, which denote where the state meets the rule's left side (../SCHEMA.md 2.3, CONDNF), not
-  // where the equation applies: in c1660's model k(0) = k(1) = k(2) = {0}, k(b) is k(a)'s element and
-  // b is not c. Standing, Q(Vs) still denotes its own element in every model, so each final denotes
-  // the right set in each model; what fails is the split's ground, a fact the theory does not decide
-  // (kk:t423-unstated-fact-conditional-end (6)(ii)), and the equation alone can decide it through its
-  // verdict at the left side, which the step never evaluates: with k(a) = k(b) the only sentence, a,
-  // b, c and k one value each by kk:t400-ctor-functional's default, and k(a) => c at the start k(b),
-  // k(b) is k(a)'s element in every model and the step is decided, while standing, k(b) is split on
-  // against k(a) and the end is a conditioned list (c1286; krust krun of this rule's mutant over
-  // 8f18c3c0ae's gate, READCTOR3), which the gate since READCTOR4 refuses too. So the term does not
-  // stand there either, and the evaluation stops on the verdict's reason wherever it is undecided.
+  //     by no sentence), whether it applies is not known, and the term stands as written: the
+  //     remaining written equations are judged, and where none applies the value is Q(Vs) itself
+  //     (rule [t12-ctor-equation-undecided]; k-rust-a8's ruling of 2026-11-30, READCTOR5).
+  // Why the term may stand. Q(Vs), an application of a constructor-like symbol to values, denotes
+  // its own element in every model, whatever the equation says of it: where the equation applies,
+  // its right side names that same element again (where b is c's element, k(b) and a are one), and
+  // where it does not, it says nothing of Q(Vs). So a state or a final holding Q(Vs) denotes the
+  // right set in every model either way, for the reason an unnamed application left in an end does
+  // (../SCHEMA.md 2.3, "A value the text names none of"). That holds whatever stopped the verdict:
+  // an undecided match, a premise kore.k cannot evaluate, a ticket inside it; the value Q(Vs)
+  // denotes never depends on whether the equation applies.
+  // What standing does not settle is a fact a later step rests on that the equation, alone or with
+  // other sentences, may decide: with k(a) = k(b) and k(a) => c at the start k(b), k(b) is k(a)'s
+  // element in every model, while the matcher, which does not derive it, finds k(a)'s left side
+  // undecided at k(b). A verdict the matcher decides holds in every model of the theory, the
+  // equation's included, so only an undecided one can rest on such a fact; where kore.k does not
+  // split on it, the ticket stands, and where it does (section 5b), the split
+  // gate counts every read constructor equation among the unread and keeps the ticket where the
+  // equation applies a symbol or is written at a sort of its closed set (rules
+  // [t423-condnf-ctor-combined], [t423-condnf-unread]); a standing Q(Vs) lies within the state of
+  // every split it reaches, so Q is among the split's terms and the equation, which applies Q,
+  // meets the set: the gate keeps the ticket there (c1286, c1287, c1660). Stopping on the verdict's
+  // reason here (mutation t12-ctor-equation-undecided-stops-taken, kore.k from READCTOR2 to
+  // READCTOR4) adds nothing where a split is reached, and where none is, it refuses an end the text
+  // settles: k(c) = a alone, at the start k(b) with no rewrite axiom, the end is {k(b)}
+  // (native/controls/c1993-kreadctor5-t12-ctor-equation-stands-final).
   syntax EqAx ::= written(EqAx) [symbol(written)]
   syntax List ::= ovlEqsOnly(List)  [function, total, symbol(ovlEqsOnly)]
                 | writtenOnly(List) [function, total, symbol(writtenOnly)]
@@ -5538,7 +5533,7 @@ module KORE-NATIVE
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
   rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _, _, E:EqAx, _) => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
-  rule [t12-ctor-equation-undecided]: writtenBy(eqStop(X), _, _, _, _:KoreSymbolId, _:KorePatterns, _, _) => X
+  rule [t12-ctor-equation-undecided]: writtenBy(eqStop(_), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evFnUnit(unitOf(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, A)
   // The unit law (kk:t100-ctor-unit [ruling.kore] (2); "the unit law", section "axiom kinds"). At a
   // constructor c with unitLaw(e), c(V, e()) is V and c(e(), V) is V; where neither argument is

@@ -38,22 +38,19 @@ k(a)'s element), while every pattern without \next or \rewrites denotes the same
 denoting {2, 3}. So under at-least-one no end of t423 (5)'s kind exists, t423 (7) rules no other
 form, and none is stated here: the strict end is open on t400, and in default mode it is the
 conditioned list, the [default_end] below.
-What this control tells apart (k-rust-a8's ruling of 2026-11-30, READCTOR4: why an undecided
-equation must stop). kore.k reads k(a) = k(b) as an equality of k (rule [t12-ctor-equation-read]).
-At the start its verdict at k(b), a against b, is undecided (no sentence states a and b apart or
-one), so the evaluation stops on that verdict's reason (rule [t12-ctor-equation-undecided]): the
-answer is unsupported("KK-WAVE0-L3-UNSTATED"), which FLOW.toml waives. The mutation
-t12-ctor-equation-undecided-stands-taken (MUTATIONS.toml) leaves k(b) standing, as if the equation
-said nothing of it; the step then rests on whether k(b) is k(a)'s element, which the equation
-decides and kore.k does not derive. Split there, the end would be a conditioned list that cuts the
-start by k(a), a fact the theory decides: the claim of a conditioned list the equation decides.
-Under 8f18c3c0ae's split gate, which counted an equation no other read sentence shares a symbol
-with as read, the mutant made that split and this control told the two apart (krust krun of
-READCTOR3's mutant kcompile and answer.ts). Since READCTOR4 the gate counts the equation among the
-unread, and it applies k and a of the split's terms (rule [t423-condnf-ctor-combined]), so the
-mutant keeps the ticket at the split too and the two answer alike here (krust krun of the
-mutant's own kcompile and answer.ts, READCTOR4): this control kills neither, and FLOW.toml's
-mutation waiver for the stands mutant stays.
+What this control shows (k-rust-a8's rulings of 2026-11-30, READCTOR4 and READCTOR5). kore.k reads
+k(a) = k(b) as an equality of k (rule [t12-ctor-equation-read]). At the start its verdict at k(b),
+a against b, is undecided (no sentence states a and b apart or one), so k(b) stands as written
+(rule [t12-ctor-equation-undecided], READCTOR5), which denotes k(b)'s element in every model. The
+step then rests on whether k(b) is k(a)'s element, which the equation decides and kore.k does not
+derive. Split there, the end would be a conditioned list that cuts the start by k(a), a fact the
+theory decides. Under 8f18c3c0ae's split gate, which counted an equation no other read sentence
+shares a symbol with as read, a standing k(b) was split on, and kore.k then stopped on the
+verdict's reason instead (READCTOR2 to READCTOR4). Since READCTOR4 the gate counts the equation
+among the unread, and it applies k and a of the split's terms (rule [t423-condnf-ctor-combined]),
+so it keeps the ticket at the split: the answer is unsupported("KK-WAVE0-L3-UNSTATED"), which
+FLOW.toml waives, under the stop and the stand alike (krust krun of each one's own kcompile and
+answer.ts, READCTOR4 and READCTOR5).
 '''
 
 [[end]]
