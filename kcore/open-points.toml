@@ -8,10 +8,11 @@
 # Fields of each [[parameter]]:
 #   name     a stable descriptive name: the Rust identifier, error code and wire value. Never a catalogue id.
 #   entry    the catalogue entry's full id, kk:<dir> (krs/semantics/kore/texts/<dir>/entry.toml).
-#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. On a
-#            departure (kind = "depart") it may also be "rest", the decision's reserved outcome, with no
-#            [[reading]] of that name: where the text gives a value and the decision is rest (a8, 2026-11-28).
-#            Strict mode answers open there, and default mode rest.
+#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided. Every
+#            row's default and picks name a [[reading]] of its entry, an aliasing reading (same_as)
+#            included, on a departure as on any row. "rest" is no exception: it names the entry's reading
+#            rest, which states the choice per interpretation (krs/semantics/kore/SCHEMA.md 2.2; a8,
+#            2026-11-30, withdrawing the 2026-11-28 reserved outcome).
 #   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
 #            lists every reading it can pick. The run records the reading picked at each instance.
 #   reason   KCore's one-line reason for the default.
@@ -37,8 +38,7 @@
 # the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
 # The check (with the full-id checker, L18a):
 #   - every entry exists;
-#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, or, on a departure,
-#     rest;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names, rest included;
 #   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
 #   - names are unique and contain neither "kk:" nor a t<digits> id.
 #   - rows of one entry carry distinct points, and a point is lower-case words joined by hyphens;
@@ -1140,11 +1140,11 @@ reason = '''Array offers fixed-sized maps from Int to KItem, to be used only thr
 status = "decided"
 lean = "Differs from rest. kEq compares ground terms with GroundTerm.cmp (KcoreSpec/Hooks.lean:205). It compares constructor arguments and list elements structurally (KcoreSpec/Value.lean:57-61,73-79), giving representations on these arr values."
 columns = [
-  { source = "text", relation = "departs", outcome = "map identity gives no model; constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:72" },
-  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
-  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
+  { source = "text", relation = "departs", outcome = "map identity gives no model; constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:79" },
+  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates: representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
+  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates: representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
   { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only)", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
+  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only): representations' answer at the pair, one of the answers rest allows, taken in every run instead of left to the interpretation", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
 ]
 
 [[parameter]]
