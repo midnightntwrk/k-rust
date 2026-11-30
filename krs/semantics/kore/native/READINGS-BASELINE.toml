@@ -495,6 +495,9 @@ strict = false
 # kk:t811-function-attribute-arguments (2026-11-30): waits on its KCore row; kore.k answers a named ticket there.
 "kk:t811-function-attribute-arguments#by-name" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t811-function-attribute-arguments#exact-pattern" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# kk:t818-kore-anywhere-apart (2026-11-30): waits on its KCore row (kore-anywhere-apart).
+"kk:t818-kore-anywhere-apart#congruence-apart" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t818-kore-anywhere-apart#written-only" = { status = "uncovered", waits_on = "KDEFAULTS" }
 # kk:t808-floatformat-hex-zero (2026-11-30): aliases of kk:t472-floatformat-mpfr-precision/zero-sign,
 # their status the targets'; kore.k computes no STRING.floatFormat value (FLOAT5).
 "kk:t808-floatformat-hex-zero#negative-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
