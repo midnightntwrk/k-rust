@@ -6175,7 +6175,7 @@ module KORE-NATIVE
   // (../SCHEMA.md 2.3, the finals row). No such end is written: the run answers the ticket
   // KK-END-UNBOUND-NAME, which names the guard (TICKETS.toml). No decided input reaches it: a state's
   // free variables are the start's (section 4b, ngSucc) and a right side's variable its left side
-  // lacks is the rules gate's (KK-WAVE0-S2-RHS-VAR).
+  // lacks is the rules gate's (KK-WAVE0-S2-UNBOUND-VAR; before KDRENAME2 -RHS-VAR).
   rule [t423-condnf-final-unbound]: <k> judged(_, _, Sg, St:KorePattern, Res, noLeast, _, _, _, _)
         => ended(stopEnd(unsupported(ticketUnboundName()))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
@@ -6331,15 +6331,19 @@ module KORE-NATIVE
   // priority restriction of equations: section 6 reads the equation axioms, section 7 evaluates.
 
   // The tickets of the equation slice, each produced in one place.
-  //   KK-EQ-S1: a construct slice 1 of the equations does not read: \mu, \nu, \forall, \next,
-  //     \rewrites, \dv or an application of a hooked symbol in a premise or a value; an \exists
-  //     that matching does not determine, or one in a right side (kk:t121-eq-rhs-exists-ml,
-  //     kk:t312-eq-exists-unconfined, kk:t313-eq-exists-determined); a set variable, a variable
-  //     left unbound, a sort-parametric or hooked function symbol (the hook slices; its equations
-  //     are sentences beside the hook, kk:t193-hook-eq-user, ordered by kk:t12-eq-priority-owise,
-  //     kk:t341-hook-eq-owise); a function symbol inside an argument pattern; several values where
-  //     a term has one; owise{}() in another form, anywhere, or a priority string with an escape
-  //     on an equation axiom (unreadNum, section 1).
+  //   KK-EQ-S1: a construct slice 1 of the equations does not read that no form ticket names:
+  //     an application or a bound variable where a premise is due (jdg); several values where
+  //     a term has one (before KDRENAME3 also an equation's unread marks, owise{}() in another
+  //     form, anywhere, or a priority string with an escape, unreadNum, section 1: the rule
+  //     attribute's construct, which answers KK-WAVE0-S2-ATTR since). Since KDONETICKET a symbol, an application
+  //     with sort arguments or an argument pattern answers the gate's ticket (section 10), and
+  //     since KDRENAME2 a connective (\forall, \next, \rewrites, \iff, an \exists in a right side,
+  //     kk:t121-eq-rhs-exists-ml, among them), a set variable, or a variable nothing binds
+  //     answers the form's ticket, KK-WAVE0-S2-CONNECTIVE, -SETVAR or -UNBOUND-VAR (formTicket,
+  //     section 10), as at a rule's side; before, all KK-EQ-S1. A premise's \exists-bound
+  //     variable that no \in conjunct binds is bound, by the \exists: what is missing is a witness
+  //     for it, KK-WAVE0-S2-EXISTS-WITNESS (KDRENAME3, k-rust-a8's ruling of 2026-11-30; ev's and
+  //     jdg's rules at exWit, below).
   //     Also two equation axioms whose numbers are open (kk:t409's form) where both bear in one
   //     run: the entry's readings are stated of one axiom, and it does not rule whether two such
   //     axioms' numbers vary together (as for rules, open point 4). kk:t425's form leaves no
@@ -6894,7 +6898,8 @@ module KORE-NATIVE
   // \bottom, which is empty (kk:t128-eq-rhs-bottom); \and of a term and a predicate (the ensures,
   // kk:t15-eq-ensures [ruling.kore]: the term's value where the predicate holds, empty where it
   // fails); \or, the union (kk:t244-eq-many-valued-no-functional (1)). Anything else is
-  // unsupported(KK-EQ-S1).
+  // unsupported of its form's ticket (formTicket, section 10: a connective, a set variable, an
+  // unbound variable; KK-EQ-S1 before KDRENAME2).
 
   //   evNoModelAt(Id): the same, ruled by the settled entry Id;
   //   evNeeds(Pm, Rds): the value rests on the parameter Pm, which no reading of Sg fixes yet; Rds
@@ -7008,6 +7013,20 @@ module KORE-NATIVE
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
   rule ev(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => vals(ListItem(Th:Map [ `kore'ElemVar`(X, S) ]))
     requires `kore'ElemVar`(X, S) in_keys(Th)
+  // A variable a premise's \exists binds (exWit, jdg's \exists rule) that no \in conjunct bound:
+  // it is bound, and what kore.k lacks is a witness for the existential, an element at which the
+  // body holds (the \exists denotes the union over every element of the variable's sort; kore.k
+  // does not range over a carrier). KK-WAVE0-S2-EXISTS-WITNESS, never KK-WAVE0-S2-UNBOUND-VAR
+  // (KDRENAME3, k-rust-a8's ruling of 2026-11-30, point 4).
+  rule [exists-witness]: ev(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => evStop(unsupported(ticketExistsWitness()))
+    requires notBool `kore'ElemVar`(X, S) in_keys(Th) andBool exWit(`kore'ElemVar`(X, S)) in_keys(Th)
+  // The mark: a key of the valuation of its own sort, so that no rule reading an element variable's
+  // binding (ev above, bindIns, merged) reads it.
+  syntax ExWit ::= exWit(KorePattern) [symbol(exWit)]
+  syntax Map ::= exBind(Map, KorePattern)  [function, total, symbol(exBind)]
+               | exMark(Map, KorePattern)  [function, total, symbol(exMark)]
+  rule exBind(Th:Map, V:KorePattern) => exMark(removeAll(Th, SetItem(V)), V)
+  rule exMark(Th:Map, V:KorePattern) => Th:Map [ exWit(V) <- true ]
   // kk:t405-hook-attribute (A): a symbol declared hook{}("H") at a passing signature is H's
   // operation, a sentence of the theory that names no place, so it is applied wherever the
   // application stands: the start, a rule's right side or requires, an equation's premise or right
@@ -7022,7 +7041,7 @@ module KORE-NATIVE
     => evAnd(Cx, Sg, Stk, Th, B, A)
     requires isPred(A) andBool notBool isPred(B)
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
-  rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv (section 11), else KK-EQ-S1
+  rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv (section 11), else evOther's ticket
 
   // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
   // The predicate is judged first: where it fails the value is empty whatever T answers. Where it
@@ -7265,13 +7284,15 @@ module KORE-NATIVE
     => applyEqs(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), F, Vs, cxEqs(Cx, F))
 
   // The equations' marks first: an unread number (an escape, owise of another form, anywhere) is
-  // unsupported. Then the parameter the value rests on, forked on where no reading of Sg fixes it
-  // yet (section 8): an equation whose number is open (numOpen: t409's form; two such at once are
-  // unsupported, KK-EQ-S1). Fork whenever f has such an equation: the end comparison of section 8
-  // removes the forks that do not bear, and none that bears is missed. A non-executable equation
-  // (kk:t214-eq-nonexec-owise) is no fork since KD-DECIDE4: the registry decides its point, and
-  // valued takes the default (nonExecInOrder, below).
-  rule applyEqs(_, _, _, _, _, Es) => evStop(unsupported(ticketEqS1()))
+  // the construct of a mark kore.k does not read, the rule attribute's ticket as at a rewrite axiom
+  // (unreadNum, section 1; ticketAttr, section 10; KDRENAME3, k-rust-a8's ruling of 2026-11-30: one
+  // construct, one ticket; KK-EQ-S1 before). Then the parameter the value rests on, forked on where
+  // no reading of Sg fixes it yet (section 8): an equation whose number is open (numOpen: t409's
+  // form; two such at once are unsupported, KK-EQ-S1). Fork whenever f has such an equation: the end
+  // comparison of section 8 removes the forks that do not bear, and none that bears is missed. A
+  // non-executable equation (kk:t214-eq-nonexec-owise) is no fork since KD-DECIDE4: the registry
+  // decides its point, and valued takes the default (nonExecInOrder, below).
+  rule applyEqs(_, _, _, _, _, Es) => evStop(unsupported(ticketAttr()))
     requires anyEqNum(Es, unreadNum)
   rule applyEqs(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => numNeed(Cx, Sg, Stk, F, Vs, Es, openOf(Es, .List))
     requires notBool anyEqNum(Es, unreadNum)
@@ -7569,7 +7590,8 @@ module KORE-NATIVE
   // An argument pattern ctorTerms does not read: the construct the gate names in a rule's left side
   // (lhsGates, the walk of ctorTerm's forms), wherever it stands (k-rust-a8's ruling, 2026-11-30):
   // a function symbol KK-WAVE0-S2-FN-LHS, a hooked one -HOOK-LHS, a \dv of no domain read -DV-LHS,
-  // a sort-parametric one -PARAM, a connective -SIDE. Before KDONETICKET, KK-EQ-S1.
+  // a sort-parametric one -PARAM, a connective -CONNECTIVE and a set variable -SETVAR (formTicket;
+  // -SIDE before KDRENAME2). Before KDONETICKET, KK-EQ-S1.
   rule [one-ticket-arg]: jdgEq(Cx, _, _, eqn(_, _, Ts:KorePatterns, _, _, _), _)
     => eqStop(evStop(unsupported(gateTicket(lhsGates(cxSy(Cx), cxAt(Cx), Ts)))))
     requires notBool ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
@@ -7822,9 +7844,20 @@ module KORE-NATIVE
   rule jdg(Cx, Sg, Stk, Th, \ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) => ceilOf(cxFa(Cx), ev(Cx, Sg, Stk, Th, P))
   rule jdg(Cx, Sg, Stk, Th, \floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => jdg(Cx, Sg, Stk, Th, P)
     requires isPred(P)
+  // A premise's \exists binds its variable in its body: the body is judged with the variable out
+  // of the valuation (an outer binding of the name is shadowed) and marked bound by the \exists
+  // (exBind), so that where no \in conjunct binds it the evaluation names a witness it lacks, not
+  // an unbound variable ([exists-witness], below; KDRENAME3, k-rust-a8's ruling of 2026-11-30).
   rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
-    => jdOf(conj(Cx, Sg, Stk, removeAll(Th, SetItem(`kore'ElemVar`(X, S))), conjOf(B)))
-  rule jdg(_, _, _, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
+    => jdOf(conj(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), conjOf(B)))
+  // A bound variable where a premise is due is a term there, as an application is: KK-EQ-S1; an
+  // \exists-bound one is bound too, witnessed or not (exWit). Any other form jdg does not read
+  // (\iff, \forall, \next, \rewrites, \floor of no predicate, a set variable, a variable nothing
+  // binds) is named by formTicket as at a rule's side (KDRENAME2, k-rust-a8's ruling of 2026-11-30;
+  // before, KK-EQ-S1); an application or a \dv keeps KK-EQ-S1.
+  rule jdg(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => jStop(evStop(unsupported(ticketEqS1())))
+    requires `kore'ElemVar`(X, S) in_keys(Th) orBool exWit(`kore'ElemVar`(X, S)) in_keys(Th)
+  rule jdg(_, _, _, _, P:KorePattern) => jStop(evStop(unsupported(formTicket(P, ticketEqS1())))) [owise]
   rule jdgOr(_, _, _, _, .KorePatterns) => jFails
   rule jdgOr(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => jOr(jdg(Cx, Sg, Stk, Th, P), jdgOr(Cx, Sg, Stk, Th, Ps))
 
@@ -8640,7 +8673,7 @@ module KORE-NATIVE
                   | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar, but one operand at a binary alias (KK-ALIAS: section 15, with -REC and -CAPTURE)
                   | ticketClaim()     [function, total, symbol(ticketClaim)]      // a claim sentence
                   | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // retired by KDCOREA: no rule produces it (section 2, t02-sort-instance)
-                  | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
+                  | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rewrite or equation axiom's mark not read (unreadNum, section 1; prepareAt, applyEqs)
                   | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other
                   | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv not read: another sort, or an escape
                   | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side, not read: another sort (H3)
@@ -8648,9 +8681,13 @@ module KORE-NATIVE
                   | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
                   | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol no row of the table reads (H1, H2, H3), no C1 hook
                   | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
-                  | ticketSide()      [function, total, symbol(ticketSide)]       // another form in a side or the start
-                  | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
-                  | ticketNonGround() [function, total, symbol(ticketNonGround)]  // a start that is not ground
+                  | ticketSide()      [function, total, symbol(ticketSide)]       // retired by KDRENAME2: no rule produces it (formTicket)
+                  | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // retired by KDRENAME2: no rule produces it (ticketUnboundVar)
+                  | ticketConnective() [function, total, symbol(ticketConnective)] // a connective or quantifier no reader reads where it stands (formTicket)
+                  | ticketSetVar()    [function, total, symbol(ticketSetVar)]     // a set variable no reader reads (formTicket)
+                  | ticketUnboundVar() [function, total, symbol(ticketUnboundVar)] // an element variable nothing binds (formTicket, varsGate, reqVarsGate)
+                  | ticketExistsWitness() [function, total, symbol(ticketExistsWitness)] // a premise's \exists-bound variable no \in conjunct binds (ev's [exists-witness], section 7)
+                  | ticketNonGround() [function, total, symbol(ticketNonGround)]  // a start with free variables, not read (section 4b)
                   | ticketAddArg()    [function, total, symbol(ticketAddArg)]     // INT.add at a value that is no \dv
                   | ticketAddSig()    [function, total, symbol(ticketAddSig)]     // INT.add at a failing signature
                   | ticketAddLit()    [function, total, symbol(ticketAddLit)]     // INT.add at a text with a backslash or no literal
@@ -8683,7 +8720,61 @@ module KORE-NATIVE
   rule hookTicket(At, F:KoreSymbolId) => #if hookIs(At, F, "FFI.free") #then ticketFreeSig() #else ticketHook() #fi
   rule ticketSide()      => "KK-WAVE0-S2-SIDE"
   rule ticketRhsVar()    => "KK-WAVE0-S2-RHS-VAR"
+  rule ticketConnective() => "KK-WAVE0-S2-CONNECTIVE"
+  rule ticketSetVar()    => "KK-WAVE0-S2-SETVAR"
+  rule ticketUnboundVar() => "KK-WAVE0-S2-UNBOUND-VAR"
+  rule ticketExistsWitness() => "KK-WAVE0-S2-EXISTS-WITNESS"
   rule ticketNonGround() => "KK-WAVE0-S2-NONGROUND"
+
+  // KDRENAME2 (k-rust-a8's ruling of 2026-11-30: one construct, one ticket, wherever it stands, named
+  // by what is missing, not by where it was met). A form no reader reads where it stands is named by
+  // the form alone, here, the one classification the gate's walks (lhsGate, rhsGate, reqGate,
+  // section 10) and the equations' evaluation (evOther and jdg, section 7) call, so the form answers
+  // one ticket in a rule's side or requires, the start, and an equation's argument pattern, premise
+  // or right side:
+  //   - a set variable, KK-WAVE0-S2-SETVAR. No reader binds one: at a rewrite axiom of the start's
+  //     sort prepareAt answers kk:t411-rewrite-free-set-variable's tickets (KK-SETVAR-RHS, -LHS,
+  //     section 2) before the gate, so a set variable reaches this function only in the start or an
+  //     equation, where no entry's reading is computed (kk:t91-set-variable-lemmas: an axiom with one
+  //     is stated at every set of elements, the empty set among them);
+  //   - an element variable, KK-WAVE0-S2-UNBOUND-VAR. Every caller reaches one only where nothing
+  //     binds it: the walks read every variable of a rule's side (lhsGate, rhsGate at true) and the
+  //     start's own (rhsGate at false, KK-WAVE0-S2-NONGROUND, section 4b), and ev reads a variable
+  //     the valuation binds and names one a premise's \exists binds but no \in conjunct does
+  //     (KK-WAVE0-S2-EXISTS-WITNESS, rule exists-witness, section 7: bound, unwitnessed); jdg
+  //     reads both where a premise is due by a rule of its own. The gate's set tests of a right side's and a requires' variables (varsGate,
+  //     reqVarsGate) name the same construct by the same function, ticketUnboundVar;
+  //   - a connective or a quantifier (\top, \bottom, \not, \and, \or, \implies, \iff, \exists,
+  //     \forall, \ceil, \floor, \equals, \in, \next, \rewrites), KK-WAVE0-S2-CONNECTIVE: each caller
+  //     reads the connectives it reads by rules of its own before this one;
+  //   - \mu and \nu, a string literal, assoc sugar: the reader's tickets (ticketFixpoint,
+  //     ticketString, ticketAssoc), which the reader answers before any of these callers is reached;
+  //   - an application or a \dv, which each caller reads or names by rules of its own: the caller's
+  //     ticket T (a term where a premise is due, at jdg; a case no rule builds elsewhere).
+  syntax String ::= formTicket(KorePattern, String) [function, total, symbol(formTicket)]
+  rule formTicket(`kore'SetVar`(_:KoreSetVarId, _:KoreSort), _) => ticketSetVar()
+  rule formTicket(`kore'ElemVar`(_:KoreId, _:KoreSort), _) => ticketUnboundVar()
+  rule formTicket(\top { _:KoreSort } ( ), _) => ticketConnective()
+  rule formTicket(\bottom { _:KoreSort } ( ), _) => ticketConnective()
+  rule formTicket(\not { _:KoreSort } ( _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\and { _:KoreSort } ( _:KorePatterns ), _) => ticketConnective()
+  rule formTicket(\or { _:KoreSort } ( _:KorePatterns ), _) => ticketConnective()
+  rule formTicket(\implies { _:KoreSort } ( _:KorePattern , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\iff { _:KoreSort } ( _:KorePattern , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\exists { _:KoreSort } ( _:KoreElemVar , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\forall { _:KoreSort } ( _:KoreElemVar , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\next { _:KoreSort } ( _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern ), _) => ticketConnective()
+  rule formTicket(\mu { } ( _:KoreSetVar , _:KorePattern ), _) => ticketFixpoint()
+  rule formTicket(\nu { } ( _:KoreSetVar , _:KorePattern ), _) => ticketFixpoint()
+  rule formTicket(_:KoreString, _) => ticketString()
+  rule formTicket(\left-assoc { } ( _:KoreApp ), _) => ticketAssoc()
+  rule formTicket(\right-assoc { } ( _:KoreApp ), _) => ticketAssoc()
+  rule formTicket(_, T) => T [owise]   // an application or a \dv
   rule ticketAddArg()    => "KK-WAVE0-S2-ADD-ARG"
   rule ticketAddSig()    => "KK-WAVE0-S2-ADD-SIG"
   rule ticketAddLit()    => "KK-WAVE0-S2-ADD-LIT"
@@ -8736,7 +8827,8 @@ module KORE-NATIVE
     => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
   // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
-  // its variables the term part's; another predicate, or a variable the term part lacks, -SIDE.
+  // its variables the term part's; another predicate, a connective, -CONNECTIVE (formTicket), and a
+  // variable the term part lacks -UNBOUND-VAR (KDRENAME2; before, both -SIDE).
   syntax Gate ::= reqGate(Map, Map, Req, KorePattern) [function, total, symbol(reqGate)]
                 | reqVarsGate(Bool)                   [function, total, symbol(reqVarsGate)]
   rule reqGate(_, _, noReq, _) => formed
@@ -8746,19 +8838,19 @@ module KORE-NATIVE
   // A \ceil conjunct, as reqRead reads it (rule t234-lhs-ceil-read): its operand walked as a right side's.
   rule reqGate(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
     => rhsGate(Sy, At, A, true) &&G reqVarsGate(freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set))
-  rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  rule reqGate(_, _, req(Q:KorePattern), _) => notRead(formTicket(Q, ticketUnbuilt())) [owise]   // Q a predicate (lhsReq's isPred): a connective
   // As eqReqRead: \equals of two terms, or a predicate at Bool (reqAtBool) whose variables P binds.
   syntax Gate ::= eqReqGate(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqGate)]
   rule eqReqGate(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => rhsGate(Sy, At, A, true) &&G rhsGate(Sy, At, B, true)
        &&G reqVarsGate(freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set))
   rule eqReqGate(true, _, _, Q:KorePattern, P:KorePattern) => reqVarsGate(freeVars(Q, .Set) <=Set freeVars(P, .Set))
-  rule eqReqGate(_, _, _, _, _) => notRead(ticketSide()) [owise]
+  rule eqReqGate(_, _, _, _, _) => notRead(ticketUnbuilt()) [owise]   // its one caller passes \equals: the two rules cover it
   rule reqVarsGate(true) => formed
-  rule reqVarsGate(false) => notRead(ticketSide())
+  rule reqVarsGate(false) => notRead(ticketUnboundVar())
   rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]
   rule varsGate(true) => formed
-  rule varsGate(false) => notRead(ticketRhsVar())
+  rule varsGate(false) => notRead(ticketUnboundVar())
 
   // A left side (ctorTerm, B true).
   rule lhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => formed
@@ -8769,7 +8861,7 @@ module KORE-NATIVE
   rule lhsGate(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ))
     => lhsGate(Sy, At, P1) &&G lhsGate(Sy, At, P2)
   rule lhsGate(_, _, \top { _:KoreSort } ( )) => formed   // as ctorTerm reads it (rule t124-lhs-top-read)
-  rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
+  rule lhsGate(_, _, P:KorePattern) => notRead(formTicket(P, ticketUnbuilt())) [owise]
   rule lhsGates(_, _, .KorePatterns) => formed
   rule lhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lhsGate(Sy, At, P) &&G lhsGates(Sy, At, Ps)
   rule lhsAppGate(true, Sy, At, _, Ps:KorePatterns) => lhsGates(Sy, At, Ps)
@@ -8784,7 +8876,7 @@ module KORE-NATIVE
   rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns), B) => rhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps), B)
   rule rhsGate(_, At, \dv { S:KoreSort } ( _:KoreString ), _) => dvGate(dvRead(At, S))
   rule rhsGate(_, _, \bottom { _:KoreSort } ( ), true) => formed   // a rule's right side, as fnTerm reads it (rule t127-rhs-bottom-read)
-  rule rhsGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  rule rhsGate(_, _, P:KorePattern, _) => notRead(formTicket(P, ticketUnbuilt())) [owise]
   rule rhsGates(_, _, .KorePatterns, _) => formed
   rule rhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B) => rhsGate(Sy, At, P, B) &&G rhsGates(Sy, At, Ps, B)
   rule rhsAppGate(true, _, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)   // an H1 hook at a passing signature
@@ -9044,7 +9136,7 @@ module KORE-NATIVE
   // always true since INTB2), a literal of Int is written in its one spelling (t405 [ruling.kore] (3): "07" and "7" are
   // one element, so the value is one pattern); a Bool literal likewise, "true" or "false" (a text
   // with an escape, as "\x74rue", decodes to one of them); any other \dv is held as written. Every
-  // other form is KK-EQ-S1 as before.
+  // other form is named by formTicket (section 10; KK-EQ-S1 before KDRENAME2).
   syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
                  | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
   rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValueIn(cxAt(Cx), litOf(cxAt(Cx), S, L), S, L)
@@ -9054,7 +9146,10 @@ module KORE-NATIVE
   // 2026-11-30; before KDONETICKET, KK-EQ-S1 in an equation's premise or right side).
   rule [one-ticket-param]: evOther(Cx, _, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
     => evStop(unsupported(gateTicket(rhsParamGate(cxSy(Cx), cxAt(Cx), `kore'App`(F, `kore'Sorts`(S, Ss), Ps), true))))
-  rule evOther(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]
+  // Any other form ev does not read: a connective, a set variable, or an element variable the
+  // valuation does not bind (ev's variable rule reads a bound one), named by formTicket as at a
+  // rule's side (KDRENAME2, k-rust-a8's ruling of 2026-11-30; before, KK-EQ-S1).
+  rule evOther(_, _, P:KorePattern) => evStop(unsupported(formTicket(P, ticketEqS1()))) [owise]
   // KDADDLIT. A \dv whose decoded text is no literal of its sort (dvLitNone) is valid, a pattern of
   // its sort that only the text's own sentences constrain, and it is held as written (dvNone):
   //   - at INT.Int, BOOL.Bool and BYTES.Bytes (settledSort) kk:t405-hook-attribute (11), (12) and
