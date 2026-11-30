@@ -323,6 +323,42 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only where the head matc
   find = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(F:KoreSymbolId, Ss:KoreSorts), P:KorePattern) => sortOf(Ns, `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)))'''
   replace = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(_, _), P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))'''
 
+[[mutation]]
+id = "t691-one-operand-alias-head-ticket-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken at a symbol head only: a one-operand chain at an alias declared binary, at sort arguments that match its declaration, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(d), which gives the chain's reading at every binary head, and (3)(a), which treats a symbol and an alias head alike: the fold of one operand has no application of the head, so it does not depend on the head being a symbol). The edit is rule [t691-one-operand-alias-head], which gives noBinHead. c1920-kdt691alias-assoc-one-operand-alias-head (go => r(\\left-assoc{}(pal(b))), r(\\right-assoc{}(pal(b))) => done, pal(S, S) : S an alias: {done} against the ticket) and c1921-kdt691alias-assoc-one-operand-alias-unapplied ({b} against the ticket) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-head]: assocHeadAt(F:KoreSymbolId, ali(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort), Ss:KoreSorts, pass)
+    => assocHeadInst(F, Ss, instOf(Vs, Ss, .Map), A1, A2, R)'''
+  replace = '''rule [t691-one-operand-alias-head]: assocHeadAt(_:KoreSymbolId, ali(_:KoreSortVars, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _:KoreSort), _:KoreSorts, pass)
+    => noBinHead'''
+
+[[mutation]]
+id = "t691-one-operand-alias-bare-ticket-taken"
+misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head only: a one-operand chain at an alias declared binary, written with sort arguments of another number than its parameters or naming an undeclared sort, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (against (1)(e) with (1)(d) and (3)(a): the chain is its operand at an alias head as at a symbol head, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-alias-bare], which gives noBinHead. c1922-kdt691alias-assoc-one-operand-alias-param-count (pal{S}(b), pal with no sort parameter: refused naming kk:t412-ill-sorted-application against the ticket) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-bare]: assocHeadAt(F:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), Ss:KoreSorts, C:Check)
+    => bareHead(F, Ss)'''
+  replace = '''rule [t691-one-operand-alias-bare]: assocHeadAt(_:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), _:KoreSorts, C:Check)
+    => noBinHead'''
+
+[[mutation]]
+id = "t691-one-operand-alias-expansion-stop-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader but not by the alias expansion: a one-operand chain at an alias declared binary is taken for sugar of applications of the alias, which the expansion does not read, so it stops there with KK-WAVE0-S2-ALIAS (against (1)(e): the chain of one operand is P1 and has no application of its head, so no alias is applied there and nothing is left to expand but P1). The edit is rule [t691-one-operand-alias-expand], whose sugarStop holds at every alias head. c1920-kdt691alias-assoc-one-operand-alias-head (the rewrite axioms at the start's sort, so the stop bears: KK-WAVE0-S2-ALIAS against {done}) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, Ps:KorePatterns) => F in_keys(Ad) andBool notBool oneAtBinAlias(Ad, F, Ps)'''
+  replace = '''rule [t691-one-operand-alias-expand]: sugarStop(Ad, F:KoreSymbolId, _:KorePatterns) => F in_keys(Ad)'''
+
+[[mutation]]
+id = "t691-one-operand-alias-applied-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken by the reader and the expansion but not by the recursion walk: a one-operand chain at an alias declared binary counts as an application of the alias, so where the alias is recursive an axiom or a start holding the chain is taken to apply a recursive alias, and kk:t481-recursive-alias's default undefined refuses the request (against (1)(e): the chain of one operand is P1, so the alias is applied nowhere there, and a recursive alias that no axiom applies does not bear). The edit is rule [t691-one-operand-alias-unapplied], which counts the head. c1921-kdt691alias-assoc-one-operand-alias-unapplied (\\left-assoc{}(rec(c)) => cap(Y) at another sort than the start's, stopped by the capture and lazy, rec recursive: refused naming kk:t481-recursive-alias against {b}) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => .List'''
+  replace = '''rule [t691-one-operand-alias-unapplied]: sugarApplied(Ad, F:KoreSymbolId, Ps:KorePatterns) => aliasHere(Ad, F)'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]
