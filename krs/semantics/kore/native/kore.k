@@ -9462,16 +9462,16 @@ module KORE-NATIVE
   syntax HArgs ::= "hargsUnnTwo" [symbol(hargsUnnTwo)]   // INT.add with two unnamed arguments
                  | addArgs(String, Facts, KorePatterns, HArgs) [function, total, symbol(addArgs)]
                  | addCount(Int)                               [function, total, symbol(addCount)]
-  syntax Bool ::= addAll(Facts, KorePatterns)    [function, total, symbol(addAll)]
-                | addOne(Facts, KorePattern)     [function, total, symbol(addOne)]
+  syntax Bool ::= addUnnAll(Facts, KorePatterns) [function, total, symbol(addUnnAll)]
+                | addUnnOne(Facts, KorePattern)  [function, total, symbol(addUnnOne)]
                 | intCtorUnn(Facts, KorePattern) [function, total, symbol(intCtorUnn)]
   syntax Int ::= addUnnCount(Facts, KorePatterns) [function, total, symbol(addUnnCount)]
-  rule addArgs(H, Fa, Vs:KorePatterns, A) => #if addAll(Fa, Vs) #then addCount(addUnnCount(Fa, Vs)) #else A #fi
+  rule addArgs(H, Fa, Vs:KorePatterns, A) => #if addUnnAll(Fa, Vs) #then addCount(addUnnCount(Fa, Vs)) #else A #fi
     requires H ==String "INT.add" andBool (A ==K hargsUnnamed orBool A ==K hargsNoDv)
   rule addArgs(_, _, _, A) => A [owise]
-  rule addAll(_, .KorePatterns) => true
-  rule addAll(Fa, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => addOne(Fa, V) andBool addAll(Fa, Vs)
-  rule addOne(facts(Fu, Di, In, At, Sy), V:KorePattern)
+  rule addUnnAll(_, .KorePatterns) => true
+  rule addUnnAll(Fa, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => addUnnOne(Fa, V) andBool addUnnAll(Fa, Vs)
+  rule addUnnOne(facts(Fu, Di, In, At, Sy), V:KorePattern)
     => hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns))) orBool unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool intCtorUnn(facts(Fu, Di, In, At, Sy), V)
   rule addUnnCount(_, .KorePatterns) => 0
   rule addUnnCount(facts(Fu, Di, In, At, Sy), `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
