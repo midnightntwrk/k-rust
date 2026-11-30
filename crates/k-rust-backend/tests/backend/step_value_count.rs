@@ -660,3 +660,104 @@ fn a_written_selected_application_normalization_evaluates_away_rests_on_no_count
         );
     }
 }
+
+/// A selected application the match binds beside one the right side writes. `keep(A, N) = A`,
+/// `pick(A, B) = B` and `size(X) = 1`, each `function{}()` and `total{}()`.
+/// `wrap(X) => keep(X, size(done(z())))`: the written `done(z())` is evaluated away and the
+/// successor is the term bound to `X`. `swap(X) => pick(X, done(z()))`: the successor is the
+/// written `done(z())`, equal to the term bound to `X` from `swap(done(z()))`.
+const BOUND_TEXT: &str = r#"
+[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortC{} []
+  symbol wrap{}(SortC{}) : SortC{} [constructor{}()]
+  symbol swap{}(SortC{}) : SortC{} [constructor{}()]
+  symbol z{}() : SortC{} [constructor{}()]
+  symbol done{}(SortC{}) : SortC{} [constructor{}()]
+  symbol keep{}(SortC{}, SortInt{}) : SortC{} [function{}(), total{}()]
+  symbol pick{}(SortC{}, SortC{}) : SortC{} [function{}(), total{}()]
+  symbol size{}(SortC{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, VarA:SortC{}),
+          \and{R}(\in{SortInt{}, R}(X1:SortInt{}, VarN:SortInt{}), \top{R}()))),
+      \equals{SortC{}, R}(keep{}(X0:SortC{}, X1:SortInt{}),
+          \and{SortC{}}(VarA:SortC{}, \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, VarA:SortC{}),
+          \and{R}(\in{SortC{}, R}(X1:SortC{}, VarB:SortC{}), \top{R}()))),
+      \equals{SortC{}, R}(pick{}(X0:SortC{}, X1:SortC{}),
+          \and{SortC{}}(VarB:SortC{}, \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, Y:SortC{}), \top{R}())),
+      \equals{SortInt{}, R}(size{}(X0:SortC{}), \and{SortInt{}}(\dv{SortInt{}}("1"),
+          \top{SortInt{}}()))
+  ) []
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(wrap{}(X:SortC{}), \top{SortC{}}()),
+      \and{SortC{}}(keep{}(X:SortC{}, size{}(done{}(z{}()))), \top{SortC{}}())
+  ) [label{}("evaluated-beside-bound")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(swap{}(X:SortC{}), \top{SortC{}}()),
+      \and{SortC{}}(pick{}(X:SortC{}, done{}(z{}())), \top{SortC{}}())
+  ) [label{}("written-equal-to-bound")]
+endmodule []
+"#;
+
+/// `wrap(done(z())) => keep(done(z()), size(done(z())))`: the successor is `done(z())`, the term
+/// the match bound to `X`, which was in the state before the step; the right side's variable
+/// denotes one element of it at each match, so it adds no count of its own, and the written
+/// `done(z())` is evaluated away. No run records `one-value`, and a strict run with no named
+/// reading ends at `done(z())`, though the successor holds a selected application.
+#[test]
+fn a_bound_selected_application_beside_a_written_one_evaluated_away_rests_on_no_count() {
+    let definition = definition_of(BOUND_TEXT);
+    let end = internal_term(&definition, "done{}(z{}())");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(
+            &definition,
+            "wrap{}(done{}(z{}()))",
+            mode,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == end && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
+/// `swap(done(z())) => pick(done(z()), done(z()))`: the successor is the written `done(z())`,
+/// equal to the bound one but another occurrence, whose count is the step's. Default mode ends
+/// at `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
+#[test]
+fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
+    let definition = definition_of(BOUND_TEXT);
+    let end = internal_term(&definition, "done{}(z{}())");
+    let start = "swap{}(done{}(z{}()))";
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(_, readings, Some(point))]
+            if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
+}

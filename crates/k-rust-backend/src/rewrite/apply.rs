@@ -3291,6 +3291,9 @@ fn apply_rhs_alternative(
             // (`mark_instance`).
             instance_head: None,
             written_count,
+            written_right_side: super::WrittenRightSide(
+                written_count.is_some().then(|| rhs_term.clone()),
+            ),
         },
         remainder,
         defined,

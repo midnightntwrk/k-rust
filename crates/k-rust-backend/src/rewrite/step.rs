@@ -1540,11 +1540,13 @@ pub(super) fn rewrite_step_all(
 /// the successor is not settled either, and nothing is asked: the successor's own normalization
 /// meets that point first and stops there, the stop met here being withdrawn
 /// (`open_point::withdraw_stops`) since it is the successor's to report, at the successor. Where
-/// the normalized term holds no application of a selected symbol, no count is in question: the
-/// normalization is a chain of equalities, so the successor is the normalized term, every
-/// application the right side wrote was evaluated away (a function's equation discarding it),
-/// and the elements of what is left are fixed whatever t400 reads. Only then is the count
-/// asked.
+/// the normalized term holds no application of a selected symbol but those the match bound, no
+/// count is in question: the normalization is a chain of equalities, so the successor is the
+/// normalized term, every application the right side wrote was evaluated away (a function's
+/// equation discarding it), and the elements of what is left are fixed whatever t400 reads, a
+/// bound application being one element at each match (`Term::introduced_selected_count`, which
+/// tells them by node identity). Only then is the count asked, and of what the introduced
+/// applications need: kk:t397's `functional-axiom` first where each is `functional{}()`.
 ///
 /// A default-mode run records the reading where the step is taken, on its paths (the reading is
 /// also put on each candidate it rests on, as its own work's readings are); a strict run with no
@@ -1567,18 +1569,14 @@ fn with_successor_count(
         _ => return result,
     };
     for applied in candidates {
-        let Some(count) = applied.written_count else {
-            continue;
-        };
-        if !successor_holds_selected_application(
-            definition,
-            simplification_options,
-            solver,
-            io,
-            applied,
-        ) {
+        if applied.written_count.is_none() {
             continue;
         }
+        let Some(count) =
+            successor_introduced_count(definition, simplification_options, solver, io, applied)
+        else {
+            continue;
+        };
         let (stopped, facts) = crate::path_facts::owned(|| {
             crate::open_point::written_successor_count_stop(
                 count == crate::term::WrittenSelectedCount::FunctionalAttribute,
@@ -1601,25 +1599,40 @@ fn with_successor_count(
     result
 }
 
-/// Whether `applied`'s successor, once its normalization settles it, is defined and its
-/// normalized term holds an application of a symbol kk:t400-ctor-functional's reader's test
-/// selects ([`with_successor_count`]). The normalization is the step's own where it did one of
-/// this successor, else one done here under the step's options and console, kept on the
-/// candidate where it shows the successor defined. A stop it meets is withdrawn, the successor
-/// meeting it again in its own normalization.
-fn successor_holds_selected_application(
+/// What fixes the count of the applications of symbols kk:t400-ctor-functional's reader's test
+/// selects that `applied`'s successor, once its normalization settles it, holds and its match
+/// did not bind (`Term::introduced_selected_count`); `None` where the successor is not shown
+/// defined, or holds none ([`with_successor_count`]). An application the match bound was in
+/// the state before the step, and the right side's variable it is bound to denotes one element
+/// of it at each match. The normalization is the step's own where it did one of this successor,
+/// else one done here under the step's options and console, kept on the candidate where it
+/// shows the successor defined. A stop it meets is withdrawn, the successor meeting it again in
+/// its own normalization.
+fn successor_introduced_count(
     definition: &BackendDefinition,
     simplification_options: SimplificationOptions,
     solver: &dyn SmtSolver,
     io: Option<&ExecutionIoState>,
     applied: &mut AppliedRule,
-) -> bool {
+) -> Option<crate::term::WrittenSelectedCount> {
+    let introduced = |applied: &AppliedRule, term: &Term| {
+        let written = applied.written_right_side.0.as_ref()?;
+        let variables = &written.attributes().variables;
+        term.introduced_selected_count(
+            applied
+                .substitution
+                .iter()
+                .filter(|(variable, _)| variables.contains(variable))
+                .map(|(_, value)| value),
+            written,
+        )
+    };
     if let Some(normalization) = &applied.normalized.0
         && normalization.is_of(&applied.pattern)
     {
         return normalization
             .term()
-            .is_some_and(|term| term.written_selected_count().is_some());
+            .and_then(|term| introduced(applied, term));
     }
     let mark = crate::open_point::stops();
     let rule = applied.observing_rule();
@@ -1648,14 +1661,14 @@ fn successor_holds_selected_application(
         }) => normalization,
         _ => {
             crate::open_point::withdraw_stops(mark);
-            return false;
+            return None;
         }
     };
-    let holds = normalization
+    let count = normalization
         .term()
-        .is_some_and(|term| term.written_selected_count().is_some());
+        .and_then(|term| introduced(applied, term));
     applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
-    holds
+    count
 }
 
 #[allow(clippy::too_many_arguments)]

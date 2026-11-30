@@ -236,7 +236,24 @@ pub struct AppliedRule {
     /// `None` where it makes none: the step asks it once its answer is settled
     /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
     pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
+    /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
+    /// count only of the applications its successor holds that the match did not bind
+    /// (`Term::introduced_selected_count`), which needs the nodes the rule writes.
+    pub(crate) written_right_side: WrittenRightSide,
 }
+
+/// The right side a candidate's rule writes ([`AppliedRule::written_right_side`]). It is read
+/// of the rule alone: equality ignores it, as `Debug` does.
+#[derive(Clone, Default)]
+pub(crate) struct WrittenRightSide(pub(crate) Option<Term>);
+
+impl PartialEq for WrittenRightSide {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for WrittenRightSide {}
 
 impl AppliedRule {
     /// The rule, as a contradicted claim its successor's normalization observes names it.

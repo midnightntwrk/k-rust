@@ -2958,6 +2958,72 @@ impl Term {
         count
     }
 
+    /// [`Self::written_selected_count`] of the applications in this term, a rewrite step's
+    /// normalized successor, that the step introduced, asking nothing: every application of a
+    /// selected symbol in it but those that are nodes of `bound`, the terms the step's match
+    /// bound to the variables of `written`, the rule's right side as written.
+    ///
+    /// A variable of the right side denotes one element at each match, whatever the term bound
+    /// to it, so an application the match bound adds no count of its own: it was in the state
+    /// before the step, and its count is not the step's question. The normalization is a chain of
+    /// equalities that leaves the nodes it does not rewrite in place (a term is rebuilt only
+    /// where a part of it changed), so a node of a bound term found in the normalized term was
+    /// bound by the match, with everything below it. Identity is the test, not equality: an
+    /// application the right side writes may equal one the match bound, and its count is still
+    /// the step's. A ground part of the right side is the rule's own node in every instance, so
+    /// an earlier step of the rule may have put it in the state, where the match can bind it: a
+    /// node of `written` is never taken as bound. Every other node, one the normalization built
+    /// included (a written application whose arguments it rewrote, or one an equation gives), is
+    /// taken as introduced: a rebuilt node may come from a written application, and nothing in
+    /// it says it does not.
+    #[must_use]
+    pub(crate) fn introduced_selected_count<'a>(
+        &self,
+        bound: impl IntoIterator<Item = &'a Term>,
+        written: &Term,
+    ) -> Option<WrittenSelectedCount> {
+        self.written_selected_count()?;
+        let address = |term: &Term| Arc::as_ptr(&term.0);
+        let selected_nodes = |root: &Term, into: &mut rustc_hash::FxHashSet<*const TermData>| {
+            let mut pending = vec![root];
+            while let Some(term) = pending.pop() {
+                if let TermKind::Application { symbol, .. } = term.kind()
+                    && symbol.attributes.t400_selected
+                {
+                    into.insert(address(term));
+                }
+                pending.extend(immediate_children(term.kind()));
+            }
+        };
+        let mut written_nodes = rustc_hash::FxHashSet::default();
+        selected_nodes(written, &mut written_nodes);
+        let mut bound_nodes = rustc_hash::FxHashSet::default();
+        for term in bound {
+            selected_nodes(term, &mut bound_nodes);
+        }
+        bound_nodes.retain(|node| !written_nodes.contains(node));
+        if bound_nodes.is_empty() {
+            return self.written_selected_count();
+        }
+        let mut count = None;
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.t400_selected
+            {
+                if bound_nodes.contains(&address(term)) {
+                    continue;
+                }
+                if !symbol.attributes.t400_functional {
+                    return Some(WrittenSelectedCount::ConstructorReading);
+                }
+                count = Some(WrittenSelectedCount::FunctionalAttribute);
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        count
+    }
+
     /// Whether work that reads this term as at most one element (a key seen twice, a binding
     /// replaced or removed in place, `KEQUAL`'s `true` on equal operands) takes the readings that
     /// state it, asking each where the term needs it: kk:t440-hookless-token-dv's sentence (b)
