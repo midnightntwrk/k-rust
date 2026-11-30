@@ -1636,15 +1636,20 @@ fn successor_holds_selected_application(
             )
         },
     );
-    let checked = match checked {
-        Ok(checked) => checked,
-        Err(_) => {
+    // Kept only where it shows the successor defined. Otherwise the successor normalizes itself
+    // and meets again whatever this one stopped at, a stop returned or one its simplification
+    // reports as an error (`SimplificationError::OpenPoint`), so every stop since the mark is
+    // withdrawn: it is the successor's to report, and the step's callers see none of it.
+    let normalization = match checked {
+        Ok(SuccessorCheck {
+            undefined: None,
+            normalization: Some(normalization),
+            ..
+        }) => normalization,
+        _ => {
             crate::open_point::withdraw_stops(mark);
             return false;
         }
-    };
-    let (None, Some(normalization)) = (checked.undefined, checked.normalization) else {
-        return false;
     };
     let holds = normalization
         .term()

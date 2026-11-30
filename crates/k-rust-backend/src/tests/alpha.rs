@@ -860,6 +860,8 @@ impl AlphaComparable for AppliedRule {
             diagnostics: self.diagnostics.rename_alpha(context)?,
             observations: self.observations.rename_alpha(context)?,
             instance_head: self.instance_head.clone(),
+            // Read of the rule alone: it holds no variable to rename.
+            written_count: self.written_count,
         })
     }
 }

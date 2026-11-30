@@ -621,6 +621,21 @@ fn a_strict_stop_in_the_successors_normalization_comes_before_the_count() {
             if !one_value(readings) && point == "int-pow-negative"),
         "{leaves:#?}"
     );
+    // The step is taken and the stop is the successor's: its leaf is at depth 1, the halt of its
+    // normalization, as for any point a successor's normalization meets.
+    let halts = producer_halts("held{}()", ReadingMode::Strict);
+    assert!(
+        matches!(
+            halts.as_slice(),
+            [(
+                1,
+                HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { .. }
+                )
+            )]
+        ),
+        "{halts:#?}"
+    );
 }
 
 /// `7 => size(done(z()))` with `size(X) = 1`: the right side as written applies the
