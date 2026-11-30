@@ -14,7 +14,7 @@ use k_rust::{
     kast::identifier::{decode_sort_name, label_or_name},
     kompile::{CompilationBackend, CompileOptions},
     kore::{ast::Pattern, codec::from_value},
-    outer::{LoadOptions, ResolvedSource, SourceResolver, load_for_compilation},
+    outer::{LoadOptions, ResolvedSource, SourceResolver},
 };
 use kink_campaign::{Campaign, CampaignFailureKind, CampaignOptions, TestCase, run_campaign_multi};
 use kink_native::{
@@ -858,7 +858,7 @@ fn pinned_load(
             ],
             ..LoadOptions::default()
         };
-        let loaded = load_for_compilation(
+        let loaded = kink_patch::load_for_compilation_cached(
             entry,
             &d.main_module,
             d.syntax_module.as_deref(),

@@ -1405,6 +1405,19 @@ mod kink_tier {
         for made in 1..=rows.len() {
             expected.push(format!("kink-flow: run: resolved {made} of {}", rows.len()));
         }
+        // Then what the bubble-parse cache did: each resolution loads the edited specification,
+        // so the bubbles its edit leaves alone are taken from the specification's own load.
+        let bubbles = stderr
+            .lines()
+            .find_map(|line| line.strip_prefix("kink-flow: run: bubble parses while resolving: "))
+            .unwrap_or_else(|| panic!("no bubble-parse line: {stderr}"));
+        let hits = bubbles
+            .split_once(" hit,")
+            .and_then(|(hits, _)| hits.parse::<u64>().ok());
+        assert!(hits.is_some_and(|hits| hits > 0), "{bubbles}");
+        expected.push(format!(
+            "kink-flow: run: bubble parses while resolving: {bubbles}"
+        ));
         for (index, row) in rows.iter().enumerate() {
             expected.push(format!(
                 "kink-flow: run: mutation {} of {}, `{}`: {}",
