@@ -14540,13 +14540,16 @@ module KORE-NATIVE
   // t797-floatformat-hex-leading-digit-rest. Under t472's other reading, rest (some precision per
   // interpretation), the string would still be one per interpretation, unnamed, so the answer here is
   // the same; own-precision is what carries t797's reading from 2^K to every nonzero number.
-  // A zero is exact at every precision too, but it is another point, not this one: t797's open point
-  // and each of its readings, rest among them, are stated at a nonzero real value only ((5): four
-  // exponents make the first digit nonzero, which no exponent does at 0, where C's paragraph fixes the
-  // exponent at zero and leaves the digit of a value not normalized unspecified), the registry's rest
-  // is "one of the four at each nonzero real value", and (9) lists a zero as not ruled. No entry of
-  // the catalogue rules Float2String at a zero under a or A, so a zero (either sign: -0.0 ==Float 0.0)
-  // keeps ticketFloatPointUnread. A NaN and the infinities never reach here: fVal holds a number, a
+  // A zero (either sign: --Float 0.0 ==Float 0.0) is kk:t808-floatformat-hex-zero's, not t797's (whose
+  // point and readings are stated at a nonzero real value only): with no precision, flag, width or
+  // rounding field the string is settled under every reading, "0x0p+0" under a and "0X0P+0" under A
+  // (t808 (3), (4): C fixes a zero's exponent at zero, the exact representation with no trailing zeros
+  // has the one digit 0 and no point, then p, a plus sign and the exponent 0 in decimal), and whether a
+  // minus sign comes first at the negative zero is t808 (5), whose readings are aliases of
+  // kk:t472-floatformat-mpfr-precision's point zero-sign, decided negative-sign (registry
+  // floatformat-negative-zero-sign): rule t808-floatformat-hex-zero, the sign written by t472's own
+  // fFmtSign (rule t472-floatformat-negative-sign) at the zero's significand 0, so
+  // t472-zero-sign-negative-value-taken reaches it too. A NaN and the infinities never reach here: fVal holds a number, a
   // NaN literal, the token Infinity and a past-range literal having constructors of their own (fNaN,
   // fInf, fOvf; t144-floatformat-infinity-ends writes the infinities). K, the greatest K with
   // 2^K <= |F| (fE2, as exponentFloat finds it, by exact comparisons with powers of two, the subnormal
@@ -14560,7 +14563,7 @@ module KORE-NATIVE
   rule fFmtHexBy(true, F, S)
     => fFmtHexAt(F =/=Float 0.0, F, fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)), S)
   rule [t797-floatformat-hex-leading-digit-rest]: fFmtHexAt(true, _, _, _) => hUnnamed
-  rule fFmtHexAt(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  rule [t808-floatformat-hex-zero]: fFmtHexAt(false, F, _, S) => hStr(fFmtSign(F, 0) +String #if S ==String "%RA" #then "0X0P+0" #else "0x0p+0" #fi)
   // T472PREC (2026-11-30): Float2String(F, "%Re") and Float2String(F, "%RE") at a number F, one
   // conversion e or E of type R with no flag, width, precision or rounding field:
   // kk:t472-floatformat-mpfr-precision. Why in K: krust, kore.k's host, does not evaluate

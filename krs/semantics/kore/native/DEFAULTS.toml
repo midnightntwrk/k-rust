@@ -678,9 +678,10 @@ parameter = "float-exponent-value"
 reading = "kk:t728-float-exponent#exponent"
 labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
 
-# T797REST (kore.k, FLOATREST, fFmtHexAt): Float2String at "%Ra" and "%RA" of a nonzero power of two
-# is one string, its leading hexadecimal digit each interpretation's among the four, which no
-# sentence names: the unnamed application. Alternatives: digit-1, digit-2, digit-4 and digit-8,
+# T797REST (kore.k, FLOATREST, fFmtHexAt): Float2String at "%Ra" and "%RA" of a nonzero number (a
+# power of two at T797REST, every nonzero number since KDFLOATFMT, under t472's decided
+# own-precision; c2076 at 1.5 and -0.75) is one string, its leading hexadecimal digit each
+# interpretation's among the four, which no sentence names: the unnamed application. Alternatives: digit-1, digit-2, digit-4 and digit-8,
 # t797-digit-N-taken, each killed by native/controls/c2001-string-floatformat-hex-t797-rest
 # ({c(ff(16.0, "%Ra"))} against c("0x1p+4"), c("0x2p+3"), c("0x4p+2"), c("0x8p+1")).
 [[default]]
