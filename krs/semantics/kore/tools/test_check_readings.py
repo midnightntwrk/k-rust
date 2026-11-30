@@ -462,7 +462,7 @@ class PendingRow(unittest.TestCase):
         status = {r['id']: r['status'] for r in report['ids']}[self.ID]
         self.assertEqual(status, "uncovered(its citing rule waits on pending registry row one-meaning "
                                  "(krust's PENDING_ROWS))")
-        lines = check.readings_lines(report, {'strict': False, 'faults': [], 'stale': []})
+        lines = check.readings_lines(report, {'strict': False, 'faults': [], 'stale': [], 'regressions': []})
         self.assertIn(f"premcheck: pending: {self.ID}: its row waits on pending registry row one-meaning "
                       "(krust's PENDING_ROWS); not a fault, not covered", lines)
         self.assertFalse(check.readings_fail(report, {'strict': True, 'faults': [], 'stale': []}))
@@ -630,7 +630,8 @@ picks = ["rest", "right-own"]
                              '"kk:t93-policy#low" = { status = "covered-by-mutant" }\n'
                              '"kk:t93-policy#high" = { status = "uncovered", waits_on = "KDEFAULTS" }\n[evidence]\n')
         _, seen = p.verdict()
-        self.assertEqual(seen['faults'], ['kk:t93-policy#low: covered-by-mutant in the baseline, uncovered now'])
+        self.assertEqual(seen['regressions'], ['kk:t93-policy#low: covered-by-mutant in the baseline, uncovered now'])
+        self.assertEqual(seen['faults'], [])
 
 
 class Family(unittest.TestCase):
@@ -843,7 +844,7 @@ class Ratchet(unittest.TestCase):
     def test_no_baseline(self):
         _, seen = Package([ONE]).verdict()
         self.assertEqual(seen, {'strict': False, 'faults': [],
-                                   'stale': ['no baseline: native/READINGS-BASELINE.toml']})
+                                   'stale': ['no baseline: native/READINGS-BASELINE.toml'], 'regressions': []})
 
     def test_written_baseline_has_no_fault(self):
         # the writer derives each uncovered id's gap (a8, RBSTATUS): nothing is left for a hand node
@@ -853,9 +854,10 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('uncovered by gap: 2 no-mutant', out)
         _, seen = p.verdict()
-        self.assertEqual(seen, {'strict': False, 'faults': [], 'stale': []})
+        self.assertEqual(seen, {'strict': False, 'faults': [], 'stale': [], 'regressions': []})
         data = check.load_baseline(p.root)
-        self.assertEqual(data['reading']['kk:t91-one-point#first'], {'status': 'uncovered', 'gap': 'no-mutant'})
+        self.assertEqual(data['reading']['kk:t91-one-point#first'],
+                         {'status': 'uncovered', 'gap': ['no-mutant', 'no-citing-rule']})
         self.assertEqual(data['reading']['kk:t91-one-point#second'], {'status': 'covered-by-mutant'})
         self.assertEqual(data['evidence'], {'t91-ev-evidence': {'status': 'uncovered'}})
         # --waits-on is gone with the hand nodes
@@ -868,7 +870,10 @@ class Ratchet(unittest.TestCase):
         p.main(['--readings-baseline'])
         data = check.load_baseline(p.root)
         self.assertIs(data['strict'], True)
-        self.assertEqual(data['reading']['kk:t91-one-point#first'], {'status': 'uncovered', 'gap': 'no-mutant'})
+        # first, the default, is missing its alternatives' mutants and its citing rule: both, a list
+        # (a8, RBSTATUS2), one gap a string
+        self.assertEqual(data['reading']['kk:t91-one-point#first'],
+                         {'status': 'uncovered', 'gap': ['no-mutant', 'no-citing-rule']})
         self.assertEqual(data['reading']['kk:t91-one-point#third'], {'status': 'uncovered', 'gap': 'no-mutant'})
 
     def test_faults_and_stale_rows(self):
@@ -880,16 +885,18 @@ class Ratchet(unittest.TestCase):
                         '"t91-ev-evidence" = { status = "covered" }\n'))
         report, seen = p.verdict()
         self.assertEqual(seen['faults'], [
-            'kk:t91-one-point#first: covered-by-default in the baseline, uncovered now',
             'kk:t91-one-point#second: uncovered and not in the baseline '
-            '(check.py --readings-baseline writes it with its gap, no-mutant)',
+            '(check.py --readings-baseline writes it with its gap, no-mutant)'])
+        # covered to uncovered is the regressions check's, apart from the ratchet's faults (RBSTATUS2)
+        self.assertEqual(seen['regressions'], [
+            'kk:t91-one-point#first: covered-by-default in the baseline, uncovered now',
             'evidence mutant t91-ev-evidence: covered in the baseline, uncovered now'])
         self.assertEqual(seen['stale'], ['kk:t91-one-point#third: uncovered, covered-by-mutant now',
                                             'kk:t91-gone#x: in the baseline, no reading id of the catalogue'])
         self.assertFalse(seen['strict'])
         self.assertFalse(check.readings_fail(report, seen))
         lines = check.readings_lines(report, seen)
-        self.assertIn('readings ratchet: would fail: kk:t91-one-point#first: covered-by-default in the baseline, '
+        self.assertIn('readings regressions: would fail: kk:t91-one-point#first: covered-by-default in the baseline, '
                       'uncovered now', lines)
 
     def test_strict_fails_the_run(self):
@@ -1164,7 +1171,7 @@ class RatchetRecorded(unittest.TestCase):
         p = Package([ONE], unmutated=record(self.ID), baseline=self.baseline(''))
         p.main(['--readings-baseline'])
         self.assertEqual(check.load_baseline(p.root)['reading'][self.ID], {'status': 'recorded-no-mutation'})
-        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
+        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': [], 'regressions': []})
 
     def test_changes_to_and_from(self):
         held = f'"{self.ID}" = {{ status = "recorded-no-mutation" }}\n'
@@ -1206,15 +1213,16 @@ class RatchetRecorded(unittest.TestCase):
         # held and unchanged: nothing
         _, seen = Package([ONE], unmutated=record('kk:t91-one-point#third'), baseline=base('covered-with-recorded'),
                           **kw).verdict()
-        self.assertEqual(seen, {'strict': False, 'faults': [], 'stale': []})
+        self.assertEqual(seen, {'strict': False, 'faults': [], 'stale': [], 'regressions': []})
         # from covered-by-default: a stale row, as between any two covered classes
         _, seen = Package([ONE], unmutated=record('kk:t91-one-point#third'), baseline=base('covered-by-default'),
                           **kw).verdict()
         self.assertEqual(seen['stale'], [f'{first}: covered-by-default, covered-with-recorded now'])
-        # the record dropped: the default and the reading are uncovered, each a fault
+        # the record dropped: the default and the reading are uncovered, each a fault, the default's a
+        # regression (its own check, RBSTATUS2)
         _, seen = Package([ONE], baseline=base('covered-with-recorded'), **kw).verdict()
+        self.assertEqual(seen['regressions'], [f'{first}: covered-with-recorded in the baseline, uncovered now'])
         self.assertEqual(seen['faults'], [
-            f'{first}: covered-with-recorded in the baseline, uncovered now',
             'kk:t91-one-point#third: recorded-no-mutation in the baseline, uncovered now: '
             'its record is dropped and no mutant kills it'])
 
@@ -1225,7 +1233,7 @@ class RatchetRecorded(unittest.TestCase):
         p.main(['--readings-baseline'])
         self.assertEqual(check.load_baseline(p.root)['reading']['kk:t91-one-point#first'],
                          {'status': 'covered-with-recorded'})
-        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
+        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': [], 'regressions': []})
 
 
 def behind(reading, tickets=('KK-T',), node='SLICE', reason='a ticket answers first'):
@@ -1258,7 +1266,7 @@ class BehindTicket(unittest.TestCase):
         self.assertIn('behind-ticket: 2 uncovered readings behind a ticket, 2 behind SLICE '
                       '(native/READINGS-BASELINE.toml), 0 faults', lines)
         self.assertNotIn('behind_ticket', {r['id']: r for r in report['ids']}['kk:t91-one-point#first'])
-        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': []})
+        self.assertEqual(p.verdict()[1], {'strict': False, 'faults': [], 'stale': [], 'regressions': []})
 
     def test_a_killed_mutant_covers_it(self):
         p = Package([ONE], mutations=mutation('t91-second-taken', 'x'), lock=verdict('t91-second-taken'),
