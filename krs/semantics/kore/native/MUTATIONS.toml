@@ -4410,3 +4410,11 @@ misunderstanding = "kk:t806-rangemap-non-int-arguments is misread at lookupOrDef
   file = "kore.k"
   find = '''rule [t806-or-default-non-int-default]: rmOrDefault(rNonInt, D:KorePattern) => vals(ListItem(D))'''
   replace = '''rule [t806-or-default-non-int-default]: rmOrDefault(rNonInt, _) => vals(.List)'''
+
+[[mutation]]
+id = "t764-representations-taken"
+misunderstanding = "kk:t764-array-sort's reading representations is taken at its pair: arr's no-confusion axiom, as kompile writes it at every constructor, is kept at arr(.List, 2, 0) and arr(ListItem(0), 2, 0), which makeArray(2, 0) and makeArray(2, 0) [ 0 <- 0 ] are, so the two are apart and ==K at them is false (against the registry's decided default rest, parameter array-value-identity: K's text does not choose between its prose and arr's constructor sentences at the pair, the axiom's instance there is held open, and ==K stays applied). The edit disables the condition of the labelled rule t764-rest-pair-open (kore.k section 4, match), so the same-head rule reads the pair as every other arr pair. native/controls/c1250-kdt764val-t764-rest-pair kills it (measured by krust krun of the mutant's own kcompile and answer.ts, T764VAL): c(eqk([A], [B]), eqk([A], [C])), A and B the pair and C arr(ListItem(1), 2, 0), ends {c(eqk([A], [B]), false)} under rest, the pair's ==K applied; taken, {c(false, false)}. cases/c1343-array-value-identity does not reach the pair: kore.k stops before ==K at BOOL.not in ensureOffsetList's requires, which BOOL's equations apply (KK-WAVE0-S2-HOOK-EQ) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires t764Pair(Fa, P, T) [priority(45)]'''
+  replace = '''rule [t764-rest-pair-open]: match(Fa, P:KorePattern, T:KorePattern) => undecided(silentAnswer()) requires false andBool t764Pair(Fa, P, T) [priority(45)]'''

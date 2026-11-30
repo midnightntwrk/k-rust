@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1250-kdt764val-t764-rest-pair.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   kk:t764-array-sort's pair under ==K, its arrays already built, as the start of a kompiled text holds
+#   them once ARRAY's equations have given them (cases/c1343-array-value-identity [ruling] (1)), beside a
+#   neighbour that is no such pair.
+#   The text, K-shaped: sorts K, KItem and Array, named SortK{}, SortKItem{} and SortArray{}, the sort
+#   t764 rules by its whole name (its [rules]); B, N and L declared with the sort hooks BOOL.Bool,
+#   INT.Int and LIST.List (L's concat, element and unit attributes naming cat, el and nil); the
+#   injection inj, declared with sortInjection{}(), with the subsort axioms N < KItem and Array < KItem;
+#   c at (B, B) : S, a constructor with its one-value and no-confusion axioms; kseq at (KItem, K) : K and
+#   dotk, with their one-value axioms and kseq's one-way axiom; arr at (L, N, KItem) : Array, as
+#   ARRAY-IN-K declares arr (domains.md:166), a constructor with the three axioms kompile writes at every
+#   constructor, one value, no confusion with itself ([constructor{}()]) and no junk (t764 [ruling.kore]
+#   (1)); cat, el and nil hooked LIST.concat, LIST.element and LIST.unit, each total with its one-value
+#   axiom; and eqk hooked KEQUAL.eq at (K, K) : B, total, with its one-value axiom, as kompile writes
+#   ==K's (c1343 kore.txt:32). No rewrite axiom, and no sentence applies a hooked symbol. No symbol's
+#   name is read: Array is read by its sort's name, its constructor by its declaration.
+#   Write 0 and 1 for inj{N, KItem} of the N literals 0 and 1, and [X] for kseq(inj{Array, KItem}(X),
+#   dotk). Let A be arr(nil, 2, 0), B be arr(el(0), 2, 0) and C be arr(el(1), 2, 0). A and B are
+#   arr(.List, 2, 0) and arr(ListItem(0), 2, 0), t764's pair, which makeArray(2, 0) and
+#   makeArray(2, 0) [ 0 <- 0 ] are (t764 [ruling]). The start is c(eqk([A], [B]), eqk([A], [C])).
+#   The values. nil, el(0) and el(1) are lists, .List, the one item 0 and the one item 1
+#   (kk:t34-collection-values), each one element by its hook and its one-value axiom; 2, 0 and 1 are
+#   literals of their domains; A, B and C and each [X] are one element by the one-value axioms. eqk at
+#   two elements is the Bool kk:t32-keq-ite states: true where they are one element, false where two.
+#   - eqk([A], [C]). .List and ListItem(1) are two different lists (t34 [ruling.kore] (2)(b)); A and C
+#     are not t764's pair, so arr's no-confusion axiom stands between them under every reading (t764
+#     [ruling.kore] (3): it is held open at the pair alone). So A and C are apart, and with them [A] and
+#     [C] (inj one way at a written subsort pair, kseq's one-way axiom): false. Under maps too, since A
+#     gives 0 at index 0 and C gives 1, two different maps.
+#   - eqk([A], [B]) is t764's point. representations: arr's no-confusion holds at the pair, A and B are
+#     apart, and the value is false. maps: the two are one map (one length, 2, and 0 at the indices 0 and
+#     1); the text holds none of ARRAY's equations, so (4)'s contradiction is not met here, and with the
+#     no-confusion instance at the pair out of the theory the value is true. rest: the instance is held
+#     open, and in each interpretation A and B are one element or two (t764 [[reading]] rest), so the
+#     value is true in some interpretations and false in others.
+#   The readings part the end, so the strict end is t764's open point, open("kk:t764-array-sort")
+#   (../SCHEMA.md 2.3, `open`). In default mode the registry's array-value-identity is decided rest
+#   (kcore/open-points.toml), under which no reading's value is taken at the pair: eqk([A], [B]) stays
+#   applied, at A and B as written, the application denoting in every model the one Bool eqk's one-value
+#   axiom states, so the pattern holding it denotes the finals (c1343 [ruling.kore], "What the end
+#   turns on"). The end is the one final c(eqk([A], [B]), false), the [default_end] below; no rewrite
+#   axiom applies, so the run ends at the start's value (kk:t06-final-configuration).
+#   What this control tells. A reader that keeps arr's no-confusion at the pair (mutation
+#   t764-representations-taken) gives c(false, false). A reader that holds open a class wider than the
+#   pair, A against C among them, leaves eqk([A], [C]) applied too, where every reading gives false.
+
+[inputs]
+DEF = { "$file" = "c1250-kdt764val-t764-rest-pair.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1250-KDT764VAL-T764-REST-PAIR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbleqk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortArray\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblarr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortArray\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblarr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

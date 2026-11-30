@@ -646,3 +646,6 @@ t806-update-non-int-bound-unchanged-taken = ["collections"]
 t806-remove-non-int-bound-unchanged-taken = ["collections"]
 t806-in-keys-non-int-key-true-taken = ["collections"]
 t806-or-default-non-int-key-no-value-taken = ["collections"]
+# T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
+# (registry row array-value-identity).
+t764-representations-taken = ["defaults"]
