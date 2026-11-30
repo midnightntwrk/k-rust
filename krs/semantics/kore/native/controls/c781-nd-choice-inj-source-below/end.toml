@@ -5,9 +5,8 @@
 module = "C781-ND-CHOICE-INJ-SOURCE-BELOW"
 argument = '''
 Lane KDCOLL4: SET.choice at two sets, each of two injections into KItem, one from a sort with a sort
-below it. Under kk:t451-collection-member-order's decided default value-order, which fixes one
-total order on KItem and names none, the member choice gives differs between interpretations, so
-the default-mode end is refused naming t451 (k-rust-a8, 2026-11-29; KKCOLLQ2b).
+below it. Re-argued in lane CHOICERES (k-rust-a8's re-ruling of 2026-11-30, reversing its KKCOLLQ2b
+ruling of 2026-11-29; ../SCHEMA.md 2.3, "A value the text names none of").
 The text: c780's sorts and hooks, read as there, with sorts A, Z and C, constructors a : -> A,
 z : -> Z and r2 : KItem, KItem -> S, and five subsort axioms, C < A, C < Z, A < KItem, Z < KItem and
 N < KItem. No rewrite axiom. The start is r2(ch(S1), ch(S2)), S1 = cat(it(inj{A, KItem}(a())),
@@ -16,28 +15,26 @@ The values. Each injection is at a pair of the closed relation and gives its one
 (kk:t399-inj-coherence-convention [ruling.kore] (5)). No sort lies at or below both A and N, or both Z
 and N, so each set's two members share no element (kk:t401-inj-ctor-distinct (2)), and each cat is the
 set of both (kk:t35-set-concat-overlap).
-The point (re-argued in lane KKCOLLQ2b, k-rust-a8's ruling, 2026-11-29, option (a)). Under
-value-order each choice gives its set's least member under one total order on KItem fixed for every
-collection, which the reading takes and names none of, so its interpretations are the total orders.
-An order that puts inj{N, KItem}(1) first gives the end {r2(inj{N, KItem}(1), inj{N, KItem}(1))}; one
-that puts both other members before it gives {r2(inj{A, KItem}(a()), inj{Z, KItem}(z()))}. Their
-first arguments are apart (above), so the two finals are two elements in every model, and no list of
-patterns denotes the finals in every model of the default. The strict end is open on
-kk:t451-collection-member-order; the default-mode end is refused, naming the entry (../SCHEMA.md 2.3,
-the refused row's last case; as at kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). The
-first choice is refused before the second is read. Before the ruling kore.k ordered named values by
-../SCHEMA.md 2.3's order of patterns and answered unsupported("KK-NDHOOKS-CHOICE-UNNAMED") here: that
-order orders patterns, and inj{A, KItem}(a()) and inj{Z, KItem}(z()), which the text does not state
-apart (C lies below both A and Z, where t401 [ruling] (3) says nothing), may be one element e, which
-it would put both before and after 1. The ticket is retired (native/TICKETS.toml).
+The point. Every reading of t451 states that ch of a set with a member is exactly one member of it,
+the same at every occurrence (value-order, the decided default, by one total order on KItem fixed for
+every collection that it names none of; rest; least-first and greatest-first as rest, the members not
+all integers), and the text names none. So the end holds each unnamed application itself (SCHEMA
+2.3), ch(S1) and ch(S2), each of which denotes its set's chosen member in every model; one
+interpretation of the function ch gives both, so what value-order's one order ties between the two
+choices holds of the pattern as it holds of the finals. No rule inspects them, and the state is final
+(kk:t06-final-configuration). So the one pattern denotes the finals in every model under every
+reading: the end is settled, strict and default alike. It is written in the normal form, S2's
+operands ordered inj{N, KItem}(1) before inj{Z, KItem}(z()) (sort N before sort Z), which changes no
+meaning. Whether inj{A, KItem}(a()) and inj{Z, KItem}(z()) are one element (C lies below both A and Z,
+where t401 [ruling] (3) says nothing) plays no part: they are in two sets, and nothing is ordered.
+Before KKCOLLQ2b kore.k ordered named values by ../SCHEMA.md 2.3's order of patterns and answered
+unsupported("KK-NDHOOKS-CHOICE-UNNAMED") here (the ticket retired, native/TICKETS.toml); KKCOLLQ2b
+refused naming t451, arguing that two orders give two finals apart, so no list of patterns denotes the
+finals in every model, and forgetting the patterns that apply ch itself.
 It kills the mutant nd-choice-least-in-kore-order, which chooses by the order of patterns whatever the
 members are (taken, r2(inj{A, KItem}(a()), inj{N, KItem}(1))), and t451-rest-taken
 (unsupported(KK-WAVE0-S2-HOOK)).
 '''
 
 [[end]]
-open = "kk:t451-collection-member-order"
-
-[default_end]
-refused = "kk:t451-collection-member-order"
-defaults = { collection-member-order = "value-order" }
+finals = ['''Lblr2{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortA{}, SortKItem{}}(Lbla{}())), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))), Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblit{}(inj{SortZ{}, SortKItem{}}(Lblz{}())))))''']

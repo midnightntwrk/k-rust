@@ -1,36 +1,37 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c780-nd-t451-choice-int-injections.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane KDCOLL4: SET.choice at a set of three integers, each an injection of an Int literal into KItem,
-#   kk:t451-collection-member-order (2), at the registry's decided default value-order (parameter
-#   collection-member-order; native/DEFAULTS.toml), under the order kore.k names.
+#   kk:t451-collection-member-order (2). Re-argued in lane CHOICERES (k-rust-a8's re-ruling of
+#   2026-11-30, reversing its KKCOLLQ2b ruling of 2026-11-29; ../SCHEMA.md 2.3, "A value the text names
+#   none of").
 #   The text: c422's sorts and hooks, read as there (ch is SET.choice at (T) : SortKItem{}), with inj, the
 #   symbol carrying sortInjection{}(), and one subsort axiom, N < KItem. No constructor at KItem, no
 #   rewrite axiom. The start is r(ch(cat(it(inj(9)), cat(it(inj(10)), it(inj(11)))))), inj at {N, KItem}.
 #   The values. "9", "10" and "11" are Int literals of three integers, apart (kk:t405-hook-attribute
 #   [ruling] (D)). N < KItem is a pair of the closed subsort relation, so inj{N, KItem} gives each element
 #   one element and is one-to-one there (kk:t399-inj-coherence-convention [ruling.kore] (3), (5)): the
-#   three injections are three elements. The cats have no item in common, so the set is of the three
-#   (kk:t35-set-concat-overlap).
-#   The point. choice of the set gives one of its members, the same for the same set (domains.md:799-801);
-#   the text names none (t451 (2)). value-order takes one total order on KItem, fixed for every
-#   collection, and choice gives the least member; it names no order, so its interpretations are the
-#   total orders on KItem (re-argued in lane KKCOLLQ2b, k-rust-a8's ruling, 2026-11-29, option (a)). The
-#   three injections are three elements (one source N, no sort below it, one-to-one: kk:t399-inj-coherence-
-#   convention [ruling.kore] (3)), and each is the least under some order: inj(9) under the integers'
-#   order (least-first's instance), inj(11) under its reverse (greatest-first's), inj(10) under the order
-#   of the numerals' one spellings. The three finals r(..) are three elements, so no list of patterns
-#   denotes the finals in every model of the default. The strict end is open on
-#   kk:t451-collection-member-order; the default-mode end is refused, naming the entry (../SCHEMA.md 2.3,
-#   the refused row's last case; as at kk:t409-priority-not-numeral, c185-t409-rule-orders-differ).
-#   Before the ruling kore.k chose by ../SCHEMA.md 2.3's order of patterns, {r(inj(10))}: one
-#   interpretation's end, given as the default's.
-#   It kills the mutants that choose where the default refuses: t451-least-first-taken ({r(inj(9))}),
-#   t451-greatest-first-taken ({r(inj(11))}), nd-choice-least-in-kore-order ({r(inj(10))}),
-#   nd-choice-first-written and t451-rest-taken (unsupported(KK-WAVE0-S2-HOOK)).
+#   three injections are three elements, and the set is of the three (kk:t35-set-concat-overlap).
+#   The point. choice of the set gives one of its members, the same for the same set (domains.md:799-801),
+#   and the text names none (t451 (2)). The readings of t451 differ on which: value-order, the decided
+#   default, the least under one total order on KItem it names none of; least-first inj(9), greatest-first
+#   inj(11), the members being integers; rest one of the three. Each states that ch of the set is exactly
+#   one of its members, so under each the text states that one value exists, and under value-order and
+#   rest it names none. The end holds the unnamed application itself (SCHEMA 2.3), which denotes the
+#   chosen member in every model of every reading, least-first's and greatest-first's included, where it
+#   is inj(9) or inj(11); no rule inspects it, and the state is final (kk:t06-final-configuration). So the
+#   one pattern denotes the finals in every model under every reading: no pair of readings parts the end
+#   (SCHEMA 2.3, "Where a point bears"), and it is settled, strict and default alike. It is written in the
+#   normal form, the operands in the order of their literals' spellings ("10", "11", "9"), which changes
+#   no meaning.
+#   The refusal before (KKCOLLQ2b) argued that each injection is the least under some total order, so no
+#   list of patterns denotes the finals under every one; it forgot the patterns that apply ch itself.
+#   It kills the mutants that name a member: t451-least-first-taken ({r(inj(9))}),
+#   t451-greatest-first-taken ({r(inj(11))}), nd-choice-least-in-kore-order ({r(inj(10))}) and
+#   nd-choice-first-written ({r(inj(9))}), and t451-rest-taken (unsupported(KK-WAVE0-S2-HOOK)). Each named
+#   member is right in the models of one reading only, and the default names none.
 
 [inputs]
 DEF = { "$file" = "c780-nd-t451-choice-int-injections.kore" }
@@ -39,4 +40,4 @@ MODULE = "C780-ND-T451-CHOICE-INT-INJECTIONS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
