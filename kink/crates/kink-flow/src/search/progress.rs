@@ -138,11 +138,11 @@ impl<'a> Progress<'a> {
     /// A line per mutant run of a slice's `recording` that made more than one request
     /// (kink-campaign `RunRecording::requests`, A2): its program, its requests, the run's wall
     /// time and its last request's. Printed under `--progress`, and on stderr under
-    /// `KINK_FLOW_PROGRESS` ([`crate::results::progress_enabled`]) without it.
+    /// `KINK_FLOW_PROGRESS` ([`crate::progress::progress_enabled`]) without it.
     pub(super) fn chains(&self, recording: &kink_campaign::CallRecording) {
         let line: Option<&(dyn Fn(&str) + Sync)> = match self.line {
             Some(line) => Some(line),
-            None if crate::results::progress_enabled() => Some(&|text: &str| {
+            None if crate::progress::progress_enabled() => Some(&|text: &str| {
                 eprintln!("kink-flow progress: {text}");
             }),
             None => None,
