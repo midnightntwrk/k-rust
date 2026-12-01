@@ -1537,6 +1537,16 @@ fn report_diagnostics<'a>(
                     eprintln!("warning: {}", contradicted_claim_message(claim));
                 }
             }
+            // A withdrawn stop names the point no claim rests on: once per run.
+            BackendDiagnostic::WithdrawnStartStop { point } => {
+                if run_wide.insert(diagnostic) {
+                    eprintln!(
+                        "note: the start's stop at the parameter {} is withdrawn: no claim rests \
+                         on it (start-phase, not refuted, the end keeps the definedness)",
+                        point.parameter_name()
+                    );
+                }
+            }
             BackendDiagnostic::UndefinedInitialInstances { definedness } => {
                 if run_wide.insert(diagnostic) {
                     eprintln!(

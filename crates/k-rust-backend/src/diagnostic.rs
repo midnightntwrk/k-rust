@@ -122,6 +122,14 @@ pub enum BackendDiagnostic {
     /// result of it (`rewrite::SubjectDefinedness::Where`). Reported on the initial
     /// configuration's path, so every result of the run carries it.
     UndefinedInitialInstances { definedness: Vec<Predicate> },
+    /// A strict search's start stopped at `point` while its own facts or definedness were
+    /// decided, and the stop was withdrawn: no claim rests on it (start-phase, not refuted, the
+    /// end keeps the definedness). That decision only refutes, and it did not; every result of
+    /// the run holds the start's term or carries the start's decided definedness as a condition,
+    /// so in every model and reading where the start denotes nothing each result denotes nothing
+    /// too, pointwise (`search::DeferredStartStop`). Reported on the initial configuration's
+    /// path, so every result of the run carries it; it answers nothing.
+    WithdrawnStartStop { point: crate::open_point::OpenPoint },
     /// The path read a value of `hook` the definition leaves open, of class `class`
     /// (`builtin::chosen_value`): an evaluation of the path, or work its decisions rest on, took
     /// one of several values the definition admits, so in another model of the definition that

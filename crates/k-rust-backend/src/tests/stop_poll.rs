@@ -14,6 +14,7 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::{
     definition::BackendDefinition,
+    diagnostic::BackendDiagnostic,
     open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
     rule::Predicate,
@@ -121,10 +122,16 @@ fn a_strict_execution_stops_where_its_starts_definedness_stopped() {
     );
 }
 
-/// The same start, searched: a strict search lists it as stopped at the point before any step,
-/// a default one reaches it as a final result with the reading on its path.
+/// The same start, searched. No rule applies to `wrap(..)`, so its one final is the start
+/// itself: where the keys coincide the start denotes nothing, and so does the final, its term
+/// being the start's, in every reading of the point. A strict search's start stop is therefore
+/// withdrawn at the end and named on the final's path (`WithdrawnStartStop`), with no reading
+/// taken; a default one reaches the same final with the reading on its path. (Moved by
+/// STOPPOLL-3, a8's start-phase withdrawal of 2026-12-02: the strict search listed the start as
+/// stopped at the point before any step.) The contrast, where the stop stands, is
+/// [`a_strict_search_keeps_its_start_stop_where_a_result_is_not_known`].
 #[test]
-fn a_strict_search_stops_where_its_starts_definedness_stopped() {
+fn a_strict_search_withdraws_its_start_stop_where_its_final_is_the_start() {
     let definition = load();
     let run = |reading_mode| {
         search_graph(
@@ -139,15 +146,21 @@ fn a_strict_search_stops_where_its_starts_definedness_stopped() {
     };
 
     let strict = run(ReadingMode::Strict);
-    assert!(strict.states.is_empty(), "{:#?}", strict.states);
-    let [IncompleteSearch::Simplification { error, .. }] = strict.incomplete.as_slice() else {
-        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    assert!(strict.incomplete.is_empty(), "{:#?}", strict.incomplete);
+    let [final_] = strict.states.as_slice() else {
+        panic!("strict: one final, {:#?}", strict.states);
     };
-    assert_eq!(
-        open_at(error),
-        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
-        "{error:?}"
+    assert_eq!(final_.pattern.term, start(&definition).term, "{final_:#?}");
+    assert!(
+        final_
+            .diagnostics
+            .contains(&BackendDiagnostic::WithdrawnStartStop {
+                point: OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING
+            }),
+        "{:#?}",
+        final_.diagnostics
     );
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
 
     let default = run(ReadingMode::Default);
     assert!(default.incomplete.is_empty(), "{:#?}", default.incomplete);
@@ -156,6 +169,50 @@ fn a_strict_search_stops_where_its_starts_definedness_stopped() {
         default.readings.contains(&CONSTRUCTORS_UNLESS_EQUATED),
         "{:?}",
         default.readings
+    );
+}
+
+/// The contrast of [`a_strict_search_withdraws_its_start_stop_where_its_final_is_the_start`]:
+/// `box({k(X) |-> 1, j(Y) |-> 2})`, whose start stops at the same point, searched with a depth
+/// bound of 0. The rule `box(M) => done` applies, so the bound leaves the start's step unexplored
+/// and the run does not know every result: whether a result rests on the start's definedness is
+/// not decided, so the stop stands, and the strict search lists the start as stopped at the
+/// point before any step, as without the withdrawal, naming no withdrawal.
+#[test]
+fn a_strict_search_keeps_its_start_stop_where_a_result_is_not_known() {
+    let definition = load();
+    let strict = search_graph(
+        &definition,
+        Pattern {
+            term: term(
+                &definition,
+                r#"box{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#,
+            ),
+            constraints: Vec::new(),
+        },
+        SearchOptions {
+            search_type: SearchType::Final,
+            reading_mode: ReadingMode::Strict,
+            max_depth: 0,
+            ..SearchOptions::default()
+        },
+    );
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    let [IncompleteSearch::Simplification { error, state }] = strict.incomplete.as_slice() else {
+        panic!("strict: the start stops, {:#?}", strict.incomplete);
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        "{error:?}"
+    );
+    assert!(
+        !state
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, BackendDiagnostic::WithdrawnStartStop { .. })),
+        "{:#?}",
+        state.diagnostics
     );
 }
 

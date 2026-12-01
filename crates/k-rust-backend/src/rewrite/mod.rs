@@ -1553,6 +1553,47 @@ pub(crate) fn initial_definedness(
     })
 }
 
+/// [`initial_definedness`] for a caller that may withdraw a stop of the start's definedness at
+/// the run's end (`search`'s deferred start stops): the definedness, with the point its work
+/// stopped at where the caller may run on and decide at the end whether any result rests on it.
+///
+/// The decision only refutes: where it is not refuted, the start is run on the instances where
+/// its obligations hold, and an instance where they fail denotes no configuration, in every
+/// reading. So a stop is deferrable where the verdict is [`InitialDefinedness::Where`]: its
+/// obligations, decided in work that read the stop as an undecided outcome, denote the start's
+/// definedness in every reading. A point the work raised is not: the obligations it left are
+/// carried into the start's step, whose restriction asks the point again (c425's `\ceil` of
+/// `f()`), so it is the start's halt, as is any other verdict that stopped, as
+/// [`initial_definedness`] gives it, with no point returned.
+pub(crate) fn initial_definedness_deferrable(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+) -> Stoppable<(InitialDefinedness, Option<crate::open_point::OpenPoint>)> {
+    let (definedness, stopped) = crate::open_point::polled(
+        || initial_definedness_unpolled(definition, pattern, options, solver),
+        |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
+    );
+    Ok(match (definedness?, stopped) {
+        (
+            raised @ InitialDefinedness::Unsupported(
+                crate::simplify::SimplificationError::OpenPoint { .. },
+            ),
+            _,
+        ) => (raised, None),
+        (definedness @ InitialDefinedness::Where(_), stopped) => (definedness, stopped),
+        (_, Some(point)) => (
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                point,
+                term: pattern.term.clone(),
+            }),
+            None,
+        ),
+        (definedness, None) => (definedness, None),
+    })
+}
+
 fn initial_definedness_unpolled(
     definition: &BackendDefinition,
     pattern: &Pattern,

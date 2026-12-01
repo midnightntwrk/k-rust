@@ -1466,6 +1466,8 @@ impl Judge<'_> {
                 BackendDiagnosticOutput::UndecidedCondition { .. }
                 | BackendDiagnosticOutput::UndecidedPredicate { .. }
                 | BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => {}
+                // A withdrawn start stop answers nothing: no claim of the leaf rests on it.
+                BackendDiagnosticOutput::WithdrawnStartStop { .. } => {}
             }
         }
         reasons

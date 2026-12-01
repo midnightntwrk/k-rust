@@ -2740,7 +2740,11 @@ fn t806_rangemap_controls_at_non_int_arguments_reach_their_ends() {
 /// the strict and default runs give the same final: no order of krust's is taken in either.
 /// (Moved by T451RESID: a strict run stopped at collection-member-order and a default run listed by
 /// krust's order recording `value-order`; this test was
-/// `t451_listing_controls_stop_strictly_at_collection_member_order`.)
+/// `t451_listing_controls_stop_strictly_at_collection_member_order`.) (Moved by STOPPOLL-3: the
+/// strict runs of c1132 and c1133 stopped at t396's point in their start's facts and definedness
+/// decisions, accepted as a named incompleteness; that stop is now withdrawn, since the one final
+/// holds the start's term, so it denotes nothing wherever the start does, in every reading, and
+/// the strict runs reach the final.)
 #[test]
 fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
     for control in [
@@ -2758,23 +2762,22 @@ fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
                 "{control} {mode:?}: {record:?}"
             );
             match &record.answer {
-                DirectAnswer::Finals(finals) if finals.len() == 1 => Some(printed(finals)),
-                answer if strict_t396_stop(mode, answer) => None,
+                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
         });
-        let default = finals[1].as_ref().expect("the default run ends in a final");
-        if let Some(strict) = &finals[0] {
-            assert_eq!(strict, default, "{control}");
-        }
+        assert_eq!(finals[0], finals[1], "{control}");
     }
 }
 
 /// Whether `answer`, of a run in `mode`, is the strict stop at kk:t396-ctor-attribute-alone's
-/// point (constructor-attribute-meaning), a named incompleteness the strict runs of the t451
-/// controls meet. Their keys and members are free constructors that `constructor{}()` alone states
-/// apart; the separation reads them through t396's point, which a strict run stops at, and the
-/// loop-head poll now raises that stop where it was formerly recorded and lost. Every reading of
+/// point (constructor-attribute-meaning), a named incompleteness the strict run of c1130 meets.
+/// Its keys are free constructors that `constructor{}()` alone states apart; the separation reads
+/// them through t396's point, which a strict run stops at, and the loop-head poll (the start
+/// state's own normalization, `search`'s `polled_phase`) raises that stop where it was formerly
+/// recorded and lost. It is not the start's facts or definedness decision, whose stop a run
+/// withdraws where every final keeps the start's definedness (STOPPOLL-3): the normalization
+/// computes the listing, so the final is not the start's term. Every reading of
 /// t396 states two such constructors apart (its (4) leaves open only no junk and constructors a
 /// sentence equates), so the stop is no part of the end: krust-t396unify (t396 (4): free
 /// constructors reading-free) reads nothing there, and the strict runs reach the catalogue finals
@@ -2789,39 +2792,6 @@ fn strict_t396_stop(mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
         )
 }
 
-/// The strict stops of t451 controls at a point their end does not rest on, each a named
-/// incompleteness: the control, and the parameter its strict run stops at.
-///
-/// - c425 (`f : -> P`, function and functional, no equation; the start
-///   `r(ch(cat(it(k(1)), it(j(f())))))`) stops at kk:t397-functional-attribute-alone's point
-///   (`functional-attribute-meaning`), asked by the `\ceil` of `f()` when the start's facts are
-///   decided (`search::initial_state_definedness`, its `open_point::polled` facts phase, through
-///   `definedness::apply_ceil_equation`'s `rests_on_functional_axiom`). The same phase stops
-///   first at t396's point (the apartness of `k(1)` and `j(f())` for `cat`'s definedness), and
-///   the poll raises the last stop. Under `functional-axiom` the `\ceil` is `\top`; elsewhere it
-///   stays undecided, and the poll raises the stop, since whether the start's facts are refuted
-///   may differ between the readings. The end does not rest on it (end.toml's argument): the
-///   final holds the start's pattern unevaluated, `f()` as the text writes it, and where `f()`
-///   has no value or several (t397's other readings, kk:t13-fn-no-equation) it denotes the finals
-///   pointwise, as the start does; where `k(1)` and `j(f())` are one, `cat` has no value and
-///   both denote nothing. So the one final holds in every model under every reading, strict and
-///   default alike, and the stop is needless. Follow-up: the start phases' poll
-///   (`initial_state_definedness`, `rewrite::initial_definedness`) stops wherever the start's
-///   definedness differs between readings, even where every final keeps that definedness as its
-///   own pattern's; withdrawing it there is a change to a8's stop-poll ruling, not to this test.
-fn strict_needless_stop(control: &str, mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
-    const STOPS: [(&str, &str); 1] = [("c425-nd-choice-unnamed", "functional-attribute-meaning")];
-    mode == ReadingModeArg::Strict
-        && STOPS.iter().any(|(stopping, point)| {
-            *stopping == control
-                && matches!(
-                    answer,
-                    DirectAnswer::Unsupported { ticket, cause }
-                        if *ticket == tickets::STRICT_STOP
-                            && cause.contains(&format!("strict stop at the parameter {point})"))
-                )
-        })
-}
 
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
 /// `Int2Float` at a tie of either parity (c327, c1756) and an inexact `roundFloat` (c1335, a
@@ -2907,7 +2877,12 @@ fn c1415_default_run_names_krusts_least_first_pick() {
 /// kdchoiceres and kdlistres (batches 2 and 3), not yet on main, whose `end.toml` still refuses
 /// the default-mode end; once they land, read them with `control_finals`. (Moved: krust's
 /// default run took `value-order` and gave its least member or increasing listing, and a strict
-/// run stopped at the point.)
+/// run stopped at the point.) (Moved by STOPPOLL-3: the strict runs of c422, c1132 and c1133
+/// stopped at t396's point in their start's facts and definedness decisions, accepted as a named
+/// incompleteness. Each final holds the start's term, so where two members coincide and the
+/// collection has no value, the final denotes nothing as the start does, pointwise, in every
+/// reading: no claim rests on the point, and the run withdraws the stop, naming it on the
+/// final's path (`withdrawn-start-stop`). c425's stop stands ([`c425_strict_stop`]).)
 #[test]
 fn t451_controls_end_at_the_unevaluated_application() {
     for (control, end) in [
@@ -2954,10 +2929,10 @@ fn t451_controls_end_at_the_unevaluated_application() {
                 DirectAnswer::Finals(finals) => {
                     assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
                 }
-                // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
-                answer if strict_t396_stop(mode, answer) => {}
-                // A strict stop at a point the end does not rest on ([`strict_needless_stop`]).
-                answer if strict_needless_stop(control, mode, answer) => {}
+                // c425's strict stop at t397's point, a named incompleteness
+                // ([`c425_strict_stop`]).
+                answer if control == "c425-nd-choice-unnamed" && c425_strict_stop(mode, answer) => {
+                }
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
             assert!(
@@ -2967,6 +2942,28 @@ fn t451_controls_end_at_the_unevaluated_application() {
             );
         }
     }
+}
+
+/// Whether `answer`, of c425's run in `mode`, is the strict stop at
+/// kk:t397-functional-attribute-alone's point (`functional-attribute-meaning`), a named
+/// incompleteness. c425 (`f : -> P`, function and functional, no equation; the start
+/// `r(ch(cat(it(k(1)), it(j(f())))))`) asks it through the `\ceil` of `f()` in its start's facts
+/// decision (a polled stop) and again in its definedness decision, where the simplification of
+/// that `\ceil` raises it (`rewrite::initial_definedness`). The end does not rest on it
+/// (end.toml's argument: the final holds the start's term, so it denotes nothing wherever the
+/// start does). The start-phase withdrawal (STOPPOLL-3) takes only a decision that stopped and
+/// still gave the start's definedness; a raised point leaves the obligation `\ceil(f())` open,
+/// and carried into the start's step as its definedness it asks the point again there (traced:
+/// a held run met it at depth 0), so the stop stands. Open for a8: whether a step whose subject
+/// is the start itself, unchanged, may leave the carried `\ceil` unasked.
+fn c425_strict_stop(mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    mode == ReadingModeArg::Strict
+        && matches!(
+            answer,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("strict stop at the parameter functional-attribute-meaning)")
+        )
 }
 
 /// c1130: `keys_list` and `Set2List` of one member or none, and `values` of two bindings that
