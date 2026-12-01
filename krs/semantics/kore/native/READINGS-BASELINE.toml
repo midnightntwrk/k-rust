@@ -516,6 +516,10 @@ strict = false
 # kk:t834-json2string-object-non-entry (2026-12-01): waits on its KCore row; kore.k answers KK-WAVE0-S2-JSON-ARG there.
 "kk:t834-json2string-object-non-entry#converted" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t834-json2string-object-non-entry#syntax" = { status = "uncovered", waits_on = "KDEFAULTS" }
+# kk:t829-mint-literal-suffix-against-marks (2026-12-01): waits on its KCore row; kore.k answers
+# KK-WAVE0-S2-MINT-WIDTH there (controls c1582, c1583, c1584).
+"kk:t829-mint-literal-suffix-against-marks#literal-width" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t829-mint-literal-suffix-against-marks#marks-width" = { status = "uncovered", waits_on = "KDEFAULTS" }
 # kk:t808-floatformat-hex-zero (2026-11-30): aliases of kk:t472-floatformat-mpfr-precision/zero-sign,
 # their status the targets'; kore.k computes no STRING.floatFormat value (FLOAT5).
 "kk:t808-floatformat-hex-zero#negative-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
