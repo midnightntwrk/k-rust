@@ -75,7 +75,12 @@
 //!   (`Class::stuck_is_bottom`) and is not hooked, a declared partial function without a hook,
 //!   reached from the root through free constructors, injections and collection items only, the
 //!   other parts of the term defined. It is `\bottom` in `M_NF`. A partial hook's missing value is
-//!   left out: `M_NF` gives it the builtin meaning, which the hook's text may leave open;
+//!   left out: `M_NF` gives it the builtin meaning, which the hook's text may leave open. What
+//!   the text gives the stuck application is kk:t13-fn-no-equation's (registry row
+//!   `function-application-without-equation`, default `rest`): no value or one value, which no
+//!   sentence names. So an undefined value against a defined one is an instance only where the
+//!   two differ whatever that application denotes (`Search::apart_whatever_unvalued`): at a
+//!   position no such application is under (ruling a8, case (c));
 //! - any other term, for instance a stuck partial application under a stuck total application
 //!   or under a hooked symbol, is neither, and gives no instance.
 //!
@@ -155,7 +160,9 @@ pub enum Stuck {
     /// that no equation names.
     Total,
     /// A stuck application of a declared partial function: the value is `\bottom` in `M_NF`,
-    /// while the evaluator returns the stuck term.
+    /// while the evaluator returns the stuck term. The text gives it no value or one value
+    /// (kk:t13-fn-no-equation, default `rest`), so the instance's two values differ whichever
+    /// it has.
     Partial,
 }
 
@@ -308,7 +315,9 @@ impl<'d> Search<'d> {
         let ((left, left_reading), (right, right_reading)) = values?;
         let apart = match (left_reading, right_reading) {
             (Reading::Undefined, Reading::Undefined) => false,
-            (Reading::Undefined, _) | (_, Reading::Undefined) => true,
+            (Reading::Undefined, _) | (_, Reading::Undefined) => {
+                self.apart_whatever_unvalued(&left, &right)
+            }
             _ => left != right,
         };
         if !apart
@@ -504,6 +513,77 @@ impl<'d> Search<'d> {
         items.into_iter().try_fold(Reading::Data, |reading, item| {
             Some(reading.max(self.reading(item)?))
         })
+    }
+
+    /// Whether the ground values `left` and `right`, at least one of them holding a stuck partial
+    /// application ([`Reading::Undefined`]), differ whatever each such application denotes.
+    /// kk:t13-fn-no-equation (registry row `function-application-without-equation`, default
+    /// `rest`) governs a function not declared total where no equation applies: no value or one
+    /// value, which no sentence names. With no value the side holding it is `\bottom` and the
+    /// other is not; with one value it may be any element of its sort, so the two differ only
+    /// at a position no such application is under: two free constructors of different symbols,
+    /// two rest-free lists of different lengths, or two values that hold no such application and
+    /// differ. Anything else may coincide (ruling a8, case (c)), so it is no instance.
+    fn apart_whatever_unvalued(&self, left: &Term, right: &Term) -> bool {
+        let unvalued = |term: &Term| self.reading(term) == Some(Reading::Undefined);
+        if !unvalued(left) && !unvalued(right) {
+            return left != right;
+        }
+        let free = |symbol: &crate::term::Symbol| {
+            symbol.attributes.head_role() == HeadRole::FreeConstructor
+        };
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application {
+                    symbol: left_symbol,
+                    arguments: left_arguments,
+                    ..
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    arguments: right_arguments,
+                    ..
+                },
+            ) if free(left_symbol) && free(right_symbol) => {
+                left_symbol.name != right_symbol.name
+                    || left_arguments.len() != right_arguments.len()
+                    || left_arguments
+                        .iter()
+                        .zip(right_arguments)
+                        .any(|(left, right)| self.apart_whatever_unvalued(left, right))
+            }
+            (
+                TermKind::Injection {
+                    source: left_source,
+                    term: left_term,
+                    ..
+                },
+                TermKind::Injection {
+                    source: right_source,
+                    term: right_term,
+                    ..
+                },
+            ) if left_source == right_source => self.apart_whatever_unvalued(left_term, right_term),
+            (
+                TermKind::List {
+                    heads: left_heads,
+                    rest: None,
+                    ..
+                },
+                TermKind::List {
+                    heads: right_heads,
+                    rest: None,
+                    ..
+                },
+            ) => {
+                left_heads.len() != right_heads.len()
+                    || left_heads
+                        .iter()
+                        .zip(right_heads.iter())
+                        .any(|(left, right)| self.apart_whatever_unvalued(left, right))
+            }
+            _ => false,
+        }
     }
 
     /// Whether the ground application `application` is stuck: every equation the evaluator

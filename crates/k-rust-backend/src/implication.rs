@@ -982,6 +982,7 @@ impl ImplicationError {
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
+            | UndecidedReason::ConstructorAttribute
             | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
@@ -2926,6 +2927,7 @@ mod tests {
     use super::*;
     #[cfg(feature = "z3")]
     use crate::smt::Z3Solver;
+    use crate::tests::kompiled::with_constructor_axioms;
     use crate::{
         definition::BackendDefinition,
         smt::{NoSolver, SmtError},
@@ -3035,7 +3037,8 @@ mod tests {
             endmodule []"#,
         )
         .expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     fn conditional_ite_definition() -> BackendDefinition {
@@ -3884,7 +3887,8 @@ mod tests {
             endmodule []"#,
         )
         .expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     /// Reduced from regression-new set_unification: the state `SetItem(I) (G2 F)` reached
@@ -4927,7 +4931,7 @@ mod tests {
             endmodule []"#,
         )
         .expect("bitwise definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
             .expect("bitwise definition should internalize")
     }
 
@@ -5621,7 +5625,7 @@ mod tests {
             endmodule []"#,
         )
         .expect("map frame definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
             .expect("map frame definition should internalize")
     }
 

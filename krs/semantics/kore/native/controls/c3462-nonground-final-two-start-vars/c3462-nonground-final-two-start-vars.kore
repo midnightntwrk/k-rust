@@ -1,0 +1,16 @@
+[]
+module C3462-NONGROUND-FINAL-TWO-START-VARS
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} []
+  symbol Lblpair{}(SortT{}, SortT{}) : SortP{} []
+  symbol Lblout{}(SortT{}, SortT{}) : SortP{} []
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblpair{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblout{}(K0:SortT{}, K1:SortT{}))) []
+  // no element is both a pair-term and an out-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblpair{}(X0:SortT{}, X1:SortT{}), Lblout{}(X2:SortT{}, X3:SortT{}))) []
+  // r: pair(A, B) => out(B, A)
+  axiom{} \rewrites{SortP{}} (Lblpair{}(A:SortT{}, B:SortT{}), Lblout{}(B:SortT{}, A:SortT{})) []
+endmodule []

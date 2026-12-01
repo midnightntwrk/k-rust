@@ -50,8 +50,8 @@ impl NativeKoreDefinition {
     /// `finals` KORE JSON v1 documents (strings), `floats` each value respelled, `{sort, written,
     /// canonical}`, as `normalizeLlvmEndKoreSpelling` gives them. Throws where a document is no
     /// pattern, `sort_json` no sort, a `\dv` is at an undeclared sort or a sort variable, or a
-    /// Float `\dv` is above range or unreadable, or a final has a free variable that is not the
-    /// start's.
+    /// Float `\dv` is unreadable, or a final has a free variable that is not the start's. An
+    /// above-range Float is written as its own rational's exact decimal and `pNxM`.
     #[napi(js_name = "normalizeEndKoreSpelling")]
     pub fn normalize_end_kore_spelling(
         &self,

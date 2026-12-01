@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::simplify::SimplificationOptions;
+use crate::tests::kompiled::with_constructor_axioms;
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::{ast::Pattern, printer::Printer};
 
@@ -40,8 +41,14 @@ endmodule []"#
     )
 }
 
+/// [`source`] with `extra`, loaded with kompile's no-confusion and injectivity sentences for its
+/// constructors ([`with_constructor_axioms`]).
 fn definition(extra: &str) -> BackendDefinition {
-    BackendDefinition::internalize(&parse_definition(&source(extra)).unwrap(), "MAIN").unwrap()
+    BackendDefinition::internalize(
+        &with_constructor_axioms(parse_definition(&source(extra)).unwrap()),
+        "MAIN",
+    )
+    .unwrap()
 }
 
 /// A builtin name is a scalar carrier by its hook only (kk:t405-hook-attribute D): with the hook

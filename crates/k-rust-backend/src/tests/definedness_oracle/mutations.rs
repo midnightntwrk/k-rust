@@ -601,11 +601,11 @@ fn the_overload_switches_withdraw_no_fewer_claims() {
 /// - `claims_during_check`, and `discharge_before_check`, which runs the check the same way (its
 ///   other effect is on the rewrite rules' definedness, which no equation instance reads): the
 ///   check refutes a pair with a claim that another pair withdraws, and so keeps a false claim
-///   (`generator::withdrawn_claim_refutation`: `f(X) = hv(1) requires isD(g(2))` beside
-///   `f(X) = hv(2)`, with `g(1) = d` beside `g(1) = g(2)`; every model has `g(2) = d` and so
-///   `hv(1) = hv(2)`, but `hv` keeps its claims). The harness's judge is the backend's
-///   evaluation, which applies an equation from left to right only: `g(2) = d` follows from
-///   `g(1) = g(2)` read from right to left, so `isD(g(2))` stays undecided and every instance
+///   (`generator::withdrawn_claim_refutation`: `f(X) = hv(1) requires isG3(g(2))` beside
+///   `f(X) = hv(2)`, with `g(1) = g(3)` beside `g(1) = g(2)`; every model has `g(2) = g(3)` and
+///   so `hv(1) = hv(2)`, but `hv` keeps its claims). The harness's judge is the backend's
+///   evaluation, which applies an equation from left to right only: `g(2) = g(3)` follows from
+///   `g(1) = g(2)` read from right to left, so `isG3(g(2))` stays undecided and every instance
 ///   that would show `hv(1) = hv(2)` is skipped. Deciding it takes equational reasoning in both
 ///   directions, a second engine;
 /// - `self_pair_reads_opaque_rhs_as_nothing`: its self pairs have a disjunction, `\top` or

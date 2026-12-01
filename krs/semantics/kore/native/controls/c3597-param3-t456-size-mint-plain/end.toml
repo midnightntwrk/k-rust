@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c3597-param3-t456-size-mint-plain (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3597-PARAM3-T456-SIZE-MINT-PLAIN"
+argument = '''
+PARAM3: LIST.sizeMInt at a declaration without sort parameters, at the library's signature's instance
+at one width (domains.md:1040: {Width} MInt{Width} ::= size(List)).
+The text: c3595's, with q of one place, M{Sort8}; M{W} hooked MINT.MInt; Sort8 declared with nat{}("8"),
+the numeral its name ends with. sz is hooked LIST.sizeMInt at (L) : M{Sort8}, function{}() and not
+total. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The test. kk:t405-hook-attribute [ruling.kore] (2): L is a sort hooked LIST.List whose element is
+declared at KItem, and M{Sort8} a sort M{X} of the sort hooked MINT.MInt (kk:t454-sort-parametric-
+hook-signature [ruling.kore] (2), (4)), so sz passes, and K's text states LIST.sizeMInt there.
+The width. No MInt literal is written; Sort8's name and its nat both write 8, so every reading of
+kk:t800-mint-kore-width's point gives 8 (its (4)): no default is leaned on.
+Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2) (kk:t34-collection-values).
+The start is q(sz(L12)).
+The value. kk:t456-list-mint-variants-off-range (4), stated under every reading: where size(L) <=
+2^W - 1, size(L) at MInt{W} is the machine integer of W bits whose unsigned value is the number of
+elements of L (domains.md:1031-1036). size(L12) = 2 <= 255, so the machine integer of 8 bits whose
+unsigned value is 2; 0 <= 2 < 2^7, so it is the literal 2p8 under every reading of
+kk:t427-mint-literal-width's point (its (2)). The hook gives the operation's value, one element
+(kk:t405-hook-attribute (A)), and q at a value is one element, a constructor term.
+The end. One final, q(2p8); no rewrite axiom, so the run ends at the start's value. The end is
+settled with no default. Before PARAM3 kore.k answered the gate's hook ticket (no cSigOf row).
+'''
+
+[[end]]
+finals = ['Lblq{}(\dv{SortM{Sort8{}}}("2p8"))']

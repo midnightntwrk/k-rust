@@ -365,8 +365,12 @@ READING_KORE_KEYS = {'end'}
 # k-rust-a8's ruling, 2026-11-30). A case alias's kore stays end alone (alias_nomodel_end).
 READING_KORE_DEFAULT_KEYS = READING_KORE_KEYS | {'default_end'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
-# [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
-END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
+# [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3); `undetermined` (k-rust-a8's
+# ruling, 2026-11-30) is the terminal end where the text's models disagree on the finals
+END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported', 'unwritable', 'undetermined')
+# the one entry an undetermined end names: the part ruling that no other form holds there, the
+# full id, a space and the part in parentheses, as an unwritable end's entry (k-rust-a8's ruling)
+UNDETERMINED_ENTRY = 'kk:t423-unstated-fact-conditional-end (7)'
 # [ruling.kore.default_end], the end under the registry's default readings, beside an open end: one
 # of END_KEYS and this table of parameter = reading (SCHEMA.md, section 2.3, "The default-mode end")
 READINGS = 'readings'
@@ -1675,7 +1679,7 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     rests = entry.get('rests_on', [])
     rests = rests if is_texts(rests) else []
     own = f'kk:{entry.get("id")}'
-    if key in ('finals', 'nomodel') and status != 'settled':
+    if key in ('finals', 'nomodel', 'undetermined') and status != 'settled':
         # an answer at an unsettled entry is settled at the KORE level: its one key names no open
         # id, and its derivation uses no reading of an unsettled entry (SCHEMA.md 2.2, 2.3 "Which
         # end"); that no pair of readings parts it is the reason's claim, not tested here. The
@@ -1742,6 +1746,24 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
         elif value == own and not refuses_itself(ruling):
             out.append(f'{where}.refused names this entry, whose form is not invalid, '
                        f'nor means with {REFUSES} = true')
+    elif key == 'unwritable':
+        # a table of exactly sort (a KORE sort, kept as a string, not read here) and entry, the full
+        # id of the entry stating the value, alone or with a part " (N)" (SCHEMA.md 2.3)
+        if not isinstance(value, dict) or set(value) != {'sort', 'entry'} \
+                or not is_text(value.get('sort')) or not is_text(value.get('entry')):
+            out.append(f'{where}.unwritable is a table of exactly sort and entry, each a string')
+        else:
+            named = value['entry'].split(' (', 1)[0]
+            if not named.startswith('kk:') or named[3:] not in index:
+                out.append(f'{where}.unwritable.entry: {value["entry"]!r} names no entry by its full id')
+    elif key == 'undetermined':
+        # the text's models disagree on the finals under every reading in play, so the text
+        # determines no finals list (k-rust-a8's ruling, 2026-11-30): a table of the one key entry,
+        # the entry that rules no other form holds, kk:t423-unstated-fact-conditional-end (7)
+        if not isinstance(value, dict) or set(value) != {'entry'} or not is_text(value['entry']):
+            out.append(f'{where}.undetermined is a table of the one key entry, a string')
+        elif value['entry'] != UNDETERMINED_ENTRY:
+            out.append(f'{where}.undetermined.entry is {value["entry"]!r}, not {UNDETERMINED_ENTRY}')
     elif not is_text(value) or value.startswith('kk:'):
         out.append(f'{where}.unsupported is not the name of a ticket')
     if ruling.get('form') == 'invalid' and key != 'refused':
@@ -1751,7 +1773,7 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     if entry.get('kind') == 'text':
         if not hand_written_kore(entry):
             out.append('an end at a text entry is of a hand-written KORE text only')
-        elif key in ('finals', 'open', 'nomodel') and not os.path.isfile(os.path.join(directory, START)):
+        elif key in ('finals', 'open', 'nomodel', 'undetermined') and not os.path.isfile(os.path.join(directory, START)):
             out.append(f'an end of {key} needs its start, {START}, in the entry')
     return out
 
