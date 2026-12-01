@@ -5938,3 +5938,13 @@ misunderstanding = "UNSTATED2 (L3COND3): the rule t423-held-head-at-witnesses is
   file = "kore.k"
   find = '''rule [t423-held-head-at-witnesses]: heldHeadAt(true, why(unsupported(T:String))) => noWhy requires T ==String ticketUnstated()'''
   replace = '''rule [t423-held-head-at-witnesses]: heldHeadAt(true, why(unsupported(T:String))) => why(unsupported(T)) requires T ==String ticketUnstated()'''
+
+[[mutation]]
+id = "t423-held-app-start-ticket"
+misunderstanding = "UNSTATED3: the rule t423-held-app-start-undetermined is removed (heldAppStartEnd false): at a start T = F{Ss}(A) whose one successor is U = F{Ss}(P), F's one value unstated at both, A and P apart, F with no hook, function{}(), functional{}(), total{}() or constructor{}() (sort parameters and sortInjection{}() allowed, no subsort sentence being written), in a text of section 5a' shape, the missing fact's ticket KK-WAVE0-L3-UNSTATED stands instead of the end undetermined. By meaning the text has t423 (7)'s pair (kore.k section 5a'': a model with F one new element e0 at A's elements and two, e1 and e2, at P's, e0 stepping to either), so the end is undetermined (kk:t423-unstated-fact-conditional-end (7)). Expected killer native/controls/c442-param-inj-unwritten-pair (undetermined); removed, it answers the ticket, which is no kill (a8's OVERASK): survivor, needs killer (UNSTATED3, 2026-12-02)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t423-held-app-start-undetermined]: heldAppStartEnd(Cx, Rs, Sg, T:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), St, So, AR)
+    => unknownResids('''
+  replace = '''rule [t423-held-app-start-undetermined]: heldAppStartEnd(Cx, Rs, Sg, T:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), St, So, AR)
+    => false andBool unknownResids('''

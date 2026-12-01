@@ -6131,6 +6131,7 @@ module KORE-NATIVE
         andBool heldFinal(residResults(Cx, Sg, Rs, U))
         andBool heldVaries(Cx, Sg, U, ev(Cx, Sg, .List, .Map, heldSub(cxAt(Cx), U, 0)), 1))
        orBool heldAppEnd(Cx, Rs, Sg, T, U, St, So, AR)
+       orBool heldAppStartEnd(Cx, Rs, Sg, T, U, St, So, AR)
   rule heldOne(_, _, _, _, _, _, _, _) => false [owise]
   // A held \dv: no literal of its sort, at a sort heldWits gives witnesses for.
   rule heldDv(At, S:KoreSort, L:KoreString) => litOf(At, S, L) ==K dvLitNone andBool heldWits(At, S) =/=K .List
@@ -6326,6 +6327,109 @@ module KORE-NATIVE
   rule symInList(_, .List) => false
   rule symInList(F:KoreSymbolId, ListItem(P:KorePattern) L) => symIn(F, P) orBool symInList(F, L)
   rule symInList(F:KoreSymbolId, ListItem(_) L) => symInList(F, L) [owise]
+
+  // ---------------------------------------------------------------- 5a''. a held application at a held start (UNSTATED3)
+  //
+  // Section 5a''s pair where the start T is itself an application of F that lacks its one value
+  // (c442: T = inj{S,T}(a), U = inj{S,T}(b), the rewrite axiom inj(a) => inj(b), no subsort
+  // sentence written; kk:t423-unstated-fact-conditional-end (7)). The shape:
+  //   - T = F{Ss}(A1, .., An) and U = F{Ss}(P1, .., Pn), ground, at one instance; each Ai and Pi is
+  //     one element by its facts and holds no held \dv and no F; F's one value is the only missing
+  //     fact at both (its Why ticketUnstated, at A and at P); at some position i, Ai and Pi are apart
+  //     (match), so in every model the two argument tuples differ (appStart, argsApart).
+  //   - The text is of section 5a''s narrow shape (appStated, appSortAlone, appSortFree; F carries no
+  //     hook, function{}(), functional{}(), total{}() or constructor{}(); kk:t400-ctor-functional's
+  //     test leaves F out), except that F may have sort parameters and carry sortInjection{}()
+  //     (appStartDecl). That attribute adds nothing here: appStated admits no subsort sentence (each
+  //     is a one-value axiom with a variable), so the text's subsort relation is empty, and
+  //     kk:t399-inj-coherence-convention's conventions hold along the written relation only ([ruling]
+  //     (3); kk:t413-inj-no-subsort-pair [ruling] (2), (3)): at every instance F is a symbol as any
+  //     other, whose facts are the written sentences.
+  //   - The rewrite axioms (appStartRules): F occurs in a right side only at its top at arguments
+  //     holding no F (appRight); a left side holding F is F{Ss}(A'1, .., A'n) itself, ground, its
+  //     arguments holding no F (appLeftShape). At the step's sort (appStepRules) each left side is T
+  //     itself with right side U and no requires, or F{Ss} at arguments apart from both T's and U's
+  //     at some position each (appLeftApart), or holds no F and is apart from T and from U (match).
+  // The pair, from any model M of the text: M' is M with three new elements e0, e1 and e2 of U's
+  // sort, F{Ss} := {e0} at A's elements and {e1, e2} at P's, and every symbol applied at a tuple
+  // holding a new element the empty set; M''s transitions are defined anew, each element of a left
+  // side where its rule applies (kk:t02-step-successors's restrictions read in M') stepping into
+  // that rule's right side. M' satisfies every sentence:
+  //   - an apart axiom: its side holding F denotes M's elements or new ones (no symbol but F takes
+  //     U's sort, and F at a new element is empty), its other side M's elements alone, which it
+  //     denoted in M, so the two still share none;
+  //   - a one-value axiom: its ground t holds no F and keeps M's value;
+  //   - a rewrite axiom and t02's conventions: F at any tuple other than A's and P's keeps M's value,
+  //     so a left side apart from A's and P's keeps M's elements; a right side holding F at its top
+  //     is defined wherever it was in M (F at A's and P's is nonempty in M'); the transitions are
+  //     defined from M''s own left and right sides.
+  // e0 is in the left side T alone (every other is apart from T), whose right side is U; e1 and e2
+  // are in no left side (each is apart from U, or F at arguments apart from P's, which keeps M's
+  // elements). So M1 and M2, alike in every symbol's interpretation, e0 stepping to e1 alone in one
+  // and to e2 alone in the other, satisfy every sentence, and their finals from T are {e1} and {e2}:
+  // t423 (7)'s pair, under each reading of kk:t03-applied-rule-blocks (the result is defined) and of
+  // kk:t400-ctor-functional (F is not in its test; at-least-one only widens the models M is drawn
+  // from). The end is undetermined. The alternative, the held start's ticket kept (mutation
+  // t423-held-app-start-ticket), is the removal of rule t423-held-app-start-undetermined.
+  syntax Bool ::= heldAppStartEnd(Ctx, List, Map, KorePattern, KorePattern, List, Map, List) [function, total, symbol(heldAppStartEnd)]   // context, rules, readings, T, U, stated, sorts, every rewrite axiom
+                | appStart(Ctx, Map, KorePattern, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(appStart)]   // context, readings, T, F, Ss, U's arguments
+                | appStartDecl(Map, Map, KoreSymbolId, SymDecl, KoreSorts) [function, total, symbol(appStartDecl)]   // attributes, sorts, F, its declaration, Ss
+                | argsApart(Facts, KorePatterns, KorePatterns)          [function, total, symbol(argsApart)]
+                | appStartRules(KoreSymbolId, KoreSorts, List)          [function, total, symbol(appStartRules)]
+                | appLeftShape(KoreSymbolId, KoreSorts, KorePattern)    [function, total, symbol(appLeftShape)]
+                | appStepRules(Ctx, KoreSymbolId, KoreSorts, KorePattern, KorePattern, List) [function, total, symbol(appStepRules)]   // context, F, Ss, T, U, the step's rules
+                | appStepRule(Ctx, KoreSymbolId, KoreSorts, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(appStepRule)]
+                | appLeftApart(Facts, KoreSymbolId, KoreSorts, KorePattern, KorePattern, KorePattern) [function, total, symbol(appLeftApart)]
+  rule [t423-held-app-start-undetermined]: heldAppStartEnd(Cx, Rs, Sg, T:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), St, So, AR)
+    => unknownResids(Sg, T) ==K .List
+       andBool appStart(Cx, Sg, T, F, Ss, Ps)
+       andBool freeVars(`kore'App`(F, Ss, Ps), .Set) ==K .Set
+       andBool heldWhyAll(cxFa(Cx), Sg, Ps) ==K noWhy andBool notBool heldSomeAll(cxAt(Cx), Ps)
+       andBool notBool symInList(F, patList(Ps))
+       andBool headValueAt(cxFa(Cx), F, Ss, Ps) ==K why(unsupported(ticketUnstated()))
+       andBool notBool ctorSelected(cxSy(Cx), cxAt(Cx), F)
+       andBool appStartDecl(cxAt(Cx), So, F, {cxSy(Cx)::Map [ F ]}:>SymDecl, Ss)
+       andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss), symIds(cxAt(Cx)))
+       andBool appStated(F, St) andBool appStartRules(F, Ss, AR)
+       andBool appStepRules(Cx, F, Ss, T, `kore'App`(F, Ss, Ps), Rs)
+    requires F in_keys(cxSy(Cx))
+  rule heldAppStartEnd(_, _, _, _, _, _, _, _) => false [owise]
+  rule appStart(Cx, Sg, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns), F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
+    => G ==K F andBool Gs ==K Ss
+       andBool freeVars(`kore'App`(G, Gs, As), .Set) ==K .Set
+       andBool heldWhyAll(cxFa(Cx), Sg, As) ==K noWhy andBool notBool heldSomeAll(cxAt(Cx), As)
+       andBool notBool symInList(F, patList(As))
+       andBool headValueAt(cxFa(Cx), F, Ss, As) ==K why(unsupported(ticketUnstated()))
+       andBool argsApart(cxFa(Cx), As, Ps)
+  rule appStart(_, _, _, _, _, _) => false [owise]
+  rule appStartDecl(At, So, F:KoreSymbolId, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, false), Ss:KoreSorts)
+    => appSortFree(At, So, instResult(sym(Vs, As, R, false), Ss))
+       andBool notBool fnAttr(At, F) andBool notBool symHas(At, F, #token("functional", "KoreId"))
+       andBool notBool symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("constructor", "KoreId"))
+       andBool notBool symHas(At, F, #token("hook", "KoreId"))
+  rule appStartDecl(_, _, _, _, _) => false [owise]
+  rule argsApart(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => match(Fa, A, P) ==K apart orBool argsApart(Fa, As, Ps)
+  rule argsApart(_, _, _) => false [owise]
+  rule appStartRules(_, _, .List) => true
+  rule appStartRules(F:KoreSymbolId, Ss:KoreSorts, ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Rs)
+    => (notBool symIn(F, L) orBool appLeftShape(F, Ss, L)) andBool appRight(F, R) andBool appStartRules(F, Ss, Rs)
+  rule appStartRules(_, _, _) => false [owise]
+  rule appLeftShape(F:KoreSymbolId, Ss:KoreSorts, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns))
+    => G ==K F andBool Gs ==K Ss andBool freeVars(`kore'App`(G, Gs, As), .Set) ==K .Set andBool notBool symInList(F, patList(As))
+  rule appLeftShape(_, _, _) => false [owise]
+  rule appStepRules(_, _, _, _, _, .List) => true
+  rule appStepRules(Cx, F:KoreSymbolId, Ss:KoreSorts, T:KorePattern, U:KorePattern, ListItem(rl(_, L:KorePattern, R:KorePattern)) Rs)
+    => appStepRule(Cx, F, Ss, T, U, L, R) andBool appStepRules(Cx, F, Ss, T, U, Rs)
+  rule appStepRules(_, _, _, _, _, _) => false [owise]
+  rule appStepRule(Cx, F:KoreSymbolId, Ss:KoreSorts, T:KorePattern, U:KorePattern, L:KorePattern, R:KorePattern)
+    => (L ==K T andBool R ==K U)
+       orBool appLeftApart(cxFa(Cx), F, Ss, T, U, L)
+       orBool (notBool symIn(F, L) andBool match(cxFa(Cx), lhsTerm(L), T) ==K apart andBool match(cxFa(Cx), lhsTerm(L), U) ==K apart)
+  rule appLeftApart(Fa, F:KoreSymbolId, Ss:KoreSorts, `kore'App`(_:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns),
+         `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
+    => G ==K F andBool Gs ==K Ss andBool argsApart(Fa, Bs, As) andBool argsApart(Fa, Bs, Ps)
+  rule appLeftApart(_, _, _, _, _, _) => false [owise]
 
   // ---------------------------------------------------------------- 5b. conditioned ends (CONDNF)
   //

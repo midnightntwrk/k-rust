@@ -894,3 +894,6 @@ unstated-tok-at-most-ticket = ["ends"]
 # (kk:t423-unstated-fact-conditional-end (7)).
 t423-held-app-ticket = ["ends"]
 t423-held-head-at-d-asked = ["ends"]
+# UNSTATED3: section 5a'' (a held application at a held start) removed, the missing fact's ticket
+# kept (kk:t423-unstated-fact-conditional-end (7)).
+t423-held-app-start-ticket = ["ends"]
