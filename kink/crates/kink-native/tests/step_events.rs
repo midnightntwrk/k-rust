@@ -15,7 +15,7 @@ use k_rust::kast::{Sort as KastSort, Term};
 use k_rust::kompile::CompileOptions;
 use k_rust::kompile::initial_configuration::kore_sort;
 use k_rust::kore::{ast::Pattern, parser::parse_definition};
-use kink_native::bridge::{BridgeContext, BridgeFailure, paths_from_steps};
+use kink_native::bridge::{BridgeContext, BridgeFailure, paths_from_steps, tree_from_steps};
 use kink_native::execution::{ExecutionAdapter, ExecutionBudget, SolverProfile, SteppedExecution};
 use kink_native::feasibility::{BackendRelations, TestInitialState};
 use kink_native::step_events::{
@@ -165,6 +165,22 @@ fn bridge_steps(
                 &observation,
                 &decider,
             );
+            // The shared-prefix bridge the runner uses reads the same paths, or refuses alike.
+            let tree = tree_from_steps(
+                &BridgeContext {
+                    test_id: "identity",
+                    classify: &normal,
+                    sorts: &sorts,
+                },
+                execution,
+                &observation,
+                &decider,
+            );
+            match (&bridged, &tree) {
+                (Ok(bridged), Ok(tree)) => assert_eq!(tree.tree.paths(), bridged.paths),
+                (Err(_), Err(_)) => {}
+                _ => panic!("the bridges disagree: {bridged:?} {tree:?}"),
+            }
             Ok::<_, k_rust::backend::BackendError>(bridged.map(|bridged| bridged.paths))
         })
         .expect("baseline decider")
