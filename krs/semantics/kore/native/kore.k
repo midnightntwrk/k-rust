@@ -6244,7 +6244,7 @@ module KORE-NATIVE
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool notBool pCond in_keys(Sg)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, least(I), Q, Seen, Fs, FL)
-        => stepAt(Cx, Rs, Sg, T, Res, I, stepEv(Cx, Sg, Res, I), Q, Seen, Fs, FL) ... </k>
+        => stepAt(Cx, Rs, Sg, T, Res, I, stepEv(cxUnder(Cx, Sg), Sg, Res, I), Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, least(I)) ==K noWhy andBool reqStopsAt(Res,least(I)) ==K vals(.List)
   // A requires whose answer is no value where its rule's number bears (resStop, reqStopsAt): with the
   // undecided verdicts' answers, combined by worseEv. A parameter to fork on forks there, T explored
@@ -6276,6 +6276,12 @@ module KORE-NATIVE
     requires E ==K evStop(silentAnswer())
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
         => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
+    requires notBool isMeetAsk(Pm)
+  // A right side whose value rests on whether two one-valued ground terms meet, a fact no sentence
+  // states (pMeet, asked from inside the evaluation: section 5b, "a fact asked from inside an
+  // evaluation"): the split of W3 on that predicate, or the fact's ticket.
+  rule [t423-meet-split]: <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(pMeet(K:KoreSort, X:KorePattern, Y:KorePattern), _)), Q, Seen, Fs, FL)
+        => undecidedAt(meetSplit(Cx, Sg, K, X, Y, T, stateSort(cxSy(Cx), T)), unsupported(ticketUnstated()), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
   // No rule of the least number I gives T a value: kk:t03-applied-rule-blocks's point, whose
   // readings part on whether those rules apply (section 8). A hypothesis of t03 fixes pBlocks
   // (section 14); with none, the reading is the registry's decided default, blocksDefault (below),
@@ -7754,6 +7760,20 @@ module KORE-NATIVE
     requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
      andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
               orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
+  // A left side headed by an injection at its two sort arguments, inj{S', S}(a) (UNSTG4; c445-c447:
+  // against a constant or a constructor term that kk:t401-inj-ctor-distinct's scope test does not
+  // select, the cycle's B < A, an overload's argument or idem{}(), no sentence states that the two
+  // share no element). The argument above reads neither head: T is at most one element and L is
+  // ground, so T meets L exactly where \ceil(\and(L, T)) holds (kk:t423-unstated-fact-conditional-end
+  // (5), (6)(ii)), whatever symbol heads L. Before UNSTG4 only a head at no sort argument was split
+  // on, and an injection's left side answered the fact's ticket. Another head at sort arguments is
+  // not split on here (the scope of this lane, not a meaning: no control reaches one).
+  rule [t423-condnf-inj-head]: splitTest(facts(Fu, Di, In, At, Sy), Sg, `kore'App`(G:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
+    => splitVerdict(`kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), S, match(facts(Fu, Di, In, At, Sy), `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts)))
+    requires injSym(Sy, At, G)
+     andBool notBool condKnown(condsOf(Sg), S, `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts))
+     andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+              orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
   rule splitTest(_, _, _, _, _) => noSplit [owise]
   rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)
     requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
@@ -7983,6 +8003,130 @@ module KORE-NATIVE
   syntax Set ::= condSeen(Map, Set, List) [function, total, symbol(condSeen)]
   rule condSeen(Sg, Seen, _) => Seen requires pCond in_keys(Sg)
   rule condSeen(Sg, _, Q) => listSet(Q) requires notBool pCond in_keys(Sg)
+
+  // A fact asked from inside an evaluation (UNSTG4; kk:t423-unstated-fact-conditional-end (5),
+  // (6)(ii)). Where a right side's value rests on whether two ground terms X and Y of one sort K
+  // denote one element, each one element by the one-value facts (valuesIn), and the matcher leaves
+  // that undecided on the apart fact of two heads no sentence states, the theory leaves it
+  // undecided: in each model X and Y share their element or share none, so the predicate
+  // P = \ceil{K, S}(\and{K}(X, Y)) holds or not, whichever element the state is (S the state's sort,
+  // the predicate being at the end's sort as W3's is). Two readers ask it, the only places where
+  // such a verdict decides a value rather than a match of a rule:
+  //   - KEQUAL.eq and .ne (keqArgs, section 11, H3; kk:t32-keq-ite): true where the two arguments
+  //     denote one element, false where they denote two;
+  //   - a map's or set's concatenation (crossOne, section 12; kk:t36-map-concat,
+  //     kk:t35-set-concat-overlap): no value where two keys (items) are one, the union where they
+  //     are two.
+  // The pair asked is the smallest one the verdict rests on (meetPairOf): below a head shared by
+  // both terms at its sort arguments and one way (oneWayWhy), where every other argument pair
+  // matches and exactly one is undecided, that one; at two heads whose apart fact is the missing
+  // one (apartAt), the two terms themselves. There, by the one-way and one-value facts, the two
+  // terms are one element exactly where the pair is, so the predicate on the pair is the fact the
+  // value needs, written as a pattern of the text's symbols (t423 (5)). Any other shape is no pair,
+  // and the ticket stands.
+  // The evaluation answers evNeeds(pMeet(K, X, Y), .List): a parameter the run cannot fork on (no
+  // reading fixes it), which every combination of answers carries as it carries a fork (worseEv's
+  // rank 7). At a step's right side the run splits the state T on P (rule [t423-meet-split]) as W3
+  // splits on a requires: T under P and T under \not{S}(P), each predicate carried to every
+  // successor ([t14-condreq-split]); the split's ground must be a fact the theory does not decide,
+  // so the gates of [t423-condnf-var-split] apply to X and Y (splitRead: no hooked symbol's
+  // unread fact; [t423-condnf-unread]: no unread sentence may bear on it), else the ticket. Under
+  // each branch the state's predicates are facts of the evaluation (cxUnder: meetIs(M, B) for each
+  // \ceil{K, S}(M) and \not{S}(\ceil{K, S}(M)) among them), which condMatch reads where the matcher
+  // leaves exactly that pair undecided: matched where the predicate holds (X and Y one element, so
+  // the two terms are one element), apart where its \not does. Elsewhere (the start, a requires) a
+  // meet asked is the fact's ticket, as before (fork of pMeet).
+  syntax Param ::= pMeet(KoreSort, KorePattern, KorePattern) [symbol(pMeet)]   // the sort, the two terms
+  syntax Bool ::= isMeetAsk(Param) [function, total, symbol(isMeetAsk)]
+  rule isMeetAsk(pMeet(_:KoreSort, _:KorePattern, _:KorePattern)) => true
+  rule isMeetAsk(_) => false [owise]
+  syntax MeetFact ::= meetIs(KorePattern, Bool) [symbol(meetIs)]   // the \and of the pair, whether they meet
+                    | "meetsHeld"                [symbol(meetsHeld)]   // the facts hold some meetIs
+  syntax MeetPair ::= mpair(KoreSort, KorePattern, KorePattern) [symbol(mpair)]
+                    | "noPair"   [symbol(noPair)]     // no pair is nameable
+                    | "pairNone" [symbol(pairNone)]   // none met yet, below a shared head
+  syntax Ask ::= ask(Param) [symbol(ask)]
+               | "noAsk"    [symbol(noAsk)]
+  syntax KorePattern ::= meetKey(KoreSort, KorePattern, KorePattern) [function, total, symbol(meetKey)]
+  rule meetKey(K:KoreSort, X:KorePattern, Y:KorePattern) => condAnd(noKey, K, ListItem(X) ListItem(Y))
+  // The pair a ground verdict rests on.
+  syntax MeetPair ::= meetPairOf(Facts, KorePattern, KorePattern)                              [function, total, symbol(meetPairOf)]
+                    | meetArgs(Facts, KorePatterns, KorePatterns, MeetPair)                     [function, total, symbol(meetArgs)]
+                    | meetArgBy(Facts, KorePatterns, KorePatterns, MeetPair, KorePattern, KorePattern, Match) [function, total, symbol(meetArgBy)]
+                    | meetSorts(CondSort, CondSort, KorePattern, KorePattern)                  [function, total, symbol(meetSorts)]
+  rule [t423-meet-pair-below]: meetPairOf(Fa, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
+    => meetArgs(Fa, As, Bs, pairNone)
+    requires F ==K G andBool Fs ==K Gs andBool oneWayWhy(Fa, F) ==K noWhy
+  rule [t423-meet-pair-heads]: meetPairOf(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
+    => meetSorts(stateSort(Sy, `kore'App`(F, Fs, As)), stateSort(Sy, `kore'App`(G, Gs, Bs)), `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs))
+    requires F =/=K G andBool apartAt(facts(Fu, Di, In, At, Sy), G, Gs, F, Fs) ==K why(unsupported(ticketUnstated()))
+  rule meetPairOf(_, _, _) => noPair [owise]
+  rule meetArgs(_, _, _, noPair) => noPair
+  rule meetArgs(_, .KorePatterns, .KorePatterns, mpair(K:KoreSort, X:KorePattern, Y:KorePattern)) => mpair(K, X, Y)
+  rule meetArgs(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns), P)
+    => meetArgBy(Fa, As, Bs, P, A, B, match(Fa, A, B))
+    requires P =/=K noPair
+  rule meetArgs(_, _, _, _) => noPair [owise]   // every pair matched (pairNone), or the arities differ
+  rule meetArgBy(Fa, As, Bs, P, _, _, matched(_)) => meetArgs(Fa, As, Bs, P)
+  rule meetArgBy(Fa, As, Bs, pairNone, A:KorePattern, B:KorePattern, undecided(unsupported(T:String))) => meetArgs(Fa, As, Bs, meetPairOf(Fa, A, B))
+    requires T ==String ticketUnstated()
+  rule meetArgBy(_, _, _, _, _, _, _) => noPair [owise]   // a second undecided pair, or another verdict
+  rule meetSorts(condSortOf(K:KoreSort), condSortOf(K2:KoreSort), X:KorePattern, Y:KorePattern) => mpair(K, X, Y) requires K ==K K2
+  rule meetSorts(_, _, _, _) => noPair [owise]
+  // The matcher, reading the state's predicates (condMatch): only where it leaves the verdict to the
+  // missing apart fact and the facts hold a meet.
+  syntax Match ::= condMatch(Facts, KorePattern, KorePattern)            [function, total, symbol(condMatch)]
+                 | condMatchBy(Facts, KorePattern, KorePattern, Match)   [function, total, symbol(condMatchBy)]
+                 | meetRead(Facts, MeetPair, Match)                      [function, total, symbol(meetRead)]
+  rule condMatch(Fa, A:KorePattern, B:KorePattern) => condMatchBy(Fa, A, B, match(Fa, A, B))
+  rule condMatchBy(facts(Fu, Di, In, At, Sy), A:KorePattern, B:KorePattern, undecided(unsupported(T:String)))
+    => meetRead(facts(Fu, Di, In, At, Sy), meetPairOf(facts(Fu, Di, In, At, Sy), A, B), undecided(unsupported(T)))
+    requires T ==String ticketUnstated() andBool meetsHeld in Fu
+  rule condMatchBy(_, _, _, M) => M [owise]
+  rule [t423-meet-held]: meetRead(facts(Fu, _, _, _, _), mpair(K:KoreSort, X:KorePattern, Y:KorePattern), _) => matched(.Map)
+    requires meetIs(meetKey(K, X, Y), true) in Fu andBool notBool meetIs(meetKey(K, X, Y), false) in Fu
+  rule [t423-meet-cut]: meetRead(facts(Fu, _, _, _, _), mpair(K:KoreSort, X:KorePattern, Y:KorePattern), _) => apart
+    requires meetIs(meetKey(K, X, Y), false) in Fu andBool notBool meetIs(meetKey(K, X, Y), true) in Fu
+  rule meetRead(_, _, M) => M [owise]
+  // The ask: two ground terms, each one element, whose verdict the facts leave to the missing apart
+  // fact of a nameable pair.
+  syntax Ask ::= meetAskOf(Facts, KorePattern, KorePattern) [function, total, symbol(meetAskOf)]
+               | meetAskBy(Facts, MeetPair)                  [function, total, symbol(meetAskBy)]
+  rule meetAskOf(Fa, A:KorePattern, B:KorePattern) => meetAskBy(Fa, meetPairOf(Fa, A, B))
+    requires freeVars(A, .Set) ==K .Set andBool freeVars(B, .Set) ==K .Set
+     andBool worse(valuesIn(Fa, A), valuesIn(Fa, B)) ==K noWhy
+     andBool condMatch(Fa, A, B) ==K undecided(unsupported(ticketUnstated()))
+  rule meetAskOf(_, _, _) => noAsk [owise]
+  rule meetAskBy(Fa, mpair(K:KoreSort, X:KorePattern, Y:KorePattern)) => ask(pMeet(K, X, Y))
+    requires worse(valuesIn(Fa, X), valuesIn(Fa, Y)) ==K noWhy
+  rule meetAskBy(_, _) => noAsk [owise]
+  // The state's predicates as facts of its step's evaluation.
+  syntax Ctx ::= cxUnder(Ctx, Map)   [function, total, symbol(cxUnder)]
+               | cxUnderBy(Ctx, Set) [function, total, symbol(cxUnderBy)]
+  syntax Set ::= meetFacts(CondSet) [function, total, symbol(meetFacts)]
+               | meetFactsIn(List)  [function, total, symbol(meetFactsIn)]
+  rule cxUnder(Cx, Sg) => cxUnderBy(Cx, meetFacts(condsOf(Sg)))
+  rule cxUnderBy(ectx(facts(Fu, Di, In, At, Sy), M1, M2, S1, L1), Ms) => ectx(facts(Fu |Set Ms |Set SetItem(meetsHeld), Di, In, At, Sy), M1, M2, S1, L1)
+    requires Ms =/=K .Set
+  rule cxUnderBy(Cx, _) => Cx [owise]
+  rule meetFacts(conds(_, Ps, _, _)) => meetFactsIn(Ps)
+  rule meetFacts(_) => .Set [owise]
+  rule meetFactsIn(.List) => .Set
+  rule meetFactsIn(ListItem(\ceil { _:KoreSort , _:KoreSort } ( \and { K:KoreSort } ( Ps:KorePatterns ) )) L) => SetItem(meetIs(\and { K } ( Ps ), true)) |Set meetFactsIn(L)
+  rule meetFactsIn(ListItem(\not { _:KoreSort } ( \ceil { _:KoreSort , _:KoreSort } ( \and { K:KoreSort } ( Ps:KorePatterns ) ) )) L) => SetItem(meetIs(\and { K } ( Ps ), false)) |Set meetFactsIn(L)
+  rule meetFactsIn(ListItem(_) L) => meetFactsIn(L) [owise]
+  // The split: W3's, on P at the end's sort, where the state is ground, the gates pass, and neither P
+  // nor its \not is a predicate of the state already; else the fact's ticket ([t423-condnf-ticket]).
+  // The gates are the split gate's own (gatePass: the unread sentences, then the ground congruence
+  // closure where they bear; UNSTG1/UNSTG2), as at [t423-condnf-var-split] (COLAND3).
+  syntax Split ::= meetSplit(Ctx, Map, KoreSort, KorePattern, KorePattern, KorePattern, CondSort) [function, total, symbol(meetSplit)]
+  rule meetSplit(Cx, Sg, K:KoreSort, X:KorePattern, Y:KorePattern, T:KorePattern, condSortOf(S:KoreSort))
+    => splitReq(\ceil { K , S } ( meetKey(K, X, Y) ), S, unsupported(ticketUnstated()))
+    requires freeVars(T, .Set) ==K .Set
+     andBool splitRead(Cx, X, Y)
+     andBool gatePass(Cx, X, Y)
+     andBool notBool condReqKnown(condsOf(Sg), S, \ceil { K , S } ( meetKey(K, X, Y) ))
+  rule meetSplit(_, _, _, _, _, _, _) => noSplit [owise]
 
   // W2's predicate, the start meets L: \ceil{S, S}(\and{S}(L, T)), the \and's operands in order.
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
@@ -8353,6 +8497,10 @@ module KORE-NATIVE
   // each final in the canonical form (endsInOrder, section 13; INTEG-C, a defect a8 confirmed): a
   // collection value stands as its object term in the order it was built (section 12).
   rule <k> fork(Pm, ListItem(R) Rds, St) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, .List) ... </k>
+  // A meet asked where no state is split on it (the start's evaluation, begun; a requires,
+  // reqStopped): pMeet has no reading, and the fact's ticket is the answer, as before the ask
+  // (section 5b, [t423-meet-split] splits at a step's right side only).
+  rule <k> fork(pMeet(_:KoreSort, _:KorePattern, _:KorePattern), .List, _) => ended(stopEnd(unsupported(ticketUnstated()))) ... </k>
   rule <k> ended(E:RunEnd) ~> branch(Pm, .List, _, Es) => ended(endsOf(Pm, endsInOrder(Sy, At, Es ListItem(E)))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs>
 
@@ -12568,8 +12716,18 @@ module KORE-NATIVE
   // At two arguments that hold kk:t764-array-sort's pair at one place (t764Held, section 4), the
   // matcher's undecided answer at the pair under rest (rule t764-rest-pair-open) is read as at an
   // unnamed value: ==K's application is one Bool, which no sentence names there, and it stays applied.
+  // The matcher reads the state's predicates (condMatch, section 5b: under a split on whether the two
+  // arguments' undecided pair meets, true or false); where the facts leave the verdict to the
+  // missing apart fact of a nameable pair (meetAskOf), ==K's value is that fact's, and the
+  // evaluation asks it (hargsAsk, rule [t423-meet-keq-ask]; kk:t423-unstated-fact-conditional-end
+  // (5), (6)(ii); c59), where before UNSTG4 it answered the fact's ticket.
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B) orBool t764Held(Fa, A, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
+    => keqAskBy(meetAskOf(Fa, A, B), keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B) orBool t764Held(Fa, A, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), condMatch(Fa, A, B)))
+  syntax HArgs ::= hargsAsk(Param)          [symbol(hargsAsk)]   // the value rests on the fact asked
+                 | keqAskBy(Ask, HArgs)     [function, total, symbol(keqAskBy)]
+  rule [t423-meet-keq-ask]: keqAskBy(ask(P:Param), hargsStop(unsupported(T:String))) => hargsAsk(P) requires T ==String ticketUnstated()
+  rule keqAskBy(_, H) => H [owise]
+  rule hookBy(true, _, _, hargsAsk(P:Param)) => evNeeds(P, .List)
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
   rule keqBy(noWhy, matched(_)) => hargs(ListItem(hEqK(true)))
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
@@ -16007,7 +16165,7 @@ module KORE-NATIVE
   rule concatDec(_, _, decStop(E1), decStop(E2)) => decStop(worseEv(E1, E2))
   rule concatDec(_, _, decStop(E), decItems(_)) => decStop(E)
   rule concatDec(_, _, decItems(_), decStop(E)) => decStop(E)
-  rule concatDec(Fa, K, decItems(L1), decItems(L2)) => crossed(K, crossAll(Fa, keysOf(K, L1), keysOf(K, L2)), L1, L2) requires K =/=K collList
+  rule concatDec(Fa, K, decItems(L1), decItems(L2)) => crossed(K, crossAsk(Fa, keysOf(K, L1), keysOf(K, L2)), L1, L2) requires K =/=K collList
   // A List's concatenation is total (domains.md:930): the items of the first, then the second's; no
   // pair is crossed, a repeated item being two places of the sequence (kk:t34-collection-values).
   rule concatDec(_, collList, decItems(L1), decItems(L2)) => decItems(L1 L2)
@@ -16022,6 +16180,10 @@ module KORE-NATIVE
   rule crossed(collCellSet, kApart, L1, L2) => decItems(L1 L2)
   rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone
   rule crossed(_, kUndec(why(A:Answer)), _, _) => decStop(evStop(A))
+  // The one undecided pair asked (crossOne, kAsk): the value rests on whether its keys (items) meet,
+  // no value where they do (t36, t35), the union where they do not; the evaluation asks that fact
+  // (section 5b, "a fact asked from inside an evaluation"; c66).
+  rule [t423-meet-concat-ask]: crossed(_, kAsk(P:Param), _, _) => decStop(evNeeds(P, .List))
   rule crossed(_, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]
   syntax List ::= keysOf(CollSort, List) [function, total, symbol(keysOf)]   // the keys of pairs, or the items
   rule keysOf(collSet, L) => L
@@ -16057,7 +16219,34 @@ module KORE-NATIVE
   rule keyJoin(kUndec(_), kSame) => kSame
   rule keyJoin(kUndec(W), kApart) => kUndec(W)
   rule keyJoin(kUndec(W1), kUndec(W2)) => kUndec(worse(W1, W2))
-  rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))
+  // kAsk(P): a pair whose verdict the facts leave to a nameable missing apart fact, asked (section
+  // 5b, "a fact asked from inside an evaluation"). One key in common still decides; beside apart
+  // pairs the ask stands; beside another undecided pair, asked or not, the fact's ticket (a split on
+  // the one would leave the other undecided where the keys are two, and two asks are not ordered
+  // here), except one same ask.
+  // crossAsk and crossAskOne are crossAll and crossOne with each pair's ask, read by concatDec alone
+  // (crossed reads kAsk; crossAll's other readers, the queries of section 12 (c), keep the ticket).
+  syntax KeyV ::= kAsk(Param)            [symbol(kAsk)]
+                | keyAskBy(Ask, KeyV)    [function, total, symbol(keyAskBy)]
+                | crossAsk(Facts, List, List)          [function, total, symbol(crossAsk)]
+                | crossAskOne(Facts, KorePattern, List) [function, total, symbol(crossAskOne)]
+  rule crossAsk(_, .List, _) => kApart
+  rule crossAsk(Fa, ListItem(K:KorePattern) Ks, Bs) => keyJoin(crossAskOne(Fa, K, Bs), crossAsk(Fa, Ks, Bs))
+  rule crossAsk(Fa, ListItem(_) Ks, Bs) => crossAsk(Fa, Ks, Bs) [owise]
+  rule crossAskOne(_, _, .List) => kApart
+  rule crossAskOne(Fa, K:KorePattern, ListItem(B:KorePattern) Bs) => keyJoin(keyAskBy(meetAskOf(Fa, K, B), keyBy(Fa, K, B)), crossAskOne(Fa, K, Bs))
+  rule crossAskOne(Fa, K:KorePattern, ListItem(_) Bs) => crossAskOne(Fa, K, Bs) [owise]
+  rule keyJoin(kUndec(_), kAsk(_)) => kUndec(why(unsupported(ticketUnstated())))
+  rule keyJoin(kAsk(_), kSame) => kSame
+  rule keyJoin(kAsk(P:Param), kApart) => kAsk(P)
+  rule keyJoin(kAsk(_), kUndec(_)) => kUndec(why(unsupported(ticketUnstated())))
+  rule keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => kAsk(P1) requires P1 ==K P2
+  rule keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => kUndec(why(unsupported(ticketUnstated()))) requires P1 =/=K P2
+  rule [t423-meet-key-ask]: keyAskBy(ask(P:Param), kUndec(why(unsupported(T:String)))) => kAsk(P) requires T ==String ticketUnstated()
+  rule keyAskBy(_, V) => V [owise]
+  // The matcher reads the state's predicates (condMatch, section 5b), so a lookup or a concatenation
+  // under a split on a pair of keys reads that pair's verdict from the split's predicate.
+  rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(condMatch(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))
   rule keyOf(matched(_), noWhy) => kSame
   rule keyOf(matched(_), why(A:Answer)) => kUndec(why(A))
   rule keyOf(matchedAll(_), noWhy) => kSame   // two values have no alternatives (collPat): none reaches these two

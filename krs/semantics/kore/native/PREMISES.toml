@@ -965,3 +965,12 @@ t192-nojunk-apart-term-dropped = ["ends"]
 # T meeting L open, and the match it decides where it puts L and T in one class (a8's G1b).
 unstg2-cc-open-dropped = ["ends"]
 unstg2-cc-meets-dropped = ["ends"]
+# UNSTG4: a fact asked from inside an evaluation (KEQUAL.eq, a map's concatenation) and an
+# injection-headed left side, each answered by the missing fact's ticket instead of t423 (5)'s
+# conditioned list (kk:t423-unstated-fact-conditional-end (5), (6)(ii)).
+unstg4-meet-split-ticket = ["ends"]
+unstg4-keq-ask-unasked = ["kequal"]
+unstg4-key-ask-unasked = ["collections"]
+unstg4-meet-held-unread = ["ends"]
+unstg4-meet-cut-unread = ["ends"]
+unstg4-inj-head-unsplit = ["ends"]

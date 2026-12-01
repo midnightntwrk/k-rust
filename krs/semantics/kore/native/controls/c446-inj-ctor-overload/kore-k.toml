@@ -40,7 +40,8 @@
 #   pattern without \next, \rewrites or \mu denotes one set in both: t423 (7)'s pair, no end of (5)'s
 #   kind. Two assignments differing only at t400 give different ends, so the strict end is open on
 #   kk:t400-ctor-functional, and its default gives the [default_end] below. kore.k answers
-#   KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml expectation waiver.
+#   KK-WAVE0-L3-UNSTATED there until UNSTG4, under a FLOW.toml expectation waiver; since then it answers
+#   this end (rule t423-condnf-inj-head).
 
 [inputs]
 DEF = { "$file" = "c446-inj-ctor-overload.kore" }
