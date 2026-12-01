@@ -3896,13 +3896,20 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality(
         // At `X = Y` the rule applies with a right-hand side that has no value: under
         // `applied-blocks` that state has no successor and is not final, under
         // `undefined-rhs-does-not-block` it is final. The step so records `applied-blocks`, and
-        // a strict run stops before it.
+        // a strict run stops before it. The stuck end, which the step wrote, also records its
+        // count, that leaf's alone (re-pinned, ruling a8).
         assert!(
-            default.leaves.iter().all(|leaf| leaf
-                .readings()
-                .iter()
-                .map(|reading| (reading.parameter, reading.reading))
-                .eq([APPLIED_BLOCKS])),
+            default.leaves.iter().all(|leaf| {
+                let readings = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>();
+                match leaf.halt_reason {
+                    HaltReason::Stuck => readings == [END_COUNT, APPLIED_BLOCKS],
+                    _ => readings == [APPLIED_BLOCKS],
+                }
+            }),
             "{wrap}: {:#?}",
             summary(&default)
         );
@@ -4173,8 +4180,23 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
                     );
                 };
                 assert_eq!(leaf.pattern.term, successor, "{wrap} {condition} {mode:?}");
+                // The end the step wrote asks its count: recorded in default mode, a strict
+                // run's stop at the end (re-pinned, ruling a8).
+                let readings = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>();
+                let ended = match mode {
+                    ReadingMode::Default => {
+                        matches!(leaf.halt_reason, HaltReason::Stuck) && readings == [END_COUNT]
+                    }
+                    ReadingMode::Strict => {
+                        stopped_at_count(&leaf.halt_reason) && readings.is_empty()
+                    }
+                };
                 assert!(
-                    matches!(leaf.halt_reason, HaltReason::Stuck) && leaf.readings().is_empty(),
+                    ended,
                     "{wrap} {condition} {mode:?}: {:#?}",
                     summary(&result)
                 );
@@ -4216,13 +4238,21 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
             summary(&default)
         );
         // Nothing refutes `X = Y`, where the rule applies with a right-hand side that has no
-        // value: the step records `applied-blocks`, and a strict run stops before it.
+        // value: the step records `applied-blocks`, and a strict run stops before it. The stuck
+        // end, which the step wrote, also records its count, that leaf's alone; the undecided
+        // part, which stays at the start and claims no end, asks none (re-pinned, ruling a8).
         assert!(
-            default.leaves.iter().all(|leaf| leaf
-                .readings()
-                .iter()
-                .map(|reading| (reading.parameter, reading.reading))
-                .eq([APPLIED_BLOCKS])),
+            default.leaves.iter().all(|leaf| {
+                let readings = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>();
+                match leaf.halt_reason {
+                    HaltReason::Stuck => readings == [END_COUNT, APPLIED_BLOCKS],
+                    _ => readings == [APPLIED_BLOCKS],
+                }
+            }),
             "{wrap}: {:#?}",
             summary(&default)
         );
@@ -4246,16 +4276,17 @@ fn a_choice_of_one_item_is_determined() {
         format!("mapChoice{{}}({})", map_of(&[2])),
     ] {
         let one = self::definition(&format!("{SCALARS}\n{}", go("go{}()", "doneK", &single)));
+        // The end `go` wrote asks only its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&one, "go{}()", mode)),
-                [(
+                [ended_at(
                     format!(
                         "{:?}",
                         internal_term(&one, &format!("doneK{{}}({})", item(2)))
                     ),
-                    vec![],
-                    None
+                    mode,
+                    &[]
                 )],
                 "{single} {mode:?}"
             );
