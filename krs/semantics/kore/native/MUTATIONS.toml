@@ -1044,11 +1044,12 @@ misunderstanding = "where the run splits on a left side L with variables (t423-c
 
 [[mutation]]
 id = "t423-condnf-var-several-taken"
-misunderstanding = "where several undecided verdicts bear at a state and one is a left side with variables kore.k could split on alone, it counts among those split on, so the run splits on every one in turn (against k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, \"A left side with variables\": kore.k splits on a left side with variables only where its verdict is the one open verdict at the state, and otherwise the tickets stand, combined as README.md, 'Combining answers' does). The edit drops the groundness condition of the labelled rule t423-condnf-var-alone (kore.k section 5b). native/controls/c1935-two-tickets-unsplit kills it (taken, h(X) => a is split on first, then g(b) => a in each branch, and the cut state's successors carry the bound cut (CUTVAR): a conditioned list of finals, against KK-EQ-SILENT; until CUTVAR the branch where g(b) => a stepped from the cut state answered h's ticket KK-WAVE0-L3-UNSTATED), krust krun of the mutant's own kcompile and answer.ts --expect (CONDEND2, re-measured at CUTVAR)"
+expect = "survive"
+misunderstanding = "Equivalent by construction, pending (settled at the final full run): k-rust-a8's ruling of 2026-12-02 withdrew the var-alone limit, and kore.k's own rule t423-condnf-var-several now counts every left side split on, ground or with variables (EQSILENT3), which is this mutant's reading; the edit now only spells the rule's sort arguments, the same rule. The former reading follows. Where several undecided verdicts bear at a state and one is a left side with variables kore.k could split on alone, it counts among those split on, so the run splits on every one in turn (against k-rust-a8's ruling of 2026-11-30, ../SCHEMA.md 2.3, \"A left side with variables\": kore.k splits on a left side with variables only where its verdict is the one open verdict at the state, and otherwise the tickets stand, combined as README.md, 'Combining answers' does). The edit drops the groundness condition of the labelled rule t423-condnf-var-alone (kore.k section 5b). native/controls/c1935-two-tickets-unsplit kills it (taken, h(X) => a is split on first, then g(b) => a in each branch, and the cut state's successors carry the bound cut (CUTVAR): a conditioned list of finals, against KK-EQ-SILENT; until CUTVAR the branch where g(b) => a stepped from the cut state answered h's ticket KK-WAVE0-L3-UNSTATED), krust krun of the mutant's own kcompile and answer.ts --expect (CONDEND2, re-measured at CUTVAR)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-var-alone]: splitHas(split(L:KorePattern, _, _)) => 1 requires freeVars(L, .Set) ==K .Set"
-  replace = "rule [t423-condnf-var-alone]: splitHas(split(_:KorePattern, _, _)) => 1"
+  find = "rule [t423-condnf-var-several]: splitHas(split(_:KorePattern, _, _)) => 1"
+  replace = "rule [t423-condnf-var-several]: splitHas(split(_:KorePattern, _:KoreSort, _:Answer)) => 1"
 
 [[mutation]]
 id = "t423-condnf-overload-interim-taken"
@@ -3094,12 +3095,22 @@ misunderstanding = "a residual of unknown definedness (kk:t13-fn-no-equation's r
 
 [[mutation]]
 id = "eq-premise-not-taken-dropped"
-misunderstanding = "where a step's right side applies a function symbol whose equation's premise rests on an unnamed value (an equality at kk:t14-total-no-equation's or kk:t465-total-with-function's one value, which no sentence names), the run goes on only where the premise holds (the successor under the premise's equalities), and where it does not hold the state gives nothing (against kk:t11-eq-applies and kk:t13-fn-no-equation: where the premise fails no equation applies and the application is t13's residual, which the state steps to; the finals are the union of the two branches', kk:t423-unstated-fact-conditional-end (5), ../SCHEMA.md 2.3, CONDNF's W3). The edit drops the state under \\not of the premise from the split (rule t423-eq-premise-split, kore.k section 5b). native/controls/c2200-fnargs-string-total is the expected killer (default end b under \\equals(b, h(a)) and k(a) cut by d under its \\not; taken, b under the equality alone) [premise: silent]"
+misunderstanding = "where a step's right side applies a function symbol whose equation's premise rests on an unnamed value (an equality at kk:t14-total-no-equation's or kk:t465-total-with-function's one value, which no sentence names), the run goes on only where the premise holds (the successor under the premise's equalities), and where it does not hold the state gives nothing (against kk:t11-eq-applies and kk:t13-fn-no-equation: where the premise fails no equation applies and the application is t13's residual, which the state steps to; the finals are the union of the two branches', kk:t423-unstated-fact-conditional-end (5), ../SCHEMA.md 2.3, CONDNF's W3). The edit drops the state under \\not of the premise from the split (rule t423-eq-premise-split, kore.k section 5b). native/controls/c2200-fnargs-string-total kills it by value (default end b under \\equals(b, h(a)) and k(a) cut by d under its \\not; taken, {b under the equality} alone), and so do c27-and-silent-first and c28-and-total-first (taken, {b under both equalities}): krust krun 48414cea98 of the mutant's own kcompile over 40a268475a and answer.ts (EQSILENT3; the edit's find re-spelled for the branch order EQSILENT3 set, the P branch first, which the edit does not read) [premise: silent]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
-                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),'''
+  find = '''        => explore(Cx, Rs, Sg, ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer()))
+                               ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer())) condQueue(S, silentAnswer(), Q),'''
   replace = '''        => explore(Cx, Rs, Sg, ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),'''
+
+[[mutation]]
+id = "rhs-undefined-not-final-dropped"
+misunderstanding = "under kk:t03-applied-rule-blocks's undefined-rhs-does-not-block, where a step's one successor rests on a residual of unknown definedness the state does not hold (t13's rest, a hook's rest), the run goes on only from the successor under the residual's \\ceil, and where the residual has no value the state gives nothing (against that reading: there the right side denotes nothing, the rule has been tried and failed, the rules of the next number are tried, and the state is final where none applies; the finals are the union of the two branches', kk:t423-unstated-fact-conditional-end (5), ../SCHEMA.md 2.3, CONDNF). The edit drops the state's branch under \\not of the \\ceil from the split (rule t03-rhs-undefined-split, kore.k section 5b), leaving the successor's. native/controls/c741-resid-dropped-by-step's kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml is the expected killer (end d under \\ceil(root(2.0, 2)) and go under its \\not; taken, d under the \\ceil alone), and so are c742's, c790's, c791's and c794's documents of that reading. Not run (EQSILENT3) [premise: silent]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
+                   judgeReqs(Cx, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], dropAt(Res, I)),
+                   ListItem('''
+  replace = '''        => explore(Cx, Rs, Sg, ListItem('''
 
 [[mutation]]
 id = "resid-defined-read-unknown"
