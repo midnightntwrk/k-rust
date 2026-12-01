@@ -22,14 +22,20 @@
 #   none, so it is false of the conditional's values, and the text has no model (kk:t340-hook-eq-values,
 #   settled, form no-model; kk:t336-ite-own-hook reason (4): a sentence beside the hook adds nothing only
 #   where it is true of the conditional).
-#   The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
-#   kore.k drops a sentence of ite at an instance as true only where the branch not taken is an element
-#   variable (iteBranch's guard, ccVar, kore.k section 9, ITEINST), and tells none false: this one stays on
-#   the instance's list, and the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (iteStrict's eqTicket,
-#   through iteHook) under an expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
-#   What this control kills. t336-ite-untaken-branch-unguarded (MUTATIONS.toml) drops the guard: the
-#   sentence's chosen branch X is its right side, so it is dropped as true whatever the branch not taken
-#   is, and the run goes on to c(1) where the text has no model.
+#   The end: no model. The ids are those of the entries whose statement denies the text a model here:
+#   a hook sentence that is an axiom holds at every valuation, and a valuation where one side has no value
+#   (the zero divisor, kk:t31-int-division) and the other has one denies the text a model (k-rust-a8's
+#   ruling on c3950, 2026-12-02: nomodel {t31, t340}), so nomodel(kk:t31-int-division,
+#   kk:t340-hook-eq-values). No unsettled entry bears.
+#   kore.k (ITEINST2, section 9) reads a sentence of ite as true only where the branch not taken is an
+#   element variable (iteBranch's guard, ccVar, rules t30-ite-untaken-guard-true and -false), and decides
+#   one false only where both branches have values at a witness (iteFalse): this one stays unread, and
+#   the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (iteStrict's eqTicket) under an expectation
+#   waiver in native/FLOW.toml citing kk:t340-hook-eq-values. Reading a branch with no value at a
+#   valuation is the work left (INT.tdiv is no hook hbTerm reads).
+#   What this control kills. t336-ite-untaken-branch-unguarded and t336-ite-sentence-unchecked-taken
+#   (MUTATIONS.toml): each reads the sentence as true (the first drops the guard; the second decides
+#   nothing), so ite and tdiv leave U and the run goes on to c(1) where the text has no model.
 
 [inputs]
 DEF = { "$file" = "c1285-iteinst-untaken-branch-no-value.kore" }
@@ -38,4 +44,4 @@ MODULE = "C1285-ITEINST-UNTAKEN-BRANCH-NO-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t31-int-division\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))))" } }]

@@ -29,9 +29,11 @@
 #   The step. go is go's left side, so go steps to c(1, 2) and to no other (kk:t02-step-successors); no
 #   c-term is go's element by the apart axiom, so c(1, 2) is final (kk:t06-final-configuration).
 #   The end: the finals pattern c(\dv{N}("1"), \dv{N}("2")). No unsettled entry bears.
-#   What this control kills. t454-ite-instance-unread-taken (MUTATIONS.toml) reads no sentence whose head
-#   has sort arguments, so both sentences are unread and every symbol they apply, ite and not among them,
-#   answers its ticket: the interim KK-WAVE0-S2-HOOK-EQ at the start's ite, against this end.
+#   What this control kills. t336-ite-sentence-true-taken (retired-by-construction, support removal,
+#   MUTATIONS.toml, ITEINST2) reads no sentence whose head has sort arguments, so both sentences are
+#   unread and every symbol they apply, ite and not among them, answers its ticket: the interim
+#   KK-WAVE0-S2-HOOK-EQ at the start's ite, against this end (measured: kore.k before ITEINST2, main
+#   23ddcadb00, answers that ticket).
 
 [inputs]
 DEF = { "$file" = "c1283-iteinst-kequal-equations-at-instance.kore" }

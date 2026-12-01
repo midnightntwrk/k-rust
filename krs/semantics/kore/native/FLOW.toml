@@ -1020,18 +1020,25 @@ cites = "kk:t340-hook-eq-values"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "t340 (settled, no-model): at x = 3 the hooks give times(times(3, 2), times(4, 1)) = 24, an integer distinct from 0 (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k reads the Int variable at 0, 1, -1 and 2 only, finds no witness, and answers the interim hook-equation ticket at times(3, 4)"
 
-# KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
-# sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
-# so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
-# interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket). The work that closes it
-# is the per-instance reading of such a sentence (TICKETS.toml, KK-ITE-SENTENCE-PER-INSTANCE).
+# c624-keqite-sentence-applies (KEQUAL.ite where a sentence of the text applies it, KEQSLICE) had an
+# expectation waiver here (ticket KK-ITE-SENTENCE-PER-INSTANCE): ITEINST2 reads the sentence as true
+# of the conditional (kore.k section 9, iteTrue), so c624 reaches its ruled end c(1)
+# (kk:t336-ite-own-hook) and the waiver is gone.
+
+# c1284's guard twin (ITEINST2): ite{N}(true, X, 1 /Int 0) = X, whose branch not taken has no value
+# (kk:t31-int-division), so the conditional has none at any X (kk:t30-hooks-strict) and the sentence,
+# stating it the value X, leaves the text no model (kk:t31-int-division, kk:t340-hook-eq-values; a8 on
+# c3950). kore.k reads a sentence of ite as true only where the branch not taken is an element variable
+# (iteBranch's guard) and decides one false only where both branches have values at a witness
+# (iteFalse), so this one stays unread and the run answers the interim ticket (TICKETS.toml,
+# KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket).
 [[waiver]]
 check = "expectation"
-program = "native/controls/c624-keqite-sentence-applies/kore-k.toml"
+program = "native/controls/c1285-iteinst-untaken-branch-no-value/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t336-ite-own-hook"
-ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
-reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "the ruling: a hook sentence that is an axiom holds at every valuation; ite{N}(true, X, 1 /Int 0) = X states the value X of a conditional with no value at any X (kk:t30-hooks-strict, kk:t31-int-division), so the text has no model; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence it does not decide applies ite at N"
 
 # RANGEMAP.elementRng declared at (Range, N) : R, a signature K's text does not state (T469PSIG; a8's
 # ruling of 2026-11-30): under the registry's decided hook-carries (kk:t207-hook-result-sort (7)) elem
