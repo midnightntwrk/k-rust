@@ -256,8 +256,8 @@ labels = ["KORE-NATIVE.t790-marks-by-id", "KORE-NATIVE.t790-range-by-id", "KORE-
 # both constants of its place; their one value where they agree, the unnamed application where they
 # part. Alternatives: rest, t495-rest-taken (the unnamed application at every such argument); one
 # treatment, t495-one-treatment-taken (the foreign value read as LE and as Signed). Controls:
-# c798-kd790-t790-id-renamed (part, {c(i2b(2, 258, le))}), c3970 to c3973 (agree and part at
-# bytes2int, agree at int2bytes).
+# c798-kd790-t790-id-renamed (part, {c(i2b(2, 258, le))}), c3970 to c3972 (agree at bytes2int's
+# order and signedness, agree at int2bytes).
 [[default]]
 entry = "kk:t495-bytes-foreign-enum-value"
 parameter = "bytes-conversion-added-enum-constructor"
