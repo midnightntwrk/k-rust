@@ -785,19 +785,36 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         let (format, left, right) = common();
         Spec::value(Bool(compare(format, left, right).is_some_and(holds)))
     };
-    // `fp.min` and `fp.max`: a NaN operand yields the other operand; the result for two zeros
-    // of different signs is either zero.
+    // `minFloat` and `maxFloat`. One format: a NaN operand yields the other operand; the
+    // format's two zeros give a zero whose sign the text does not state, which the hook leaves
+    // unevaluated (kk:t814-float-max-min-zero (4)); otherwise the operand of smaller (larger)
+    // value. Two formats (kk:t821-float-max-min-formats): two finite values that differ give
+    // the operand of smaller (larger) value in its own format (3); one value (4), a NaN or an
+    // infinity (unruled, t821 (7)) leave the application unevaluated.
     let extremum = |wanted: Ordering| {
+        if let [Float(left_format, left), Float(right_format, right)] = arguments
+            && left_format != right_format
+        {
+            let finite = |format: Format, bits: u64| {
+                !matches!(classify(format, bits), Exact::Nan | Exact::Infinite(_))
+            };
+            if !finite(*left_format, *left) || !finite(*right_format, *right) {
+                return Spec::unspecified();
+            }
+            let (format, wide_left, wide_right) = common();
+            return match compare(format, wide_left, wide_right) {
+                Some(Ordering::Equal) | None => Spec::unspecified(),
+                Some(order) if order == wanted => Spec::value(float(*left_format, *left)),
+                Some(_) => Spec::value(float(*right_format, *right)),
+            };
+        }
         let (format, left, right) = common();
         match compare(format, left, right) {
             None if matches!(classify(format, left), Exact::Nan) => {
                 Spec::value(float(format, right))
             }
             None => Spec::value(float(format, left)),
-            Some(Ordering::Equal) if left != right => Spec::one_of(vec![
-                float(format, signed_zero(format, false)),
-                float(format, signed_zero(format, true)),
-            ]),
+            Some(Ordering::Equal) if left != right => Spec::unspecified(),
             Some(order) if order == wanted => Spec::value(float(format, left)),
             Some(_) => Spec::value(float(format, right)),
         }

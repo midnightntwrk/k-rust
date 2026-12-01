@@ -237,8 +237,6 @@ const CONSOLE: &[u8] = b"ABC";
 
 /// Programs whose run reads a value of the class.
 const POWER: &[Program] = &[
-    program("float-destination", PROBES, "mixed(0.1f)"),
-    program("signed-zero", PROBES, "mz(0.0)"),
     program("fresh-name", PROBES, "sub(lam(y, app(x, y)), 1, x)"),
     program("fresh-association", FRESH, "mk(3)"),
     program("float-rounding", GAP, "f2i(2.5)"),
@@ -269,7 +267,13 @@ const CONTROLS: &[Program] = &[
     program("collection-member-order", PROBES, "s2l(1)"),
     program("collection-member-order", PROBES, "choiceMap(1)"),
     program("collection-member-order", PROBES, "choiceSet(1)"),
-    program("float-destination", PROBES, "mixed(0.5)"),
+    // `minFloat` over two formats (kk:t821-float-max-min-formats): the selected operand at
+    // values that differ, and at one value (`mixed(2.0f)`, moved from the probes, class
+    // float-destination, since removed) one of the two data, unnamed, left unevaluated, which
+    // no seed picks.
+    program("float-max-min-formats", PROBES, "mixed(0.5)"),
+    program("float-max-min-formats", PROBES, "mixed(0.1f)"),
+    program("float-max-min-formats", PROBES, "mixed(2.0f)"),
     // Moved from the probes, where it was the mark `nan-sign`: `signFloat` of a NaN is the
     // decided point nan-literal-sign, whose default `one-positive-nan` a default-mode run
     // records, no class, which no seed changes.
@@ -280,7 +284,12 @@ const CONTROLS: &[Program] = &[
     // and which no seed changes; `b2s(9)` holds no letter digit and reads nothing.
     program("base2string-letter-case", PROBES, "b2s(255)"),
     program("base2string-letter-case", PROBES, "b2s(9)"),
-    program("signed-zero", PROBES, "mz(1.0)"),
+    // `minFloat` of a format's two zeros (`mz(0.0)`, moved from the probes, class signed-zero,
+    // since removed) is a zero whose sign the text does not state, one datum of the two and no
+    // open point (kk:t814-float-max-min-zero (4)), left unevaluated, which no seed picks; at a
+    // nonzero value (`mz(1.0)`) the operand of smaller value (t814 (3), kk:t523-float-max-min).
+    program("float-max-min-zero", PROBES, "mz(0.0)"),
+    program("float-max-min-zero", PROBES, "mz(1.0)"),
     program("fresh-name", PROBES, "sub(app(x, x), 1, x)"),
     program("console", PROBES, "rd(3)"),
     program("console", PROBES, "rd(1)"),

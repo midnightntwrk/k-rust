@@ -3000,7 +3000,7 @@ module ILL
   syntax Float ::= mixf() [function]
   syntax MInt{8} ::= widef() [function]
   rule [mixed]: <k> go() => done(0.5f +Float 2.0) ... </k>
-  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f) ... </k>
+  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0f)) +Float 2.0) ... </k>
   rule [convert]: <k> convert(I) => done(Int2Float(I, 24, 8) *Float 2.0) ... </k>
   rule [same]: <k> same(I) => done(Int2Float(I, 24, 8) *Float 2.0f) ... </k>
   rule [free]: <k> free(F) => done(F +Float 2.0) ... </k>
@@ -3020,7 +3020,11 @@ endmodule
 /// unevaluated, with no mark (moved from k-rust's binary64 sum, class float-destination, which
 /// no longer names `+Float`). A form fixes a format without being ground
 /// (`convert`: the format
-/// arguments of `Int2Float`). The controls are not named: one format (`same`), an operand bound
+/// arguments of `Int2Float`; `nested`: `minFloat` of two binary32 operands is binary32, one of
+/// them). (Moved: `nested` was `minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f`, named
+/// at `minFloat`, class float-destination; `minFloat` over two formats is named no more, its
+/// value one operand, kk:t523-float-max-min (2), so the sum moved its binary64 operand.) The
+/// controls are not named: one format (`same`), an operand bound
 /// only at run time (`free`, the run's mark alone), an in-range literal (`narrow`), and a hook
 /// whose result format no text gives (`sin`: `sinFloat(0.5f)` has no evident format).
 #[test]
@@ -3062,10 +3066,10 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
             "nested",
             "rule",
             &[
-                "`FLOAT.min`",
+                "`FLOAT.add`",
                 "p24x8",
                 "p53x11",
-                "(class float-destination)",
+                "float-arith-mixed-formats",
             ],
         ),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
@@ -18646,8 +18650,6 @@ endmodule
     }
 }
 
-/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
-/// child loads the compiled KORE instead of compiling the definition and its prelude.
 /// Functions hooked `MINT.integer` at `MInt{Foo}`, a machine-integer sort that names no width:
 /// a user function declared without `total` (`partial`), one declared `total` (`declared`), and
 /// the prelude's `Int2MInt`, which is `total` (`prelude`).
@@ -18666,12 +18668,16 @@ module WIDTHLESS
 endmodule
 "#;
 
-/// `MInt{Foo}` names no width, so the description of `MINT.integer` gives a conversion into it
-/// no value, and only a `total` declaration says that it has one. A step that writes the
-/// application of the function declared without `total` therefore has a successor in no model the
-/// definition is known to have, on a literal as on a variable, and no claim through it is
-/// proven; the same claims through a function declared `total` are proven, the value being some
-/// machine integer the definition does not determine.
+/// `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width). At
+/// the function declared `total` and the prelude's `Int2MInt` the functional axiom gives the
+/// conversion one value no sentence names, so the claims through them are proven, the value
+/// being some element the definition does not determine. At the function declared without
+/// `total`, whether it has a value is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes it (a8's ruling, 2026-11-30): the run takes the row
+/// random-and-uuid-results' `rest`, a value or none in each interpretation, so a step that writes
+/// it has a successor only in the models where it has one, on a literal as on a variable, and no
+/// claim through it is proven. Moved: it was withheld under KK-KRUST-L3-MINT-NO-WIDTH, with the
+/// same verdicts.
 #[test]
 fn kprove_takes_a_widthless_mint_conversion_as_defined_only_where_it_is_declared_total() {
     let source = format!(
@@ -18705,6 +18711,8 @@ endmodule
     }
 }
 
+/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
+/// child loads the compiled KORE instead of compiling the definition and its prelude.
 fn compiled_modal_claim_fixture() -> (PathBuf, PathBuf) {
     let (root, definition, _) = modal_claim_fixture();
     let compiled = root.join("compiled");
@@ -27737,9 +27745,28 @@ fn krun_executes_float_fixture_to_pinned_kore_results() {
             "float-sqrt.float",
             scalar_result("Float", "2.00000000e+00p24x8"),
         ),
+        // minFloat(-0.0, 0.0), the format's two zeros: the text gives the value 0 and names
+        // neither zero (kk:t814-float-max-min-zero (4), no reading), so the application is a
+        // datum no sentence names and is left unevaluated.
         (
             "float-min-zero.float",
-            scalar_result("Float", "-0e+00p24x8"),
+            concat!(
+                "Lbl'-LT-'generatedTop'-GT-'{}(\n",
+                "  Lbl'-LT-'k'-GT-'{}(\n",
+                "    kseq{}(\n",
+                "      inj{SortFloat{}, SortKItem{}}(\n",
+                "        LblFloatMin'LParUndsCommUndsRParUnds'FLOAT-EXECUTION'Unds'Float'Unds'Float'Unds'Float{}(\n",
+                "          \\dv{SortFloat{}}(\"-0e+00p24x8\"),\n",
+                "          \\dv{SortFloat{}}(\"0e+00p24x8\")\n",
+                "        )\n",
+                "      ),\n",
+                "      dotk{}()\n",
+                "    )\n",
+                "  ),\n",
+                "  Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\"))\n",
+                ")\n",
+            )
+            .to_owned(),
         ),
         ("float-nan-eq.float", scalar_result("Bool", "false")),
         ("float2int-tie.float", scalar_result("Int", "12")),

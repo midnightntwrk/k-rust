@@ -3820,17 +3820,31 @@ module KORE-NATIVE
   //     the variant is. That the no model rests on t100 (2)'s unit law is the dependence of t833's
   //     steps, not a statement of t100's, as an unwritable value names the entry that states it and
   //     not the point it depends on (a8, 2026-11-30). So the Set is {t833}, not t100's id, nor both.
-  //   - t100 alone, where the theory without the variant sentences already meets the law (rule
+  //   - t100, where the theory without the variant sentences already meets the law (rule
   //     t100-unit-no-model-ids): t100 (3) states that no model of a text the variant only adds to, a
-  //     text with more sentences having no model a fortiori, and the variant's fact is no step of it.
-  //     A text where both the variant's fact and another fact each meet the law (t833's and t100's
-  //     steps each sufficient) is named t100 by this rule: the test reads whether the variant is
-  //     needed, not whether it suffices; a point for a8 (KDKERRPARAM's hand-back).
+  //     text with more sentences having no model a fortiori.
+  //   - and t833 beside it, where a variant's fact is also a step of a meeting of its own (rule
+  //     t833-mixed-union, ERRPARAM2): each no model stands on its own, two statements of one rank,
+  //     so the Set is their union {t100, t833} (k-rust-a8's ruling of 2026-12-01 22:00, the t833
+  //     mixed case; the same-rank union of NOMODELSET). Where no variant fact is such a step (rule
+  //     t833-mixed-not-step) the variant states no no model of its own there: {t100}.
+  //   Where the theory without the variants meets the law nowhere, every meeting of the theory
+  //   holds a variant's fact, so the first case's {t833} is the second's test too.
+  // When a variant's fact is a step (t833Step): at a symbol C with unit{}(E()), some meeting of
+  // the four above holds over the theory's facts with a fact a variant states among its own: an
+  // apart pair the variant writes ((a)'s form) as (a)'s, (b)'s or (c)/(d)'s apart fact, or C's
+  // one-way fact the variant writes ((b)'s form) as (b)'s or (c)/(d)'s one-way fact. The one-way
+  // fact is read as a step only of a meeting that holds no smaller meeting without it: (b)'s with
+  // its apart symbol d other than C (with d = C, (a)'s c apart from e is that meeting's own fact
+  // and meets the law alone), (c)/(d)'s with neither apart symbol C (one of them C, (a)'s meeting
+  // is within it). An apart pair a variant writes is a fact of every smaller meeting within the
+  // one it is read in, so it needs no such test. A meeting at another unit symbol within one at C
+  // is not read.
   // The recognizer (t833Variant) is erratumOf's two t100 rules' shape with Vs not empty, read on
   // <stated>, whose axioms are read through their aliases (axiomsRead), where erratumOf reads the
   // written sentence: an axiom{R} that has the shape only once its aliases are expanded (c4058's
-  // sentence written axiom{R}) is recognized too, though as written it is not of t100 (4)'s form;
-  // open (KDKERRPARAM's hand-back), no control reaches it yet. A pattern
+  // sentence written axiom{R}) is recognized too: t833 (6) reads the tests of its (3) and (5) on
+  // the sentence with each alias application replaced by what kk:t480 (2) says it denotes. A pattern
   // of that shape applies c and d at no sort arguments (.KoreSorts), so every sort in it is a sort
   // of their declarations, no sort variable of the axiom; a valid text (definition condition 1)
   // therefore uses none of Vs in it, and t833 (5)'s point left unruled, a variant whose pattern
@@ -3841,6 +3855,16 @@ module KORE-NATIVE
   syntax Set  ::= unitNoModelIds(List, List, Map, Map)          [function, total, symbol(unitNoModelIds)]   // stated, rules, attributes, symbols
                 | unitIdsBy(Bool, List, List, Map, Map)        [function, total, symbol(unitIdsBy)]
                 | unitIdsWithout(Bool)                         [function, total, symbol(unitIdsWithout)]
+                | unitIdsMixed(Bool, List, List, Map, Map)     [function, total, symbol(unitIdsMixed)]
+                | unitIdsAlso(Bool)                            [function, total, symbol(unitIdsAlso)]
+  syntax List ::= t833Only(Map, Map, List)    [function, total, symbol(t833Only)]     // the variants of the stated sentences
+                | unitWithout(List, KoreSymbolId) [function, total, symbol(unitWithout)]
+  syntax Bool ::= t833StepBy(Facts, Facts)    [function, total, symbol(t833StepBy)]   // the theory's facts, the variants'
+                | t833Step(Facts, Set, Set, List) [function, total, symbol(t833Step)] // the variants' apart pairs and one-way symbols
+                | t833StepAt(Facts, Set, Set, KoreSymbolId, UnitLaw) [function, total, symbol(t833StepAt)]
+                | t833StepIn(Facts, Set, Set, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(t833StepIn)]
+                | apartValuedBy(Facts, Set, KoreSymbolId, List)    [function, total, symbol(apartValuedBy)]
+                | twoApartValuedBy(Facts, Set, List, List)         [function, total, symbol(twoApartValuedBy)]
   syntax String ::= t833Entry() [function, total, symbol(t833Entry)]
   rule t833Entry() => "kk:t833-erratum-parametric-variant"
   rule [t833-variant-a]: t833Variant(Sy:Map, At:Map, stated(Vs:KoreSortVars, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
@@ -3866,9 +3890,62 @@ module KORE-NATIVE
   // The facts of the theory without the variants, read as groundChecked reads the theory's
   // (convCtx(ctxOf(..), ..)), so only the variants' sentences differ.
   rule unitIdsBy(true, St:List, Hs:List, At:Map, Sy:Map)
-    => unitIdsWithout(unitNoModel(cxFa(convCtx(ctxOf(t833Kept(Sy, At, St), At, Sy), t833Kept(Sy, At, St) Hs))))
+    => unitIdsMixed(unitNoModel(cxFa(convCtx(ctxOf(t833Kept(Sy, At, St), At, Sy), t833Kept(Sy, At, St) Hs))), St, Hs, At, Sy)
   rule [t100-unit-no-model-ids]: unitIdsWithout(true) => SetItem(unitLawEntry())
   rule [t833-variant-states-no-model]: unitIdsWithout(false) => SetItem(t833Entry())
+  // The mixed case (ERRPARAM2): the theory's facts as groundChecked reads them, and the facts the
+  // variants state, read alone (factsOf over the variants from no fact).
+  rule unitIdsMixed(false, _, _, _, _) => unitIdsWithout(false)
+  rule unitIdsMixed(true, St:List, Hs:List, At:Map, Sy:Map)
+    => unitIdsWithout(true) |Set unitIdsAlso(t833StepBy(cxFa(convCtx(ctxOf(St, At, Sy), St Hs)),
+                                                        factsOf(t833Only(Sy, At, St), facts(.Set, .Set, .Set, At, Sy))))
+  rule [t833-mixed-union]: unitIdsAlso(true) => SetItem(t833Entry())
+  rule [t833-mixed-not-step]: unitIdsAlso(false) => .Set
+  rule t833Only(_, _, .List) => .List
+  rule t833Only(Sy:Map, At:Map, ListItem(H:Held) L:List) => ListItem(H) t833Only(Sy, At, L)
+    requires t833Variant(Sy, At, H)
+  rule t833Only(Sy:Map, At:Map, ListItem(H:Held) L:List) => t833Only(Sy, At, L)
+    requires notBool t833Variant(Sy, At, H)
+  rule t833Only(Sy:Map, At:Map, ListItem(_) L:List) => t833Only(Sy, At, L) [owise]   // no Held: none reaches it
+  rule t833StepBy(facts(Fu, Di, In, At, Sy), facts(_, DV:Set, IV:Set, _, _))
+    => t833Step(facts(Fu, Di, In, At, Sy), DV, IV, symIds(At))
+  rule t833StepBy(_, _) => false [owise]
+  rule t833Step(_, _, _, .List) => false
+  rule t833Step(facts(Fu, Di, In, At, Sy), DV:Set, IV:Set, ListItem(C:KoreSymbolId) L:List)
+    => t833StepAt(facts(Fu, Di, In, At, Sy), DV, IV, C, unitOf(Sy, At, C)) orBool t833Step(facts(Fu, Di, In, At, Sy), DV, IV, L)
+  rule t833Step(Fa:Facts, DV:Set, IV:Set, ListItem(_) L:List) => t833Step(Fa, DV, IV, L) [owise]
+  rule t833StepAt(facts(Fu, Di, In, At, Sy), DV:Set, IV:Set, C:KoreSymbolId, unitLaw(E:KoreSymbolId))
+    => t833StepIn(facts(Fu, Di, In, At, Sy), DV, IV, C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, symIds(At))))
+  rule t833StepAt(_, _, _, _, _) => false [owise]
+  // unitClashIn's four meetings with a variant's fact among each one's own (the head of this
+  // section): first a written apart pair, then C's written one-way fact.
+  rule t833StepIn(Fa:Facts, DV:Set, IV:Set, C:KoreSymbolId, E:KoreSymbolId, Vs:List)
+    => (C =/=K E andBool dpair(C, E) in DV andBool apartWhy(Fa, C, E) ==K noWhy)
+       orBool apartValuedBy(Fa, DV, C, Vs)
+       orBool (oneWayWhy(Fa, C) ==K noWhy
+               andBool (apartValuedBy(Fa, DV, E, Vs)
+                        orBool ((oneValueWhy(Fa, E) ==K noWhy orBool valuedAt(Fa, C))
+                                andBool twoApartValuedBy(Fa, DV, Vs, Vs))))
+       orBool (C in IV
+               andBool (apartValued(Fa, E, unitWithout(Vs, C))
+                        orBool ((oneValueWhy(Fa, E) ==K noWhy orBool valuedAt(Fa, C))
+                                andBool twoApartValued(Fa, unitWithout(Vs, C), unitWithout(Vs, C)))))
+  // apartValuedBy(Fa, DV, F, Vs): apartValued with the pair a variant writes (dpair in DV).
+  rule apartValuedBy(_, _, _, .List) => false
+  rule apartValuedBy(Fa:Facts, DV:Set, F:KoreSymbolId, ListItem(D:KoreSymbolId) L:List)
+    => (D =/=K F andBool dpair(F, D) in DV andBool apartWhy(Fa, F, D) ==K noWhy) orBool apartValuedBy(Fa, DV, F, L)
+  rule apartValuedBy(Fa:Facts, DV:Set, F:KoreSymbolId, ListItem(_) L:List) => apartValuedBy(Fa, DV, F, L) [owise]
+  rule twoApartValuedBy(_, _, .List, _) => false
+  rule twoApartValuedBy(Fa:Facts, DV:Set, ListItem(D:KoreSymbolId) L:List, Vs:List)
+    => apartValuedBy(Fa, DV, D, Vs) orBool twoApartValuedBy(Fa, DV, L, Vs)
+  rule twoApartValuedBy(Fa:Facts, DV:Set, ListItem(_) L:List, Vs:List) => twoApartValuedBy(Fa, DV, L, Vs) [owise]
+  // unitWithout(Vs, C): Vs without C, in Vs's order.
+  rule unitWithout(.List, _) => .List
+  rule unitWithout(ListItem(D:KoreSymbolId) L:List, C:KoreSymbolId) => unitWithout(L, C)
+    requires D ==K C
+  rule unitWithout(ListItem(D:KoreSymbolId) L:List, C:KoreSymbolId) => ListItem(D) unitWithout(L, C)
+    requires D =/=K C
+  rule unitWithout(ListItem(X) L:List, C:KoreSymbolId) => ListItem(X) unitWithout(L, C) [owise]   // no symbol: none reaches it
   //
   // ---- no model at a finite hooked carrier (FINCARRIER)
   //

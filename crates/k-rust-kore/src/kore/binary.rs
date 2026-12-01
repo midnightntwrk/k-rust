@@ -817,6 +817,14 @@ impl Encoder<'_> {
                     tasks.push(Task::Variable(variable));
                 }
                 Task::Pattern(Pattern::DomainValue { sort, value }) => {
+                    // Binary KORE stores a `Bytes` value's bytes and reads them back one per
+                    // code point; a wide value's UTF-8 would come back as another value.
+                    if value.is_wide() {
+                        return Err(BinaryError::new(
+                            self.output.len(),
+                            "binary KORE cannot store a Bytes domain value holding a code point above U+00FF",
+                        ));
+                    }
                     self.output.push(STRING_PATTERN);
                     self.raw_string(value)?;
                     self.finish_application("\\dv", std::slice::from_ref(sort), 1)?;

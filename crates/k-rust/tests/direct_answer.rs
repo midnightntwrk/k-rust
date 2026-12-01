@@ -2936,12 +2936,69 @@ fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
                 "{control} {mode:?}: {record:?}"
             );
             match &record.answer {
-                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
+                DirectAnswer::Finals(finals) if finals.len() == 1 => Some(printed(finals)),
+                answer if strict_t396_stop(mode, answer) => None,
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
         });
-        assert_eq!(finals[0], finals[1], "{control}");
+        let default = finals[1].as_ref().expect("the default run ends in a final");
+        if let Some(strict) = &finals[0] {
+            assert_eq!(strict, default, "{control}");
+        }
     }
+}
+
+/// Whether `answer`, of a run in `mode`, is the strict stop at kk:t396-ctor-attribute-alone's
+/// point (constructor-attribute-meaning), a named incompleteness the strict runs of the t451
+/// controls meet. Their keys and members are free constructors that `constructor{}()` alone states
+/// apart; the separation reads them through t396's point, which a strict run stops at, and the
+/// loop-head poll now raises that stop where it was formerly recorded and lost. Every reading of
+/// t396 states two such constructors apart (its (4) leaves open only no junk and constructors a
+/// sentence equates), so the stop is no part of the end: krust-t396unify (t396 (4): free
+/// constructors reading-free) reads nothing there, and the strict runs reach the catalogue finals
+/// again. Only a strict run, and only this stop, is accepted.
+fn strict_t396_stop(mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    mode == ReadingModeArg::Strict
+        && matches!(
+            answer,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("strict stop at the parameter constructor-attribute-meaning")
+        )
+}
+
+/// The strict stops of t451 controls at a point their end does not rest on, each a named
+/// incompleteness: the control, and the parameter its strict run stops at.
+///
+/// - c425 (`f : -> P`, function and functional, no equation; the start
+///   `r(ch(cat(it(k(1)), it(j(f())))))`) stops at kk:t397-functional-attribute-alone's point
+///   (`functional-attribute-meaning`), asked by the `\ceil` of `f()` when the start's facts are
+///   decided (`search::initial_state_definedness`, its `open_point::polled` facts phase, through
+///   `definedness::apply_ceil_equation`'s `rests_on_functional_axiom`). The same phase stops
+///   first at t396's point (the apartness of `k(1)` and `j(f())` for `cat`'s definedness), and
+///   the poll raises the last stop. Under `functional-axiom` the `\ceil` is `\top`; elsewhere it
+///   stays undecided, and the poll raises the stop, since whether the start's facts are refuted
+///   may differ between the readings. The end does not rest on it (end.toml's argument): the
+///   final holds the start's pattern unevaluated, `f()` as the text writes it, and where `f()`
+///   has no value or several (t397's other readings, kk:t13-fn-no-equation) it denotes the finals
+///   pointwise, as the start does; where `k(1)` and `j(f())` are one, `cat` has no value and
+///   both denote nothing. So the one final holds in every model under every reading, strict and
+///   default alike, and the stop is needless. Follow-up: the start phases' poll
+///   (`initial_state_definedness`, `rewrite::initial_definedness`) stops wherever the start's
+///   definedness differs between readings, even where every final keeps that definedness as its
+///   own pattern's; withdrawing it there is a change to a8's stop-poll ruling, not to this test.
+fn strict_needless_stop(control: &str, mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    const STOPS: [(&str, &str); 1] = [("c425-nd-choice-unnamed", "functional-attribute-meaning")];
+    mode == ReadingModeArg::Strict
+        && STOPS.iter().any(|(stopping, point)| {
+            *stopping == control
+                && matches!(
+                    answer,
+                    DirectAnswer::Unsupported { ticket, cause }
+                        if *ticket == tickets::STRICT_STOP
+                            && cause.contains(&format!("strict stop at the parameter {point})"))
+                )
+        })
 }
 
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
@@ -3075,6 +3132,10 @@ fn t451_controls_end_at_the_unevaluated_application() {
                 DirectAnswer::Finals(finals) => {
                     assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
                 }
+                // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
+                answer if strict_t396_stop(mode, answer) => {}
+                // A strict stop at a point the end does not rest on ([`strict_needless_stop`]).
+                answer if strict_needless_stop(control, mode, answer) => {}
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
             assert!(
@@ -3100,6 +3161,8 @@ fn c1130_listings_that_no_order_parts_are_computed() {
             DirectAnswer::Finals(finals) => {
                 assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
             }
+            // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
+            answer if strict_t396_stop(mode, &answer) => {}
             other => panic!("{mode:?}: {other:?}"),
         }
     }
@@ -3741,4 +3804,108 @@ fn a_nomodel_record_names_its_entries_in_sorted_reasons() {
     let refused = serde_json::to_value(&refused).unwrap();
     assert_eq!(refused["reason"]["value"], "kk:t12-a", "{refused}");
     assert!(refused.get("reasons").is_none(), "{refused}");
+}
+
+/// c16-t214-nonexec: the non-executable n, f(a) = b, beside the owise e, f(X0) = c, and d =>
+/// f(a). Under equation-nonexecutable-beside-owise's default `in-order` (kk:t214-eq-nonexec-owise)
+/// n counts in the order and restricts e at a, and n is an equation of the theory whose
+/// attribute states nothing there: f(a) = b, so the default end is {b}, recording the reading,
+/// not the unevaluated f(a). A strict run stops at the point.
+#[test]
+fn a_nonexecutable_equation_in_order_gives_its_value_beside_owise() {
+    let (text, start, module) =
+        case_inputs(&catalogue().join("native/controls/c16-t214-nonexec/kore-k.toml"));
+    let default = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lblb{}()")]),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(default.readings, ["kk:t214-eq-nonexec-owise#in-order"]);
+    let strict = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("equation-nonexecutable-beside-owise"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A text of constants a, b, c and d, each with `constructor{}()` and a written one-value
+/// sentence, pairwise apart by written sentences, a function f whose two equations, marked by
+/// `marks` (b's equation's, then c's), both apply at a with values b and c, and the rewrite
+/// axiom d => f(a).
+fn tie_text(marks: [&str; 2]) -> String {
+    let constants = ["a", "b", "c", "d"];
+    let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
+    for constant in constants {
+        text += &format!(
+            "  symbol Lbl{constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+        );
+    }
+    text += "  symbol Lblf{}(SortS{}) : SortS{} [function{}()]\n";
+    for constant in constants {
+        text += &format!(
+            "  axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, \
+             Lbl{constant}{{}}())) [functional{{}}()]\n"
+        );
+    }
+    for (index, left) in constants.iter().enumerate() {
+        for right in &constants[index + 1..] {
+            text += &format!(
+                "  axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lbl{left}{{}}(), \
+                 Lbl{right}{{}}())) [constructor{{}}()]\n"
+            );
+        }
+    }
+    for (value, marks) in ["b", "c"].into_iter().zip(marks) {
+        text += &format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortS{{}}, \
+             R}} (X0:SortS{{}}, Lbla{{}}()), \\top{{R}} ())), \\equals{{SortS{{}}, R}} \
+             (Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}} (Lbl{value}{{}}(), \\top{{SortS{{}}}} \
+             ()))) [{marks}]\n"
+        );
+    }
+    text + "  axiom{} \\rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []\nendmodule []\n"
+}
+
+/// Two equations of one priority that both apply at a and state b and c, written apart, leave
+/// f(a) no allowed denotation: the answer is `nomodel` of the entry that rules the tie, in either
+/// mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations (its
+/// clause (a)) and kk:t210-eq-several-owise for `owise` equations alone (k-rust-a8's ruling of
+/// 2026-12-01 at c129). Contrast: the equations at two numbers (40 and 50) restrict one another,
+/// and the run ends at the first one's value, b.
+#[test]
+fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
+    for (marks, entry) in [
+        ("", k_rust::direct_answer::EQUATION_TIE),
+        ("owise{}()", k_rust::direct_answer::OWISE_TIE),
+    ] {
+        let text = tie_text([marks, marks]);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, "M", "Lbld{}()", BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => {
+                    assert_eq!(
+                        entries,
+                        &BTreeSet::from([entry]),
+                        "{marks} {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{marks} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{marks} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    match answer(&tie_text(["priority{}(\"40\")", ""]), "M", "Lbld{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), ["Lblb{}()"]),
+        other => panic!("{other:?}"),
+    }
 }

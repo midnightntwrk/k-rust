@@ -314,6 +314,13 @@ impl ConstructorCountAsks {
         !self.functional_axiom && !self.one_value
     }
 
+    /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
+    /// `functional-axiom`, a reading of another parameter.
+    #[must_use]
+    pub(crate) fn owes_one_value_alone(self) -> bool {
+        self.one_value && !self.functional_axiom
+    }
+
     /// What both owe.
     #[must_use]
     pub(crate) fn join(self, other: Self) -> Self {
@@ -745,8 +752,10 @@ pub struct SymbolAttributes {
     pub(crate) t400_functional: bool,
     /// The symbol heads the left side of an equation that carries the axiom attribute
     /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
-    /// every such equation it heads has no requires clause: the scope of
-    /// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` (its (7)). Read by
+    /// every such equation it heads has no requires clause and its sides apply only symbols
+    /// declared with no `function{}()` and with no algebraic or overload attribute (domain
+    /// values allowed): the scope of kk:t818-kore-anywhere-apart's row
+    /// `kore-anywhere-apart` (its (7); `definition::anywhere_equation_in_apart_scope`). Read by
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
@@ -836,6 +845,11 @@ impl SymbolAttributes {
     /// attribute, including declarations that also carry `sortInjection`.
     pub(crate) fn declares_constructor(&self) -> bool {
         self.declared_constructor
+    }
+
+    /// The symbol is declared with the KORE `function` attribute, whatever else it carries.
+    pub(crate) fn declares_function(&self) -> bool {
+        self.declared_function
     }
 
     pub fn constructor() -> Self {
@@ -1431,8 +1445,12 @@ impl SymbolAttributes {
     /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
     /// declared with neither `function{}()` nor `constructor{}()`, an equation head
     /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
-    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause
-    /// (`anywhere_equated`). The declaration's `anywhere{}()` is not the key: it states nothing
+    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause and
+    /// none whose sides apply a function or a symbol with an algebraic or overload attribute,
+    /// this one among them (`anywhere_equated`): the productions its (7) states the readings
+    /// speak of. The row is read only against a free constructor named by no overload attribute
+    /// (`term::head::anywhere_production_clash`). The declaration's `anywhere{}()` is not the
+    /// key: it states nothing
     /// (kk:t490-anywhere-symbol-attribute). Under the row's default `congruence-apart` (K's
     /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application

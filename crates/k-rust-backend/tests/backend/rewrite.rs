@@ -184,6 +184,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // The rendering holds each term's `hash`, which hashes a domain value's `KoreString`. That
+    // hash takes in the wide mark (`KoreString::is_wide`, bytesdv), so every pin whose capture
+    // holds a domain value (T1, T2, T7, T8, T9, T12 to T16) was re-taken once with it: nothing
+    // else of those captures moved (the pins hold with the mark left out of the hash).
     let mut actual = String::with_capacity(64);
     for byte in Sha256::digest(rendered.as_bytes()) {
         write!(actual, "{byte:02x}").unwrap();
@@ -4342,7 +4346,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "9fb963469036c5446c85783da473f8038b5e1c5b3adde048a7bb21f0ef3cb7d3",
+        "5afe122aff1fd4c90b3465e754d1ffa9dab757780cf2e4cab9e76ec5c9526f0c",
     );
 }
 
@@ -4383,7 +4387,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "abda110d0331aa2f2dbb4d8a541af7a2ba1cbb1ecf7b1b867b6eb6665a9cbc9b",
+        "3a4f58b7c4677e105815f0f4365abddbea4e0680e64391b33ac868b5486121cc",
     );
 }
 
@@ -4440,7 +4444,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "2c17af4e0adc1961c8f7e47c9db0efe98144b7c804940259f7ed90cbd724b2c9",
+        "de0d4f982cafff1feb34f6f2815d8d09e95f761ad11bb9320d9d90f3311d03e9",
     );
 }
 
@@ -4501,7 +4505,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "a088dca5dadb8ddad59cf68833c3af32bed1d8bbc4e299e3ddb6e0a51a55a986",
+        "3b6f45ea5791d39866d8fe4916b68c19d6dc8eec48bcf7d988daee7e6bb67d32",
     );
 }
 
@@ -4574,7 +4578,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "804cea92004f17fde91267715afe8205fa840f803dca91793bdef31b2ad1f8ed",
+        "89417764522668c59c9430bf71d33c75e9b451ee861ce9b116e71b43dcdf1bcd",
     );
 }
 
@@ -4644,7 +4648,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "60c26f7fa566588943a4ea2ea28fa7e62c4dcc110dfeb4867258d80712cd7ffe",
+        "ac2e97b9153a77455fbf0020d2349a43a36bf933633c651b005d6d4a0250c483",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4794,7 +4798,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "8ebcbb113b0ad5b9251b444ab2b72aefbb4b06e76c2eabef1172bdae3f8bfbc6",
+        "f77e8170db068ed156e461e85ed560353a2e7aa1cff0b78fb17eefba8df9ea24",
     );
 }
 
@@ -4858,7 +4862,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "6f9a082bb755c284e0fcd9ffae0134234687b2ac762ad4663821e538f3a2ba03",
+        "9b67fc639ac90aebdcecd7c7d3c1a11ab9c7380fabc7c2f5e1304e8295fdb981",
     );
 }
 
@@ -4920,7 +4924,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "8199a116b46c9af966ab829cbd5bb0ac47fcc645555a72b00f3a6c758fdd4c7c",
+        "ae953dc614268d551d5967bb08e4c144860c381ca0b5d9a07876d5f6be954be7",
     );
 }
 
@@ -4983,7 +4987,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
+        "2e9e21bc1c400dab9b151fa025c536a6a66e9e01d4f23a3f78725fbdeb77fccc",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
