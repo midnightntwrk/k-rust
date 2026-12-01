@@ -4655,7 +4655,10 @@ module KORE-NATIVE
   // applications meet no variable of T (ngCover; a left side's application or domain value at a
   // variable of T is the other undecided verdict of section 4b, not split here), and the gates of
   // section 5b's split hold (condTaken, condRhsOk, splitRead, the unread sentences' closure
-  // unreadBearsOn, the state's conditions not deciding it, condKnown). No other verdict where the
+  // unreadBearsOn over the List [t423-condnf-nojunk-apart] leaves, the same gate as rule
+  // [t423-condnf-var-split]'s: an apart no-junk sentence with no base or an over-count not excluded
+  // leaves the text no model whatever the valuation, CONDNFNARROW and CONDNFNARROW2; the state's
+  // conditions not deciding it, condKnown). No other verdict where the
   // number bears is open and no matched rule has a requires (ngPend), as ngSteps reads them.
   syntax Split ::= ngSplit(Ctx, Map, List, KorePattern, List, Least)                       [function, total, symbol(ngSplit)]
                  | ngSplitIf(Bool, Ctx, Map, List, KorePattern, Least)                     [function, total, symbol(ngSplitIf)]
@@ -4685,7 +4688,7 @@ module KORE-NATIVE
     => ngSplitTake(A ==K unsupported(ticketNonGround())
                    andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)
                    andBool splitRead(Cx, lhsTerm(L), T)
-                   andBool notBool unreadBearsOn(cxSens(Cx), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),
+                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),
                    Cx, Sg, lhsTerm(L), T, A)
   rule ngSplitTake(true, Cx, Sg, L:KorePattern, T:KorePattern, A:Answer) => ngSplitBy(stateSort(cxSy(Cx), T), Sg, L, T, A)
   rule ngSplitTake(false, _, _, _, _, _) => noSplit
