@@ -5448,6 +5448,7 @@ module KORE-NATIVE
   rule endOfEv(evStop(A:Answer)) => stopEnd(A)
   rule endOfEv(evNoModel) => noModelEnd
   rule endOfEv(evNoModelAt(Ids:Set)) => noModelEndAt(Ids)
+  rule endOfEv(evCondOn(_)) => stopEnd(silentAnswer())   // the premise's answer where it is not split on
   rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
   // Whether a run's finals name no datum (names-no-datum, answerNamesNoDatum, beside the declared
   // ends; an observation that decides no end and changes no answer): read where the run
@@ -5919,9 +5920,11 @@ module KORE-NATIVE
   // A right side whose value a collection hook or KEQUAL.ite drops a residual from (keptOf's
   // silentAnswer, section 12): the right side is evaluated once more with the drops marked
   // (pDropMark, dropMark, section 12), and the step goes on under each dropped residual's \ceil
-  // where markStepGo holds (rule [t423-cond-end-hook-dropped]); else silentAnswer, as before.
+  // where markStepGo holds (rule [t423-cond-end-hook-dropped]); else the right side is evaluated
+  // once more under pEqProbe, and the run splits on an equation's premise that the theory leaves
+  // undecided (rule [t423-eq-premise-split], section 5b); else silentAnswer, as before.
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepStop(E), Q, Seen, Fs, FL)
-        => markStepAt(Cx, Rs, Sg, T, stepEv(Cx, Sg [ pDropMark <- true ], Res, I), Q, Seen, Fs, FL) ... </k>
+        => markStepAt(Cx, Rs, Sg, T, stepEv(Cx, Sg [ pDropMark <- true ], Res, I), Res, I, Q, Seen, Fs, FL) ... </k>
     requires E ==K evStop(silentAnswer())
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
         => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
@@ -6870,6 +6873,70 @@ module KORE-NATIVE
   syntax CState ::= condUnder(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condUnder)]
   rule condUnder(conds(_, Ps, Ns, B:Answer), S:KoreSort, P:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(P, Ps), Ns, B))
   rule condUnder(_, S:KoreSort, P:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(P), .List, A)) [owise]
+
+  // An equation's premise the theory leaves undecided (rule [t423-eq-premise-split]; lane EQSILENT2,
+  // native/controls/c2200-fnargs-string-total, c27-and-silent-first, c28-and-total-first). A step
+  // whose right side applies a function symbol f at arguments Vs, where an equation e of f has its
+  // argument patterns and its premise's \in conjuncts decided matched at Vs (valuation Th), and its
+  // premise's other conjuncts are equalities each of which rests on an unnamed value
+  // (silentAnswer: kk:t14-total-no-equation's one value, kk:t465-total-with-function's, a value no
+  // sentence names): e states f(Vs)'s value exactly where its premise holds (kk:t11-eq-applies),
+  // and the premise instantiated by Th, P (the conjunction of those equalities: \in is the match,
+  // decided, and \top holds), is a predicate, in each model holding or not, whichever elements the
+  // unnamed values are. So the end is conditioned on P (kk:t423-unstated-fact-conditional-end (5):
+  // the condition is the fact the step needs, a pattern of the text's symbols; ../SCHEMA.md 2.3,
+  // W3, "the axiom's own predicate, instantiated"): the run goes on from the state T twice, under P
+  // and under \not{S}(P), both carried to every successor, as at a rule's requires
+  // ([t14-condreq-split]). Under P, each equality is one of the state's predicates and the premise
+  // is read as holding at Th; under \not{S}(P), as failing (eqPremBy, the equation judge's reader,
+  // section 7), and f(Vs)'s value is then what the other equations, or none (kk:t13-fn-no-equation),
+  // give. P's equalities are written at the end's sort S, each with its sides in SCHEMA 2.3's order
+  // (E1, reqInst), the several of P added one by one (CONDNF flattens P's \and into the final) and
+  // its \not over their \and in SCHEMA 2.3's order (condAnd): one spelling, condPremAt, for writer
+  // and reader, so the written order of the conjuncts does not reach the end (c27 and c28 have one
+  // end). Where the probe finds no such premise (another answer, or the premise known already),
+  // silentAnswer stands.
+  syntax Param ::= "pEqProbe" [symbol(pEqProbe)]   // the right side evaluated once more to name the undecided premise (evCondOn)
+  syntax Split ::= splitEq(List, KoreSort) [symbol(splitEq)]   // the premise's equalities at the end's sort, the end's sort
+  syntax KItem ::= eqCondAt(Split, Ctx, List, Map, KorePattern, List, Set, Set, List) [symbol(eqCondAt)]
+  syntax Split ::= eqCondOf(Ctx, Map, KorePattern, StepEv)   [function, total, symbol(eqCondOf)]
+                 | eqCondBy(CondSort, CondSet, KorePattern, List) [function, total, symbol(eqCondBy)]
+  rule eqCondOf(Cx, Sg, St:KorePattern, stepStop(evCondOn(Ls))) => eqCondBy(stateSort(cxSy(Cx), St), condsOf(Sg), St, Ls)
+  rule eqCondOf(_, _, _, _) => noSplit [owise]
+  rule eqCondBy(condSortOf(S:KoreSort), C, St:KorePattern, Ls) => splitEq(condPremAt(S, Ls), S)
+    requires Ls =/=K .List andBool freeVars(St, .Set) ==K .Set andBool notBool premHoldsIn(C, condPremAt(S, Ls))
+     andBool notBool premFailsIn(C, S, condPremAt(S, Ls))
+  rule eqCondBy(_, _, _, _) => noSplit [owise]
+  rule [t423-eq-premise-split]: <k> eqCondAt(splitEq(Ps, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                     SetItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), Fs, FL) ... </k>
+  rule <k> eqCondAt(noSplit, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
+  syntax CState ::= condUnderAll(CondSet, KoreSort, List, KorePattern, Answer) [function, total, symbol(condUnderAll)]
+  rule condUnderAll(conds(_, Ps0, Ns, B:Answer), S:KoreSort, Ps, T:KorePattern, _) => cst(T, conds(S, condAddAll(Ps, Ps0), Ns, B))
+  rule condUnderAll(_, S:KoreSort, Ps, T:KorePattern, A:Answer) => cst(T, conds(S, condAddAll(Ps, .List), .List, A)) [owise]
+  syntax List ::= condAddAll(List, List)      [function, total, symbol(condAddAll)]
+                | condPremAt(KoreSort, List)  [function, total, symbol(condPremAt)]
+  rule condAddAll(.List, Ps0) => Ps0
+  rule condAddAll(ListItem(P:KorePattern) Ps, Ps0) => condAddAll(Ps, condAdd(P, Ps0))
+  rule condAddAll(ListItem(_) Ps, Ps0) => condAddAll(Ps, Ps0) [owise]
+  // An equality instantiated (reqInst's reqEq) at the end's sort S.
+  rule condPremAt(_, .List) => .List
+  rule condPremAt(S:KoreSort, ListItem(reqEq(_, \equals { S1:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))) Ls)
+    => ListItem(\equals { S1 , S } ( X , Y )) condPremAt(S, Ls)
+  rule condPremAt(S:KoreSort, ListItem(_) Ls) => condPremAt(S, Ls) [owise]
+  syntax Bool ::= premHoldsIn(CondSet, List)           [function, total, symbol(premHoldsIn)]
+                | premFailsIn(CondSet, KoreSort, List) [function, total, symbol(premFailsIn)]
+                | listHasAll(List, List)               [function, total, symbol(listHasAll)]
+  rule premHoldsIn(conds(_, Ps, _, _), Es) => Es =/=K .List andBool listHasAll(Ps, Es)
+  rule premHoldsIn(_, _) => false [owise]
+  rule premFailsIn(conds(_, Ps, _, _), S:KoreSort, Es) => Es =/=K .List andBool listHas(Ps, \not { S } ( condAnd(noKey, S, Es) ))
+  rule premFailsIn(_, _, _) => false [owise]
+  rule listHasAll(_, .List) => true
+  rule listHasAll(Ps, ListItem(E) Es) => listHas(Ps, E) andBool listHasAll(Ps, Es)
+  rule listHasAll(_, _) => false [owise]
+
   syntax List ::= condQueue(KoreSort, Answer, List) [function, total, symbol(condQueue)]
   rule condQueue(_, _, .List) => .List
   rule condQueue(S:KoreSort, A:Answer, ListItem(U:KorePattern) Q) => ListItem(cst(U, conds(S, .List, .List, A))) condQueue(S, A, Q)
@@ -7231,7 +7298,7 @@ module KORE-NATIVE
   // section 5b's droppedAt. Under undefined-rhs-does-not-block go is also final where R has none
   // (go under \not(\ceil(R))), which this does not write: silentAnswer stands there
   // (markStepGo's pBlocks).
-  syntax KItem ::= markStepAt(Ctx, List, Map, KorePattern, StepEv, List, Set, Set, List) [symbol(markStepAt)]
+  syntax KItem ::= markStepAt(Ctx, List, Map, KorePattern, StepEv, List, Int, List, Set, Set, List) [symbol(markStepAt)]   // .., the marked evaluation, the verdicts and the number it stepped at, ..
   syntax Bool ::= markStepGo(Ctx, Map, KorePattern, StepEv)   [function, total, symbol(markStepGo)]
                 | markStated(Ctx, Map, KorePattern, List)     [function, total, symbol(markStated)]
   syntax List ::= succsOf(StepEv)                             [function, total, symbol(succsOf)]
@@ -7245,10 +7312,11 @@ module KORE-NATIVE
        andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) unmarkList(Us)) ==K noWhy
        andBool condSortKnown(stateSort(cxSy(Cx), T))
        andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
-  rule [t423-cond-end-hook-dropped]: <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, Q, Seen, Fs, FL)
+  rule [t423-cond-end-hook-dropped]: <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, _, _, Q, Seen, Fs, FL)
         => droppedAt(stateSort(cxSy(Cx), St), Cx, Rs, Sg, St, succsOf(E), Q, Seen, Fs, FL) ... </k>
     requires markStepGo(Cx, Sg, St, E)
-  rule <k> markStepAt(Cx, _, Sg, St:KorePattern, E, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
+  rule <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, Res, I, Q, Seen, Fs, FL)
+        => eqCondAt(eqCondOf(Cx, Sg, St, stepEv(Cx, Sg [ pEqProbe <- true ], Res, I)), Cx, Rs, Sg, St, Q, Seen, Fs, FL) ... </k>
     requires notBool markStepGo(Cx, Sg, St, E)
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
@@ -7866,6 +7934,7 @@ module KORE-NATIVE
                  | evNoModelAt(Set)       [symbol(evNoModelAt)]
                  | evNeeds(Param, List)   [symbol(evNeeds)]
                  | "evNoMember"           [symbol(evNoMember)]
+                 | evCondOn(List)         [symbol(evCondOn)]   // under pEqProbe only: an equation's premise left undecided, its equalities (ReqEq) instantiated (section 5b)
   syntax Bool ::= isValue(EvRes) [function, total, symbol(isValue)]
                 | isNeeds(EvRes) [function, total, symbol(isNeeds)]
   rule isValue(vals(_)) => true
@@ -8646,10 +8715,70 @@ module KORE-NATIVE
   rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]   // an EqAx other than eqn (hookEqFalse)
   rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
   rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
-  rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
+  rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqPremBy(Cx, Sg, Stk, Th, P, eqOf(conj(Cx, Sg, Stk, Th, conjOf(P))))
   // Several valuations come only from a collection pattern, which ctorTerms does not read in an
   // equation's arguments (section 12, "matching a collection pattern"): none reaches here.
   rule argsJd(_, _, _, _, accs(_)) => eqStop(evStop(unsupported(ticketHookLhs())))
+  // The premise's reader (rule [t423-eq-premise-split], section 5b). Where the premise's judgment
+  // rests on an unnamed value (silentAnswer) and it is of eqPrem's form (its \in conjuncts matched
+  // at Th2, \top's held, the rest equalities): under a state whose predicates hold every equality
+  // instantiated (condPremAt at the end's sort), the premise holds at Th2; where they hold the
+  // \not of their \and, it fails; else, under pEqProbe, where each equality on its own rests on an
+  // unnamed value and is ground once instantiated, the premise is named (evCondOn) for the step to
+  // split on; else the judgment stands.
+  syntax EqJd ::= eqPremBy(Ctx, Map, List, Map, KorePattern, EqJd) [function, total, symbol(eqPremBy)]
+  syntax PremParts ::= premParts(List, List) [symbol(premParts)]   // the \in conjuncts, the equalities
+                     | "noPremParts"         [symbol(noPremParts)]
+                     | premSplit(List, List, List) [function, total, symbol(premSplit)]
+  syntax PremCond ::= premKnown(EqJd)   [symbol(premKnown)]
+                    | premOpen(List)    [symbol(premOpen)]
+                    | "premNone"        [symbol(premNone)]
+                    | premOf(Ctx, Map, List, Map, PremParts)        [function, total, symbol(premOf)]
+                    | premCondOf(Ctx, Map, List, PJ, List)          [function, total, symbol(premCondOf)]
+                    | premCondAt(Ctx, Map, List, Map, List, CondSet) [function, total, symbol(premCondAt)]
+                    | premProbe(Bool, Map, List)                    [function, total, symbol(premProbe)]
+  syntax EqJd ::= eqPremAt(PremCond, EqJd) [function, total, symbol(eqPremAt)]
+  syntax List ::= premReqs(Map, List) [function, total, symbol(premReqs)]
+  syntax Bool ::= eachSilent(Ctx, Map, List, Map, List) [function, total, symbol(eachSilent)]
+                | premGround(List)                      [function, total, symbol(premGround)]
+  rule eqPremBy(Cx, Sg, Stk, Th, P:KorePattern, eqStop(evStop(A:Answer)))
+    => eqPremAt(premOf(Cx, Sg, Stk, Th, premSplit(conjOf(P), .List, .List)), eqStop(evStop(A)))
+    requires A ==K silentAnswer()
+  rule eqPremBy(_, _, _, _, _, J) => J [owise]
+  rule premSplit(.List, Is, Es) => premParts(Is, Es)
+  rule premSplit(ListItem(\top { _:KoreSort } ( )) Cs, Is, Es) => premSplit(Cs, Is, Es)
+  rule premSplit(ListItem(\in { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )) Cs, Is, Es)
+    => premSplit(Cs, Is ListItem(\in { S1 , S2 } ( A , B )), Es)
+  rule premSplit(ListItem(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )) Cs, Is, Es)
+    => premSplit(Cs, Is, Es ListItem(\equals { S1 , S2 } ( A , B )))
+  rule premSplit(_, _, _) => noPremParts [owise]
+  rule premOf(Cx, Sg, Stk, Th, premParts(Is, Es)) => premCondOf(Cx, Sg, Stk, conj(Cx, Sg, Stk, Th, Is), Es) requires Es =/=K .List
+  rule premOf(_, _, _, _, _) => premNone [owise]
+  rule premCondOf(Cx, Sg, Stk, pj(Th2, jHolds), Es) => premCondAt(Cx, Sg, Stk, Th2, Es, condsOf(Sg))
+  rule premCondOf(_, _, _, _, _) => premNone [owise]
+  rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqHolds(Th2))
+    requires premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
+  rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqFails)
+    requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
+     andBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
+  rule premCondAt(Cx, Sg, Stk, Th2, Es, _)
+    => premProbe((Sg [ pEqProbe ] orDefault false) ==K true andBool eachSilent(Cx, Sg, Stk, Th2, Es) andBool premGround(premReqs(Th2, Es)), Th2, Es) [owise]
+  rule premProbe(true, Th2, Es) => premOpen(premReqs(Th2, Es))
+  rule premProbe(false, _, _) => premNone
+  rule eachSilent(_, _, _, _, .List) => true
+  rule eachSilent(Cx, Sg, Stk, Th2, ListItem(E:KorePattern) Es)
+    => jdg(Cx, Sg, Stk, Th2, E) ==K jStop(evStop(silentAnswer())) andBool eachSilent(Cx, Sg, Stk, Th2, Es)
+  rule eachSilent(_, _, _, _, _) => false [owise]
+  rule premReqs(_, .List) => .List
+  rule premReqs(Th2, ListItem(E:KorePattern) Es) => ListItem(reqInst(Th2, E)) premReqs(Th2, Es)
+  rule premReqs(Th2, ListItem(_) Es) => premReqs(Th2, Es) [owise]
+  rule premGround(.List) => true
+  rule premGround(ListItem(reqEq(_, P:KorePattern)) Ls) => freeVars(P, .Set) ==K .Set andBool premGround(Ls)
+  rule premGround(_) => false [owise]
+  rule eqPremAt(premKnown(J), _) => J
+  rule eqPremAt(premOpen(Ls), _) => eqStop(evCondOn(Ls))
+  rule eqPremAt(premNone, J) => J
+  rule eqPremAt(_, J) => J [owise]
   rule eqOf(pj(Th, jHolds)) => eqHolds(Th)
   rule eqOf(pj(_, jFails)) => eqFails
   rule eqOf(pj(_, jStop(E))) => eqStop(E)
