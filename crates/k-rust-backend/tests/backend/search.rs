@@ -63,13 +63,28 @@ fn one_value() -> BackendDiagnostic {
     BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
 }
 
-/// [`one_value`] followed by `diagnostics`: the path facts of a path whose work read it, with
-/// the reading first.
-fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
-    std::iter::once(one_value()).chain(diagnostics).collect()
+/// The readings a default search records where its work (a step's normalization, a match) uses
+/// a constructor term of these fixtures as at most one element: the constructors are also
+/// written `functional{}()`, so that count rests on the pair, t400's `one-value` or kk:t397's
+/// `functional-axiom`, either sufficing, at every site that asks it (ruling a8, 2026-12-02, (c):
+/// the pair comes from the symbol), not only at an end.
+///
+/// Re-recorded (ruling a8 (c)): the work other than the end read `one-value` alone before the
+/// pair reached every site.
+fn pair() -> Vec<BackendDiagnostic> {
+    vec![
+        one_value(),
+        BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+    ]
 }
 
-/// `diagnostics` followed by [`one_value`]: what a result reports whose path's steps wrote a
+/// [`pair`] followed by `diagnostics`: the path facts of a path whose work read it, with the
+/// readings first.
+fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
+    pair().into_iter().chain(diagnostics).collect()
+}
+
+/// `diagnostics` followed by [`pair`]: what a result reports whose path's steps wrote a
 /// constructor term of these fixtures, its path's diagnostics and then the count asked as it is
 /// retained, a result claiming each element of its pattern is reached (ruling a8, which sites
 /// ask t400: search results are ends). A depth-bound entry reports its reached term, the claim
@@ -78,15 +93,9 @@ fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<Back
 /// Re-recorded (ruling a8, 2026-12-02): these constructors are also written `functional{}()`, so
 /// an end's count rests on the pair, t400's `one-value` or kk:t397's `functional-axiom`, either
 /// sufficing, and a default search records both (`one-value` first, the point its strict stop
-/// names); work other than the end still reads `one-value` alone ([`counted`]).
+/// names), as other work at these constructors does ([`counted`]).
 fn owing(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
-    diagnostics
-        .into_iter()
-        .chain([
-            one_value(),
-            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
-        ])
-        .collect()
+    diagnostics.into_iter().chain(pair()).collect()
 }
 
 fn head(pattern: &Pattern) -> &str {
@@ -239,7 +248,7 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
         });
         let expected = [
             &condition_exhausted(&definition, "norm-c", 3)[..],
-            &[one_value()],
+            &pair(),
             &condition_exhausted(&definition, rule_id, 3),
         ]
         .concat();
@@ -283,14 +292,10 @@ fn a_deduplicated_state_keeps_the_diagnostics_of_its_recorded_path() {
             ),
             other => panic!("unexpected rule {other}"),
         }
-        // The collector also receives the `one-value` the search reads ([`one_value`]), once.
+        // The collector also receives the readings the search reads ([`pair`]), once.
         assert_eq!(
             collected,
-            [
-                &condition_exhausted(&definition, "norm-c", 3)[..],
-                &[one_value()],
-            ]
-            .concat(),
+            [&condition_exhausted(&definition, "norm-c", 3)[..], &pair(),].concat(),
             "{rules:?}"
         );
     }
@@ -354,14 +359,10 @@ fn a_match_records_its_own_diagnostics_apart_from_its_state() {
     }
 }
 
-/// The match's own diagnostics: `check-ok`'s exhaustion, then the `one-value` the match reads
-/// where it uses a constructor term of these fixtures as at most one element ([`one_value`]).
+/// The match's own diagnostics: `check-ok`'s exhaustion, then the readings the match reads
+/// where it uses a constructor term of these fixtures as at most one element ([`pair`]).
 fn matched(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
-    [
-        &condition_exhausted(definition, "check-ok", 3)[..],
-        &[one_value()],
-    ]
-    .concat()
+    [&condition_exhausted(definition, "check-ok", 3)[..], &pair()].concat()
 }
 
 /// A match left undecided (`stall-ok`'s condition exhausts the budget and stays open) is
@@ -400,13 +401,12 @@ fn an_undecided_match_reports_its_diagnostics_on_the_incomplete_entry() {
                 panic!("expected an undecided match, found {entry:?}");
             };
             let expected = match head(&state.pattern) {
-                "b" => vec![one_value(), stall_predicates.clone(), stall_rule.clone()],
-                "c" => vec![
-                    one_value(),
+                "b" => counted([stall_predicates.clone(), stall_rule.clone()]),
+                "c" => counted([
                     stall_predicates.clone(),
                     norm_rule.clone(),
                     stall_rule.clone(),
-                ],
+                ]),
                 other => panic!("unexpected undecided match on {other}"),
             };
             assert_eq!(state.diagnostics, expected);
