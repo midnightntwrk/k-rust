@@ -1783,9 +1783,21 @@ fn builtin_files_leave_these_hook_values_open() {
 ///   a value lists it on `unsupportedHooks`. Neither takes a value on any route, so neither is a
 ///   class or a census hook.
 ///
+/// k-rust's FLOATPOW (krust-floatpow) moved `FLOAT.pow` off NOT_EVALUATED: its arm is now
+/// `float::power` (`FLOAT.atan2`'s `float::arctangent`), which at one format gives the datum
+/// kk:t535-float-pow-exact (settled) states where the real power of two positive operands is the
+/// value of a datum of their format (`2.0 ^Float 3.0` is `8.0`), reading no point, and answers
+/// `NotImplemented` elsewhere. Its stated value is no pick, so it is still no class; it is
+/// declared in `domains.md`, so no census hook either.
 /// All three are declared in `domains.md`, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the
 /// census.
-const K_RUST_EVALUATED_HOOKS: [&str; 240] = [
+///
+/// k-rust's BYTESHOOKS (krust-byteshooks, `17286806a7`) added two, both declared and valued in
+/// `domains.md` (2095, 2167), so neither joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census:
+/// `BYTES.memset`, valued where its run lies inside `dest` and `v` in -128..127 and refused with
+/// its rows elsewhere, and `BYTES.bytes2hex`, valued where every digit is 0 to 9 and left
+/// unevaluated at a digit a to f, whose case no sentence names (no chosen value).
+const K_RUST_EVALUATED_HOOKS: [&str; 242] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1795,6 +1807,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 240] = [
     "BOOL.or",
     "BOOL.orElse",
     "BOOL.xor",
+    "BYTES.bytes2hex",
     "BYTES.bytes2int",
     "BYTES.bytes2string",
     "BYTES.concat",
@@ -1806,6 +1819,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 240] = [
     "BYTES.int2bytes",
     "BYTES.length",
     "BYTES.lengthMInt",
+    "BYTES.memset",
     "BYTES.padLeft",
     "BYTES.padLeftMInt",
     "BYTES.padRight",

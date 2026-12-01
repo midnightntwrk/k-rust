@@ -1,6 +1,7 @@
 //! The hooks whose applications off their described arguments K's text leaves silent.
 //!
-//! A hook with no evaluator (`LIST.fill`, `STRING.replace`, `BYTES.memset`) is a partial
+//! A hook with no evaluator (`LIST.fill`, `STRING.replace`), or one whose evaluator refuses
+//! off its stated values (`BYTES.memset`, here at a run that leaves `dest`), is a partial
 //! function with no equation: a step whose result
 //! holds one of its applications on a symbolic operand takes its successor under `⌈f(a)⌉` and
 //! keeps a leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range
@@ -1193,8 +1194,9 @@ fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
 /// The refusal of a hook without an evaluator names the registry rows whose points are its
 /// applications off their described arguments (`registry_rows::refusal_rows`): `fillList` at a
 /// negative length alone (list-fill-negative-length, beside list-off-range), `replace` at a
-/// negative count, and `memsetBytes` (memset-bounds, memset-value-range,
-/// bytes-negative-start). Contrast: `L[i <- v]` in its range has an evaluator, steps, and names
+/// negative count, and `memsetBytes` off its stated values (memset-bounds, memset-value-range,
+/// bytes-negative-start, memset-negative-count, memset-empty-value-range,
+/// memset-empty-off-range). Contrast: `L[i <- v]` in its range has an evaluator, steps, and names
 /// no row, and no `RANGEMAP` refusal names one: the rows of its hooks are read by their
 /// evaluators (a hook without an evaluator and without rows is `registry_rows`' unit test's).
 #[test]
@@ -1214,7 +1216,8 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         (
             "doneB",
             memset(r#"\dv{SortBytes{}}("ab")"#),
-            "registry row memset-bounds, memset-value-range, bytes-negative-start",
+            "registry row memset-bounds, memset-value-range, bytes-negative-start, \
+             memset-negative-count, memset-empty-value-range, memset-empty-off-range",
         ),
     ] {
         let (depth, message) = halt_message(wrap, &application);
@@ -2075,12 +2078,9 @@ fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
     let applications = [1_114_112, -1]
         .map(|number| ("doneS", format!("{{}}({})", int(number))))
         .into_iter()
-        .chain(["ab", ""].map(|text| {
-            (
-                "doneI",
-                format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#),
-            )
-        }))
+        .chain(
+            ["ab", ""].map(|text| ("doneI", format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#))),
+        )
         .flat_map(|(wrap, arguments)| {
             let (partial, total) = if wrap == "doneS" {
                 ("chrChar", "totalChrChar")
