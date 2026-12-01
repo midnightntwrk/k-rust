@@ -29,27 +29,34 @@ at SortKItem with none of the attributes it excludes, and c, at SortS; it reads 
 sort SortK, so kseq's and dotk's written one-value axioms are sentences of the text whatever t400's
 reading. Under one-value, the registry's decided default (constructor-term-value-count), k's and
 c's written one-value axioms are stated too (t400 [ruling.kore] (1), (4)). Under at-least-one each
-keeps its at-least part alone.
-Under one-value. k(7) is one element, so A is one element, and eqk of it and itself is true (t32: true
+keeps its at-least part alone. k and c also carry functional{}(): under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument and restores the
+bound t400's at-least-one sets aside; under its stated-laws-only it adds none (a8's ruling,
+2026-12-01: where a t400-selected symbol carries functional{}(), the open set is {t397, t400}).
+Under one-value, or under functional-axiom. k(7) is one element, so A is one element, and eqk of it and itself is true (t32: true
 where they denote the same element), the element \dv{B}("true") denotes (t405 [ruling] (D);
-domains.md:1084). go is go's left side, and c(true) denotes one element by c's one-value axiom, so go
+domains.md:1084). go is go's left side, and c(true) denotes one element by c's one-value axiom (or
+by its attribute under functional-axiom), so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
 element by the apart axiom, so c(true) is final (kk:t06-final-configuration). The end is the finals
 pattern c(\dv{B}("true")), the [default_end] below.
-Under at-least-one. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
+Under at-least-one and stated-laws-only together. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
 different elements kseq(u1, dotk) and kseq(u2, dotk), and eqk applied to A at both arguments holds its
 value at each pair of their elements (tex:704-715), false at the pair of different ones (t32), beside
 true: go's right side then holds c(false) beside c(true). And c(true) may itself denote two elements,
 as at native/controls/c57-h3-keq-literals-apart (T400REGEN; a8's t400 parting test 3(a), 2026-11-30).
 Whether either happens varies from model to model, so no pattern list gives the finals in every
-model, and the strict end is open on kk:t400-ctor-functional. (This control's earlier argument held
-the end to be the same in every model; it read k's and c's one-value axioms as stated under both
-readings, which t400 does not give.)
+model. The two points part the end only together, so the strict end is open on both,
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional. (This control's earlier arguments held
+the end to be the same in every model, and then open on t400 alone; the first read k's and c's
+one-value axioms as stated under both of t400's readings, the second left out the bound
+functional{}() restores under t397's functional-axiom.)
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value" }
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortB{}}("true"))''']
