@@ -16,8 +16,13 @@
 #   element no sentence names.
 #   The steps. go's one successor is c(v), v that Bytes; c(X) => d gives it the successor d, apart from
 #   go and every c-term, so final (kk:t06-final-configuration). The step reads that v exists, not which
-#   Bytes it is: {d}, in every model. No open point bears: go, c and d carry constructor{}(), which
-#   kk:t400-ctor-functional's test does not select, and no right side lacks a value.
+#   Bytes it is: {d}, in every model. No right side lacks a value, so kk:t03-applied-rule-blocks does
+#   not bear. go, c and d are selected by kk:t400-ctor-functional's test, which reads no
+#   constructor{}(); each carries functional{}(), which under kk:t397-functional-attribute-alone's
+#   decided functional-axiom bounds it to one value under either t400 reading (a8's t400 parting test,
+#   point 4). Whether t400's at-least-one together with t397's stated-laws-only parts this end, as it
+#   would part every control whose right side is a kompiled constructor term, is put to k-rust-a8
+#   (BYTES2, 2026-12-01).
 #   What this control tells. The silent point read as having no value even where the one-value axiom is
 #   written (t296-silent-none-unread) gives go no successor under kk:t03-applied-rule-blocks's decided
 #   applied-blocks, {}. Before BYTES1 kore.k answered KK-WAVE0-S2-BYTES-UNNAMED at a negative length.

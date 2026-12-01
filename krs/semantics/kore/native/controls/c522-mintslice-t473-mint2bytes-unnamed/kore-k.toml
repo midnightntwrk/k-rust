@@ -24,14 +24,31 @@
 #   right side denotes nothing (kk:t10-fn-innermost), and whether go is final is
 #   kk:t03-applied-rule-blocks's point: under applied-blocks go has no successor and is no final, under
 #   undefined-rhs-does-not-block go is final.
-#   The strict end. Closure-none gives {} (or {go}), any-member the final c of a Bytes no sentence names,
-#   so no one end follows, and t03 parts the closure-none side: the end is open on
-#   kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks (../SCHEMA.md 2.3, "Where a point bears").
-#   The count of the c-term (a8's t400 parting test 3(a), 2026-11-30, as at
-#   native/controls/c309-bytesslice-t477-bytes2hex-letter). c, declared with no attribute, is selected
-#   by kk:t400-ctor-functional's test; under t400's at-least-one c's written one-value axiom keeps its
-#   at-least part alone, so c(v) may denote {v1, v2}, and no pattern list gives the finals in every model:
-#   t400 joins the open set.
+#   The ends per reading (k-rust-a8's open-set ruling, 2026-12-01: an end is open on a point only where
+#   its finals differ between that point's readings, the other points held fixed; ../SCHEMA.md 2.3,
+#   "Where a point bears"). Write v for m2b(1p64).
+#   - t468 any-member, t400 one-value, either t03 reading: go's right side has a value, so t03's
+#     readings do not part it there: [c(v)].
+#   - t468 any-member, t400 at-least-one, either t03 reading: c, declared with no attribute, is selected
+#     by kk:t400-ctor-functional's test, and under at-least-one the at-most part of c's written one-value
+#     axiom is set aside (t400 [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite
+#     axiom asks for a successor in c(v), not for every element of it, so the step reaches one of them
+#     in one model and both in another, and no pattern list gives the finals in every model (a8's t400
+#     parting test 3(a), 2026-11-30): no set of ends.
+#   - t468 closure-none, t03 applied-blocks, either t400 reading: go's right side denotes nothing; the
+#     rule applies and gives go no successor, so go is no final: []. No c-term is reached, so t400 does
+#     not part it.
+#   - t468 closure-none, t03 undefined-rhs-does-not-block, either t400 reading: the rule has been tried
+#     and has failed, no rule applies at go, and go is final: [go].
+#   - t468 rest: in each model v is one Bytes or none. With one-value and applied-blocks, [c(v)], the
+#     condition that v is defined absorbed by the final that holds the application (CONDNF); with
+#     one-value and undefined-rhs-does-not-block, c(v), and go where v has none: [c(v), go conditioned on
+#     v having no value]; with at-least-one, as under any-member, no set of ends.
+#   Each point is witnessed by a pair of assignments that differ at it alone: t468 by closure-none []
+#   against any-member [c(v)] (t400 one-value, t03 applied-blocks); t03 by applied-blocks [] against
+#   undefined-rhs-does-not-block [go] (t468 closure-none, either t400 reading); t400 by one-value [c(v)]
+#   against at-least-one, no set (t468 any-member, either t03 reading). So the strict end is open on all
+#   three: kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks and kk:t400-ctor-functional.
 #   The end under the registry's decided defaults, random-and-uuid-results' rest,
 #   rule-blocks-with-undefined-result's applied-blocks and constructor-term-value-count's one-value: in
 #   each model the finals are c(v) where m2b(1p64) is v and none where it has none, which is what
