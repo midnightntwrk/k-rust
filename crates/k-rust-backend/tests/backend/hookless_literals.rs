@@ -10,7 +10,7 @@
 
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{NamedReadings, OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -21,13 +21,6 @@ use crate::support::internal_term;
 
 const POINT: OpenPoint = OpenPoint::HOOKLESS_TOKEN_LITERAL;
 const DISTINCT: (&str, &str) = ("hookless-token-literal", "distinct-elements");
-/// kk:t400-ctor-functional's `one-value`: every rule here writes a constructor (`done`, `atK`,
-/// `ok`, ...) declared with no one-value sentence and without `functional{}()`, so a step to its
-/// successor rests on the successor's count, which a default run records beside the literal's
-/// reading.
-const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
-/// The reading a strict run names to take a step to such a successor ([`step_count`]).
-const ONE_VALUE_ID: &str = "kk:t400-ctor-functional#one-value";
 #[cfg(feature = "z3")]
 const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
 
@@ -119,26 +112,11 @@ fn pair(number: i64, text: &str) -> String {
     )
 }
 
-/// What a run whose test pins a final after a step to a constructor written here names: in a
-/// strict run [`ONE_VALUE_ID`] (t400 case (b)), so that it takes the step an unnamed strict run
-/// stops before, at constructor-term-value-count; in a default run nothing, the registry's
-/// default taking the reading. A run under named readings lists each on every path, so such a
-/// strict leaf lists [`ONE_VALUE`].
-fn step_count(mode: ReadingMode) -> NamedReadings {
-    match mode {
-        ReadingMode::Strict => {
-            NamedReadings::from_ids(&[ONE_VALUE_ID]).expect("the reading is named")
-        }
-        _ => NamedReadings::default(),
-    }
-}
-
 fn run_in(
     definition: &BackendDefinition,
     initial: &str,
     mode: ReadingMode,
     evaluation: EvaluationMode,
-    named_readings: NamedReadings,
 ) -> ExecutionResult {
     execute(
         definition,
@@ -149,31 +127,13 @@ fn run_in(
         ExecutionOptions {
             reading_mode: mode,
             evaluation,
-            named_readings,
             ..ExecutionOptions::default()
         },
     )
 }
 
 fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> ExecutionResult {
-    run_in(
-        definition,
-        initial,
-        mode,
-        EvaluationMode::Execution,
-        NamedReadings::default(),
-    )
-}
-
-/// [`run`], naming [`step_count`].
-fn run_named(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> ExecutionResult {
-    run_in(
-        definition,
-        initial,
-        mode,
-        EvaluationMode::Execution,
-        step_count(mode),
-    )
+    run_in(definition, initial, mode, EvaluationMode::Execution)
 }
 
 /// One leaf: its term as the internal term prints, its readings, and the open point it halted
@@ -210,10 +170,8 @@ fn printed(definition: &BackendDefinition, source: &str) -> String {
 /// The value of the application `application` of a `total` hooked symbol, which the rule from
 /// `start` writes as `wrap(application)`, rests on the point. The application is defined in
 /// every reading, so the step applies in both modes: a strict run then stops when it simplifies
-/// the step's result, the application left as written, taking no reading (the stop comes in the
-/// step's normalisation of its successor, before the successor's count is asked, so the run
-/// stays unnamed), and a default-mode run reaches `end`, recording `distinct-elements` beside
-/// the successor's `one-value` (t400: `wrap` is a constructor with no one-value sentence).
+/// the step's result, the application left as written, taking no reading, and a default-mode
+/// run reaches `end`, recording `distinct-elements`.
 fn assert_reads(definition: &BackendDefinition, start: &str, stopped: &str, end: &str) {
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Strict)),
@@ -222,18 +180,17 @@ fn assert_reads(definition: &BackendDefinition, start: &str, stopped: &str, end:
     );
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Default)),
-        [(printed(definition, end), vec![ONE_VALUE, DISTINCT], None)],
+        [(printed(definition, end), vec![DISTINCT], None)],
         "{start}: default"
     );
 }
 
-/// The step from `start` rests on no reading of the literal: both modes reach `end`, recording
-/// the successor's `one-value` alone (t400), which the strict run names ([`step_count`]).
+/// The step from `start` rests on no reading: both modes reach `end` and record nothing.
 fn assert_decided(definition: &BackendDefinition, start: &str, end: &str) {
     for mode in [ReadingMode::Strict, ReadingMode::Default] {
         assert_eq!(
-            leaves(&run_named(definition, start, mode)),
-            [(printed(definition, end), vec![ONE_VALUE], None)],
+            leaves(&run(definition, start, mode)),
+            [(printed(definition, end), vec![], None)],
             "{start}: {mode:?}"
         );
     }
@@ -771,7 +728,7 @@ fn a_rule_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
     );
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Default)),
-        [(printed(&definition, end), vec![ONE_VALUE, DISTINCT], None)]
+        [(printed(&definition, end), vec![DISTINCT], None)]
     );
 }
 
@@ -784,16 +741,7 @@ fn a_rule_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
 fn an_equation_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
     let definition = definition(WRITES_K1);
     let end = r#"atK{}(\dv{SortKey{}}("k1"))"#;
-    // No rewrite step is taken (the start's simplification evaluates `fw`), so no successor's
-    // count is asked: both runs stay unnamed and record nothing.
-    let start = format!("fw{{}}({})", key("k1"));
-    for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        assert_eq!(
-            leaves(&run(&definition, &start, mode)),
-            [(printed(&definition, end), vec![], None)],
-            "{mode:?}"
-        );
-    }
+    assert_decided(&definition, &format!("fw{{}}({})", key("k1")), end);
     let lacking = format!("fw{{}}({})", key("k2"));
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Strict)),
@@ -863,6 +811,7 @@ fn a_repeated_hookless_key_reads_the_point() {
 fn a_repeated_constructor_key_reads_one_value() {
     const BOX: &str = "symbol box{}(SortInt{}) : SortP{} [constructor{}()]";
     const F1: &str = r#"axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, box{}(X:SortInt{}))) []"#;
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
     let boxed = r#"inj{SortP{}, SortKItem{}}(box{}(\dv{SortInt{}}("1")))"#;
     let repeated = format!(
         "doneM{{}}({})",
@@ -919,8 +868,7 @@ fn a_proof_evaluation_answers_the_point_as_a_run() {
             &definition,
             &start,
             ReadingMode::Strict,
-            EvaluationMode::Proof,
-            NamedReadings::default()
+            EvaluationMode::Proof
         )),
         [(printed(&definition, &stopped), vec![], Some(POINT))]
     );
@@ -929,10 +877,9 @@ fn a_proof_evaluation_answers_the_point_as_a_run() {
             &definition,
             &start,
             ReadingMode::Default,
-            EvaluationMode::Proof,
-            NamedReadings::default()
+            EvaluationMode::Proof
         )),
-        [(printed(&definition, end), vec![ONE_VALUE, DISTINCT], None)]
+        [(printed(&definition, end), vec![DISTINCT], None)]
     );
 }
 
@@ -944,7 +891,7 @@ fn a_strict_run_stops_after_a_default_one() {
     let start = format!("eq{{}}({}, {})", key("k1"), key("k2"));
     assert_eq!(
         leaves(&run(&definition, &start, ReadingMode::Default))[0].1,
-        vec![ONE_VALUE, DISTINCT]
+        vec![DISTINCT]
     );
     assert_eq!(
         leaves(&run(&definition, &start, ReadingMode::Strict)),
@@ -1116,7 +1063,6 @@ fn run_with(
     solver: &k_rust_backend::smt::Z3Solver,
     initial: &str,
     mode: ReadingMode,
-    named_readings: NamedReadings,
 ) -> Vec<Leaf> {
     leaves(&k_rust_backend::rewrite::execute_with_solver(
         definition,
@@ -1126,7 +1072,6 @@ fn run_with(
         },
         ExecutionOptions {
             reading_mode: mode,
-            named_readings,
             ..ExecutionOptions::default()
         },
         solver,
@@ -1170,18 +1115,10 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
                 .collect(),
         )
     };
-    // Each final writes the constructor `atI`, whose count (t400) both modes take: the strict
-    // contrast names `one-value`, and every final records it.
     for mode in [ReadingMode::Strict, ReadingMode::Default] {
         assert_eq!(
-            sorted(run_with(
-                &definition,
-                &solver,
-                opaque,
-                mode,
-                step_count(mode)
-            )),
-            finals(vec![ONE_VALUE]),
+            sorted(run_with(&definition, &solver, opaque, mode)),
+            finals(vec![]),
             "{mode:?}"
         );
     }
@@ -1190,18 +1127,11 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
             &definition,
             &solver,
             hookless,
-            ReadingMode::Default,
-            NamedReadings::default()
+            ReadingMode::Default
         )),
-        finals(vec![ONE_VALUE, DISTINCT])
+        finals(vec![DISTINCT])
     );
-    let strict = run_with(
-        &definition,
-        &solver,
-        hookless,
-        ReadingMode::Strict,
-        NamedReadings::default(),
-    );
+    let strict = run_with(&definition, &solver, hookless, ReadingMode::Strict);
     assert!(
         strict.iter().any(|(_, _, point)| *point == Some(POINT))
             && strict.iter().all(|(_, readings, _)| readings.is_empty()),
@@ -1228,39 +1158,26 @@ fn a_cached_query_answer_is_not_shared_between_reading_modes() {
         leaves.len() == 2
             && leaves
                 .iter()
-                .all(|(_, readings, point)| readings == &[ONE_VALUE, DISTINCT] && point.is_none())
+                .all(|(_, readings, point)| readings == &[DISTINCT] && point.is_none())
     };
     for _ in 0..2 {
-        let default = run_with(
-            &definition,
-            &solver,
-            hookless,
-            ReadingMode::Default,
-            NamedReadings::default(),
-        );
+        let default = run_with(&definition, &solver, hookless, ReadingMode::Default);
         assert!(reads(&default), "{default:#?}");
-        let strict = run_with(
-            &definition,
-            &solver,
-            hookless,
-            ReadingMode::Strict,
-            NamedReadings::default(),
-        );
+        let strict = run_with(&definition, &solver, hookless, ReadingMode::Strict);
         assert!(stops(&strict), "{strict:#?}");
     }
-    // The contrast's finals write `atI`, whose count (t400) the strict run names.
     let opaque = r#"chkI{}(fO{}(\dv{SortOdd{}}("a")))"#;
     for mode in [
         ReadingMode::Default,
         ReadingMode::Strict,
         ReadingMode::Default,
     ] {
-        let leaves = run_with(&definition, &solver, opaque, mode, step_count(mode));
+        let leaves = run_with(&definition, &solver, opaque, mode);
         assert!(
             leaves.len() == 2
                 && leaves
                     .iter()
-                    .all(|(_, readings, point)| readings == &[ONE_VALUE] && point.is_none()),
+                    .all(|(_, readings, point)| readings.is_empty() && point.is_none()),
             "{mode:?}: {leaves:#?}"
         );
     }

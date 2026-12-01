@@ -55,16 +55,16 @@ fn term_exhausted(limit: usize) -> BackendDiagnostic {
     }
 }
 
-/// The reading a default run records on the path of a step whose successor holds an application
-/// these fixtures' constructors write: each is a constructor the reader's test selects with its
-/// one-value sentence (form F1) written, so kk:t400's `one-value` fixes the successor's count,
-/// whatever `functional{}()` says (ruling a8 (1)).
+/// The reading a default search records where its work uses a constructor term of these
+/// fixtures as at most one element: each is a constructor the reader's test selects with its
+/// one-value sentence (form F1) written, so kk:t400's `one-value` fixes its count, whatever
+/// `functional{}()` says (ruling a8 (1)). The step itself asks no successor count.
 fn one_value() -> BackendDiagnostic {
     BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
 }
 
-/// [`one_value`] followed by `diagnostics`: the path facts of a path whose step wrote a
-/// constructor, with the reading first.
+/// [`one_value`] followed by `diagnostics`: the path facts of a path whose work read it, with
+/// the reading first.
 fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
     std::iter::once(one_value())
         .chain(diagnostics)
@@ -115,8 +115,7 @@ fn target_where(definition: &BackendDefinition, symbol: &str) -> Pattern {
 
 /// A Final search whose only result exhausted the budget returns that state with the
 /// exhaustion, with no collector around the call, and reports no incompleteness: exhaustion
-/// loses no successor. The step to it writes the constructor `held`, so its path also records
-/// [`one_value`], first.
+/// loses no successor.
 #[test]
 fn a_final_state_carries_the_budget_exhaustion_of_its_path() {
     let definition = growing_definition(false);
@@ -127,12 +126,11 @@ fn a_final_state_carries_the_budget_exhaustion_of_its_path() {
         panic!("expected one final state, found {:?}", result.states);
     };
     assert_eq!(head(&state.pattern), "held");
-    assert_eq!(state.diagnostics, counted([term_exhausted(3)]));
+    assert_eq!(state.diagnostics, [term_exhausted(3)]);
     assert_eq!(result.incomplete, []);
 }
 
-/// Only the state whose path reached the exhausting equation carries its diagnostic. Both steps
-/// write a constructor whose one-value sentence is written, so both paths record [`one_value`].
+/// Only the state whose path reached the exhausting equation carries its diagnostic.
 #[test]
 fn state_search_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_definition(true);
@@ -142,14 +140,13 @@ fn state_search_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     assert_eq!(result.states.len(), 2, "{:?}", result.states);
     assert_eq!(
         state_headed(&result.states, "held").diagnostics,
-        counted([term_exhausted(3)])
+        [term_exhausted(3)]
     );
-    assert_eq!(state_headed(&result.states, "b").diagnostics, counted([]));
+    assert_eq!(state_headed(&result.states, "b").diagnostics, []);
     assert_eq!(result.incomplete, []);
 }
 
-/// Each path witness carries its own path's diagnostics: the exhaustion on the path to `held`
-/// only, [`one_value`] on both (each step writes a constructor whose F1 is written).
+/// Each path witness carries its own path's diagnostics.
 #[test]
 fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
     let definition = growing_definition(true);
@@ -159,12 +156,9 @@ fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
     assert_eq!(result.witnesses.len(), 2, "{:?}", result.witnesses);
     assert_eq!(
         witness_headed(&result.witnesses, "held").diagnostics,
-        counted([term_exhausted(3)])
+        [term_exhausted(3)]
     );
-    assert_eq!(
-        witness_headed(&result.witnesses, "b").diagnostics,
-        counted([])
-    );
+    assert_eq!(witness_headed(&result.witnesses, "b").diagnostics, []);
     assert_eq!(result.incomplete, []);
 }
 
@@ -196,11 +190,11 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
     assert_eq!(collected_paths, growing);
     assert_eq!(
         state_headed(&states.states, "held").diagnostics,
-        counted([term_exhausted(3)])
+        [term_exhausted(3)]
     );
     assert_eq!(
         witness_headed(&paths.witnesses, "held").diagnostics,
-        counted([term_exhausted(3)])
+        [term_exhausted(3)]
     );
 
     let definition = normalizing_definition();
@@ -432,19 +426,10 @@ fn a_step_candidates_work_is_on_that_candidates_path_only() {
         limit: 3,
         subject: BudgetSubject::Predicates,
     }];
-    assert_eq!(
-        state_headed(&states.states, "b").diagnostics,
-        counted(condition.clone())
-    );
-    assert_eq!(state_headed(&states.states, "c").diagnostics, counted([]));
-    assert_eq!(
-        witness_headed(&paths.witnesses, "b").diagnostics,
-        counted(condition.clone())
-    );
-    assert_eq!(
-        witness_headed(&paths.witnesses, "c").diagnostics,
-        counted([])
-    );
+    assert_eq!(state_headed(&states.states, "b").diagnostics, condition);
+    assert_eq!(state_headed(&states.states, "c").diagnostics, []);
+    assert_eq!(witness_headed(&paths.witnesses, "b").diagnostics, condition);
+    assert_eq!(witness_headed(&paths.witnesses, "c").diagnostics, []);
 }
 
 /// An incomplete entry reports its state with the diagnostics of that state's path.
@@ -463,7 +448,7 @@ fn an_incomplete_entry_carries_its_states_path_diagnostics() {
 
     assert_eq!(
         state_headed(&result.states, "held").diagnostics,
-        counted([term_exhausted(3)])
+        [term_exhausted(3)]
     );
     let [IncompleteSearch::DepthBound(bounded)] = result.incomplete.as_slice() else {
         panic!(
@@ -472,7 +457,7 @@ fn an_incomplete_entry_carries_its_states_path_diagnostics() {
         );
     };
     assert_eq!(head(&bounded.pattern), "held");
-    assert_eq!(bounded.diagnostics, counted([term_exhausted(3)]));
+    assert_eq!(bounded.diagnostics, [term_exhausted(3)]);
 }
 
 /// `pair(X, X /Int 0)` denotes `⌈X /Int 0⌉ ∧ pair(X, X /Int 0)`, and the ceil axiom makes
