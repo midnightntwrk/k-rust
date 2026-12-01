@@ -763,6 +763,235 @@ fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_
     );
 }
 
+/// [`overload_family_text`] closed under meets, with the constructor `two` of `SortInt` and the
+/// production `wrap(Exp)` of `SortInt`, which carries neither `function{}()` nor
+/// `constructor{}()` and heads the equation `wrap(done()) = wrap(argument)` carrying the axiom
+/// attribute `anywhere{}()`, with no requires clause. Whether the equation is one
+/// kk:t818-kore-anywhere-apart's readings speak of turns on `argument` alone: its (7) states the
+/// readings of anywhere equations "whose two sides are built from" symbols "with no assoc,
+/// comm, idem, unit or overload attribute" and variables, and `m` of the family is named by an
+/// overload attribute where `c` is not.
+fn overload_family_with_anywhere_equation_to(argument: &str) -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        &format!(
+            r#"
+  symbol two{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol wrap{{}}(SortExp{{}}) : SortInt{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortInt{{}}, \equals{{SortInt{{}}, R}}(V:SortInt{{}}, wrap{{}}(X:SortExp{{}}))) []
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, done{{}}()), \top{{R}}())),
+      \equals{{SortInt{{}}, R}}(wrap{{}}(X0:SortExp{{}}), \and{{SortInt{{}}}}(wrap{{}}({argument}), \top{{SortInt{{}}}}()))
+  ) [label{{}}("collapse"), anywhere{{}}()]
+"#
+        ),
+    )
+}
+
+/// kk:t818-kore-anywhere-apart's row is read only within its (7)'s words. The pattern
+/// `m(two(), Y)` against `m(wrap(c()), one())`, below a decomposition of the overloaded `m`
+/// (kk:t407-overload-uncovered), and the pair `two()` against `wrap(c())` alone, on two texts
+/// that differ only in the right side of `wrap`'s anywhere equation
+/// ([`overload_family_with_anywhere_equation_to`]).
+///
+/// Inside (7) (`wrap(done()) = wrap(c())`, every symbol of the sides free of those attributes)
+/// the row decides the pair: a default scope refutes, recording
+/// `congruence-apart` and, below the decomposition, the family's `overload-equal`; a strict
+/// scope stops at the family's row. Just outside (7) (`wrap(done()) = wrap(m(one(), one()))`,
+/// `m` named by an overload attribute) no entry states the pair apart: the match is undecided for
+/// that unstated apartness, naming `wrap`, `two` and the ticket
+/// (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point opened,
+/// both alone and below the decomposition, where it is neither refuted nor handed to a solver.
+#[test]
+fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
+    let unstated = |result: &MatchResult| {
+        matches!(
+            result,
+            MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedFact(
+                k_rust_backend::matching::MissingFact::Apartness {
+                    head,
+                    ground: k_rust_backend::term::head::UnvaluedHead::UnstatedAnywhereApartness,
+                    constructor,
+                }
+            )) if &**head == "wrap" && &**constructor == "two"
+        )
+    };
+    for (argument, in_scope) in [("c{}()", true), ("m{}(one{}(), one{}())", false)] {
+        let definition = overload_family_with_anywhere_equation_to(argument);
+        let matching = |pattern: &str, subject: &str| {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, pattern),
+                &internal_term(&definition, subject),
+            )
+        };
+        let nested = || matching("m{}(two{}(), Y:SortInt{})", "m{}(wrap{}(c{}()), one{}())");
+        let alone = || matching("two{}()", "wrap{}(c{}())");
+
+        if in_scope {
+            let open = alone();
+            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = alone();
+                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+                assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = nested();
+                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+                assert_eq!(
+                    scope.readings(),
+                    [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
+                );
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                let result = nested();
+                assert!(
+                    matches!(result, MatchResult::Indeterminate { .. }),
+                    "{result:?}"
+                );
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+                );
+            }
+            continue;
+        }
+
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            for work in [&alone as &dyn Fn() -> MatchResult, &nested] {
+                let scope = ReadingScope::enter(mode);
+                let result = work();
+                assert!(unstated(&result), "{mode:?}: {result:?}");
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "{mode:?}"
+                );
+            }
+        }
+        let unscoped_alone = alone();
+        assert!(unstated(&unscoped_alone), "{unscoped_alone:?}");
+        let unscoped_nested = nested();
+        assert!(unstated(&unscoped_nested), "{unscoped_nested:?}");
+    }
+}
+
+/// [`overload_family_text`] closed under meets, with the hooked sort `SortNum`, the function
+/// `lookup(Num)`, the symbol `pair(Num, Num)` declared `comm{}()` and neither `function{}()`
+/// nor `constructor{}()`, and the production `wrapE(Num)` of `SortExp`, which carries neither
+/// `function{}()` nor `constructor{}()` and heads the equation `wrapE(0) = wrapE(argument)`
+/// carrying the axiom attribute `anywhere{}()`, with no requires clause. The texts differ only
+/// in `argument`; each declares every symbol, so whether the equation is one
+/// kk:t818-kore-anywhere-apart's readings speak of (its (7)) turns on what `argument` applies.
+/// `wrapE` is of `SortExp`, the sort of the family's constructor `m`, so the two may clash.
+fn anywhere_production_of_exp_to(argument: &str) -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        &format!(
+            r#"
+  hooked-sort SortNum{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  symbol lookup{{}}(SortNum{{}}) : SortNum{{}} [function{{}}(), functional{{}}()]
+  symbol pair{{}}(SortNum{{}}, SortNum{{}}) : SortNum{{}} [comm{{}}(), functional{{}}()]
+  symbol wrapE{{}}(SortNum{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, wrapE{{}}(X:SortNum{{}}))) []
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNum{{}}, R}}(X0:SortNum{{}}, \dv{{SortNum{{}}}}("0")), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(wrapE{{}}(X0:SortNum{{}}), \and{{SortExp{{}}}}(wrapE{{}}({argument}), \top{{SortExp{{}}}}()))
+  ) [label{{}}("collapse"), anywhere{{}}()]
+"#
+        ),
+    )
+}
+
+/// The scope of kk:t818-kore-anywhere-apart's row, by its (7) as k-rust-a8 ruled it on
+/// 2026-12-01: its symbols are the anywhere symbol, the sort's constructors and domain values,
+/// with no assoc, comm, idem, unit or overload attribute. The pair `done()` against the normal
+/// form `wrapE(5)` ([`anywhere_production_of_exp_to`]) on texts differing only in the right
+/// side of `wrapE`'s anywhere equation:
+///
+/// - `wrapE(1)`, a domain value: in the scope; the row decides the pair (open on its point with
+///   no scope, refuted under `congruence-apart` in a default scope).
+/// - `wrapE(lookup(1))`, a function's application: out of the scope (the function's own
+///   equations fix its element, so the anywhere equations alone do not fix the congruence).
+/// - `wrapE(pair(1, 2))`, a `comm{}()` symbol's: out of the scope.
+///
+/// Out of the scope the match is undecided for the unstated apartness of `wrapE` and `done`
+/// (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point opened.
+///
+/// Inside the scope, the family's constructor `m` against the same normal form is out of it too:
+/// (7) leaves symbols named by an overload attribute out, and kk:t407-overload-uncovered's
+/// readings do not reach a production with anywhere rules (kk:t228-ctor-distinct (4)), so the
+/// match is undecided by the same unstated fact, naming `m`, with no reading recorded; the
+/// contrast is `done()`, which reads the row on the same text. Outside the scope `m` is
+/// undecided likewise.
+#[test]
+fn kk_t818_scope_takes_domain_values_and_leaves_out_functions_algebraic_and_overloaded_symbols() {
+    let unstated = |result: &MatchResult, constructor_name: &str| {
+        matches!(
+            result,
+            MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedFact(
+                k_rust_backend::matching::MissingFact::Apartness {
+                    head,
+                    ground: k_rust_backend::term::head::UnvaluedHead::UnstatedAnywhereApartness,
+                    constructor,
+                }
+            )) if &**head == "wrapE" && &**constructor == constructor_name
+        )
+    };
+    const SUBJECT: &str = r#"wrapE{}(\dv{SortNum{}}("5"))"#;
+    const OVERLOADED: &str = "m{}(X:SortInt{}, Y:SortInt{})";
+    for (argument, in_scope) in [
+        (r#"\dv{SortNum{}}("1")"#, true),
+        (r#"lookup{}(\dv{SortNum{}}("1"))"#, false),
+        (r#"pair{}(\dv{SortNum{}}("1"), \dv{SortNum{}}("2"))"#, false),
+    ] {
+        let definition = anywhere_production_of_exp_to(argument);
+        let matching = |pattern: &str| {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, pattern),
+                &internal_term(&definition, SUBJECT),
+            )
+        };
+        let undecided_unread = |pattern: &str, constructor: &str| {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                let result = matching(pattern);
+                assert!(
+                    unstated(&result, constructor),
+                    "{argument} {mode:?}: {result:?}"
+                );
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "{argument} {mode:?}"
+                );
+            }
+            let unscoped = matching(pattern);
+            assert!(unstated(&unscoped, constructor), "{argument}: {unscoped:?}");
+        };
+
+        if in_scope {
+            let open = matching("done{}()");
+            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = matching("done{}()");
+            assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+            assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+            drop(scope);
+        } else {
+            undecided_unread("done{}()", "done");
+        }
+        undecided_unread(OVERLOADED, "m");
+    }
+}
+
 /// The reading `overload-covered-arguments#overload-equal`.
 const COVERED_OVERLOAD_EQUAL: ParameterReading = ParameterReading {
     parameter: "overload-covered-arguments",
