@@ -1,0 +1,65 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4138-injapart-two-injections-inj-inj.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c701-inj-inj-apart's with a second symbol declared with
+#   sortInjection{}(): sorts A, B and T, inj and inj2 each of the prelude's shape (inj declared first),
+#   a constant a of A, b of B and c of T, each stated to denote one element, the subsort sentences of
+#   A < T and B < T with the attributes subsort{A, T}() and subsort{B, T}() written with inj, the
+#   sentence that c and inj{A,T}(a) share no element, and one rewrite axiom at T, r: inj{A,T}(a) => c.
+#   No sentence names inj2. No sort is A or below it and B or below it. The start is inj{B,T}(b), one
+#   element by the subsort sentence and b's.
+#   The point. Whether inj{A,T}(a) and inj{B,T}(b) share an element is stated by no written sentence:
+#   the subsort sentences say each is one element, and none relates the two. kk:t401-inj-ctor-distinct
+#   (2) would add \not{T}(\and{T}(inj{A,T}(X0:A), inj{B,T}(Y0:B))) at the injection of K's account of
+#   subsorts (its [ruling.kore] (6): A < T and B < T of the closed written relation, A and B different,
+#   no sort at or below both). But which symbol that convention is about, where a text declares two
+#   symbols that carry sortInjection{}(), is unstated (kk:t841-several-sort-injections [ruling] (4)):
+#   K's text speaks of one injection, of a K text's subsort productions, and no sentence says that the
+#   attribute makes its symbol that injection, or which of two is. A key on the symbol the written
+#   subsort sentences name (inj here) would be a choice of scope, not a sentence of K's text (t841
+#   reason (4)); so would the first declared (also inj here, so the control does not part those two
+#   keys: it parts the convention taken at some sortInjection{}() symbol from the convention taken at
+#   none). So no sentence states the apartness of inj{A,T}(a) and inj{B,T}(b), and none states the
+#   contrary: a model of the written sentences in which the two are different elements, and one in
+#   which they are the same element (T's carrier with that element and c's, inj{A,T} and inj{B,T}
+#   mapping a and b to it), both satisfy every written sentence, c's apartness from inj{A,T}(a)
+#   included. The point is unstated, with no reading (t841 [ruling.kore] (2)), so it is in no open set,
+#   and the end is kk:t423-unstated-fact-conditional-end's form (t841 [ruling] (8)).
+#   The finals (t423 (5)-(7), ../SCHEMA.md 2.3's W1 and W2, as c4137-injapart-two-injections-ctor
+#   writes them). The start inj{B,T}(b) and r's left side inj{A,T}(a) are each one element, so in each
+#   model they are one element or share none. Where they share none, r does not apply
+#   (kk:t02-step-successors) and the start is final: \and{SortT{}}(inj{B,T}(b), \not{SortT{}}(
+#   inj{A,T}(a))). Where they share it, r applies and the one successor is c's one element; at c, r's
+#   left side shares no element with c by the written sentence, so c is final
+#   (kk:t06-final-configuration), under W2's predicate: \and{SortT{}}(c, \ceil{SortT{}, SortT{}}(
+#   \and{SortT{}}(inj{A,T}(a), inj{B,T}(b)))) (the inner \and's operands in A4's order). Neither holds
+#   \next, \rewrites or \mu.
+#   What kore.k computes. The match of r's left side inj{A,T}(a) against the start inj{B,T}(b) is two
+#   applications of one injection at different sorts, neither a link of a chain (matchOther), where
+#   injInjApart holds; but the text declares two sortInjection{}() symbols (injSymIn's severalSyms), so
+#   rule [t841-inj-inj-apart-unstated] answers the unstated fact's ticket
+#   unsupported("KK-WAVE0-L3-UNSTATED"); kore.k writes no split here, and the ticket stands under a
+#   FLOW expectation waiver.
+#   Under a reading that took t401 (2) at every sortInjection{}() symbol, inj{A,T}(a) and inj{B,T}(b)
+#   would be apart, r would not apply, and the end would be {inj{B,T}(b)}: a value the text does not
+#   support (the mutation t841-inj-inj-apart-any-injection-taken, kore.k before this rule).
+#   The count of c (as at c4137; kk:t400-ctor-functional, a8 2026-12-01 23:20 and 2026-12-02 07:15).
+#   c carries no functional{}(), so under t400's at-least-one c's written one-value axiom keeps its
+#   at-least part alone. Two models of the text where inj{A,T}(a) and inj{B,T}(b) share their element,
+#   with c = {c1, c2}: in one the step from the start reaches c1 only, in the other c1 and c2, so the
+#   second final's elements differ between them and no pattern list gives the finals in every model
+#   (t423 (7)). So the strict end is open on t400 alone (no symbol here carries functional{}(), so t397
+#   does not enter). Under one-value, the registry's decided default, the end is the two conditioned
+#   finals, the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c4138-injapart-two-injections-inj-inj.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4138-INJAPART-TWO-INJECTIONS-INJ-INJ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

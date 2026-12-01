@@ -229,6 +229,40 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-NOMODEL-FINITE-APART"
 reason = "the five written apart pairs form an odd cycle among one-element constants at Bool's two elements, so the theory has no model; kore.k's count reads only pairwise apart constructor heads and answers KK-NOMODEL-FINITE-APART at a written apart pair at a finite hooked carrier, never a value"
 
+# KEYSORDER6 (2026-12-01, kk:t841-several-sort-injections): c4134's waiver (KEYSORDER5's
+# KK-WAVE0-S2-SEVERAL-INJECTIONS) is removed: kore.k reads the overload pair through the injection
+# its overload axiom writes and reaches the end {c}, measured by krust krun of this branch's kore.k
+# plus answer.ts --expect.
+
+# INJAPART (2026-12-02, a8; kk:t841-several-sort-injections (4) beside kk:t401-inj-ctor-distinct (1)):
+# c4137's end is t423's conditioned list by meaning; kore.k answers the unstated fact's ticket at a
+# ground left side against an injected term. `reaches` by krust krun of this branch's kore.k plus
+# answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4137-injapart-two-injections-ctor/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t841-several-sort-injections"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (1)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that d and inj2(a) share no element; the end is t423's conditioned list (the start cut by d, and c under their meet; end.toml's argument); kore.k's apartAt asks apartWhy there (rule t841-inj-ctor-apart-unstated), which finds no written sentence and answers KK-WAVE0-L3-UNSTATED without writing the split"
+
+# INJAPART (2026-12-02, a8's second ruling; kk:t841-several-sort-injections (4) beside
+# kk:t401-inj-ctor-distinct (2)): c4138's end is t423's conditioned list by meaning; kore.k answers
+# the unstated fact's ticket at two applications of one injection at different sorts. `reaches` by
+# krust krun of this branch's kore.k plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4138-injapart-two-injections-inj-inj/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t841-several-sort-injections"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
+
+# INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
+# answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules
+# t841-range-key-int-unstated and t841-range-key-non-int-unstated give the RANGEMAP residual), and its
+# expectation waiver (INJAPART, INJAPART3) is removed.
+
 # NONGROUND2 (2026-11-30): c2093, c2094, c2184 and c2252 answer their ends (the list conditioned on
 # Y, rule ng-split-verdict-varies, krust krun of this branch's kore.k plus answer.ts --expect), and
 # their expectation waivers (FINFOLLOW3, SMALL4) are removed.
@@ -1516,22 +1550,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "s2n carries function{}() (at most one value, t244 (5)) and no sentence states whether s2n(\"abc\") has one; under t400's and t03's defaults the end is c(s2n(\"abc\")), the unnamed application held, its definedness absorbed, by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the off-literal token's one value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c245-collslice-list-index-lit/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-HOOK-LIT"
-reason = "the text writes no rewrite axiom, so the finals are exactly what the start denotes in every model, the held \\dv{N}(\"one\") whatever it denotes (t405 (11)): the end is the start pattern, one list by t423 (5); kore.k answers the hook's literal ticket where LIST.get meets a \\dv that is no Int literal"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c246-collslice-list-index-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-HOOK-ARG"
-reason = "the text writes no rewrite axiom, so the finals are exactly what the start denotes in every model, whichever integer z is: the end is the start pattern, one list by t423 (5); kore.k answers the hook's argument ticket where LIST.get meets an index that is no \\dv"
 
 [[waiver]]
 check = "expectation"

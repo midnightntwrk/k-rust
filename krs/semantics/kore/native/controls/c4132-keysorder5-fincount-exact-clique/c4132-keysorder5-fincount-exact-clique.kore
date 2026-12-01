@@ -1,0 +1,35 @@
+[]
+module C4132-KEYSORDER5-FINCOUNT-EXACT-CLIQUE
+  // B is Bool's domain by its sort hook: two elements
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  sort SortP{} []
+  // px, py and pz are declared before x, y and z
+  symbol Lblpx{}() : SortB{} [constructor{}()]
+  symbol Lblpy{}() : SortB{} [constructor{}()]
+  symbol Lblpz{}() : SortB{} [constructor{}()]
+  symbol Lblx{}() : SortB{} [constructor{}()]
+  symbol Lbly{}() : SortB{} [constructor{}()]
+  symbol Lblz{}() : SortB{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // each of the six denotes exactly one element
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblpx{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblpy{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblpz{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblx{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbly{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblz{}())) []
+  // each heads an equation, true at every element (h() is h()): no default apartness of the six
+  axiom{R} \equals{SortB{}, R} (Lblpx{}(), Lblpx{}()) []
+  axiom{R} \equals{SortB{}, R} (Lblpy{}(), Lblpy{}()) []
+  axiom{R} \equals{SortB{}, R} (Lblpz{}(), Lblpz{}()) []
+  axiom{R} \equals{SortB{}, R} (Lblx{}(), Lblx{}()) []
+  axiom{R} \equals{SortB{}, R} (Lbly{}(), Lbly{}()) []
+  axiom{R} \equals{SortB{}, R} (Lblz{}(), Lblz{}()) []
+  // apart: x y, y z, x z, x px, y py, z pz
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lblx{}(), Lbly{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbly{}(), Lblz{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lblx{}(), Lblz{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lblx{}(), Lblpx{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbly{}(), Lblpy{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lblz{}(), Lblpz{}())) []
+endmodule []
