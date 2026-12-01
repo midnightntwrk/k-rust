@@ -937,6 +937,14 @@ impl Search<'_, '_> {
             None => Some("no-record"),
             Some(id) => Some(
                 match self.manifest.programs.iter().position(|p| &p.id == id) {
+                    // A program of the corpus a selection left out: no program ran it.
+                    None if self
+                        .selection
+                        .as_ref()
+                        .is_some_and(|selection| selection.outside.contains(id)) =>
+                    {
+                        "not-run"
+                    }
                     None => "not-in-corpus",
                     // A stated case of a grammar row is one of its cases ([`crate::reparse`]).
                     Some(index) if self.position(id).is_none() && !stated_case(row, id) => {
