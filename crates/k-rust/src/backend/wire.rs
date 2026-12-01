@@ -2225,9 +2225,21 @@ fn diagnostics_output<K: WireKore>(
     Ok((diagnostics, readings))
 }
 
+/// The mark of a state an execution reports, a leaf's, a candidate's or a remainder's
+/// ([`UnwritableOutput`]), where the conversion has the run's definition; `None` where it has
+/// none ([`ExecutionMark::of`]).
+fn execution_unwritable(
+    definition: Option<&BackendDefinition>,
+    pattern: &k_rust_backend::rewrite::Pattern,
+) -> Option<UnwritableOutput> {
+    definition.and_then(|definition| unwritable_output(definition, pattern))
+}
+
 fn candidate_output<K: WireKore>(
+    definition: Option<&BackendDefinition>,
     candidate: AppliedRule,
 ) -> Result<ExecutionCandidateOutput<K>, BackendError> {
+    let unwritable = execution_unwritable(definition, &candidate.pattern);
     let result_sort = candidate.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(candidate.diagnostics, &result_sort)?;
     Ok(ExecutionCandidateOutput {
@@ -2236,12 +2248,15 @@ fn candidate_output<K: WireKore>(
         label: candidate.label,
         diagnostics,
         readings,
+        unwritable,
     })
 }
 
 fn remainder_output<K: WireKore>(
+    definition: Option<&BackendDefinition>,
     remainder: RemainderBranch,
 ) -> Result<ExecutionRemainderOutput<K>, BackendError> {
+    let unwritable = execution_unwritable(definition, &remainder.pattern);
     let result_sort = remainder.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(remainder.diagnostics, &result_sort)?;
     Ok(ExecutionRemainderOutput {
@@ -2249,6 +2264,7 @@ fn remainder_output<K: WireKore>(
         rule_ids: remainder.rule_ids,
         diagnostics,
         readings,
+        unwritable,
     })
 }
 
@@ -2260,6 +2276,7 @@ type ExecutionCandidates<K> = (
 );
 
 fn execution_candidates_output<K: WireKore>(
+    definition: Option<&BackendDefinition>,
     reason: HaltReason,
 ) -> Result<ExecutionCandidates<K>, BackendError> {
     match reason {
@@ -2270,16 +2287,18 @@ fn execution_candidates_output<K: WireKore>(
             Some(
                 branches
                     .into_iter()
-                    .map(candidate_output)
+                    .map(|candidate| candidate_output(definition, candidate))
                     .collect::<Result<_, _>>()?,
             ),
-            remainder.map(remainder_output).transpose()?,
+            remainder
+                .map(|remainder| remainder_output(definition, remainder))
+                .transpose()?,
         )),
         HaltReason::CutPointRule { next_states, .. } => Ok((
             Some(
                 next_states
                     .into_iter()
-                    .map(candidate_output)
+                    .map(|candidate| candidate_output(definition, candidate))
                     .collect::<Result<_, _>>()?,
             ),
             None,
@@ -2620,8 +2639,10 @@ fn incomplete_searches_output<K: WireKore, E>(
 /// leaf, and any other result is converted with a poll before each leaf, so a cancellation that
 /// arrives during the conversion answers its error too; under `partial` the result is converted
 /// whole, unpolled. With `counted` (the request set `stopCount`), each leaf reports its count of
-/// arrivals at a stop.
+/// arrivals at a stop. Each state the result reports is marked where it holds a value with no
+/// writing in `definition`'s symbols ([`UnwritableOutput`]).
 pub(super) fn execute_answer<K: WireKore, S: WireState<K>>(
+    definition: &BackendDefinition,
     shape: CancelledResultOutput,
     counted: bool,
     asked: bool,
@@ -2629,8 +2650,12 @@ pub(super) fn execute_answer<K: WireKore, S: WireState<K>>(
 ) -> Result<ExecutionResult<K, S>, BackendError> {
     match (shape, &result.stopped) {
         (CancelledResultOutput::Error, Some(cause)) => Err(BackendError::from(cause.clone())),
-        (CancelledResultOutput::Error, None) => execution_response(result, true, counted, asked),
-        (CancelledResultOutput::Partial, _) => execution_response(result, false, counted, asked),
+        (CancelledResultOutput::Error, None) => {
+            execution_response(definition, result, true, counted, asked)
+        }
+        (CancelledResultOutput::Partial, _) => {
+            execution_response(definition, result, false, counted, asked)
+        }
     }
 }
 
@@ -2640,8 +2665,11 @@ pub(super) fn execute_answer<K: WireKore, S: WireState<K>>(
 /// converted whole whenever a cancellation arrives. With `counted`, each leaf reports its count
 /// of arrivals at a stop (`stops`); with `asked` (a stop condition), also every arrival it
 /// passed (`arrivals`). A leaf's state is in the form `S` ([`WireState`]); everything else the
-/// result holds as KORE is a `K`.
+/// result holds as KORE is a `K`. A leaf's, a candidate's and a remainder's state, the marks'
+/// included, carry the mark of a value with no writing in `definition`'s symbols
+/// ([`UnwritableOutput`]).
 pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
+    definition: &BackendDefinition,
     result: k_rust_backend::rewrite::ExecutionResult,
     polled: bool,
     counted: bool,
@@ -2661,7 +2689,7 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
             .into_iter()
             .map(|leaf| {
                 poll()?;
-                execution_leaf(leaf, counted, asked)
+                execution_leaf(Some(definition), leaf, counted, asked)
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
@@ -2707,7 +2735,7 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
             .into_iter()
             .map(|mark| {
                 poll()?;
-                mark_output(mark, counted, asked)
+                mark_output(Some(definition), mark, counted, asked)
             })
             .collect::<Result<_, BackendError>>()?,
     })
@@ -2724,11 +2752,18 @@ impl ExecutionMark<KorePattern> {
     /// the probe kept. `counted` is whether the request set `stopCount` or has a stop condition,
     /// `asked` whether it has a stop condition.
     ///
+    /// The probe is told of the mark without the run's definition, so a mark converted here
+    /// carries no `unwritable` mark on its leaves, candidates or remainders
+    /// ([`ExecutionLeaf::unwritable`]), where the result's own [`ExecutionResult::marks`] carry
+    /// it: a leaf state here that holds a collection value with no writing in the text's symbols
+    /// is written with a plain symbol that states another value, and nothing says so. Pending:
+    /// a conversion given the definition.
+    ///
     /// # Errors
     ///
     /// As the conversion of the result's leaves: a halt or diagnostic with no wire form.
     pub fn of(mark: &ProbeMark, counted: bool, asked: bool) -> Result<Self, BackendError> {
-        mark_output(mark.clone(), counted, asked)
+        mark_output(None, mark.clone(), counted, asked)
     }
 }
 
@@ -2738,13 +2773,16 @@ impl ExecutionMark<KorePattern, super::LeafState> {
     ///
     /// # Errors
     ///
-    /// As [`ExecutionMark::<KorePattern>::of`].
+    /// As [`ExecutionMark::<KorePattern>::of`], whose leaves likewise carry no `unwritable` mark.
     pub fn held(mark: &ProbeMark, counted: bool, asked: bool) -> Result<Self, BackendError> {
-        mark_output(mark.clone(), counted, asked)
+        mark_output(None, mark.clone(), counted, asked)
     }
 }
 
+/// The wire form of a probe's mark, its leaves converted as [`execution_leaf`] converts them,
+/// marked by `definition` where it is given.
 fn mark_output<K: WireKore, S: WireState<K>>(
+    definition: Option<&BackendDefinition>,
     mark: ProbeMark,
     counted: bool,
     asked: bool,
@@ -2752,11 +2790,11 @@ fn mark_output<K: WireKore, S: WireState<K>>(
     let facts = mark.facts;
     Ok(ExecutionMark {
         index: mark.index,
-        leaf: execution_leaf(mark.leaf, counted, asked)?,
+        leaf: execution_leaf(definition, mark.leaf, counted, asked)?,
         leaves: mark
             .leaves
             .into_iter()
-            .map(|leaf| execution_leaf(leaf, counted, asked))
+            .map(|leaf| execution_leaf(definition, leaf, counted, asked))
             .collect::<Result<_, _>>()?,
         facts: MarkFactsOutput {
             stack_stops: facts.stack_stops,
@@ -2790,12 +2828,16 @@ fn mark_output<K: WireKore, S: WireState<K>>(
     })
 }
 
-/// The wire form of one leaf of a backend execution result ([`execution_response`]).
+/// The wire form of one leaf of a backend execution result ([`execution_response`]): its state,
+/// candidates and remainder marked where they hold a value with no writing in `definition`'s
+/// symbols ([`UnwritableOutput`]), when `definition` is given.
 fn execution_leaf<K: WireKore, S: WireState<K>>(
+    definition: Option<&BackendDefinition>,
     leaf: k_rust_backend::rewrite::ExecutionLeaf,
     counted: bool,
     asked: bool,
 ) -> Result<ExecutionLeaf<K, S>, BackendError> {
+    let unwritable = execution_unwritable(definition, &leaf.pattern);
     #[cfg(test)]
     tests::CONVERTED_LEAVES.with(|converted| converted.set(converted.get() + 1));
     let (reason, detail) = halt_reason(&leaf.halt_reason, &leaf.pattern.term.sort())?;
@@ -2869,7 +2911,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => None,
     };
-    let (candidates, remainder) = execution_candidates_output(leaf.halt_reason)?;
+    let (candidates, remainder) = execution_candidates_output(definition, leaf.halt_reason)?;
     let (diagnostics, readings) = diagnostics_output(leaf.diagnostics, &result_sort)?;
     Ok(ExecutionLeaf {
         state: S::of_leaf(leaf.pattern)?,
@@ -2891,6 +2933,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         observations: observations_output(leaf.observations)?,
         stops: counted.then_some(leaf.stops),
         arrivals: asked.then_some(leaf.arrivals),
+        unwritable,
     })
 }
 
@@ -3494,8 +3537,12 @@ mod tests {
         pub(super) static CONVERTED_LEAVES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    /// A backend result of three finished `Stuck` leaves, `a`, `b` and `c`.
-    fn three_finished_leaves() -> k_rust_backend::rewrite::ExecutionResult {
+    /// A backend result of three finished `Stuck` leaves, `a`, `b` and `c`, beside its
+    /// definition.
+    fn three_finished_leaves() -> (
+        k_rust_backend::definition::BackendDefinition,
+        k_rust_backend::rewrite::ExecutionResult,
+    ) {
         use k_rust_backend::{
             definition::BackendDefinition,
             rewrite::{ExecutionOptions, execute_disjunction_with_solver_and_observer},
@@ -3523,7 +3570,7 @@ mod tests {
                     .unwrap()
             })
             .to_vec();
-        execute_disjunction_with_solver_and_observer(
+        let result = execute_disjunction_with_solver_and_observer(
             &definition,
             initial,
             ExecutionOptions {
@@ -3532,7 +3579,8 @@ mod tests {
             },
             &NoSolver,
             |_| {},
-        )
+        );
+        (definition, result)
     }
 
     /// Under `cancelledResult: error` the conversion of a result polls before each leaf, so a
@@ -3540,7 +3588,7 @@ mod tests {
     /// a completed run's leaves are all converted whenever a cancellation arrives.
     #[test]
     fn a_cancellation_during_the_conversion_is_observed_under_error() {
-        let result = three_finished_leaves();
+        let (definition, result) = three_finished_leaves();
         assert_eq!(result.leaves.len(), 3);
         let token = k_rust_backend::stop::CancellationToken::new();
         token.cancel();
@@ -3548,7 +3596,13 @@ mod tests {
         CONVERTED_LEAVES.with(|converted| converted.set(0));
         let error = token
             .scope(|| {
-                execution_response::<KorePattern, KorePattern>(result.clone(), true, false, false)
+                execution_response::<KorePattern, KorePattern>(
+                    &definition,
+                    result.clone(),
+                    true,
+                    false,
+                    false,
+                )
             })
             .unwrap_err();
         assert_eq!(error.stop_cause(), Some(&StopCause::Cancelled), "{error}");
@@ -3556,7 +3610,15 @@ mod tests {
 
         CONVERTED_LEAVES.with(|converted| converted.set(0));
         let converted = token
-            .scope(|| execution_response::<KorePattern, KorePattern>(result, false, false, false))
+            .scope(|| {
+                execution_response::<KorePattern, KorePattern>(
+                    &definition,
+                    result,
+                    false,
+                    false,
+                    false,
+                )
+            })
             .unwrap();
         assert_eq!(converted.leaves.len(), 3);
         assert_eq!(CONVERTED_LEAVES.with(std::cell::Cell::get), 3);
@@ -3568,7 +3630,7 @@ mod tests {
     /// leaves are converted whole.
     #[test]
     fn an_error_shaped_request_answers_a_cancellation_its_conversion_observes() {
-        let result = three_finished_leaves();
+        let (definition, result) = three_finished_leaves();
         assert_eq!(result.stopped, None);
         let token = k_rust_backend::stop::CancellationToken::new();
         token.cancel();
@@ -3577,6 +3639,7 @@ mod tests {
         let error = token
             .scope(|| {
                 execute_answer::<KorePattern, KorePattern>(
+                    &definition,
                     CancelledResultOutput::Error,
                     false,
                     false,
@@ -3592,6 +3655,7 @@ mod tests {
             ..result.clone()
         };
         let error = execute_answer::<KorePattern, KorePattern>(
+            &definition,
             CancelledResultOutput::Error,
             false,
             false,
@@ -3604,6 +3668,7 @@ mod tests {
         let converted = token
             .scope(|| {
                 execute_answer::<KorePattern, KorePattern>(
+                    &definition,
                     CancelledResultOutput::Partial,
                     false,
                     false,
@@ -3910,12 +3975,14 @@ mod tests {
             }],
             observations: Vec::new(),
         };
-        let (candidates, remainder) =
-            execution_candidates_output::<KorePattern>(HaltReason::Branch {
+        let (candidates, remainder) = execution_candidates_output::<KorePattern>(
+            None,
+            HaltReason::Branch {
                 branches: Vec::new(),
                 remainder: Some(remainder),
-            })
-            .unwrap();
+            },
+        )
+        .unwrap();
         assert!(candidates.unwrap().is_empty());
         let value = serde_json::to_value(remainder.unwrap()).unwrap();
         assert_eq!(value["ruleIds"], serde_json::json!(["r"]));
