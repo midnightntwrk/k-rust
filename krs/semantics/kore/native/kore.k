@@ -5621,6 +5621,20 @@ module KORE-NATIVE
   // sentence that never names D may bound the carrier there. The alternative reading, the held \dv
   // taken as one element, is t423-held-dv-one-value-taken (killed by value at
   // native/controls/c30-h0-int-not-literal: undetermined against plain finals).
+  // Tests (3), (4) and (5) have no mutant (L3COND3): each can only turn the ticket into undetermined
+  // or back, so no value can kill a mutant that drops or strengthens one. heldEnd reaches an answer
+  // only at the stepped rule above, as heldEnd(heldDvEnd(..), whyAnswer(steppedWhy(..))), and
+  // only where steppedWhy is not noWhy. Where (1) and (2) hold, that second operand is the ticket
+  // KK-WAVE0-L3-UNSTATED: heldWhy noWhy at U means no marked residual stands in U (heldWhyBy(true)
+  // answers silentAnswer) and every head and \dv of U has its fact but the held \dvs, and stepValuesIn
+  // walks U as heldWhy does except at a held \dv, where it reads valuesIn, litWhy(dvLitNone), the
+  // ticket; T's walk is noWhy and T holds no residual of unknown definedness ((2)), so residsKeptWhy
+  // is noWhy; and steppedWhy is not noWhy, so U holds a held \dv. worse of that one ticket is the
+  // ticket. So heldEnd's Bool, which (3)-(5) narrow, chooses between undetermined and the ticket,
+  // and a ticket is no kill (a8's OVERASK). Where a test fails the end by meaning need not be
+  // undetermined (c30 beside a rule c(X) => d fails (4), and its finals are d where the \dv has an
+  // element, a conditioned end, not undetermined), but kore.k answers the ticket there either way.
+  // Such a control becomes a killer once kore.k writes a value at the failing case.
   syntax String ::= heldEntry() [function, total, symbol(heldEntry)]
   rule heldEntry() => "kk:t423-unstated-fact-conditional-end (7)"
   syntax Answer ::= heldEnd(Bool, Answer) [function, total, symbol(heldEnd)]

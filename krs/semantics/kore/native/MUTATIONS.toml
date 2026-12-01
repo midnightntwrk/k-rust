@@ -5184,6 +5184,15 @@ misunderstanding = "A \\dv the text leaves unconstrained (its text no literal of
   find = '''rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => why(unsupported(ticketUnstated()))'''
   replace = '''rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => noWhy'''
 
+# Section 5a's tests (3) heldFree, (4) heldFinal and (5) heldVaries have no mutant (L3COND3). A mutant
+#   that drops or strengthens one only changes heldEnd's Bool where tests (1) and (2) hold, and there
+#   the other operand, whyAnswer(steppedWhy(..)), is always the ticket KK-WAVE0-L3-UNSTATED: (2) leaves
+#   the held \dvs as the only missing facts of the step, and stepValuesIn reads each as litWhy(dvLitNone)
+#   (kore.k section 5a's note gives the walk). So such a mutant only swaps undetermined and that
+#   ticket, and a ticket is no kill (a8's OVERASK). It is unkillable by value by construction until
+#   kore.k answers a value where one of the three fails (c30 beside a rule c(X) => d fails (4) with a
+#   conditioned end by meaning, the first such control then).
+
 # --- KDFLOATZERO (2026-11-30): maxFloat and minFloat at a zero (kk:t814-float-max-min-zero, settled),
 # Int2Float at 0 (kk:t143-float-special-operands (a), stated), an exact zero product or quotient and
 # roundFloat at a zero (t143's zero-product-sign and round-zero, decided operand-signs and
