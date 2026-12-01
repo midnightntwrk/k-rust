@@ -89,7 +89,11 @@ fn warnings<'a>(leaf: &'a KoreExecutionLeaf, hook: &str) -> Vec<&'a str> {
     leaf.diagnostics
         .iter()
         .filter_map(|diagnostic| match diagnostic {
-            BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook: named, reason }
+            BackendDiagnosticOutput::UnsupportedHookUnevaluated {
+                hook: named,
+                reason,
+                ..
+            }
                 if named == hook =>
             {
                 Some(reason.as_str())
