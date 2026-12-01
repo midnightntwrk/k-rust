@@ -1155,7 +1155,10 @@ fn bytes_value(term: &Term) -> Option<Cow<'_, [u8]>> {
         return None;
     }
     match super::payload_encoding(sort) {
-        LiteralEncoding::Bytes => Some(Cow::Borrowed(value.as_bytes())),
+        // A wide value (`KoreString::wide`): the UTF-8 of a `SortBytes` literal holding a code
+        // point above U+00FF, which names no octets; the load refuses it at a sort of the BYTES
+        // kind (`term::domain::validate_text`), so no such payload is a `Bytes` value.
+        LiteralEncoding::Bytes => (!value.is_wide()).then(|| Cow::Borrowed(value.as_bytes())),
         LiteralEncoding::Utf8 => value
             .as_utf8()
             .ok()?

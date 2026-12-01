@@ -610,6 +610,32 @@ fn a_code_point_beyond_a_byte_at_sort_bytes_is_undefined_only_for_the_bytes_kind
     );
 }
 
+/// A `\dv` of `SortBytes` holding a code point above U+00FF is KORE, read wide
+/// (`KoreString::wide`); at the sort hooked `BYTES.Bytes` it names no byte array, so it is
+/// refused at load as an invalid domain value (kk:t405-hook-attribute reason (12), "The \dv"),
+/// as a text that is no literal is at Int. A payload of code points each at most U+00FF still
+/// loads as its bytes; at a `SortBytes` declared without the hook the wide text is a token.
+#[test]
+fn a_bytes_domain_value_above_a_byte_is_refused_only_by_the_bytes_kind() {
+    let source = |declaration: &str| format!("[]\nmodule MAIN\n    {declaration}\nendmodule []");
+    let hooked = load(&source(
+        r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#,
+    ));
+    for text in [r#""ā""#, r#""a\U0001f600""#] {
+        let error = load_error(&hooked, &format!(r"\dv{{SortBytes{{}}}}({text})"));
+        assert!(error.starts_with("Invalid domain value"), "{text}: {error}");
+    }
+    let loaded = term(&hooked, r#"\dv{SortBytes{}}("a\xe9ÿ")"#);
+    assert_eq!(loaded, Term::bytes(vec![b'a', 0xe9, 0xff]));
+
+    let unhooked = load(&source("sort SortBytes{} [hasDomainValues{}()]"));
+    let token = term(&unhooked, r#"\dv{SortBytes{}}("ā")"#);
+    let TermKind::DomainValue { value, .. } = token.kind() else {
+        panic!("{token:?} is no domain value");
+    };
+    assert!(value.is_wide());
+}
+
 /// A machine-integer result sort whose width argument is a sort variable has a width that is
 /// not known yet, so `String2Token` there is not decided; a closed sort hooked `MINT.MInt` that
 /// names no width has no literal, so a partial declaration there is at the open point
