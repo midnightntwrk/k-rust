@@ -31,8 +31,9 @@
 #   the request is refused naming kk:t481-recursive-alias (../SCHEMA.md 2.3, the refused row's
 #   default-mode case; kore.k section 15, rule t481-undefined).
 #   The end: refused("kk:t481-recursive-alias"). Before KDALSET kore.k answered the ticket
-#   KK-WAVE0-S2-ALIAS-REC here; the mutation t481-least-fixpoint-taken gives it back, and an edit that
-#   let the unread axiom not bear would end {b}.
+#   KK-WAVE0-S2-ALIAS-REC here, and an edit that let the unread axiom not bear would end {b}.
+#   least-fixpoint has no mutant: t481-least-fixpoint-taken, which gave the ticket back, is retired by
+#   construction (AUDIT2, a8 2026-12-01; native/UNMUTATED.toml records the reading).
 
 [inputs]
 DEF = { "$file" = "c96-alias-recursive-unread.kore" }

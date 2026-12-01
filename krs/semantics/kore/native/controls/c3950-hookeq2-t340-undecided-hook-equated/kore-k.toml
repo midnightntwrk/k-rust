@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3950-hookeq2-t340-undecided-hook-equated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N declared with hook{}("INT.Int"); quot and minus at (N, N) : N declared with
+#   hook{}("INT.tdiv") and hook{}("INT.sub"), minus function, total and functional, quot function only;
+#   constructors go and c of one argument at N, with their one-value and apart axioms written by hand;
+#   one sentence of the text's own, \implies(\top, quot(X, Y) = minus(X, Y)); and the rewrite axiom
+#   go => c(minus(3, 1)), each literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore]
+#   (1) to (3)). It is c1289's text with plus at INT.add replaced by quot at INT.tdiv.
+#   The values. K's text states INT.tdiv and INT.sub at (Int, Int) : Int, and N is declared with Int's
+#   sort hook, so both pass kk:t405-hook-attribute [ruling.kore] (2)'s test: the hooks give quot the
+#   quotient rounded toward zero wherever the divisor is not 0, and minus the difference at every pair
+#   (kk:t405-hook-attribute A); N's elements are the integers, each literal one of them, distinct
+#   literals distinct (kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+#   The sentence. Its premise holds everywhere, so it states quot(x, y) = minus(x, y) at every pair of
+#   integers. quot is a hook, so the sentence defines no value of quot: it is true or false of the two
+#   hooks' values. At x = 0, y = 1 the hooks give 0 and -1, distinct: the text states two values of one
+#   application there, and has no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2);
+#   kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user (3)), whatever the run applies.
+#   The end: nomodel("kk:t340-hook-eq-values"). The run applies minus and never quot, and the end does
+#   not turn on it. No unsettled entry bears.
+#   What kore.k answers, and what this control kills. INT.tdiv is no total hook (intTotalHook), so
+#   kore.k decides neither quot's own sentence nor, quot's value unread inside a sentence, its equality
+#   of minus (kore.k section 9, hbKeep): minus's application answers INT.sub's interim ticket
+#   KK-WAVE0-S2-HOOK-EQ (FLOW.toml waives the expectation). equation-of-hook-read-as-definition
+#   (MUTATIONS.toml) reads the sentence as quot's alone, as at a function the equation defines, and the
+#   run computes minus(3, 1) = 2: the finals c(2), a value where the text has no model. HOOKEQ2 wrote
+#   this control for that mutant, whose killer c1289 had been, until HOOKEQ2 decided c1289's sentence
+#   false through plus's own equation axiom.
+
+[inputs]
+DEF = { "$file" = "c3950-hookeq2-t340-undecided-hook-equated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3950-HOOKEQ2-T340-UNDECIDED-HOOK-EQUATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

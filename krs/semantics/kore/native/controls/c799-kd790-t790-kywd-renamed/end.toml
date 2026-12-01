@@ -31,12 +31,12 @@ c(<02 01>) is go's one successor, a c-term no rule rewrites: the one final
 (kk:t06-final-configuration). That final holds a Bytes value, written as its \dv at B, declared with
 hook BYTES.Bytes (kk:t835-bytes-end-written-form, settled; gap G10): \dv{B}("\x02\x01") denotes
 exactly <02 01> (kk:t405-hook-attribute [ruling.kore] (3)). The end is {c(\dv{B}("\x02\x01"))}.
-Until kore.k's end writer writes a Bytes value it answers KK-WAVE0-S2-BYTES-END here (native/FLOW.toml's
-waiver of this control).
+kore.k writes it since BYTESEND (rule t835-bytes-end-dv; it answered the retired
+KK-WAVE0-S2-BYTES-END before).
 What this control tells. t790-by-kywd-taken reads the symbol as a value outside BYTES' constants,
 KK-WAVE0-S2-BYTES-ENUM (t495's point). t790-rest-taken leaves the application a residual of unknown
-definedness, {c(i2b(2, 258, LbllittleEndianBytes))}, which holds no Bytes value. Neither is
-KK-WAVE0-S2-BYTES-END, kore.k's answer under by-id today, nor this end.
+definedness, {c(i2b(2, 258, LbllittleEndianBytes))}, which holds no Bytes value. Neither is this
+end.
 '''
 
 [[end]]

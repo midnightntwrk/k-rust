@@ -1130,7 +1130,18 @@ mod kink_tier {
                         .collect::<Vec<_>>();
                     json!({ "open": ids })
                 }
-                (constructor @ ("nomodel" | "refused" | "unsupported"), [value]) => {
+                // `nomodel = [..]`: the Set of the entries' full ids, read as open's is, in the
+                // order of the canonical pattern's ordered Set.
+                ("nomodel", [set]) => {
+                    let mut elements = Vec::new();
+                    readers.set_elements(set, &mut elements);
+                    let ids = elements
+                        .iter()
+                        .map(|element| string_value(element, what))
+                        .collect::<Vec<_>>();
+                    json!({ "nomodel": ids })
+                }
+                (constructor @ ("refused" | "unsupported"), [value]) => {
                     json!({ constructor: string_value(value, what) })
                 }
                 // SCHEMA 2.3's `unwritable = { sort, entry }`: a value the entry settles that the

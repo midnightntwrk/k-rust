@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c3068-kdside2-t745-lhs-or-not (README.md,
+# "Controls"; lane SIDE2, KK-WAVE0-S2-SIDE's second slice): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C3068-KDSIDE2-T745-LHS-OR-NOT"
+argument = '''
+A hand-written text, not passed through tools/kshape.ts: c2278-kdside1-t234-lhs-ceil-defined's text
+with its \ceil conjunct negated and joined by \or to an equality; the derivation below uses only the
+sentences written here.
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int the hooked sort INT.Int, and tdiv the hook
+INT.tdiv at (Int, Int) : Int, declared function and not total. r1 =
+\and{S}(go(X), \or{S}(\not{S}(\ceil{Int, S}(tdiv(1, X))), \equals{Int, S}(X, 5))) => b (50), and
+r2 = go(X) => c [priority(60)]. The start is go(1).
+r1's conjunct is a predicate: \ceil{Int, S}(P) and \equals{Int, S}(X, 5) each denote the whole of S
+or nothing (kk:t746-definedness-equality-membership [ruling] (1)); \not{S} of the first denotes the
+complement and \or{S} the union (kk:t745-propositional-connectives-quantifiers [ruling] (2)), so the
+conjunct too denotes the whole of S where the \ceil fails or X is 5, and nothing elsewhere. A term
+with a predicate denotes what the term denotes where the predicate holds and nothing where it does
+not (kk:t234-lhs-and-pred [ruling] (1)). At X = 1, 1 /Int 1 is 1 (kk:t31-int-division), one value,
+so the \ceil holds and its \not fails; 1 is not 5, two different integers, so the equality fails.
+The union of two empty sets is empty: r1's left side denotes nothing at X = 1, and r1 does not
+apply (kk:t01-rule-applies [ruling]). r2, tried where no rule of a smaller number applies
+(kk:t08-priority-order), steps go(1) to c, a constructor no rule rewrites, final
+(kk:t06-final-configuration).
+The end: {c}. A reader that set the conjunct aside would apply r1 and give {b}.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

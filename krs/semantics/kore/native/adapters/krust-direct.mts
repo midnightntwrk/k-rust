@@ -36,9 +36,11 @@
 //                        open point MODE takes no reading of (krust answers no open(S) yet), or
 //                        a mark the run carries;
 //   exhausted            {"end": "exhausted", "reason": ..}, krust's depth or breadth budget spent;
-//   nomodel(Id)          {"end": "final", "cells": {"answer": nomodel(Id)}}, the theory has no
-//                        model (decided before any search), Id the entry that rules it; the cell
-//                        built by the binding (kastApplyNative over the reason's KAST, printKastNative).
+//   nomodel(S)           {"end": "final", "cells": {"answer": nomodel(S)}}, the theory has no
+//                        model, S the Set of the entries that rule it (NOMODELSET, k-rust-a8's
+//                        ruling of 2026-12-01; krust's record lists them as `reasons`, sorted); the
+//                        cell built by the binding's nomodel term builder over those reasons and
+//                        printed by it (printKastNative). No Set is assembled here.
 // A request the adapter does not accept (below, "Hypotheses") is answered by the adapter, not by krust:
 //   could-not-apply      {"end": "could-not-apply", "reason": "adapter-refused: ..",
 //                        "class": "adapter-refused", "readings": [..]}, `readings` (and
@@ -126,8 +128,10 @@ const READINGS_SYMBOL = "readings"; // the head of READINGS's pattern (kore.k se
 // (kink's could-not-apply class): the adapter's own refusal of the request, before krust runs.
 const ADAPTER_REFUSED = "adapter-refused:";
 const ADAPTER_REFUSED_CLASS = "adapter-refused";
-// The label of kore.k's answer of a theory with no model (kore.k, `syntax Answer ::= nomodel(String)`).
-const NOMODEL = "nomodel";
+// kore.k's answer of a theory with no model is `nomodel(Set)` (NOMODELSET), its cell built by the
+// binding from krust's reasons: krustNomodelTermNative(entries), e1's export of
+// k_rust::direct_answer::nomodel_term (krust-nomodel-set 6e63114764), over the reasons' entry ids;
+// it returns nomodel(S)'s KAST JSON v4, order and repeats changing nothing, and throws on none.
 const MODES = ["default", "strict"] as const;
 type Mode = (typeof MODES)[number];
 
@@ -140,6 +144,8 @@ interface Binding extends FinalsBinding {
     maxBreadth: number,
     readingMode?: string,
   ): string;
+  // NOMODELSET: the binding's nomodel term builder (e1, krust-nomodel-set), over the entry ids.
+  krustNomodelTermNative?(entries: string[]): string;
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
   parseKoreDefinitionNative(source: string): ObjectDefinition & {
     patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
@@ -151,7 +157,8 @@ type Reason = { value: string; kast: string; text: string };
 type Pick = { row: string; pick: string };
 type Answer = { readings: string[]; picks?: Pick[] } & (
   | { answer: "finals"; finals: string[] }
-  | { answer: "refused" | "unsupported" | "nomodel"; reason: Reason; cause: string }
+  | { answer: "refused" | "unsupported"; reason: Reason; cause: string }
+  | { answer: "nomodel"; reasons: Reason[]; cause: string }
   | { answer: "exhausted"; cause: string }
 );
 
@@ -277,11 +284,13 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
   if (untaken.length > 0) {
     return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's default run does not take ${untaken.join(", ")} (it takes [${readings.join(", ")}])`, rests);
   }
-  if ((answer.answer === "refused" || answer.answer === "unsupported" || answer.answer === "nomodel") && typeof answer.reason?.text !== "string") {
+  if ((answer.answer === "refused" || answer.answer === "unsupported") && typeof answer.reason?.text !== "string") {
     fail(1, `krust's ${answer.answer} record names no reason`);
   }
-  if (answer.answer === "nomodel" && typeof answer.reason.kast !== "string") {
-    fail(1, `krust's ${answer.answer} record names no reason`);
+  if (answer.answer === "nomodel"
+    && (!Array.isArray(answer.reasons) || answer.reasons.length === 0
+      || !answer.reasons.every((r) => typeof r?.text === "string" && typeof r?.kast === "string"))) {
+    fail(1, `krust's nomodel record names no reasons`);
   }
   switch (answer.answer) {
     case "finals": {
@@ -319,9 +328,10 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     case "exhausted":
       return { end: "exhausted", reason: answer.cause, ...rests };
     case "nomodel": {
-      // kore.k's answer nomodel(Id), built and printed by the binding from the reason's K String.
-      const kast = s.binding.kastApplyNative(NOMODEL, [answer.reason.kast]);
-      return { end: "final", cells: { answer: s.binding.printKastNative(kast) }, ...rests };
+      // kore.k's answer nomodel(S), built by the binding from krust's reasons and printed by it.
+      if (typeof s.binding.krustNomodelTermNative !== "function") fail(1, "the binding has no nomodel term builder (NOMODELSET, e1's krustNomodelTermNative)");
+      const kast = s.binding.krustNomodelTermNative(answer.reasons.map((r) => r.value));
+      return { end: "final", cells: { answer: s.binding.printKastNative(kast as never) }, ...rests };
     }
     default:
       // could-not-apply is the binding's answer to named readings only, which the adapter never

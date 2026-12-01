@@ -27,17 +27,23 @@
 #   elements, so no model makes the two values equal: "where it and an equation axiom of f,
 #   restricted, state values of one application that no model makes equal, the text has no model
 #   there" (t12 [ruling.kore], 3rd bullet, citing kk:t401-inj-ctor-distinct [ruling.kore] (7)). The
-#   run reaches f(a) at d: no model, ruled by kk:t12-eq-priority-owise.
+#   run reaches f(a) at d: no model. The entry that states it is kk:t836-written-facts-no-denotation:
+#   an applying equation against an applying \equals, written value facts at one application that no
+#   set satisfies (its clause (e), on e5-entries3; k-rust-a8's ruling of
+#   2026-12-01, NOMODELSET: the end names the entry that states the no model, t12 giving the
+#   restriction it rests on).
 #   Under 200 (priority-owise). e2 is unchanged and restricts e1 at a, so f(a) = c. q states f(a) = e,
-#   and c and e are two elements: no model there, by the same bullet of kk:t12-eq-priority-owise.
+#   and c and e are two elements: no model there, stated by the same entry,
+#   kk:t836-written-facts-no-denotation.
 #   The end. Both readings end in no model, which is one end (../SCHEMA.md 2.3, `nomodel`), so t425's
 #   point gives no two ends and is not open (../SCHEMA.md 2.3, `open`). Every reading reaches no model
-#   under the one settled id kk:t12-eq-priority-owise, so the end is nomodel of that id
-#   (k-rust-a8's ruling (a), 2026-11-25, case 1): nomodel("kk:t12-eq-priority-owise").
+#   under the one settled id kk:t836-written-facts-no-denotation, so the end is nomodel of that id
+#   (k-rust-a8's ruling (a), 2026-11-25, case 1): nomodel("kk:t836-written-facts-no-denotation")
+#   (before NOMODELSET, kk:t12-eq-priority-owise).
 #   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
 #   equation-owise-beside-priority, policy least-candidate, whose pick at 40 < 200 is
 #   priority-attribute. So kore.k forks on no reading here: e1 has 40, f(a) = b, q states f(a) = e,
-#   and the run reaches no model under kk:t12-eq-priority-owise, the same end.
+#   and the run reaches no model under kk:t836-written-facts-no-denotation, the same end.
 #   What this control tells. The strict run that reaches no model at a decided point keeps the settled
 #   id. It told, when t425's point was open and kore.k forked on it, that a fork whose readings all
 #   reach no model under one settled id keeps that id, whichever reading ran first; t409's equation
@@ -50,4 +56,4 @@ MODULE = "C71-NOMODEL-ONE-ID"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

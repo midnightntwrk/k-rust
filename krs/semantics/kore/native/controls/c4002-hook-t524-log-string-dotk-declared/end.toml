@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4002-hook-t524-log-string-dotk-declared (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4002-HOOK-T524-LOG-STRING-DOTK-DECLARED"
+argument = '''
+c1121-world-t524-log-remove-unnamed's IO.logString alone, in a text that declares dotk{}() at K
+(HOOK2, 2026-12-01), so that a reading of #log's value as .K has a symbol of the text to be written
+with.
+The text: K declared by that name; dotk{}() : K declared constructor{}() and functional{}() with its
+one-value axiom, so it denotes one element of K, and no sentence says K has no other element (no
+no-junk axiom of K is written); String declared with
+hook{}("STRING.String"); constructors go and c(K), K-shaped (one value each, injective, apart, no
+junk); lg declared with hook{}("IO.logString") at (String) : K, K's signature for #log
+(domains.md:2678), function{}() and total{}() with the functional axiom kompile writes for a symbol
+declared total; and the one rewrite axiom go => c(lg("hello")), the string a \dv of String. No name is
+read but SortK{} (kk:t453-k-kitem-sort-hooks).
+The value of lg("hello"). #log is total: at every string it has exactly one value, an element of K,
+and no sentence names it; .K is stated of #logToFile and of #trace, not of #log
+(kk:t524-io-log-string). The written one-value fact states exactly one value, so lg("hello") is one K
+no sentence names: the unnamed application, which stands as itself (kk:t296-total-silent-hook (1),
+(3)). No sentence of the text relates lg("hello") to dotk{}(): the declaration of dotk adds no
+sentence of lg.
+The step. go's one rewrite axiom has no requires and no competitor, so it applies at go. Its right
+side c(lg("hello")) is one element; it is go's one successor, and no axiom rewrites it: final
+(kk:t06-final-configuration). No unsettled entry bears: the end is that one final in every model.
+What this control tells. The probe t524-returnsunit-unit-probe-taken (#log's returnsUnit read as
+stating .K, the step t524 (5) rejects) gives c(dotk{}()), which states lg("hello") equal to dotk{}()
+in every model, where the text admits a model with lg("hello") an element of K other than dotk{}()'s.
+c1121 declares no dotk, so the probe's answer there names a symbol the text does not
+declare.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbllg{}(\dv{SortString{}}("hello")))']
