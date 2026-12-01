@@ -1,0 +1,467 @@
+//! Two function equations of one priority group that both apply at one application and state
+//! values that share no element, one of which has an element: the application has no allowed
+//! denotation, and the text no model (kk:t836-written-facts-no-denotation [ruling], clause (a);
+//! for `owise` equations alone, kk:t210-eq-several-owise [ruling]). The scan records the tie as a
+//! contradicted claim (`path_facts::ContradictedTie`) instead of taking the first equation's
+//! value silently. Each case that records none is the contrast of one that does, differing only
+//! in the cause named.
+
+use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::rewrite::Pattern;
+use k_rust_backend::rewrite::{ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason};
+use k_rust_backend::simplify::SimplificationError;
+use k_rust_backend::term::Term;
+use k_rust_kore::kore::parser::parse_definition;
+
+use crate::support::internal_term;
+
+const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
+
+/// The constants a, b, c and d, each with `constructor{}()` and a written one-value sentence, and
+/// f, a function; `apart` adds the written sentences that no two constants share an element.
+/// The run is `d => f(a)`.
+fn text(apart: bool, equations: &str) -> BackendDefinition {
+    let constants = ["a", "b", "c", "d"];
+    let mut source = String::from("[]\nmodule M\n  sort SortS{} []\n");
+    for constant in constants {
+        source.push_str(&format!(
+            "  symbol Lbl{constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+        ));
+    }
+    source.push_str("  symbol Lblf{}(SortS{}) : SortS{} [function{}()]\n");
+    for constant in constants {
+        source.push_str(&format!(
+            "  axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, \
+             Lbl{constant}{{}}())) [functional{{}}()]\n"
+        ));
+    }
+    if apart {
+        for (index, left) in constants.iter().enumerate() {
+            for right in &constants[index + 1..] {
+                source.push_str(&format!(
+                    "  axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lbl{left}{{}}(), \
+                     Lbl{right}{{}}())) [constructor{{}}()]\n"
+                ));
+            }
+        }
+    }
+    source.push_str(equations);
+    source
+        .push_str("  axiom{} \\rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []\nendmodule []\n");
+    load(&source)
+}
+
+fn load(source: &str) -> BackendDefinition {
+    let syntax = parse_definition(source).expect("the text parses");
+    BackendDefinition::internalize(&syntax, "M").expect("the text loads")
+}
+
+/// `f(X0) = rhs` where X0 is in `premise`'s set, with the attributes `attributes`.
+fn equation(premise: &str, rhs: &str, attributes: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortS{{}}, R}} \
+         (X0:SortS{{}}, Lbl{premise}{{}}()), \\top{{R}} ())), \\equals{{SortS{{}}, R}} \
+         (Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}} ({rhs}, \\top{{SortS{{}}}} ()))) \
+         [{attributes}]\n"
+    )
+}
+
+fn run(definition: &BackendDefinition, mode: ReadingMode) -> ExecutionResult {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "Lbld{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+}
+
+/// The ties the run recorded: the application, the two values, whether the group is of `owise`
+/// equations alone, and whether the record is ground. A claim of another kind fails the test.
+fn ties(result: &ExecutionResult) -> Vec<(Term, [Term; 2], bool, bool)> {
+    result
+        .contradicted_claims
+        .iter()
+        .map(|claim| {
+            let tie = claim
+                .equation_tie()
+                .unwrap_or_else(|| panic!("a claim of another kind: {claim:#?}"));
+            (
+                tie.application.clone(),
+                tie.values.clone(),
+                tie.owise,
+                claim.ground,
+            )
+        })
+        .collect()
+}
+
+fn the_tie(definition: &BackendDefinition, owise: bool) -> Vec<(Term, [Term; 2], bool, bool)> {
+    vec![(
+        internal_term(definition, "Lblf{}(Lbla{}())"),
+        [
+            internal_term(definition, "Lblb{}()"),
+            internal_term(definition, "Lblc{}()"),
+        ],
+        owise,
+        true,
+    )]
+}
+
+/// The readings the run's leaves recorded, each `parameter#reading`.
+fn readings(result: &ExecutionResult) -> Vec<String> {
+    let mut readings = result
+        .leaves
+        .iter()
+        .flat_map(|leaf| leaf.readings())
+        .map(|reading| format!("{}#{}", reading.parameter, reading.reading))
+        .collect::<Vec<_>>();
+    readings.sort();
+    readings.dedup();
+    readings
+}
+
+/// Two unmarked equations (one number, 50) both apply at a and state b and c, which written
+/// sentences make apart: a ground tie in either mode, named as t836's (not `owise`), taking no
+/// reading. Contrast: the same two equations with one value, b, record nothing: equal values
+/// are one set.
+#[test]
+fn an_unmarked_tie_of_written_apart_values_is_recorded() {
+    let tie = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation("a", "Lblc{}()", "")),
+    );
+    let agree = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation("a", "Lblb{}()", "")),
+    );
+    for mode in MODES {
+        let result = run(&tie, mode);
+        assert_eq!(ties(&result), the_tie(&tie, false), "{mode:?}");
+        assert_eq!(readings(&result), Vec::<String>::new(), "{mode:?}");
+        assert_eq!(ties(&run(&agree, mode)), [], "{mode:?}");
+    }
+}
+
+/// Two `owise` equations, alone at their number, both apply at a with apart values: the tie is
+/// one of `owise` equations alone (kk:t210-eq-several-owise). Contrast: an unmarked sibling
+/// beside the first `owise` equation is of another group (50 against 200) and is tried first,
+/// so f(a) is its value and no tie is recorded.
+#[test]
+fn an_owise_tie_is_recorded_as_one_of_owise_equations() {
+    let tie = text(
+        true,
+        &(equation("a", "Lblb{}()", "owise{}()") + &equation("a", "Lblc{}()", "owise{}()")),
+    );
+    let other_group = text(
+        true,
+        &(equation("a", "Lblb{}()", "owise{}()") + &equation("a", "Lblc{}()", "")),
+    );
+    for mode in MODES {
+        assert_eq!(ties(&run(&tie, mode)), the_tie(&tie, true), "{mode:?}");
+        let result = run(&other_group, mode);
+        assert_eq!(ties(&result), [], "{mode:?}");
+        assert_eq!(
+            result
+                .leaves
+                .iter()
+                .map(|leaf| leaf.pattern.term.clone())
+                .collect::<Vec<_>>(),
+            [internal_term(&other_group, "Lblc{}()")],
+            "{mode:?}"
+        );
+    }
+}
+
+/// A sibling whose premise does not hold at the argument (X0 in d, at a) does not apply, and
+/// states nothing there: no tie. Contrast: the same sibling with its premise at a is the tie of
+/// `an_unmarked_tie_of_written_apart_values_is_recorded`. A sibling of a smaller number
+/// (priority 40) restricts the other, so only it applies: no tie either.
+#[test]
+fn a_sibling_that_does_not_apply_or_ranks_first_records_no_tie() {
+    let not_applying = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation("d", "Lblc{}()", "")),
+    );
+    let ranked = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation("a", "Lblc{}()", "priority{}(\"40\")")),
+    );
+    for mode in MODES {
+        assert_eq!(ties(&run(&not_applying, mode)), [], "{mode:?}");
+        assert_eq!(ties(&run(&ranked, mode)), [], "{mode:?}");
+    }
+}
+
+/// The leaves' terms, and the open point each halted at.
+fn halts(result: &ExecutionResult) -> Vec<(Term, Option<OpenPoint>)> {
+    result
+        .leaves
+        .iter()
+        .map(|leaf| {
+            (
+                leaf.pattern.term.clone(),
+                match &leaf.halt_reason {
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    | HaltReason::Simplification(SimplificationError::OpenPoint {
+                        point, ..
+                    }) => Some(*point),
+                    _ => None,
+                },
+            )
+        })
+        .collect()
+}
+
+/// f(a) = g(c) and f(a) = b, one group, where g is a constructor of S and h one of T, a subsort
+/// of S. Where g heads a written equation, the overload axiom g(inj(X)) = inj(h(X)) (no claim;
+/// the load accepts an equation at a constructor that is no simplification only as an algebraic
+/// or overload axiom, `verify::verify_function_head`, and refuses a constructor an algebraic one
+/// identifies), kk:t396-ctor-attribute-alone's readings part: its default
+/// `constructors-unless-equated` states nothing of g's terms against b, so g(c) = b has a model
+/// and the first value stands, while its other readings state g's no confusion with b and the
+/// tie no model. A default-mode run takes the default, records it and ends at g(c) with no tie;
+/// a strict run stops at the point, recording neither. Contrast: the same text without the
+/// overload axiom, where g is a free constructor apart from b under every reading: the tie is
+/// recorded in both modes and no reading is taken. And the equated text with no tie (both
+/// equations state g(c)): no stop and no reading.
+#[test]
+fn a_tie_against_an_equated_constructor_rests_on_the_constructor_attribute_meaning() {
+    let g = "  sort SortT{} []\n  \
+             symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]\n  \
+             axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, \
+             inj{SortT{}, SortS{}}(From:SortT{}))) [subsort{SortT{}, SortS{}}()]\n  \
+             symbol Lblg{}(SortS{}) : SortS{} [constructor{}()]\n  \
+             symbol Lblh{}(SortT{}) : SortT{} [constructor{}()]\n";
+    let g_equation = "  axiom{} \\equals{SortS{}, SortS{}} (Lblg{}(inj{SortT{}, SortS{}}(X:SortT{})), \
+                      inj{SortT{}, SortS{}}(Lblh{}(X:SortT{}))) [symbol-overload{}(Lblg{}(), Lblh{}())]\n";
+    let g_of_c = "Lblg{}(Lblc{}())";
+    let tie = equation("a", g_of_c, "") + &equation("a", "Lblb{}()", "");
+    let equated = text(false, &format!("{g}{g_equation}{tie}"));
+    let free = text(false, &format!("{g}{tie}"));
+    let first = internal_term(&equated, g_of_c);
+    // The load's reading of a definition where a constructor overloads a constructor, which
+    // every default-mode run over it lists (`BackendDefinition::load_readings`): no step here
+    // lifts or lowers through the overload axiom.
+    let overload_equal = "overload-covered-arguments#overload-equal";
+
+    let result = run(&equated, ReadingMode::Default);
+    assert_eq!(ties(&result), [], "default");
+    assert_eq!(halts(&result), [(first.clone(), None)], "default");
+    assert_eq!(
+        readings(&result),
+        [
+            "constructor-attribute-meaning#constructors-unless-equated",
+            overload_equal
+        ],
+        "default"
+    );
+    let result = run(&equated, ReadingMode::Strict);
+    assert_eq!(ties(&result), [], "strict");
+    assert_eq!(
+        halts(&result)
+            .into_iter()
+            .map(|(_, point)| point)
+            .collect::<Vec<_>>(),
+        [Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)],
+        "strict"
+    );
+    assert_eq!(readings(&result), Vec::<String>::new(), "strict");
+
+    for mode in MODES {
+        let result = run(&free, mode);
+        assert_eq!(
+            ties(&result),
+            [(
+                internal_term(&free, "Lblf{}(Lbla{}())"),
+                [
+                    internal_term(&free, g_of_c),
+                    internal_term(&free, "Lblb{}()")
+                ],
+                false,
+                true,
+            )],
+            "{mode:?}"
+        );
+        assert_eq!(readings(&result), Vec::<String>::new(), "{mode:?}");
+    }
+
+    // Contrast: the same equated text with no tie, the second equation stating g(c) too. Equal
+    // values are one set, so no reading of kk:t396 bears: both modes end at g(c), a default-mode
+    // run listing only the load's reading. The stop and the reading above are the tie's.
+    let agree = text(
+        false,
+        &format!(
+            "{g}{g_equation}{}",
+            equation("a", g_of_c, "") + &equation("a", g_of_c, "")
+        ),
+    );
+    for (mode, listed) in [
+        (ReadingMode::Default, vec![overload_equal]),
+        (ReadingMode::Strict, vec![]),
+    ] {
+        let result = run(&agree, mode);
+        assert_eq!(ties(&result), [], "{mode:?}");
+        assert_eq!(
+            halts(&result),
+            [(internal_term(&agree, g_of_c), None)],
+            "{mode:?}"
+        );
+        assert_eq!(readings(&result), listed, "{mode:?}");
+    }
+}
+
+/// b and c apart by `constructor{}()` alone (no written apart sentence), neither heading an
+/// equation: every reading of kk:t396-ctor-attribute-alone states two such constructors apart
+/// (its (4) leaves open only no junk and constructors a sentence equates; a8's correction of
+/// 2026-12-01), so the tie is recorded in strict mode as in default mode, and no reading is
+/// taken.
+#[test]
+fn a_tie_apart_by_the_constructor_attribute_alone_is_recorded_in_both_modes() {
+    let tie = text(
+        false,
+        &(equation("a", "Lblb{}()", "") + &equation("a", "Lblc{}()", "")),
+    );
+    for mode in MODES {
+        let result = run(&tie, mode);
+        assert_eq!(ties(&result), the_tie(&tie, false), "{mode:?}");
+        assert_eq!(readings(&result), Vec::<String>::new(), "{mode:?}");
+    }
+}
+
+/// `f(X0) = c requires f(X0) = asked`, X0 in a: the sibling's `requires` reaches the application
+/// the tie is decided at.
+fn equation_asking(asked: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\equals{{SortS{{}}, R}} (Lblf{{}}(X0:SortS{{}}), \
+         Lbl{asked}{{}}()), \\and{{R}} (\\in{{SortS{{}}, R}} (X0:SortS{{}}, Lbla{{}}()), \
+         \\top{{R}} ())), \\equals{{SortS{{}}, R}} (Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}} \
+         (Lblc{{}}(), \\top{{SortS{{}}}} ()))) []\n"
+    )
+}
+
+/// f(a) = b, and f(a) = c where f(a) = b: the tie's probe of the second equation decides its
+/// `requires` through f(a) itself. That evaluation of f(a) applies the first equation and
+/// probes the second again, whose `requires` at f(a) is then already being decided and is left
+/// undecided, so the probes end at one nesting; the outer `requires` holds (b = b) and the tie is
+/// recorded. Contrast, differing only in the `requires` (f(a) = c): every model gives f(a) the
+/// value b, so the second equation's `requires` fails there, the sibling does not apply, and the
+/// run ends at b with no tie.
+#[test]
+fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
+    let holds = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation_asking("b")),
+    );
+    let fails = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation_asking("c")),
+    );
+    for mode in MODES {
+        assert_eq!(ties(&run(&holds, mode)), the_tie(&holds, false), "{mode:?}");
+        let result = run(&fails, mode);
+        assert_eq!(ties(&result), [], "{mode:?}");
+        assert_eq!(
+            halts(&result),
+            [(internal_term(&fails, "Lblb{}()"), None)],
+            "{mode:?}"
+        );
+    }
+}
+
+/// A run `start => r(tchr(55296))`, where `tchr` is `total` and hooked to `STRING.chr`: at a
+/// surrogate's number the hook declines with a defined value it does not compute (the registry
+/// row string-surrogate-code-points' default gives none, which `total` excludes), taking no
+/// reading, so the application is `Unspecified` and `equations`, each written `tchr(X0) = rhs`
+/// for X0 in 55296, give it its value, each attempt lasting to the end of the lineage that
+/// takes its step.
+fn unspecified_text(equations: &[&str]) -> BackendDefinition {
+    let mut source = String::from(
+        "[]\nmodule M\n  \
+         hooked-sort SortInt{} [hook{}(\"INT.Int\"), hasDomainValues{}()]\n  \
+         hooked-sort SortString{} [hook{}(\"STRING.String\"), hasDomainValues{}()]\n  \
+         sort SortK{} []\n  \
+         hooked-symbol tchr{}(SortInt{}) : SortString{} [function{}(), total{}(), hook{}(\"STRING.chr\")]\n  \
+         hooked-symbol concat{}(SortString{}, SortString{}) : SortString{} [function{}(), total{}(), hook{}(\"STRING.concat\")]\n  \
+         symbol Lblstart{}() : SortK{} [constructor{}(), functional{}()]\n  \
+         symbol Lblr{}(SortString{}) : SortK{} [constructor{}(), functional{}()]\n",
+    );
+    for rhs in equations {
+        source.push_str(&format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} \
+             (X0:SortInt{{}}, \\dv{{SortInt{{}}}}(\"55296\")), \\top{{R}} ())), \
+             \\equals{{SortString{{}}, R}} (tchr{{}}(X0:SortInt{{}}), \\and{{SortString{{}}}} \
+             ({rhs}, \\top{{SortString{{}}}} ()))) []\n"
+        ));
+    }
+    source.push_str(
+        "  axiom{} \\rewrites{SortK{}} (Lblstart{}(), Lblr{}(tchr{}(\\dv{SortInt{}}(\"55296\")))) []\n\
+         endmodule []\n",
+    );
+    load(&source)
+}
+
+fn run_start(definition: &BackendDefinition, mode: ReadingMode) -> ExecutionResult {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "Lblstart{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+}
+
+/// At an `Unspecified` application, a tie's probe of a sibling opens an attempt of its own on the
+/// application while the attempt of the equation that applied is still open, nested in it. Once
+/// the probe returns, the application is still on the stack at the outer attempt's depth, so
+/// where that attempt's lineage reaches the application again (`tchr(55296) =
+/// concat("x", tchr(55296))`) it finds it there: the attempt states the application through
+/// itself and fails, and the other equation gives the value "v", whichever is written first.
+/// The probe's value, `concat("x", tchr(55296))`, is not decided apart from "v", so no tie is
+/// recorded. Contrast, differing only in that value: a sibling stating "w", apart from "v",
+/// records the tie at the same application.
+#[test]
+fn a_tie_probe_at_an_unspecified_application_leaves_the_open_attempt_on_the_stack() {
+    let recurring = r#"concat{}(\dv{SortString{}}("x"), tchr{}(X0:SortInt{}))"#;
+    let value = r#"\dv{SortString{}}("v")"#;
+    let other = r#"\dv{SortString{}}("w")"#;
+    for equations in [[recurring, value], [value, recurring]] {
+        let definition = unspecified_text(&equations);
+        for mode in MODES {
+            let result = run_start(&definition, mode);
+            assert_eq!(ties(&result), [], "{equations:?} {mode:?}");
+            assert_eq!(
+                halts(&result),
+                [(
+                    internal_term(&definition, &format!("Lblr{{}}({value})")),
+                    None
+                )],
+                "{equations:?} {mode:?}"
+            );
+        }
+    }
+    let tie = unspecified_text(&[value, other]);
+    for mode in MODES {
+        assert_eq!(
+            ties(&run_start(&tie, mode)),
+            [(
+                internal_term(&tie, r#"tchr{}(\dv{SortInt{}}("55296"))"#),
+                [internal_term(&tie, value), internal_term(&tie, other)],
+                false,
+                true,
+            )],
+            "{mode:?}"
+        );
+    }
+}

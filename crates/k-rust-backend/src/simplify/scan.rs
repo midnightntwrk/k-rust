@@ -158,6 +158,182 @@ fn owise_beside_readings(
     Ok(readings)
 }
 
+/// An attempt of one equation at the application [`note_tie`] decides a tie of.
+type SiblingAttempt<'a> = dyn FnMut(&Arc<RewriteRule>) -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>>
+    + 'a;
+
+/// Where `applied`, an equation of the function group `group`, applied at `term` with `result`,
+/// try the siblings after it in `group` with `attempt`, and record a tie when one applies with
+/// a value that shares no element with `result`, one of the two having an element
+/// (`path_facts::ContradictedTie`). Each equation that applies at an argument states the
+/// application's set there (kk:t11-eq-applies), so two such statements of disjoint sets, one
+/// non-empty, have no model (kk:t836-written-facts-no-denotation [ruling], clause (a); a tie of
+/// `owise` equations alone is kk:t210-eq-several-owise's). The siblings before `applied` were
+/// tried by the scan and did not apply; no other group is tried, so the work is bounded by the
+/// group's size.
+///
+/// Only a decided tie is recorded. A sibling that does not apply, or whose matching or
+/// `requires` is undecided, states nothing here that this check reads; and a pair of values
+/// that are equal, that the apartness search does not separate, or neither of which is shown
+/// to have an element (two empty sets are one set) is no contradiction it can show. In each such
+/// case the scan keeps `result`, the first equation's value, which every model of the text gives
+/// the application wherever the two values are one set. The narrowings kk:t836 (4a') names keep
+/// the first value too: a sibling whose order against `applied` rests on a reading of a mark
+/// (`rule_order::equation_pair_readings`, kk:t409, kk:t410, kk:t425), a non-executable one
+/// (kk:t214), and one holding a literal whose element the definition leaves open
+/// (`crate::literal`). The values are read as the attempts give them, with no further
+/// evaluation, so only ground, unconditional ones are compared.
+///
+/// Values apart only by the no confusion of free constructors, constructors no equation heads,
+/// that `constructor{}()` alone states (`head::ConstructorGround::AttributeOnly`) are apart under
+/// every reading of kk:t396-ctor-attribute-alone: its (4) leaves open only no junk and the pairs
+/// of constructors whose terms a sentence equates, so the tie is recorded in either mode and no
+/// reading is taken (a8's correction of 2026-12-01). Where the readings do differ, two values
+/// rooted at constructors of different names one of which heads an equation, with no sentence
+/// stating them apart ([`equated_constructor_clash`]), the default
+/// `constructors-unless-equated` states nothing of the pair and the first value stands, while
+/// the other readings state the pair apart and the text no model: a default-mode run takes the
+/// default and records it, a strict run stops there (the `open(constructor-attribute-meaning)`
+/// halt), and work no run answers with keeps the first value. A record's groundness is read from
+/// the work since `from` (the scan's start), before the apartness and the element are decided,
+/// and from the scan's assumptions (`untried`).
+///
+/// The siblings' attempts are speculative: their diagnostics are dropped (committed only where
+/// an attempt fails), and they report nothing to a coverage collection, so the scan's untried
+/// entries are made as if they were not tried. Out of line, so that its work is no part of the
+/// frame of a scan, which a recursion through an equation's `requires` passes through once per
+/// level (`tests::recursion_stack`).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn note_tie(
+    definition: &BackendDefinition,
+    term: &Term,
+    group: &[Arc<RewriteRule>],
+    applied: &Arc<RewriteRule>,
+    result: &Simplification,
+    untried: &UntriedGuards<'_>,
+    from: crate::path_facts::Marker,
+    attempt: &mut SiblingAttempt<'_>,
+) -> SimplifyResult<()> {
+    let ground = |value: &Simplification| {
+        value.is_unconditional() && value.term.attributes().variables.is_empty()
+    };
+    if !term.attributes().variables.is_empty() || !ground(result) {
+        return Ok(());
+    }
+    let Some(position) = group.iter().position(|rule| Arc::ptr_eq(rule, applied)) else {
+        return Ok(());
+    };
+    for other in &group[position + 1..] {
+        if !other.attributes.executable
+            || !other.computed_attributes.open_literals.is_empty()
+            || !crate::rule_order::equation_pair_readings(applied, other).is_empty()
+            || other
+                .computed_attributes
+                .left_side_key
+                .refutes(definition, term)
+                .is_some()
+        {
+            continue;
+        }
+        let buffering = diagnostic::Buffering::start();
+        let outcome = crate::coverage::suspend(|| attempt(other));
+        let diagnostics = buffering.finish();
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(unwind) => {
+                diagnostics.commit();
+                return Err(unwind);
+            }
+        };
+        let EquationAttempt::Applied(value) = outcome else {
+            continue;
+        };
+        if !ground(&value) {
+            continue;
+        }
+        // What the work depended on before the tie's own decision: a reading the apartness or
+        // the element rests on is recorded on the path, and the record holds under it.
+        let depends = crate::path_facts::depends_since(from);
+        let apart = crate::definedness::terms_apart(
+            Some(definition.sort_graph()),
+            &result.term,
+            &value.term,
+        );
+        let readings_differ =
+            apart.is_none() && equated_constructor_clash(&result.term, &value.term);
+        if apart.is_none() && !readings_differ {
+            continue;
+        }
+        if !definition.ground_defined_in_scope(&result.term)
+            && !definition.ground_defined_in_scope(&value.term)
+        {
+            continue;
+        }
+        if readings_differ {
+            // Two constructors of different names, one heading an equation, that no sentence
+            // states apart: kk:t396's default `constructors-unless-equated` states nothing of
+            // the pair, so the first value stands under it, while its other readings state the
+            // pair apart and the tie no model. The end rests on the row: a default-mode run
+            // takes the default and records it, a strict run stops there.
+            let point = crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING;
+            if crate::open_point::answer(point, &[crate::open_point::CONSTRUCTORS_UNLESS_EQUATED])
+                == crate::open_point::Answer::Open
+            {
+                return Err(super::SimplificationError::OpenPoint {
+                    point,
+                    term: term.clone(),
+                }
+                .into());
+            }
+            continue;
+        }
+        let owise = group.iter().all(|rule| {
+            let numbers = &rule.attributes.numbers;
+            numbers.owise && numbers.stated.is_empty()
+        });
+        let unconditional = untried.path_condition_empty
+            && untried
+                .known_predicates
+                .iter()
+                .all(|predicate| *predicate == Predicate::True);
+        crate::path_facts::note_equation_tie(
+            crate::path_facts::ContradictedTie::new(
+                applied,
+                other,
+                term.clone(),
+                [result.term.clone(), value.term.clone()],
+                owise,
+            ),
+            unconditional,
+            depends,
+        );
+        // One tie shows the application no denotation; the record names it.
+        return Ok(());
+    }
+    Ok(())
+}
+
+/// Whether `left` and `right` are applications of two constructors of different names, one of
+/// which heads the left side of an equation of the theory (`SymbolAttributes::constructor_equated`),
+/// that the apartness search did not separate: no written sentence states them apart, and only
+/// a reading of kk:t396-ctor-attribute-alone other than its default states them apart. Only the
+/// roots are compared.
+fn equated_constructor_clash(left: &Term, right: &Term) -> bool {
+    let (
+        crate::term::TermKind::Application { symbol: left, .. },
+        crate::term::TermKind::Application { symbol: right, .. },
+    ) = (left.kind(), right.kind())
+    else {
+        return false;
+    };
+    let constructor = |symbol: &crate::term::Symbol| symbol.attributes.declares_constructor();
+    left.name != right.name
+        && constructor(left)
+        && constructor(right)
+        && (left.attributes.constructor_equated() || right.attributes.constructor_equated())
+}
+
 /// The priority loop of term theory `K`: scan the groups equation selection offers `term` in
 /// priority order, trying each equation with `attempt`, until one applies or a group blocks the
 /// scan. `attempt` is told whether to decide the `requires` of a set-aside instance
@@ -212,6 +388,15 @@ pub(super) fn scan_term_theory<K: TermTheory>(
         every,
         equation_probe(definition, term),
     );
+    // Where the scan's work begins: a tie's record asks what the work from here on depended on
+    // ([`note_tie`]).
+    let from = if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
+        && crate::path_facts::checking_claims()
+    {
+        crate::path_facts::marker()
+    } else {
+        crate::path_facts::Marker::default()
+    };
     let mut blocked = false;
     let mut not_cacheable = false;
     let last = groups.len().saturating_sub(1);
@@ -414,6 +599,29 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                         }
                     }
                 }
+                // Two equations of the group that apply here with values that share no element
+                // leave the application no denotation: the text has no model, which a record
+                // names ([`note_tie`]). Only the group's siblings are tried, so the cost is the
+                // group's size.
+                if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
+                    && crate::path_facts::checking_claims()
+                {
+                    let applied_at = applied_instance.get();
+                    note_tie(
+                        definition,
+                        term,
+                        groups[position].1,
+                        &rule,
+                        &result,
+                        untried,
+                        from,
+                        &mut |other| {
+                            applied_instance.set(0);
+                            attempt(other, set_aside, &applied_instance)
+                        },
+                    )?;
+                    applied_instance.set(applied_at);
+                }
                 // A function application is decided by the first group that applies or blocks;
                 // a lemma states nothing about the lemmas after it.
                 if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
@@ -513,6 +721,10 @@ pub(super) struct UntriedGuards<'a> {
     pub(super) known_predicates: &'a [Predicate],
     pub(super) options: SimplificationOptions,
     pub(super) excluded: &'a [Arc<RewriteRule>],
+    /// Whether the path condition the scan's attempts decide under replaces nothing: with every
+    /// known predicate `\top`, the scan assumes nothing but `\top`, which the groundness of a
+    /// tie's record reads ([`note_tie`]).
+    pub(super) path_condition_empty: bool,
 }
 
 /// The untried entries of the function application `term`, which the instance at position
@@ -1165,6 +1377,7 @@ mod tests {
                             known_predicates: &[],
                             options: SimplificationOptions::default(),
                             excluded,
+                            path_condition_empty: true,
                         },
                     );
                 },

@@ -311,7 +311,10 @@ pub enum NoModelAnswer {
 pub fn claim_answer(
     claim: &k_rust_backend::path_facts::ContradictedClaim,
 ) -> Option<NoModelAnswer> {
-    if claim.total().is_some() {
+    // A tie of two equations of one priority group with values that share no element is two
+    // written equations no interpretation satisfies together, as a `total` record is
+    // (kk:t836-written-facts-no-denotation, kk:t210-eq-several-owise): ground, no model.
+    if claim.total().is_some() || claim.equation_tie().is_some() {
         Some(if claim.ground {
             NoModelAnswer::NoModel
         } else {
@@ -455,6 +458,9 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
     } else if let Some(ceil) = claim.ceil_equation() {
         let (equation, finding) = contradicted_ceil_equation(ceil);
         (equation, finding, "ceil equation")
+    } else if let Some(tie) = claim.equation_tie() {
+        let (equations, finding) = contradicted_tie(tie);
+        (equations, finding, "pair of equations")
     } else {
         unreachable!("every claim kind of this backend is printed")
     };
@@ -485,6 +491,41 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
         ),
         (None, k_rust_backend::path_facts::ObservedIn::Run) => message,
     }
+}
+
+/// The opening and the finding of a tie message: the two equations of one priority group, with
+/// their written positions, the application both apply at, and the two values they state there.
+fn contradicted_tie(tie: &k_rust_backend::path_facts::ContradictedTie) -> (String, String) {
+    let named =
+        |label: &Option<String>, id: &String, origin: &Option<k_rust_backend::rule::RuleOrigin>| {
+            let position = origin
+                .as_ref()
+                .and_then(k_rust_backend::rule::RuleOrigin::written_position)
+                .map(|position| format!(" at {position}"))
+                .unwrap_or_default();
+            format!("{}{position}", label.as_deref().unwrap_or(id))
+        };
+    let print = |term: &k_rust_backend::term::Term| {
+        KorePrinter::compact().print_pattern(&externalize::term(term))
+    };
+    let kind = if tie.owise {
+        "owise equations"
+    } else {
+        "equations"
+    };
+    (
+        format!(
+            "the {kind} {} and {}, of one priority",
+            named(&tie.label, &tie.rule_id, &tie.origin),
+            named(&tie.other_label, &tie.other_rule_id, &tie.other_origin)
+        ),
+        format!(
+            "both apply at {} and state the values {} and {}, which share no element, one of them non-empty",
+            print(&tie.application),
+            print(&tie.values[0]),
+            print(&tie.values[1])
+        ),
+    )
 }
 
 /// The opening and the finding of a contradicted-ceil-equation message: the ceil equation, with

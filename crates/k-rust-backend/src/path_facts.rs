@@ -289,6 +289,63 @@ pub enum Claim {
     /// An unconditional ceil equation that states an application defined which the definition
     /// reduced to `\bottom`: an equation applied to it, or its own hook.
     CeilEquation(ContradictedCeilEquation),
+    /// Two function equations of one priority group that both apply at one application and
+    /// state values that share no element, one of which has an element: no set is both, so the
+    /// application has no allowed denotation ([`ContradictedTie`]).
+    EquationTie(Box<ContradictedTie>),
+}
+
+/// Two function equations of one priority group that both apply at `application` (each
+/// matches it and its `requires` holds there) and whose results there, `values`, share no
+/// element (`definedness::terms_apart`), where one of them is shown to have an element
+/// (`BackendDefinition::ground_defined_in_scope`). An equation that applies states that the
+/// application denotes its result's set there (kk:t11-eq-applies), so the two equations state
+/// that one set is two sets with no element in common, one of them non-empty: no interpretation
+/// of the function satisfies both, and the text has no model
+/// (kk:t836-written-facts-no-denotation [ruling], clause (a); for a tie of `owise` equations
+/// alone, kk:t210-eq-several-owise [ruling]: "a text whose [owise] equations disagree where both
+/// apply has no model there").
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ContradictedTie {
+    /// The `UNIQUE_ID` of the equation the scan applied first, in the group's order.
+    pub rule_id: String,
+    pub label: Option<String>,
+    /// Where it is written (its first origin), when the KORE carries it.
+    pub origin: Option<RuleOrigin>,
+    /// The `UNIQUE_ID` of the sibling of the same group that applies too.
+    pub other_rule_id: String,
+    pub other_label: Option<String>,
+    pub other_origin: Option<RuleOrigin>,
+    /// The application both equations apply to.
+    pub application: Term,
+    /// The two equations' results at `application`, in that order.
+    pub values: [Term; 2],
+    /// Whether every equation of the group is marked `owise{}()` and nothing else: the tie is
+    /// then one of `owise` equations alone, which kk:t210-eq-several-owise rules; otherwise
+    /// kk:t836-written-facts-no-denotation's clause (a) does.
+    pub owise: bool,
+}
+
+impl ContradictedTie {
+    pub(crate) fn new(
+        first: &RewriteRule,
+        other: &RewriteRule,
+        application: Term,
+        values: [Term; 2],
+        owise: bool,
+    ) -> Self {
+        Self {
+            rule_id: first.attributes.unique_id.clone(),
+            label: first.attributes.label.clone(),
+            origin: first.attributes.origins.first().cloned(),
+            other_rule_id: other.attributes.unique_id.clone(),
+            other_label: other.attributes.label.clone(),
+            other_origin: other.attributes.origins.first().cloned(),
+            application,
+            values,
+            owise,
+        }
+    }
 }
 
 /// An unconditional ceil equation's claim refuted at one application. The equation
@@ -570,6 +627,7 @@ enum ClaimPart<'a> {
         &'a Term,
         &'a Term,
     ),
+    EquationTie(&'a ContradictedTie),
 }
 
 /// What tells two records apart: the claim, the observing rule, groundness and who observed it.
@@ -599,6 +657,7 @@ impl ContradictedClaim {
                 &ceil.application,
                 &ceil.undefined_term,
             ),
+            Claim::EquationTie(tie) => ClaimPart::EquationTie(tie),
         };
         (claim, &self.rule, self.ground, self.observed_in)
     }
@@ -607,7 +666,7 @@ impl ContradictedClaim {
     pub fn total(&self) -> Option<&ContradictedTotal> {
         match &self.claim {
             Claim::Total(total) => Some(&**total),
-            Claim::PreservesDefinedness(_) | Claim::CeilEquation(_) => None,
+            Claim::PreservesDefinedness(_) | Claim::CeilEquation(_) | Claim::EquationTie(_) => None,
         }
     }
 
@@ -615,7 +674,7 @@ impl ContradictedClaim {
     pub fn preservation(&self) -> Option<&ContradictedPreservation> {
         match &self.claim {
             Claim::PreservesDefinedness(preservation) => Some(preservation),
-            Claim::Total(_) | Claim::CeilEquation(_) => None,
+            Claim::Total(_) | Claim::CeilEquation(_) | Claim::EquationTie(_) => None,
         }
     }
 
@@ -623,7 +682,15 @@ impl ContradictedClaim {
     pub fn ceil_equation(&self) -> Option<&ContradictedCeilEquation> {
         match &self.claim {
             Claim::CeilEquation(ceil) => Some(ceil),
-            Claim::Total(_) | Claim::PreservesDefinedness(_) => None,
+            Claim::Total(_) | Claim::PreservesDefinedness(_) | Claim::EquationTie(_) => None,
+        }
+    }
+
+    /// The tie of two equations of one priority group, when the claim is one.
+    pub fn equation_tie(&self) -> Option<&ContradictedTie> {
+        match &self.claim {
+            Claim::EquationTie(tie) => Some(tie),
+            Claim::Total(_) | Claim::PreservesDefinedness(_) | Claim::CeilEquation(_) => None,
         }
     }
 }
@@ -1179,6 +1246,35 @@ pub(crate) fn note_contradicted_ceil_equation(
     })));
 }
 
+/// Whether the work from `from` on depended on something that may differ between models
+/// ([`PathFact::makes_dependent`]), for a record whose groundness is fixed before a reading the
+/// record itself rests on is taken ([`note_equation_tie`]).
+pub(crate) fn depends_since(from: Marker) -> bool {
+    STATE.with_borrow(|state| state.depends_since(from))
+}
+
+/// Note that two equations of one priority group both apply at `tie.application` with values
+/// that share no element, one of them non-empty ([`ContradictedTie`]): a contradicted claim,
+/// observed by the innermost rule whose work is under way ([`observed_by`]). It is [`ground`]
+/// by `unconditional` (the scan assumed nothing but `\top`) and `depends`, whether the scan's
+/// work depended on something that may differ between models before the tie was decided
+/// ([`depends_since`]). A reading the apartness itself rests on (kk:t396's
+/// `constructors-unless-equated` at a clash only `constructor{}()` states) is no such
+/// dependence: it is recorded on the path as a fact of its own, and the no model holds under
+/// it, as kk:t836-written-facts-no-denotation (4a') narrows it.
+pub(crate) fn note_equation_tie(tie: ContradictedTie, unconditional: bool, depends: bool) {
+    if !checking_claims() {
+        return;
+    }
+    let rule = STATE.with_borrow(State::innermost_rule);
+    note(PathFact::ContradictedClaim(Box::new(ContradictedClaim {
+        ground: ground(&tie.application, unconditional, depends),
+        claim: Claim::EquationTie(Box::new(tie)),
+        rule,
+        observed_in: ObservedIn::Run,
+    })));
+}
+
 /// Note that the normalization of `instance`, the result term a step of the innermost rule whose
 /// work is under way built ([`observed_by`]), is `\bottom`, when that rule claims its result
 /// defined ([`claims_defined_result`]): `found` (called only then) gives the term where
@@ -1270,10 +1366,7 @@ pub(crate) fn note_unevaluated_hook(hook: &str, reason: &UnsupportedHookReason, 
     if !OPEN.get()
         || matches!(
             reason,
-            UnsupportedHookReason::Unspecified {
-                point: Some(_),
-                ..
-            }
+            UnsupportedHookReason::Unspecified { point: Some(_), .. }
         )
     {
         return;
@@ -1829,7 +1922,10 @@ mod tests {
                 note_unevaluated_hook("BYTES.replaceAt", &unspecified(None), false);
                 note_unevaluated_hook("INT.rand", &UnsupportedHookReason::NotImplemented, false);
             });
-            assert!(facts.owned.is_empty() && facts.shared.is_empty(), "{facts:?}");
+            assert!(
+                facts.owned.is_empty() && facts.shared.is_empty(),
+                "{facts:?}"
+            );
         });
         let listed = |hook: &str, reason| {
             PathFact::UnsupportedHook(UnevaluatedHook {

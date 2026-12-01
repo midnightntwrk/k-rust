@@ -8691,6 +8691,7 @@ mod tests {
                     rewrite_rule_origin: None,
                     ground: true,
                     observed_in: k_rust::backend::ObservedInOutput::Load,
+                    tie: None,
                 };
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),

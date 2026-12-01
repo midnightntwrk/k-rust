@@ -3581,3 +3581,79 @@ fn a_nonexecutable_equation_in_order_gives_its_value_beside_owise() {
         other => panic!("{other:?}"),
     }
 }
+
+/// A text of constants a, b, c and d, each with `constructor{}()` and a written one-value
+/// sentence, pairwise apart by written sentences, a function f whose two equations, marked by
+/// `marks` (b's equation's, then c's), both apply at a with values b and c, and the rewrite
+/// axiom d => f(a).
+fn tie_text(marks: [&str; 2]) -> String {
+    let constants = ["a", "b", "c", "d"];
+    let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
+    for constant in constants {
+        text += &format!(
+            "  symbol Lbl{constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+        );
+    }
+    text += "  symbol Lblf{}(SortS{}) : SortS{} [function{}()]\n";
+    for constant in constants {
+        text += &format!(
+            "  axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, \
+             Lbl{constant}{{}}())) [functional{{}}()]\n"
+        );
+    }
+    for (index, left) in constants.iter().enumerate() {
+        for right in &constants[index + 1..] {
+            text += &format!(
+                "  axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lbl{left}{{}}(), \
+                 Lbl{right}{{}}())) [constructor{{}}()]\n"
+            );
+        }
+    }
+    for (value, marks) in ["b", "c"].into_iter().zip(marks) {
+        text += &format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortS{{}}, \
+             R}} (X0:SortS{{}}, Lbla{{}}()), \\top{{R}} ())), \\equals{{SortS{{}}, R}} \
+             (Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}} (Lbl{value}{{}}(), \\top{{SortS{{}}}} \
+             ()))) [{marks}]\n"
+        );
+    }
+    text + "  axiom{} \\rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []\nendmodule []\n"
+}
+
+/// Two equations of one priority that both apply at a and state b and c, written apart, leave
+/// f(a) no allowed denotation: the answer is `nomodel` of the entry that rules the tie, in either
+/// mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations (its
+/// clause (a)) and kk:t210-eq-several-owise for `owise` equations alone (k-rust-a8's ruling of
+/// 2026-12-01 at c129). Contrast: the equations at two numbers (40 and 50) restrict one another,
+/// and the run ends at the first one's value, b.
+#[test]
+fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
+    for (marks, entry) in [
+        ("", k_rust::direct_answer::EQUATION_TIE),
+        ("owise{}()", k_rust::direct_answer::OWISE_TIE),
+    ] {
+        let text = tie_text([marks, marks]);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, "M", "Lbld{}()", BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => {
+                    assert_eq!(
+                        entries,
+                        &BTreeSet::from([entry]),
+                        "{marks} {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{marks} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{marks} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    match answer(&tie_text(["priority{}(\"40\")", ""]), "M", "Lbld{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), ["Lblb{}()"]),
+        other => panic!("{other:?}"),
+    }
+}
