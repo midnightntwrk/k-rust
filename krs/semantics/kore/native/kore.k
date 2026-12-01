@@ -18305,8 +18305,10 @@ module KORE-NATIVE
   // one-value fact (section 9's declSilentEv). K declares atan2Float a function, not total (1621): at
   // such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the residual, the
   // reading ordinate-first's some-or-none; where the text writes atan2's functional axiom, one Float
-  // none names, the unnamed application. Alternative: the residual whatever the text declares
-  // (t532-quarter-turn-builtin-rest-taken). A declaration reading needs no format premise (FLOATNAN4,
+  // none names, the unnamed application. The residual whatever the text declares
+  // (t532-quarter-turn-builtin-rest-taken) is equivalent by meaning, so no mutation (FLOATNAN5): where
+  // the text writes atan2's functional axiom, the residual's definedness holds and its conditioned final
+  // is the plain one; where it writes none, both are the residual. A declaration reading needs no format premise (FLOATNAN4,
   // k-rust-a8's ruling (2) of 2026-12-01): pi/2 is the value of no datum of any binary format (a
   // datum's value is rational, 1478-1490), so the quarter turn takes every format, not binary64 alone.
   // Two formats are not this reading's: there the registry's some-value (parameter
