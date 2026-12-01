@@ -4374,8 +4374,9 @@ export interface KoreShapeConversion {
   applied: KoreShapeAdded[]
   skipped: KoreNoJunkSkipped[]
   /**
-   * Each symbol marked neither function nor constructor whose result sort carries a sort hook,
-   * left unmarked with no axiom written for it (mark `result-sort-hook`), in sentence order.
+   * Each symbol marked neither function nor constructor, or anywhere symbol, whose result sort
+   * carries a sort hook, left unmarked (mark `result-sort-hook`), in sentence order. No axiom is
+   * written for it but its functional axiom where its declaration carries `functional{}()`.
    */
   left: KoreSymbolLeft[]
   /**
@@ -4384,6 +4385,13 @@ export interface KoreShapeConversion {
    * before they are ruled on.
    */
   contradictions: KoreShapeContradiction[]
+  /**
+   * The readings of the input's attributes taken in what was added:
+   * `['functional{}() read as its functional axiom (t397 default)']`
+   * (kk:t397-functional-attribute-alone's default reading `functional-axiom`) exactly when
+   * `applied` names a symbol of `left` (its functional axiom or that axiom's attribute), else `[]`.
+   */
+  readings: string[]
 }
 
 /**

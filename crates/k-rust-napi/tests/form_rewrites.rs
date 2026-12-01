@@ -542,6 +542,8 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
     );
     assert_eq!(shaped["skipped"], json!([]));
     assert_eq!(shaped["contradictions"], json!([]));
+    // No symbol is left, so no reading of an attribute is taken.
+    assert_eq!(shaped["readings"], json!([]));
     let written = read(text_of(&shaped));
     let expected = read(
         "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} [constructor{}(), functional{}(), \
@@ -646,6 +648,9 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     let mut total_functions = Vec::new();
     let mut contradicting = Vec::new();
     let mut anywhere_left = Vec::new();
+    // Each addition naming a symbol left at a hooked sort, by control: its functional axiom, its
+    // own `functional{}()` read (or that axiom's attribute), and nothing else.
+    let mut left_functional = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -715,6 +720,27 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                 } else {
                     shaped += 1;
                 }
+                let left = result["left"].as_array().unwrap();
+                let is_left = |name: &Value| left.iter().any(|entry| entry["symbol"] == *name);
+                let naming_left: Vec<&Value> = applied
+                    .iter()
+                    .filter(|entry| is_left(&entry["symbol"]) || is_left(&entry["other"]))
+                    .collect();
+                for entry in &naming_left {
+                    let added = entry["added"].as_str().unwrap();
+                    assert!(
+                        entry["other"].is_null()
+                            && ["functional-axiom", "functional-attribute"].contains(&added),
+                        "{id}: {entry}"
+                    );
+                    left_functional.push(format!("{id} {} {added}", entry["symbol"]));
+                }
+                let readings = if naming_left.is_empty() {
+                    json!([])
+                } else {
+                    json!(["functional{}() read as its functional axiom (t397 default)"])
+                };
+                assert_eq!(result["readings"], readings, "{id}");
                 for entry in applied {
                     *added
                         .entry(entry["added"].as_str().unwrap().to_owned())
@@ -757,6 +783,7 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                 }
                 let again = call(form_rewrites::kompile_shape, text_of(&result));
                 assert_eq!(again["applied"], json!([]), "{id}");
+                assert_eq!(again["readings"], json!([]), "{id}");
                 assert_eq!(again["contradictions"], result["contradictions"], "{id}");
                 assert_eq!(text_of(&again), text_of(&result), "{id}");
                 if free_stops {
@@ -817,8 +844,8 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
         "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
          no-junk skipped {skipped:?}; refused {refused:?}; total functions shaped in \
          {total_functions:?}; contradictions in {contradicting:?}; anywhere symbols left at a \
-         hooked sort {anywhere_left:?}; differing from markFreeConstructors' stops \
-         {mismatched:?}",
+         hooked sort {anywhere_left:?}; functional axioms of symbols left \
+         {left_functional:?}; differing from markFreeConstructors' stops {mismatched:?}",
         ids.len(),
         refused.values().map(Vec::len).sum::<usize>(),
         counts.join(", ")

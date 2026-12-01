@@ -18,8 +18,10 @@
 //!   (`{ text, hypothesis, applied, left }`).
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
 //!   same declarations as far as their constructors go (marks, functional, injectivity,
-//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis
-//!   (`{ text, applied, skipped, contradictions }`).
+//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis; for a
+//!   symbol it leaves at a hooked sort it writes only the functional axiom its own
+//!   `functional{}()` states, by the reading it lists
+//!   (`{ text, applied, skipped, left, contradictions, readings }`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
@@ -139,10 +141,16 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 /// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
 ///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`);
 /// - `left`: one object per symbol declaration marked neither function nor constructor whose
-///   result sort carries a `hook` attribute, left unmarked with no axiom written for it, as
-///   `markFreeConstructors` leaves it, and per anywhere symbol at such a sort, left with no axiom
-///   (`markFreeConstructors` leaves it for its `anywhere` mark): `module`, `sentence`, `symbol`,
-///   `mark` (`result-sort-hook`) and `reason`;
+///   result sort carries a `hook` attribute, left unmarked, as `markFreeConstructors` leaves it,
+///   and per anywhere symbol at such a sort (`markFreeConstructors` leaves it for its `anywhere`
+///   mark): `module`, `sentence`, `symbol`, `mark` (`result-sort-hook`) and `reason`. No axiom is
+///   written for such a symbol but its functional axiom where its declaration carries
+///   `functional{}()` (listed in `applied` as `functional-axiom`, or `functional-attribute`
+///   where the text already states it), and no mark is added to it;
+/// - `readings`: the readings of the input's attributes taken in what was added:
+///   `["functional{}() read as its functional axiom (t397 default)"]`
+///   (kk:t397-functional-attribute-alone's default reading `functional-axiom`) exactly when
+///   `applied` names a symbol of `left`, else `[]`;
 /// - `contradictions`: one object per pair of axioms of the control written that deny each other
 ///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
 ///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
@@ -179,6 +187,7 @@ pub fn kompile_shape(text: &str) -> Result<String, String> {
         "skipped": skipped,
         "left": left,
         "contradictions": contradictions,
+        "readings": shaped.readings,
     })
     .to_string())
 }
