@@ -11999,6 +11999,8 @@ module KORE-NATIVE
   // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
   // t177). It never goes through the host's String2Bytes or Bytes2String: it was built while
   // kk:t461-bytes-string-char-map's map was open, and it does not depend on t461's settled latin1.
+  // It is also the value's written form in an end: kk:t835-bytes-end-written-form (settled, G10)
+  // writes a Bytes value as that \dv, so canonP keeps it as it is (rule t835-bytes-end-dv, below).
   //
   // What is not read, and why.
   //   - A \dv of a Bytes sort written in a text. kk:t405-hook-attribute (12), as re-read
@@ -12007,10 +12009,6 @@ module KORE-NATIVE
   //     dvRead stays false at a Bytes sort, and such a \dv answers KK-WAVE0-S2-DV at the gate, as
   //     before, a reading kore.k lacks (gap G10), not the text's silence. A Bytes value reaches a term only from an operation
   //     (.Bytes, Int2Bytes, and the operations over those).
-  //   - A Bytes value in an end: no written form of a Bytes value is given (gap G10, a design item
-  //     of D1's kind). The carrier (above) is kore.k's own form between steps (the gate refuses
-  //     every written one), read back by litOf. Where an end would hold one, the end is not
-  //     written: canonP stops at it with KK-WAVE0-S2-BYTES-END.
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
@@ -12085,8 +12083,15 @@ module KORE-NATIVE
   rule allBytes(T, I) => ordChar(substrString(T, I, I +Int 1)) <=Int 255 andBool allBytes(T, I +Int 1)
     requires I <Int lengthString(T)
 
-  // No end holds a Bytes value (G10).
-  rule canonP(_, At, \dv { S:KoreSort } ( _:KoreString )) => canonStop(ticketBytesEnd())
+  // A Bytes value in an end (G10), kk:t835-bytes-end-written-form (settled): at a sort S declared
+  // with hook BYTES.Bytes, \dv{S}(L), L a literal whose decoded code points are the bytes in order,
+  // denotes exactly that value in every model (kk:t405-hook-attribute [ruling.kore] (3)), so a final
+  // holding the value is written with that \dv in its place, its context kept; a \dv needs no symbol
+  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv: the gate
+  // refuses every \dv a text writes at a Bytes sort (dvRead), so the only one a term holds is
+  // kore.k's own, built by strDv (encodeH, dvValue) from the string of one code point per byte, in
+  // the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is compared in.
+  rule [t835-bytes-end-dv]: canonP(_, At, \dv { S:KoreSort } ( L:KoreString )) => canonOk(\dv { S } ( L ))
     requires domainSort(At, S, "BYTES.Bytes")
 
   // Endianness and Signedness arguments, by their two marks (kk:t790-hook-constant-recognition):
@@ -12677,8 +12682,7 @@ module KORE-NATIVE
   rule ticketDecodeSubst()     => "KK-WAVE0-S2-DECODEBYTES-SUBST"
 
   // The BYTES tickets (native/TICKETS.toml).
-  syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]
-                  | ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
+  syntax String ::= ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
                   | ticketBytesUnnamed()     [function, total, symbol(ticketBytesUnnamed)]
                   | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
                   | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
@@ -12692,7 +12696,6 @@ module KORE-NATIVE
                   | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
   rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
   rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
-  rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"
   rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
   rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"
   rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"

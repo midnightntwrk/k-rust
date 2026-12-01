@@ -11,8 +11,10 @@ kk:t790-hook-constant-recognition's point, unsettled. Under by-kywd sg is Signed
 97 as two's complement; under by-id (the registry's decided default) sg is a value outside BYTES'
 constants, kk:t495-bytes-foreign-enum-value's point, whose decided default described treats it as
 Signed or as Unsigned, the text not saying which: both read the byte 97 as 97 (domains.md:2059-2063),
-the value in every interpretation; under t790's rest the application has no stated value. The strict
-end is open on t790, and under the defaults go steps to the one element c(97)
+the value in every interpretation; under t790's rest the application has no stated value. Under
+by-id t495's readings part the end as well: closed-sort puts a definition that adds a value to
+Signedness outside the text, and rest leaves the application unnamed (module BYTES's equations do
+not reach it). The strict end is open on t790 and t495, and under the defaults go steps to the one element c(97)
 (kk:t02-step-successors [ruling.kore] (2), (3)), final by the apart axiom
 (kk:t06-final-configuration).
 What this control tells. t495-rest-taken leaves the application unnamed, holding the Bytes <61>,
@@ -21,7 +23,7 @@ until it does.
 '''
 
 [[end]]
-open = "kk:t790-hook-constant-recognition"
+open = ["kk:t790-hook-constant-recognition", "kk:t495-bytes-foreign-enum-value"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("97"))']
