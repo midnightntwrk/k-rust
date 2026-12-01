@@ -3374,8 +3374,10 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
 /// `c(..)` its rule wrote; a strict run stops at that count ([`assert_stops_at_end_count`]), no
 /// Float point before it. krust computes the exact
 /// operations at every format whose fields are at least 2, so this is the end end.toml's argument
-/// names for a host that computes the format; end.toml still states the ticket kore.k's run
-/// answers, since kore.k calls its host at binary32 and binary64 alone (`ticketFloatFormat`).
+/// names for a host that computes the format; end.toml's strict end is open on {t397, t400} and
+/// its [default_end] is this final; kore.k's run answers the FLOAT-FORMAT ticket under FLOW's
+/// expectation waiver, since kore.k calls its host at binary32 and binary64 alone
+/// (`ticketFloatFormat`).
 #[test]
 fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
     let control = "c323-floatslice-host-format";
