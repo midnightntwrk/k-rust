@@ -340,12 +340,13 @@ impl<'a> Builder<'a> {
                 return Ok(None);
             }
             if visited || children.is_empty() {
+                let passes_on = !equality_of_apart_operands(&term);
                 let pure = children.iter().try_fold(local, |owed, child| {
                     self.pure
                         .get(*child)
                         .copied()
                         .flatten()
-                        .map(|of| owed.join(of))
+                        .map(|of| if passes_on { owed.join(of) } else { owed })
                 });
                 self.pure.insert(term, pure);
             } else {
@@ -355,7 +356,43 @@ impl<'a> Builder<'a> {
         }
         Ok(self.pure.get(root).copied().flatten())
     }
+}
 
+/// Whether `term` is a `KEQUAL.eq` or `KEQUAL.ne` application whose operands are apart in every
+/// reading, so that it owes [`Builder::purity`] none of its operands' constructor counts
+/// (ruling a8, which sites ask t400 (b), its special case (a)). Apart operands share no element
+/// whatever each denotes: every pair of their elements differs, so the application denotes
+/// exactly one Boolean (`false` for `eq`, `true` for `ne`) under `one-value` and under
+/// `at-least-one` alike, and its operands' counts change nothing the reading of it rebuilds.
+/// The operands must still each be pure: the walk requires every child's purity before it
+/// reads this.
+///
+/// The apartness is taken only where it rests on no reading: the search reads no hookless
+/// literal pair (`definedness::terms_apart_reading_free`), and a route through the no confusion
+/// of free constructors rests on written sentences or on none
+/// ([`ConstructorGround::AttributeOnly`] excluded). Two constructors apart by
+/// `constructor{}()` alone are apart only under kk:t396-ctor-attribute-alone's
+/// `constructors-unless-equated`; that verdict depends on a reading, so the counts stay owed.
+/// No sort graph is passed: two injections from different sources are then undecided, which
+/// keeps the counts owed and holds in every reading.
+fn equality_of_apart_operands(term: &Term) -> bool {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return false;
+    };
+    let (Some("KEQUAL.eq" | "KEQUAL.ne"), [left, right]) =
+        (symbol.attributes.hook.as_deref(), arguments.as_slice())
+    else {
+        return false;
+    };
+    crate::definedness::terms_apart_reading_free(None, left, right).is_some_and(|apart| {
+        apart.constructor_ground() != Some(crate::term::head::ConstructorGround::AttributeOnly)
+    })
+}
+
+impl Builder<'_> {
     #[cfg(any(feature = "z3", test))]
     fn wrapper(&self, term: &Term) -> bool {
         match term.kind() {
