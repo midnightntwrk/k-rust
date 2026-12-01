@@ -698,28 +698,64 @@ const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
 /// D3 at a set literal whose elements are not domain values (ruling a8): elements apart by a
 /// clash of free constructors (`a` against `box(1)`, two skeletons, so the set is not
-/// `ceil_free` by construction) establish its own condition, which rests on
-/// kk:t396-ctor-attribute-alone's `constructors-unless-equated`: a default-mode scope records
-/// it, a strict one stops there and keeps the atom.
+/// `ceil_free` by construction) establish its own condition. No sentence of the theory equates
+/// an `a`-term with a `box`-term, so kk:t396-ctor-attribute-alone (4) states their distinctness
+/// under every reading ("Where no sentence stands against it, it holds"): the set is defined in
+/// either mode, reading nothing. The contrasts where a sentence stands against it are
+/// [`a_constructor_equated_with_a_variable_asks_and_one_heading_an_equation_is_not_apart`].
 #[test]
-fn a_set_of_elements_apart_by_free_constructors_reads_constructors_unless_equated() {
+fn a_set_of_elements_apart_by_free_constructors_reads_nothing() {
     let definition = set_definition();
     let subject = set_of(&["a{}()", r#"box{}(\dv{SortInt{}}("1"))"#]);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&definition, &subject, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}"
+        );
+    }
+}
+
+/// The set of the test above, `a` beside `box(1)`, in texts that write one equation of `box`'s
+/// sort beside it (ruling a8, 2026-12-01). `X = box(0)`, a variable on the left, speaks of `box`
+/// against every constructor of `SortS`, `a` included (kk:t396 (4), "a variable side speaks of c
+/// against every constructor of the sort"), so the readings part there, but `box` heads no left
+/// side and the default `constructors-unless-equated` keeps its no confusion: a default-mode
+/// scope records the reading, a strict one stops there. `box(0) = a`, `box` on the left, is the
+/// contrast: `box` heads an equation, so the default states no no confusion of it
+/// (`constructor_equated`), the pair is not apart, and the atom stays open in either mode,
+/// reading nothing.
+#[test]
+fn a_constructor_equated_with_a_variable_asks_and_one_heading_an_equation_is_not_apart() {
+    let subject = set_of(&["a{}()", r#"box{}(\dv{SortInt{}}("1"))"#]);
+    let variable_left = set_definition_with(
+        r#"axiom{R} \equals{SortS{}, R}(X:SortS{}, box{}(\dv{SortInt{}}("0"))) []"#,
+    );
     assert_eq!(
-        decide_in(&definition, &subject, ReadingMode::Default),
+        decide_in(&variable_left, &subject, ReadingMode::Default),
         (
             Some(Predicate::True),
             vec![CONSTRUCTORS_UNLESS_EQUATED],
             None
         )
     );
-    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    let (decided, readings, opened) = decide_in(&variable_left, &subject, ReadingMode::Strict);
     assert!(
-        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        decided.is_none_or(|decided| decided == defined(&variable_left, &subject)),
         "strict: {subject}"
     );
     assert_eq!(readings, []);
     assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    let constructor_left = set_definition_with(
+        r#"axiom{R} \equals{SortS{}, R}(box{}(\dv{SortInt{}}("0")), a{}()) []"#,
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&constructor_left, &subject, mode),
+            (Some(defined(&constructor_left, &subject)), vec![], None),
+            "{mode:?}"
+        );
+    }
 }
 
 /// One ground constructor term twice, `box(1)`, whose at most one value no sentence states: the
@@ -868,14 +904,25 @@ fn boxes_beside_an_int() -> String {
 }
 
 /// `box(1)` and `box(2)` are apart through `box`'s argument, a separation that ends at two
-/// domain values but rests on `box`'s injectivity, which in this hand-written text only
-/// `constructor{}()` states: kk:t396's `constructors-unless-equated` is asked. `inj{Int}(3)` is
-/// apart from both by its injection's sort alone. A default-mode scope records the one
-/// reading; a strict one stops there.
+/// domain values but rests on `box`'s injectivity, which in this hand-written text no sentence
+/// writes and none stands against: kk:t396 (4) states it under every reading, so the set is
+/// defined in either mode, reading nothing. `inj{Int}(3)` is apart from both by its injection's
+/// sort alone. The contrast is a text that equates `box` with a variable (`X = box(0)`, kk:t396
+/// (4)'s variable side, which speaks of `box` against itself): the readings part, a default-mode
+/// scope records `constructors-unless-equated`, and a strict one stops there.
 #[test]
-fn a_set_of_elements_apart_through_a_free_constructor_argument_reads_constructors_unless_equated() {
-    let definition = set_definition();
+fn a_set_of_elements_apart_through_a_free_constructor_argument_reads_nothing_unless_equated() {
     let subject = boxes_beside_an_int();
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&set_definition(), &subject, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}"
+        );
+    }
+    let definition = set_definition_with(
+        r#"axiom{R} \equals{SortS{}, R}(X:SortS{}, box{}(\dv{SortInt{}}("0"))) []"#,
+    );
     assert_eq!(
         decide_in(&definition, &subject, ReadingMode::Default),
         (
@@ -1002,9 +1049,16 @@ fn a_set_of_a_constructor_beside_an_injection_reads_nothing() {
 /// kompile's written F3 for `box` the shortcut takes it, recording nothing in either mode.
 #[test]
 fn a_set_apart_by_an_unwritten_decomposition_is_not_ceil_free_by_construction() {
-    let subject = set_of(&[r#"box{}(\dv{SortInt{}}("1"))"#, r#"box{}(\dv{SortInt{}}("2"))"#]);
+    let subject = set_of(&[
+        r#"box{}(\dv{SortInt{}}("1"))"#,
+        r#"box{}(\dv{SortInt{}}("2"))"#,
+    ]);
     let definition = set_definition();
-    assert!(!internal_term(&definition, &subject).attributes().ceil_free());
+    assert!(
+        !internal_term(&definition, &subject)
+            .attributes()
+            .ceil_free()
+    );
     assert_eq!(
         decide_in(&definition, &subject, ReadingMode::Default),
         (
@@ -1037,7 +1091,11 @@ fn match_in(
     pattern: &str,
     subject: &str,
     mode: ReadingMode,
-) -> (MatchResult, Vec<(&'static str, &'static str)>, Option<OpenPoint>) {
+) -> (
+    MatchResult,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoint>,
+) {
     let (pattern, subject) = (
         internal_term(definition, pattern),
         internal_term(definition, subject),
@@ -1062,14 +1120,23 @@ fn match_in(
 fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_equated() {
     let pairs = [
         ("a{}()", r#"box{}(\dv{SortInt{}}("1"))"#),
-        (r#"box{}(\dv{SortInt{}}("1"))"#, r#"box{}(\dv{SortInt{}}("2"))"#),
+        (
+            r#"box{}(\dv{SortInt{}}("1"))"#,
+            r#"box{}(\dv{SortInt{}}("2"))"#,
+        ),
     ];
     let definition = set_definition();
     for (pattern, subject) in pairs {
         let (result, readings, opened) =
             match_in(&definition, pattern, subject, ReadingMode::Default);
-        assert!(matches!(result, MatchResult::Failed(_)), "{pattern}: {result:?}");
-        assert_eq!((readings, opened), (vec![CONSTRUCTORS_UNLESS_EQUATED], None));
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{pattern}: {result:?}"
+        );
+        assert_eq!(
+            (readings, opened),
+            (vec![CONSTRUCTORS_UNLESS_EQUATED], None)
+        );
         let (result, readings, opened) =
             match_in(&definition, pattern, subject, ReadingMode::Strict);
         assert!(
@@ -1088,7 +1155,10 @@ fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_e
     for (pattern, subject) in pairs {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let (result, readings, opened) = match_in(&kompiled, pattern, subject, mode);
-            assert!(matches!(result, MatchResult::Failed(_)), "{mode:?} {pattern}: {result:?}");
+            assert!(
+                matches!(result, MatchResult::Failed(_)),
+                "{mode:?} {pattern}: {result:?}"
+            );
             assert_eq!((readings, opened), (vec![], None), "{mode:?} {pattern}");
         }
     }

@@ -524,6 +524,11 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// The symbol is a constructor that a sentence of the theory that is no claim equates with a
+    /// variable of its sort: a written equation `X = c(...)`, or the unit law a convention adds
+    /// at `unit{}()`. Read by [`Self::equated_with_variable`]. Read from the definition's
+    /// axioms and declarations as `injective_unequated` is, false until then.
+    pub(crate) equated_with_variable: bool,
     /// The symbol heads the left side of an equation that carries the axiom attribute
     /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
     /// every such equation it heads has no requires clause: the scope of
@@ -605,6 +610,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            equated_with_variable: false,
             anywhere_equated: false,
         }
     }
@@ -641,6 +647,7 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            equated_with_variable: false,
             anywhere_equated: false,
         }
     }
@@ -1087,6 +1094,24 @@ impl SymbolAttributes {
         self.constructor_equated
     }
 
+    /// The symbol is a constructor that a sentence of the theory that is no claim equates with
+    /// a variable of its sort, and so with terms of every constructor of its sort, itself
+    /// included: a written equation `X = c(...)` (`definition::variable_side_heads`), or the unit
+    /// law `c(K, e()) = K`, `c(e(), K) = K` a convention adds at `unit{}(e())`
+    /// (kk:t100-ctor-unit [ruling.kore] (2)). By kk:t396-ctor-attribute-alone (4) ("the test
+    /// is pairwise"; "a variable side speaks of c against every constructor of the sort") the
+    /// readings of the row part at such a symbol: its injectivity and its distinctness from
+    /// the sort's other constructors are no reading-free fact
+    /// (`term::head::ConstructorGround::ReadingFree`), and a step that rests on them asks the
+    /// row. Where the symbol heads no written equation's left side it stays a free constructor
+    /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
+    /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
+    /// 2026-12-01).
+    #[must_use]
+    pub(crate) fn equated_with_variable(&self) -> bool {
+        self.equated_with_variable
+    }
+
     /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
     /// declared with neither `function{}()` nor `constructor{}()`, an equation head
     /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
@@ -1193,6 +1218,8 @@ impl SymbolAttributes {
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.
             constructor_equated: _,
+            // Read from the definition's axioms and its `unit{}()` attributes, as a whole.
+            equated_with_variable: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
         } = self.clone();
@@ -3636,7 +3663,9 @@ fn held_below(
     if let Some((held, rest)) = held {
         return held || rest.as_ref().is_some_and(|rest| node(rest.attributes()));
     }
-    fold_children(kind, false, |found, child| found || node(child.attributes()))
+    fold_children(kind, false, |found, child| {
+        found || node(child.attributes())
+    })
 }
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
@@ -4623,9 +4652,8 @@ fn apart_step<'t>(
             .map_or_else(
                 || {
                     if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
-                        READING_PAIR.set(Some(
-                            READING_PAIR.get().map_or(pair, |met| met.min(pair)),
-                        ));
+                        READING_PAIR
+                            .set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
                     }
                     ApartStep::Undecided
                 },
@@ -7021,7 +7049,11 @@ mod tests {
             Sort::simple("Pair"),
         ));
         let pair_of = |left: &str, right: &str| {
-            Term::application(Arc::clone(&pair), Vec::new(), vec![float(left), float(right)])
+            Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![float(left), float(right)],
+            )
         };
         let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
         let apart = |left: &Term, right: &Term| left.apart_with(right, &undecided).is_some();
@@ -7397,12 +7429,14 @@ mod tests {
         assert!(wrap.rigid_normal_forms_under_functional_axiom());
         assert!(!wrap.has_rigid_normal_forms());
         {
-            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
             assert!(wrap.has_rigid_normal_forms());
             assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
         }
         {
-            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            let strict =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
             assert!(!wrap.has_rigid_normal_forms());
             assert_eq!(
                 strict.opened(),
@@ -7456,8 +7490,7 @@ mod tests {
         let term = |source: &str| {
             definition
                 .internalize_term(
-                    &k_rust_kore::kore::parser::parse_pattern(source)
-                        .expect("term should parse"),
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("term should parse"),
                     &[],
                 )
                 .expect("term should internalize")

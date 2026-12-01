@@ -1264,9 +1264,11 @@ pub(crate) enum ConstructorGround {
     /// (krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml, reason (4), "Where no
     /// sentence stands against it, it holds"; the readings part only where such a sentence
     /// stands, and on no junk). A free constructor ([`HeadRole::FreeConstructor`]) heads the
-    /// left side of no equation of the theory that is no claim, the unit law a convention adds
-    /// at `unit{}()` included (`SymbolAttributes::constructor_equated`), so this is the ground of
-    /// a clash of two free constructors, or one's decomposition, with no written sentence:
+    /// left side of no equation of the theory that is no claim
+    /// (`SymbolAttributes::constructor_equated`); where, beyond that, no such sentence equates
+    /// it with a variable of its sort, the unit law a convention adds at `unit{}()` included
+    /// (`SymbolAttributes::equated_with_variable`), this is the ground of a clash of two such
+    /// constructors, or one's decomposition, with no written sentence:
     /// `kseq` and `dotk` in a kompiled text, and every free constructor of a hand-written text
     /// without the sentences, two applications of one parametric name at distinct sort
     /// arguments included (two symbols that carry the attribute, reason (4)'s pairwise test;
@@ -1275,8 +1277,10 @@ pub(crate) enum ConstructorGround {
     ReadingFree,
     /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it, where the
     /// readings of kk:t396 part: a free constructor against a constructor that heads an
-    /// equation of the theory (`SymbolAttributes::constructor_equated`, the unit law of
-    /// kk:t100-ctor-unit included), or against a root no sentence of the forms can name (a
+    /// equation of the theory (`SymbolAttributes::constructor_equated`), the clash or the
+    /// decomposition of a free constructor a sentence equates with a variable of its sort (the
+    /// unit law of kk:t100-ctor-unit included, `SymbolAttributes::equated_with_variable`), or
+    /// a free constructor against a root no sentence of the forms can name (a
     /// domain value or a collection), which the no confusion of constructors does not speak of.
     /// A constructor against an injection is none of these: kk:t401-inj-ctor-distinct and
     /// kk:t399 are settled (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
@@ -1498,7 +1502,6 @@ pub(crate) fn anywhere_production_clash(left: &Term, right: &Term) -> bool {
 }
 
 impl UnvaluedHead {
-
     /// The case of the non-constructor `head` against a free constructor, for a reader that
     /// keeps only the symbols (a pre-filter): `None` where `head` is neither a function nor an
     /// `anywhere{}()` symbol, and where kk:t818-kore-anywhere-apart's row decides the pair
@@ -1527,12 +1530,15 @@ impl UnvaluedHead {
     }
 }
 
-/// Whether `symbol` is a free constructor ([`HeadRole::FreeConstructor`]): no sentence of the
-/// theory that is no claim equates its terms with others of its sort, so kk:t396's readings all
-/// state its injectivity and its distinctness from every other such constructor
-/// ([`ConstructorGround::ReadingFree`]).
+/// Whether `symbol` is a free constructor ([`HeadRole::FreeConstructor`]) of whose terms no
+/// sentence of the theory that is no claim speaks: it heads no such equation's left side
+/// (`SymbolAttributes::constructor_equated`), and none equates it with a variable of its sort,
+/// the unit law at `unit{}()` included (`SymbolAttributes::equated_with_variable`). So
+/// kk:t396's readings all state its injectivity and its distinctness from every other such
+/// constructor ([`ConstructorGround::ReadingFree`]).
 fn free_constructor(symbol: &super::Symbol) -> bool {
     symbol.attributes.head_role() == HeadRole::FreeConstructor
+        && !symbol.attributes.equated_with_variable()
 }
 
 /// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
@@ -1755,8 +1761,7 @@ impl Apart {
                 }
                 _ => false,
             };
-        (selected(left, right) || selected(right, left))
-            .then_some(Self::at(ApartLeaf::Injection))
+        (selected(left, right) || selected(right, left)).then_some(Self::at(ApartLeaf::Injection))
     }
 
     /// R-eq: disjoint denotations are equal exactly when both are empty.
@@ -2480,7 +2485,10 @@ mod tests {
                 None
             );
         }
-        assert_eq!(ConstructorGround::of_differing_roots(&one, &injection), None);
+        assert_eq!(
+            ConstructorGround::of_differing_roots(&one, &injection),
+            None
+        );
         // `kseq(X, Y)`'s decomposition reads nothing, and so does `d(1)`'s; a constant has no
         // decomposition.
         assert_eq!(

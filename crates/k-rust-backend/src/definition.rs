@@ -1539,15 +1539,60 @@ fn load_readings(
 /// states of the symbol's terms (the functional sentence `∃y. f(x̄) = y` among them), a rewrite
 /// axiom gives no value, and the caller passes no simplification: a simplification is a lemma
 /// outside the main semantics (user_manual.md:1388), so it narrows nothing (else the prelude's
-/// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). The unit law a
-/// convention adds at a symbol with `unit{}()` does mark; it is no written axiom, and a symbol
-/// with an algebraic attribute is left out of both rows' one way where those are read.
+/// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). Nor does the unit
+/// law a convention adds at a symbol with `unit{}()`: it is no written axiom, and its side `K`
+/// is a variable, which [`variable_side_heads`] reads (ruling a8, 2026-12-01). A symbol with an
+/// algebraic attribute is left out of both rows' one way where those are read.
 fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    if let Some((left, _)) = stated_equation(pattern) {
+        match left {
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } => {
+                heads.insert(Name::from(symbol.name.as_str()));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Add to `heads` the symbol at the top of the other side of an equation of `pattern` (read as
+/// [`equation_left_heads`] reads it) whose left side is a variable: `X = c(...)`. kk:t396-ctor-
+/// attribute-alone (4), "the test is pairwise": a variable side ranges over every term of its
+/// sort, so such a sentence speaks of `c` against every constructor of the sort, `c` itself
+/// included, and the readings of the row part there; it does not make `c` head the sentence's
+/// left side, so the default `constructors-unless-equated` keeps `c`'s no confusion (ruling a8,
+/// 2026-12-01). An equation whose left side is an application marks its head by
+/// [`equation_left_heads`] instead, whatever its right side.
+fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    if let Some((kore::Pattern::Variable(_), right)) = stated_equation(pattern) {
+        match right {
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } => {
+                heads.insert(Name::from(symbol.name.as_str()));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The two sides of the equation an axiom's pattern states, read as [`equation_left_heads`]
+/// reads it: through the `\forall` prefix at the top, then through the conclusion of an
+/// `\implies` and the left operand of an `\and`, to an `\equals`.
+fn stated_equation(pattern: &kore::Pattern) -> Option<(&kore::Pattern, &kore::Pattern)> {
     let mut body = pattern;
     while let kore::Pattern::Forall { body: inner, .. } = body {
         body = inner;
     }
-    equated_body_left_heads(body, heads);
+    loop {
+        match body {
+            kore::Pattern::Implies { right, .. } => body = right.as_ref(),
+            kore::Pattern::And { arguments, .. } => body = arguments.first()?,
+            kore::Pattern::Equals { left, right, .. } => {
+                return Some((left.as_ref(), right.as_ref()));
+            }
+            _ => return None,
+        }
+    }
 }
 
 /// Whether the equation `pattern` (an axiom's pattern, its `\forall` prefix read through as
@@ -1570,26 +1615,6 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
     match body {
         kore::Pattern::Implies { left, .. } => conditions(left),
         _ => false,
-    }
-}
-
-/// [`equation_left_heads`] below the axiom's `\forall` prefix.
-fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
-    match pattern {
-        kore::Pattern::Implies { right, .. } => equated_body_left_heads(right, heads),
-        kore::Pattern::And { arguments, .. } => {
-            if let Some(first) = arguments.first() {
-                equated_body_left_heads(first, heads);
-            }
-        }
-        kore::Pattern::Equals { left, .. } => match left.as_ref() {
-            kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } => {
-                heads.insert(Name::from(symbol.name.as_str()));
-            }
-            _ => {}
-        },
-        _ => {}
     }
 }
 
@@ -4250,6 +4275,15 @@ impl BackendDefinition {
         // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
         let mut anywhere_heads = BTreeSet::new();
         let mut conditioned_anywhere_heads = BTreeSet::new();
+        // The constructors a no-claim sentence equates with a variable of their sort, of which
+        // kk:t396's readings part though no equation's left side is theirs
+        // (`SymbolAttributes::equated_with_variable`): the other side of a written equation
+        // whose left side is a variable (`variable_side_heads`), and every symbol declared with
+        // `unit{}()`, whose unit law `c(K, e()) = K`, `c(e(), K) = K` a convention adds
+        // (kk:t100-ctor-unit [ruling.kore] (2)). At a declaration of another shape than that
+        // law's `c : S, S -> S` the law's form is open (the same paragraph); the symbol is
+        // marked too, so that no step reads its no confusion as every reading's.
+        let mut variable_equated = declared_with(KoreAttribute::Unit);
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4264,6 +4298,7 @@ impl BackendDefinition {
                     && !attributes.has(KoreAttribute::Simplification)
                 {
                     equation_left_heads(pattern, &mut equated);
+                    variable_side_heads(pattern, &mut variable_equated);
                     if attributes.has(KoreAttribute::Anywhere) {
                         if equation_has_requires(pattern) {
                             equation_left_heads(pattern, &mut conditioned_anywhere_heads);
@@ -4286,6 +4321,12 @@ impl BackendDefinition {
                 && equated.contains(name)
             {
                 Arc::make_mut(symbol).attributes.constructor_equated = true;
+            }
+            if symbol.attributes.declares_constructor()
+                && symbol.attributes.is_constructed()
+                && variable_equated.contains(name)
+            {
+                Arc::make_mut(symbol).attributes.equated_with_variable = true;
             }
         }
         for name in declared_with(KoreAttribute::Functional) {
@@ -4800,7 +4841,11 @@ impl BackendDefinition {
         let SortNode::Application { name, .. } = sort.node() else {
             return None;
         };
-        let played = played_roles(self.sorts.get(name)?.collection.as_ref()?, name, &self.symbols);
+        let played = played_roles(
+            self.sorts.get(name)?.collection.as_ref()?,
+            name,
+            &self.symbols,
+        );
         let CollectionSort::List(names) = &played else {
             return None;
         };
@@ -7528,6 +7573,39 @@ mod tests {
         );
         assert!(left_heads(&format!(r"\or{{R}}({forall}, \bottom{{R}}())")).is_empty());
         assert!(left_heads(&format!(r"\not{{R}}({forall})")).is_empty());
+    }
+
+    /// The symbols `variable_side_heads` marks in the axiom pattern `source`.
+    fn variable_side(source: &str) -> BTreeSet<Name> {
+        let mut heads = BTreeSet::new();
+        variable_side_heads(
+            &parse_pattern(source).expect("the axiom parses"),
+            &mut heads,
+        );
+        heads
+    }
+
+    /// kk:t396 (4)'s variable side: `X = c(...)` marks `c` as equated with a variable and leaves
+    /// the left-side test unmarked, while `c(...) = X` is the contrast, `c` heading the left
+    /// side and no variable-side mark. Both read through the `\forall` prefix and a requires
+    /// clause as the left-side test does; an application on both sides marks no variable side.
+    #[test]
+    fn a_variable_left_side_marks_the_other_side_only() {
+        let variable_left = r"\equals{SortS{}, R}(X:SortS{}, c{}(Y:SortS{}))";
+        let constructor_left = r"\equals{SortS{}, R}(c{}(Y:SortS{}), X:SortS{})";
+        let c = BTreeSet::from([Name::from("c")]);
+        assert_eq!(variable_side(variable_left), c);
+        assert!(left_heads(variable_left).is_empty());
+        assert_eq!(
+            variable_side(&format!(
+                r"\forall{{R}}(X:SortS{{}}, \implies{{R}}(\top{{R}}(), {variable_left}))"
+            )),
+            c
+        );
+        assert!(variable_side(constructor_left).is_empty());
+        assert_eq!(left_heads(constructor_left), c);
+        assert!(variable_side(r"\equals{SortS{}, R}(k{}(X0:SortNat{}), c{}())").is_empty());
+        assert!(variable_side(&format!(r"\not{{R}}({variable_left})")).is_empty());
     }
 
     /// Adding an application of an attribute to an axiom leaves the digest unchanged exactly

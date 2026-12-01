@@ -153,6 +153,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `constructors-unless-equated`). Its unset line is left out: no
                         // constructor of these pins' definitions heads an equation.
                         | "constructor_equated: false,"
+                        // `SymbolAttributes::equated_with_variable`, added later (kk:t396 (4)'s
+                        // variable side, the unit law of kk:t100 included). Its unset line is
+                        // left out: no constructor of these pins' definitions carries
+                        // `unit{}()` or stands against a variable in an equation.
+                        | "equated_with_variable: false,"
                         // `TermAttributes`' `reading_float`, added later: whether a term holds
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
