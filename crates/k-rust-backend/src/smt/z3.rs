@@ -1885,7 +1885,11 @@ mod tests {
         );
         let strict = ReadingScope::enter(ReadingMode::Strict);
         assert_eq!(
-            solver.check_predicates(std::slice::from_ref(&holds), &s, &[holds.clone()]),
+            solver.check_predicates(
+                std::slice::from_ref(&holds),
+                &s,
+                std::slice::from_ref(&holds)
+            ),
             Ok(Ok(Validity::Contingent))
         );
         assert_eq!(

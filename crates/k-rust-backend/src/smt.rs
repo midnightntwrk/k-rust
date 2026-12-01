@@ -2173,13 +2173,12 @@ impl TranslationState {
                 if equated {
                     self.equated_names.insert(term.clone(), name.clone());
                 }
-                let head = match term.kind() {
-                    TermKind::Application { symbol, .. }
-                        if symbol.attributes.head_role() == HeadRole::FreeConstructor =>
-                    {
-                        Some(symbol.clone())
-                    }
-                    _ => None,
+                let head = if let TermKind::Application { symbol, .. } = term.kind()
+                    && symbol.attributes.head_role() == HeadRole::FreeConstructor
+                {
+                    Some(symbol.clone())
+                } else {
+                    None
                 };
                 let decomposes = head.as_ref().is_some_and(|head| {
                     matches!(
@@ -2240,15 +2239,12 @@ impl TranslationState {
             }
             let value = if self.owed_within(argument).owes_nothing() {
                 self.translate_term(argument).ok()
+            } else if let TermKind::Application { symbol, .. } = argument.kind()
+                && symbol.attributes.one_value_rests_on_constructor_reading()
+            {
+                self.note_occurrence(argument)
             } else {
-                match argument.kind() {
-                    TermKind::Application { symbol, .. }
-                        if symbol.attributes.one_value_rests_on_constructor_reading() =>
-                    {
-                        self.note_occurrence(argument)
-                    }
-                    _ => None,
-                }
+                None
             };
             let Some(value) = value else {
                 continue;

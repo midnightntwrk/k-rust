@@ -523,7 +523,7 @@ fn occurs_not_positive(
     let in_term = |term: &Term| {
         variables
             .iter()
-            .any(|variable| term.attributes().variables.contains(*variable))
+            .any(|variable| term.attributes().variables.contains(variable))
     };
     match predicate {
         Predicate::True | Predicate::False => false,
