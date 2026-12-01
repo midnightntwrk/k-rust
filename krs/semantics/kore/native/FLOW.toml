@@ -1106,8 +1106,9 @@ command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 2048
-identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
+identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
 answers = "answers-l2/"
+calls = { identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
@@ -1213,8 +1214,9 @@ command = ["bun", "adapters/llvm-direct.mts"]
 given = "inputs"
 time_ms = 600000
 memory_mb = 2048
-identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"], env = ["LLVM_DIRECT_BINDING"] }
+identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"] }
 answers = "answers-llvm/"
+calls = { identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal
