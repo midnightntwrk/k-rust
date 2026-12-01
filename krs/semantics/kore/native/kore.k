@@ -10966,11 +10966,13 @@ module KORE-NATIVE
   rule widthValue("MINT.round", rwN(W), ListItem(hMInt(N, U))) => mintRound(W, N, U)
   syntax HVal ::= mintRound(Int, Int, Int)   [function, total, symbol(mintRound)]   // the result's width, the argument's width, its unsigned reading
                 | mintRoundAt(Int, Int, Int) [function, total, symbol(mintRoundAt)] // the same, two widths that differ
-  // Existence basis (a8's ruling 2026-12-01 23:50), OWED (H2NONE2): t562 (4) rests on "total", the K
-  // declaration's sentence, which reaches the KORE symbol only through (a) or (d); the rule should
-  // answer hDeclSilent, but MINT.round's value is read through mintParamAt, which does not read
-  // hDeclSilent yet (only hookApp's declSilentEv does), so the change waits on that reader.
-  rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N
+  // Existence basis (a8's ruling 2026-12-01 23:50): t562 (4) rests on "total", the K declaration's
+  // sentence, which reaches the KORE symbol only through a written functional axiom (basis (a)) or
+  // functional{}() alone (basis (d)). So the rule answers hDeclSilent, which mintParamAt decides by the
+  // text's own one-value fact at the instance (section 9's declSilentEv; a8 2026-12-02 01:40, H2NONE3):
+  // the unnamed application where it is written, t468's rest (t405 (14)) where it is not.
+  // Alternative: t562-round-same-width-basis-unread (hUnnamed whatever the text writes).
+  rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hDeclSilent requires W ==Int N
   rule mintRound(W, N, U) => mintRoundAt(W, N, U) requires W =/=Int N
   syntax MInt{4}   ::= mr8to4(MInt{8})     [function, total, symbol(mr8to4)]
   syntax MInt{16}  ::= mr8to16(MInt{8})    [function, total, symbol(mr8to16)]
@@ -19789,8 +19791,9 @@ module KORE-NATIVE
   // at a positive ordinate and the positive zero it is pi/2, irrational, no datum, no rounding stated,
   // and the operation is not total, so its value is the reading's some-or-none: the application stays,
   // a residual (t532-quarter-turn-rest). The origin: the declaration's (rule t532-origin-declared).
-  // Elsewhere (a negative or a negative zero operand, (1.0, 1.0)'s irrational angle, other formats;
-  // t532 (3), (6)) not read yet.
+  // Both operands positive (t532 (3)'s (1.0, 1.0)): the declaration's (rule
+  // t532-positive-angle-declared). Elsewhere (a negative or a negative zero operand; t532 (3), (6)) not
+  // read yet.
   // Alternative: abscissa-first, t532-abscissa-first-taken (the ordinate second).
   syntax HVal ::= fAtan2(FDat, FDat)       [function, total, symbol(fAtan2)]
                 | fAtan2Pt(Float, Float)   [function, total, symbol(fAtan2Pt)]   // the ordinate, the abscissa
@@ -19818,14 +19821,15 @@ module KORE-NATIVE
   // t468's rest, t405 (14)). Alternative: t532-origin-ticket-taken (the ticket the origin answered
   // before FLOAT145).
   rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0
-  syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
+  syntax HVal ::= fAtan2By(Bool, Bool, Bool) [function, total, symbol(fAtan2By)]   // the angle zero, the quarter turn, both operands positive
   // The quarter turn's test takes two formats too (FLOAT145): t145 decides only the result's format,
   // and the one-format answer at the quarter turn is the declaration's at every format (below).
   rule fAtan2Pt(O, A)
     => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
-                A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+                A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0,
+                O >Float 0.0 andBool A >Float 0.0)
     requires notBool (O ==Float 0.0 andBool A ==Float 0.0)
-  rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
+  rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _, _) => hZeroAny(53, 11)
   // The quarter turn (FLOATNAN3, k-rust-a8's ruling (b) of 2026-12-01): pi/2 is no datum and no
   // sentence names a rounding, so no sentence states a value, and whether there is one is the
   // declaration's: rule t532-quarter-turn-declared answers hDeclSilent, decided by the text's own
@@ -19843,8 +19847,18 @@ module KORE-NATIVE
   // reason, last paragraph), so its some-value states no existence here (before FLOAT145 the test asked
   // fOneFmt and two formats answered the ticket below). The angle zero keeps binary64: its value, a zero of the
   // format, is the sentence's, and t532 reads it at binary64 operands.
-  rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hDeclSilent
-  rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
+  rule [t532-quarter-turn-declared]: fAtan2By(false, true, _) => hDeclSilent
+  // Both operands positive (a8's ruling 2026-12-02 01:40, H2NONE3; t532 (3)'s (1.0, 1.0)): two data
+  // are finite and rational (1478-1490), so Y / X is a positive rational and the angle atan(Y / X) is
+  // irrational (were it a rational r > 0, tan(r) = Y / X would be transcendental, Lindemann-Weierstrass),
+  // the value of no datum of any format. Row atan2-argument-order fixes the order only, and no decided
+  // row gives atan2 a rounding (float-transcendental-rounding covers log, tan, asin and acos only). So no
+  // sentence states a value, and whether there is one is the declaration's: hDeclSilent, decided by the
+  // text's own one-value fact (section 9's declSilentEv; at a text with no functional axiom of atan2,
+  // t468's rest, t405 (14)), as at the origin and the quarter turn. At one format or two (FLOAT145: t145
+  // decides only the result's format). Alternative: t532-positive-angle-ticket-taken (the ticket).
+  rule [t532-positive-angle-declared]: fAtan2By(false, false, true) => hDeclSilent
+  rule fAtan2By(false, false, false) => hTicket(ticketFloatPointUnread())
   // Float2String (1806-1808, 1813), total: kk:t471-float2string-spelling (settled), exactly one
   // string at every Float, which the text names none of. At a number the unnamed string hF2s(D), whose
   // String2Float is D (rule t471-float2string-unnamed); at a NaN literal and a token one string too,
@@ -20463,9 +20477,10 @@ module KORE-NATIVE
   rule mintParamAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => mintParamBy(`kore'App`(F, Ss, Vs), hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,
+    => mintParamBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // hDeclSilent decided by the fact at the instance (H2NONE3, a8 2026-12-02 01:40, t562)
+              hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,
               hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
-              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E
