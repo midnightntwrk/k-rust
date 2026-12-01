@@ -2017,7 +2017,7 @@ misunderstanding = "INT.bitRange's no value at IDX < 0 or LEN < 0, which K's tex
 
 [[mutation]]
 id = "t201-sext-nonpositive-stated-unread"
-misunderstanding = "INT.signExtendBitRange's no value at IDX < 0 or LEN <= 0, which K's text states (kk:t201-int-bitrange, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with sx's one-value sentence written, sx(5, 0, 0) has no allowed denotation and the text has no model. native/controls/c4214-h2none-t201-sext-zero-length-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+misunderstanding = "INT.signExtendBitRange's no value at IDX < 0 or LEN <= 0, which K's text states (kk:t201-int-bitrange, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with sx's one-value sentence written, sx(5, 0, 0) has no allowed denotation and the text has no model. native/controls/c4214-h2none-t201-sext-zero-length-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured 2026-12-02: H2NONE3's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none-5 f514ce987e; answer.ts --expect read by H2NONE4: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t201-sext-nonpositive-stated-no-value]: sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <=Int 0'''
@@ -2025,7 +2025,7 @@ misunderstanding = "INT.signExtendBitRange's no value at IDX < 0 or LEN <= 0, wh
 
 [[mutation]]
 id = "t203-powmod-zero-stated-unread"
-misunderstanding = "INT.powmod's no value at C = 0, which K's text states (kk:t203-int-powmod, settled, its (4); kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with pm's one-value sentence written, pm(2, 3, 0) has no allowed denotation and the text has no model. native/controls/c4215-h2none-t203-powmod-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+misunderstanding = "INT.powmod's no value at C = 0, which K's text states (kk:t203-int-powmod, settled, its (4); kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with pm's one-value sentence written, pm(2, 3, 0) has no allowed denotation and the text has no model. native/controls/c4215-h2none-t203-powmod-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured 2026-12-02: H2NONE3's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none-6 69b592fc44; answer.ts --expect read by H2NONE4: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t203-powmod-zero-stated-no-value]: powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2NoneStated requires C ==Int 0'''
@@ -2083,7 +2083,7 @@ misunderstanding = "BYTES.memset's no value at a value outside -128 to 127, the 
 
 [[mutation]]
 id = "t562-round-same-width-basis-unread"
-misunderstanding = "roundMInt at one width is read as the unnamed value whatever the text writes, on K's declaration \"total\" alone. Against k-rust-a8's existence ruling of 2026-12-01 23:50 and its ruling of 2026-12-02 01:40 (t562 via mintParamAt): K's \"total\" reaches a KORE symbol only through a written functional axiom (basis (a)) or functional{}() alone (basis (d)); where the text writes neither, only the declaration constrains the application, t468's point, decided rest (t405 (14)). native/controls/c4252-h2none3-t562-round-same-width-rest kills it: rsame declared function only, go => c(rsame(5p8)), c(X) => d; under the defaults \\and(d, \\ceil(rsame(5p8))); taken, {d}"
+misunderstanding = "roundMInt at one width is read as the unnamed value whatever the text writes, on K's declaration \"total\" alone. Against k-rust-a8's existence rulings of 2026-12-01 23:50 and 2026-12-02 05:00 and its ruling of 2026-12-02 01:40 (t562 via mintParamAt): the application's existence needs a basis that reaches the text, a written functional axiom (basis (a)), functional{}() (basis (d)) or function{}() with total{}() on the declaration (basis (e)); where the text writes none, only the declaration constrains the application, t468's point, decided rest (t405 (14)). native/controls/c4252-h2none3-t562-round-same-width-rest was written to kill it (rsame declared function only, go => c(rsame(5p8)), c(X) => d; under the defaults \\and(d, \\ceil(rsame(5p8)))), predicting {d}. NOT KILLED, measured 2026-12-02 (H2NONE3's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none3-5 10da5b320c; answer.ts --expect read by H2NONE4): the mutant answers unsupported KK-WAVE0-L3-UNSTATED at c4252, a ticket, which is no kill (k-rust-a8's OVERASK ruling). The edit cannot realize the reading it is named for: mintParamAt passes the hook's value through unnTotal with the instance's one-value fact, and unnTotal(false, hargsUnnamed) gives hargsNoDv, the unstated ticket kore.k answered here before H2NONE3, while where a fact is written both sides give the unnamed application. So on every input the mutant agrees with kore.k or answers a ticket, and no value kills it (t481-least-fixpoint-taken's shape). Tabled for k-rust-a8: retire by construction, or an edit that gives the unnamed value past unnTotal"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hDeclSilent requires W ==Int N'''
@@ -2091,7 +2091,7 @@ misunderstanding = "roundMInt at one width is read as the unnamed value whatever
 
 [[mutation]]
 id = "t145-nan-two-formats-no-value-taken"
-misunderstanding = "A NaN literal beside a datum of another format under +Float, -Float, *Float or /Float is read as no value. Against kk:t145-float-arith-two-formats's decided some-value (the sum has a value exactly where the one-format sum does; t145's reason, last paragraph: 1.0f +Float NaN is a NaN of a format the text does not name) with kk:t837-float-arith-nan-operand's decided nan-propagates. native/controls/c4253-h2none3-t145-single-plus-nan-unnamed kills it: go => c(add(1.0f, NaN)), c(X) => d; under the defaults {d}; taken, {} (go's rule applied with no successor, applied-blocks)"
+misunderstanding = "A NaN literal beside a datum of another format under +Float, -Float, *Float or /Float is read as no value. Against kk:t145-float-arith-two-formats's decided some-value (the sum has a value exactly where the one-format sum does; t145's reason, last paragraph: 1.0f +Float NaN is a NaN of a format the text does not name) with kk:t837-float-arith-nan-operand's decided nan-propagates. native/controls/c4253-h2none3-t145-single-plus-nan-unnamed kills it: go => c(add(1.0f, NaN)), c(X) => d; under the defaults {d}; taken, {} (go's rule applied with no successor, applied-blocks) (measured 2026-12-02: H2NONE3's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none3-6 723fdd0d96; answer.ts --expect read by H2NONE4: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t145-nan-two-formats-unnamed]: fArithNan(false, A, B) => hUnnamed requires fNaNPair(A, B)'''
@@ -2099,19 +2099,28 @@ misunderstanding = "A NaN literal beside a datum of another format under +Float,
 
 [[mutation]]
 id = "t532-origin-no-value-taken"
-misunderstanding = "atan2Float at the origin is read as no value, as if the text stated the absence. Against kk:t532-float-atan2 (3) (a silence under both readings, kept at two formats by t145's reason) and k-rust-a8's existence ruling of 2026-12-01 23:50: no sentence states a value or its absence, so only the declaration constrains the application, t468's point, decided rest where the text writes no one-value fact (t405 (14)). native/controls/c4250-h2none3-t532-atan2-origin-rest kills it: under the defaults \\and(d, \\ceil(at2(0.0, 0.0))); taken, {}"
+misunderstanding = "atan2Float at the origin is read as no value, as if the text stated the absence. Against kk:t532-float-atan2 (3) (a silence under both readings, kept at two formats by t145's reason) and k-rust-a8's existence ruling of 2026-12-01 23:50: no sentence states a value or its absence, so only the declaration constrains the application, t468's point, decided rest where the text writes no one-value fact (t405 (14)). native/controls/c4250-h2none3-t532-atan2-origin-rest kills it: under the defaults \\and(d, \\ceil(at2(0.0, 0.0))); taken, {} (measured 2026-12-02: H2NONE3's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none3-7 71ba6b7c02; answer.ts --expect read by H2NONE4: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0'''
   replace = '''rule [t532-origin-declared]: fAtan2Pt(O, A) => hNoValue requires O ==Float 0.0 andBool A ==Float 0.0'''
 
-[[mutation]]
-id = "t532-quarter-turn-unnamed-taken"
-misunderstanding = "atan2Float's quarter turn, pi/2, is read as the unnamed value whatever the text declares. Against k-rust-a8's ruling (b) of 2026-12-01 (FLOATNAN3) and its existence ruling of 2026-12-01 23:50: pi/2 is no datum and no sentence names a rounding, so whether there is a value is the declaration's, t468's rest where the text writes no one-value fact of atan2 (t405 (14)). native/controls/c4251-h2none3-t532-quarter-turn-rest kills it: under the defaults \\and(d, \\ceil(at2(1.0, 0.0))); taken, {d}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hDeclSilent'''
-  replace = '''rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hUnnamed'''
+# t532-quarter-turn-unnamed-taken is retired (H2NONE4; k-rust-a8's FLOAT rounding ruling of 2026-12-02
+#   02:00, which supersedes the ground it was written on). It read atan2Float's quarter turn, pi/2, as
+#   the unnamed value whatever the text declares, against the then reading that no sentence names a
+#   rounding, so the value's existence was the declaration's (t468's rest). Under the 02:00 ruling an
+#   irrational angle under ordinate-first, pi/2 included, takes the nearest-even default (registry
+#   parameter float-atan2-irrational-rounding; t532 (3a)), "whatever the declaration says of
+#   totality: the rounding names the value" (kdfloatround's c3937 and c4270). So at its killer,
+#   c4251-h2none3-t532-quarter-turn-rest (go => c(at2(1.0, 0.0)), c(X) => d, at2 function only), the
+#   end by meaning is {d}, the very answer the mutant gave there (measured 2026-12-02: H2NONE3's
+#   desktop chain, branch m-h2none3-8 d41213d93c, answer.ts --expect: done({d}) against c4251's then
+#   end \and(d, \ceil(at2(1.0, 0.0)))). The kill was against an end the ruling withdrew, and no value
+#   of this site separates the unnamed datum from the nearest-even one while kore.k computes no
+#   rounding (FLOATROUND's ticketFloatPointUnread). The alternative that stands at this point is
+#   FLOATROUND's t532-irrational-angle-rest-taken (the declaration's reading), killed at c3937/c4270.
+#   c4251 went with it (an end by meaning would be {d}, which this branch's kore.k, still main's
+#   t532-quarter-turn-declared, does not give until FLOATROUND lands), and so did its PREMISES row.
 
 [[mutation]]
 id = "t175-some-value-taken"

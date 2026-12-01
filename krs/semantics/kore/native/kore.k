@@ -19823,8 +19823,9 @@ module KORE-NATIVE
   // silence (its reason's last paragraph: atan2Float(0.0f, 0.0) "keeps kk:t532-float-atan2 (3)'s
   // silence"). So only the declaration constrains it, as at a NaN operand: hDeclSilent, decided by the
   // text's own one-value fact (section 9's declSilentEv; at a text with no functional axiom of atan2,
-  // t468's rest, t405 (14)). Alternative: t532-origin-ticket-taken (the ticket the origin answered
-  // before FLOAT145).
+  // t468's rest, t405 (14)). Alternative: t532-origin-no-value-taken (the origin read as no value, as
+  // if a sentence stated the absence; killed by value at c4250). The ticket the origin answered before
+  // FLOAT145 is no reading, so it has no mutation.
   rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0
   syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
   // The quarter turn's test takes two formats too (FLOAT145): t145 decides only the result's format,
