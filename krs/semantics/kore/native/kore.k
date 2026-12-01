@@ -7267,7 +7267,9 @@ module KORE-NATIVE
   //     may constrain f there, and open would claim that the readings alone decide the end
   //     (../SCHEMA.md 2.3). Since UNREADEQ also a covered one, where the equations or equalities
   //     give a value and a sentence no reader takes applies f (coveredBy, section 7, rule
-  //     [unreadeq-covered-ticket]): the same construct, so the same ticket.
+  //     [unreadeq-covered-ticket]): the same construct, so the same ticket. Since CTORPREM3 also a
+  //     constructor's application whose equalities give a value, where a sentence no reader takes
+  //     applies the constructor (ctorUnreadBy, section 7, rule [ctorprem3-unread-ctor-ticket]).
   //   KK-EQ-SILENT: an unnamed value inspected. At an uncovered application of f whose one-value
   //     fact is written a value exists and the text names none (kk:t14-total-no-equation); the value
   //     is the application itself (unnamedValue), and where nothing inspects it the end holds it.
@@ -8209,7 +8211,63 @@ module KORE-NATIVE
   rule symKind(Sy, At, F:KoreSymbolId)
     => #if ctorSym(Sy, At, F) #then ctorKind #else #if fnSym(Sy, At, F) #then fnKind #else otherKind #fi #fi
   syntax EvRes ::= evApp(SymKind, Ctx, Map, List, KoreSymbolId, EvArgs) [function, total, symbol(evApp)]
-  rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A))
+  rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)))
+  // A constructor's application beside a sentence no reader takes that applies the constructor
+  // (CTORPREM3, k-rust-a8's ruling (1) of 2026-12-02, binding; the constructor's counterpart of
+  // UNREADEQ's covered application, rule [unreadeq-covered-ticket], section 7). kk:t12-eq-priority-
+  // owise [ruling.kore] (3rd bullet) makes such a sentence, no equation axiom, a sentence of the
+  // theory as written. Its form is one no reader holds, so kore.k cannot tell what it states of
+  // Q(Vs): it may equate Q(Vs) with another term (and so join what a later match takes apart), or
+  // leave the text no model (kk:t836-written-facts-no-denotation's kind, as at
+  // native/controls/c2069-kreadctor7-t12-premise-no-model, whose constructor equation, left unread,
+  // is the only route by which the run reaches the clash). Q(Vs) denotes its own element in every
+  // model of the text, but a text with no model has no final configuration in any model
+  // (kk:t340-hook-eq-values [ruling] (6)), so the value the constructor's equalities give (Q(Vs),
+  // a right side's value, or the empty value of an empty argument) is not the end: the answer is
+  // the ticket of the construct, the sentence kore.k does not read, KK-EQ-OFF-FORM, one construct
+  // one ticket (k-rust-a8's ruling of 2026-11-30, KDONETICKET). The empty value tickets too: an
+  // empty application denotes the empty set in every model, but the unread sentence may still
+  // leave the text no model. A no model stands (a sentence added to a theory with no model leaves
+  // it none); a fork is evaluated again under each reading and meets this test there; any other
+  // stop is already no value. Before CTORPREM3 the sentence was asked about at a function's
+  // application only (cxUnread at coveredBy and uncoveredBy), and a constructor's term stood beside
+  // it (mutation ctorprem3-unread-ctor-ignored; native/controls/c4380-ctorprem3-unread-ctor-
+  // equation-no-model).
+  //   - The gate (a8's: could the unread form constrain what this end rests on). Bool-dispatched:
+  //     cxUnread first, then, only where it holds, whether a sentence no reader takes (UNREADEQ's
+  //     offSyms over the unread part of cxSens: no simplification, no readAxiom or ovlAxiom
+  //     sentence, none ovlInvRecord reads, less the constructor equations and the overload axioms
+  //     their readers hold) applies F and is not set aside below, then whether the result is a
+  //     value (coveredVal).
+  //   - Set aside: a no-junk sentence \or{S}(D1, .., Dn) (njAt) with a base (njBase) and no
+  //     over-count (njOnlyGens), the two conditions of rule [t423-condnf-nojunk-apart] (k-rust-a8's
+  //     ruling (5) of 2026-11-30, CONDNFNARROW2). It states only that every element of S is a
+  //     generator's value (t710 (2), (5)); it equates no two terms, and Q(Vs), F one of its
+  //     generators, is such a value in every model. Under the two conditions the elements the
+  //     generators build from the other sorts' carriers are, in a model of the other sentences, a
+  //     carrier of S at which every sentence kore.k reads at S holds and the no-junk sentence holds
+  //     too (that rule's argument): the sentence leaves the text a model wherever the read
+  //     sentences do, and every verdict kore.k decides holds in every model of the read sentences,
+  //     so in every model of the text, and the value denotes the finals there. Where either
+  //     condition fails (no base: S may be left empty; an over-count: S's carrier may be too
+  //     small for the read apartness) the sentence may leave the text no model, and it counts.
+  //   - A parametric constructor's application (an injection) is not on this path (ev reads an
+  //     application with no sort argument only), so the gate needs no sort test.
+  syntax EvRes ::= ctorUnreadBy(Ctx, KoreSymbolId, Bool, EvRes) [function, total, symbol(ctorUnreadBy)]
+                 | ctorOffBy(Bool, Bool, EvRes)                 [function, total, symbol(ctorOffBy)]
+  syntax Bool  ::= ctorOffApplies(List, Facts, KoreSymbolId)    [function, total, symbol(ctorOffApplies)]   // cxSens, the facts, F
+                 | ctorOffOne(Bool, KorePattern, Facts)         [function, total, symbol(ctorOffOne)]
+  rule ctorUnreadBy(_, _, false, E) => E
+  rule ctorUnreadBy(Cx, F:KoreSymbolId, true, E) => ctorOffBy(ctorOffApplies(cxSens(Cx), cxFa(Cx), F), coveredVal(E), E)
+  rule [ctorprem3-unread-ctor-ticket]: ctorOffBy(true, true, _) => evStop(unsupported(ticketOffForm()))
+  rule ctorOffBy(true, false, E) => E
+  rule ctorOffBy(false, _, E) => E
+  rule ctorOffApplies(.List, _, _) => false
+  rule ctorOffApplies(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => ctorOffOne(F in offSyms(ListItem(stated(Vs, P, As)), At, Sy), P, facts(Fu, Di, In, At, Sy)) orBool ctorOffApplies(L, facts(Fu, Di, In, At, Sy), F)
+  rule ctorOffApplies(ListItem(_) L, Fa, F:KoreSymbolId) => ctorOffApplies(L, Fa, F) [owise]
+  rule ctorOffOne(false, _, _) => false
+  rule [ctorprem3-nojunk-aside]: ctorOffOne(true, P:KorePattern, Fa) => notBool (njAt(P) andBool njBase(Fa, P) andBool njOnlyGens(Fa, P))
   // The equalities of a constructor-like symbol: the overload axiom of a constructor overloading a
   // function (section 3b, rule [t330-overload-equal-read]) and, judged after it, a written
   // equation between constructor terms (written(E), below; section 6, ctorEquality). At the
