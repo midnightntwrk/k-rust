@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 
 use k_rust::{
     backend::{
-        Backend, BackendOptions, CollectionRoleOutput, KoreSearchResponse, PickOutput,
-        ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse, UnwritableOutput,
+        Backend, BackendOptions, CollectionRoleOutput, ExecuteRequest, HeldExecutionResult,
+        InProcess, KoreExecutionResult, KoreSearchResponse, ObservedRequest, PickOutput,
+        ProbeRules, ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse,
+        UnwritableOutput,
     },
     builtin::embedded,
     direct_answer::{
@@ -516,50 +518,62 @@ fn every_search_forms_json_marks_a_state_holding_an_unwritable_list() {
     }
 }
 
+/// `Backend::run_cli`, the run of `krun` and `kore-exec`, from `a` on the text whose run ends at
+/// the empty list, with `roles` hooked, as a search where `search`, else as an execution.
+fn run_driver(
+    roles: &[&str],
+    search: Option<k_rust::backend::execution::SearchRunOptions>,
+) -> Result<k_rust::backend::execution::BackendRunOutput, Box<dyn std::error::Error>> {
+    use k_rust::backend::execution::BackendRunOptions;
+    use k_rust_backend::{rewrite::ExecutionMode, simplify::DEFAULT_MAX_SIMPLIFICATION_ITERATIONS};
+    let mut backend = empty_list_backend(roles);
+    let (initial, request_literals) = backend.internalize_executable(None, &start()).unwrap();
+    let function_symbols = backend
+        .select_definition(None)
+        .unwrap()
+        .function_symbol_names();
+    backend.run_cli(
+        None,
+        initial,
+        BackendRunOptions {
+            depth: u64::MAX,
+            max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
+            breadth_limit: None,
+            execute_to_branch: false,
+            cut_point_rules: Default::default(),
+            terminal_rules: Default::default(),
+            strategy: ExecutionMode::Any,
+            search,
+            match_target: None,
+            function_symbols,
+            stop_leaves: None,
+            step_timeout: None,
+            moving_average_timeout: false,
+            capture_stdout: false,
+            execution_input: None,
+            request_literals,
+            start_readings: Vec::new(),
+            reading_mode: Default::default(),
+            named_readings: Default::default(),
+        },
+    )
+}
+
 /// `krun`'s and `kore-exec`'s search (`Backend::run_cli`) prints one pattern, which has no place
 /// for the mark, so a search whose match holds the unwritable empty list is refused, naming the
 /// sort, the role and the entry; where the unit is played, the same search prints its result.
 #[test]
 fn the_run_drivers_search_refuses_a_match_holding_an_unwritable_list() {
-    use k_rust::backend::execution::{BackendRunOptions, SearchRunOptions};
-    use k_rust_backend::{
-        rewrite::ExecutionMode, search::SearchType, simplify::DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
-    };
+    use k_rust::backend::execution::SearchRunOptions;
+    use k_rust_backend::search::SearchType;
     let run = |roles: &[&str]| {
-        let mut backend = empty_list_backend(roles);
-        let (initial, request_literals) = backend.internalize_executable(None, &start()).unwrap();
-        let function_symbols = backend
-            .select_definition(None)
-            .unwrap()
-            .function_symbol_names();
-        backend.run_cli(
-            None,
-            initial,
-            BackendRunOptions {
-                depth: u64::MAX,
-                max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
-                breadth_limit: None,
-                execute_to_branch: false,
-                cut_point_rules: Default::default(),
-                terminal_rules: Default::default(),
-                strategy: ExecutionMode::Any,
-                search: Some(SearchRunOptions {
-                    search_type: SearchType::Final,
-                    pattern: None,
-                    bound: None,
-                }),
-                match_target: None,
-                function_symbols,
-                stop_leaves: None,
-                step_timeout: None,
-                moving_average_timeout: false,
-                capture_stdout: false,
-                execution_input: None,
-                request_literals,
-                start_readings: Vec::new(),
-                reading_mode: Default::default(),
-                named_readings: Default::default(),
-            },
+        run_driver(
+            roles,
+            Some(SearchRunOptions {
+                search_type: SearchType::Final,
+                pattern: None,
+                bound: None,
+            }),
         )
     };
     let Err(error) = run(UNIT_UNPLAYED) else {
@@ -571,6 +585,136 @@ fn the_run_drivers_search_refuses_a_match_holding_an_unwritable_list() {
     }
     if let Err(error) = run(EVERY_ROLE) {
         panic!("the search of the written list is refused: {error}");
+    }
+}
+
+/// The mark of a state holding the empty list where no symbol plays the unit.
+fn unit_mark() -> UnwritableOutput {
+    UnwritableOutput {
+        sort: "SortL{}".to_owned(),
+        role: CollectionRoleOutput::Unit,
+        entry: "kk:t794-collection-sort-keys".to_owned(),
+    }
+}
+
+/// The final of `execute_kore` and of `execute_kore_held` that holds the empty list where no
+/// symbol plays the unit carries the mark `unwritable` (kk:t794-collection-sort-keys), and the
+/// same final where the unit is played carries none, its KORE the same text: the cause of the
+/// mark is the unplayed role alone.
+#[test]
+fn an_executes_final_holding_an_unwritable_list_is_marked() {
+    let execute = |roles: &[&str]| -> KoreExecutionResult {
+        empty_list_backend(roles)
+            .execute_kore(ExecuteRequest::new(start()))
+            .unwrap()
+    };
+    let held = |roles: &[&str]| -> HeldExecutionResult {
+        empty_list_backend(roles)
+            .execute_kore_held(
+                ExecuteRequest::new(start()),
+                ProbeRules::default(),
+                InProcess::default(),
+            )
+            .unwrap()
+    };
+    let unwritable = execute(UNIT_UNPLAYED);
+    let written = execute(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1, "{unwritable:?}");
+    assert_eq!(written.leaves.len(), 1, "{written:?}");
+    assert_eq!(unwritable.leaves[0].unwritable, Some(unit_mark()));
+    assert_eq!(written.leaves[0].unwritable, None);
+    assert_eq!(
+        printed(&[unwritable.leaves[0].state.clone()]),
+        printed(&[written.leaves[0].state.clone()])
+    );
+    let unwritable = held(UNIT_UNPLAYED);
+    let written = held(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1);
+    assert_eq!(written.leaves.len(), 1);
+    assert_eq!(unwritable.leaves[0].unwritable, Some(unit_mark()));
+    assert_eq!(written.leaves[0].unwritable, None);
+}
+
+/// `BUILDS_AN_EMPTY_LIST` with the label `mk`, so that a request can stop before it.
+const BUILDS_AN_EMPTY_LIST_AS_MK: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) [label{}("mk")]"#;
+
+/// The state that holds the empty list in each execute form's JSON, from `a`, of the text with
+/// `roles` hooked: the final of `execute` and of `executeObserved`, and the candidate of a
+/// `cut-point` leaf that stops before the rule that builds the list.
+fn every_execute_form(roles: &[&str]) -> Vec<(&'static str, Value)> {
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let mut forms = Vec::new();
+    let mut backend = empty_list_backend(roles);
+    let json = parse(backend.execute_json(ExecuteRequest::new(start())).unwrap());
+    forms.push(("execute", json["leaves"][0].clone()));
+    let json = parse(
+        backend
+            .execute_observed_json(ObservedRequest {
+                request: ExecuteRequest::new(start()),
+                rules: None,
+            })
+            .unwrap(),
+    );
+    forms.push(("executeObserved", json["leaves"][0].clone()));
+    let mut backend = Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST_AS_MK, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap();
+    let json = parse(
+        backend
+            .execute_json(ExecuteRequest {
+                cut_point_rules: vec!["mk".to_owned()],
+                ..ExecuteRequest::new(start())
+            })
+            .unwrap(),
+    );
+    assert_eq!(json["leaves"][0]["reason"], "cut-point", "{json}");
+    forms.push((
+        "execute cut-point candidate",
+        json["leaves"][0]["candidates"][0].clone(),
+    ));
+    forms
+}
+
+/// Every execute form's JSON marks the state that holds the unwritable empty list with
+/// `unwritable: {sort, role, entry}`, and writes no `unwritable` key for the same state where
+/// the unit is played; the state's KORE is the same in both.
+#[test]
+fn every_execute_forms_json_marks_a_state_holding_an_unwritable_list() {
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    let unwritable = every_execute_form(UNIT_UNPLAYED);
+    let written = every_execute_form(EVERY_ROLE);
+    assert_eq!(unwritable.len(), written.len());
+    for ((form, marked), (_, plain)) in unwritable.iter().zip(&written) {
+        assert_eq!(marked["unwritable"], mark, "{form}: {marked}");
+        assert!(plain.get("unwritable").is_none(), "{form}: {plain}");
+        assert!(!plain["state"].is_null(), "{form}: {plain}");
+        assert_eq!(marked["state"], plain["state"], "{form}");
+    }
+}
+
+/// `krun`'s and `kore-exec`'s execution (`Backend::run_cli` without a search) prints the finals
+/// as one pattern, which has no place for the mark, so a run whose final holds the unwritable
+/// empty list is refused, naming the sort, the role and the entry; where the unit is played,
+/// the same run prints its final.
+#[test]
+fn the_run_drivers_execution_refuses_a_final_holding_an_unwritable_list() {
+    let Err(error) = run_driver(UNIT_UNPLAYED, None) else {
+        panic!("the execution of the unwritable list printed its final");
+    };
+    let error = error.to_string();
+    for part in [
+        "an execution final",
+        "SortL{}",
+        "unit",
+        "kk:t794-collection-sort-keys",
+    ] {
+        assert!(error.contains(part), "{error}");
+    }
+    if let Err(error) = run_driver(EVERY_ROLE, None) {
+        panic!("the execution of the written list is refused: {error}");
     }
 }
 
