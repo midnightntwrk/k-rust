@@ -17,7 +17,7 @@ U+0009, U+000A and U+000D, at the text's two ends and before or after a structur
 whitespace, the array [1,2] with whitespace around each bracket and comma, and whitespace, a JSON text
 (t838 (3) names " \t[ 1 ,\n2 ]\r\n" as one). So s2j(V) is one term no sentence names (t475 (2), (4)),
 and c of it one element. U+00A0 is no whitespace and begins no value, so N is no JSON text (t838's
-statement names String2JSON(" null"), no value): s2j(N) denotes nothing (t475 (6)), c of it
+statement names String2JSON("\u00A0null"), no value): s2j(N) denotes nothing (t475 (6)), c of it
 nothing (kk:t10-fn-innermost (2)), and (2) gives go no successor (kk:t03-applied-rule-blocks (2)).
 The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors); each is a constructor
 term no left side matches, final (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.

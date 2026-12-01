@@ -12548,7 +12548,7 @@ module KORE-NATIVE
   //   t838 (3), whitespace: exactly U+0020, U+0009, U+000A, U+000D ([t838-3-whitespace]), at the text's
   //     two ends and before or after each structural character (jvWs at exactly those places): inside a
   //     number or a literal name none is read, so "- 1" and "tr ue" are none.
-  //   t838 (4), a byte order mark: U+FEFF is no whitespace and begins no value, so "﻿null" is none;
+  //   t838 (4), a byte order mark: U+FEFF is no whitespace and begins no value, so U+FEFF followed by null is none;
   //     inside a string it is a code point like any other (jvStrAt).
   //   t838 (5), objects and arrays: brackets around items separated by single commas, none before the
   //     first or after the last ([t838-5-array-comma], [t838-5-object-comma], each requiring an item after

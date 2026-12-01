@@ -11,7 +11,7 @@ nothing of s2j(S). The text's three rewrite axioms are of one priority, none wit
 B the String of U+FEFF followed by null; (3) go => d. The sorts and symbols are read as at c1304.
 The values. By kk:t838-string2json-valid-text-grammar (4) (settled), U+FEFF is none of JSON's four
 whitespace code points and begins no token, so B, a byte order mark before the JSON text null, is no
-JSON text (t838's statement names String2JSON("﻿null"), no value; RFC 8259's permission to ignore
+JSON text (t838's statement names String2JSON("\uFEFFnull"), no value; RFC 8259's permission to ignore
 a mark is a parser's, t838 (4), t475 (6)): s2j(B) denotes nothing, c of it nothing
 (kk:t10-fn-innermost (2)), and (2) gives go no successor (kk:t03-applied-rule-blocks (2)). Inside a
 string U+FEFF is a code point the string grammar admits unescaped (t838 (4), (7)), so V is a JSON text
@@ -24,4 +24,4 @@ t838-4-bom-whitespace-taken, U+FEFF read as whitespace) gives s2j(B) a value and
 '''
 
 [[end]]
-finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"﻿\"")))', 'Lbld{}()']
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\uFEFF\"")))', 'Lbld{}()']

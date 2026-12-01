@@ -40,7 +40,7 @@ module C4170-KDJSONK-T838-WHITESPACE
   // go steps to c of String2JSON at " \t[ 1 ,\n2 ]\r\n", JSON's four whitespace code points at the ends and around structural characters, written in valid JSON (t838 (3))
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}(" \t[ 1 ,\n2 ]\r\n")))) []
   // go steps to c of String2JSON at U+00A0 followed by null, a code point no whitespace, not written in valid JSON (t838 (3))
-  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}(" null")))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("\u00A0null")))) []
   // go steps to d, at the same priority, whatever s2j gives
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
   axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]

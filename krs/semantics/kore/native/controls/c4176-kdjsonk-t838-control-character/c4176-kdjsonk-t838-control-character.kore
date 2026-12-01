@@ -37,7 +37,7 @@ module C4176-KDJSONK-T838-CONTROL-CHARACTER
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) [constructor{}()]
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortJSON{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lblc{}(X0:SortJSON{}))) []
-  // go steps to c of String2JSON at a string of U+007F unescaped, the escape é (uppercase hexadecimal digits) and the escape \/, written in valid JSON (t838's statement, (7))
+  // go steps to c of String2JSON at a string of U+007F unescaped, the escape \u00E9 (uppercase hexadecimal digits) and the escape \/, written in valid JSON (t838's statement, (7))
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\u007F\\u00E9\\/\"")))) []
   // go steps to c of String2JSON at a string holding a tab unescaped, not written in valid JSON (t838 (7))
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("\"a\tb\"")))) []

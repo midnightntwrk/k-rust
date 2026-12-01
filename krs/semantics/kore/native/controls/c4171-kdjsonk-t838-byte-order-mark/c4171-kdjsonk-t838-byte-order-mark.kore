@@ -38,9 +38,9 @@ module C4171-KDJSONK-T838-BYTE-ORDER-MARK
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortJSON{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lblc{}(X0:SortJSON{}))) []
   // go steps to c of String2JSON at a string holding U+FEFF unescaped, written in valid JSON (t838 (4), (7))
-  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("\"﻿\"")))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\uFEFF\"")))) []
   // go steps to c of String2JSON at U+FEFF followed by null, a byte order mark before the text, not written in valid JSON (t838 (4))
-  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("﻿null")))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2j{}(\dv{SortString{}}("\uFEFFnull")))) []
   // go steps to d, at the same priority, whatever s2j gives
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
   axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
