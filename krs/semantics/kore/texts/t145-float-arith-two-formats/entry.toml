@@ -51,14 +51,14 @@ quote = "A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix 
 [[reading]]
 name = "some-value"
 statement = "At operands of two formats where the same operation at one format has a value, each of the seven has one at two formats too, of a format the text does not name. Where the one-format point leaves the value open, or states none, two formats change nothing (the reason's last paragraph)."
-answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0 and 1.0f ^Float 2.0 are each a Float of some format; which, and its value, are not stated. atan2Float(1.0f, 1.0) is what atan2Float(1.0, 1.0) is at one format, where kk:t532-float-atan2 (3) states no value, with its format, where it has one, unnamed."
+answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0 and 1.0f ^Float 2.0 are each a Float of some format; which, and its value, are not stated. atan2Float(1.0f, 1.0) is, where atan2Float(1.0, 1.0) has a value at one format (kk:t532-float-atan2's point irrational-angle, its (3a)), one Float of a format the text does not name, and otherwise what atan2Float(1.0, 1.0) is there."
 consequence = "A consumer that gives it a value must name the format it chose."
 value = "some"
 
 [[reading]]
 name = "no-value"
 statement = "At operands of two formats where the same operation at one format has a value, each of the seven has none at two formats. Where the one-format point leaves the value open, or states none, two formats change nothing (the reason's last paragraph)."
-answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0 and 1.0f ^Float 2.0 denote nothing. atan2Float(1.0f, 1.0) is what atan2Float(1.0, 1.0) is at one format, where kk:t532-float-atan2 (3) states no value."
+answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0 and 1.0f ^Float 2.0 denote nothing. atan2Float(1.0f, 1.0) denotes nothing where atan2Float(1.0, 1.0) has a value at one format (kk:t532-float-atan2's point irrational-angle, its (3a)), and is otherwise what atan2Float(1.0, 1.0) is there."
 consequence = "A rule whose right side holds such an application has no successor there."
 value = "none"
 
