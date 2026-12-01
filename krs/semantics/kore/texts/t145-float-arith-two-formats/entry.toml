@@ -15,7 +15,8 @@ hook = ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div", "FLOAT.rem", "FLOAT.
 reason = '''
 What is stated. The prose computes the sum +Float and the difference -Float of two floats (domains.md:1559), their product *Float, quotient /Float and remainder %Float (1556-1558), their exponentiation ^Float (1555), and the arctangent atan2Float of two floats (1597). None of the seven is total (1563-1570, 1621). Each result is a Float, and a Float value has a format (1484-1488). No sentence names the format of a result whose operands have different formats, and none says the operation has no value there. The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references), so it supplies no format here either.
 So at 1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0, 1.0f ^Float 2.0 and atan2Float(1.0f, 1.0) the text states neither a value nor that there is none. The same holds of the seven at every pair of operands of two formats: each sentence speaks of "two floats" and names no format, and Float is one sort, the declaration taking every pair of Floats.
-Scope (widened 2026-11-30, a8's ruling on FLOATREM; first ruled of +Float alone). maxFloat and minFloat are left out: their value is one of their two operands, the one of larger (smaller) value (kk:t523-float-max-min), so at two formats whose values differ no format is left to choose, and they are kk:t523-float-max-min's there. The comparisons give a Bool and are kk:t144-float-comparisons's.'''
+Scope (widened 2026-11-30, a8's ruling on FLOATREM; first ruled of +Float alone). maxFloat and minFloat are left out: their value is one of their two operands, the one of larger (smaller) value (kk:t523-float-max-min), so at two formats whose values differ no format is left to choose, and they are kk:t523-float-max-min's there. The comparisons give a Bool and are kk:t144-float-comparisons's.
+What the point decides (a8's ruling, 2026-12-01). The two-format point decides only the format of a result, as this entry's [default] reason puts it: "what the text leaves open is only the format of the result". Whether the operation has a value at the operands, and which, is what the same operation at one format answers, the result's format left unnamed where there is a value; two formats create no value where the one-format point leaves it open. So atan2Float at a NaN operand, which neither kk:t837-float-arith-nan-operand (+Float, -Float, *Float, /Float and ^Float) nor kk:t532-float-atan2 rules (its (6)), has at two formats what it has at one, the declaration's reading (kk:t468-rand-uuid-results's rest); atan2Float(0.0f, 0.0), at the origin, keeps kk:t532-float-atan2 (3)'s silence; and 1.0f +Float NaN is a NaN by kk:t837-float-arith-nan-operand's nan-propagates, of a format the text does not name by this entry.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -49,21 +50,21 @@ quote = "A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix 
 
 [[reading]]
 name = "some-value"
-statement = "Each of the seven operations has a value at two formats, of a format the text does not name."
-answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0, 1.0f ^Float 2.0 and atan2Float(1.0f, 1.0) are each a Float of some format; which, and its value, are not stated."
+statement = "At operands of two formats where the same operation at one format has a value, each of the seven has one at two formats too, of a format the text does not name. Where the one-format point leaves the value open, or states none, two formats change nothing (the reason's last paragraph)."
+answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0 and 1.0f ^Float 2.0 are each a Float of some format; which, and its value, are not stated. atan2Float(1.0f, 1.0) is what atan2Float(1.0, 1.0) is at one format, where kk:t532-float-atan2 (3) states no value, with its format, where it has one, unnamed."
 consequence = "A consumer that gives it a value must name the format it chose."
 value = "some"
 
 [[reading]]
 name = "no-value"
-statement = "Each of the seven operations has no value at two formats."
-answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0, 1.0f ^Float 2.0 and atan2Float(1.0f, 1.0) denote nothing."
+statement = "At operands of two formats where the same operation at one format has a value, each of the seven has none at two formats. Where the one-format point leaves the value open, or states none, two formats change nothing (the reason's last paragraph)."
+answer = "1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0 and 1.0f ^Float 2.0 denote nothing. atan2Float(1.0f, 1.0) is what atan2Float(1.0, 1.0) is at one format, where kk:t532-float-atan2 (3) states no value."
 consequence = "A rule whose right side holds such an application has no successor there."
 value = "none"
 
 [[reading]]
 name = "rest"
-statement = "The text does not choose: in each interpretation each of the seven at two formats, 1.0f +Float 1.0 among them, is some Float, of a format the interpretation gives, or has no value (none is total), and the text holds of it only what holds under every choice."
+statement = "The text does not choose: in each interpretation each of the seven at operands of two formats where the same operation at one format has a value, 1.0f +Float 1.0 among them, is some Float, of a format the interpretation gives, or has no value (none is total), and the text holds of it only what holds under every choice. Where the one-format point leaves the value open, or states none, two formats change nothing (the reason's last paragraph)."
 answer = "1.0f +Float 1.0 is what each interpretation gives: a Float of some format, or none."
 consequence = "A consumer may compute these operations only at two operands of one format; at two formats a value it computes is one interpretation's, not the text's."
 value = "some-or-none"
