@@ -9698,8 +9698,9 @@ module KORE-NATIVE
   // host division is applied at 0; /sMInt and %sMInt at a negative operand are t441's "not ruled
   // here", the rounding and the sign (ticketMIntSignedNeg), so the host's signed division is applied
   // only where both signed readings, the host's MInt2Signed, are at least 0.
-  // +MInt, -MInt, *MInt, ~MInt, --MInt, the shifts and Int2MInt are not read yet (MINTSLICE
-  // increment 2): they answer the gate's ticketHook. ^MInt, the min/max, roundMInt and MInt2Bytes are
+  // +MInt, -MInt, *MInt, ~MInt, --MInt and the three shifts are applied on the host since HOOK
+  // (2026-12-01; their rows follow the min/max's, below); Int2MInt is not read yet and answers the
+  // gate's ticketHook. ^MInt, the min/max, roundMInt and MInt2Bytes are
   // applied on the host since MINTHOST (krust evaluates MINT.pow, smax, smin, umax, umin, round and
   // MInt2bytes; their host tickets KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<HOOK> are retired, TICKETS.toml).
   // Each entry is settled and shows no dispute inside its function, so by HOOK-PLAN 6.2 (a)'s standing
@@ -9747,6 +9748,34 @@ module KORE-NATIVE
   rule hookSig("MINT.smin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.umax")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.umin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  // ~MInt, --MInt, +MInt, -MInt, *MInt, <<MInt, >>aMInt and >>lMInt (HOOK, 2026-12-01), each at
+  // (MInt{W}) : MInt{W} or (MInt{W}, MInt{W}) : MInt{W} (domains.md:3000-3015), applied on the host
+  // behind the width guard alone (mint1, mintBin), at the widths below. Each entry is settled and
+  // states a value at every argument, so no argument is outside its ruled domain:
+  //   - ~MInt (kk:t497-mint-bitwise): bit k of the result is 1 minus bit k of the operand;
+  //   - +MInt, -MInt, *MInt, --MInt (kk:t499-mint-result-outside-width): the machine integer
+  //     congruent modulo 2^N to the sum, difference, product or negation (wrap), at every argument;
+  //   - <<MInt (t499): the one congruent modulo 2^N to u(m) times 2^u(n), N zero bits at u(n) >= N;
+  //   - >>aMInt and >>lMInt (kk:t500-mint-right-shifts): the amount u(n), the floor of s(m) / 2^k
+  //     (signed reading kept) or of u(m) / 2^k (unsigned), at every k, those at k >= N included.
+  // The three shifts are declared function and not total; not being total names no argument
+  // without a value (t499 (1), t500 (1)), and the entries state one at each.
+  rule [t497-mint-not-host]:   hookSig("MINT.not") => msig(ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-neg-host]:   hookSig("MINT.neg") => msig(ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-add-host]:   hookSig("MINT.add") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-sub-host]:   hookSig("MINT.sub") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-mul-host]:   hookSig("MINT.mul") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-shl-host]:   hookSig("MINT.shl") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t500-mint-ashr-host]:  hookSig("MINT.ashr") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t500-mint-lshr-host]:  hookSig("MINT.lshr") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookValue("MINT.not", ListItem(hMInt(N, U))) => mint1("MINT.not", N, U)
+  rule hookValue("MINT.neg", ListItem(hMInt(N, U))) => mint1("MINT.neg", N, U)
+  rule hookValue("MINT.add", L)  => mintBin("MINT.add", L)
+  rule hookValue("MINT.sub", L)  => mintBin("MINT.sub", L)
+  rule hookValue("MINT.mul", L)  => mintBin("MINT.mul", L)
+  rule hookValue("MINT.shl", L)  => mintBin("MINT.shl", L)
+  rule hookValue("MINT.ashr", L) => mintBin("MINT.ashr", L)
+  rule hookValue("MINT.lshr", L) => mintBin("MINT.lshr", L)
   // roundMInt, {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3059-3066): two
   // width parameters, so its argument and its result are each MInt at an instance of its own (t454,
   // per instance), one sort or two (hsig: each place by its sort hook). It is read at one held MInt.
@@ -9861,6 +9890,14 @@ module KORE-NATIVE
   rule mintAt8("MINT.smin", A, B) => hMInt(8, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt8("MINT.umax", A, B) => hMInt(8, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt8("MINT.umin", A, B) => hMInt(8, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt8("MINT.not", A, _)  => hMInt(8, MInt2Unsigned(~MInt A))
+  rule mintAt8("MINT.neg", A, _)  => hMInt(8, MInt2Unsigned(--MInt A))
+  rule mintAt8("MINT.add", A, B)  => hMInt(8, MInt2Unsigned(A +MInt B))
+  rule mintAt8("MINT.sub", A, B)  => hMInt(8, MInt2Unsigned(A -MInt B))
+  rule mintAt8("MINT.mul", A, B)  => hMInt(8, MInt2Unsigned(A *MInt B))
+  rule mintAt8("MINT.shl", A, B)  => hMInt(8, MInt2Unsigned(A <<MInt B))
+  rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>aMInt B))
+  rule mintAt8("MINT.lshr", A, B) => hMInt(8, MInt2Unsigned(A >>lMInt B))
   rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
@@ -9888,6 +9925,14 @@ module KORE-NATIVE
   rule mintAt64("MINT.smin", A, B) => hMInt(64, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt64("MINT.umax", A, B) => hMInt(64, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt64("MINT.umin", A, B) => hMInt(64, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt64("MINT.not", A, _)  => hMInt(64, MInt2Unsigned(~MInt A))
+  rule mintAt64("MINT.neg", A, _)  => hMInt(64, MInt2Unsigned(--MInt A))
+  rule mintAt64("MINT.add", A, B)  => hMInt(64, MInt2Unsigned(A +MInt B))
+  rule mintAt64("MINT.sub", A, B)  => hMInt(64, MInt2Unsigned(A -MInt B))
+  rule mintAt64("MINT.mul", A, B)  => hMInt(64, MInt2Unsigned(A *MInt B))
+  rule mintAt64("MINT.shl", A, B)  => hMInt(64, MInt2Unsigned(A <<MInt B))
+  rule mintAt64("MINT.ashr", A, B) => hMInt(64, MInt2Unsigned(A >>aMInt B))
+  rule mintAt64("MINT.lshr", A, B) => hMInt(64, MInt2Unsigned(A >>lMInt B))
   rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
@@ -9915,6 +9960,14 @@ module KORE-NATIVE
   rule mintAt256("MINT.smin", A, B) => hMInt(256, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt256("MINT.umax", A, B) => hMInt(256, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt256("MINT.umin", A, B) => hMInt(256, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt256("MINT.not", A, _)  => hMInt(256, MInt2Unsigned(~MInt A))
+  rule mintAt256("MINT.neg", A, _)  => hMInt(256, MInt2Unsigned(--MInt A))
+  rule mintAt256("MINT.add", A, B)  => hMInt(256, MInt2Unsigned(A +MInt B))
+  rule mintAt256("MINT.sub", A, B)  => hMInt(256, MInt2Unsigned(A -MInt B))
+  rule mintAt256("MINT.mul", A, B)  => hMInt(256, MInt2Unsigned(A *MInt B))
+  rule mintAt256("MINT.shl", A, B)  => hMInt(256, MInt2Unsigned(A <<MInt B))
+  rule mintAt256("MINT.ashr", A, B) => hMInt(256, MInt2Unsigned(A >>aMInt B))
+  rule mintAt256("MINT.lshr", A, B) => hMInt(256, MInt2Unsigned(A >>lMInt B))
   rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)

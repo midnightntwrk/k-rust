@@ -5296,3 +5296,27 @@ misunderstanding = "maxFloat and minFloat at two data of different formats of on
   file = "kore.k"
   find = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed'''
   replace = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, X, Y) => hFloat(#if precisionFloat(X) >=Int precisionFloat(Y) #then X #else Y #fi)'''
+
+[[mutation]]
+id = "t499-mint-rest-probe-taken"
+misunderstanding = "A probe, no reading (kk:t499-mint-result-outside-width (8): rest, kept as a probe): +MInt is computed only where the integer it names is a value of N bits under both readings of the operands, and elsewhere is the value no sentence names (the four total operations' rest), against t499's settled wrap: the residue modulo 2^N at every argument. The edit is at the width-8 row of MINT.add (kore.k section 11, MINTSLICE, HOOK: mintAt8), which keeps the host's sum where 0 <= u(m) + u(n) < 2^8 and -2^7 <= s(m) + s(n) < 2^7, and writes the unnamed application elsewhere. native/controls/c1100-minthost-t499-wrap-shift-not kills it: ad(nt(0p8), 1p8) (255 + 1 unsigned) is 0p8 at the end's third place under the ruling, and ad(64p8, 64p8) (signed 128) is 128p8 at its second; taken, the unnamed applications there [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule mintAt8("MINT.add", A, B)  => hMInt(8, MInt2Unsigned(A +MInt B))'''
+  replace = '''rule mintAt8("MINT.add", A, B)  => #if MInt2Unsigned(A) +Int MInt2Unsigned(B) <Int 256 andBool MInt2Signed(A) +Int MInt2Signed(B) >=Int -128 andBool MInt2Signed(A) +Int MInt2Signed(B) <Int 128 #then hMInt(8, MInt2Unsigned(A +MInt B)) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t500-ashr-logical-probe-taken"
+misunderstanding = "A probe, no reading: >>aMInt is read as the logical right shift, its first operand read unsigned with 0 bits entering above, against kk:t500-mint-right-shifts (settled) (3): the first operand of the arithmetic shift is read signed, so the signed reading is kept to the floor of s(m) / 2^k, copies of the top bit entering above; that is what tells the two shifts apart. The edit is at the width-8 row of MINT.ashr (kore.k section 11, HOOK: mintAt8). native/controls/c1100-minthost-t499-wrap-shift-not kills it: ar(nt(5p8), 1p8) is 253p8 (signed -3) at the end's eighth place under the ruling; taken, 125p8 [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>aMInt B))'''
+  replace = '''rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>lMInt B))'''
+
+[[mutation]]
+id = "t497-not-as-negation-probe-taken"
+misunderstanding = "A probe, no reading: ~MInt is read as the negation --MInt, against kk:t497-mint-bitwise (settled): bit k of ~MInt m is 1 minus bit k of m, the complement, whose unsigned reading is 2^N - 1 - u(m), where --MInt m is congruent to -u(m) (kk:t499-mint-result-outside-width), one more. The edit is at the width-8 row of MINT.not (kore.k section 11, HOOK: mintAt8). native/controls/c1100-minthost-t499-wrap-shift-not kills it: nt(5p8) is 250p8 at the end's first place under the ruling; taken, 251p8 (and ad(nt(0p8), 1p8) 1p8 for 0p8) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule mintAt8("MINT.not", A, _)  => hMInt(8, MInt2Unsigned(~MInt A))'''
+  replace = '''rule mintAt8("MINT.not", A, _)  => hMInt(8, MInt2Unsigned(--MInt A))'''
