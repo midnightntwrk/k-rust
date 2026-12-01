@@ -78,7 +78,7 @@
 use std::{
     cell::Cell,
     cmp::Ordering,
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt,
     hash::{Hash, Hasher},
     sync::{Arc, LazyLock, OnceLock},
@@ -317,6 +317,10 @@ impl AlgebraicAxioms {
 #[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct StatedSymbolFacts {
     one_value: bool,
+    /// The instances of a sort-parametric symbol at which an F1 sentence written at less than
+    /// every instance states one value, each as sort arguments whose sort variables are the
+    /// axiom's and stand for any sort (`k_rust_kore::kore::stated_facts::StatedFact::OneValueAt`).
+    one_value_instances: Arc<BTreeSet<Vec<Sort>>>,
     one_way: bool,
     apart_from: Arc<BTreeSet<Name>>,
 }
@@ -328,9 +332,39 @@ impl StatedSymbolFacts {
     pub fn new(one_value: bool, one_way: bool, apart_from: BTreeSet<Name>) -> Self {
         Self {
             one_value,
+            one_value_instances: Arc::default(),
             one_way,
             apart_from: Arc::new(apart_from),
         }
+    }
+
+    /// These facts with the instances at which an F1 sentence written at less than every
+    /// instance states one value ([`Self::one_value_at`]).
+    #[must_use]
+    pub fn with_one_value_instances(mut self, instances: BTreeSet<Vec<Sort>>) -> Self {
+        self.one_value_instances = Arc::new(instances);
+        self
+    }
+
+    /// The instances written by [`Self::with_one_value_instances`], in order.
+    #[must_use]
+    pub fn one_value_instances(&self) -> &BTreeSet<Vec<Sort>> {
+        &self.one_value_instances
+    }
+
+    /// A sentence states that every application of the symbol at its instance `sort_arguments`
+    /// has exactly one value: one written at every instance ([`Self::one_value`]), or one
+    /// written at an instance that gives `sort_arguments` with some sort for each of its
+    /// axiom's sort variables (an axiom holds at every instance of its own sort variables;
+    /// kk:t454 (3)). A sort variable of `sort_arguments` is a sort not known here, which only an
+    /// axiom variable covers.
+    #[must_use]
+    pub fn one_value_at(&self, sort_arguments: &[Sort]) -> bool {
+        self.one_value
+            || self
+                .one_value_instances
+                .iter()
+                .any(|written| instance_of(written, sort_arguments))
     }
 
     /// A sentence states that every application has exactly one value.
@@ -359,6 +393,34 @@ impl StatedSymbolFacts {
     pub fn states_some_apartness(&self) -> bool {
         !self.apart_from.is_empty()
     }
+}
+
+/// Whether `instance` is an instance of `written`, sort arguments of an axiom whose sort
+/// variables stand for any sort: some sort for each variable of `written`, the same at each of
+/// its positions, makes the two equal. One-sided: a sort variable of `instance` is one sort not
+/// known here, equal only to itself, so only a variable of `written` covers it.
+fn instance_of(written: &[Sort], instance: &[Sort]) -> bool {
+    fn bind(written: Sort, instance: Sort, bound: &mut BTreeMap<&'static Name, Sort>) -> bool {
+        match written.as_variable() {
+            Some(name) => *bound.entry(name).or_insert(instance) == instance,
+            None => {
+                instance.as_variable().is_none()
+                    && written.name() == instance.name()
+                    && written.arguments().len() == instance.arguments().len()
+                    && written
+                        .arguments()
+                        .iter()
+                        .zip(instance.arguments().iter())
+                        .all(|(written, instance)| bind(*written, *instance, bound))
+            }
+        }
+    }
+    let mut bound = BTreeMap::new();
+    written.len() == instance.len()
+        && written
+            .iter()
+            .zip(instance)
+            .all(|(written, instance)| bind(*written, *instance, &mut bound))
 }
 
 /// What the declaration and identifying axioms imply about applications, computed by [`SymbolAttributes::head_role`].
@@ -691,16 +753,36 @@ impl SymbolAttributes {
     /// uses it asks through [`Self::has_one_value`]; this form serves definedness and
     /// classification, which hold in both readings) and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
     /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
-    /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
+    /// written sentence, form F1, and nothing else. A written F1 sentence states it of every
+    /// symbol, whatever its attributes, a partial function's included: the sentence
+    /// `∃V. V = f(X̄)` is in the theory and says that `f` has exactly one value at every argument
+    /// (introduction-to-matching-logic.tex:960-964; kk:t397 reason (2); kk:t296), at every
+    /// instance of a sort-parametric `f` where the sentence is written at the axiom's own sort
+    /// variables ([`StatedSymbolFacts::one_value`]). Not a symbol whose one value rests on
     /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
     /// a reading of kk:t397-functional-attribute-alone, asked where a step uses it.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
+        self.exactly_one_value_stated(self.stated.one_value)
+    }
+
+    /// [`Self::exactly_one_value`] of the symbol's instance at `sort_arguments`, the sort
+    /// arguments of an application in hand: a written F1 sentence counts where it is written at
+    /// every instance or at an instance that gives this one
+    /// ([`StatedSymbolFacts::one_value_at`]; kk:t454 (3)). Every site that holds an application
+    /// asks this form; the form without an instance answers for every instance at once.
+    #[must_use]
+    pub fn exactly_one_value_at(&self, sort_arguments: &[Sort]) -> bool {
+        self.exactly_one_value_stated(self.stated.one_value_at(sort_arguments))
+    }
+
+    /// [`Self::exactly_one_value`] where a written F1 sentence states one value exactly when
+    /// `stated` holds.
+    fn exactly_one_value_stated(&self, stated: bool) -> bool {
         match self.symbol_type {
             SymbolType::Constructor => true,
-            SymbolType::Function(FunctionType::Total) => !self.functional_axiom_alone,
-            SymbolType::Function(FunctionType::Partial) => false,
-            SymbolType::Plain => self.stated.one_value,
+            SymbolType::Function(FunctionType::Total) => stated || !self.functional_axiom_alone,
+            SymbolType::Function(FunctionType::Partial) | SymbolType::Plain => stated,
         }
     }
 
@@ -710,6 +792,34 @@ impl SymbolAttributes {
     #[must_use]
     pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
         self.functional_axiom_alone
+    }
+
+    /// [`Self::one_value_rests_on_functional_axiom`] at the symbol's instance `sort_arguments`:
+    /// not at an instance where a written F1 sentence states the one value
+    /// ([`StatedSymbolFacts::one_value_at`]).
+    #[must_use]
+    pub(crate) fn one_value_rests_on_functional_axiom_at(&self, sort_arguments: &[Sort]) -> bool {
+        self.functional_axiom_alone && !self.stated.one_value_at(sort_arguments)
+    }
+
+    /// Every instance of the symbol has exactly one value, and at most one, wherever its
+    /// arguments do, with no reading asked and without any F1 sentence written at less than
+    /// every instance ([`StatedSymbolFacts::one_value_instances`]): by its class (a sort
+    /// injection, which embeds each element of its source sort as one element; a
+    /// `function{}()` beside `total{}()`), or by an F1 written at every instance. Then such an
+    /// instance F1 changes no answer of the readers that take an instance
+    /// ([`Self::exactly_one_value_at`], [`Self::has_one_value_at`] at either count,
+    /// [`Self::one_value_rests_on_functional_axiom_at`]): it states nothing the symbol does not
+    /// have without it. Not a declared constructor whose at most one value rests on
+    /// kk:t400-ctor-functional's reading, nor a symbol whose one value rests on `functional{}()`
+    /// alone, nor a partial function or a plain symbol: at an instance an F1 is written at, that
+    /// F1 gives the one value with no reading asked.
+    #[must_use]
+    pub(crate) fn one_value_without_instance_sentences(&self) -> bool {
+        self.exactly_one_value()
+            && self.at_most_one_value()
+            && !self.one_value_rests_on_constructor_reading()
+            && !self.functional_axiom_alone
     }
 
     /// The symbol is a declared constructor whose at most one value at every argument no
@@ -834,6 +944,13 @@ impl SymbolAttributes {
         !self.exactly_one_value()
     }
 
+    /// [`Self::owes_definedness`] of the symbol's instance at `sort_arguments`: the negation of
+    /// [`Self::exactly_one_value_at`].
+    #[must_use]
+    pub fn owes_definedness_at(&self, sort_arguments: &[Sort]) -> bool {
+        !self.exactly_one_value_at(sort_arguments)
+    }
+
     /// Every application has at most one value. For a constructor or a function this is the
     /// convention of a `function{}()` symbol (kk:t244-eq-many-valued-no-functional), built in
     /// for every constructed or computed symbol; a plain symbol carries no `function{}()` to key
@@ -895,6 +1012,15 @@ impl SymbolAttributes {
             ),
         };
         stated || (rests && crate::open_point::rests_on_functional_axiom())
+    }
+
+    /// [`Self::has_one_value`] of the symbol's instance at `sort_arguments`, the sort arguments
+    /// of an application in hand: a written F1 sentence that states exactly one value at this
+    /// instance ([`StatedSymbolFacts::one_value_at`]; kk:t454 (3)) gives both counts and asks
+    /// nothing; elsewhere the instance is asked as every instance is.
+    #[must_use]
+    pub fn has_one_value_at(&self, count: OneValue, sort_arguments: &[Sort]) -> bool {
+        self.stated.one_value_at(sort_arguments) || self.has_one_value(count)
     }
 
     /// An equation may replace an application by another term: a function, a macro or alias,
@@ -2998,10 +3124,14 @@ impl Term {
         self.attributes().ceil_free()
             || match self.kind() {
                 TermKind::Application {
-                    symbol, arguments, ..
+                    symbol,
+                    sort_arguments,
+                    arguments,
                 } => {
-                    (!symbol.attributes.owes_definedness()
-                        || symbol.attributes.one_value_rests_on_functional_axiom())
+                    (!symbol.attributes.owes_definedness_at(sort_arguments)
+                        || symbol
+                            .attributes
+                            .one_value_rests_on_functional_axiom_at(sort_arguments))
                         && arguments.iter().all(defined)
                 }
                 TermKind::Injection { term, .. } => defined(term),
@@ -3411,8 +3541,10 @@ fn ceil_free(kind: &TermKind) -> bool {
     let free = |term: &Term| term.attributes().ceil_free;
     match kind {
         TermKind::Application {
-            symbol, arguments, ..
-        } => !symbol.attributes.owes_definedness() && arguments.iter().all(free),
+            symbol,
+            sort_arguments,
+            arguments,
+        } => !symbol.attributes.owes_definedness_at(sort_arguments) && arguments.iter().all(free),
         // Sides without obligations hold no set variable and each denote one element, the one
         // their first conjuncts denote; the conjunction owes nothing more exactly when those
         // are equal (`definedness::and_side`). Stored, so this is O(1) for a chain of any shape,

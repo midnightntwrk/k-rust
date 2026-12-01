@@ -2719,7 +2719,8 @@ endmodule
 /// (`krun_refuses_at_its_end_a_total_application_it_carried_uncomputed`).
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for (program, hook) in [("rt(1.5p113x15, 3)", "FLOAT.root")] {
+    {
+        let (program, hook) = ("rt(1.5p113x15, 3)", "FLOAT.root");
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
         let stderr = String::from_utf8_lossy(&output.stderr);
