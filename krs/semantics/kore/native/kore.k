@@ -11189,8 +11189,11 @@ module KORE-NATIVE
   // ticketMIntUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
-  // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value.
-  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
+  // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value, a registry
+  // row's decided no value, hNoValueDecided (H2NONE2): the unnamed application where a sentence of
+  // the text states the symbol's one value (rule t802-decided-no-value-unnamed, read by mintParamAt
+  // and hookApp; alternative t441-decided-no-value-unsorted-taken, hNoValue).
+  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValueDecided requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
   rule mintDivZero(_, _, _) => hNone [owise]
 
   // The tickets of MINTSLICE's points (native/TICKETS.toml).
@@ -12566,7 +12569,7 @@ module KORE-NATIVE
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
   rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
-  rule jsonValue(jNoVal) => hNoValue   // t795's syntax: no value
+  rule jsonValue(jNoVal) => hNoValueDecided   // t795's syntax: no value, a registry reading's (H2NONE2; reached under t795-syntax-taken-injected only)
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
 
@@ -12929,7 +12932,10 @@ module KORE-NATIVE
   // ticketStrUnnamed) and rest (t175-rest-taken, ticketReplaceNeg).
   // The empty needle at a count k > 0, S of length n: kk:t186-replace-empty-needle, row
   // replace-empty-needle, decided description (replaceEmpty, below).
-  rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
+  // The no-value pick is a registry row's decided no value: h2NoneDecided, the unnamed application
+  // where a sentence of the text states replace's one value (rule t802-decided-no-value-unnamed,
+  // section 9; H2NONE2; alternative t175-decided-no-value-unsorted-taken, the unsorted h2None).
+  rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneDecided
     requires N <Int 0
   rule replaceDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => replaceEmpty(S, R, N)
     requires N >Int 0 andBool T ==String ""
@@ -13262,11 +13268,17 @@ module KORE-NATIVE
   rule string2IntDom(ListItem(hStr(S))) => string2IntBy(intLit(S))
   rule string2IntDom(_) => h2In [owise]
   rule string2IntBy(intVal(I)) => h2Val(I)
-  rule [t466-string2int-off-syntax-no-value]: string2IntBy(noIntLit) => h2None
+  // H2NONE2: the no values of t466 and t173 below are settled in the text column (t466 (5), (6),
+  // (8)(a), (8)(b) and (10); t173 (4)): the text's own statement, h2NoneStated, read against a
+  // written one-value sentence by hookNoValueIn (rule t836-hook-no-value-no-model, section 9).
+  // Alternatives, each the site read as the unsorted h2None: t466-string2int-stated-unread,
+  // t466-base2string-radix-stated-unread, t173-string2base-radix-stated-unread,
+  // t466-string2base-empty-stated-unread, t466-string2base-off-digits-stated-unread.
+  rule [t466-string2int-off-syntax-no-value]: string2IntBy(noIntLit) => h2NoneStated
   rule int2StringDom(_) => h2In
   rule h2Value(h2In, "STRING.int2string", ListItem(hInt(I))) => hStr(Int2String(I))
   rule radixIn(N) => N >=Int 2 andBool N <=Int 36
-  rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
+  rule [t466-base2string-radix-no-value]: base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2NoneStated requires notBool radixIn(N)
   rule base2StringDom(_) => h2In [owise]
   // Inside the radix guard (a radix in 2 to 36) the host is asked at I >= 0 only, and its numeral
   // passes through b2sCase, the one site of the letter case registry row base2string-letter-case
@@ -13277,12 +13289,12 @@ module KORE-NATIVE
   rule h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr(b2sCase(Base2String(I, N))) requires I >=Int 0
   rule [t466-base2string-negative-signed]: h2Value(h2In, "STRING.base2string", ListItem(hInt(I)) ListItem(hInt(N))) => hStr("-" +String b2sCase(Base2String(0 -Int I, N))) requires I <Int 0
   rule [t466-base2string-lowercase]: b2sCase(S) => S
-  rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)
+  rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneStated requires notBool radixIn(N)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(radixSign(substrString(S, 0, 1)), suffixFrom(S, 1), N) requires radixIn(N) andBool hasSign(S)
   rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(0, S, N) requires radixIn(N) andBool notBool hasSign(S)
   rule string2BaseDom(_) => h2In [owise]
-  rule [t466-string2base-empty-no-value]: string2BaseBy(_, D, _) => h2None requires D ==String ""
-  rule [t466-string2base-off-digits-no-value]: string2BaseBy(_, D, N) => h2None requires D =/=String "" andBool notBool allRadix(D, N)
+  rule [t466-string2base-empty-no-value]: string2BaseBy(_, D, _) => h2NoneStated requires D ==String ""
+  rule [t466-string2base-off-digits-no-value]: string2BaseBy(_, D, N) => h2NoneStated requires D =/=String "" andBool notBool allRadix(D, N)
   rule string2BaseBy(G, D, N) => h2Val(String2Base(D, N)) requires G ==Int 0 andBool D =/=String "" andBool allRadix(D, N)
   rule [t173-string2base-sign-signed]: string2BaseBy(G, D, N) => h2Val(G *Int String2Base(D, N)) requires G =/=Int 0 andBool D =/=String "" andBool allRadix(D, N)
   rule hasSign(S) => false requires S ==String ""
@@ -13626,13 +13638,19 @@ module KORE-NATIVE
                 | msDom(Int, Int, Int, Int)              [function, total, symbol(msDom)]       // L, index, count, v
   rule bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2In
     requires 0 <=Int B andBool B <=Int E andBool E <=Int lengthBytes(S)
-  rule bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2None
+  // H2NONE2: each no value below that the text states (substrBytes's #Bottom at an invalid range,
+  // 2136-2139; the #False of getByte and updateByte at an invalid index or a value off 0..255,
+  // 2103-2105 and 2115; kk:t177-bytes-valid-index, settled) is h2NoneStated, read against a written
+  // one-value sentence of the symbol by hookNoValueIn (rule t836-hook-no-value-no-model, section 9).
+  // Alternatives: t177-substr-stated-unread, t177-get-stated-unread, t177-update-stated-unread (the
+  // unsorted h2None, empty whatever the text writes of the symbol's one value).
+  rule [t177-substr-stated-no-value]: bSubstrDom(ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2NoneStated
     requires B <Int 0 orBool E <Int B orBool lengthBytes(S) <Int E
   rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
-  rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2None requires I <Int 0 orBool I >=Int lengthBytes(S)
+  rule [t177-get-stated-no-value]: bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2NoneStated requires I <Int 0 orBool I >=Int lengthBytes(S)
   rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2In
     requires 0 <=Int I andBool I <Int lengthBytes(S) andBool 0 <=Int V andBool V <=Int 255
-  rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2None
+  rule [t177-update-stated-no-value]: bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2NoneStated
     requires I <Int 0 orBool I >=Int lengthBytes(S) orBool V <Int 0 orBool V >Int 255
   rule replaceAtDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => replAtDom(lengthBytes(D)::Int, I, lengthBytes(S)::Int, D, S)
   // replaceAt(dest, I, src), N the length of src, L of dest (2143-2149): the run inside dest, its
@@ -13645,8 +13663,10 @@ module KORE-NATIVE
   rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)
     requires 0 <=Int I andBool I +Int N ==Int L
   // Past the end, I + N > L, written as neither below L nor at it: the run inside dest's guard and
-  // t178's then meet this one at a complementary literal each.
-  rule replAtDom(L, I, N, _, _) => h2None
+  // t178's then meet this one at a complementary literal each. The #False sentence (2146-2147) states
+  // the absence (kk:t177-bytes-valid-index, kk:t449-memset-end-bound, settled): h2NoneStated
+  // (H2NONE2; alternative t177-replaceat-past-end-stated-unread, the unsorted h2None).
+  rule [t177-replaceat-past-end-stated-no-value]: replAtDom(L, I, N, _, _) => h2NoneStated
     requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
   // kk:t448-replaceat-empty-off-range, decided default description (replaceat-empty-off-range): an
   // empty src at I < 0 or I > L. The value is dest with the N bytes starting at I replaced by src's
@@ -13657,10 +13677,15 @@ module KORE-NATIVE
   // rest, t448-rest-taken (a residual of unknown definedness).
   rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
-  // whose end I + N is a valid index.
-  rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None
+  // whose end I + N is a valid index. A registry row's decided no value: h2NoneDecided (H2NONE2; the
+  // unnamed application where a sentence of the text states the symbol's one value, rule
+  // t802-decided-no-value-unnamed; alternative t447-decided-no-value-unsorted-taken).
+  rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2NoneDecided
     requires I <Int 0 andBool N >Int 0 andBool 0 <=Int I +Int N andBool I +Int N <Int L
-  rule replAtDom(L, I, N, _, _) => h2None
+  // I < 0 whose end I + N is no valid index: the #False sentence (2146-2147) states the absence
+  // (kk:t177-bytes-valid-index, settled): h2NoneStated (H2NONE2; alternative
+  // t177-replaceat-negative-end-stated-unread).
+  rule [t177-replaceat-negative-end-stated-no-value]: replAtDom(L, I, N, _, _) => h2NoneStated
     requires I <Int 0 andBool N >Int 0 andBool (I +Int N <Int 0 orBool I +Int N >=Int L)
   rule memsetDom(ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V))) => msDom(lengthBytes(D)::Int, I, C, V)
   // memset(dest, I, count, v) (2158-2164): count bytes of Int2Bytes(1, v, _) from I. A run inside
@@ -13669,21 +13694,25 @@ module KORE-NATIVE
   // KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET).
   rule msDom(L, I, C, V) => h2In requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool msByte(V)
   // kk:t450-memset-value-range, decided default letter (memset-value-range): v outside -128..127 at
-  // a run the description names has no value.
-  rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None
+  // a run the description names has no value. Each memset no value below is a registry row's decided
+  // no value (t450, t447, t179, t478, t460; none settled): h2NoneDecided, the unnamed application
+  // where a sentence of the text states the symbol's one value (rule t802-decided-no-value-unnamed,
+  // section 9; H2NONE2). Alternatives: t450-decided-no-value-unsorted-taken and its like at t447,
+  // t179, t478 and t460 (the unsorted h2None, empty against a written one value).
+  rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2NoneDecided
     requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool notBool msByte(V)
   // t447, decided default no-value: I < 0 whose end I + C is a valid index.
-  rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2None
+  rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2NoneDecided
     requires C >Int 0 andBool I <Int 0 andBool 0 <=Int I +Int C andBool I +Int C <Int L
   // kk:t179-memset-bounds, decided default no-value (memset-bounds): a run that leaves dest.
-  rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None
+  rule [t179-memset-bounds]: msDom(L, I, C, _) => h2NoneDecided
     requires C >Int 0 andBool (I +Int C >Int L orBool (I <Int 0 andBool (I +Int C <Int 0 orBool I +Int C >=Int L)))
   // The empty run. Inside dest at v in range it is dest under every reading
   // (kk:t478-memset-empty-in-range (2)), kore.k's own rule, its value dest as it is.
   rule msDom(L, I, C, V) => h2Dest requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool msByte(V)
   // kk:t478-memset-empty-in-range, decided default letter (memset-empty-value-range): inside dest at
   // v outside -128..127 the range sentence, read by its letter, leaves no value.
-  rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None
+  rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2NoneDecided
     requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool notBool msByte(V)
   // kk:t459-memset-empty-off-range, decided description (memset-empty-off-range; a8's ruling on
   // KCore's rel51, 2026-11-29), at v in range (the entry's scope): memsetBytes replaces the count
@@ -13703,15 +13732,16 @@ module KORE-NATIVE
   rule msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())
     requires C ==Int 0 andBool (I <Int 0 orBool I >=Int L) andBool notBool msByte(V)
   // kk:t460-memset-negative-count, decided default no-value (memset-negative-count): at every index and v.
-  rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2None requires C <Int 0
+  rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2NoneDecided requires C <Int 0
   syntax Bool ::= msByte(Int) [function, total, symbol(msByte)]
   rule msByte(V) => -128 <=Int V andBool V <=Int 127
   // padLeft and padRight (2172-2177): no value at a negative length or a value off 0..255 (the
   // #False sentence, kk:t181-pad-at-least's settled part). Elsewhere how many bytes are added is
   // t181's point, decided default fewest (bytes-pad-added-length): the fewest that reach the length,
   // none where the input already has it, a result of max(length, the input's length) bytes, the
-  // host's padLeftBytes and padRightBytes (h2Value, below).
-  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2None
+  // host's padLeftBytes and padRightBytes (h2Value, below). The #False is the text's statement
+  // (t181 (1), settled there): h2NoneStated (H2NONE2; alternative t181-pad-stated-unread).
+  rule [t181-pad-stated-no-value]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2NoneStated
     requires N <Int 0 orBool V <Int 0 orBool V >Int 255
   rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In
     requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
@@ -13787,7 +13817,9 @@ module KORE-NATIVE
   rule bIntDom("BYTES.replaceAt", L) => replaceAtDom(L)
   rule bIntDom("BYTES.padLeft", L)   => padDom(L)
   rule bIntDom("BYTES.padRight", L)  => padDom(L)
-  rule bIntDom(_, _) => h2None [owise]
+  // bIntOf maps only the six hooks above, so no run reaches this rule: filler for totality, and no
+  // statement of the text, so the unbuilt ticket (hNone's, section 11), never a no value (H2NONE2).
+  rule bIntDom(_, _) => h2Open(ticketUnbuilt()) [owise]
   // The host calls (KDMINTHOOKS), inside the Int variant's domain at the integers read: the host's
   // MInt hook at the held arguments, each MInt made a host MInt at its width by MINTSLICE's bridge
   // (Int2MInt(U) at a width kore.k writes as a sort, kept where MInt2Unsigned of it is U), its
@@ -13911,8 +13943,11 @@ module KORE-NATIVE
   // Code unit values are the host's Bytes2Int of each unit's bytes in the scheme's order, unsigned.
   rule hookSig("BYTES.decodeBytes") => hsig(ListItem("STRING.String") ListItem("BYTES.Bytes"), "STRING.String")
   rule hookSig("BYTES.encodeBytes") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BYTES.Bytes")
-  rule hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(_))) => hNoValue requires notBool codecName(E)
-  rule hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(_))) => hNoValue requires notBool codecName(E)
+  // A codec name no sentence lists: no value, which kk:t540-bytes-encoding-unlisted-name settles, the
+  // text's statement: hNoValueStated (H2NONE2; read against a written one-value sentence by
+  // hookNoValueIn, rule t836-hook-no-value-no-model; alternative t540-codec-stated-unread, hNoValue).
+  rule [t540-encode-codec-stated-no-value]: hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(_))) => hNoValueStated requires notBool codecName(E)
+  rule [t540-decode-codec-stated-no-value]: hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(_))) => hNoValueStated requires notBool codecName(E)
   rule hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(T))) => hBytes(encodeBytes(E, T)) requires codecName(E)
   rule hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B))) => h2Value(decDom(E, B), "BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B)))
     requires codecName(E)
@@ -13930,15 +13965,17 @@ module KORE-NATIVE
   syntax HDom ::= decDom(String, Bytes)   [function, total, symbol(decDom)]
                 | decUnits(String, Bytes) [function, total, symbol(decUnits)]
   rule decDom(_, B) => h2In requires lengthBytes(B) ==Int 0
-  // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit).
-  rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None
+  // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit):
+  // a registry row's decided no value, h2NoneDecided (H2NONE2; rule t802-decided-no-value-unnamed;
+  // alternative t542-decided-no-value-unsorted-taken), as t541's below.
+  rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided
     requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
   rule decDom(E, B) => decUnits(E, B) requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) ==Int 0
   rule decUnits(E, B) => h2In requires cuSize(E) ==Int 1 andBool u8Ok(B, 0)
   rule decUnits(E, B) => h2In requires cuSize(E) ==Int 4 andBool cuAll32(B, cuEnd(E), 0)
   rule decUnits(E, B) => h2In requires cuSize(E) ==Int 2 andBool u16Ok(B, cuEnd(E), 0)
   // kk:t541-decodebytes-ill-formed, decided default no-value (decodebytes-ill-formed-input).
-  rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None
+  rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2NoneDecided
     requires (cuSize(E) ==Int 1 andBool notBool u8Ok(B, 0)) orBool (cuSize(E) ==Int 4 andBool notBool cuAll32(B, cuEnd(E), 0))
              orBool (cuSize(E) ==Int 2 andBool notBool u16Ok(B, cuEnd(E), 0))
   // The code unit J of K bytes, by the host's Bytes2Int; -1 at an index off the units, so that every
@@ -18937,7 +18974,10 @@ module KORE-NATIVE
   syntax HVal ::= fMaxAt(FField, Int, Int)      [function, total, symbol(fMaxAt)]
                 | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
                 | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
-  rule fMaxAt(fldNone, _, _) => hNoValue
+  // t442's no-value pick is a registry row's decided no value at each of the four: hNoValueDecided
+  // (H2NONE2; the unnamed application where a sentence states the symbol's one value, rule
+  // t802-decided-no-value-unnamed; alternative t442-decided-no-value-unsorted-taken, hNoValue).
+  rule fMaxAt(fldNone, _, _) => hNoValueDecided
   rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E))
   // Where the largest finite value is 0 (p1x1, kk:t525-float-bounds-no-positive-datum (5)), the text
@@ -18969,7 +19009,7 @@ module KORE-NATIVE
   // open. kore.k writes it (hPosZero), as at t143-abs-positive-zero, and asks the host nothing whose
   // sign would be its own choice (rule t143-int2float-zero-positive; alternative
   // t143-int2float-zero-unnamed-taken).
-  rule fI2fAt(fldNone, _, _, _) => hNoValue
+  rule fI2fAt(fldNone, _, _, _) => hNoValueDecided
   rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
   rule [t143-int2float-zero-positive]: fI2fAt(fldHost, I, P, E) => hPosZero(P, E) requires I ==Int 0
   rule fI2fAt(fldHost, I, P, E) => fI2fBy(fClassQ(absInt(I), 1, P, E), I, P, E) requires I =/=Int 0
@@ -18991,11 +19031,13 @@ module KORE-NATIVE
                 | fRoundAt(FField, FDat, Int, Int)    [function, total, symbol(fRoundAt)]
                 | fRoundZ(Bool, Float, Int, Int)      [function, total, symbol(fRoundZ)]    // the operand a zero
                 | fRoundBy(Bool, Float, Int, Int)     [function, total, symbol(fRoundBy)]   // the operand a datum of the format
-  rule fMinAt(fldNone, _, _) => hNoValue
+  rule fMinAt(fldNone, _, _) => hNoValueDecided
   rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E))
   rule fMinTk(false, T) => hTicket(T)
-  rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValue
+  // A registry row's decided no value: hNoValueDecided (H2NONE2; rule t802-decided-no-value-unnamed;
+  // alternative t525-min-decided-no-value-unsorted-taken, hNoValue).
+  rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValueDecided
   // roundFloat at a format the host computes, by its operand:
   //   - no number (a NaN literal, a token): its ticket, as at fArith; no sentence states the rounding
   //     of an infinity or a NaN, and no decided row reads it (kk:t143-float-special-operands);
@@ -19021,7 +19063,7 @@ module KORE-NATIVE
   // binary64, so a round-trip from the wider format is the rounded datum written exactly in F's (an
   // overflow an infinity, an underflow a zero, neither F), and from the narrower one is F itself.
   // Dispatched by Bool (fRoundZ, fRoundBy), so each case is apart by its pattern.
-  rule fRoundAt(fldNone, _, _, _) => hNoValue
+  rule fRoundAt(fldNone, _, _, _) => hNoValueDecided
   rule fRoundAt(fldTk(T), D, _, _) => fRoundTk(fNaNLit(D), T)
   rule fRoundAt(fldHost, fVal(F), P, E) => fRoundZ(F ==Float 0.0, F, P, E)
   rule fRoundAt(fldHost, D, _, _) => hTicket(fTk(D)) [owise]
@@ -19797,7 +19839,10 @@ module KORE-NATIVE
   // format no sentence names (t471-round-trip-nan-some-nan-taken).
   rule [t471-string2float-round-trip-nan]: fS2fBack(fNaN(N, M)) => hNaNLit(N, M)
   rule fS2fBack(D) => hTicket(fTk(D)) [owise]
-  rule [t470-string2float-off-syntax-none]: fS2fStr(dvLitNone, _) => hNoValue
+  // kk:t470-string2float-off-syntax, settled: the text states no value off FLOAT's syntax, so
+  // hNoValueStated (H2NONE2; read against a written one-value sentence by hookNoValueIn, rule
+  // t836-hook-no-value-no-model; alternative t470-off-syntax-stated-unread, hNoValue).
+  rule [t470-string2float-off-syntax-none]: fS2fStr(dvLitNone, _) => hNoValueStated
   rule fS2fStr(dvLitFloat(D), _) => fS2fDat(D)
   rule fS2fStr(_, _) => hTicket(ticketFloatPointUnread()) [owise]   // no other DvLit is fLit's
   rule [t470-string2float-literal-value]: fS2fDat(fVal(F)) => hFloat(F)
