@@ -997,11 +997,20 @@ module KORE-NATIVE
     => sorted(S, sortKnown(Ns, S) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, S))
   rule sortOf(Ns, \forall { S:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , P:KorePattern ))
     => sorted(S, sortKnown(Ns, S) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, S))
-  // Fixpoints: not read in slice 1; their parts are still checked.
-  rule sortOf(Ns, \mu { } ( _:KoreSetVar , P:KorePattern ))
-    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
-  rule sortOf(Ns, \nu { } ( _:KoreSetVar , P:KorePattern ))
-    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
+  // Fixpoints. kk:t690-mu-nu-meaning (1), settled: \mu{}(@X:T, P) and \nu{}(@X:T, P) are of the
+  // variable's sort T, the body of T. Read at the identity body only (P the bound variable itself,
+  // identityBody; SMALLI3): its sort is T and it denotes T's carrier or nothing ([t690-nu-identity-read],
+  // [t690-mu-identity-read], section 15). Any other body is not read here: KK-WAVE0-S2-FIXPOINT, its
+  // parts still checked.
+  syntax SortOf ::= fixSort(Names, KoreSetVar, KorePattern) [function, total, symbol(fixSort)]
+  syntax Bool ::= identityBody(KoreSetVar, KorePattern) [function, total, symbol(identityBody)]
+  rule identityBody(V:KoreSetVar, P:KorePattern) => V ==K P
+  rule sortOf(Ns, \mu { } ( V:KoreSetVar , P:KorePattern )) => fixSort(Ns, V, P)
+  rule sortOf(Ns, \nu { } ( V:KoreSetVar , P:KorePattern )) => fixSort(Ns, V, P)
+  rule [t690-identity-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => sorted(T, sortKnown(Ns, T))
+    requires identityBody(`kore'SetVar`(X, T), P)
+  rule fixSort(Ns, V:KoreSetVar, P:KorePattern) => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
+    requires notBool identityBody(V, P)
   // Predicates: the operand at the first sort parameter, the pattern at the second.
   rule sortOf(Ns, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern ))
     => sorted(S2, sortKnown(Ns, S1) &&C sortKnown(Ns, S2) &&C checkAt(Ns, P, S1))
@@ -5196,7 +5205,41 @@ module KORE-NATIVE
        <rules> Hs </rules>
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)       [symbol(modelOf)]
                  | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
-  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+                 | emptyAxBy(Bool, Ctx, KoreSort, KorePattern) [symbol(emptyAxBy)]
+  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => emptyAxBy(emptyAxiomIn(St), Cx, S, P) </k>
+       <stated> St </stated>
+  rule <k> emptyAxBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(emptyAxiomEntry()) </answer>
+  rule <k> emptyAxBy(false, Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+  // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
+  // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
+  // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
+  // 767-786), so an axiom that denotes the empty set at every valuation of every model is satisfied by
+  // none, and the theory has no model whatever its other sentences state: nomodel, first of the checks
+  // above, before the rules and the start are read. Two forms are decided, each empty by the
+  // connectives' denotations alone (introduction-to-matching-logic.tex:679-681, 732-736): \bottom{S}()
+  // (rule t840-bottom-axiom), and \and{S}(P, \not{S}(P)) of two operands, one the \not of the other,
+  // the same pattern as written, in either order (rule t840-and-not-axiom, negOf), its denotation [P]
+  // intersected with its complement. The axiom is a stated one (a rewrite axiom is a rule, never
+  // these forms' meaning), read after the readers of section 15 (a fixpoint at the identity body,
+  // \mu{}(@X:S, @X:S), reaches here as \bottom{S}()), and carries no simplification attribute (a
+  // claim, kk:t217-simp-ens, which states nothing of the theory). Any other axiom is read as before,
+  // whether or not it is empty in every model.
+  syntax String ::= emptyAxiomEntry() [function, total, symbol(emptyAxiomEntry)]
+  rule emptyAxiomEntry() => "kk:t840-axiom-denotes-empty-set"
+  syntax Bool ::= emptyAxiomIn(List)                   [function, total, symbol(emptyAxiomIn)]   // a List of Held
+                | emptyPattern(KorePattern)            [function, total, symbol(emptyPattern)]
+                | negOf(KorePattern, KorePattern)      [function, total, symbol(negOf)]   // whether the second is \not of the first
+  rule emptyAxiomIn(.List) => false
+  rule emptyAxiomIn(ListItem(stated(_, P:KorePattern, As:List)) L)
+    => (emptyPattern(P) andBool notBool hasNamed(As, #token("simplification", "KoreId"))) orBool emptyAxiomIn(L)
+  rule emptyAxiomIn(ListItem(_) L) => emptyAxiomIn(L) [owise]
+  rule [t840-bottom-axiom]: emptyPattern(\bottom { _:KoreSort } ( )) => true
+  rule [t840-and-not-axiom]: emptyPattern(\and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ))
+    => negOf(P1, P2) orBool negOf(P2, P1)
+  rule emptyPattern(_) => false [owise]
+  rule negOf(P:KorePattern, \not { _:KoreSort } ( Q:KorePattern )) => P ==K Q
+  rule negOf(_, _) => false [owise]
   rule <k> modelBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(unitLawEntry()) </answer>
   // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
@@ -10443,6 +10486,42 @@ module KORE-NATIVE
   rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt256(_, _, _) => hNone [owise]
+  // Width 13 (SMALLI3; a8, 2026-11-28: every width the corpus applies MInt at gets an instance, width
+  // by width): c345 applies MINT.uvalue at MInt{13}. The same rows as at 8, 64 and 256, the host's
+  // operation at the width the literal's suffix writes (kk:t427-mint-literal-width (4); HOOK-PLAN 6.2
+  // (a)'s standing rule).
+  syntax MInt{13} ::= mi13(Int) [function, total, symbol(mi13)]
+  rule mi13(U) => Int2MInt(U)
+  rule mint1(H, 13, U) => mintAt13(H, mi13(U), mi13(U)) requires MInt2Unsigned(mi13(U)) ==Int U
+  rule mint2(H, 13, X, Y) => mintAt13(H, mi13(X), mi13(Y)) requires MInt2Unsigned(mi13(X)) ==Int X andBool MInt2Unsigned(mi13(Y)) ==Int Y
+  syntax HVal ::= mintAt13(String, MInt{13}, MInt{13}) [function, total, symbol(mintAt13)]
+  rule mintAt13("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
+  rule mintAt13("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
+  rule mintAt13("MINT.svalue", A, _)   => hInt(MInt2Signed(A))
+  rule mintAt13("MINT.and", A, B)  => hMInt(13, MInt2Unsigned(A &MInt B))
+  rule mintAt13("MINT.xor", A, B)  => hMInt(13, MInt2Unsigned(A xorMInt B))
+  rule mintAt13("MINT.or", A, B)   => hMInt(13, MInt2Unsigned(A |MInt B))
+  rule mintAt13("MINT.eq", A, B)   => hBool(A ==MInt B)
+  rule mintAt13("MINT.ne", A, B)   => hBool(A =/=MInt B)
+  rule mintAt13("MINT.ult", A, B)  => hBool(A <uMInt B)
+  rule mintAt13("MINT.ule", A, B)  => hBool(A <=uMInt B)
+  rule mintAt13("MINT.ugt", A, B)  => hBool(A >uMInt B)
+  rule mintAt13("MINT.uge", A, B)  => hBool(A >=uMInt B)
+  rule mintAt13("MINT.slt", A, B)  => hBool(A <sMInt B)
+  rule mintAt13("MINT.sle", A, B)  => hBool(A <=sMInt B)
+  rule mintAt13("MINT.sgt", A, B)  => hBool(A >sMInt B)
+  rule mintAt13("MINT.sge", A, B)  => hBool(A >=sMInt B)
+  rule mintAt13("MINT.udiv", A, B) => hMInt(13, MInt2Unsigned(A /uMInt B))
+  rule mintAt13("MINT.urem", A, B) => hMInt(13, MInt2Unsigned(A %uMInt B))
+  rule mintAt13("MINT.pow", A, B)  => hMInt(13, MInt2Unsigned(A ^MInt B))
+  rule mintAt13("MINT.smax", A, B) => hMInt(13, MInt2Unsigned(sMaxMInt(A, B)))
+  rule mintAt13("MINT.smin", A, B) => hMInt(13, MInt2Unsigned(sMinMInt(A, B)))
+  rule mintAt13("MINT.umax", A, B) => hMInt(13, MInt2Unsigned(uMaxMInt(A, B)))
+  rule mintAt13("MINT.umin", A, B) => hMInt(13, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt13(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt13(_, _, _) => hNone [owise]
 
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
   //
@@ -16599,11 +16678,9 @@ module KORE-NATIVE
   //     alone answers the literal's ticket, KK-WAVE0-S2-STRING (aliasBody; kk:t751 (5), e5's
   //     dd24cf4fdb: one construct, one ticket). An alias sentence alone adds nothing else
   //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
-  //   kore.k's expansion limits, lazy: met only in the axioms a run reads and in the start.
-  //     KK-WAVE0-S2-ALIAS-CAPTURE  a binder of the right side binds a name free in an argument, so
-  //                                the replacement could capture it; no renaming is done here, and
-  //                                the test is conservative (any binder of such a name, in the
-  //                                right side being instantiated);
+  //   kore.k's expansion limit, lazy: met only in the axioms a run reads and in the start (since
+  //     SMALLI3 a binder of the right side whose name is free in an argument is renamed,
+  //     [t480-binder-renamed]; before, it answered KK-WAVE0-S2-ALIAS-CAPTURE, a limit of the same class).
   //     KK-WAVE0-S2-ALIAS          an alias of another arity than two at the head of \left-assoc
   //                                or \right-assoc (kk:t691-assoc-chain (3)(a), unstated), sugar
   //                                no reader here expands (ticketAlias, section 10); not an alias
@@ -16620,7 +16697,7 @@ module KORE-NATIVE
   //     is an alias may be a rule at the start's sort, and a stated axiom may be an equation or a
   //     fact the run reads (an over-approximation: an unsupported answer, never a wrong end). The
   //     start bears always. The lazy class holds only axioms stopped by an expansion ticket
-  //     (CAPTURE, the sugar head); an axiom stopped by a validity ticket (4C, decided in
+  //     (the sugar head; CAPTURE too before SMALLI3); an axiom stopped by a validity ticket (4C, decided in
   //     checkModules before any axiom is expanded) or by REC (axiomRead tests recReached before the
   //     lazy case) is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2).
   //   A recursive alias applied: an alias applied inside its own expansion, directly or through
@@ -16641,8 +16718,8 @@ module KORE-NATIVE
   //     it is carried as partial(recursiveAlias()), the entry's id, which by String order comes
   //     after every KK- ticket: &&C keeps any construct's ticket (KK-VALIDITY-UNDECIDED-4C among
   //     them) before it, and the refusal is answered only where it alone stands. That is
-  //     conservative where a construct ticket bears that hides no invalidity (CAPTURE, a lazy
-  //     stop the run reads): under undefined the end is the refusal whatever that construct
+  //     conservative where a construct ticket bears that hides no invalidity (a lazy stop the run
+  //     reads): under undefined the end is the refusal whatever that construct
   //     means, and kore.k answers the construct's ticket instead, an unsupported answer, never a
   //     wrong end. The alternative, least-fixpoint (the least solution of the defining equation,
   //     loop(X) the empty set), is not computed; its mutant t481-least-fixpoint-taken answers the
@@ -16655,10 +16732,8 @@ module KORE-NATIVE
   //     as written, and sortChecked answers it, rule t463-start-refused; KK-WAVE0-L2 until L2). The expansion's own case for it is ticketUnbuilt, which no valid
   //     text reaches.
   syntax String ::= recursiveAlias()     [function, total, symbol(recursiveAlias)]       // a recursive alias applied: kk:t481's id
-                  | ticketAliasCapture() [function, total, symbol(ticketAliasCapture)]   // a binder of the right side over an argument's free name
                   | ticketValidity4c()   [function, total, symbol(ticketValidity4c)]     // 4c undecided: a sort of an alias's right side not read
   rule recursiveAlias()     => "kk:t481-recursive-alias"
-  rule ticketAliasCapture() => "KK-WAVE0-S2-ALIAS-CAPTURE"
   // Named outside the KK-WAVE0 family, so that by String order (&&C) it comes before every
   // construct ticket: a text whose validity is undecided may have no theory to read constructs of.
   rule ticketValidity4c()   => "KK-VALIDITY-UNDECIDED-4C"
@@ -16912,12 +16987,73 @@ module KORE-NATIVE
     => expd(`kore'SetVar`(N, substSort(Th, S)))
     requires notBool X in_keys(Sb)
   // A binder: the parameter of its name is bound below it; a name free in an argument is not
-  // bound there (no capture).
-  rule expandAt(_, _, _, _, Fn, bindsVar(X:KItem, _), _) => expStop(ticketAliasCapture())
+  // bound there (no capture). Where the binder's name X is free in an argument (Fn), the binder is
+  // renamed first ([t480-binder-renamed]; SMALLI3). An application denotes the right side at the
+  // valuation where each parameter is valued as its argument (kk:t224-all-path-alias reason (2),
+  // kk:t480-alias-sort-instance), and an argument's free name denotes what it denotes outside the
+  // application, so a binder of the right side must not bind it. A binder's name is no part of
+  // what it denotes: \exists{S}(X:T, B) denotes the union over the elements x of T of B at X
+  // valued x, and \exists{S}(Y:T, B') with B' B with Y in place of each free X denotes the same
+  // where Y is free in no part of B (likewise \forall, an intersection, and \mu, \nu, fixed points
+  // over the subsets valued at @X). So the binder takes a name V written nowhere in it (free or
+  // bound) and free in no argument (freshBinder), its free occurrences of X are read as V (Sb), and
+  // V joins the names free in the arguments, so that a binder inside it renamed in turn takes
+  // another. The right side's own free names are its parameters only (kk:t419 4d), each read as its
+  // argument; a name bound around the binder in the right side is written in it.
+  rule [t480-binder-renamed]: expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => renamedAt(Ad, Vi, Th, Sb, Fn, X, freshBinder(P, Fn |Set writtenNames(P)))
     requires X in Fn
   rule expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
     => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb[X <- undef], Fn, subPatterns(P)))
     requires notBool X in Fn
+  // Q is the binder renamed, its body as written: X's free occurrences in it are read as Q's
+  // variable at the instance Th.
+  syntax Exp ::= renamedAt(Map, Set, Map, Map, Set, KItem, KorePattern) [function, total, symbol(renamedAt)]
+  rule renamedAt(Ad, Vi, Th, Sb, Fn, X:KItem, Q:KorePattern)
+    => rebuild(Q, Th, expandAll(Ad, Vi, Th, Sb:Map [ X <- varAtInst(Th, binderOf(Q)) ], Fn:Set |Set writtenNames(binderOf(Q)), subPatterns(Q)))
+  // The names a pattern writes, free or bound: each variable's and each binder's.
+  syntax Set ::= writtenNames(KorePattern)        [function, total, symbol(writtenNames)]
+               | writtenAt(VarAt, KorePattern)    [function, total, symbol(writtenAt)]
+               | writtenAll(List)                 [function, total, symbol(writtenAll)]
+  rule writtenNames(P:KorePattern) => writtenAt(varAt(P), P)
+  rule writtenAt(isVar(X:KItem, _), _) => SetItem(X)
+  rule writtenAt(bindsVar(X:KItem, _), P:KorePattern) => SetItem(X) |Set writtenAll(subPatterns(P))
+  rule writtenAt(notVar, P:KorePattern) => writtenAll(subPatterns(P))
+  rule writtenAll(.List) => .Set
+  rule writtenAll(ListItem(P:KorePattern) L) => writtenNames(P) |Set writtenAll(L)
+  rule writtenAll(ListItem(_) L) => writtenAll(L) [owise]
+  // The binder with its variable named boundName(I), I the least index whose name U does not hold,
+  // at the written sort; the body is kept. An element binder takes an element name, a set binder a
+  // set name (@ before it).
+  syntax KoreSetVarId ::= setVarIdOf(String) [function, total, hook(STRING.string2token), symbol(setVarIdOf)]
+  syntax String ::= boundName(Int) [function, total, symbol(boundName)]
+  rule boundName(I) => "VarAliasBound" +String Int2String(I)
+  syntax Int ::= elemIndex(Set, Int) [function, total, symbol(elemIndex)]
+               | setIndex(Set, Int)  [function, total, symbol(setIndex)]
+  rule elemIndex(U, I) => elemIndex(U, I +Int 1) requires koreIdOf(boundName(I)) in U
+  rule elemIndex(U, I) => I requires notBool koreIdOf(boundName(I)) in U
+  rule setIndex(U, I) => setIndex(U, I +Int 1) requires setVarIdOf("@" +String boundName(I)) in U
+  rule setIndex(U, I) => I requires notBool setVarIdOf("@" +String boundName(I)) in U
+  syntax KorePattern ::= freshBinder(KorePattern, Set) [function, total, symbol(freshBinder)]
+                       | binderOf(KorePattern)         [function, total, symbol(binderOf)]
+                       | varAtInst(Map, KorePattern)   [function, total, symbol(varAtInst)]
+  rule freshBinder(\exists { S:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , B:KorePattern ), U)
+    => \exists { S } ( `kore'ElemVar`(koreIdOf(boundName(elemIndex(U, 0))), T) , B )
+  rule freshBinder(\forall { S:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , B:KorePattern ), U)
+    => \forall { S } ( `kore'ElemVar`(koreIdOf(boundName(elemIndex(U, 0))), T) , B )
+  rule freshBinder(\mu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , B:KorePattern ), U)
+    => \mu { } ( `kore'SetVar`(setVarIdOf("@" +String boundName(setIndex(U, 0))), T) , B )
+  rule freshBinder(\nu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , B:KorePattern ), U)
+    => \nu { } ( `kore'SetVar`(setVarIdOf("@" +String boundName(setIndex(U, 0))), T) , B )
+  rule freshBinder(P:KorePattern, _) => P [owise]   // not reached: varAt gives bindsVar at these four only
+  rule binderOf(\exists { _:KoreSort } ( V:KoreElemVar , _:KorePattern )) => V
+  rule binderOf(\forall { _:KoreSort } ( V:KoreElemVar , _:KorePattern )) => V
+  rule binderOf(\mu { } ( V:KoreSetVar , _:KorePattern )) => V
+  rule binderOf(\nu { } ( V:KoreSetVar , _:KorePattern )) => V
+  rule binderOf(P:KorePattern) => P [owise]   // not reached, as above
+  rule varAtInst(Th, `kore'ElemVar`(N:KoreId, T:KoreSort)) => `kore'ElemVar`(N, substSort(Th, T))
+  rule varAtInst(Th, `kore'SetVar`(N:KoreSetVarId, T:KoreSort)) => `kore'SetVar`(N, substSort(Th, T))
+  rule varAtInst(_, P:KorePattern) => P [owise]   // not reached, as above
   // An alias applied: its arguments first, at the sort parameters' instance here.
   rule expandAt(Ad, Vi, Th, Sb, Fn, notVar, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
     => aliasExp(Ad, Vi, F, substSorts(Th, Ss), expandAll(Ad, Vi, Th, Sb, Fn, patList(Ps)))
@@ -17080,7 +17216,27 @@ module KORE-NATIVE
     => oneHead(Ns, assocHead(Ns, F, Ss), \right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)) ), P)
   rule oneReadAt(_, `kore'ElemVar`(X:KoreId, S:KoreSort)) => `kore'ElemVar`(X, S)
   rule oneReadAt(_, `kore'SetVar`(X:KoreSetVarId, S:KoreSort)) => `kore'SetVar`(X, S)
+  rule oneReadAt(Ns, \mu { } ( V:KoreSetVar , P:KorePattern )) => muRead(Ns, V, P)
+  rule oneReadAt(Ns, \nu { } ( V:KoreSetVar , P:KorePattern )) => nuRead(Ns, V, P)
   rule oneReadAt(Ns, P:KorePattern) => oneBuilt(rebuild(P, .Map, oneReadList(Ns, subPatterns(P))), P) [owise]
+  // A fixpoint at the identity body (kk:t690-mu-nu-meaning (2), settled at a monotone body; SMALLI3).
+  // The body @X:T is monotone in @X: the function it gives on the subsets of T's carrier is the
+  // identity, A to A, and A included in B gives A included in B. Every subset is a fixed point of
+  // the identity, so the least is the empty set and the greatest the whole carrier: \mu{}(@X:T,
+  // @X:T) denotes what \bottom{T}() denotes, at every valuation, and \nu{}(@X:T, @X:T) what
+  // \top{T}() denotes. The two are read so in the theory and the start, after the aliases are
+  // expanded (an alias's right side may hold one), and every reader after this one meets \bottom or
+  // \top. Any other fixpoint is left as written, its parts read; its ticket is the verdict's already.
+  syntax KorePattern ::= muRead(Names, KoreSetVar, KorePattern) [function, total, symbol(muRead)]
+                       | nuRead(Names, KoreSetVar, KorePattern) [function, total, symbol(nuRead)]
+  rule [t690-mu-identity-read]: muRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \bottom { T } ( )
+    requires identityBody(`kore'SetVar`(X, T), P)
+  rule muRead(Ns, V:KoreSetVar, P:KorePattern) => oneBuilt(rebuild(\mu { } ( V , P ), .Map, oneReadList(Ns, ListItem(P))), \mu { } ( V , P ))
+    requires notBool identityBody(V, P)
+  rule [t690-nu-identity-read]: nuRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \top { T } ( )
+    requires identityBody(`kore'SetVar`(X, T), P)
+  rule nuRead(Ns, V:KoreSetVar, P:KorePattern) => oneBuilt(rebuild(\nu { } ( V , P ), .Map, oneReadList(Ns, ListItem(P))), \nu { } ( V , P ))
+    requires notBool identityBody(V, P)
   // A chain of two or more operands at a binary head is read as the chain it stands for
   // (kk:t691-assoc-chain (1)(a)-(d), chainOf), whose operands are read in turn; at any other head it
   // is left as written, as at one operand (ASSOCSTR).
@@ -17101,6 +17257,8 @@ module KORE-NATIVE
   rule oneReadList(_, _) => expsStop(ticketUnbuilt()) [owise]
   rule oneChainIn(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) )) => true
   rule oneChainIn(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) )) => true
+  rule oneChainIn(\mu { } ( V:KoreSetVar , P:KorePattern )) => identityBody(V, P) orBool oneChainIn(P)
+  rule oneChainIn(\nu { } ( V:KoreSetVar , P:KorePattern )) => identityBody(V, P) orBool oneChainIn(P)
   rule oneChainIn(P:KorePattern) => oneChainAny(subPatterns(P)) [owise]
   rule oneChainAny(.List) => false
   rule oneChainAny(ListItem(P:KorePattern) L) => oneChainIn(P) orBool oneChainAny(L)

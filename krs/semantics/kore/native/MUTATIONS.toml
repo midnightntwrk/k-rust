@@ -26,6 +26,14 @@
 #     sentences: a written axiom that is not a rewrite axiom is stated, not executed
 #     (kk:t413-inj-no-subsort-pair); off the subsort relation an injection has its written
 #     sentences' facts alone (t413 [ruling] (2)-(4))
+#   ml-meaning: a pattern denotes what matching logic's semantics gives it, and a text's models are
+#     those that satisfy its axioms: each carrier is non-empty, a model satisfies a pattern where it
+#     denotes the whole carrier of its sort at every valuation, and a theory's models are the models
+#     that satisfy each of its axioms (introduction-to-matching-logic.tex:704-750, 767-786; k-rust-a8's
+#     ruling of 2026-12-01: the stand-in until an entry states it); so a fixpoint denotes the least or
+#     greatest fixed point of its body's function (\mu{}(@X:T, @X:T) nothing, \nu{}(@X:T, @X:T) T's
+#     carrier), a binder's bound variable is not the free variable of an argument written beside it,
+#     and an axiom that denotes nothing leaves no model
 #   numbers: priority{}("N") with N digits only is the number N in decimal, no attribute is 50, and
 #     a rule applies only where no rule of a smaller number at its sort applies; two attributes of
 #     one number state that number (kk:t02-step-successors (1)); that last clause encodes no choice
@@ -658,6 +666,40 @@ misunderstanding = "a set variable named more than once in a rule's left side is
 #   solution), and kore.k computes no least fixpoint. If kore.k later computes least fixpoints, that
 #   new site gets its own mutants then. Its PREMISES.toml row (defaults) and its [code_mutant] row
 #   in READINGS-BASELINE.toml went with it.
+
+[[mutation]]
+id = "t690-nu-identity-least-taken"
+misunderstanding = "\\nu{}(@X:T, @X:T) is read as the least fixed point of the identity, \\bottom{T}(), against kk:t690-mu-nu-meaning (2), settled at a monotone body: \\nu is the greatest fixed point, and every subset of T's carrier is a fixed point of the identity, so the greatest is the whole carrier, \\top{T}() (SMALLI3, kore.k section 15, rule [t690-nu-identity-read]). A regression mutant, not a reading: the entry names no other fixpoint for \\nu. native/controls/c4020-smalli3-nu-identity-premise kills it: f(X) = a() under the premise \\nu{}(@Z:R, @Z:R) and f(X) = b() under its negation, a and b apart, the start f(a): {a()}; taken, the first premise holds nowhere and the end is {b()}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t690-nu-identity-read]: nuRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \top { T } ( )'''
+  replace = '''rule [t690-nu-identity-read]: nuRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \bottom { T } ( )'''
+
+[[mutation]]
+id = "t690-mu-identity-greatest-taken"
+misunderstanding = "\\mu{}(@X:T, @X:T) is read as the greatest fixed point of the identity, \\top{T}(), against kk:t690-mu-nu-meaning (2), settled at a monotone body: \\mu is the least fixed point, and the empty set is a fixed point of the identity, so the least is the empty set, \\bottom{T}() (SMALLI3, kore.k section 15, rule [t690-mu-identity-read]). A regression mutant, not a reading: the entry names no other fixpoint for \\mu. native/controls/c4021-smalli3-mu-identity-premise kills it: f(X) = a() under the premise \\mu{}(@Z:R, @Z:R) and f(X) = b() under its negation, a and b apart, the start f(a): {b()}; taken, the first premise holds everywhere and the end is {a()}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t690-mu-identity-read]: muRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \bottom { T } ( )'''
+  replace = '''rule [t690-mu-identity-read]: muRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \top { T } ( )'''
+
+[[mutation]]
+id = "t480-alias-binder-captured-taken"
+misunderstanding = "An alias application is expanded by replacing the parameters in its right side as written, with no renaming of a binder whose name is free in an argument, so the binder captures the argument's free variable. Against kk:t224-all-path-alias reason (2) and kk:t480-alias-sort-instance: an application denotes the right side at the valuation where each parameter is valued as its argument, and an argument's free variable denotes there what it denotes outside the application; a binder's name is no part of what it denotes, so the binder is renamed to a name free in no argument (SMALLI3, kore.k section 15, rule [t480-binder-renamed]; before SMALLI3 kore.k answered KK-WAVE0-S2-ALIAS-CAPTURE there). A regression mutant, not a reading: no entry reads an alias by a capturing replacement. native/controls/c4022-smalli3-alias-binder-renamed kills it: eqv{R}(W1, W2) := \\exists Y. (W1 \\in Y and Y = W2) applied to (X, Y) in the premise of f(X, Y) = a(), and its negation's f(X, Y) = b(), a and b apart, the start f(a, b): {b()}; taken, the premise reads \\exists Y. (X \\in Y and Y = Y), which holds at every X, and the end is {a()}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t480-binder-renamed]: expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => renamedAt(Ad, Vi, Th, Sb, Fn, X, freshBinder(P, Fn |Set writtenNames(P)))'''
+  replace = '''rule [t480-binder-renamed]: expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb[X <- undef], Fn, subPatterns(P)))'''
+
+[[mutation]]
+id = "t840-bottom-axiom-ignored-taken"
+misunderstanding = "A whole axiom \\bottom{S}() is kept as a stated sentence that adds no fact, and the run goes on by the other sentences, as kore.k did before SMALLI3b. Against kk:t840-axiom-denotes-empty-set, settled: the axiom denotes the empty set at every valuation of every model, a model satisfies an axiom only where it denotes the whole carrier, and every carrier is non-empty, so no model satisfies it and the theory has none (SMALLI3b, kore.k section 5, rule [t840-bottom-axiom]). A regression mutant, not a reading: no entry reads such an axiom as stating nothing. The edit makes the rule answer false, so emptyAxiomIn finds no \\bottom axiom. native/controls/c4024-smalli3-bottom-axiom-no-model kills it: a => b beside axiom{} \\bottom{S}(), a and b one value each and apart, the start a: nomodel(kk:t840-axiom-denotes-empty-set); taken, done({b()}). So does c4023-smalli3-mu-axiom-no-model, whose \\mu{}(@X:S, @X:S) axiom is read as \\bottom{S}() (kk:t690-mu-nu-meaning (2))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t840-bottom-axiom]: emptyPattern(\bottom { _:KoreSort } ( )) => true'''
+  replace = '''rule [t840-bottom-axiom]: emptyPattern(\bottom { _:KoreSort } ( )) => false'''
 
 [[mutation]]
 id = "t481-named-before-t751-taken"

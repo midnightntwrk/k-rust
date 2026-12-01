@@ -1,0 +1,9 @@
+[]
+module T840-AXIOM-DENOTES-EMPTY-SET
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  // an axiom that denotes the empty set: \bottom
+  axiom{} \bottom{SortS{}} () []
+  // an axiom that denotes the empty set by the connectives' denotations: a and not a
+  axiom{} \and{SortS{}} (Lbla{}(), \not{SortS{}} (Lbla{}())) []
+endmodule []
