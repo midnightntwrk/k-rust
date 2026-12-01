@@ -1134,6 +1134,9 @@ pub enum SatisfiabilityOutput<K = Value> {
     rename_all_fields = "camelCase"
 )]
 #[serde(bound(deserialize = "K: Deserialize<'de>"))]
+// The derived (de)serialiser is `Self::serialize` / `Self::deserialize`; the trait impls below
+// read through it and then refuse an `open-point` failure that names no set of points.
+#[serde(remote = "Self")]
 pub enum SearchFailureOutput<K = Value> {
     /// A definition condition has no solver-faithful definedness form.
     UnstatedDefinedness {
@@ -1300,6 +1303,35 @@ impl OpenPointNames {
         }
     }
 
+    /// The names an object read from the wire carries in its one-point field `one` and its
+    /// several-points field `several`, or none where it carries neither. A stop's set is written
+    /// one way only: one point under `one`, several (at least two) under `several`. So an object
+    /// with both fields, or with `several` naming fewer than two points (no set at all, or a set
+    /// of one written as if it were several), is no writing of a set and is refused, naming why.
+    ///
+    /// # Errors
+    /// The reason the two fields are no writing of a set.
+    pub fn from_fields(
+        one: Option<&String>,
+        several: Option<&Vec<String>>,
+        (one_key, several_key): (&str, &str),
+    ) -> Result<Option<Self>, String> {
+        match (one, several) {
+            (None, None) => Ok(None),
+            (Some(name), None) => Ok(Some(Self::One(name.clone()))),
+            (None, Some(names)) if names.len() >= 2 => Ok(Some(Self::Several(names.clone()))),
+            (None, Some(names)) => Err(format!(
+                "`{several_key}` names {} point(s): a stop at one point is written under \
+                 `{one_key}`, and `{several_key}` lists at least two",
+                names.len()
+            )),
+            (Some(_), Some(_)) => Err(format!(
+                "both `{one_key}` and `{several_key}` are present: a stop is at one point or at \
+                 several, and names them under exactly one of the two"
+            )),
+        }
+    }
+
     /// The names an object's one-point field `one` and several-points field `several` carry, in
     /// the registry's row order.
     pub fn read<'a>(one: Option<&'a String>, several: Option<&'a Vec<String>>) -> Vec<&'a str> {
@@ -1319,6 +1351,44 @@ impl OpenPointNames {
                 Value::Array(names.iter().cloned().map(Value::String).collect()),
             ),
         }
+    }
+}
+
+impl<K: Serialize> Serialize for SearchFailureOutput<K> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// An `open-point` failure is read only with exactly one of `parameter` and `parameters`
+/// ([`OpenPointNames::from_fields`]): with neither it names no point it stopped at, with both it
+/// would be at one point and at several.
+impl<'de, K: Deserialize<'de>> Deserialize<'de> for SearchFailureOutput<K> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let failure = Self::deserialize(deserializer)?;
+        if let Self::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = &failure
+        {
+            const KEYS: (&str, &str) = ("parameter", "parameters");
+            match OpenPointNames::from_fields(parameter.as_ref(), parameters.as_ref(), KEYS) {
+                Ok(Some(_)) => {}
+                Ok(None) => {
+                    return Err(serde::de::Error::custom(
+                        "an open-point failure has neither `parameter` nor `parameters`: it \
+                         names no point it stopped at",
+                    ));
+                }
+                Err(reason) => {
+                    return Err(serde::de::Error::custom(format!(
+                        "an open-point failure is no writing of a set of points: {reason}"
+                    )));
+                }
+            }
+        }
+        Ok(failure)
     }
 }
 
@@ -5071,5 +5141,43 @@ endmodule []"#;
             assert!(compact.contains("openPoint?:string"));
             assert!(compact.contains("openPoints?:string[]"));
         }
+    }
+
+    /// An `open-point` failure reads only with exactly one of `parameter` and `parameters`: with
+    /// both it would be at one point and at several, with neither it names no point, and a
+    /// `parameters` of fewer than two names is no writing of a set (a set of one is written under
+    /// `parameter`). Each refusal names its cause; the contrast, each key alone, reads.
+    #[test]
+    fn an_open_point_failure_reads_only_with_exactly_one_key() {
+        use serde_json::json;
+        let read = |value: Value| serde_json::from_value::<SearchFailureOutput>(value);
+        assert!(read(json!({"kind": "open-point", "parameter": "p"})).is_ok());
+        assert!(read(json!({"kind": "open-point", "parameters": ["p", "q"]})).is_ok());
+        for (value, because) in [
+            (
+                json!({"kind": "open-point", "parameter": "p", "parameters": ["p", "q"]}),
+                "both `parameter` and `parameters` are present",
+            ),
+            (
+                json!({"kind": "open-point", "rule": "r"}),
+                "has neither `parameter` nor `parameters`",
+            ),
+            (
+                json!({"kind": "open-point", "parameters": ["p"]}),
+                "`parameters` names 1 point(s)",
+            ),
+            (
+                json!({"kind": "open-point", "parameters": []}),
+                "`parameters` names 0 point(s)",
+            ),
+        ] {
+            let error = read(value.clone()).unwrap_err().to_string();
+            assert!(error.contains(because), "{value}: {error}");
+        }
+        // The other kinds read as before.
+        assert_eq!(
+            read(json!({"kind": "stack-exhausted"})).unwrap(),
+            SearchFailureOutput::StackExhausted
+        );
     }
 }
