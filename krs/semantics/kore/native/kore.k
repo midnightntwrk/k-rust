@@ -8893,7 +8893,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F) orBool logStrSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -10497,8 +10497,9 @@ module KORE-NATIVE
   // host division is applied at 0; /sMInt and %sMInt at a negative operand are t441's "not ruled
   // here", the rounding and the sign (ticketMIntSignedNeg), so the host's signed division is applied
   // only where both signed readings, the host's MInt2Signed, are at least 0.
-  // +MInt, -MInt, *MInt, ~MInt, --MInt, the shifts and Int2MInt are not read yet (MINTSLICE
-  // increment 2): they answer the gate's ticketHook. ^MInt, the min/max, roundMInt and MInt2Bytes are
+  // +MInt, -MInt, *MInt, ~MInt, --MInt and the three shifts are applied on the host since HOOK
+  // (2026-12-01; their rows follow the min/max's, below); Int2MInt is not read yet and answers the
+  // gate's ticketHook. ^MInt, the min/max, roundMInt and MInt2Bytes are
   // applied on the host since MINTHOST (krust evaluates MINT.pow, smax, smin, umax, umin, round and
   // MInt2bytes; their host tickets KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<HOOK> are retired, TICKETS.toml).
   // Each entry is settled and shows no dispute inside its function, so by HOOK-PLAN 6.2 (a)'s standing
@@ -10546,6 +10547,34 @@ module KORE-NATIVE
   rule hookSig("MINT.smin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.umax")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.umin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  // ~MInt, --MInt, +MInt, -MInt, *MInt, <<MInt, >>aMInt and >>lMInt (HOOK, 2026-12-01), each at
+  // (MInt{W}) : MInt{W} or (MInt{W}, MInt{W}) : MInt{W} (domains.md:3000-3015), applied on the host
+  // behind the width guard alone (mint1, mintBin), at the widths below. Each entry is settled and
+  // states a value at every argument, so no argument is outside its ruled domain:
+  //   - ~MInt (kk:t497-mint-bitwise): bit k of the result is 1 minus bit k of the operand;
+  //   - +MInt, -MInt, *MInt, --MInt (kk:t499-mint-result-outside-width): the machine integer
+  //     congruent modulo 2^N to the sum, difference, product or negation (wrap), at every argument;
+  //   - <<MInt (t499): the one congruent modulo 2^N to u(m) times 2^u(n), N zero bits at u(n) >= N;
+  //   - >>aMInt and >>lMInt (kk:t500-mint-right-shifts): the amount u(n), the floor of s(m) / 2^k
+  //     (signed reading kept) or of u(m) / 2^k (unsigned), at every k, those at k >= N included.
+  // The three shifts are declared function and not total; not being total names no argument
+  // without a value (t499 (1), t500 (1)), and the entries state one at each.
+  rule [t497-mint-not-host]:   hookSig("MINT.not") => msig(ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-neg-host]:   hookSig("MINT.neg") => msig(ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-add-host]:   hookSig("MINT.add") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-sub-host]:   hookSig("MINT.sub") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-mul-host]:   hookSig("MINT.mul") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t499-mint-shl-host]:   hookSig("MINT.shl") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t500-mint-ashr-host]:  hookSig("MINT.ashr") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule [t500-mint-lshr-host]:  hookSig("MINT.lshr") => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookValue("MINT.not", ListItem(hMInt(N, U))) => mint1("MINT.not", N, U)
+  rule hookValue("MINT.neg", ListItem(hMInt(N, U))) => mint1("MINT.neg", N, U)
+  rule hookValue("MINT.add", L)  => mintBin("MINT.add", L)
+  rule hookValue("MINT.sub", L)  => mintBin("MINT.sub", L)
+  rule hookValue("MINT.mul", L)  => mintBin("MINT.mul", L)
+  rule hookValue("MINT.shl", L)  => mintBin("MINT.shl", L)
+  rule hookValue("MINT.ashr", L) => mintBin("MINT.ashr", L)
+  rule hookValue("MINT.lshr", L) => mintBin("MINT.lshr", L)
   // roundMInt, {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3059-3066): two
   // width parameters, so its argument and its result are each MInt at an instance of its own (t454,
   // per instance), one sort or two (hsig: each place by its sort hook). It is read at one held MInt.
@@ -10660,6 +10689,14 @@ module KORE-NATIVE
   rule mintAt8("MINT.smin", A, B) => hMInt(8, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt8("MINT.umax", A, B) => hMInt(8, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt8("MINT.umin", A, B) => hMInt(8, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt8("MINT.not", A, _)  => hMInt(8, MInt2Unsigned(~MInt A))
+  rule mintAt8("MINT.neg", A, _)  => hMInt(8, MInt2Unsigned(--MInt A))
+  rule mintAt8("MINT.add", A, B)  => hMInt(8, MInt2Unsigned(A +MInt B))
+  rule mintAt8("MINT.sub", A, B)  => hMInt(8, MInt2Unsigned(A -MInt B))
+  rule mintAt8("MINT.mul", A, B)  => hMInt(8, MInt2Unsigned(A *MInt B))
+  rule mintAt8("MINT.shl", A, B)  => hMInt(8, MInt2Unsigned(A <<MInt B))
+  rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>aMInt B))
+  rule mintAt8("MINT.lshr", A, B) => hMInt(8, MInt2Unsigned(A >>lMInt B))
   rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
@@ -10687,6 +10724,14 @@ module KORE-NATIVE
   rule mintAt64("MINT.smin", A, B) => hMInt(64, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt64("MINT.umax", A, B) => hMInt(64, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt64("MINT.umin", A, B) => hMInt(64, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt64("MINT.not", A, _)  => hMInt(64, MInt2Unsigned(~MInt A))
+  rule mintAt64("MINT.neg", A, _)  => hMInt(64, MInt2Unsigned(--MInt A))
+  rule mintAt64("MINT.add", A, B)  => hMInt(64, MInt2Unsigned(A +MInt B))
+  rule mintAt64("MINT.sub", A, B)  => hMInt(64, MInt2Unsigned(A -MInt B))
+  rule mintAt64("MINT.mul", A, B)  => hMInt(64, MInt2Unsigned(A *MInt B))
+  rule mintAt64("MINT.shl", A, B)  => hMInt(64, MInt2Unsigned(A <<MInt B))
+  rule mintAt64("MINT.ashr", A, B) => hMInt(64, MInt2Unsigned(A >>aMInt B))
+  rule mintAt64("MINT.lshr", A, B) => hMInt(64, MInt2Unsigned(A >>lMInt B))
   rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
@@ -10714,6 +10759,14 @@ module KORE-NATIVE
   rule mintAt256("MINT.smin", A, B) => hMInt(256, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt256("MINT.umax", A, B) => hMInt(256, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt256("MINT.umin", A, B) => hMInt(256, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt256("MINT.not", A, _)  => hMInt(256, MInt2Unsigned(~MInt A))
+  rule mintAt256("MINT.neg", A, _)  => hMInt(256, MInt2Unsigned(--MInt A))
+  rule mintAt256("MINT.add", A, B)  => hMInt(256, MInt2Unsigned(A +MInt B))
+  rule mintAt256("MINT.sub", A, B)  => hMInt(256, MInt2Unsigned(A -MInt B))
+  rule mintAt256("MINT.mul", A, B)  => hMInt(256, MInt2Unsigned(A *MInt B))
+  rule mintAt256("MINT.shl", A, B)  => hMInt(256, MInt2Unsigned(A <<MInt B))
+  rule mintAt256("MINT.ashr", A, B) => hMInt(256, MInt2Unsigned(A >>aMInt B))
+  rule mintAt256("MINT.lshr", A, B) => hMInt(256, MInt2Unsigned(A >>lMInt B))
   rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
@@ -10841,13 +10894,14 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => printArgs(valuesInAll(Fa, Vs)) requires printHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H)   // PRINTKORE, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => logStrArgs(valuesInAll(Fa, Vs)) requires logStrHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)   // LOGSTRING, section 11
   // The arguments of the hooked symbol F, its hook H, at every caller (hookApp, headHValAt,
   // hookUnnamedAt, silentAt, mintParamAt, printHeadAt): hookArgs reads them by H alone, except for
   // FFI.free, whose answer turns on F's declaration (section 11, KKWORLD, freeSig: the argument sort,
@@ -11798,6 +11852,54 @@ module KORE-NATIVE
   syntax HVal ::= printValue(Bool) [function, total, symbol(printValue)]
   rule [t296-printkore-unnamed]: printValue(true) => hUnnamed
   rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed
+
+  // ---------------------------------------------------------------- LOGSTRING: IO.logString, one unnamed K at each string
+  //
+  // kk:t524-io-log-string (settled): #log(S) (IO.logString, domains.md:2678) is declared function and
+  // total, and no sentence of K's text names its value at any string: the paragraph says how a string
+  // is logged, an effect, and .K is stated of #logToFile and #trace (IOUNIT, above), not of #log; neither
+  // impure nor returnsUnit is described by any sentence (t524 (2)-(5)). So the attribute states nothing
+  // beyond the declaration (kk:t405-hook-attribute A), and, the value being unstated at every argument,
+  // the symbol convention adds nothing at any sort: no signature is tested, the answer the same at every
+  // declaration with no sort parameter and function{}() (logStrSym, read by h1Sym and hookArgs), as at
+  // PRINTKORE. Two cases, by the Bool hookApp gives unnTotal (oneValueWhy: a written one-value fact, as
+  // the functional axiom kompile writes for a symbol declared total; the attribute total{}() alone is
+  // not read):
+  //   one value stated: exactly one K, which no sentence names (t524's statement;
+  //     kk:t296-total-silent-hook (1), (3)): the unnamed application, hUnnamed (rule
+  //     t524-log-string-unnamed);
+  //   none stated, the symbol a function: at most one value, and the text's own declaration does not
+  //     say it has one, so whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute
+  //     (14)), decided rest by the registry row random-and-uuid-results: a residual of unknown
+  //     definedness, hRest (rule t468-log-string-rest), as at [t468-foreign-rest].
+  // The value is the same at every string, so the argument is not read as a literal: it must be one
+  // element (valuesIn), else valuesIn's answer stops the run (hargsStop); an argument with no value
+  // leaves none (hookApp at argNone); a sentence of the text that applies the symbol is eqTicket's
+  // (hookBy). A declaration with sort parameters, or without function{}(), keeps the gate's ticket.
+  // The alternative, a probe (MUTATIONS.toml): t524-returnsunit-unit-probe-taken, returnsUnit read as
+  // stating .K, t524 (5)'s step most open to reversal; t468's readings closure-none and any-member at
+  // t468-log-string-rest (t468-closure-none-taken-logstring, t468-any-member-taken-logstring).
+  // Controls: c1121-world-t524-log-remove-unnamed, c4000-hook-t524-log-string-rest,
+  // c4001-hook-t468-log-string-defined (go => c(lg("A")), c(X) => d: d conditioned on lg("A")),
+  // c4002-hook-t524-log-string-dotk-declared (the probe's killer: dotk{}() declared, so .K is writable).
+  syntax Bool ::= logStrHook(String)                [function, total, symbol(logStrHook)]
+                | logStrSym(Map, Map, KoreSymbolId) [function, total, symbol(logStrSym)]
+  rule logStrHook(H) => H ==String "IO.logString"
+  rule logStrSym(Sy, At, F:KoreSymbolId)
+    => logStrHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
+    requires F in_keys(Sy)
+  rule logStrSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  syntax HArgs ::= "hargsLogStrIn"     [symbol(hargsLogStrIn)]   // IO.logString's argument, one element
+                 | hargsLogStr(Bool)   [symbol(hargsLogStr)]     // that, and whether its one value is stated
+                 | logStrArgs(Why)     [function, total, symbol(logStrArgs)]
+  rule logStrArgs(noWhy) => hargsLogStrIn
+  rule logStrArgs(why(A:Answer)) => hargsStop(A)
+  rule unnTotal(B, hargsLogStrIn) => hargsLogStr(B)
+  rule hookBy(true, _, R:KoreSort, hargsLogStr(B)) => encodeH(R, logStrValue(B))
+  rule hookUnnamedBy(_, hargsLogStr(B)) => logStrValue(B) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= logStrValue(Bool) [function, total, symbol(logStrValue)]
+  rule [t524-log-string-unnamed]: logStrValue(true) => hUnnamed
+  rule [t468-log-string-rest]: logStrValue(false) => hRest
 
   // ---------------------------------------------------------------- JSONK: JSON.json2string at the terms of K's JSON sort
   //
