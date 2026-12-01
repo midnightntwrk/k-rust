@@ -19303,7 +19303,21 @@ module KORE-NATIVE
   // took before t837's row, hDeclSilent (t837-arith-declaration-taken).
   syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum of its format, the operands
   rule [t837-arith-nan-propagates]: fArithNan(true, A, _) => hNaNAny(fDatP(A), fDatE(A))
-  rule fArithNan(false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
+  // A NaN literal beside a held datum of another format (FLOAT145, a8, 2026-12-01; t145's scope at main
+  // 64e575ae51): kk:t145-float-arith-two-formats decides only the result's format, and the value is the
+  // one-format answer, here t837's nan-propagates, a NaN; t145's decided some-value leaves its format
+  // unnamed (t145 (reason, last paragraph): "1.0f +Float NaN is a NaN by kk:t837-float-arith-nan-
+  // operand's nan-propagates, of a format the text does not name"). One element no sentence names,
+  // written as the unnamed application (hUnnamed), as hNaNAny is at one format; no reader takes it as a
+  // NaN of a named format. Existence basis (c): the decided readings t837 nan-propagates and t145
+  // some-value, a strict end open on both. Alternative: t145-nan-two-formats-ticket-taken (the lesser
+  // ticket, the reading before FLOAT145).
+  rule [t145-nan-two-formats-unnamed]: fArithNan(false, A, B) => hUnnamed requires fNaNPair(A, B)
+  rule fArithNan(false, A, B) => hTicket(tLess(fTk(A), fTk(B))) requires notBool fNaNPair(A, B)
+  // Existence basis (c) (a8's ruling 2026-12-01 23:50): t145's decided some-value states that the value
+  // exists where the one-format operation has one, which +Float, -Float, *Float and /Float have at
+  // every two numbers (exact, t804's rounding, t143's decided zero-divisor picks); a strict end that
+  // reads it is open on t145.
   rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed
   rule fArithFmt(true, Op, X, Y) => fArithBy(Op ==K fDiv andBool Y ==Float 0.0, Op, X, Y)
   // A zero divisor: kk:t143-float-special-operands's point zero-divisor, decided per case (parameter
@@ -19754,8 +19768,9 @@ module KORE-NATIVE
   // angle is the real 0, a zero of binary64 whose sign no sentence names (t532-angle-zero-sign-unnamed);
   // at a positive ordinate and the positive zero it is pi/2, irrational, no datum, no rounding stated,
   // and the operation is not total, so its value is the reading's some-or-none: the application stays,
-  // a residual (t532-quarter-turn-rest). Elsewhere (a negative or a negative zero operand, the origin,
-  // (1.0, 1.0)'s irrational angle, other formats, two formats; t532 (3), (6)) not read yet.
+  // a residual (t532-quarter-turn-rest). The origin: the declaration's (rule t532-origin-declared).
+  // Elsewhere (a negative or a negative zero operand, (1.0, 1.0)'s irrational angle, other formats;
+  // t532 (3), (6)) not read yet.
   // Alternative: abscissa-first, t532-abscissa-first-taken (the ordinate second).
   syntax HVal ::= fAtan2(FDat, FDat)       [function, total, symbol(fAtan2)]
                 | fAtan2Pt(Float, Float)   [function, total, symbol(fAtan2Pt)]   // the ordinate, the abscissa
@@ -19773,10 +19788,23 @@ module KORE-NATIVE
   rule fAtan2Nan(false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
   // Dispatched by Bool (fAtan2By: the angle zero, the angle pi/2), so its cases are apart by their
   // patterns; every operand of the two tests is defined at two fVal data.
+  // The origin (FLOAT145, a8, 2026-12-01): both operands zeros, of either sign (both zeros have the
+  // value 0, 1638), at one format or two. The point is the origin, whose angle the mathematics the
+  // sentence names does not define, and no sentence states a value or its absence (kk:t532-float-atan2
+  // (3): a silence under both readings); at two formats kk:t145-float-arith-two-formats keeps that
+  // silence (its reason's last paragraph: atan2Float(0.0f, 0.0) "keeps kk:t532-float-atan2 (3)'s
+  // silence"). So only the declaration constrains it, as at a NaN operand: hDeclSilent, decided by the
+  // text's own one-value fact (section 9's declSilentEv; at a text with no functional axiom of atan2,
+  // t468's rest, t405 (14)). Alternative: t532-origin-ticket-taken (the ticket the origin answered
+  // before FLOAT145).
+  rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0
   syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
+  // The quarter turn's test takes two formats too (FLOAT145): t145 decides only the result's format,
+  // and the one-format answer at the quarter turn is the declaration's at every format (below).
   rule fAtan2Pt(O, A)
     => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
-                fOneFmt(O, A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+                A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+    requires notBool (O ==Float 0.0 andBool A ==Float 0.0)
   rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
   // The quarter turn (FLOATNAN3, k-rust-a8's ruling (b) of 2026-12-01): pi/2 is no datum and no
   // sentence names a rounding, so no sentence states a value, and whether there is one is the
@@ -19790,9 +19818,10 @@ module KORE-NATIVE
   // is the plain one; where it writes none, both are the residual. A declaration reading needs no format premise (FLOATNAN4,
   // k-rust-a8's ruling (2) of 2026-12-01): pi/2 is the value of no datum of any binary format (a
   // datum's value is rational, 1478-1490), so the quarter turn takes every format, not binary64 alone.
-  // Two formats are not this reading's: there the registry's some-value (parameter
-  // float-arith-mixed-formats, which names atan2Float) states that a value exists, a pair kore.k does
-  // not read yet (fOneFmt; the ticket below). The angle zero keeps binary64: its value, a zero of the
+  // Two formats take the same reading (FLOAT145): kk:t145-float-arith-two-formats decides only the
+  // result's format, and two formats create no value where the one-format point leaves it open (t145's
+  // reason, last paragraph), so its some-value states no existence here (before FLOAT145 the test asked
+  // fOneFmt and two formats answered the ticket below). The angle zero keeps binary64: its value, a zero of the
   // format, is the sentence's, and t532 reads it at binary64 operands.
   rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hDeclSilent
   rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
@@ -20104,7 +20133,12 @@ module KORE-NATIVE
   rule [t837-pow-nan-propagates]: fGapNan(fgPow, true, A, B) => fPowNan(fPowUnit(A, B), A)
   rule [t837-pow-unit-pair-nan-propagates]: fPowNan(true, A) => hNaNAny(fDatP(A), fDatE(A))
   rule fPowNan(false, A) => hNaNAny(fDatP(A), fDatE(A))
-  rule fGapNan(_, false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
+  // A NaN literal beside a held datum of another format: the one-format answer is a NaN (t809's
+  // nan-operand-nan at %Float, t837's nan-propagates at ^Float, its unit pairs included), of a format
+  // t145 leaves unnamed (FLOAT145, as rule t145-nan-two-formats-unnamed; basis (c), t145 some-value
+  // with t809's or t837's row). Alternative: t145-nan-two-formats-ticket-taken.
+  rule [t145-gap-nan-two-formats-unnamed]: fGapNan(_, false, A, B) => hUnnamed requires fNaNPair(A, B)
+  rule fGapNan(_, false, A, B) => hTicket(tLess(fTk(A), fTk(B))) requires notBool fNaNPair(A, B)
   rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0
   rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
   rule fGapBy(true, G) => hTicket(fGapTk(G))
