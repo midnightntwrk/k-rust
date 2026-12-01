@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4210-h2none-t31-div-zero-written-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S and Int's domain N by its sort hook (no name is read, kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)); constructors go and c(N), each stated by a written sentence to denote exactly
+#   one element, apart, and S stated to hold no element but theirs; tdiv from N, N to N declared with
+#   function{}() and hook{}("INT.tdiv"), and tdiv's one-value sentence written, \exists Val. Val = tdiv(K0, K1)
+#   at every K0, K1 of N (introduction-to-matching-logic.tex:960-964: tdiv(i, j) is exactly one element of N
+#   at every i, j). The run starts at go, and go's one rewrite axiom is go => c(tdiv(\dv{N}("1"), \dv{N}("0"))).
+#   Two written facts about tdiv(1, 0). (1) The hook: tdiv is INT.tdiv (kk:t405-hook-attribute [ruling] (A)),
+#   and where K's text states the operation has no value, the production has none there (its (B)); K's text
+#   states that /Int has no value at a divisor 0 (kk:t31-int-division, settled: domains.md:1233-1237, the
+#   #False at B = 0). So tdiv(1, 0) is the empty set. (2) The written one-value sentence at K0 = 1, K1 = 0:
+#   tdiv(1, 0) is exactly one element of N.
+#   No subset of N's carrier is both empty and one element, so no interpretation of tdiv satisfies (1) and
+#   (2) and the text has no model, by the model definition alone (tex:704-713). That is
+#   kk:t836-written-facts-no-denotation's construct, written value facts that leave an application no
+#   allowed denotation; its clause (c), widened by k-rust-a8's CHRREC ruling of 2026-12-01 to a hook's stated
+#   no value beside a one-value sentence. The end names t836, the entry that states the no model, not t31 or
+#   t405, which supply the premise. The text is not silent at tdiv(1, 0), so kk:t296-total-silent-hook's
+#   point does not reach it. No reading of an unsettled entry is used, so the strict end is the no model.
+#   kore.k reads it at the INT predicate's stated no value (rule t31-div-zero-stated-no-value, h2NoneStated)
+#   and the hook's stated no value against the written one value (rule t836-hook-no-value-no-model).
+#   What this control kills. t31-div-zero-stated-unread: the site read as the unsorted no value (h2None),
+#   tdiv(1, 0) empty whatever the text writes of tdiv's one value, go's rule applied with no successor
+#   (kk:t03-applied-rule-blocks's decided default applied-blocks), {}.
+
+[inputs]
+DEF = { "$file" = "c4210-h2none-t31-div-zero-written-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4210-H2NONE-T31-DIV-ZERO-WRITTEN-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
