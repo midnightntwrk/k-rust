@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3488-floatnan-floor-nan.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3483-unnamed-floor-zero-number-rule's, with the NaN literal in place of 0.5:
+#   go => c(floor(NaN)) and c(1.0) => e, each literal a \dv of F; floor declared with hook{}("FLOAT.floor"),
+#   function and total, as K's text declares floorFloat (domains.md:1610), with the functional axiom
+#   kompile writes for a symbol declared total. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   floor(NaN). The sentence rounds a float to the next lowest floating-point value which is an integer
+#   (domains.md:1583-1584): it names an integer below the operand's value, and a NaN is Not-a-Number
+#   (1541), so it has no referent there; kk:t247-float-round-integral rules integral values, and
+#   kk:t143-float-special-operands's floor-infinity speaks of an infinity only; naming IEEE 754 states no
+#   value (kk:t140-float-ieee-references). So no sentence states floorFloat's value at a NaN, nor that it is
+#   a NaN. floor is declared total and the text writes its functional axiom: exactly one value, a Float the
+#   text does not name (kk:t296-total-silent-hook (1), (3)), the application standing for it (rule
+#   t296-round-integral-nan-unnamed, lane FLOATNAN). The NaN literal's sign (t90's nan-literal-sign) does
+#   not bear: at either sign the value is unnamed.
+#   The step at c(floor(NaN)). The rule c(1.0) => e meets c(floor(NaN)) exactly where floor(NaN) is 1.0's
+#   element (c's one-way axiom), and every Float is a candidate for floor(NaN), 1 of binary64 among them:
+#   whether it is, no sentence says. c(floor(NaN)) is one element and c(1.0) is ground, so in each model
+#   either the state is in the left side or it shares no element with it
+#   (kk:t423-unstated-fact-conditional-end; ../SCHEMA.md 2.3, "A value the text names none of"). Not met,
+#   the state stays, cut by the left side, and is final: \and(c(floor(NaN)), \not(c(1.0))). Met, the step
+#   gives e under the predicate that the state meets the left side, and e is final
+#   (kk:t06-final-configuration). The two finals are one list in every model, under every reading of the
+#   points the run meets, so the strict end is that list.
+#   What this control tells. Before lane FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under the
+#   probe t296-round-integral-nan-of-format-taken (a NaN of the operand's format, IEEE 754's propagation)
+#   floor(NaN) is a NaN, apart from 1.0, and the run ends at {c(floor(NaN))}.
+
+[inputs]
+DEF = { "$file" = "c3488-floatnan-floor-nan.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3488-FLOATNAN-FLOOR-NAN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfloor\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfloor\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

@@ -2561,6 +2561,21 @@ fn execute_state(
     )? {
         state.insert("substitution".into(), value);
     }
+    // k-rust extension: the first collection value the state holds that has no writing in the
+    // text's symbols, `{sort, role, entry}` (`k_rust::backend::UnwritableOutput`); absent when
+    // every value it holds has one. A symbol plays a collection role only by the role's hook
+    // (kk:t794-collection-sort-keys), so where no symbol plays a role the value needs, `term`
+    // writes it with the plain symbol the sort's key names, which states another value: the
+    // mark says `term` is not the state's writing.
+    if let Some(value) = definition.unwritable_value(pattern) {
+        let mark = k_rust::backend::UnwritableOutput::from(&value);
+        state.insert(
+            "unwritable".into(),
+            serde_json::to_value(mark)
+                .expect("an unwritable mark is plain JSON")
+                .into(),
+        );
+    }
     Ok(RpcValue::Object(state))
 }
 
@@ -3902,6 +3917,72 @@ endmodule
         let response = request(&mut service, 1, "execute", json!({ "state": state }));
         assert_eq!(response["result"]["reason"], "vacuous", "{response}");
         assert_eq!(response["result"]["depth"], 0, "{response}");
+    }
+
+    /// A list sort whose element and concatenation are hooked; its unit's key names `Lbldot`,
+    /// hooked `LIST.unit` exactly when `unit_played`. The run from `a` ends at `wrap(make(0,
+    /// 1))`, the empty list `LIST.make` builds.
+    fn empty_list_service(unit_played: bool) -> RpcService {
+        let unit = if unit_played {
+            r#"hooked-symbol Lbldot{}() : SortL{} [function{}(), total{}(), hook{}("LIST.unit")]"#
+        } else {
+            "symbol Lbldot{}() : SortL{} [function{}(), total{}()]"
+        };
+        let text = format!(
+            r#"
+[]
+module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortKItem{{}} []
+  sort SortS{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  hooked-sort SortL{{}}
+    [hook{{}}("LIST.List"), unit{{}}(Lbldot{{}}()), element{{}}(Lblitem{{}}()), concat{{}}(Lblcat{{}}())]
+  {unit}
+  hooked-symbol Lblitem{{}}(SortInt{{}}) : SortL{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+  hooked-symbol Lblcat{{}}(SortL{{}}, SortL{{}}) : SortL{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat")]
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblwrap{{}}(SortL{{}}) : SortS{{}} [constructor{{}}()]
+  hooked-symbol Lblmake{{}}(SortInt{{}}, SortInt{{}}) : SortL{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.make")]
+  axiom{{}} \rewrites{{SortS{{}}}} (\and{{SortS{{}}}} (Lbla{{}}(), \top{{SortS{{}}}}()), Lblwrap{{}}(Lblmake{{}}(\dv{{SortInt{{}}}}("0"), \dv{{SortInt{{}}}}("1")))) []
+endmodule []
+"#
+        );
+        RpcService::with_backend(Backend::new(&text, "M", BackendOptions::DEFAULT).unwrap())
+    }
+
+    /// `execute`'s state that holds the empty list where no symbol plays the unit carries
+    /// `unwritable: {sort, role, entry}` (kk:t794-collection-sort-keys: a symbol plays a role
+    /// only by its hook, so `Lbldot` is a plain symbol); where the unit is played, the same
+    /// final carries no mark, and the state's `term` is the same text in both.
+    #[test]
+    fn execute_marks_a_state_holding_an_unwritable_list() {
+        let run = |unit_played| {
+            let mut service = empty_list_service(unit_played);
+            let state = encode_kore(&parse_pattern("Lbla{}()").unwrap()).unwrap();
+            request(&mut service, 1, "execute", json!({ "state": state }))
+        };
+        let marked = run(false);
+        let written = run(true);
+        assert_eq!(marked["result"]["reason"], "stuck", "{marked}");
+        assert_eq!(written["result"]["reason"], "stuck", "{written}");
+        assert_eq!(
+            marked["result"]["state"]["unwritable"],
+            json!({
+                "sort": "SortL{}",
+                "role": "unit",
+                "entry": "kk:t794-collection-sort-keys",
+            }),
+            "{marked}"
+        );
+        assert!(
+            written["result"]["state"].get("unwritable").is_none(),
+            "{written}"
+        );
+        assert_eq!(
+            marked["result"]["state"]["term"], written["result"]["state"]["term"],
+            "{marked} {written}"
+        );
     }
 
     /// `go(I)` steps to `yes` where `tDiv(I) >Int 0` and to `no` otherwise; `tDiv` is declared

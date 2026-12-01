@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c3936-floatnan3-exp-nan-not-total (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3936-FLOATNAN3-EXP-NAN-NOT-TOTAL"
+argument = '''
+The text: c3683-floatnan2-log-nan-rest's, with ex declared with hook{}("FLOAT.exp") at (F) : F,
+function{}() and no total{}(), and no one-value axiom. K's text declares expFloat total (domains.md:1613);
+this text declares less. go => c(ex(NaN)) and c(X) => d, NaN a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of ex.
+The value of ex(NaN). kk:t725-float-exp-sin-cos-atan (5): no sentence names a value at a NaN, and the
+one value it reads there comes from K's declaration, total. The evaluated text's own declaration is
+what constrains the application (k-rust-a8's ruling (b) of 2026-12-01; t405 reason (14)): ex is a
+function and not total here, so ex(NaN) is one Float or nothing, and whether it has a value is
+kk:t468-rand-uuid-results's point.
+The steps and the end: as at c3683. Under any-member {d}; under closure-none {}, or {go}. Under the
+registry's decided defaults the one conditioned final below, d not holding the application (../SCHEMA.md
+2.3, CONDNF); t400 joins the open set for the count of d, decided one-value.
+What this control tells. Before lane FLOATNAN3 kore.k gave the unnamed application here whatever the
+text declared (rule t725-nan-unnamed), {d}; under t725-nan-builtin-total-taken, that reading, {d}.
+'''
+
+[[end]]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblex{}(\dv{SortF{}}("NaN"))))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

@@ -26,4 +26,4 @@ hook gives times(2, 3) = 6, and the run ends at the finals c(6), a value where t
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

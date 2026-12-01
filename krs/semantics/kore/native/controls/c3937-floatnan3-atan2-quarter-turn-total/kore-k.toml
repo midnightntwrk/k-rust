@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3937-floatnan3-atan2-quarter-turn-total.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3686-floatnan2-min-nan-total's shape, with at2 declared with hook{}("FLOAT.atan2") at
+#   (F, F) : F, function{}() and total{}(), with the functional axiom kompile writes for a symbol declared
+#   total. K's text declares atan2Float a function and not total (domains.md:1621); this text declares
+#   more. The one rewrite axiom go => c(at2(1.0, 0.0)), both \dv's of F of binary64. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value of at2(1.0, 0.0). kk:t532-float-atan2's open point, the order of the arguments, is decided
+#   ordinate-first (registry parameter atan2-argument-order): the angle of the point (0.0, 1.0), pi/2,
+#   irrational, the value of no datum of binary64, and no sentence names a rounding (t532 (4);
+#   kk:t140-float-ieee-references (3)), so no sentence states the value. Whether there is one is the
+#   declaration's (k-rust-a8's ruling (b) of 2026-12-01): this text writes at2's one-value fact, so
+#   at2(1.0, 0.0) is exactly one Float, which no sentence names (kk:t296-total-silent-hook): the
+#   application standing for it. c is a constructor and nothing applies to c-terms. The end is
+#   {c(at2(1.0, 0.0))}, 1.0 and 0.0 written as kore.k spells their data of binary64 (c1560's convention),
+#   under the decided ordinate-first. Under abscissa-first the angle is the real 0, a zero of binary64
+#   whose sign no sentence names, written as the application too: the end is the same, so t532 is not
+#   open here.
+#   What this control tells. Before lane FLOATNAN3 kore.k gave the quarter turn the residual whatever the
+#   text declared (rule t532-quarter-turn-rest). That reading gives the conditioned final c(at2(1.0, 0.0))
+#   under the application's definedness, which this text's functional axiom for at2 states: by meaning the
+#   same finals, so the reading is no mutation (t532-quarter-turn-builtin-rest-taken, dropped by FLOATNAN5
+#   as equivalent). The control pins the unnamed application at a text that declares at2 total.
+
+[inputs]
+DEF = { "$file" = "c3937-floatnan3-atan2-quarter-turn-total.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3937-FLOATNAN3-ATAN2-QUARTER-TURN-TOTAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblat2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

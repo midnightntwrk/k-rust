@@ -14,15 +14,21 @@ The refusal's premise. Under kk:t481-recursive-alias's decided default undefined
 theory, and the request is refused naming t481 (../SCHEMA.md 2.3, refused); that refusal is of a
 valid text (kk:t481-recursive-alias reason (1)), and a text that fails a validity condition is
 refused by the first validity entry it fails instead.
-What kore.k reads. It reads no sort of a fixpoint pattern (kore.k section 10, ticketFixpoint), so
-it does not decide whether the \nu axiom meets the validity conditions of a pattern
-(kore-syntax.md:325-331): the text's validity is not decided there, and neither is which refusal
-is due. kore.k answers the construct's ticket, which comes before the recursive alias's refusal
-(section 15: the refusal is carried as the entry's id, after every KK- ticket in &&C's order).
-The end: unsupported("KK-WAVE0-S2-FIXPOINT"). Before KDALSET the answer was
-KK-WAVE0-S2-ALIAS-REC, the lesser of the two tickets by String order; an edit that let the refusal
-come before the construct tickets would refuse naming kk:t481-recursive-alias.
+The \nu axiom. kk:t690-mu-nu-meaning (1), settled: \nu{}(@X:SortS{}, @X:SortS{}) is a pattern of
+@X's sort SortS{}, its body too; it is valid (the variable's sort agrees with its one free
+occurrence, kore-syntax.md:331; SortS{} is declared). (2), settled at a body monotone in the
+variable: it denotes the greatest fixed point of the function taking a subset A of SortS{}'s carrier
+to the body's denotation at @X valued A, here the identity, monotone, every subset a fixed point of
+it, so the greatest is the whole carrier: the axiom denotes what \top{SortS{}}() does and holds in
+every model. It removes no model and adds no fact, so the text is c92-alias-recursive's in meaning.
+The end. As c92's: the text is valid, the axiom a => loop(b) applies the recursive alias loop, and
+under t481's decided default undefined the module has no theory and the request is refused naming
+kk:t481-recursive-alias. No construct of the text is unread: kore.k reads \nu at the identity body
+(SMALLI3: sortOf's rule t690-identity-sort; rule t690-nu-identity-read). The end:
+refused("kk:t481-recursive-alias"). Before SMALLI3 kore.k read no sort of a fixpoint and answered
+KK-WAVE0-S2-FIXPOINT, which came before the refusal; before KDALSET KK-WAVE0-S2-ALIAS-REC.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FIXPOINT"
+defaults = {recursive-alias-application = "undefined"}
+refused = "kk:t481-recursive-alias"

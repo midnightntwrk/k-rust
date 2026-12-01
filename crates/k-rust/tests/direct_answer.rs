@@ -4,15 +4,22 @@
 //! the runs are of hand-written KORE texts whose symbols carry the attributes the backend
 //! executes, which no catalogue text has, and of a compiled K definition for a strict stop.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use k_rust::{
-    backend::{PickOutput, ReadingModeArg, SearchResponse},
+    backend::{
+        Backend, BackendOptions, CollectionRoleOutput, ExecuteRequest, HeldExecutionResult,
+        InProcess, KoreExecutionResult, KoreSearchResponse, ObservedRequest, PickOutput,
+        ProbeRules, ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse,
+        UnwritableOutput,
+    },
     builtin::embedded,
     direct_answer::{
-        Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        direct_record_under, normal_end, search_answer, tickets,
+        Budget, DirectAnswer, DirectFailure, DirectRecord, RecordDocument, direct_answer,
+        direct_record, direct_record_under, nomodel_term, normal_end, reason_term, search_answer,
+        tickets,
     },
     kast::Sort,
     kompile::{
@@ -217,8 +224,12 @@ endmodule []
 #[test]
 fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     match answer(TOTAL_CHR_OFF_RANGE, "M", "Lblgo{}()") {
-        DirectAnswer::NoModel { entry, cause } => {
-            assert_eq!(entry, k_rust::direct_answer::TOTAL_CONTRADICTED, "{cause}");
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(
+                entries,
+                BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                "{cause}"
+            );
             assert!(cause.contains("contradicted claim"), "{cause}");
         }
         other => panic!("{other:?}"),
@@ -411,6 +422,308 @@ fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
     }
 }
 
+/// The unit is played by no symbol: the empty list the run ends at has no writing.
+const UNIT_UNPLAYED: &[&str] = &["element", "concat"];
+/// Every role is played: the same empty list is written with the unit.
+const EVERY_ROLE: &[&str] = &["unit", "element", "concat"];
+
+/// A backend of the text whose run from `a` ends at `wrap(make(0, 1))`, the empty list, with
+/// `roles` hooked.
+fn empty_list_backend(roles: &[&str]) -> Backend {
+    Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap()
+}
+
+fn start() -> Pattern {
+    parse_pattern("Lbla{}()").unwrap()
+}
+
+/// The reported state of each search form's JSON, from `a`, of the text with `roles` hooked:
+/// `search`, `searchPaths`, `searchPattern` and `searchPatternPaths`.
+fn every_search_form(roles: &[&str]) -> Vec<(&'static str, Value)> {
+    let target = parse_pattern("X:SortS{}").unwrap();
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let mut forms = Vec::new();
+    let mut backend = empty_list_backend(roles);
+    let json = parse(backend.search_json(SearchRequest::new(start())).unwrap());
+    forms.push(("search", json["states"][0].clone()));
+    let json = parse(
+        backend
+            .search_paths_json(SearchRequest::new(start()))
+            .unwrap(),
+    );
+    forms.push(("searchPaths", json["witnesses"][0].clone()));
+    let json = parse(
+        backend
+            .search_pattern_json(SearchPatternRequest::new(start(), target.clone()))
+            .unwrap(),
+    );
+    forms.push(("searchPattern", json["matches"][0]["state"].clone()));
+    let json = parse(
+        backend
+            .search_pattern_paths_json(SearchPatternRequest::new(start(), target))
+            .unwrap(),
+    );
+    forms.push(("searchPatternPaths", json["matches"][0]["witness"].clone()));
+    forms
+}
+
+/// A final of `search_kore` that holds the empty list where no symbol plays the unit carries the
+/// mark `unwritable` (kk:t794-collection-sort-keys): its KORE is the text the same final has
+/// where the unit is played, `wrap(dot())`, which there states the empty list and here applies
+/// the plain symbol `Lbldot`, so the text alone states another value. Where the unit is played,
+/// the same final carries no mark: the cause of the mark is the unplayed role alone.
+#[test]
+fn a_searchs_final_holding_an_unwritable_list_is_marked() {
+    let search = |roles: &[&str]| -> KoreSearchResponse {
+        empty_list_backend(roles)
+            .search_kore(SearchRequest::new(start()))
+            .unwrap()
+    };
+    let unwritable = search(UNIT_UNPLAYED);
+    let written = search(EVERY_ROLE);
+    assert_eq!(unwritable.states.len(), 1, "{unwritable:?}");
+    assert_eq!(written.states.len(), 1, "{written:?}");
+    assert_eq!(
+        unwritable.states[0].unwritable,
+        Some(UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        })
+    );
+    assert_eq!(written.states[0].unwritable, None);
+    assert_eq!(
+        printed(&[unwritable.states[0].state.clone()]),
+        printed(&[written.states[0].state.clone()])
+    );
+}
+
+/// Every search form's JSON marks the reported state that holds the unwritable empty list with
+/// `unwritable: {sort, role, entry}`, and writes no `unwritable` key for the same state where
+/// the unit is played; the state's KORE is the same in both.
+#[test]
+fn every_search_forms_json_marks_a_state_holding_an_unwritable_list() {
+    let mark = json!({
+        "sort": "SortL{}",
+        "role": "unit",
+        "entry": "kk:t794-collection-sort-keys",
+    });
+    let unwritable = every_search_form(UNIT_UNPLAYED);
+    let written = every_search_form(EVERY_ROLE);
+    assert_eq!(unwritable.len(), written.len());
+    for ((form, marked), (_, plain)) in unwritable.iter().zip(&written) {
+        assert_eq!(marked["unwritable"], mark, "{form}: {marked}");
+        assert!(plain.get("unwritable").is_none(), "{form}: {plain}");
+        assert!(!plain["state"].is_null(), "{form}: {plain}");
+        assert_eq!(marked["state"], plain["state"], "{form}");
+    }
+}
+
+/// `Backend::run_cli`, the run of `krun` and `kore-exec`, from `a` on the text whose run ends at
+/// the empty list, with `roles` hooked, as a search where `search`, else as an execution.
+fn run_driver(
+    roles: &[&str],
+    search: Option<k_rust::backend::execution::SearchRunOptions>,
+) -> Result<k_rust::backend::execution::BackendRunOutput, Box<dyn std::error::Error>> {
+    use k_rust::backend::execution::BackendRunOptions;
+    use k_rust_backend::{rewrite::ExecutionMode, simplify::DEFAULT_MAX_SIMPLIFICATION_ITERATIONS};
+    let mut backend = empty_list_backend(roles);
+    let (initial, request_literals) = backend.internalize_executable(None, &start()).unwrap();
+    let function_symbols = backend
+        .select_definition(None)
+        .unwrap()
+        .function_symbol_names();
+    backend.run_cli(
+        None,
+        initial,
+        BackendRunOptions {
+            depth: u64::MAX,
+            max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
+            breadth_limit: None,
+            execute_to_branch: false,
+            cut_point_rules: Default::default(),
+            terminal_rules: Default::default(),
+            strategy: ExecutionMode::Any,
+            search,
+            match_target: None,
+            function_symbols,
+            stop_leaves: None,
+            step_timeout: None,
+            moving_average_timeout: false,
+            capture_stdout: false,
+            execution_input: None,
+            request_literals,
+            start_readings: Vec::new(),
+            reading_mode: Default::default(),
+            named_readings: Default::default(),
+        },
+    )
+}
+
+/// `krun`'s and `kore-exec`'s search (`Backend::run_cli`) prints one pattern, which has no place
+/// for the mark, so a search whose match holds the unwritable empty list is refused, naming the
+/// sort, the role and the entry; where the unit is played, the same search prints its result.
+#[test]
+fn the_run_drivers_search_refuses_a_match_holding_an_unwritable_list() {
+    use k_rust::backend::execution::SearchRunOptions;
+    use k_rust_backend::search::SearchType;
+    let run = |roles: &[&str]| {
+        run_driver(
+            roles,
+            Some(SearchRunOptions {
+                search_type: SearchType::Final,
+                pattern: None,
+                bound: None,
+            }),
+        )
+    };
+    let Err(error) = run(UNIT_UNPLAYED) else {
+        panic!("the search of the unwritable list printed its result");
+    };
+    let error = error.to_string();
+    for part in ["SortL{}", "unit", "kk:t794-collection-sort-keys"] {
+        assert!(error.contains(part), "{error}");
+    }
+    if let Err(error) = run(EVERY_ROLE) {
+        panic!("the search of the written list is refused: {error}");
+    }
+}
+
+/// The mark of a state holding the empty list where no symbol plays the unit.
+fn unit_mark() -> UnwritableOutput {
+    UnwritableOutput {
+        sort: "SortL{}".to_owned(),
+        role: CollectionRoleOutput::Unit,
+        entry: "kk:t794-collection-sort-keys".to_owned(),
+    }
+}
+
+/// The final of `execute_kore` and of `execute_kore_held` that holds the empty list where no
+/// symbol plays the unit carries the mark `unwritable` (kk:t794-collection-sort-keys), and the
+/// same final where the unit is played carries none, its KORE the same text: the cause of the
+/// mark is the unplayed role alone.
+#[test]
+fn an_executes_final_holding_an_unwritable_list_is_marked() {
+    let execute = |roles: &[&str]| -> KoreExecutionResult {
+        empty_list_backend(roles)
+            .execute_kore(ExecuteRequest::new(start()))
+            .unwrap()
+    };
+    let held = |roles: &[&str]| -> HeldExecutionResult {
+        empty_list_backend(roles)
+            .execute_kore_held(
+                ExecuteRequest::new(start()),
+                ProbeRules::default(),
+                InProcess::default(),
+            )
+            .unwrap()
+    };
+    let unwritable = execute(UNIT_UNPLAYED);
+    let written = execute(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1, "{unwritable:?}");
+    assert_eq!(written.leaves.len(), 1, "{written:?}");
+    assert_eq!(unwritable.leaves[0].unwritable, Some(unit_mark()));
+    assert_eq!(written.leaves[0].unwritable, None);
+    assert_eq!(
+        printed(&[unwritable.leaves[0].state.clone()]),
+        printed(&[written.leaves[0].state.clone()])
+    );
+    let unwritable = held(UNIT_UNPLAYED);
+    let written = held(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1);
+    assert_eq!(written.leaves.len(), 1);
+    assert_eq!(unwritable.leaves[0].unwritable, Some(unit_mark()));
+    assert_eq!(written.leaves[0].unwritable, None);
+}
+
+/// `BUILDS_AN_EMPTY_LIST` with the label `mk`, so that a request can stop before it.
+const BUILDS_AN_EMPTY_LIST_AS_MK: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) [label{}("mk")]"#;
+
+/// The state that holds the empty list in each execute form's JSON, from `a`, of the text with
+/// `roles` hooked: the final of `execute` and of `executeObserved`, and the candidate of a
+/// `cut-point` leaf that stops before the rule that builds the list.
+fn every_execute_form(roles: &[&str]) -> Vec<(&'static str, Value)> {
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let mut forms = Vec::new();
+    let mut backend = empty_list_backend(roles);
+    let json = parse(backend.execute_json(ExecuteRequest::new(start())).unwrap());
+    forms.push(("execute", json["leaves"][0].clone()));
+    let json = parse(
+        backend
+            .execute_observed_json(ObservedRequest {
+                request: ExecuteRequest::new(start()),
+                rules: None,
+            })
+            .unwrap(),
+    );
+    forms.push(("executeObserved", json["leaves"][0].clone()));
+    let mut backend = Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST_AS_MK, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap();
+    let json = parse(
+        backend
+            .execute_json(ExecuteRequest {
+                cut_point_rules: vec!["mk".to_owned()],
+                ..ExecuteRequest::new(start())
+            })
+            .unwrap(),
+    );
+    assert_eq!(json["leaves"][0]["reason"], "cut-point", "{json}");
+    forms.push((
+        "execute cut-point candidate",
+        json["leaves"][0]["candidates"][0].clone(),
+    ));
+    forms
+}
+
+/// Every execute form's JSON marks the state that holds the unwritable empty list with
+/// `unwritable: {sort, role, entry}`, and writes no `unwritable` key for the same state where
+/// the unit is played; the state's KORE is the same in both.
+#[test]
+fn every_execute_forms_json_marks_a_state_holding_an_unwritable_list() {
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    let unwritable = every_execute_form(UNIT_UNPLAYED);
+    let written = every_execute_form(EVERY_ROLE);
+    assert_eq!(unwritable.len(), written.len());
+    for ((form, marked), (_, plain)) in unwritable.iter().zip(&written) {
+        assert_eq!(marked["unwritable"], mark, "{form}: {marked}");
+        assert!(plain.get("unwritable").is_none(), "{form}: {plain}");
+        assert!(!plain["state"].is_null(), "{form}: {plain}");
+        assert_eq!(marked["state"], plain["state"], "{form}");
+    }
+}
+
+/// `krun`'s and `kore-exec`'s execution (`Backend::run_cli` without a search) prints the finals
+/// as one pattern, which has no place for the mark, so a run whose final holds the unwritable
+/// empty list is refused, naming the sort, the role and the entry; where the unit is played,
+/// the same run prints its final.
+#[test]
+fn the_run_drivers_execution_refuses_a_final_holding_an_unwritable_list() {
+    let Err(error) = run_driver(UNIT_UNPLAYED, None) else {
+        panic!("the execution of the unwritable list printed its final");
+    };
+    let error = error.to_string();
+    for part in [
+        "an execution final",
+        "SortL{}",
+        "unit",
+        "kk:t794-collection-sort-keys",
+    ] {
+        assert!(error.contains(part), "{error}");
+    }
+    if let Err(error) = run_driver(EVERY_ROLE, None) {
+        panic!("the execution of the written list is refused: {error}");
+    }
+}
+
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
 /// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
 /// \top)` have the same instances, since `\top` holds of every element. So the bare text answers
@@ -593,17 +906,12 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
          Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \
          \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []\nendmodule []\n";
     let default = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Default).unwrap();
-    assert!(
-        matches!(
-            default.answer,
-            DirectAnswer::NoModel {
-                entry: "kk:t100-ctor-unit",
-                ..
-            }
-        ),
-        "{:?}",
-        default.answer
-    );
+    match &default.answer {
+        DirectAnswer::NoModel { entries, .. } => {
+            assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]));
+        }
+        other => panic!("{other:?}"),
+    }
     assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
     let strict = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Strict).unwrap();
     match &strict.answer {
@@ -646,8 +954,12 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let record =
                     direct_record_under(&text, &module, &start, BUDGET, mode, readings).unwrap();
                 match &record.answer {
-                    DirectAnswer::NoModel { entry, cause } => {
-                        assert_eq!(*entry, "kk:t100-ctor-unit", "{control} {mode:?}: {cause}");
+                    DirectAnswer::NoModel { entries, cause } => {
+                        assert_eq!(
+                            entries,
+                            &BTreeSet::from(["kk:t100-ctor-unit"]),
+                            "{control} {mode:?}: {cause}"
+                        );
                         assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
                     }
                     other => panic!("{control} {mode:?}: {other:?}"),
@@ -656,10 +968,19 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let document = record.document().unwrap();
                 let json = serde_json::to_value(&document).unwrap();
                 assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
+                // The set's one entry, in `reasons`; `reason` is for refused, unsupported and
+                // unwritable only.
                 assert_eq!(
-                    json["reason"]["value"], "kk:t100-ctor-unit",
+                    json["reasons"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|reason| reason["value"].as_str().unwrap())
+                        .collect::<Vec<_>>(),
+                    ["kk:t100-ctor-unit"],
                     "{control} {mode:?}"
                 );
+                assert!(json.get("reason").is_none(), "{control} {mode:?}");
                 assert_eq!(
                     RecordDocument::from_json(&json.to_string()).unwrap(),
                     document,
@@ -2637,4 +2958,131 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
         }
         other => panic!("c833 strict: {other:?}"),
     }
+}
+
+/// The K text of a KAST term, by k-rust's KAST printer.
+fn kast_text(term: &k_rust::kast::Term) -> String {
+    k_rust::kast::printer::Printer::new()
+        .try_print_term(term)
+        .unwrap()
+}
+
+/// The ids a `nomodel(S)` answer term holds, read back through its structure: `S` is `SetItem`
+/// of one K `String`, or `_Set_` of two sets; each id is decoded by k-rust's `String` reader.
+fn nomodel_ids(term: &k_rust::kast::Term) -> Vec<String> {
+    fn items(term: &k_rust::kast::Term, ids: &mut Vec<String>) {
+        let k_rust::kast::Term::Apply { label, arguments } = term.unannotated() else {
+            panic!("{term:?} is no Set");
+        };
+        match (label.name.as_str(), arguments.as_slice()) {
+            ("SetItem", [id]) => ids.push(k_rust::kast::string_value(id).unwrap()),
+            ("_Set_", [left, right]) => {
+                items(left, ids);
+                items(right, ids);
+            }
+            other => panic!("{other:?} is no Set"),
+        }
+    }
+    let k_rust::kast::Term::Apply { label, arguments } = term.unannotated() else {
+        panic!("{term:?} is no answer");
+    };
+    assert_eq!(label.name, "nomodel");
+    let [set] = arguments.as_slice() else {
+        panic!("nomodel of {} arguments", arguments.len());
+    };
+    let mut ids = Vec::new();
+    items(set, &mut ids);
+    ids
+}
+
+/// kore.k's nomodel answer cell holds a K `Set` of entry ids, a singleton included (a8's ruling
+/// NOMODELSET): one id is `nomodel(SetItem(I))`, two are their `SetItem`s joined by `_Set_`. The
+/// set's denotation is free of order and repetition, so the term is a function of the set: the
+/// same ids in another order, or one twice, give the same term. An empty set is no nomodel
+/// answer; its contrast, one id, is one.
+#[test]
+fn a_nomodel_answer_cell_is_the_set_of_its_entries() {
+    let one = nomodel_term(["kk:t100-ctor-unit"]).unwrap();
+    assert_eq!(nomodel_ids(&one), ["kk:t100-ctor-unit"]);
+    assert_eq!(
+        kast_text(&one),
+        r#"nomodel(`SetItem`(#token("\"kk:t100-ctor-unit\"","String")))"#
+    );
+    let two = nomodel_term(["kk:t9-b", "kk:t12-a"]).unwrap();
+    assert_eq!(nomodel_ids(&two), ["kk:t12-a", "kk:t9-b"]);
+    assert_eq!(
+        kast_text(&two),
+        r#"nomodel(`_Set_`(`SetItem`(#token("\"kk:t12-a\"","String")),`SetItem`(#token("\"kk:t9-b\"","String"))))"#
+    );
+    // Each print reads back, by k-rust's KAST parser, as a term of the same print and ids.
+    for term in [&one, &two] {
+        let text = kast_text(term);
+        let read = k_rust::kast::parser::parse_term(&text).unwrap();
+        assert_eq!(kast_text(&read), text);
+        assert_eq!(nomodel_ids(&read), nomodel_ids(term));
+    }
+    for same in [
+        ["kk:t12-a", "kk:t9-b", "kk:t12-a"].as_slice(),
+        ["kk:t9-b", "kk:t9-b", "kk:t12-a"].as_slice(),
+    ] {
+        assert_eq!(nomodel_term(same.iter().copied()), Ok(two.clone()));
+    }
+    assert!(nomodel_term(std::iter::empty()).is_err());
+}
+
+/// A nomodel record names its entries in `reasons`, each `{value, kast, text}` as a refusal's
+/// `reason` is (the K `String` of the id), sorted by value whatever order the set was built in,
+/// and no `reason`; the document reads back as written. The contrast, a refused record, names
+/// its one entry in `reason` and has no `reasons`. A nomodel record of no entry is a defect.
+#[test]
+fn a_nomodel_record_names_its_entries_in_sorted_reasons() {
+    let record = |entries: &[&'static str]| DirectRecord {
+        answer: DirectAnswer::NoModel {
+            entries: entries.iter().copied().collect(),
+            cause: "c".to_owned(),
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    };
+    let document = record(&["kk:t9-b", "kk:t12-a"]).document().unwrap();
+    assert_eq!(
+        document,
+        record(&["kk:t12-a", "kk:t9-b"]).document().unwrap()
+    );
+    let json = serde_json::to_value(&document).unwrap();
+    assert_eq!(json["answer"], "nomodel", "{json}");
+    assert!(json.get("reason").is_none(), "{json}");
+    let reasons = json["reasons"].as_array().unwrap();
+    let values: Vec<&str> = reasons
+        .iter()
+        .map(|reason| reason["value"].as_str().unwrap())
+        .collect();
+    assert_eq!(values, ["kk:t12-a", "kk:t9-b"], "{json}");
+    for (reason, value) in reasons.iter().zip(values) {
+        let term = reason_term(value);
+        assert_eq!(
+            reason["kast"].as_str().unwrap(),
+            k_rust::kast::json::to_string(&term).unwrap()
+        );
+        assert_eq!(reason["text"].as_str().unwrap(), kast_text(&term));
+    }
+    assert_eq!(
+        RecordDocument::from_json(&json.to_string()).unwrap(),
+        document
+    );
+    assert!(record(&[]).document().is_err());
+
+    let refused = DirectRecord {
+        answer: DirectAnswer::Refused {
+            entry: "kk:t12-a",
+            cause: "c".to_owned(),
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    }
+    .document()
+    .unwrap();
+    let refused = serde_json::to_value(&refused).unwrap();
+    assert_eq!(refused["reason"]["value"], "kk:t12-a", "{refused}");
+    assert!(refused.get("reasons").is_none(), "{refused}");
 }

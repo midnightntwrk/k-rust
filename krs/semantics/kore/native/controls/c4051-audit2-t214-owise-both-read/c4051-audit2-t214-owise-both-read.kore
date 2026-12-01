@@ -1,0 +1,17 @@
+[]
+module C4051-AUDIT2-T214-OWISE-BOTH-READ
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblp{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  // n: f(a) = b, non-executable, with no priority mark (50)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [non-executable{}()]
+  // o: f(X0) = g(X0) for every X0, with owise{}(); g has no equation
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Y:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblg{}(X0:SortS{}), \top{SortS{}} ()))) [owise{}()]
+  // d steps to p(f(a), g(a)), which reads f and g at a
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblp{}(Lblf{}(Lbla{}()), Lblg{}(Lbla{}()))) []
+endmodule []

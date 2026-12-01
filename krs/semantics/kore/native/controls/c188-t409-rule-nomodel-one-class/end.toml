@@ -15,6 +15,10 @@ is "a sentence of the theory as written" (3rd bullet): f(a) and c denote one set
 and states f(a) = b. b and c are two elements, so no model makes the two values equal: "where it
 and an equation axiom of f, restricted, state values of one application that no model makes equal,
 the text has no model there" (t12, 3rd bullet, citing kk:t401-inj-ctor-distinct [ruling.kore] (7)).
+The entry that states that no model is kk:t836-written-facts-no-denotation: an applying equation
+against an applying \equals, written value facts at one application that no set satisfies (its
+clause (e), on e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET: the
+end names the entry that states the no model, t12 giving the restriction it rests on).
 The numbers. s has 50 (kk:t02-step-successors [ruling.kore] (1): no attribute, 50). r's attribute
 states no natural number: kk:t409-priority-not-numeral's form, and s stands beside it at SortS, so
 its point bears ([ruling.kore], "Where it bears"). The registry decides it (parameter
@@ -31,11 +35,12 @@ only f's own equations restrict), so e and q are the same sentences in every cla
 theory they belong to is one: it has no model, whatever n is. A finals end is stated under the
 hypothesis that the theory has a model (../SCHEMA.md 2.3, the nomodel row), so the first class's
 {b} is no end of this text: the end is nomodel, of the one settled id the classes that reach it
-name (k-rust-a8, RULESITE review; kore.k's orderEnds): nomodel("kk:t12-eq-priority-owise").
+name (k-rust-a8, RULESITE review; kore.k's orderEnds): nomodel("kk:t836-written-facts-no-denotation")
+(before NOMODELSET, kk:t12-eq-priority-owise).
 What this control tells. One class ends in finals and the others in no model; a
 combination that compared the classes' ends before looking for a no-model would find {b} and no
 model apart and refuse naming kk:t409-priority-not-numeral, as at c185-t409-rule-orders-differ.
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t836-written-facts-no-denotation"]
