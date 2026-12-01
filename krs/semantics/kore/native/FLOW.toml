@@ -833,6 +833,14 @@ reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at 
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c348-mintslice-signed-neg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-SIGNED-NEG\\\"\",\"String\"))" } }] }
+cites = "kk:t828-mint-signed-division-negative"
+ticket = "KK-WAVE0-S2-MINT-SIGNED-NEG"
+reason = "t828 (settled) makes /sMInt at a negative signed reading the quotient rounded towards zero: -7 by 2 is -3, the end under the residue and one-value defaults c(253p8); kore.k still answers the ticket of that point at a negative operand"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c1310-float-rat2float-tie/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
