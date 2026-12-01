@@ -730,6 +730,17 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-NO-MODEL"
 reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
 
+# NOMODELSET: t409's classes of c3990 reach no model under t836 (clause (c) below 50, (a') at 50) and
+# t210 (above 50), so the end is nomodel of both; kore.k names t210 but not t836 at those two forms,
+# and a class whose no model has no id gives the interim KK-EQ-NO-MODEL.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3990-nomodelset-t409-one-class-unnamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "clauses (c) and (a'): below 50 f(a)'s empty value beside f's one-value sentence, at 50 the tie of the empty set and b, each leave the text with no model; kore.k names neither and answers its interim no-model ticket, beside t210's no model above 50"
+
 # c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
 # unit law", case (b)) reaches its ruled end nomodel(kk:t100-ctor-unit), so the waiver is gone.

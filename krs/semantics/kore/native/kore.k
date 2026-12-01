@@ -6456,10 +6456,15 @@ module KORE-NATIVE
   // The entries the equation slice names.
   syntax String ::= eqOwiseBeside()      [function, total, symbol(eqOwiseBeside)]
                   | appliedBlocks()      [function, total, symbol(appliedBlocks)]
-                  | eqPriorityOwise()    [function, total, symbol(eqPriorityOwise)]
+                  | writtenFactsNoDen()  [function, total, symbol(writtenFactsNoDen)]
   rule eqOwiseBeside()   => "kk:t425-eq-owise-beside-another-priority"
   rule appliedBlocks()   => "kk:t03-applied-rule-blocks"
-  rule eqPriorityOwise() => "kk:t12-eq-priority-owise"
+  // The entry that states the no model of written value facts at one application (k-rust-a8's
+  // ruling of 2026-12-01, NOMODELSET): an apart tie of applying equations of one number, and an
+  // applying equation against an applying \equals axiom (kk:t836-written-facts-no-denotation,
+  // clause (a), widened to the \equals case on e5-entries3). kk:t12-eq-priority-owise gives the
+  // priority restriction such a no model rests on; it is not the entry the end names.
+  rule writtenFactsNoDen() => "kk:t836-written-facts-no-denotation"
 
   // The value at a silent point (kk:t14-total-no-equation's shape: no equation states a value,
   // no equality applies, and f's one-value fact is written), produced here alone: the application
@@ -6533,13 +6538,15 @@ module KORE-NATIVE
   // (kk:t190-eq-ens-total), a non-executable equation outside the order beside another value
   // (kk:t214-eq-nonexec-owise's outside-order). Every model of the theory would hold the
   // application's value, and no set is that value, so the theory has none (Q1 of the design note).
-  // No settled entry states that end for these, so the answer is the interim ticket, produced here
-  // alone. Where a settled entry rules the inconsistency (kk:t12-eq-priority-owise, an equality
-  // that is no equation axiom against a restricted equation; kk:t210-eq-several-owise, a tie of
-  // owise equations alone whose one-element values are apart, rule [t210-owise-tie-no-model],
-  // NOMODELSET), the end is nomodel(SetItem(Id)) instead (noModelEndAt). The written-facts
-  // entry kk:t836-written-facts-no-denotation rules the other shapes since e5's batch; kore.k
-  // does not name it yet (its controls carry FLOW expectation waivers).
+  // Where kore.k names no settled entry for these, the answer is the interim ticket, produced here
+  // alone. Where it does (NOMODELSET, k-rust-a8's ruling of 2026-12-01), the end is
+  // nomodel(SetItem(Id)) instead (noModelEndAt): kk:t836-written-facts-no-denotation at an
+  // equality that is no equation axiom against the restricted equations' value (agreed) and at a
+  // tie of applying equations of one number, none non-executable, whose one-element values are
+  // apart (rule [t836-apart-tie-no-model]); kk:t210-eq-several-owise at such a tie of owise
+  // equations alone (rule [t210-owise-tie-no-model]). t836 also rules the other shapes above where
+  // their facts are written (its clauses (a'), (b), (c)); kore.k does not name it there yet (those
+  // controls carry FLOW expectation waivers).
   syntax Answer ::= noModelAnswer() [function, total, symbol(noModelAnswer)]
   rule noModelAnswer() => unsupported(ticketNoModel())
 
@@ -7039,7 +7046,7 @@ module KORE-NATIVE
   //     test, domainSort) and the hook's values over Bool's two elements (kk:t405-hook-attribute
   //     [ruling.kore] (D)); it reads no fact, no reading Sg and no valuation of the run. On the text
   //     alone: it dominates (rule [worseev-t340-text-alone]).
-  //   - kk:t12-eq-priority-owise (agreed, section 6): an equality's value against the restricted
+  //   - kk:t836-written-facts-no-denotation (agreed, section 6): an equality's value against the restricted
   //     equations' value, judged apart by sameSets over the facts. A fact holds where the text
   //     writes it or where a decided default states it (section 3: kk:t493-injective-attribute-alone's
   //     injectivity-unless-equated, kk:t400-ctor-functional's one-value, among others), and the
@@ -7047,15 +7054,17 @@ module KORE-NATIVE
   //     (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder) and on numbers a
   //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: the ticket
   //     stands (rule [worseev-other-id-not-text]).
+  //     The same id at a tie (rule [t836-apart-tie-no-model], section 6): the members' values
+  //     judged apart over the facts, as above: the ticket stands.
   //   - kk:t210-eq-several-owise (rule [t210-owise-tie-no-model], section 6): two owise equations'
-  //     values judged apart over the facts, as t12's are: the ticket stands.
+  //     values judged apart over the facts, as t836's are: the ticket stands.
   //   - evOfEnd(noModelEndAt(Ids)) (classesAt, section 7): a fork whose every class ended in a
   //     settled no model, Ids the union of the classes' ids; each id is its own case.
   // A Set of ids rests on the text alone where one of its ids does (textAloneIds): that id's no
   // model holds of the whole theory, whatever the others' rest on. The ids that do are listed in
   // textAloneIds, so that no rule takes an element out of the Set.
   // evNoModel, a no model by no settled id (noModelAnswer: twoValues, meetJd, agreed's unruled
-  // case, settled), reads the facts as t12's does and has no id: kore.k cannot tell, and the ticket
+  // case, settled), reads the facts as t836's does and has no id: kore.k cannot tell, and the ticket
   // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
   // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
   // modelOf and ioResultBy: unitNoModel, t770NoModel) and never meet worseEv.
@@ -7576,9 +7585,13 @@ module KORE-NATIVE
 
   // The equalities of f at Vs (section 6), each judged as an equation is (jdgEq), against the
   // value R the equations give. An equality that applies states that its right side's value set
-  // is f's at Vs. Beside a value the restricted equations state, a different one is no model,
-  // ruled by kk:t12-eq-priority-owise [ruling.kore] (3rd bullet; kk:t401-inj-ctor-distinct
-  // [ruling.kore] (7)): nomodel(kk:t12-eq-priority-owise). Where no equation states a value, the
+  // is f's at Vs. Beside a value the restricted equations state, a different one is no model:
+  // written value facts at one application that no set satisfies, the no model
+  // kk:t836-written-facts-no-denotation states (clause (a), widened to an equation against an
+  // applying \equals on e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET: the end names
+  // the entry that states the no model, and kk:t12-eq-priority-owise [ruling.kore] (3rd bullet)
+  // gives the restriction it rests on): nomodel(kk:t836-written-facts-no-denotation). Before
+  // NOMODELSET, nomodel(kk:t12-eq-priority-owise). Where no equation states a value, the
   // first equality that applies does, and another that differs from it is no model by no entry
   // (noModelAnswer).
   syntax EvRes ::= withEqualities(Ctx, Map, List, KorePatterns, List, EvRes)   [function, total, symbol(withEqualities)]
@@ -7595,7 +7608,7 @@ module KORE-NATIVE
   rule against(_, R, U, _) => worseEv(R, U)
     requires R =/=K evNoMember andBool U =/=K evNoMember andBool (notBool isValue(R) orBool notBool isValue(U))
   rule agreed(jHolds, R, _) => R
-  rule agreed(jFails, _, true) => evNoModelAt(SetItem(eqPriorityOwise()))
+  rule [t836-equality-against-equations]: agreed(jFails, _, true) => evNoModelAt(SetItem(writtenFactsNoDen()))
   rule agreed(jFails, _, false) => evNoModel
   rule agreed(jStop(X), _, _) => X
 
@@ -7634,8 +7647,33 @@ module KORE-NATIVE
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
-    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, memberVals(Cx, Sg, Stk, Ms)))
+    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(noneNonExec(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, memberVals(Cx, Sg, Stk, Ms))))
     requires Ms =/=K .List
+  // A tie of apart values (NOMODELSET, k-rust-a8's ruling of 2026-12-01 at c129's class at 50):
+  // kk:t836-written-facts-no-denotation [ruling], clause (a): "two equations of one priority that
+  // both apply at an argument and state two values the text makes apart" leave the application no
+  // denotation, and the text has no model there; the end names t836, the entry that states the no
+  // model, not kk:t12-eq-priority-owise, which gives the order the tie is read in. Where the
+  // members of the least number are two or more, none of the equations at that number is
+  // non-executable (noneNonExec: a tie that needs the reading of non-executable{}() is
+  // kk:t214-eq-nonexec-owise's point, which t836 (4a') narrows away), each member states exactly
+  // one element (eachOneElement: a member's own right side of two values or none is t836's (b) or
+  // (a') form, which kore.k does not name yet), and oneOf gives evNoModel (the elements apart,
+  // twoValues), the no model is t836's: evNoModelAt(SetItem(kk:t836-written-facts-no-denotation)).
+  // It reads the result of the owise tie below, so a tie of owise equations alone is t210's
+  // (owiseTie names it first, and the result is then no value set); every other tie keeps its
+  // value, and oneOf reads it after the walk as before.
+  syntax EvRes ::= apartTie(Bool, Ctx, Map, List, List, EvRes) [function, total, symbol(apartTie)]
+                 | apartTieBy(Bool, EvRes, EvRes)              [function, total, symbol(apartTieBy)]
+  syntax Bool ::= noneNonExec(List) [function, total, symbol(noneNonExec)]
+  rule apartTie(true, Cx, Sg, Stk, Ms:List, vals(L:List)) => apartTieBy(eachOneElement(Cx, Sg, Stk, Ms), oneOf(Cx, vals(L)), vals(L))
+    requires size(L:List) >=Int 2
+  rule apartTie(_, _, _, _, _, E) => E [owise]
+  rule [t836-apart-tie-no-model]: apartTieBy(true, evNoModel, _) => evNoModelAt(SetItem(writtenFactsNoDen()))
+  rule apartTieBy(_, _, E) => E [owise]
+  rule noneNonExec(.List) => true
+  rule noneNonExec(ListItem(E:EqAx) L) => notBool isNonExec(E) andBool noneNonExec(L)
+  rule noneNonExec(_) => false [owise]
   // An owise tie that disagrees (NOMODELSET, for k-rust-a8's ruling of 2026-12-01 at c129):
   // kk:t210-eq-several-owise [ruling] (settled): "Two [owise] equations that both apply at an
   // argument state both their right sides there, so a text whose [owise] equations disagree where
@@ -8196,7 +8234,7 @@ module KORE-NATIVE
   // ids (noModelEndAt(Ids); k-rust-a8's ruling of 2026-12-01, NOMODELSET: each class is an
   // interpretation, every one leaves the text without a model, and the class decides which entry
   // rules it, so each of those entries is a reason and the end names them all, compared as a set;
-  // native/controls/c129-t409-nomodel-ids-differ: {t12, t210}); where some class's no model is
+  // native/controls/c129-t409-nomodel-ids-differ: {t210, t836}); where some class's no model is
   // named by no settled entry (noModelEnd), the interim KK-EQ-NO-MODEL (noModelAnswer), since that
   // class's reason has no id to put in the set. Before NOMODELSET two different ids gave the
   // interim too. keptEnd of another end is it. Where the classes are a rule's (orderEnds), L holds
