@@ -1210,6 +1210,42 @@ pub(crate) fn terms_apart_reading_free_or_pair(
     })
 }
 
+/// The route of [`terms_apart`] once the caller took the reading `read` separating `pair`, the
+/// pair [`terms_apart_reading_free_or_pair`] met (`Term::apart_with_reading_taken`): its free
+/// constructor ground carries every decomposition above the pair, which a reader asks
+/// ([`ConstructorGround::separates`]) as well as the reading.
+pub(crate) fn terms_apart_reading_taken(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+    pair: crate::term::head::ReadingPair,
+    read: crate::term::head::PairRead,
+) -> Option<Apart> {
+    left.apart_with_reading_taken(
+        right,
+        &|left, right| injection_comparison(sorts, left, right),
+        pair,
+        read,
+    )
+}
+
+/// Whether `left` and `right`, which [`terms_apart_reading_free_or_pair`] met apart only by the
+/// reading of `pair`, are apart in the work's scope: the pair's reading taken
+/// ([`crate::term::head::ReadingPair::separates`]), and the route that lifts it to the terms
+/// separating at its free constructor ground ([`terms_apart_reading_taken`]). A pair below a
+/// free constructor decomposition is apart on no more than that decomposition's ground.
+pub(crate) fn reading_pair_apart_read(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+    pair: crate::term::head::ReadingPair,
+) -> bool {
+    pair.separates().is_some_and(|read| {
+        terms_apart_reading_taken(sorts, left, right, pair, read)
+            .is_some_and(|apart| ConstructorGround::separates(apart.constructor_ground()))
+    })
+}
+
 fn injection_comparison(
     sorts: Option<&SortGraph>,
     left: &Term,

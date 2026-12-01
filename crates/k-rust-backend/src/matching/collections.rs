@@ -3262,7 +3262,11 @@ impl Way {
                 // float-zero-literal-sign that names two zeros: the refutation below rests on
                 // it, so it is asked here (`ReadingPair::separates`). A default-mode run takes
                 // and records it, and the way is refuted; a strict run stops there, and work
-                // outside a run withholds it, leaving the way open.
+                // outside a run withholds it, leaving the way open. The refutation rests also on
+                // every free constructor decomposition above the two zeros (`c(0.0)` against
+                // `c(-0.0)` on `c`'s injectivity), whose ground is asked as well
+                // (`definedness::reading_pair_apart_read`): where it does not separate, the
+                // way is left open.
                 Some(old)
                     if old.attributes().constructor_like
                         && value.attributes().constructor_like
@@ -3270,7 +3274,9 @@ impl Way {
                         && matches!(
                             crate::definedness::terms_apart_reading_free_or_pair(None, old, value),
                             Err(Some(pair @ crate::term::head::ReadingPair::FloatZeroSigns))
-                                if pair.separates().is_none()
+                                if !crate::definedness::reading_pair_apart_read(
+                                    None, old, value, pair,
+                                )
                         ) =>
                 {
                     next.open = true;
@@ -4265,6 +4271,55 @@ mod tests {
             assert_eq!(merged(&old, &value), Some(true), "{old:?} {value:?}");
             assert_eq!(withholding.opened(), None);
             assert!(withholding.readings().is_empty());
+        }
+    }
+
+    /// Two bindings of one variable apart only at the two zeros below a free constructor's
+    /// decomposition, `c(0.0)` and `c(-0.0)`, are different values only where the work takes
+    /// `written-sign` and `c`'s injectivity holds: the refutation rests on the decomposition's
+    /// ground as well as on the reading. A `c` no sentence equates is injective in every reading
+    /// of kk:t396-ctor-attribute-alone (t396 (4)), so the way is refuted reading `written-sign`
+    /// alone; one a written equation equates with a variable is injective only under the
+    /// default `constructors-unless-equated` (t396 (4)), which a default run also records,
+    /// refuting the way; one carrying `unit{}()` is injective under no reading the default
+    /// takes (t396 (11)), so the way is left open after the default records that reading.
+    #[test]
+    fn two_bindings_at_the_two_zeros_below_a_decomposition_rest_on_its_ground() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            WRITTEN_SIGN,
+        };
+        use crate::term::DomainKind;
+        use k_rust_kore::names::BuiltinSort;
+        let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+        let free = crate::term::Symbol::constructor("c", vec![float_sort], Sort::simple("C"));
+        let mut equated = free.clone();
+        equated.attributes.equated_with_variable = true;
+        let mut unit = free.clone();
+        unit.attributes.unit_law = true;
+        for (symbol, refuted, readings) in [
+            (free, true, vec![sign]),
+            (equated, true, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+            (unit, false, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+        ] {
+            let symbol = Arc::new(symbol);
+            let of =
+                |text: &str| Term::application(Arc::clone(&symbol), Vec::new(), vec![float(text)]);
+            let (old, value) = (of("0.0"), of("-0.0"));
+            let x = Variable::new("X", old.sort());
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let way = Way::default()
+                .merge(&Substitution::from([(x.clone(), old)]), Bindings::Forced)
+                .expect("one binding")
+                .merge(&Substitution::from([(x, value)]), Bindings::Forced);
+            assert_eq!(way.is_none(), refuted, "{symbol:?}");
+            let mut recorded = scope.readings().to_vec();
+            recorded.sort_by_key(|reading| (reading.parameter, reading.reading));
+            let mut expected = readings;
+            expected.sort_by_key(|reading| (reading.parameter, reading.reading));
+            assert_eq!(recorded, expected, "{symbol:?}");
         }
     }
 

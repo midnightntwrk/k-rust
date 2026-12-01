@@ -1767,6 +1767,12 @@ impl Drop for PairQueue {
     }
 }
 
+/// Two terms a refutation kept for the end of the match rests on, apart only by the reading of
+/// the pair whose route is given, met below their own free constructor decompositions: the end
+/// lifts each with its reading taken, so that the refutation rests on those decompositions'
+/// grounds as well (`Matcher::refuted_below_decompositions`).
+type ReadingLifts = Vec<(Term, Term, ReadingPair)>;
+
 struct Matcher<'a> {
     mode: MatchMode,
     sorts: &'a SortGraph,
@@ -1807,13 +1813,15 @@ struct Matcher<'a> {
     /// The first pair the matcher refuted only at hookless literals of different texts, which
     /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
     /// past it, as a refutation of another pair refutes the problem in every reading
-    /// ([`crate::hookless`]).
-    hookless_clash: Option<FailReason>,
+    /// ([`crate::hookless`]). With it, the terms it rests on apart only by a reading below
+    /// their own free constructor decompositions ([`ReadingLifts`]).
+    hookless_clash: Option<(FailReason, ReadingLifts)>,
     /// The first pair the matcher refuted only at two Float values whose separation rests on a
     /// reading (`head::ReadingPair`: the two zero tokens of a format, or an above-range side),
     /// with its route; one a reading may separate is kept over one none does. Matching goes on
-    /// past it, as past `hookless_clash`.
-    float_clash: Option<(FailReason, ReadingPair)>,
+    /// past it, as past `hookless_clash`. With it, as with `hookless_clash`, the terms it rests
+    /// on apart only by a reading ([`ReadingLifts`]).
+    float_clash: Option<(FailReason, ReadingPair, ReadingLifts)>,
     /// The first pair the matcher refuted only through the no confusion of a free constructor
     /// that `constructor{}()` alone states, no written sentence
     /// (`head::ConstructorGround::AttributeOnly`): a clash at that ground, or any refutation once
@@ -2186,12 +2194,12 @@ impl<'a> Matcher<'a> {
         // A refutation only at hookless literals, or a success that binds a variable twice to a
         // term holding one, rests on kk:t440-hookless-token-dv: answered here, after every other
         // pair had its chance to refute the problem in every reading.
-        if let Some(reason) = self.hookless_clash.take() {
+        if let Some((reason, lifts)) = self.hookless_clash.take() {
             if self.tentative_arguments {
                 return tentative();
             }
             return match crate::hookless::decides() {
-                Some(_) => self.refuted_below_decompositions(reason),
+                Some(_) => self.refuted_below_decompositions(reason, &lifts),
                 None => (
                     MatchResult::Undecided(UndecidedReason::HooklessLiteral),
                     Bindings::Forced,
@@ -2200,12 +2208,12 @@ impl<'a> Matcher<'a> {
         }
         // The same of a refutation only at Float values whose separation rests on a reading
         // ([`ReadingPair::separates`]).
-        if let Some((reason, pair)) = self.float_clash.take() {
+        if let Some((reason, pair, lifts)) = self.float_clash.take() {
             if self.tentative_arguments {
                 return tentative();
             }
             return match pair.separates() {
-                Some(_) => self.refuted_below_decompositions(reason),
+                Some(_) => self.refuted_below_decompositions(reason, &lifts),
                 None => (
                     MatchResult::Undecided(UndecidedReason::ReadingPair(pair.point())),
                     Bindings::Forced,
@@ -2238,7 +2246,7 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return if crate::open_point::rests_on_congruence_apart() {
-                self.refuted_below_decompositions(reason)
+                self.refuted_below_decompositions(reason, &[])
             } else {
                 (
                     MatchResult::Undecided(UndecidedReason::ReadingPair(
@@ -2458,9 +2466,21 @@ impl<'a> Matcher<'a> {
     /// one rests on `constructor{}()` alone it holds only under kk:t396's
     /// `constructors-unless-equated` (`constructor_decomposed`), and is otherwise undecided;
     /// where one rests on a no confusion that default states nothing of, it is undecided after
-    /// the same ask (`ConstructorGround::separates`).
-    fn refuted_below_decompositions(&self, reason: FailReason) -> (MatchResult, Bindings) {
-        if !ConstructorGround::separates(self.constructor_decomposed) {
+    /// the same ask (`ConstructorGround::separates`). It rests also on the decompositions within
+    /// the terms of `lifts`, apart only by a reading below them: each is lifted to its terms
+    /// with the reading taken, and the refutation holds only where every lifted route separates
+    /// at its own ground (`definedness::reading_pair_apart_read`); a pair below a decomposition
+    /// is apart on no more than the decomposition's ground gives.
+    fn refuted_below_decompositions(
+        &self,
+        reason: FailReason,
+        lifts: &[(Term, Term, ReadingPair)],
+    ) -> (MatchResult, Bindings) {
+        if !ConstructorGround::separates(self.constructor_decomposed)
+            || !lifts.iter().all(|(left, right, pair)| {
+                crate::definedness::reading_pair_apart_read(Some(self.sorts), left, right, *pair)
+            })
+        {
             return (
                 MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
                 Bindings::Forced,
@@ -2699,7 +2719,11 @@ impl<'a> Matcher<'a> {
                     });
                     match route {
                         Some(pair) => {
-                            self.reading_clash(FailReason::DifferentValues(pattern, subject), pair);
+                            self.reading_clash(
+                                FailReason::DifferentValues(pattern, subject),
+                                pair,
+                                Vec::new(),
+                            );
                             Ok(())
                         }
                         None => Err(FailReason::DifferentValues(pattern, subject)),
@@ -3884,10 +3908,10 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
-            if let Some(pair) =
+            if let Some((pair, lifts)) =
                 self.absent_only_by_reading(key, subject_entries.iter().map(|(key, _)| key))
             {
-                self.reading_clash(FailReason::KeyNotFound(key.clone()), pair);
+                self.reading_clash(FailReason::KeyNotFound(key.clone()), pair, lifts);
                 return Ok(());
             }
             return Err(FailReason::KeyNotFound(key.clone()));
@@ -4064,8 +4088,10 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
-                if let Some(pair) = self.absent_only_by_reading(element, subject_elements.iter()) {
-                    self.reading_clash(FailReason::KeyNotFound(element.clone()), pair);
+                if let Some((pair, lifts)) =
+                    self.absent_only_by_reading(element, subject_elements.iter())
+                {
+                    self.reading_clash(FailReason::KeyNotFound(element.clone()), pair, lifts);
                     return Ok(());
                 }
                 return Err(FailReason::KeyNotFound(element.clone()));
@@ -4345,7 +4371,7 @@ impl<'a> Matcher<'a> {
         if let FailReason::DuplicateKeys(key, _) = &reason
             && key.holds_hookless_literal()
         {
-            self.hookless_clash.get_or_insert(reason);
+            self.hookless_clash.get_or_insert((reason, Vec::new()));
             return Ok(());
         }
         Err(reason)
@@ -4356,35 +4382,45 @@ impl<'a> Matcher<'a> {
     /// reading (`head::ReadingPair`: hookless literals under sentence (a) of
     /// kk:t440-hookless-token-dv, the two zero tokens of a Float format under `written-sign`):
     /// its absence then rests on that reading. Of several, the one a search keeps
-    /// (`ReadingPair`'s order).
+    /// (`ReadingPair`'s order). With it, every such pair of `key` and another key with its own
+    /// route ([`ReadingLifts`]): the absence rests also on the free constructor decompositions
+    /// above each, which the end of the match asks.
     fn absent_only_by_reading<'k>(
         &self,
         key: &Term,
         keys: impl Iterator<Item = &'k Term>,
-    ) -> Option<ReadingPair> {
+    ) -> Option<(ReadingPair, ReadingLifts)> {
         if !key.holds_reading_pair_value() {
             return None;
         }
-        keys.filter(|other| other.holds_reading_pair_value())
+        let lifts: ReadingLifts = keys
+            .filter(|other| other.holds_reading_pair_value())
             .filter_map(|other| {
                 crate::definedness::terms_apart_reading_free_or_pair(Some(self.sorts), key, other)
                     .err()
                     .flatten()
+                    .map(|pair| (key.clone(), other.clone(), pair))
             })
-            .min()
+            .collect();
+        let pair = lifts.iter().map(|(_, _, pair)| *pair).min()?;
+        Some((pair, lifts))
     }
 
     /// Keep `reason`, a refutation that holds only where the work takes the reading separating
     /// `pair`, for the end of the match, which answers it after every other pair had its chance
-    /// to refute the problem in every reading.
-    fn reading_clash(&mut self, reason: FailReason, pair: ReadingPair) {
+    /// to refute the problem in every reading, and lifts the terms of `lifts`.
+    fn reading_clash(&mut self, reason: FailReason, pair: ReadingPair, lifts: ReadingLifts) {
         match pair {
             ReadingPair::HooklessTexts => {
-                self.hookless_clash.get_or_insert(reason);
+                self.hookless_clash.get_or_insert((reason, lifts));
             }
             pair => {
-                if self.float_clash.as_ref().is_none_or(|(_, met)| pair < *met) {
-                    self.float_clash = Some((reason, pair));
+                if self
+                    .float_clash
+                    .as_ref()
+                    .is_none_or(|(_, met, _)| pair < *met)
+                {
+                    self.float_clash = Some((reason, pair, lifts));
                 }
             }
         }
@@ -4409,12 +4445,22 @@ impl<'a> Matcher<'a> {
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {
+                // Two bindings apart only by a reading met below their own free constructor
+                // decompositions (`c("a")` against `c("b")`) are apart on those decompositions'
+                // grounds too, which the end of the match asks of the lifted pair.
                 if (old.holds_hookless_literal() || term.holds_hookless_literal())
-                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
-                        .is_none()
+                    && let Err(pair) = crate::definedness::terms_apart_reading_free_or_pair(
+                        Some(self.sorts),
+                        &old,
+                        &term,
+                    )
                 {
+                    let lifts = pair
+                        .map(|pair| (old.clone(), term.clone(), pair))
+                        .into_iter()
+                        .collect();
                     self.hookless_clash
-                        .get_or_insert(FailReason::VariableConflict(variable, old, term));
+                        .get_or_insert((FailReason::VariableConflict(variable, old, term), lifts));
                     return Ok(());
                 }
                 // Two bindings that differ, where they differ in every reading, only at Float

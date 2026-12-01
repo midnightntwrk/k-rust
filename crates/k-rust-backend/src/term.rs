@@ -3200,6 +3200,26 @@ impl Term {
             Err(pair) => pair?,
         };
         let read = pair.separates()?;
+        self.apart_with_reading_taken(other, injections, pair, read)
+    }
+
+    /// The route on which `self` and `other` are apart once the work took the reading `read`
+    /// separating `pair`, the pair [`Self::apart_reading_free_or_pair`] met: the search run
+    /// again with that reading taken ([`TAKEN_READING`]), so that a pair of that route is lifted
+    /// to the terms as any other apart pair is, with the ground of every free constructor
+    /// decomposition above it ([`head::Apart::through_argument`]). A caller that took the
+    /// reading itself, later than the search (a matcher that answers a reading after every other
+    /// pair had its chance), lifts the pair here, so that its decision rests on that ground as
+    /// well as on the reading: a pair below a decomposition is never apart on more than the
+    /// decomposition's own ground gives.
+    #[must_use]
+    pub(crate) fn apart_with_reading_taken(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+        pair: head::ReadingPair,
+        read: head::PairRead,
+    ) -> Option<head::Apart> {
         let outer_pair = READING_PAIR.replace(None);
         let outer_taken = TAKEN_READING.replace(Some((pair, read)));
         let lifted = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);

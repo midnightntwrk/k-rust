@@ -1605,6 +1605,68 @@ fn sort_graph() -> SortGraph {
     graph
 }
 
+/// A pattern element absent from a subject set only by the two zeros below a free
+/// constructor's decomposition, `{c(0.0)}` against `{c(-0.0)}`: its absence, which refutes the
+/// match, rests on `written-sign` and on `c`'s injectivity, so the decomposition's ground is
+/// asked as well as the reading. A `c` no sentence equates is injective in every reading of
+/// kk:t396-ctor-attribute-alone (t396 (4)): the match fails reading `written-sign` alone. One a
+/// written equation equates with a variable is injective only under the default
+/// `constructors-unless-equated` (t396 (4)), which a default run also records, failing the
+/// match; one carrying `unit{}()` is injective under no reading the default takes (t396 (11)),
+/// so the match is undecided after the default records that reading.
+#[test]
+fn an_element_absent_only_by_a_reading_below_a_decomposition_rests_on_its_ground() {
+    use crate::open_point::{
+        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        WRITTEN_SIGN,
+    };
+    use crate::term::{DomainKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+    let free = Symbol::constructor("c", vec![float_sort], Sort::simple("SetElement"));
+    let mut equated = free.clone();
+    equated.attributes.equated_with_variable = true;
+    let mut unit = free.clone();
+    unit.attributes.unit_law = true;
+    let definition = set_definition();
+    for (symbol, refuted, readings) in [
+        (free, true, vec![sign]),
+        (equated, true, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+        (unit, false, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+    ] {
+        let symbol = Arc::new(symbol);
+        let set_of = |text: &str| {
+            let element = Term::application(Arc::clone(&symbol), Vec::new(), vec![float(text)]);
+            Term::set(definition.clone(), vec![element], None)
+        };
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let result = match_terms(
+            MatchMode::Rewrite,
+            &sort_graph(),
+            &set_of("0.0"),
+            &set_of("-0.0"),
+        );
+        if refuted {
+            assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
+        } else {
+            assert!(
+                matches!(
+                    result,
+                    MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+                ),
+                "{result:?}"
+            );
+        }
+        let mut recorded = scope.readings().to_vec();
+        recorded.sort_by_key(|reading| (reading.parameter, reading.reading));
+        let mut expected = readings;
+        expected.sort_by_key(|reading| (reading.parameter, reading.reading));
+        assert_eq!(recorded, expected, "{symbol:?}");
+    }
+}
+
 #[test]
 fn enumerates_every_symbolic_map_key_selection() {
     let definition = map_definition();
