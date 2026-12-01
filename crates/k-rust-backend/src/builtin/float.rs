@@ -56,6 +56,48 @@ enum Operand<'a> {
     },
 }
 
+/// The NaN operand of `maxFloat` or `minFloat` (`hook`) where one is a NaN the evaluator reads
+/// and the other is a datum it reads ([`nan_operand`]; of any format, two included). The
+/// sentences name the larger and the smaller of two values (domains.md:1590-1591), and a NaN is
+/// no number (1541) and compares unequal to every value (1636-1638), so they have no referent
+/// there; kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7) and
+/// kk:t821-float-max-min-formats (7) leave a NaN unruled, and no decided row reads it. Only the
+/// declaration constrains the application ([`super::declaration_reading`]). `None` elsewhere,
+/// and at an arity other than 2, which [`binary`] answers.
+fn max_min_nan<'a>(hook: &str, arguments: &'a [Term]) -> HookResult<Option<&'a Term>> {
+    let [left, right] = arguments else {
+        return Ok(None);
+    };
+    let (Some(left_value), Some(right_value)) = (read_float(hook, left)?, read_float(hook, right)?)
+    else {
+        return Ok(None);
+    };
+    if matches!(left_value, Operand::Uncomputed { .. })
+        || matches!(right_value, Operand::Uncomputed { .. })
+    {
+        return Ok(None);
+    }
+    Ok(if nan_operand(&left_value) {
+        Some(left)
+    } else if nan_operand(&right_value) {
+        Some(right)
+    } else {
+        None
+    })
+}
+
+/// Whether `operand` is a NaN the evaluator reads (of binary32, binary64 or another format whose
+/// fields are both at least 2). A NaN literal of a format with a field of 1 is not read here:
+/// whether that literal names an element is kk:t141-float-thin-formats's question, and such an
+/// operand stays the unsupported-hook outcome naming its format.
+fn nan_operand(operand: &Operand<'_>) -> bool {
+    match operand {
+        Operand::Computed(value) => value.is_nan(),
+        Operand::Generic { value, .. } => value.is_nan(),
+        Operand::Uncomputed { .. } => false,
+    }
+}
+
 impl Operand<'_> {
     fn format(&self) -> FloatFormat {
         match self {
@@ -966,14 +1008,25 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.sign" => float_sign(hook, arguments),
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
-        // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
-        // to a NaN, an infinity to itself, a zero result with the argument's sign.
+        // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): an
+        // infinity to itself, a zero result with the argument's sign; a NaN, of which no sentence
+        // states a value, is the declaration reading (`unary`).
         "FLOAT.floor" => floor(hook, arguments),
         "FLOAT.ceil" => unary(hook, arguments, KFloat::ceil, generic::Integral::Ceil),
         "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc, generic::Integral::Trunc),
         // IEEE 754's `rootn` (`docs/amendments.md`, AM-4 and AM-11 in a positive degree).
         "FLOAT.root" => root(hook, arguments),
-        "FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div" | "FLOAT.min" | "FLOAT.max" => {
+        "FLOAT.min" | "FLOAT.max" => match max_min_nan(hook, arguments)? {
+            Some(at) => super::declaration_reading(
+                at,
+                "maxFloat or minFloat with a NaN operand, at which no sentence states a value",
+            ),
+            None => {
+                let operation = BinaryOperation::of(hook).expect("a binary Float operation");
+                binary(hook, arguments, operation)
+            }
+        },
+        "FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div" => {
             let operation = BinaryOperation::of(hook).expect("a binary Float operation");
             binary(hook, arguments, operation)
         }
@@ -981,6 +1034,8 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.pow" => power(hook, arguments),
         // kk:t145-float-arith-two-formats at two formats; not evaluated at one.
         "FLOAT.atan2" => arctangent(hook, arguments),
+        "FLOAT.exp" | "FLOAT.sin" | "FLOAT.cos" | "FLOAT.atan" | "FLOAT.log" | "FLOAT.tan"
+        | "FLOAT.asin" | "FLOAT.acos" | "FLOAT.exponent" => undescribed_unary(hook, arguments),
         "FLOAT.lt" => compare(hook, arguments, Comparison::Less),
         "FLOAT.le" => compare(hook, arguments, Comparison::LessEqual),
         "FLOAT.gt" => compare(hook, arguments, Comparison::Greater),
@@ -1104,6 +1159,17 @@ fn unary(
     let Some(value) = read_float(hook, &arguments[0])? else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At a NaN the three sentences (domains.md:1583-1588) name an integer next to the operand's
+    // value, and a NaN is no number (1541), so they have no referent; kk:t247-float-round-integral
+    // rules integral values and kk:t143-float-special-operands's floor-infinity an infinity. So
+    // only the declaration constrains the application (K declares the three total, 1610-1612, so
+    // there one Float no sentence names, kk:t296-total-silent-hook).
+    if nan_operand(&value) {
+        return super::declaration_reading(
+            &arguments[0],
+            "an integral rounding of a NaN, at which no sentence states a value",
+        );
+    }
     match value {
         Operand::Computed(value) => {
             at_zero_operand_signs(&[(value, &arguments[0])], operation(value), |operands| {
@@ -1513,6 +1579,15 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(degree) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At a NaN "the Nth root" names nothing, a NaN being no number (domains.md:1541), and
+    // kk:t522-float-root (6) leaves a NaN operand unruled; no decided row reads rootFloat there. So
+    // only the declaration constrains the application, at every format and degree.
+    if nan_operand(&value) {
+        return super::declaration_reading(
+            &arguments[0],
+            "rootFloat of a NaN, at which no sentence states a value",
+        );
+    }
     let value = match value {
         Operand::Computed(value) => value,
         Operand::Generic { value, .. } => {
@@ -1599,6 +1674,18 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(format) = format else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At a NaN, "Round a floating-point number to a specified precision and exponent range"
+    // (domains.md:1579-1580) has no referent: a NaN is no number (1541), and the next sentence
+    // speaks of a result's format where there is a result. kk:t142-float-inexact-rounding rules
+    // numbers, kk:t143-float-special-operands's round-zero a zero; no decided row reads roundFloat
+    // at a NaN. So only the declaration constrains the application, at every positive-field
+    // target, one of a field of 1 included: no value is computed, so no format is read.
+    if nan_operand(&value) {
+        return super::declaration_reading(
+            &arguments[0],
+            "roundFloat of a NaN, at which no sentence states a value",
+        );
+    }
     // IEEE 754's convertFormat under roundTiesToEven, which is the input itself where the input is
     // a datum of the format and float-inexact-conversion's `nearest-even` elsewhere.
     if let Operand::Computed(value) = value
@@ -2365,6 +2452,66 @@ fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
 /// names the hook), read as [`mixed_formats`] says; no reading there gives a value the backend
 /// computes, so the builtin still gives no value at any argument and no equation becomes an
 /// axiom about one.
+/// A hook krust has no evaluator for (`expFloat`, `sinFloat`, `cosFloat`, `atanFloat`,
+/// `logFloat`, `tanFloat`, `asinFloat`, `acosFloat`, `exponentFloat`; `hook`) at an operand where
+/// no sentence and no decided row states a value, so that only the declaration constrains the
+/// application ([`super::declaration_reading`]); `NotImplemented` everywhere else, where a value
+/// is stated and krust computes none (its ticket), and at an arity other than 1.
+///
+/// - A NaN, at all nine: a NaN is no number (domains.md:1541), so "the exponential", "the
+///   logarithm" and the rest name nothing there, and no decided row reads it
+///   (kk:t725-float-exp-sin-cos-atan (5), kk:t531-float-log-tan-asin-acos (6),
+///   kk:t824-float-log-tan-asin-acos-operands (9)); `exponentFloat`'s sentence retrieves an
+///   exponent no NaN has.
+/// - A finite nonzero datum, at `expFloat`, `sinFloat`, `cosFloat` and `atanFloat` only: the
+///   real value there is irrational, the value of no datum of any binary format (a datum's value
+///   is rational, domains.md:1478-1490), and no sentence names a rounding
+///   (kk:t725-float-exp-sin-cos-atan (4)), so no format premise is needed. The four of
+///   `logFloat`, `tanFloat`, `asinFloat` and `acosFloat` are not: row
+///   float-transcendental-rounding decides the nearest datum, ties to even, at their finite
+///   operands in their domain, a value krust lacks the evaluator for.
+///
+/// A zero (exp and cos 1.0, sin and atan a zero of binary64 whose sign no sentence names, by
+/// kk:t725-float-exp-sin-cos-atan (3)) and an infinity are stated or unruled: the ticket.
+fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    let not_implemented = || {
+        Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::NotImplemented,
+        ))
+    };
+    let [operand] = arguments else {
+        return not_implemented();
+    };
+    let Ok(Some(value)) = read_float(hook, operand) else {
+        return not_implemented();
+    };
+    let (nan, finite_nonzero) = match &value {
+        Operand::Computed(value) => (
+            value.not_a_number(),
+            !value.not_a_number() && !value.infinite() && !value.zero(),
+        ),
+        Operand::Generic { value, .. } => (
+            value.not_a_number(),
+            !value.not_a_number() && !value.infinite() && !value.zero(),
+        ),
+        Operand::Uncomputed { .. } => return not_implemented(),
+    };
+    let irrational = matches!(hook, "FLOAT.exp" | "FLOAT.sin" | "FLOAT.cos" | "FLOAT.atan");
+    if nan {
+        super::declaration_reading(operand, &format!("{hook} of a NaN, which is no number"))
+    } else if finite_nonzero && irrational {
+        super::declaration_reading(
+            operand,
+            &format!(
+                "{hook} of a finite nonzero number, whose value is irrational, no datum, with no \
+                 rounding named"
+            ),
+        )
+    } else {
+        not_implemented()
+    }
+}
+
 fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
@@ -2378,10 +2525,63 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     else {
         return not_implemented();
     };
+    let read = |operand: &Operand<'_>| !matches!(operand, Operand::Uncomputed { .. });
+    // A NaN operand, beside another the evaluator reads, of its format or another: "the
+    // arctangent of two floats" (domains.md:1597) names no angle at what is no number (1541), and
+    // kk:t532-float-atan2 (6) leaves a NaN operand unruled. Only the declaration constrains the
+    // application. At two formats that is the one-format answer too: row
+    // float-arith-mixed-formats decides only the result's format where the operation has a
+    // value, and creates no value where none is stated, so it is not read here.
+    if read(&left) && read(&right) {
+        let nan = if nan_operand(&left) {
+            Some(&arguments[0])
+        } else if nan_operand(&right) {
+            Some(&arguments[1])
+        } else {
+            None
+        };
+        if let Some(at) = nan {
+            return super::declaration_reading(at, "atan2Float with a NaN operand");
+        }
+    }
     if MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format() {
         return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
     }
+    if quarter_turn(&left, &right) && super::declared_total() {
+        // The quarter turn at one format of any width, declared total: under ordinate-first
+        // (row atan2-argument-order) the angle of (0, Y), Y > 0, is pi/2, irrational, no datum
+        // of any binary format (domains.md:1478-1490), with no rounding named; under
+        // abscissa-first the angle of (Y, 0) is 0, a zero of the format no sentence names
+        // (kk:t532-float-atan2). Under both the total declaration gives one Float none names, so
+        // the answer reads no reading of the row. Not declared total, the two readings part
+        // (some-or-none against one zero), and krust does not read that row: the ticket.
+        return super::declaration_reading(&arguments[0], "atan2Float at a quarter turn");
+    }
     not_implemented()
+}
+
+/// Whether `ordinate` and `abscissa`, two operands of one format the evaluator reads, are a
+/// quarter turn: the first a finite positive number, the second a zero of either sign (both
+/// zeros have the value 0, kk:t144-float-comparisons (2), so the point lies on the positive
+/// ordinate axis whichever zero the token names).
+fn quarter_turn(ordinate: &Operand<'_>, abscissa: &Operand<'_>) -> bool {
+    fn positive_finite(value: &impl Datum) -> bool {
+        !value.not_a_number() && !value.infinite() && !value.zero() && !value.sign_negative()
+    }
+    match (ordinate, abscissa) {
+        (Operand::Computed(ordinate), Operand::Computed(abscissa)) => {
+            ordinate.format() == abscissa.format() && positive_finite(ordinate) && abscissa.zero()
+        }
+        (
+            Operand::Generic {
+                value: ordinate, ..
+            },
+            Operand::Generic {
+                value: abscissa, ..
+            },
+        ) => ordinate.format == abscissa.format && positive_finite(ordinate) && abscissa.zero(),
+        _ => false,
+    }
 }
 
 /// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats
@@ -3984,7 +4184,9 @@ mod tests {
                 ("1.0f", "1.0"),
                 ("1.0", "1.0f"),
                 ("0.1f", "0.0"),
-                ("NaNf", "Infinity"),
+                // Moved from ("NaNf", "Infinity"): atan2Float with a NaN operand is the
+                // declaration reading at two formats too (`arctangent`).
+                ("Infinityf", "Infinity"),
                 ("1.0p113x15", "1.0"),
                 ("1.0p2x2", "1.0p3x2"),
             ] {
@@ -5279,7 +5481,7 @@ mod tests {
     /// the conversion is inexact (AM-4 once, now the registry's; the run records it,
     /// `inexact_conversions_read_float_inexact_conversion`); an inexact root correctly
     /// rounded (AM-4); AM-5, `Int2Float` of 0 is `+0`; AM-6, `floorFloat`, `ceilFloat` and
-    /// `truncFloat` are roundToIntegral in their direction, a NaN to a NaN, an infinity to itself,
+    /// `truncFloat` are roundToIntegral in their direction (at a NaN, the declaration reading), an infinity to itself,
     /// a zero result with the argument's sign. Moved: `value` evaluated in no scope, which now
     /// withholds an inexact conversion; it evaluates in a default-mode run.
     #[test]
@@ -5366,7 +5568,9 @@ mod tests {
         // roundToIntegral.
         let unary = |hook: &str, token: &str| value(hook, &[float(token)]);
         for hook in ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"] {
-            assert!(unary(hook, "NaN").is_nan(), "{hook}");
+            // Moved: at a NaN the three gave a NaN, AM-6's IEEE value, which no sentence states;
+            // they take the declaration reading now (`unary`).
+            assert!(!unary(hook, "1.5").is_nan(), "{hook}");
             // A zero result with the argument's sign rests on which zero the token `-0.0`
             // names: a default-mode run takes `written-sign` and gives -0, and work in no
             // scope leaves the application unevaluated (float-zero-literal-sign).
@@ -5797,8 +6001,10 @@ mod tests {
             ("FLOAT.div", ["1.0p113x15", "4.0p113x15"], "0.25p113x15"),
             ("FLOAT.min", ["1.5p3x4", "-2.0p3x4"], "-2.0p3x4"),
             ("FLOAT.max", ["1.5p3x4", "-2.0p3x4"], "1.5p3x4"),
-            ("FLOAT.max", ["NaNp3x4", "1.5p3x4"], "1.5p3x4"),
-            ("FLOAT.min", ["1.0p11x5", "NaNp11x5"], "1.0p11x5"),
+            // Moved: a NaN operand of maxFloat and minFloat gave the other operand, IEEE 754's
+            // value, which no sentence states; it takes the declaration reading now
+            // (`max_min_nan`; backend test
+            // a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading).
         ];
         for (hook, [left, right], expected) in exact {
             let arguments = [float(left), float(right)];
@@ -5901,7 +6107,8 @@ mod tests {
             ("FLOAT.floor", "1000.5p11x5", "1000.0p11x5"),
             ("FLOAT.ceil", "1.0p11x5", "1.0p11x5"),
             ("FLOAT.ceil", "Infinityp3x4", "Infinityp3x4"),
-            ("FLOAT.trunc", "NaNp3x4", "NaNp3x4"),
+            // Moved: truncFloat(NaNp3x4) gave NaNp3x4, IEEE 754's value, which no sentence
+            // states; it takes the declaration reading now (`unary`).
             ("FLOAT.ceil", "2.5p11x2", "3.0p11x2"),
             ("FLOAT.trunc", "3.5p11x2", "3.0p11x2"),
             ("FLOAT.floor", "3.5p11x2", "3.0p11x2"),

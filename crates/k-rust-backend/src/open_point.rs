@@ -548,6 +548,18 @@ open_points! {
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
 
+    /// kk:t468-rand-uuid-results: an application of a hooked function symbol not declared
+    /// `total` at arguments where no sentence of K's text and no decided row states a value
+    /// (kk:t405-hook-attribute (14), the point the entry's default reason extends to every such
+    /// hook), decided `rest`: one value or none, as each interpretation gives. krust meets it
+    /// where a `FLOAT` hook's sentence has no referent at the operands (a NaN is no number,
+    /// `domains.md`:1541; an irrational result with no rounding named), so that only the
+    /// declaration constrains the application (`builtin::declaration_reading`): a default-mode
+    /// run records `rest` and leaves the application unevaluated, its definedness unknown; a
+    /// strict run stops. At a symbol declared `total` the point is not met: the application has
+    /// exactly one value no sentence names (kk:t296-total-silent-hook), in every mode.
+    pub const RANDOM_AND_UUID_RESULTS: Self = Self::at("random-and-uuid-results");
+
     /// kk:t411-rewrite-free-set-variable: a step through a rewrite axiom whose left side holds a
     /// set variable. Every model has the diagonal step, the set variable bound to the matched
     /// singleton; under `model-condition` a model may add cross edges, witnessed by a larger set,

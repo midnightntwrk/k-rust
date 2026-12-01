@@ -4251,6 +4251,181 @@ fn float_to_int_of_a_non_finite_operand_is_krusts_pick_unspecified() {
     }
 }
 
+/// The `FLOAT` hooks at operands where no sentence of K's text and no decided row states a
+/// value (a NaN; a finite nonzero operand of `expFloat`, whose value is irrational with no
+/// rounding named; atan2's quarter turn), each declared once `total` and once a function alone.
+const DECLARATION_READINGS: &str = r#"
+  hooked-symbol totalFloor{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.floor")]
+  hooked-symbol partialFloor{}(SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.floor")]
+  hooked-symbol totalExp{}(SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.exp")]
+  hooked-symbol partialExp{}(SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.exp")]
+  hooked-symbol partialLog{}(SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.log")]
+  hooked-symbol partialRound{}(SortFloat{}, SortInt{}, SortInt{}) : SortFloat{} [function{}(), hook{}("FLOAT.round")]
+  hooked-symbol partialRoot{}(SortFloat{}, SortInt{}) : SortFloat{} [function{}(), hook{}("FLOAT.root")]
+  hooked-symbol partialMax{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.max")]
+  hooked-symbol totalMin{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.min")]
+  hooked-symbol partialAtan2{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), hook{}("FLOAT.atan2")]
+  hooked-symbol totalAtan2{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}("FLOAT.atan2")]
+"#;
+
+/// A `FLOAT` hook at an operand no sentence and no decided row reaches takes the declaration
+/// reading (`builtin::declaration_reading`). Declared `total`, the application is one Float no
+/// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading
+/// recorded and no stop, in both modes. Declared a function alone, it is
+/// kk:t468-rand-uuid-results's point, decided `rest` (row random-and-uuid-results): a
+/// default-mode run records `rest` and keeps the application; a strict run stops there. Moved:
+/// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
+/// refused the hooks it has no evaluator for (exp, log, atan2), at any declaration.
+///
+/// The contrasts, each differing in the cause: a number operand of `floorFloat` has the value
+/// the sentence states, reading nothing; `logFloat(2.0)` has the value row
+/// float-transcendental-rounding decides, which krust lacks the evaluator for, so it stays the
+/// unsupported hook and reads no point; `expFloat(0.0)` is 1.0 by kk:t725-float-exp-sin-cos-atan
+/// (3), likewise; atan2's quarter turn declared a function alone parts row atan2-argument-order's
+/// readings, which krust does not read, so it stays the unsupported hook too.
+#[test]
+fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading() {
+    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+    let int = |value: i64| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+    let definition_of = |application: &str| {
+        definition(&format!(
+            "{SCALARS}\n{DECLARATION_READINGS}\n{}",
+            go("go{}()", "doneF", application)
+        ))
+    };
+    let total = [
+        format!("totalFloor{{}}({})", float("NaN")),
+        format!("totalFloor{{}}({})", float("NaNp20x4")),
+        format!("totalExp{{}}({})", float("NaNf")),
+        format!("totalExp{{}}({})", float("1.0p20x4")),
+        format!("totalMin{{}}({}, {})", float("2.0"), float("NaN")),
+        format!(
+            "totalAtan2{{}}({}, {})",
+            float("1.0p20x4"),
+            float("0.0p20x4")
+        ),
+    ];
+    for application in &total {
+        let definition = definition_of(application);
+        let successor = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({application})"))
+        );
+        for mode in MODES {
+            assert_eq!(
+                strict_leaves(&run(&definition, "go{}()", mode)),
+                [(successor.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
+    }
+    let partial = [
+        (
+            "partialFloor",
+            format!("partialFloor{{}}({})", float("NaN")),
+        ),
+        ("partialExp", format!("partialExp{{}}({})", float("NaNf"))),
+        ("partialExp", format!("partialExp{{}}({})", float("1.0"))),
+        ("partialLog", format!("partialLog{{}}({})", float("NaN"))),
+        (
+            "partialRound",
+            format!(
+                "partialRound{{}}({}, {}, {})",
+                float("NaN"),
+                int(24),
+                int(8)
+            ),
+        ),
+        (
+            "partialRound",
+            format!("partialRound{{}}({}, {}, {})", float("NaN"), int(1), int(8)),
+        ),
+        (
+            "partialRoot",
+            format!("partialRoot{{}}({}, {})", float("NaN"), int(2)),
+        ),
+        (
+            "partialMax",
+            format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
+        ),
+        (
+            "partialAtan2",
+            format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
+        ),
+        // Two formats: the one-format answer; float-arith-mixed-formats is not read.
+        (
+            "partialAtan2",
+            format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
+        ),
+    ];
+    for (hooked, application) in &partial {
+        let definition = definition_of(application);
+        let default = run(&definition, "go{}()", ReadingMode::Default);
+        assert!(!default.leaves.is_empty(), "{application}");
+        let mut holds = false;
+        for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
+            // The step's right side may have no value, so where no other rule applies the leaf
+            // also records kk:t03-applied-rule-blocks's default, as the controls' ends list.
+            assert!(
+                readings.contains(&("random-and-uuid-results", "rest")),
+                "{application} default: {readings:?}"
+            );
+            assert_eq!(stop, None, "{application} default");
+            leaf.pattern
+                .term
+                .visit_symbols(&mut |symbol| holds |= symbol.name.as_ref() == *hooked);
+        }
+        assert!(holds, "{application} default: the application kept");
+        let strict = strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict));
+        assert!(!strict.is_empty(), "{application}");
+        for (_, readings, stop) in strict {
+            assert_eq!(readings, [], "{application} strict");
+            assert_eq!(stop, Some(point), "{application} strict");
+        }
+    }
+    let floor = definition_of(&format!("partialFloor{{}}({})", float("1.5")));
+    let one = format!(
+        "{:?}",
+        internal_term(&floor, &format!("doneF{{}}({})", float("1.0")))
+    );
+    for mode in MODES {
+        assert_eq!(
+            strict_leaves(&run(&floor, "go{}()", mode)),
+            [(one.clone(), vec![], None)],
+            "floor(1.5) {mode:?}"
+        );
+    }
+    for (hook, application) in [
+        ("FLOAT.log", format!("partialLog{{}}({})", float("2.0"))),
+        ("FLOAT.exp", format!("totalExp{{}}({})", float("0.0"))),
+        (
+            "FLOAT.atan2",
+            format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
+        ),
+    ] {
+        let definition = definition_of(&application);
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            assert!(!result.leaves.is_empty(), "{application} {mode:?}");
+            for leaf in &result.leaves {
+                assert!(leaf.readings().is_empty(), "{application} {mode:?}");
+                assert!(
+                    matches!(
+                        &leaf.halt_reason,
+                        HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                            hook: refused,
+                            reason: UnsupportedHookReason::NotImplemented,
+                            ..
+                        }) if refused == hook
+                    ),
+                    "{application} {mode:?}: {:#?}",
+                    leaf.halt_reason
+                );
+            }
+        }
+    }
+}
+
 /// The definition whose one step from `go()` writes `doneF(application)`.
 fn special_operand(application: &str) -> BackendDefinition {
     definition(&format!(

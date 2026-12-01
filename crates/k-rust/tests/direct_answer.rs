@@ -2648,6 +2648,61 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
     })
 }
 
+/// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
+/// decided row states a value (a NaN; `expFloat` of a finite nonzero number; atan2's quarter
+/// turn) reach end.toml's ends: only the declaration constrains the application
+/// (`builtin::declaration_reading`). Declared total with its one-value axiom written, it is one
+/// Float no sentence names (kk:t296-total-silent-hook), the end decided in both modes. Declared a
+/// function alone, it is kk:t468-rand-uuid-results's point: a default-mode run records `rest`
+/// and ends in `[default_end]`, the application's definedness the condition of its final; a
+/// strict run stops there. Moved: before, krust gave IEEE 754's NaN at floor, round, root, max
+/// and min, and refused exponent, log, exp and atan2 as hooks with no evaluator.
+///
+/// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
+/// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
+/// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, row
+/// float-rem-nan-operand, whose NaN krust names); c3935 (Float2String's spelling).
+#[test]
+fn floatnan_controls_reach_their_declaration_readings() {
+    for control in [
+        "c3488-floatnan-floor-nan",
+        "c3489-floatnan-exponent-nan",
+        "c3682-floatnan2-exponent-nan-not-total",
+        "c3683-floatnan2-log-nan-rest",
+        "c3684-floatnan2-atan2-nan-rest",
+        "c3685-floatnan2-max-nan-rest",
+        "c3686-floatnan2-min-nan-total",
+        "c3931-floatnan3-round-nan-rest",
+        "c3932-floatnan3-root-nan-rest",
+        "c3936-floatnan3-exp-nan-not-total",
+        "c3937-floatnan3-atan2-quarter-turn-total",
+        "c3938-floatnan4-exp-number-not-total",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            let rest = record
+                .readings
+                .iter()
+                .any(|taken| taken == "kk:t468-rand-uuid-results#rest");
+            match (control_end_in(control, mode), record.answer) {
+                (Some(expected), DirectAnswer::Finals(finals)) => {
+                    assert_eq!(printed(&finals), expected, "{control} {mode:?}");
+                    let open = control_end_in(control, ReadingModeArg::Strict).is_none();
+                    assert_eq!(rest, open, "{control} {mode:?}: {:?}", record.readings);
+                }
+                (None, DirectAnswer::Unsupported { ticket, cause }) => {
+                    assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                    assert!(
+                        cause.contains("random-and-uuid-results"),
+                        "{control}: {cause}"
+                    );
+                }
+                (expected, other) => panic!("{control} {mode:?}: {other:?}, end {expected:?}"),
+            }
+        }
+    }
+}
+
 /// The native RANGEMAP controls whose runs hold a range map built by `elementRng`, `concat` or
 /// `.RangeMap` reach their ends: such a writing is the range map's normal form (k-rust-a8's
 /// ruling of 2026-11-29), which stands in a configuration, in an argument and in a final as the
