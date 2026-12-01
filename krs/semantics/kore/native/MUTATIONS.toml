@@ -2802,13 +2802,116 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
   find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
   replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evCollRest'''
 
-[[mutation]]
-id = "c1-collection-value-operand-unread"
-misunderstanding = "A collection operand whose value is a collection term (one a match binds to a variable, or an equation passes on) is not read as the term it is: only a unit, element or concatenation term written in place is, and such a value answers the operand ticket KK-WAVE0-S2-COLL-ARG. The term denotes the collection of its items whatever names it (kk:t34-collection-values), and dec's reading of a term depends on the term alone. The edit is at decVal's rule for one value that is such a term (kore.k section 12). native/controls/c249-collslice-list-step kills it: a(X) => b(get(X, 1), size(X)) at the list go's step built ends b(k(2), 2); unread, unsupported(KK-WAVE0-S2-COLL-ARG)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => dec(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)'''
-  replace = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => decStop(evStop(unsupported(ticketCollArg()))) requires collTermAt(K, Cx, V)'''
+# c1-collection-value-operand-unread is retired by construction (AUDIT10, 2026-12-02, in the form of
+#   t481-least-fixpoint-taken's retirement; a8 held it pending AUDIT12's reading of decVal's rules and
+#   of worseEv's six other callers, (iii) and (iv) below; AUDIT13 closed (iv)'s point (b), (v) below;
+#   still pending on (iv)'s point (a) alone). Its one edit turned decVal's rule for a
+#   collection operand whose value is a collection term (kore.k section 12: dec(K, Cx, Sg, Stk, Th, V)
+#   where collTermAt(K, Cx, V)) into decStop(evStop(unsupported(ticketCollArg()))), and its only
+#   kill, native/controls/c249-collslice-list-step, was the end b(k(2), 2) against that ticket.
+#   AUDIT11 restated the argument from every consumer (2026-12-02), read rule by rule in kore.k.
+#   (i) Where the edit's Dec goes. decVal is called only by dec (its owise rule) and by decHead's
+#   roleOther rule, so the edited answer reaches exactly dec's callers: standing (collAt's owise rule),
+#   lookupDec/lookupBy (MAP.lookup), concatDec (dec's own concatenation, either operand), listBy
+#   (listAt), pushBy, updAllAt (LIST.updateAll's source), sizeMIntBy, inBy, decsOf -> decsJoin/decsStep
+#   -> queryBy (queryAt), rmRemAll's Set place (RANGEMAP.removeAll), choiceDec/choiceBy and
+#   listingDec/listingBy; keptOf and decResids wrap lookupDec, queryDecs, choiceDec and listingDec.
+#   The other readers of a Dec never receive it: each of dec's call sites above was read, and none
+#   passes its Dec to any of them: rmStand and rmBy (rmAt passes
+#   them rmDec's Dec); rmCat, rmElem, rmRange, rmBounds, rmRemD, rmTwo, rmRemAll's map place, rmMerge,
+#   rmListBy, rmChoiceBy, rmSizeBy, rmDiff, rmDiffNext, rmDiffCons, rmDiffOut, rmInclBy, rmDecEnd,
+#   rmChAppOf and rmChDiffSide (rmDec's, or rmDiff's over rmDec's items; rmDec reads a value through
+#   rmDecVal and rmDecTerm, back to rmDec, never decVal); rmGuardBy, rmChGuardBy and rmOneItem
+#   (rmShown's, which evaluates nothing); pairsJoin and substMap (mapPairs', which evaluates nothing).
+#   AUDIT10's list named several of these; the edit does not reach them.
+#   (ii) Each consumer at the mutant's decStop(T), T = unsupported(ticketCollArg()) of evRank 5,
+#   against kore.k's Dec D there, whatever D is (decItems, decNone or decStop(E')). Every rule that
+#   fires on decStop(T) either ignores the Dec place, so kore.k's answer is the same at every D, or
+#   answers T, or answers worseEv(T, E2) for a sibling stop E2:
+#     - standing, choiceBy, listingBy, sizeMIntBy: T. updAllAt: its idxStop first (the same at every
+#       D), else T.
+#     - lookupBy, listBy, pushBy, inBy: at argNone vals(.List) (their first rule, any D); at argVals T;
+#       at argStop(E2) worseEv(T, E2).
+#     - concatDec: beside decNone, decNone (its first two rules, any D); beside decItems, decStop(T);
+#       beside decStop(E2), decStop(worseEv(T, E2)). The result goes to dec's caller, read here.
+#     - decsStep: beside dsNone, dsNone (any D); beside dsItems, dsStop(T); beside dsStop(E2),
+#       dsStop(worseEv(T, E2)); an earlier decNone gives dsNone at any D; queryBy reads dsNone as
+#       vals(.List) and dsStop(E) as E.
+#     - rmRemAll: the range map's decStop(E) is E at any D (its rule is met first); at the map's decNone
+#       vals(.List) (the owise rule, any D); at its decItems T.
+#     - keptOf changes only a one-value vals, which no answer above at decStop(T) is, so decResids'
+#       .List at a decStop changes nothing.
+#   worseEv(T, E2) is a ticket unless evRank(E2) >= 6 (a no model on the text alone, or evNeeds, a
+#   fork), and then it is E2. There kore.k's answer is E2 too at D = decItems, and at D = decStop(E')
+#   with evRank(E') <= 5. So the mutant can differ from kore.k by value only where kore.k's D is decNone
+#   or a stop of evRank >= 6 and a sibling answers a no model on the text alone (kk:t340-hook-eq-values')
+#   or a fork, where kore.k answers none or E' and the mutant E2.
+#   (iii) kore.k's D at the edited rule (AUDIT12 read decVal's rules for it, 2026-12-02, at a8's
+#   request, not its note). The rule reads V, ev's one value, a collection term (collTermAt: an
+#   application, no sort arguments, of a c1Sym symbol whose role is unit, element or concatenation),
+#   and D = dec(K, Cx, Sg, Stk, Th, V) at the same Cx, Sg, Stk and Th as the ev that gave V. dec at such
+#   a V is decHead, by V's role: plainHook false gives decStop of eqTicket (evRank 5); unit gives
+#   decItems(.List), or ticketUnbuilt (5) at arguments; element gives elemDec over evArgs of V's
+#   arguments; concatenation gives concatDec over dec of each operand. The rules alone reach decNone
+#   only by elemDec at argNone or by crossed at kSame (t35, t36, t207 (5)); they reach a stop of rank
+#   >= 6 only by elemDec at argStop(E) (concatDec passes its operands' stops, by worseEv); crossed's own
+#   stops are kUndec(why(A)) (evRank 5 at unsupported, else 1 + whyRank(why(A)) <= 2) and ticketUnbuilt
+#   (5). So the bound rests on two facts, each read from the rules: (1) V's arguments are values ev
+#   gave (standTerm builds V from standVal of ev at each written argument, or a match binds V from a
+#   configuration ev built), and ev at a value it gave gives it again: a \dv, a constructor term of
+#   values, a collection term (by this same argument, on its smaller parts) and a hook application
+#   kore.k writes as itself (an unnamed value or a residual: hookApp re-derives it from the same hook
+#   at the same arguments) are each re-derived by the rule that made them, at the same Cx and Sg, so
+#   evArgs gives argVals, never argNone or argStop (a deeper Stk can only add a ticket of rank 5);
+#   (2) crossAll reads cxFa(Cx) and the keys alone, so at the same Cx it decides V's operands' keys as
+#   where V was built, kApart, never kSame. So D is decItems or a stop of evRank <= 5, never decNone
+#   and never a stop of rank >= 6, and the case left by (ii) is not reached.
+#   (iv) Above dec's callers (AUDIT12 read the six other callers of worseEv, kore.k 7778-7783). The
+#   mutant's answer there is kore.k's, or T where kore.k has some X. Lemma: for every Y, worseEv(T, Y)
+#   is worseEv(X, Y) or a ticket whenever evRank(X) <= 5: at evRank(Y) >= 6 both are Y; else the first
+#   is T or, at evRank(Y) = 5, the lesser of two tickets. Each caller uses worseEv so: meetEv at two
+#   stops (and a stop beside a value or evNoMember is that stop, T where kore.k's X stood); against at
+#   a stop (agreed's sameSets meets vals only, where the mutant's T goes to worseEv instead: a ticket);
+#   stepAdd (a stop beside a value is the stop; stepStop(worseEv(E2, E1)) otherwise); reqStopsAt and
+#   stopsOf, folds of worseEv; stopsOfClasses, which skips a value class and folds worseEv over the
+#   rest. consArg and jAnd drop a stop only beside a none or a failed premise, whose result holds
+#   whatever the operand; unionEv is worseEv. Where kore.k's X has evRank >= 6 (an evNeeds fork from
+#   the items kore.k reads, or a no model on the text alone) the mutant's T is a ticket against it, or,
+#   beside a sibling Y of rank >= 6, Y: kore.k then forks on X's point, and each class, run at a
+#   reading of it, meets Y again (Y does not rest on that point), so every class ends in Y's no model,
+#   and noModelEndAt's union is Y's ids (kk:t340-hook-eq-values', the one text-alone id); or, Y a
+#   fork too, both runs fork, and the ends at each reading are the same (the end at a reading does not
+#   depend on which point forks first). Not read, so the retirement still waits on them: (a) ev's
+#   stability at each value form in (iii) (1) is argued from the rule kinds, not read rule by rule
+#   through standTerm/standVal, evArgs, hookApp and crossAll; (b) whether a dec caller's own reading of
+#   decItems (lookupBy, listBy, inBy, ...) can give a rank-6 evNoModelAt whose id Set is not Y's
+#   (a fork's noModelEndAt union, classesAt, holding t340 beside another id): there kore.k's union
+#   and the mutant's Y would differ by ids, a kill (a8: a different id Set is a different value),
+#   and the mutant would then need a faithful edit and a measurement.
+#   (v) Point (b) is unreachable (AUDIT13, 2026-12-02, read and measured). A rank-6 evNoModelAt holds
+#   kk:t340-hook-eq-values (textAloneIds is that id alone), and the one rule that produces it in a run,
+#   [t340-hook-eq-false-no-model] (hbFalseBy at hookApp, reading cxEqs and cxEqualities of the run's
+#   Cx), is never met: the run starts only through groundChecked's modelOf(convCtx(ctxOf(..))), whose
+#   chain passes hookTextBy(hbFalseText(Cx)) before the start is read, and hbFalseText visits every
+#   declared symbol's lists in the same E and Q (ctxSens is the one ectx builder; convCtx keeps E and
+#   Q; rmFactsCx's maps are empty), so a hookEqFalse list hookApp could meet answers
+#   nomodel(kk:t340-hook-eq-values) first. classesAt's and narrowEnd's unions hold only ids a run
+#   produced, so no Set of rank 6 arises in a run either. Measured: the text composing c249's list
+#   step, c129's t409 fork and c2205's false or sentence (a(X) => c(f(get(X, 1)), or(false, false)),
+#   scratch control AUDIT13/c4350-held) answers nomodel(kk:t340-hook-eq-values) before any step, under
+#   kore.k and under the faithful edit (decVal(K, Cx, _, _, _, vals(ListItem(V))) =>
+#   decStop(evStop(unsupported(ticketCollArg()))) requires collTermAt(K, Cx, V), which compiles under
+#   -w all; c249 answers KK-WAVE0-S2-COLL-ARG there), krust 48414cea98 krun and answer.ts. So a sibling
+#   of rank >= 6 in a run is an evNeeds fork only, and the case (ii) leaves is kore.k's D at decNone or
+#   at decStop of an evNeeds beside a sibling fork. Point (a) closes it (D is decItems or a stop of
+#   rank <= 5); without (a), the fork order argument of (iv) would have to be read through branch,
+#   endsOf and narrowEnd for a fork the mutant makes and kore.k does not. If (a) holds, on
+#   every input the mutant agrees with kore.k or answers a ticket: it never gives a value or a no
+#   model kore.k does not, and no value can kill it (a8's OVERASK ruling). It named no reading: the
+#   term denotes the collection of its items whatever names it (kk:t34-collection-values), and an
+#   edit that reads it as another collection is a different mutant (c1-collection-value-stands-as-
+#   written, at standVal, is one). As written it also failed kcompile -w all --warnings-to-errors
+#   (Sg, Stk and Th left unused; AUDIT9's m09). Its PREMISES.toml row (collections) went with it.
 
 [[mutation]]
 id = "c1-collection-value-stands-as-written"
@@ -2844,7 +2947,7 @@ misunderstanding = "L[I] at a negative index counts from the front, -1 the first
 
 [[mutation]]
 id = "t427-no-value-taken"
-misunderstanding = "kk:t427-mint-literal-width's reading no-value is taken: an MInt literal whose integer is the value of no machine integer of its width, under some reading of \"value\", denotes nothing, read as a \\dv with no literal (dvLitNone), against the registry's decided default (parameter mint-literal-out-of-range, default residue: the machine integer of its residue modulo 2^N). The edit is at mintIn's labelled rule (kore.k section 11, MINTSLICE). native/controls/c341-mintslice-t427-residue kills it: under the default a(0p64) meets the left side a(1180591620717411303424p64), one element, and steps to b, ending {b}; taken, the left side's literal has no stated fact and the match answers KK-WAVE0-L3-UNSTATED. native/controls/c340-mintslice-values kills it too: MInt2Unsigned(-1p8) is 255 under the default; taken, its argument is no literal (KK-WAVE0-S2-HOOK-LIT)"
+misunderstanding = "kk:t427-mint-literal-width's reading no-value is taken: an MInt literal whose integer is the value of no machine integer of its width, under some reading of \"value\", denotes nothing, read as a \\dv with no literal (dvLitNone), against the registry's decided default (parameter mint-literal-out-of-range, default residue: the machine integer of its residue modulo 2^N). The edit is at mintIn's labelled rule (kore.k section 11, MINTSLICE). native/controls/c341-mintslice-t427-residue kills it: under the default a(0p64) meets the left side a(1180591620717411303424p64), one element, and steps to b, ending {b}; taken, it kills by value: the left side's literal is held with no stated fact (dvLitNone at MInt, kk:t815-dv-outside-domain's no-sentence), so the match is undecided and split, and the end is the two conditioned finals a(0p64) \\and \\not(a(1180591620717411303424p64)) and b \\and \\ceil(a(0p64) \\and a(1180591620717411303424p64)) (measured by AUDIT9, 2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252; before, the match answered KK-WAVE0-L3-UNSTATED). native/controls/c340-mintslice-values and native/controls/c4203-audit9-t427-literal-stands answer KK-WAVE0-L3-UNSTATED under it (tickets, no kill by meaning): {c(..)} and {c(44p8)} under the default. AUDIT9's note for a8: the edit computes a literal of no stated fact, not one that denotes nothing; by no-value's meaning the left side would denote nothing and the end at c341 would be {a(0p64)}, and at c4203 {} (go's right side has no value, applied-blocks). The kill at c341 differs from {b} under either, so it stands, but the edit is no-value's only by its name"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N))'''
@@ -2860,11 +2963,11 @@ misunderstanding = "kk:t427-mint-literal-width's reading rest is taken: what an 
 
 [[mutation]]
 id = "t441-rest-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so the readings cannot all be run to an end and kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO. native/controls/c343-mintslice-t441-div-zero kills it too: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, the ticket"
+misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (hRest, as t202-rest-taken's; AUDIT9 restated it by meaning from the ticket KK-WAVE0-S2-MINT-DIV-ZERO, which killed nothing by value) (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it by value: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residuals c(urem(7p8, 0p8), srem(7p8, 0p8)). native/controls/c343-mintslice-t441-div-zero kills it too: {} under the default; taken, the end holds the residual udiv(7p8, 0p8) under c. Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+  replace = '''mintDivZero(H, _, _) => hRest requires'''
 
 [[mutation]]
 id = "t441-some-value-taken"
@@ -2876,7 +2979,7 @@ misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken:
 
 [[mutation]]
 id = "t441-modulus-dividend-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken: %sMInt and %uMInt at a zero divisor are the dividend, its own N bits, the modulus taken as the residue modulo 0, and /sMInt and /uMInt there are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO at the quotients (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE), one rule choosing by the hook. native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, go steps to c(7p8, 7p8). native/controls/c343-mintslice-t441-div-zero kills it too: under the default the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO"
+misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken: %sMInt and %uMInt at a zero divisor are the dividend, its own N bits, the modulus taken as the residue modulo 0, and /sMInt and /uMInt there are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO at the quotients (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE), one rule choosing by the hook. native/controls/c342-mintslice-t441-rem-zero kills it by value: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, go steps to c(7p8, 7p8). At native/controls/c343-mintslice-t441-div-zero (the end {} under the default) the mutant answers its ticket KK-WAVE0-S2-MINT-DIV-ZERO, no kill by meaning. Measured by AUDIT9/AUDIT10 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252; kore.k and both controls unchanged through the merge of main at ae4605d197)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
@@ -2900,19 +3003,19 @@ misunderstanding = "kk:t178-replaceat-end-bound's point (replaceAt with index + 
 
 [[mutation]]
 id = "t178-rest-taken"
-misunderstanding = "kk:t178-replaceat-end-bound's point is read by rest, one value or none left to each interpretation, so the run is not run to one end there (KK-WAVE0-S2-REPLACEAT-END); the registry's decided default is description. The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; the ticket under rest"
+misunderstanding = "kk:t178-replaceat-end-bound's point is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT9 restated it by meaning from the ticket KK-WAVE0-S2-REPLACEAT-END, which killed nothing by value); the registry's decided default is description. The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c4200-audit9-t178-replaceat-end-stands kills it by value: under the default go steps to c([0, 0, 1, 2]); taken, the end holds the residual c(rat([0, 0, 0, 0], 2, [1, 2])). At native/controls/c303-bytesslice-t178-replaceat-end (c(258, 2) under the default) the residual is read by bytes2int and length and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)'''
-  replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEnd())'''
+  replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2Rest'''
 
 [[mutation]]
 id = "t179-rest-taken"
-misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 that leaves dest) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-BOUNDS); the registry's decided default is no-value (kcore/open-points.toml memset-bounds). The edit is at the labelled rule t179-memset-bounds (kore.k BYTESSLICE). native/controls/c304-bytesslice-t179-memset-bounds kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 that leaves dest) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT9 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-BOUNDS, which killed nothing by value); the registry's decided default is no-value (kcore/open-points.toml memset-bounds). The edit is at the labelled rule t179-memset-bounds (kore.k BYTESSLICE). native/controls/c4201-audit9-t179-memset-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset([0, 0, 0, 0], 3, 2, 0)). At native/controls/c304-bytesslice-t179-memset-bounds ({} under the default) the residual is read by length and the mutant answers a ticket (KK-WAVE0-S2-HOOK-ARG), no kill by meaning. Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2NoneDecided'''
-  replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2Open(ticketMemsetBounds())'''
+  replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2Rest'''
 
 [[mutation]]
 id = "t448-letter-taken"
@@ -2924,7 +3027,7 @@ misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken:
 
 [[mutation]]
 id = "t448-rest-taken"
-misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: at an empty src at an index below 0 or past dest's length the text's two sentences are read as conflicting, the #False sentence giving no value and the description dest, so the text states nothing and the application is a residual of unknown definedness (h2Rest); the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range: the #False sentence is about the replaced positions, of which an empty src has none, so the value is dest). The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under description {d}; under rest the residual's definedness is not settled by the c-term's step to d, KK-EQ-SILENT"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: at an empty src at an index below 0 or past dest's length the text's two sentences are read as conflicting, the #False sentence giving no value and the description dest, so the text states nothing and the application is a residual of unknown definedness (h2Rest); the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range: the #False sentence is about the replaced positions, of which an empty src has none, so the value is dest). The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it by value: under description {d}; under rest the c-term's step to d drops the residual, so d is reached only where it has a value, and the end is the conditioned final d \\and \\ceil(rat(..)) (before, kore.k answered KK-EQ-SILENT there). native/controls/c4202-audit9-t448-replaceat-empty-stands kills it by value too: under description {c([0, 0])}; taken, the end holds the residual c(rat([0, 0], -1, [])). Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
@@ -2932,7 +3035,7 @@ misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: a
 
 [[mutation]]
 id = "t790-by-kywd-taken"
-misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's symbol'Kywd' attribute alone, so a symbol whose id names one constant and whose symbol'Kywd' another (or none) is the constant symbol'Kywd' names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): a symbol is its declared name, and symbol'Kywd' is an undescribed hint. The edit is at the labelled rule t790-marks-by-id (kore.k BYTESSLICE, constMark). native/controls/c797-kd790-t790-sign-swapped (Signed's and Unsigned's keywords exchanged: {c(65534)} against by-id's {c(-2)}), c798-kd790-t790-id-renamed (LE's id renamed: c(<02 01>) against by-id's unnamed application {c(i2b(2, 258, le))}, SMALLI2) and c799-kd790-t790-kywd-renamed (LE's keyword renamed: KK-WAVE0-S2-BYTES-ENUM against by-id's {c(\\dv{SortB{}}(\"\\x02\\x01\"))}) kill it; c796-kd790-t790-endian-swapped tells it apart by value since BYTESEND writes a Bytes value's \\dv in an end (c(<02 01>) against by-id's c(<01 02>); before, both answered the retired KK-WAVE0-S2-BYTES-END). The answers of c796, c798 and c799 under this mutant are not re-measured since BYTESEND (owed)"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's symbol'Kywd' attribute alone, so a symbol whose id names one constant and whose symbol'Kywd' another (or none) is the constant symbol'Kywd' names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): a symbol is its declared name, and symbol'Kywd' is an undescribed hint. The edit is at the labelled rule t790-marks-by-id (kore.k BYTESSLICE, constMark). native/controls/c797-kd790-t790-sign-swapped (Signed's and Unsigned's keywords exchanged: {c(65534)} against by-id's {c(-2)}), c798-kd790-t790-id-renamed (LE's id renamed: {c(\\dv{SortB{}}(\"\\x02\\x01\"))} against by-id's unnamed application {c(i2b(2, 258, le))}, SMALLI2) and c796-kd790-t790-endian-swapped (LE's and BE's keywords exchanged: {c(\\dv{SortB{}}(\"\\x02\\x01\"))} against by-id's {c(\\dv{SortB{}}(\"\\x01\\x02\"))}, told apart by value since BYTESEND writes a Bytes value's \\dv in an end) kill it by value. At c799-kd790-t790-kywd-renamed (LE's keyword renamed; by-id's {c(\\dv{SortB{}}(\"\\x02\\x01\"))}) the mutant answers KK-WAVE0-S2-BYTES-ENUM, no kill by meaning. Measured by AUDIT10 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml merged with main at ae4605d197)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t790-marks-by-id]: constMark(_, N) => hEnum(N)'''
@@ -2940,7 +3043,7 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken
 
 [[mutation]]
 id = "t790-rest-taken"
-misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken: the text states the hook convention at one of BYTES' constants only where both marks name it, so where a symbol's symbol'Kywd' and id part the application of BYTES.int2bytes or BYTES.bytes2int has no stated value, a residual (hEnumParted, then hRest); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the constant is the one the id names. The edit is at the labelled rule t790-marks-by-id (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped and c799-kd790-t790-kywd-renamed (the residual application, against by-id's c(\\dv{SortB{}}(\"\\x01\\x02\")) and c(\\dv{SortB{}}(\"\\x02\\x01\")); before BYTESEND the Bytes ends answered the retired KK-WAVE0-S2-BYTES-END) and c797-kd790-t790-sign-swapped (a residual holding the Bytes <FF FE>, written as its \\dv since BYTESEND, against {c(-2)}) kill it. c798-kd790-t790-id-renamed does not: its end under by-id is the held application {c(i2b(2, 258, le))}, the same written pattern as this mutant's residual, which differs only in its definedness, which the normal form does not write (c798's argument). The answers since BYTESEND are not re-measured (owed)"
+misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken: the text states the hook convention at one of BYTES' constants only where both marks name it, so where a symbol's symbol'Kywd' and id part the application of BYTES.int2bytes or BYTES.bytes2int has no stated value, a residual (hEnumParted, then hRest); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the constant is the one the id names. The edit is at the labelled rule t790-marks-by-id (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped and c799-kd790-t790-kywd-renamed (the residual application, against by-id's c(\\dv{SortB{}}(\"\\x01\\x02\")) and c(\\dv{SortB{}}(\"\\x02\\x01\")); before BYTESEND the Bytes ends answered the retired KK-WAVE0-S2-BYTES-END) and c797-kd790-t790-sign-swapped (a residual holding the Bytes <FF FE>, written as its \\dv since BYTESEND, against {c(-2)}) kill it. c798-kd790-t790-id-renamed does not: its end under by-id is the held application {c(i2b(2, 258, le))}, the same written pattern as this mutant's residual, which differs only in its definedness, which the normal form does not write (c798's argument). Measured by AUDIT10 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml merged with main at ae4605d197): value kills at c796 ({c(i2b(2, 258, BE))} against by-id's \\dv), c797 ({c(b2i(\\dv{SortB{}}(\"\\xff\\xfe\"), BE, sg))} against {c(-2)}) and c799 ({c(i2b(2, 258, littleEndianBytes))} against by-id's \\dv); c798 equal to its end, as argued"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t790-marks-by-id]: constMark(_, N) => hEnum(N)'''
@@ -2996,15 +3099,15 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at
 
 [[mutation]]
 id = "t447-rest-taken"
-misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-BYTES-NEG-START); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c305-bytesslice-t447-replaceat-negative-start kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-BYTES-NEG-START, which killed nothing by value); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c4300-audit10-t447-replaceat-negative-stands and native/controls/c4301-audit10-t447-memset-negative-stands kill it by value: under the default rat(..) and mset(..) have no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and each end is {}; taken, the ends hold the residuals c(rat([0, 0, 0, 0, 0], -1, [0, 0])) and c(mset([0, 0, 0, 0], -1, 2, 0)). At native/controls/c305-bytesslice-t447-replaceat-negative-start ({} under the default) the residual is read by length and the mutant answers a ticket (KK-WAVE0-S2-HOOK-ARG), no kill by meaning. Measured by AUDIT10's chain, read by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at f636ed1ade)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2NoneDecided'''
-  replace = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2Open(ticketBytesNegStart())'''
+  replace = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2Rest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2NoneDecided'''
-  replace = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2Open(ticketBytesNegStart())'''
+  replace = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2Rest'''
 
 [[mutation]]
 id = "t450-description-taken"
@@ -3016,27 +3119,27 @@ misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -1
 
 [[mutation]]
 id = "t450-rest-taken"
-misunderstanding = "kk:t450-memset-value-range's point is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-VALUE); the registry's decided default is letter. The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-VALUE, which killed nothing by value); the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c4302-audit10-t450-memset-value-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset([0, 0], 0, 1, 200)). At native/controls/c306-bytesslice-t450-memset-value ({} under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT10's chain, read by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at f636ed1ade)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2NoneDecided'''
-  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2Open(ticketMemsetValue())'''
+  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2Rest'''
 
 [[mutation]]
 id = "t445-rest-taken"
-misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is read by rest, one integer no sentence names, which kore.k does not carry (KK-WAVE0-S2-BYTES2INT-EMPTY); the registry's decided default is zero (kcore/open-points.toml bytes-to-int-empty). The edit is at the labelled rule t445-bytes2int-zero (kore.k BYTESSLICE). native/controls/c302-bytesslice-t445-bytes2int-zero kills it: c(0, 0) under the default; the ticket under rest"
+misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is read by rest: where the text gives b2i an existence basis (at c302 both its written one-value axiom, basis (a), and function{}() with total{}() on its declaration, basis (e), of a8's existence-basis rulings), each application is one integer no sentence names, the unnamed application itself (hUnnamed; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-BYTES2INT-EMPTY, which stood for that integer and killed nothing by value); the registry's decided default is zero (kcore/open-points.toml bytes-to-int-empty). The edit is at the labelled rule t445-bytes2int-zero (kore.k BYTESSLICE). native/controls/c302-bytesslice-t445-bytes2int-zero kills it by value: c(0, 0) under the default; taken, the end holds the unnamed applications c(b2i(\\dv{SortB{}}(\"\"), BE, Us), b2i(\\dv{SortB{}}(\"\"), LE, Sg)), which no sentence equates with 0. Measured by AUDIT10's chain, read by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at f636ed1ade)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0)'''
-  replace = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hTicket(ticketBytes2IntEmpty())'''
+  replace = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hUnnamed'''
 
 [[mutation]]
 id = "t460-rest-taken"
-misunderstanding = "kk:t460-memset-negative-count's point (memset at a negative count, any index and v) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-NEG-COUNT); the registry's decided default is no-value (kcore/open-points.toml memset-negative-count). The edit is at the labelled rule t460-memset-negative-count (kore.k BYTESSLICE). native/controls/c540-bytes3-t460-memset-negative-count kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t460-memset-negative-count's point (memset at a negative count, any index and v) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-NEG-COUNT, which killed nothing by value); the registry's decided default is no-value (kcore/open-points.toml memset-negative-count). The edit is at the labelled rule t460-memset-negative-count (kore.k BYTESSLICE). native/controls/c4303-audit11-t460-memset-negative-count-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset([0, 0], 0, -1, 0)). At native/controls/c540-bytes3-t460-memset-negative-count ({} under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at 317bf2a917)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2NoneDecided'''
-  replace = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2Open(ticketMemsetNegCount())'''
+  replace = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2Rest'''
 
 [[mutation]]
 id = "t478-description-taken"
@@ -3048,11 +3151,11 @@ misunderstanding = "kk:t478-memset-empty-in-range's point (4) (memset of count 0
 
 [[mutation]]
 id = "t478-rest-taken"
-misunderstanding = "kk:t478-memset-empty-in-range's point (4) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-EMPTY-VALUE); the registry's decided default is letter. The edit is at the labelled rule t478-memset-empty-value-letter (kore.k BYTESSLICE). native/controls/c541-bytes3-t478-memset-empty-value kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t478-memset-empty-in-range's point (4) (memset of count 0 inside dest at a v outside -128..127) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT12 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-EMPTY-VALUE, which killed nothing by value); the registry's decided default is letter, no value (kcore/open-points.toml memset-empty-value-range). The edit is at the labelled rule t478-memset-empty-value-letter (kore.k BYTESSLICE). native/controls/c4304-audit11-t478-memset-empty-value-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset(..)) as it is. At native/controls/c541-bytes3-t478-memset-empty-value ({} under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT12 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at e48be59d50)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2NoneDecided'''
-  replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyValue())'''
+  replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2Rest'''
 
 [[mutation]]
 id = "t459-no-value-taken-end"
@@ -3072,27 +3175,27 @@ misunderstanding = "kk:t459-memset-empty-off-range's point at an index below 0 o
 
 [[mutation]]
 id = "t459-rest-taken"
-misunderstanding = "kk:t459-memset-empty-off-range's point is read by rest at every index off dest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-EMPTY-OFF); the registry's decided default is description. The edits are at the labelled rules t459-memset-empty-end-description and t459-memset-empty-off-description, one point (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end and c543-bytes3-t459-memset-empty-off (each c(258) under description) each kill it: the ticket under rest"
+misunderstanding = "kk:t459-memset-empty-off-range's point (memset of count 0 at an index off dest, v within -128..127) is read by rest at every index off dest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT12 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-EMPTY-OFF, which killed nothing by value); the registry's decided default is description, dest (kcore/open-points.toml memset-empty-off-range). The edits are at the labelled rules t459-memset-empty-end-description and t459-memset-empty-off-description, one point (kore.k BYTESSLICE). native/controls/c4305-audit11-t459-memset-empty-end-stands and c4306-audit11-t459-memset-empty-off-stands each kill it by value: under the default mset(..) is dest as it is, the end c of dest's \\dv; taken, the end holds the residual c(mset(..)) as it is. At native/controls/c542-bytes3-t459-memset-empty-end and c543-bytes3-t459-memset-empty-off ({c(258)} under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT12 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at e48be59d50)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest'''
-  replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
+  replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Rest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Dest'''
-  replace = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
+  replace = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Rest'''
 
 [[mutation]]
 id = "t181-rest-taken"
-misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes and padRightBytes add at a length >= 0 and a value in 0..255) is read by rest, the number one interpretation's, so the run is not run to one end there (KK-WAVE0-S2-PAD-AT-LEAST); at-least is its own mutant, t181-at-least-taken (the padding one unnamed Bytes). The registry's decided default is fewest (kcore/open-points.toml bytes-pad-added-length). The edit is at the labelled rule t181-pad-fewest (kore.k BYTESSLICE). native/controls/c544-bytes3-t181-pad-fewest kills it: c(5, 327680, 258, 3) under the default; the ticket under rest"
+misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes and padRightBytes add at a length >= 0 and a value in 0..255) is read by rest, the number one interpretation's, one value or none, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT12 restated it by meaning from the ticket KK-WAVE0-S2-PAD-AT-LEAST, which killed nothing by value); at-least is its own mutant, t181-at-least-taken (the padding one unnamed Bytes). The registry's decided default is fewest (kcore/open-points.toml bytes-pad-added-length). The edit is at the labelled rule t181-pad-fewest (kore.k BYTESSLICE). native/controls/c4307-audit11-t181-pad-stands kills it by value: under the default padL(i2b(1, 5, BE), 3, 0) is the three bytes 0, 0, 5 and the end is c of their \\dv; taken, the end holds the residual c(padL(..)) as it is. At native/controls/c544-bytes3-t181-pad-fewest (c(5, 327680, 258, 3) under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT12 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at e48be59d50)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In'''
-  replace = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())'''
+  replace = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Rest'''
 
 [[mutation]]
 id = "t181-at-least-taken"
-misunderstanding = "kk:t181-pad-at-least's reading at-least is taken, by its own answer: at a length >= 0 and a value in 0..255 padLeftBytes(B, length, value) is B padded with value to at least length bytes, the fewest padding or a longer one, not named (t181's at-least answer); the function bound of function{}() makes it at most one Bytes, and the padding the text describes exists there, so it is exactly one Bytes the text does not name: hookValue answers hUnnamed and hookApp writes the application itself (hookRestBy, unnamedValue), the decided row's one value of section 12, in place of the host's fewest (against the registry's decided default fewest, kcore/open-points.toml bytes-pad-added-length). Three edits, the one point: the h2Value rows of BYTES.padLeft and BYTES.padRight at h2In (rule t181-pad-fewest's domain), and bMIntAt's h2In rule at the two MInt variants padLeftMInt and padRightMInt, whose Int variant's domain is padDom (t538 (3)); no longer t181-rest-taken's edit, whose ticket is rest's interim. native/controls/c544-bytes3-t181-pad-fewest kills it (measured, krust krun of the mutant's own kcompile and answer.ts --expect): c(5, 327680, 258, 3) under the default; taken, at-least's own end there is c(5, X, Y, Z), the first 5 at every padding (leading zero bytes read big endian unsigned) and X, Y, Z the unnamed b2i and len applications, whose values vary with the padding (5 * 256^(k-1) at k >= 3 bytes, 258 or 7 * 65536 + 258 or more, 3 or more), so the end differs from the default's by meaning; kore.k reads neither BYTES.bytes2int nor BYTES.length at an unnamed Bytes (unnamedThrough), and the mutant answers KK-WAVE0-S2-HOOK-ARG there"
+misunderstanding = "kk:t181-pad-at-least's reading at-least is taken, by its own answer: at a length >= 0 and a value in 0..255 padLeftBytes(B, length, value) is B padded with value to at least length bytes, the fewest padding or a longer one, not named (t181's at-least answer); the function bound of function{}() makes it at most one Bytes, and the padding the text describes exists there, so it is exactly one Bytes the text does not name: hookValue answers hUnnamed and hookApp writes the application itself (hookRestBy, unnamedValue), the decided row's one value of section 12, in place of the host's fewest (against the registry's decided default fewest, kcore/open-points.toml bytes-pad-added-length). Three edits, the one point: the h2Value rows of BYTES.padLeft and BYTES.padRight at h2In (rule t181-pad-fewest's domain), and bMIntAt's h2In rule at the two MInt variants padLeftMInt and padRightMInt, whose Int variant's domain is padDom (t538 (3)); no longer t181-rest-taken's edit, whose answer is rest's residual. The registry's default is fewest, not at-least, so the reading's words are no existence basis under the default (a8, 2026-12-02: basis (c) is a decided reading), and the mutant, a reading swap, gives another value. native/controls/c4307-audit11-t181-pad-stands kills it by value (AUDIT12, 2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml): under the default padL(i2b(1, 5, BE), 3, 0) is the three bytes 0, 0, 5, the end c of their \\dv; taken, the end holds the unnamed application c(padL(\\dv(\"\\x05\"), 3, 0)) as it is. At native/controls/c544-bytes3-t181-pad-fewest (c(5, 327680, 258, 3) under the default) at-least's own end is c(5, X, Y, Z), X, Y, Z the unnamed b2i and len applications, whose values vary with the padding, but kore.k reads neither BYTES.bytes2int nor BYTES.length at an unnamed Bytes (unnamedThrough), and the mutant answers KK-WAVE0-S2-HOOK-ARG there: a ticket, no kill by meaning"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule h2Value(h2In, "BYTES.padLeft", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padLeftBytes(B, N:Int, V:Int))'''
@@ -3164,7 +3267,7 @@ misunderstanding = "A probe, no reading: rule [t405-int-ctor-unnamed]'s test tha
 
 [[mutation]]
 id = "t143-abs-zero-rest-taken"
-misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros, 0.0p53x11 and 0.0p24x8, in the c-term; taken, the unnamed application is no \\dv, and a hook c321 applies to an abs result answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile). The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
+misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). The reading's value some (one value by absFloat's function{}() and total{}(), basis (e); none named) is hUnnamed, rest's meaning here, so no restatement is due. native/controls/c321-floatslice-t143-abs-zero and c4308-audit12-t143-abs-zero-stands kill it by value (AUDIT12, 2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml): at c4308 the default's end is {c(0.0p53x11)} and the mutant's {c(abs(0.0p53x11))}, the unnamed application held as it is; at c321 the default's is {c(false, true, 0.0p53x11, 0.0p24x8, -1.5p53x11)} and the mutant's holds sign(abs(0.0p53x11)), abs(0.0p53x11) and abs(0.0p24x8) as unnamed applications (sign at an unnamed Float is one Bool no sentence names), no longer the ticket KK-WAVE0-S2-HOOK-ARG an earlier measurement recorded. The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
@@ -3228,7 +3331,7 @@ misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value 
 
 [[mutation]]
 id = "t442-rest-taken"
-misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken (productions and prose-form leave the value as rest does): at a field not positive each interpretation gives maxValueFloat and Int2Float some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest; before KDFLOAT7 the ticket KK-WAVE0-S2-FLOAT-FIELD, now retired), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edits are at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default the end is {}; taken, the residual c(maxv(-1, 11))"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken (productions and prose-form leave the value as rest does): at a field not positive each interpretation gives maxValueFloat and Int2Float some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest; before KDFLOAT7 the ticket KK-WAVE0-S2-FLOAT-FIELD, now retired), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edits are at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default the end is {}; taken, the residual c(maxv(-1, 11)), a kill by value (AUDIT13, 2026-12-02: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fMaxAt(fldNone, _, _) => hNoValueDecided'''
@@ -3304,7 +3407,7 @@ misunderstanding = "fField's format ticket (ticketFloatFormat) is taken at maxVa
 
 [[mutation]]
 id = "float-literal-tie-host-read"
-misunderstanding = "A Float literal midway between two data of its format is given the neighbour of larger magnitude, against kk:t90-float-literal-forms (3), settled at a tie since a8's ruling of 2026-11-30 (read with kk:t537-rat2float-nearest (4)): the literal sentence's rounding \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483) is rounding to nearest with ties to even, so the literal names the datum of even significand. The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at rule t90-midway-ties-to-even (kore.k, fNum, KDFLOATZERO; before, fNum's tie answered KK-WAVE0-S2-FLOAT-ROUND). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) is c(9007199254740992.0p53x11), 2^53; taken, c(9007199254740994.0p53x11), 2^53 + 2 (KDS2F2's measurement of the taken value, 2026-11-29); c2520 too, at 2^-150 written at binary32 (0.0p24x8; taken, binary32's least subnormal)"
+misunderstanding = "A Float literal midway between two data of its format is given the neighbour of larger magnitude, against kk:t90-float-literal-forms (3), settled at a tie since a8's ruling of 2026-11-30 (read with kk:t537-rat2float-nearest (4)): the literal sentence's rounding \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483) is rounding to nearest with ties to even, so the literal names the datum of even significand. The rule taken is fBuild's own, exact integer arithmetic in K with no host rounding asked (fRound: floor(|q| * 2^-U + 1/2), the sign applied after, so a tie goes to the neighbour of larger magnitude); the id's host-read is historical. The edit is at rule t90-midway-ties-to-even (kore.k, fNum, KDFLOATZERO; before, fNum's tie answered KK-WAVE0-S2-FLOAT-ROUND). native/controls/c322-floatslice-literal-tie kills it: abs(9007199254740993.0) is c(9007199254740992.0p53x11), 2^53; taken, c(9007199254740994.0p53x11), 2^53 + 2 (KDS2F2's measurement of the taken value, 2026-11-29); c2520 too, at 2^-150 written at binary32 (0.0p24x8; taken, binary32's least subnormal, and -2^-150 the negative one). Both kills by value, measured by AUDIT13 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-midway-ties-to-even]: fNum(fcTie, Neg, D, X, N, M) => fTie(Neg, D, X, N, M)'''
@@ -3312,7 +3415,7 @@ misunderstanding = "A Float literal midway between two data of its format is giv
 
 [[mutation]]
 id = "float-literal-range-above-max-taken"
-misunderstanding = "A Float literal whose rational lies above its format's largest finite value MAX and below its rounding threshold T (MAX plus half a unit in the last place of MAX) is answered as past the range (KK-WAVE0-S2-FLOAT-RANGE), the range test being above MAX, against kk:t90-float-literal-forms (3): in (MAX, T) every sense of the literal sentence gives MAX (MAX is less than half a unit in its last place from it, every other finite datum is farther, an infinity at no finite distance; rounded at the precision with the exponent unbounded it is MAX too), and the point out-of-range-literal is at or above T only. The edit is at the range test of a format whose largest value is normal (kore.k, FLOATSLICE; fOverTBy since FLOATFMT-K, which states the test at every format: q > MAX = (2^N - 1) * 2^(emax-N+1), both sides times 2^max(0, N-1-emax) so no power has a negative exponent). native/controls/c760-kdfloat6-literal-below-threshold kills it: abs(3.4028235e38f), binary32's shortest spelling of MAX, is MAX, 340282346638528859811704183484516925440.0p24x8; taken, KK-WAVE0-S2-FLOAT-RANGE"
+misunderstanding = "A Float literal whose rational lies above its format's largest finite value MAX and below its rounding threshold T (MAX plus half a unit in the last place of MAX) is answered as past the range (since KDT90 a past-range literal names the infinity of its sign, t90's overflow-to-infinity; before, KK-WAVE0-S2-FLOAT-RANGE), the range test being above MAX, against kk:t90-float-literal-forms (3): in (MAX, T) every sense of the literal sentence gives MAX (MAX is less than half a unit in its last place from it, every other finite datum is farther, an infinity at no finite distance; rounded at the precision with the exponent unbounded it is MAX too), and the point out-of-range-literal is at or above T only. The edit is at the range test of a format whose largest value is normal (kore.k, FLOATSLICE; fOverTBy since FLOATFMT-K, which states the test at every format: q > MAX = (2^N - 1) * 2^(emax-N+1), both sides times 2^max(0, N-1-emax) so no power has a negative exponent). native/controls/c760-kdfloat6-literal-below-threshold kills it: abs(3.4028235e38f), binary32's shortest spelling of MAX, is MAX, 340282346638528859811704183484516925440.0p24x8; taken, the literal is past the range and abs of it binary32's positive infinity, c(Infinityp24x8), another value (AUDIT13, 2026-12-02: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect; the KK-WAVE0-S2-FLOAT-RANGE answer this row named before KDT90 is no longer given)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fOverTBy(true, A, B, N, M) => fGeQC(A, B, 2 ^Int (N +Int 1) -Int 1, fEmax(M) -Int N)'''
@@ -3320,7 +3423,7 @@ misunderstanding = "A Float literal whose rational lies above its format's large
 
 [[mutation]]
 id = "float-literal-range-threshold-excluded"
-misunderstanding = "A Float literal whose rational is exactly its format's rounding threshold T (the largest finite value MAX plus half a unit in its last place) is left out of the point out-of-range-literal and read as a mantissa midway between two data (KK-WAVE0-S2-FLOAT-ROUND), against kk:t90-float-literal-forms (3): the point is a magnitude at or above T, T included, since of the two values of the precision nearest T, MAX and the next power of two, the second is no finite datum of the format, so T is no midway between two data. The edit is at the range test of a format whose largest value is normal (kore.k, FLOATSLICE; fOverTBy since FLOATFMT-K, which states the test at every format: q > T = (2^(N+1) - 1) * 2^(emax-N), both sides times 2^max(0, N-emax) so no power has a negative exponent). native/controls/c836-kdfloat10-threshold-one-value kills it with no hook: go => c(L), L = 340282356779733661637539395458142568448.0f, binary32's T, ends {c(L)}, L one element (rule t90-out-of-range-one-value), decided; taken, L is a tie, which names no value and has no one-value fact, KK-WAVE0-S2-FLOAT-ROUND (measured by krust krun of the mutant at KDFLOAT10). Neither side names L's datum, so the kill rests on no interpretation of an unnamed value. c761-kdfloat6-literal-at-threshold kills it too: {c(abs(L))}, the unnamed application (rule t296-range-abs-unnamed); taken, KK-WAVE0-S2-FLOAT-ROUND"
+misunderstanding = "A Float literal whose rational is exactly its format's rounding threshold T (the largest finite value MAX plus half a unit in its last place) is left out of the point out-of-range-literal and read as a mantissa midway between two data (KK-WAVE0-S2-FLOAT-ROUND), against kk:t90-float-literal-forms (3): the point is a magnitude at or above T, T included, since of the two values of the precision nearest T, MAX and the next power of two, the second is no finite datum of the format, so T is no midway between two data. The edit is at the range test of a format whose largest value is normal (kore.k, FLOATSLICE; fOverTBy since FLOATFMT-K, which states the test at every format: q > T = (2^(N+1) - 1) * 2^(emax-N), both sides times 2^max(0, N-emax) so no power has a negative exponent). native/controls/c836-kdfloat10-threshold-one-value kills it with no hook: go => c(L), L = 340282356779733661637539395458142568448.0f, binary32's T, ends {c(L)}, L one element (rule t90-out-of-range-one-value), decided; taken, L is a tie, which names no value and has no one-value fact, KK-WAVE0-S2-FLOAT-ROUND (measured by krust krun of the mutant at KDFLOAT10). Neither side names L's datum, so the kill rests on no interpretation of an unnamed value. c761-kdfloat6-literal-at-threshold kills it too: {c(abs(L))}, the unnamed application (rule t296-range-abs-unnamed); taken, KK-WAVE0-S2-FLOAT-ROUND. AUDIT13 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect): since KDT90 kore.k ends c836 at {c(L)} and c761 at {c(Infinityp24x8)} (L past the range names the positive infinity), and the mutant answers KK-WAVE0-S2-FLOAT-INFINITY at both (fTie at T, whose even neighbour 2^(emax+1) is no finite datum): ticket kills only, no kill by value. Read by meaning, the taken reading's tie at T goes to the neighbour of even significand, 2^(emax+1), which no finite datum is, so rounding to nearest gives the infinity (t90 (3), as at an overflow), the value kore.k gives: the mutant looks equivalent by meaning, its ticket being fTie's lack of the overflow step; tabled ([code_mutant]) for a8 to retire as equivalent or name a value killer"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fOverTBy(true, A, B, N, M) => fGeQC(A, B, 2 ^Int (N +Int 1) -Int 1, fEmax(M) -Int N)'''
@@ -3328,15 +3431,15 @@ misunderstanding = "A Float literal whose rational is exactly its format's round
 
 [[mutation]]
 id = "t144-rest-taken"
-misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY. So does native/controls/c1783-kdfollowc-t147-isinfinite-infinity, at isInfinite's equation: c(true, true) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). AUDIT13 (2026-12-02) restated the edits by meaning: a value no sentence states at a hooked symbol is the declaration reading (hDeclSilent: one unnamed value where the declaration gives one, its basis (e) function{}() with total{}(), else t468's rest, t405 (14)), no longer the ticket KK-WAVE0-S2-FLOAT-INFINITY (the reading's own words give no existence basis, a8's ruling of 2026-11-30). native/controls/c762-kdfloat6-t144-infinity-ends kills it by value: c(true, true, true, true, true, false, false) under the default; taken, c of the seven applications themselves (gt(Infinity, 1.0), lt(-Infinityf, 1.0), lt(-Infinity, Infinityf), eq(Infinity, Infinity), eq(Infinityf, +Infinityd), eq(Infinity, 1.0), isNaN(Infinity)), isNaN's the unnamed Bool of its total declaration, the comparisons, declared function{}() alone, t468's residual (krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect). native/controls/c1783-kdfollowc-t147-isinfinite-infinity, at isInfinite's equation, answers KK-WAVE0-S2-HOOK-ARG under it (orBool at the comparisons' unnamed values), a ticket against c(true, true); before the restatement it answered KK-WAVE0-S2-FLOAT-INFINITY (FOLLOWC)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
-  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hTicket(ticketFloatInfinity())'''
+  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hDeclSilent'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)'''
-  replace = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+  replace = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hDeclSilent'''
 
 # FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens (row of that name,
 # default ends). isInfinite has no hook and its value at a token is its equation's, whose comparisons
@@ -3344,11 +3447,11 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text'
 # kore.k behaviour reached from two readings (as t796-kvar-position-variable-first-taken is t476's).
 [[mutation]]
 id = "t147-rest-taken"
-misunderstanding = "kk:t147-float-defined-ops's reading rest is taken: isInfinite at the tokens Infinity and -Infinity is the Bool its equation (domains.md:1673) gives at the value an interpretation gives the token, which the text does not say, so the comparisons the equation asks at a token, F >Float maxValueFloat(..) and F <Float --Float maxValueFloat(..), are stated by no sentence (against the registry's decided default ends, parameter float-isinfinite-at-infinity-tokens: the tokens name their format's infinities, beyond every finite value, as row float-infinity-token-order reads them, so isInfinite is true at both). The edit is t144-rest-taken's at the labelled rule t144-infinity-token-order-ends (kore.k, FLOATSLICE, fCmpBy), the rule the equation's comparisons meet; isNaN, which the equation does not ask, is left at its default. native/controls/c1783-kdfollowc-t147-isinfinite-infinity kills it: go => c(isInf(Infinity), isInf(-Infinity)), isInf with isInfinite's equation, ends {c(true, true)} under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
+misunderstanding = "kk:t147-float-defined-ops's reading rest is taken: isInfinite at the tokens Infinity and -Infinity is the Bool its equation (domains.md:1673) gives at the value an interpretation gives the token, which the text does not say, so the comparisons the equation asks at a token, F >Float maxValueFloat(..) and F <Float --Float maxValueFloat(..), are stated by no sentence (against the registry's decided default ends, parameter float-isinfinite-at-infinity-tokens: the tokens name their format's infinities, beyond every finite value, as row float-infinity-token-order reads them, so isInfinite is true at both). The edit is t144-rest-taken's at the labelled rule t144-infinity-token-order-ends (kore.k, FLOATSLICE, fCmpBy), the rule the equation's comparisons meet; isNaN, which the equation does not ask, is left at its default. native/controls/c1783-kdfollowc-t147-isinfinite-infinity kills it: go => c(isInf(Infinity), isInf(-Infinity)), isInf with isInfinite's equation, ends {c(true, true)} under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). AUDIT13 (2026-12-02) restated the edit as t144-rest-taken's is, by meaning: the comparisons no sentence states are the declaration reading (hDeclSilent), not the ticket. Under it c1783 answers KK-WAVE0-S2-HOOK-ARG (the equation's orBool at the comparisons' unnamed values; krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect): a ticket against c(true, true), no kill by value; tabled ([code_mutant]), owed a value killer"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
-  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hTicket(ticketFloatInfinity())'''
+  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hDeclSilent'''
 
 [[mutation]]
 id = "t142-rest-taken"

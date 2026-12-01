@@ -15621,7 +15621,7 @@ module KORE-NATIVE
   // ([t459-memset-empty-off-description]), one rule per site, apart by I ==Int L and its negation.
   // The alternatives, taken (MUTATIONS.toml): t459-no-value-taken-end and t459-no-value-taken-off
   // (no value at the site, the policy valid-end-else-none this replaces took it off the range),
-  // t459-rest-taken (the ticket at both).
+  // t459-rest-taken (the residual at both).
   rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest
     requires C ==Int 0 andBool I ==Int L andBool msByte(V)
   rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Dest
@@ -15952,10 +15952,7 @@ module KORE-NATIVE
   // The BYTES tickets (native/TICKETS.toml).
   syntax String ::= ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
                   | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
-                  | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
-                  | ticketMemsetEmptyValue() [function, total, symbol(ticketMemsetEmptyValue)]
                   | ticketMemsetEmptyOff()   [function, total, symbol(ticketMemsetEmptyOff)]
-                  | ticketMemsetNegCount()   [function, total, symbol(ticketMemsetNegCount)]
   // The host tickets (a8's ruling, 2026-11-28): one per BYTES hook whose value K's text states but
   // krust, kore.k's host, does not evaluate, each an implementation limit stated by its condition,
   // open until krust evaluates that hook (native/TICKETS.toml).
@@ -15965,22 +15962,13 @@ module KORE-NATIVE
   rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
   rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
   rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"
-  rule ticketPadAtLeast()       => "KK-WAVE0-S2-PAD-AT-LEAST"
-  rule ticketMemsetEmptyValue() => "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
   rule ticketMemsetEmptyOff()   => "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
-  rule ticketMemsetNegCount()   => "KK-WAVE0-S2-MEMSET-NEG-COUNT"
-  // The rest readings of the decided points, which no unmutated rule answers: each is what its
-  // point's -taken mutation of rest answers (native/MUTATIONS.toml), the run not being run to one end.
-  syntax String ::= ticketReplaceAtEnd()     [function, total, symbol(ticketReplaceAtEnd)]
-                  | ticketMemsetBounds()     [function, total, symbol(ticketMemsetBounds)]
-                  | ticketBytesNegStart()    [function, total, symbol(ticketBytesNegStart)]
-                  | ticketMemsetValue()      [function, total, symbol(ticketMemsetValue)]
-                  | ticketBytes2IntEmpty()   [function, total, symbol(ticketBytes2IntEmpty)]
-  rule ticketReplaceAtEnd()     => "KK-WAVE0-S2-REPLACEAT-END"
-  rule ticketMemsetBounds()     => "KK-WAVE0-S2-MEMSET-BOUNDS"
-  rule ticketBytesNegStart()    => "KK-WAVE0-S2-BYTES-NEG-START"
-  rule ticketMemsetValue()      => "KK-WAVE0-S2-MEMSET-VALUE"
-  rule ticketBytes2IntEmpty()   => "KK-WAVE0-S2-BYTES2INT-EMPTY"
+  // No functions (AUDIT9, AUDIT12): the rest readings of the decided BYTES points (t178, t179, t447,
+  // t450, t445, t460, t478, t459, t181) are no tickets. Each rest mutant answers rest's meaning, the
+  // residual (h2Rest, hRest) or one unnamed value (hUnnamed), and is killed by value
+  // (native/MUTATIONS.toml); ticketReplaceAtEnd, ticketMemsetBounds, ticketBytesNegStart,
+  // ticketMemsetValue, ticketBytes2IntEmpty, ticketMemsetNegCount, ticketMemsetEmptyValue and
+  // ticketPadAtLeast, which no rule and no mutant reached, are removed.
 
   // ================================================================ 12. collections (C1)
   //
