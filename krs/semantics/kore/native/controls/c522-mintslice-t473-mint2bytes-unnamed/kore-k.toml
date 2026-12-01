@@ -56,11 +56,16 @@
 #   absorbed (../SCHEMA.md 2.3, CONDNF): the one final c(m2b(\dv{SortM{SortSixtyFour{}}}("1p64"))),
 #   unconditioned, as at c2308-libhook-t405-foreign-rest and c3582-ffifree-t405-free-arity-rest.
 #   What this control tells. MInt2Bytes applied as the host's at width 64 would give some Bytes, a value
-#   no sentence states. t468-closure-none-taken-silent (no value at the silent point) gives go no
-#   successor under applied-blocks, {}; that is not the residual. The total{}() attribute read as a
-#   one-value fact (t468-any-member-taken-silent) gives the unnamed application, written as the same term
-#   c(m2b(1p64)): this control does not tell the two apart, c3941 does. Before BYTES1 kore.k answered
-#   KK-WAVE0-S2-BYTES-UNNAMED here, and this control's end was that ticket (no ticket is an end).
+#   no sentence states. t468-closure-none-taken-declared (no value at the point no sentence describes)
+#   gives go no successor under applied-blocks, {}; that is not the residual. The total{}() attribute
+#   read as a one-value fact (t468-any-member-taken-mint2bytes) gives the unnamed application, written as
+#   the same term c(m2b(1p64)): this control does not tell the two apart, c3941 does. Before BYTES1
+#   kore.k answered KK-WAVE0-S2-BYTES-UNNAMED here, under a FLOW.toml waiver, gone at HOURSLAND.
+#   L3-COND (main, 2026-12-01) read m2b's function{}() and total{}() as a written one-value fact and
+#   wrote the end as the unnamed application open on t400 alone. BYTES1's reading is kept at the merge:
+#   by k-rust-a8's existence ruling (t495, 2026-11-30, and its ruling of 2026-12-01 23:50 on the
+#   existence basis), total{}() is no written one-value sentence, so with no functional axiom of m2b
+#   written here the existence of m2b(1p64)'s value is t468's point, as above.
 
 [inputs]
 DEF = { "$file" = "c522-mintslice-t473-mint2bytes-unnamed.kore" }

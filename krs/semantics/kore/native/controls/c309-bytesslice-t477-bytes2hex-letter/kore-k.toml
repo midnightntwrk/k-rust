@@ -63,9 +63,15 @@
 #   three: kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks and kk:t400-ctor-functional. Under
 #   t400's one-value, the registry's decided default, with t468's and t03's defaults above, the end is
 #   {c(bh(\dv{B}("\xab")))}, the [default_end] below.
-#   What kore.k answers. Before G10 lands kore.k writes no Bytes value in an end and answers
-#   KK-WAVE0-S2-BYTES-END here, under an expectation waiver (FLOW.toml) that goes when G10 lands
-#   (KDHOURS2; KDHOURS1 had made that ticket the end, and no ticket is an end).
+#   What kore.k answers. Since G10 (BYTESEND, kk:t835-bytes-end-written-form: a Bytes value in an end
+#   is written as the \dv of its sort) kore.k writes the end above; its KK-WAVE0-S2-BYTES-END waiver
+#   (KDHOURS2) and its KK-WAVE0-S2-STR-UNNAMED one (L3-COND) are gone (HOURSLAND).
+#   L3-COND (main, 2026-12-01) read bh's function{}() and total{}() as a written one-value fact and wrote
+#   the end as the unnamed application c(bh(i2b(1, 171, LE))) open on t400 alone. BYTES1's reading is
+#   kept at the merge: by k-rust-a8's existence ruling (t495, 2026-11-30, and its ruling of 2026-12-01
+#   23:50 on the existence basis), total{}() is no written one-value sentence, so with no functional
+#   axiom of bh written here bh(0xab)'s existence is t468's point; and the end writes the argument's
+#   Bytes value in t835's form, as every Bytes end since G10.
 #   What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
 #   {c("ab")} or {c("AB")}, a value no sentence states, and one read as having no value there no final;
 #   c3521-kdhours1-t477-bytes2hex-letter-read, bh's one-value axiom written, reads the unnamed value

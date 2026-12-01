@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3943-bytes1-t461-string2bytes-above-unnamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c3940-bytes1-t473-mint2bytes-total-unnamed's shape (go, c of one Bytes argument and d
@@ -17,13 +18,28 @@
 #   2026-11-30; kk:t296-total-silent-hook (1), (3)): one element no sentence names.
 #   The steps. go's one successor is c(v); c(X) => d gives it the successor d, apart from go and every
 #   c-term, so final (kk:t06-final-configuration). The step reads that v exists, not which Bytes it is:
-#   {d}, in every model. No right side lacks a value, so kk:t03-applied-rule-blocks does not bear. go,
-#   c and d are selected by kk:t400-ctor-functional's test, which reads no constructor{}(); each carries
-#   functional{}(), which under kk:t397-functional-attribute-alone's decided functional-axiom bounds it
-#   to one value under either t400 reading (a8's t400 parting test, point 4).
-#   What this control tells. The silent point read as having no value even where the one-value axiom is
-#   written (t296-silent-none-unread) gives go no successor under kk:t03-applied-rule-blocks's decided
-#   applied-blocks, {}. Before BYTES1 kore.k answered KK-WAVE0-S2-BYTES-UNNAMED above 255.
+#   {d}, in every model. No right side lacks a value, so kk:t03-applied-rule-blocks does not bear.
+#   The counts (k-rust-a8's BYTES2 ruling as narrowed, 2026-12-01 23:20; t423 (2), (7)). s2b is
+#   declared by a hooked-symbol sentence, which kk:t400-ctor-functional's test ([ruling.kore] (3)) does
+#   not select, and its one-value axiom is written (the text's axiom
+#   \exists{R}(Val:SortB{}, \equals(Val, s2b(K0))), under "its one-value fact, written"): its at-most
+#   part settles s2b's count under every reading of kk:t397-functional-attribute-alone and of t400.
+#   go, c and d are declared by symbol sentences with no function{}() or other excluded attribute, so
+#   the test selects them (it does not read constructor{}()). Their one-value axioms are written too,
+#   but at a selected symbol the at-most part stands under t400's one-value only, and under
+#   at-least-one it is set aside (t400 [ruling.kore] (4)); the attribute functional{}() they carry adds
+#   no bound there, read under t397's decided functional-axiom as that same axiom. Whether at-least-one
+#   parts the end: take two models alike in every symbol's interpretation, d denoting two elements d1
+#   and d2, in which c(v)'s element steps to d1 alone in one and to both in the other (c(X) => d asks a
+#   successor in d, not every element of it). Their finals are {d1} and {d1, d2}, while every pattern
+#   without \next, \rewrites or \mu denotes one set in both, so no pattern list gives the finals in
+#   both: t423 (7)'s pair. So the strict end is open on kk:t400-ctor-functional, and under its decided
+#   default one-value it is {d}, the [default_end] below. kk:t397-functional-attribute-alone is not
+#   open: every one-value fact the end reads is a written axiom.
+#   What this control tells. The point no sentence describes read as having no value even where the
+#   one-value axiom is written (t296-declared-none-unread; BYTES1's t296-silent-none-unread) gives go no
+#   successor under kk:t03-applied-rule-blocks's decided applied-blocks, {}. Before BYTES1 kore.k
+#   answered KK-WAVE0-S2-BYTES-UNNAMED above 255.
 
 [inputs]
 DEF = { "$file" = "c3943-bytes1-t461-string2bytes-above-unnamed.kore" }

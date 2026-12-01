@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3521-kdhours1-t477-bytes2hex-letter-read.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c309-bytesslice-t477-bytes2hex-letter's, K-shaped (go, c of one String argument, d and LE
@@ -9,18 +10,36 @@
 #   The rewrite axioms: go => c(bh(i2b(1, 171, LE))) and c(X) => d. The run starts at go.
 #   The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
 #   letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
-#   Bytes2Hex there one String no sentence names. bh is declared total, so bh(0xab) denotes exactly one
-#   String (kk:t296-total-silent-hook (1), (3)), one element in every model, though no sentence says which.
+#   Bytes2Hex there no String any sentence names. The text writes bh's one-value axiom
+#   (\exists{R}(Val:SortT{}, \equals(Val, bh(K0)))), so bh(0xab) denotes exactly one String in every
+#   model, though no sentence says which (k-rust-a8's existence ruling, t495, 2026-11-30: total{}()
+#   alone would state no existence; kk:t296-total-silent-hook (1), (3)).
 #   The steps. go's rule applies at go and gives c(bh(0xab)), one element (c's one-value axiom; its
 #   argument one element), so kk:t03-applied-rule-blocks's point (a right side with no value) is not met
 #   (kk:t01-rule-applies, kk:t02-step-successors). At that c-term only c(X) => d's left side holds it: X
 #   binds the one String bh(0xab) denotes, whichever it is, and no rule's application needs to know which
 #   (go's left side does not hold a c-term, apart by no-confusion). So it steps to d, in every model.
 #   No rule's left side holds d, so d is final (kk:t06-final-configuration). The end is {d}.
+#   The counts (k-rust-a8's BYTES2 ruling as narrowed, 2026-12-01 23:20; t423 (2), (7)). i2b and bh are
+#   declared by hooked-symbol sentences, which kk:t400-ctor-functional's test ([ruling.kore] (3)) does
+#   not select, and both one-value axioms are written (the two axioms after LE's): their at-most parts
+#   settle i2b's and bh's counts under every reading of kk:t397-functional-attribute-alone and of t400.
+#   go, c, d and LE are declared by symbol sentences with no function{}() or other excluded attribute,
+#   so the test selects them (it does not read constructor{}()). Their one-value axioms are written too,
+#   but at a selected symbol the at-most part stands under t400's one-value only, and under
+#   at-least-one it is set aside (t400 [ruling.kore] (4)); the attribute functional{}() they carry adds
+#   no bound there, read under t397's decided functional-axiom as that same axiom. Whether at-least-one
+#   parts the end: take two models alike in every symbol's interpretation, d denoting two elements d1
+#   and d2, in which c(bh(0xab))'s element steps to d1 alone in one and to both in the other (c(X) => d
+#   asks a successor in d, not every element of it). Their finals are {d1} and {d1, d2}, while every
+#   pattern without \next, \rewrites or \mu denotes one set in both, so no pattern list gives the finals
+#   in both: t423 (7)'s pair. So the strict end is open on kk:t400-ctor-functional, and under its
+#   decided default one-value it is {d}, the [default_end] below. kk:t397-functional-attribute-alone is
+#   not open: every one-value fact the end reads is a written axiom.
 #   What this control tells. A Bytes2Hex read as having no value at a letter digit (against t477 (4) and
-#   t296: the symbol is total) leaves go's right side without one, so go's rule blocks under t03's
-#   decided default applied-blocks and the end is {}. c309 states the same value as a final, where the
-#   final's Bytes argument has no written form (gap G10).
+#   t296, bh's one-value axiom being written) leaves go's right side without one, so go's rule blocks
+#   under t03's decided default applied-blocks and the end is {} (t477-letter-no-value-taken;
+#   t296-declared-none-unread). c309 is the text without bh's axiom: t468's point, its rest residual.
 
 [inputs]
 DEF = { "$file" = "c3521-kdhours1-t477-bytes2hex-letter-read.kore" }

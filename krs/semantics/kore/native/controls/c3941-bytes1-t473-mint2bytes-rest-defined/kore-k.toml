@@ -28,14 +28,27 @@
 #   So in every model the finals are what d conjoined with the predicate \ceil(m2b(1p64)) denotes, and d
 #   does not hold the application, so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF): the one
 #   conditioned final \and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64")))),
-#   as at c2310-libhook-t405-foreign-defined. go, c and d are selected by kk:t400-ctor-functional's
-#   test, which reads no constructor{}(); each carries functional{}(), which under
-#   kk:t397-functional-attribute-alone's decided functional-axiom bounds it to one value under either
-#   t400 reading (a8's t400 parting test, point 4).
-#   What this control tells. total{}() read as the one-value fact, the unnamed application at the silent
-#   point where no one-value axiom is written (t468-any-member-taken-silent), gives {d}, which is not this
-#   end; c522, where the application stands in the end, does not tell rest and any-member apart.
-#   t468-closure-none-taken-silent (no value) gives {}.
+#   as at c2310-libhook-t405-foreign-defined.
+#   The counts of go, c and d (k-rust-a8's BYTES2 ruling as narrowed, 2026-12-01 23:20; t423 (2), (7)).
+#   They are declared by symbol sentences with no function{}() or other excluded attribute, so
+#   kk:t400-ctor-functional's test ([ruling.kore] (3)) selects them (it does not read constructor{}()).
+#   Their one-value axioms are written (the text's first three axioms), but at a selected symbol the
+#   at-most part stands under t400's one-value only, and under at-least-one it is set aside (t400
+#   [ruling.kore] (4)); the attribute functional{}() they carry adds no bound there, read under
+#   kk:t397-functional-attribute-alone's decided functional-axiom as that same axiom. Whether
+#   at-least-one parts the end, t468 at any-member and t03 at applied-blocks held: take two models
+#   alike in every symbol's interpretation, d denoting two elements d1 and d2, in which c(v)'s element
+#   steps to d1 alone in one and to both in the other (c(X) => d asks a successor in d, not every
+#   element of it). Their finals are {d1} and {d1, d2}, while every pattern without \next, \rewrites or
+#   \mu denotes one set in both, so no pattern list gives the finals in both: t423 (7)'s pair. So the
+#   strict end is open on kk:t400-ctor-functional too, and its decided default one-value is among the
+#   [default_end]'s defaults. t397 is not open: every one-value fact of go, c and d the end reads is a
+#   written axiom, and m2b's count is t468's point, not t397's (m2b carries no functional{}()).
+#   What this control tells. total{}() read as the one-value fact, the unnamed application at the point
+#   no sentence describes where no one-value axiom is written (t468-any-member-taken-mint2bytes; BYTES1's
+#   t468-any-member-taken-silent), gives {d}, which is not this end; c522, where the application stands
+#   in the end, does not tell rest and any-member apart. t468-closure-none-taken-declared (no value;
+#   BYTES1's t468-closure-none-taken-silent) gives {}.
 
 [inputs]
 DEF = { "$file" = "c3941-bytes1-t473-mint2bytes-rest-defined.kore" }
