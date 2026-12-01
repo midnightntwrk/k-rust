@@ -5,12 +5,18 @@
 module = "C4082-PARAM7-T468-BYTES-GETMINT-NO-WIDTH"
 argument = '''
 PARAM7: BYTES.getMInt at an instance of no width, its totality not written.
-The text: SortN hooked INT.Int; SortB hooked BYTES.Bytes; SortM{W} hooked MINT.MInt; SortW declared with
-no attribute; Lblgb{W}(SortB, SortM{W}) : SortM{W} hooked BYTES.getMInt and LblInt2MInt{W}(SortN) :
-SortM{W} hooked MINT.integer, each function{}() only, as the library declares them (domains.md:2119,
-2926); go and c (of SortM{SortW}) constructors, K-shaped; Int2MInt's one-value sentence written at the
-instance {SortW}, and none of gb at any instance; the rewrite go => c(gb{SortW}("abc",
+The text: SortN hooked INT.Int; SortB hooked BYTES.Bytes; SortM{W} hooked MINT.MInt; SortW and SortE
+declared with no attribute; bigEndianBytes a constructor of SortE carrying symbol'Kywd'{}("bigEndianBytes");
+Lbli2b(SortN, SortN, SortE) : SortB hooked BYTES.int2bytes, function and total, as c1641 declares it;
+Lblgb{W}(SortB, SortM{W}) : SortM{W} hooked BYTES.getMInt and LblInt2MInt{W}(SortN) : SortM{W} hooked
+MINT.integer, each function{}() only, as the library declares them (domains.md:2119, 2926); go and c
+(of SortM{SortW}) constructors, K-shaped; Int2MInt's one-value sentence written at the instance
+{SortW}, and none of gb at any instance; the rewrite go => c(gb{SortW}(i2b(3, 6382179, BE),
 Int2MInt{SortW}(1))). The start is go.
+The Bytes. i2b(3, 6382179, BE) is the three bytes 97, 98, 99 (kk:t180-int2bytes-length (2); the
+endianness constant read by its id and its attribute, both bigEndianBytes,
+kk:t790-hook-constant-recognition). It is built by an operation rather than written as a \dv of SortB, so the argument does
+not turn on how a Bytes \dv is read.
 The width. SortW writes no width: no numeral after Sort, no nat, no MInt literal at SortM{SortW}
 (kk:t823-mint-no-width (2)).
 Int2MInt{SortW}(1). Its result place is SortM{SortW}, of no width, so the instance fails the signature
@@ -26,15 +32,27 @@ closure-none, none, so go's rule applies with a right side that has no value
 (kk:t03-applied-rule-blocks). The strict end is therefore open("kk:t468-rand-uuid-results").
 The default-mode end. The registry decides random-and-uuid-results at rest and
 rule-blocks-with-undefined-result at applied-blocks: the application stays a residual of unknown
-definedness, and go's one final is c of it, written with its sort arguments and its arguments' values
-(the three bytes "abc", the unnamed Int2MInt{SortW}(1)): the [default_end] below.
-What this control tells. A reader that gave gb{SortW} one unnamed value without a written sentence, or
-no value, would leave this end; before PARAM6 kore.k answered KK-WAVE0-S2-PARAM here.
+definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go; where the
+residual is one element, c of it is go's one successor, which no axiom rewrites: final
+(kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has no
+final. So in every model the c-term denotes exactly the finals, its definedness condition absorbed, the
+residual under an application only (../SCHEMA.md 2.3, CONDNF): one final, c of the residual, written
+with its sort arguments and its arguments' values (the three bytes, the unnamed Int2MInt{SortW}(1)).
+The written form. The residual's first argument is a Bytes value, and no written form of a Bytes value
+in an end is given (HOOK-PLAN.md 6.2 (a), gap G10; c301-bytesslice-g10-bytes-end). As at
+c1430-world-t788-ffi-bytes-rest, the final is written with the pattern the text gives that value by,
+i2b(3, 6382179, BE), which denotes it (t180 (2)); that is this document's choice of spelling, pending
+G10, and not a ruling of G10. kore.k carries the value as its internal carrier and stops where the end
+is written, KK-WAVE0-S2-BYTES-END (native/FLOW.toml's waiver of this control). If G10 gives a written
+form, the end is respelled in it.
+What this control tells, once the end is written. A reader that gave gb{SortW} one unnamed value without
+a written sentence, or no value, would leave this end; before PARAM6 kore.k answered
+KK-WAVE0-S2-PARAM here.
 '''
 
 [[end]]
 open = "kk:t468-rand-uuid-results"
 
 [default_end]
-finals = ['Lblc{}(Lblgb{SortW{}}(\dv{SortB{}}("abc"), LblInt2MInt{SortW{}}(\dv{SortN{}}("1"))))']
+finals = ['Lblc{}(Lblgb{SortW{}}(Lbli2b{}(\dv{SortN{}}("3"), \dv{SortN{}}("6382179"), LblbigEndianBytes{}()), LblInt2MInt{SortW{}}(\dv{SortN{}}("1"))))']
 defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
