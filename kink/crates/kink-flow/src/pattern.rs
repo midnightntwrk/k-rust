@@ -3800,6 +3800,7 @@ mod tests {
             trace: Vec::new(),
             branch: Vec::new(),
             observations: Vec::new(),
+            unwritable: None,
         }
     }
 
