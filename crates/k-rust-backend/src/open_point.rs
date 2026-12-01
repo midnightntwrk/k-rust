@@ -5286,8 +5286,8 @@ mod tests {
     /// matching through [`constructor_one_value_answer`], the symbolic deciders through
     /// [`value_count_decides_symbolically_at`]. Default records both; strict stops at the point
     /// the symbol's chosen reading names; a strict run naming either alone reads that one alone;
-    /// naming t400's `at-least-one` leaves t397's to decide, and its stop names t397's point; a
-    /// symbolic decider in strict mode answers no without stopping. The contrast, a reading asked
+    /// a symbolic decider in strict mode answers no without stopping (t400's `at-least-one` has
+    /// no code path, so no run names it and that case is not reached here). The contrast, a reading asked
     /// alone (no `functional{}()`), stays open where the other reading of the pair is named.
     #[test]
     fn a_functional_symbol_in_t400s_reach_rests_on_either_reading_of_the_pair() {
@@ -5321,15 +5321,6 @@ mod tests {
                 assert!(value_count_decides_symbolically_at(stop, true));
                 assert_eq!(run.readings(), [reading], "{stop:?} {id}");
                 assert_eq!(run.opened(), None);
-            }
-            {
-                let run = ReadingScope::enter_named(
-                    ReadingMode::Strict,
-                    named("kk:t400-ctor-functional#at-least-one"),
-                );
-                assert_eq!(value_count_stop_point(stop, true), FunctionalAxiom.point());
-                assert_eq!(constructor_one_value_answer(stop, true), Answer::Open);
-                assert_eq!(run.opened(), Some(FunctionalAxiom.point()), "{stop:?}");
             }
             {
                 let run = ReadingScope::enter(ReadingMode::Strict);
