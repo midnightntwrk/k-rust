@@ -1408,14 +1408,6 @@ reason = "whether the keys a and b are one element is unstated, and MAP.concat h
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1265-str2tok-t529-off-literal-unstated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "s2n carries function{}() (at most one value, t244 (5)) and no sentence states whether s2n(\"abc\") has one; under t400's and t03's defaults the end is c(s2n(\"abc\")), the unnamed application held, its definedness absorbed, by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the off-literal token's one value"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c245-collslice-list-index-lit/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
