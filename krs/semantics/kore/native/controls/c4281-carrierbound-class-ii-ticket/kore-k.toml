@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4281-carrierbound-class-ii-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c3980-condnfgaps-unread-apart-nomodel's text with its bound over three
+#   variables replaced by axiom{R} \forall{R}(X:D, \or{R}(\equals{D, R}(X, a), \equals{D, R}(X, b))):
+#   every element of D is a's or b's. a, b and c carry no attribute, each has a written one-value axiom,
+#   and they are written pairwise apart, \not(\and(a, b)), \not(\and(a, c)) and \not(\and(b, c)), as at
+#   c3980. The start is ys(z).
+#   The theory has no model. The entry that states it is kk:t842-carrier-bound-nomodel (settled): its
+#   class (ii) at k = 2 is this \forall sentence, one \or of \equals(X, t1) and \equals(X, t2) with t1 = a
+#   and t2 = b, patterns of D with no free variable, beside k + 1 = 3 patterns a, b and c each given an
+#   element by the at-least part of a written one-value sentence and pairwise apart by written
+#   \not(\and) sentences, every one entering the theory as written (no simplification, no rewrite or
+#   equation axiom, no erratum's form). By t842's reason (4)(ii): the sentence holds exactly where every
+#   element e of D has some i with ti's set {e}, so D has at most two elements (the step uses no count of
+#   a's and b's sets); a, b and c give three distinct elements, against it. The derivation reads only the
+#   at-least parts, so it holds under both readings of kk:t400-ctor-functional (t842's holds_under), and no
+#   reading of any entry parts it (t842's reason (5)): the end is strict,
+#   nomodel(kk:t842-carrier-bound-nomodel), open on no point.
+#   What kore.k answers. Rule [t842-carrier-bound-nomodel] reads class (i) only, a bound written as
+#   equalities of its bound variables; it does not read this sentence, whose disjuncts equal a variable to
+#   a ground term, and does not answer nomodel. The sentence is one no reader takes, and every unread
+#   sentence left in the split gate's List bears (rule [t423-condnf-unread]), so the split on whether
+#   ys(z) is ys(w)'s element is not taken and kore.k answers the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED"), which is not this end (FLOW.toml's waiver).
+#   What this control kills. The mutation t423-condnf-unread-apart-set-aside-taken (MUTATIONS.toml)
+#   restores the rule as it was before CONDNFGAPS: an unread sentence bears only where it applies a
+#   symbol of the fact's closure or is written at a sort of it. The \forall sentence applies a and b and
+#   is written at D (and at the sort variable R of its predicates, which constrains no element), which the
+#   closure of ys(z) and ys(w) does not reach, so taken it is set aside, the split is made and the answer
+#   is c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where the end is no
+#   model. c3980 killed it until rule [t842-carrier-bound-nomodel] decided c3980's no model before the
+#   start is read.
+
+[inputs]
+DEF = { "$file" = "c4281-carrierbound-class-ii-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4281-CARRIERBOUND-CLASS-II-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\")))" } }]

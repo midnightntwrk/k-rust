@@ -248,6 +248,66 @@ endmodule{tail}",
     assert_eq!(pair_name(&subsorted), name);
 }
 
+/// A subsort production added elsewhere leaves the name of a finding whose sentences apply
+/// `inj`. Its subsort axiom is an F1 of `inj` at one more instance, which the definition reads
+/// (the cause: the two definitions' `inj` differ in exactly that), but a sort injection has one
+/// value at every instance by its class, so that F1 adds no fact to the finding's sentences
+/// (`digest.rs`'s `an_instance_f1_is_hashed_only_where_it_adds_a_fact` is the contrast, where
+/// an instance F1 does add one and is hashed).
+#[test]
+fn a_subsort_production_elsewhere_leaves_an_injection_finding_name() {
+    let (head, tail) = FIXTURE.rsplit_once("endmodule").expect("one module");
+    let subsort = |sort: &str| {
+        format!(
+            "
+    sort {sort}{{}} []
+    axiom{{R}} \\exists{{R}}(V:SortState{{}}, \\equals{{SortState{{}}, R}}(V:SortState{{}}, inj{{{sort}{{}}, SortState{{}}}}(F:{sort}{{}})))
+        [subsort{{{sort}{{}}, SortState{{}}}}()]"
+        )
+    };
+    let load = |extra: &str| {
+        let source = format!(
+            "{head}
+    sort SortE{{}} []
+    symbol h{{}}(SortE{{}}) : SortState{{}} [function{{}}(), total{{}}()]
+    symbol f0{{}}() : SortF{{}} [constructor{{}}()]
+{}{extra}
+{}
+endmodule{tail}",
+            subsort("SortF"),
+            [
+                equation("V", "failed{}()", &labelled("h-failed", 7)),
+                equation(
+                    "V",
+                    "inj{SortF{}, SortState{}}(f0{}())",
+                    &labelled("h-bound", 8),
+                ),
+            ]
+            .concat()
+        );
+        BackendDefinition::internalize(
+            &parse_definition(&source).expect("parses"),
+            "OVERLOADED-LIST-OWISE",
+        )
+        .expect("loads")
+    };
+    let instances = |definition: &BackendDefinition| {
+        definition.symbols()["inj"]
+            .attributes
+            .stated_facts()
+            .one_value_instances()
+            .clone()
+    };
+    let one = load("");
+    let two = load(&subsort("SortG"));
+    let (fewer, more) = (instances(&one), instances(&two));
+    assert!(
+        fewer.is_subset(&more) && more.len() == fewer.len() + 1,
+        "{fewer:?} {more:?}"
+    );
+    assert_eq!(pair_name(&two), pair_name(&one));
+}
+
 /// Test 4 and 5 (backend level): swapping two equations' labels, or giving a label to another
 /// equation (KRS names a function's branch by its position, so inserting a branch renames the
 /// branches after it), refuses the premise as `changed`: never a re-match of another pair.

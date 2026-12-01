@@ -5,7 +5,18 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with no
 #   mark; s, f(X0) = c where X0 is a, of the same form, with simplification{}(); the rewrite axiom
-#   d => f(a). Each constant denotes one element, and no two share one.
+#   d => f(a). Each constant's one-value sentence is written (:10-13), and no two constants share an
+#   element (:15-20). The constants carry no function{}(), so kk:t400-ctor-functional's test selects
+#   them: under its one-value reading each denotes exactly one element, and under at-least-one the
+#   sentences' at-most part is set aside and their at-least part stands
+#   (kk:t423-unstated-fact-conditional-end (2), kk:t836-written-facts-no-denotation (2)). Everything below uses only the
+#   at-least part, the written apartness and f's bound, so it holds under both readings and t400 does not
+#   part the end. f carries function{}(), which states at most one value of f at every argument
+#   (kk:t244-eq-many-valued-no-functional (1), settled, a convention keyed on the attribute, under every
+#   reading of t400). At each element x of a (one exists, a's at-least part) e gives f(x) = b's set, so b's
+#   set, at least one element by its at-least part, has at most one, f's bound: b is one element under
+#   both readings, and f(a) is it (k-rust-a8's ruling of 2026-12-01 23:20, BYTES2 narrowed: a t423 (7)
+#   pair would need b of two elements reached one at a time, which f's bound excludes here; RULINGS2).
 #   What s claims. s, marked simplification{}(), is written \equals(f(X0), \and(c, \top)): it states
 #   f(a) = c as an equality, holding in both directions, not only that c's element is f(a)'s
 #   (kk:t295-simplification-one-direction, its [ruling.kore]). Given e, f(a) = b, and b apart from c,
@@ -17,9 +28,11 @@
 #   rank in the theory, whatever numbers its marks state". So s states nothing, and e alone is f's
 #   equation axiom.
 #   The end. e has no sibling and holds at a: f(a) = b. d steps to b (kk:t02-step-successors
-#   [ruling.kore]), which has no successor: the end is {Lblb{}()}. Were s read as an equation of the
-#   same number, f(a) would be stated as both b and c, two elements, and the theory would have no
-#   model there; were it read with an unread mark, the end would not be reached.
+#   [ruling.kore]; each element of d steps to b's one element), which has no successor: the end is
+#   {Lblb{}()}, the pattern b, which denotes b's one element in every model under both readings of t400.
+#   Were s read as an equation of the same number, f(a) would be
+#   stated to be both b's set and c's, which share no element and each have one, and the theory would
+#   have no model there; were it read with an unread mark, the end would not be reached.
 
 [inputs]
 DEF = { "$file" = "c15-simplification-claim.kore" }

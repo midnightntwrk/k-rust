@@ -52,6 +52,14 @@
 //! dropped a successor (`SequentialDeterminism`): a rule of a priority that already applied is
 //! attempted once more on the whole subject, and the sub-cases of one priority are compared
 //! pairwise for overlap.
+//!
+//! The step asks nothing of kk:t400-ctor-functional's count of its successors (ruling a8, which
+//! sites ask t400): it carries each element of the successor it builds independently, and the
+//! pattern it answers, which states where every successor lies, is the same under `one-value`
+//! and `at-least-one`. Only a decision that claims each element is reached (one that counts the
+//! states, or claims a single end) depends on the count; none is placed yet, and
+//! `with_successor_count`, the normalization such a site would ask the count after, is kept
+//! unused.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -1500,7 +1508,231 @@ pub(super) fn rewrite_step_all(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
+    // The successor count is not asked here: an ordinary step's answer does not depend on it
+    // (ruling a8, which sites ask t400; [`with_successor_count`]).
     with_order_readings(definition, pattern, result)
+}
+
+/// `result`, a step from `pattern`, once its answer is settled, with the count of each
+/// candidate's successor asked where the candidate's right side as written applies symbols
+/// kk:t400-ctor-functional's reader's test selects (`AppliedRule::written_count`).
+///
+/// No step calls this now (ruling a8, which sites ask t400). A site asks t400 only where its
+/// answer differs between `one-value` and `at-least-one`. An ordinary step carries each element
+/// of its built successor independently, and the pattern it answers, which states where every
+/// successor lies, is the same under both readings. What follows holds only for a decision
+/// that claims each element of the built successor is reached: one that counts the states or
+/// claims a single end. No such site calls this yet, and placing it is left to a8. Until then
+/// it is kept, unused.
+///
+/// A rewrite axiom states that each element of its left side has a successor among the elements
+/// of its right side, not that every one of them is: such an application denotes exactly one
+/// element at each match under `one-value` and may denote several under `at-least-one`, so the
+/// successor built, read as every element it denotes, is the step's under `one-value` alone (a8's
+/// parting test 3(a)). A variable of the right side adds no count of its own: at each match it
+/// denotes one element of the term bound to it. Where each such application is of a symbol also
+/// written `functional{}()`, kk:t397's `functional-axiom` fixes the count as well, and is asked
+/// first (`open_point::written_successor_count_stop`).
+///
+/// Asked here, after every attempt of the step, its refusals, its stops and its blocking test,
+/// and only of a step that gives candidates (`Finished`, `Branch`): a step refused for an
+/// unsupported hook, stopped at another point, left undecided, or with no defined candidate
+/// gives no successor, so nothing rests on the count, and it records nothing and stops nowhere
+/// at it.
+///
+/// A candidate is a successor only once its normalization settles it, so each is asked after
+/// that normalization (the step's own where it did one, [`AppliedRule::normalized`], else one
+/// done here, `execute::normalize_successor_unnoted`, which the successor state then takes
+/// instead of repeating it). Where the normalization shows the successor undefined (a `total`
+/// function's equation reducing to `\bottom`, whose attribute the step trusted) the step has no
+/// successor through the candidate, and nothing is asked: the successor's own normalization
+/// reports the undefined step, as without this ask. Where it stops at an open point, runs out of
+/// a resource of its own (native stack, or a hook module's fuel, memory, time or stack), or
+/// fails, the successor is not settled either, and nothing is asked: the successor's own normalization
+/// meets that point first and stops there, the stop met here being withdrawn
+/// (`open_point::withdraw_stops`) since it is the successor's to report, at the successor. Where
+/// the normalized term holds no application of a selected symbol but those the match bound, no
+/// count is in question: the normalization is a chain of equalities, so the successor is the
+/// normalized term, every application the right side wrote was evaluated away (a function's
+/// equation discarding it), and the elements of what is left are fixed whatever t400 reads, a
+/// bound application being one element at each match (`Term::introduced_selected_count`, which
+/// tells them by position beside the written right side, and takes every selected application
+/// as introduced where the normalization took apart what the rule wrote). Only then is the count asked, and of what the introduced
+/// applications need: kk:t397's `functional-axiom` first where each is `functional{}()`.
+///
+/// A default-mode run records the reading where the step is taken, on its paths (the reading is
+/// also put on each candidate it rests on, as its own work's readings are); a strict run with no
+/// named reading stops here, before the step, naming the candidate's rule. That the rule
+/// applies, and that each successor is an element of the built term, hold in every reading, so
+/// work no run answers with (no scope, or a withholding one) takes the step as built: the term
+/// states where every successor lies, the weaker statement, and only the claim that each of its
+/// elements is reached rests on the reading.
+#[expect(
+    dead_code,
+    reason = "kept for the state-counting site ruling a8 has yet to place"
+)]
+fn with_successor_count(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+    mut result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    let candidates = match &mut result {
+        Ok(RewriteResult::Finished(applied)) => std::slice::from_mut(applied),
+        Ok(RewriteResult::Branch { branches, .. }) => branches.as_mut_slice(),
+        _ => return result,
+    };
+    for applied in candidates {
+        if applied.written_count.is_none() {
+            continue;
+        }
+        let Some(count) =
+            successor_introduced_count(definition, simplification_options, solver, io, applied)?
+        else {
+            continue;
+        };
+        let (stopped, facts) = crate::path_facts::owned(|| {
+            crate::open_point::written_successor_count_stop(count)
+        });
+        if let Some(point) = stopped {
+            return Ok(RewriteResult::Indeterminate {
+                pattern: pattern.clone(),
+                reason: IndeterminateReason::OpenPoint {
+                    rule_id: applied.unique_id.clone(),
+                    point,
+                },
+            });
+        }
+        extend_distinct(
+            &mut applied.diagnostics,
+            &crate::path_facts::diagnostics(&facts),
+        );
+    }
+    result
+}
+
+/// What fixes the count of the applications of symbols kk:t400-ctor-functional's reader's test
+/// selects that `applied`'s successor, once its normalization settles it, holds and its match
+/// did not bind (`Term::introduced_selected_count`); `None` where the successor is not shown
+/// defined, or holds none ([`with_successor_count`]). An application the match bound was in
+/// the state before the step, and the right side's variable it is bound to denotes one element
+/// of it at each match. The normalization is the step's own where it did one of this successor,
+/// else one done here under the step's options and console, kept on the candidate where it
+/// shows the successor defined. A stop it meets is withdrawn, the successor meeting it again in
+/// its own normalization.
+fn successor_introduced_count(
+    definition: &BackendDefinition,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+    applied: &mut AppliedRule,
+) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
+    // The heads whose applications the normalization rewrites only by rebuilding them from
+    // their arguments: a free constructor, outside an overload family, that no function or
+    // simplification equation is indexed at, and an injection where none is indexed at
+    // injections. None where an equation is indexed at a variable or a conjunction, which may
+    // rewrite any node.
+    let theories = [
+        definition.function_theory(),
+        definition.simplification_theory(),
+    ];
+    let indexed =
+        |index: &crate::rule::TermIndex| theories.iter().any(|theory| theory.contains_key(index));
+    let anything =
+        indexed(&crate::rule::TermIndex::Variable) || indexed(&crate::rule::TermIndex::And);
+    let followed = |node: &Term| {
+        !anything
+            && match node.kind() {
+                crate::term::TermKind::Application { symbol, .. } => {
+                    symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+                        && symbol.attributes.overload_family.is_none()
+                        && !indexed(&crate::rule::term_index(node))
+                }
+                crate::term::TermKind::Injection { .. } => {
+                    !indexed(&crate::rule::TermIndex::Injection)
+                }
+                _ => false,
+            }
+    };
+    let introduced = |applied: &AppliedRule, term: &Term| {
+        let written = applied.written_right_side.0.as_ref()?;
+        term.introduced_selected_count(written, &applied.substitution, &followed)
+    };
+    if let Some(normalization) = &applied.normalized.0
+        && normalization.is_of(&applied.pattern)
+    {
+        return Ok(normalization
+            .term()
+            .and_then(|term| introduced(applied, term)));
+    }
+    let mark = crate::open_point::stops();
+    let stack_stops = crate::stop::StackStopCount::start();
+    let rule = applied.observing_rule();
+    let checked = crate::path_facts::observed_by(
+        || Some(rule.clone()),
+        || {
+            super::execute::normalize_successor_unnoted(
+                definition,
+                &applied.pattern,
+                &applied.before.constraints,
+                simplification_options,
+                solver,
+                applied.io.as_ref().or(io),
+            )
+        },
+    );
+    // Kept only where it shows the successor defined. Otherwise the successor normalizes itself
+    // and meets again whatever this one stopped at, a stop returned or one its simplification
+    // reports as an error (`SimplificationError::OpenPoint`), so every stop since the mark is
+    // withdrawn: it is the successor's to report, and the step's callers see none of it.
+    // A stop at a resource limit of this normalization is no open point and asks nothing
+    // either: the lack of native stack, and a hook module's exhaustion of a resource it meters
+    // (`HookExhausted`, whatever the resource) while it evaluates an application the successor
+    // holds. Such a limit bounds the work of normalizing the successor, not the step: the step
+    // is taken without the count, and the successor's own normalization meets the same work at
+    // the next depth and stops there, as it does where no count is asked. The stops of this
+    // kind the run counts (a stack stop, a hook's exhaustion of its `Time` or `Stack`) met here,
+    // and those of a normalization set aside, are withdrawn from the run's count
+    // (`StackStopCount::withdraw`), each being counted once, at the successor; a kept
+    // normalization's are the successor's own and stay counted.
+    // A stop of the run (a cancellation, a spent poll budget) and the step's deadline bound the
+    // run's work, not this normalization's, and are no answer of the successor's: they are the
+    // step's, and go up as every stop of its work does.
+    let checked = match checked {
+        Err(stop)
+            if matches!(
+                stop.cause(),
+                crate::stop::StopCause::StackExhausted(_)
+                    | crate::stop::StopCause::HookExhausted { .. }
+            ) =>
+        {
+            let _met_again_at_the_successor = stop.into_cause();
+            crate::open_point::withdraw_stops(mark);
+            stack_stops.withdraw();
+            return Ok(None);
+        }
+        checked => checked?,
+    };
+    let normalization = match checked {
+        SuccessorCheck {
+            undefined: None,
+            normalization: Some(normalization),
+            ..
+        } => normalization,
+        _ => {
+            crate::open_point::withdraw_stops(mark);
+            stack_stops.withdraw();
+            return Ok(None);
+        }
+    };
+    drop(stack_stops);
+    let count = normalization
+        .term()
+        .and_then(|term| introduced(applied, term));
+    applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
+    Ok(count)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2259,6 +2491,8 @@ pub(super) fn rewrite_step_any(
     let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
+    // The successor count is not asked here: an ordinary step's answer does not depend on it
+    // (ruling a8, which sites ask t400; [`with_successor_count`]).
     with_order_readings(definition, pattern, result)
 }
 
@@ -2550,6 +2784,21 @@ fn rewrite_step_any_ranked(
                                 )
                             },
                         )?;
+                        // Whether the candidate is kept, or its instances go to the groups and
+                        // rules after it, may differ between the readings of a point its
+                        // successor's normalization stopped at: the step stops there.
+                        if let Some(point) = checked.opened {
+                            if let Some(guards) = group_guards.take() {
+                                guards.enter(definition, simplification_options);
+                            }
+                            return Ok(RewriteResult::Indeterminate {
+                                pattern: remaining.into_pattern(),
+                                reason: IndeterminateReason::OpenPoint {
+                                    rule_id: application.applied.unique_id.clone(),
+                                    point,
+                                },
+                            });
+                        }
                         let checked = match check_successor_satisfiability(
                             definition,
                             checked,

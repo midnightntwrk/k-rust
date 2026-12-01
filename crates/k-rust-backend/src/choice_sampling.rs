@@ -104,8 +104,10 @@ pub(crate) fn seed() -> Option<u64> {
 pub(crate) fn taken(class: ChosenClass) {
     #[cfg(feature = "choice-sampling")]
     {
-        if class.defined_at_defined_arguments(crate::builtin::declared_total())
-            && crate::path_facts::suspended()
+        // The declaration is read last, only where the class may give no value and the
+        // evaluation is suspended: nowhere else does the answer depend on it (kk:t400's rule).
+        if crate::path_facts::suspended()
+            && (!class.may_be_undefined() || crate::builtin::declared_total())
         {
             return;
         }

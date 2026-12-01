@@ -11,15 +11,17 @@ leaves it to an entry of its own; kk:t833-erratum-parametric-variant is that ent
 in the pattern, so the sentence states its pattern, plus's no confusion with itself (t833 (2)); it
 is no erratum, and stays in the theory as that fact (t833 (3)). The other sentences are c98's: :11
 and :18 are (4)(a)'s errata, left out; :13 (.E and x apart) a fact.
-The end. With t100 (2)'s unit law at plus, the fact leaves the text no model (t833 (4)): for an
-element x1 of x and e of .E, plus(x1, e) and plus(e, x1) are both {x1}, while the sentence puts their
-conjunction within plus(x1 and e, e and x1), plus at the empty set, x1 being no element of .E. So
+The end. With t100 (2)'s unit law at plus, the fact leaves the text no model (t833 (5), at (4)(b)'s
+variant, whose steps need an element y of SortExp that is no element of .E; this text gives one:
+x1, an element of x, which :19 (x's one value) makes exist, and no element of .E by :13 (.E and x
+apart)): for e an element of .E (:9), plus(x1, e) and plus(e, x1) are both {x1}, while the sentence
+puts their conjunction within plus(x1 and e, e and x1), plus at the empty set. So
 the end is nomodel, by kk:t833-erratum-parametric-variant, whatever the start. An earlier argument
 here also called the fact reading's end c98's {.E}; that was wrong: {.E} is the end of the text
 without this sentence, as when it is left out as an erratum, and the fact leaves no model to have
 an end in.
 The Set names t833 alone: the theory without the variant meets the unit law nowhere (c98's end is
-{.E}), so the no model is the one t833 (4) states; t100 (4) names the variant a point on which it
+{.E}), so the no model is the one t833 (5) states; t100 (4) names the variant a point on which it
 is silent, and the unit law it rests on is a dependence of t833's steps, not a statement of t100's.
 What this control tells. A reader that leaves the variant out as t100's erratum gives c98's end
 {.E} (mutation kerr-parametric-left-out), and one that names the no model by the unit law's entry

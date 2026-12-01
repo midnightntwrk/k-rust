@@ -3226,6 +3226,9 @@ impl Way {
     /// leaves `open`.
     fn merge(&self, found: &Substitution, reading: Bindings) -> Option<Self> {
         let mut next = self.clone();
+        // The constructors whose `one-value` a term bound twice owes, asked once no later
+        // binding refutes the way (ruling a8, which sites ask t400 (3)).
+        let mut owed: Vec<&std::sync::Arc<crate::term::Symbol>> = Vec::new();
         for (variable, value) in found {
             match next.bindings.get(variable) {
                 // One term bound twice names one element at both only where its hookless
@@ -3244,20 +3247,15 @@ impl Way {
                     next.open = true;
                 }
                 // So does one holding a constructor no written sentence states one value of,
-                // only under kk:t400-ctor-functional's `one-value`, asked here as the matcher's
-                // bind asks it (`Term::constructor_resting_on_one_value`); not read, the way is
-                // left open.
-                Some(old)
-                    if old == value
-                        && old
-                            .constructor_resting_on_one_value()
-                            .is_some_and(|symbol| {
-                                !symbol.attributes.constructor_one_value_read()
-                            }) =>
-                {
-                    next.open = true;
+                // only under kk:t400-ctor-functional's `one-value`
+                // (`Term::constructor_resting_on_one_value`): owed here and asked once every
+                // binding is merged, as the matcher's finish asks it; not read, the way is left
+                // open.
+                Some(old) if old == value => {
+                    if let Some(symbol) = value.constructor_resting_on_one_value() {
+                        owed.push(symbol);
+                    }
                 }
-                Some(old) if old == value => {}
                 // Two constructor-like terms that differ only at the two zero tokens of a Float
                 // format are different values only under `written-sign`, the reading of
                 // float-zero-literal-sign that names two zeros: the refutation below rests on
@@ -3304,6 +3302,13 @@ impl Way {
                     next.bindings.insert(variable.clone(), value.clone());
                 }
             }
+        }
+        if !next.open
+            && owed
+                .iter()
+                .any(|symbol| !symbol.attributes.constructor_one_value_read())
+        {
+            next.open = true;
         }
         next.reading = Some(next.reading.map_or(reading, |old| old.max(reading)));
         Some(next)

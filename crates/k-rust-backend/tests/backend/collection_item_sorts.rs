@@ -157,7 +157,14 @@ enum Outcome {
     Refused,
 }
 
+/// What `source` simplifies to in a default-mode scope: the fixture's constructors `v`, `w` and
+/// `s` are selected by kk:t400's reader's test with their one-value sentences (form F1) written,
+/// so a hook that compares their terms rests on t400's `one-value` (ruling a8 (1)), which work
+/// outside every run withholds. The subject here is the item's sort, not that count.
 fn outcome(definition: &BackendDefinition, source: &str) -> Outcome {
+    let _scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let term = internal_term(definition, source);
     match unstopped::simplify(definition, &term, SimplificationOptions::default()) {
         Ok(simplification) if simplification.undefined_term.is_some() => Outcome::Bottom,

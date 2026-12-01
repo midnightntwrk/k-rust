@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4370-valid1a-claim-sort-param-count.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: constructors go and c of S, each with kompile's one-value axiom, apart, and S's
+#   no-junk axiom; one rewrite axiom go => c; and one claim sentence, claim{} \rewrites{S}(go{S}(), c), in
+#   which go is applied with one sort argument where its declaration go{}() : S has no sort parameter.
+#   Validity. The application go{S}() fails pattern condition 1a: the number of sort parameters to the
+#   symbol agrees with its declaration (kore-syntax.md:325-326). kk:t412-ill-sorted-application rules that
+#   class (3), first bullet: an application with another number of sort parameters than its symbol's
+#   declaration in the text is generated at no sort and is no pattern, since a declaration with n sort
+#   parameters stands for its instances at n sorts and go{S} names none of go's (reason (5)). The class
+#   holds of every pattern the text holds as a sentence's, a claim's among them (t412 (3), reason (5));
+#   and a claim's form and the validity conditions on it are an axiom's (kk:t692-claim-sentence (1)), so
+#   the claim is a sentence of the text that is no pattern, and the text names no set of patterns: it has
+#   no meaning (t412 (1), (2)). That the claim is no axiom of the theory (t692 (2)) does not make it valid:
+#   validity is a condition on the text's sentences before any theory is read from them.
+#   The text fails no condition that kore.k decides before 1a: no name is declared twice, every sort of a
+#   symbol sentence is declared, every symbol and sort named is declared (condition 3, kk:t417-undeclared-use),
+#   there is no import, no sort variable is used and none is bound; the claim's application has the
+#   declared number of arguments (none), and every other pattern is valid. So the end is
+#   refused("kk:t412-ill-sorted-application") (t412 (4)): the text is refused, naming the entry that rules
+#   it has no meaning, whatever its run would be.
+#   What this control tells. With 1a unchecked the claim is read at no sort and passes; it is no axiom
+#   (t692 (2)), so the theory is the axioms', go's one rule applies at go and gives c (kk:t01-rule-applies,
+#   kk:t02-step-successors), and c, apart from go, is final (kk:t06-final-configuration): the end {c}, a
+#   value against the refusal. The ill application stands only in the claim, which no run reads, so the
+#   run meets no sort-parameter construct (KK-WAVE0-S2-PARAM).
+
+[inputs]
+DEF = { "$file" = "c4370-valid1a-claim-sort-param-count.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4370-VALID1A-CLAIM-SORT-PARAM-COUNT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t412-ill-sorted-application\\\"\",\"String\"))" } }]

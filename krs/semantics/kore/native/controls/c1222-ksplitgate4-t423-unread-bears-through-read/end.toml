@@ -34,10 +34,21 @@ the split's set over the read sentences: p(d1) = k(a) applies k and a, so it bri
 D, and d1 = d2 then meets the set ([t423-condnf-unread]) and the ticket stands: kore.k answers the
 interim unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver). From READCTOR to READCTOR3 the
 gate held d1 = d2 read, the split was taken, and kore.k answered the conditioned list above.
-The mutation t423-condnf-unread-closure-dropped (MUTATIONS.toml) gives the set as L's and T's
-symbols and sorts alone: d1 = d2 meets neither, the split on whether k(b) is k(a)'s element is
-taken, which the read sentences leave undecided, and the answer is the conditioned list above, not
-the end {c}.
+The mutation written for this control, t423-condnf-unread-closure-dropped (the set given as L's and
+T's symbols and sorts alone), answered the conditioned list above here until CONDNFGAPS (k-rust-a8's
+ruling of 2026-12-01 on CONDNF3's measure (a)) made every unread sentence bear whatever the set, so
+d1 = d2 keeps the ticket under it too. Since then the set feeds one test, rule
+[t423-condnf-nojunk-apart]'s elemMeets (elemRel is factRel): a no-junk sentence meeting it only
+through read sentences stays bearing, where the mutant would set it aside. It sets one aside only
+where kore.k establishes a model of the text with it (a base, every symbol at its sort a generator,
+the read sentences at its sort of covered forms with no injection into it), and there the
+generators' carrier restricts a model of the other sentences without changing the fact the split
+rests on: every term L, T and the read sentences name at that sort is a generator's value, so the
+sentence decides nothing the closure could carry. Measured (krust krun of a kcompile of the
+mutant's edit over CONDNFINJ's kore.k, binding comparison, CONDNFINJ): it answers kore.k's answer
+at c1221, c1222, c1286, c1287, c2093, c2774, c3570-c3573, c3980-c3985 and c4190; k-rust-a8's
+ruling of 2026-12-01 on CONDNF6 retired it from MUTATIONS.toml as equivalent. The control stays as
+the pin of the end {c}.
 '''
 
 [[end]]

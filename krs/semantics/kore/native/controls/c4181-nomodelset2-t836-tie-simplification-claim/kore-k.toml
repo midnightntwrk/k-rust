@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4181-nomodelset2-t836-tie-simplification-claim.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   NOMODELSET2: c4180-nomodelset2-t836-tie-nonexec-axiom's text with the second member carrying
+#   simplification{}() in place of non-executable{}().
+#   The text: at the one sort SortS{}, constants a, b, c and d, no attribute on any; f a function symbol,
+#   function{}() alone; each constant's one-value sentence written, and no two constants share an element
+#   (six apart axioms); e1, f(X0) = b where X0 is a, with no mark; s, f(X0) = c where X0 is a, in the
+#   equation form, carrying simplification{}() and no priority mark; the rewrite axiom d => f(a). The start
+#   is d.
+#   s is a claim. An axiom carrying simplification is a claim about the functions the equations define, no
+#   sentence of the text's theory (kk:t217-simp-ens, settled), so it is no member of f's equations at any
+#   number and ties with nothing (k-rust-a8's ruling of 2026-12-01, NOMODELSET2: a simplification member
+#   gives no tie). f's one equation axiom is e1.
+#   The count. a, b, c and d carry no attribute and are declared by symbol sentences at SortS{}, so
+#   kk:t400-ctor-functional's reader's test selects each ([ruling.kore] (3)). Their one-value sentences are
+#   written, but where the test selects the symbol the at-most part of such a sentence stands under t400's
+#   one-value only, and under at-least-one only the at-least part stands (k-rust-a8's ruling of 2026-12-01
+#   23:20, BYTES2 narrowed; kk:t423-unstated-fact-conditional-end (2), kk:t836-written-facts-no-denotation
+#   (2)). The argument below uses only the at-least parts, the written apartness, and f's bound: f carries
+#   function{}(), which states that f has at most one value at every argument
+#   (kk:t244-eq-many-valued-no-functional (1), settled, a convention keyed on the attribute that stands
+#   under every reading of t400).
+#   The value. a has an element (its at-least part). At X0 = x, for each element x of a, e1's premise
+#   holds, so f(x) is b's set (kk:t11-eq-applies; introduction-to-matching-logic.tex:880-885). f(x) has at
+#   most one element (f's bound) and b's set has at least one (its at-least part), so b is exactly one
+#   element, under both readings of t400; f(a), the union of f(x) over a's elements, is b's element.
+#   The step. d's one rewrite axiom applies at each element of d (d is its left side, no priority mark and
+#   no competitor) and its right side f(a) is b's one element, so each of d's elements steps to b's element
+#   and to no other (kk:t02-step-successors [ruling.kore] (1)-(3)). No rewrite axiom has a left side that
+#   holds b's element (the one left side is d, apart from b), so b is final (kk:t06-final-configuration).
+#   The end is {b}.
+#   t400 does not part it. A t423 (7)-style pair needs a final the list names that has two elements reached
+#   one at a time; the one final, b, is one element in every model under both readings (above), and every
+#   element of d steps to it, so two models that differ only at t400 have the same finals, the element b
+#   denotes. No declaration carries constructor{}(), functional{}() or injective{}(), so no reading of
+#   kk:t396-ctor-attribute-alone, kk:t397-functional-attribute-alone or kk:t493-injective-attribute-alone
+#   reaches the text. Strict, with no default.
+#   What this control tells. A reader that counts the claim among f's equations would read a tie of b and c
+#   at a and end in no model (c4180's end), where the text has the value b. c15-simplification-claim is the
+#   same claim beside an equation, without the apart tie this pair is about.
+
+[inputs]
+DEF = { "$file" = "c4181-nomodelset2-t836-tie-simplification-claim.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4181-NOMODELSET2-T836-TIE-SIMPLIFICATION-CLAIM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

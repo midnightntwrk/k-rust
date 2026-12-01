@@ -2719,7 +2719,8 @@ endmodule
 /// (`krun_refuses_at_its_end_a_total_application_it_carried_uncomputed`).
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for (program, hook) in [("rt(1.5p113x15, 3)", "FLOAT.root")] {
+    {
+        let (program, hook) = ("rt(1.5p113x15, 3)", "FLOAT.root");
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -2999,7 +3000,7 @@ module ILL
   syntax Float ::= mixf() [function]
   syntax MInt{8} ::= widef() [function]
   rule [mixed]: <k> go() => done(0.5f +Float 2.0) ... </k>
-  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f) ... </k>
+  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0f)) +Float 2.0) ... </k>
   rule [convert]: <k> convert(I) => done(Int2Float(I, 24, 8) *Float 2.0) ... </k>
   rule [same]: <k> same(I) => done(Int2Float(I, 24, 8) *Float 2.0f) ... </k>
   rule [free]: <k> free(F) => done(F +Float 2.0) ... </k>
@@ -3019,7 +3020,11 @@ endmodule
 /// unevaluated, with no mark (moved from k-rust's binary64 sum, class float-destination, which
 /// no longer names `+Float`). A form fixes a format without being ground
 /// (`convert`: the format
-/// arguments of `Int2Float`). The controls are not named: one format (`same`), an operand bound
+/// arguments of `Int2Float`; `nested`: `minFloat` of two binary32 operands is binary32, one of
+/// them). (Moved: `nested` was `minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f`, named
+/// at `minFloat`, class float-destination; `minFloat` over two formats is named no more, its
+/// value one operand, kk:t523-float-max-min (2), so the sum moved its binary64 operand.) The
+/// controls are not named: one format (`same`), an operand bound
 /// only at run time (`free`, the run's mark alone), an in-range literal (`narrow`), and a hook
 /// whose result format no text gives (`sin`: `sinFloat(0.5f)` has no evident format).
 #[test]
@@ -3061,10 +3066,10 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
             "nested",
             "rule",
             &[
-                "`FLOAT.min`",
+                "`FLOAT.add`",
                 "p24x8",
                 "p53x11",
-                "(class float-destination)",
+                "float-arith-mixed-formats",
             ],
         ),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
@@ -18728,8 +18733,6 @@ endmodule
     }
 }
 
-/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
-/// child loads the compiled KORE instead of compiling the definition and its prelude.
 /// Functions hooked `MINT.integer` at `MInt{Foo}`, a machine-integer sort that names no width:
 /// a user function declared without `total` (`partial`), one declared `total` (`declared`), and
 /// the prelude's `Int2MInt`, which is `total` (`prelude`).
@@ -18748,12 +18751,16 @@ module WIDTHLESS
 endmodule
 "#;
 
-/// `MInt{Foo}` names no width, so the description of `MINT.integer` gives a conversion into it
-/// no value, and only a `total` declaration says that it has one. A step that writes the
-/// application of the function declared without `total` therefore has a successor in no model the
-/// definition is known to have, on a literal as on a variable, and no claim through it is
-/// proven; the same claims through a function declared `total` are proven, the value being some
-/// machine integer the definition does not determine.
+/// `MInt{Foo}` names no width, and the hook states nothing there (kk:t823-mint-no-width). At
+/// the function declared `total` and the prelude's `Int2MInt` the functional axiom gives the
+/// conversion one value no sentence names, so the claims through them are proven, the value
+/// being some element the definition does not determine. At the function declared without
+/// `total`, whether it has a value is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes it (a8's ruling, 2026-11-30): the run takes the row
+/// random-and-uuid-results' `rest`, a value or none in each interpretation, so a step that writes
+/// it has a successor only in the models where it has one, on a literal as on a variable, and no
+/// claim through it is proven. Moved: it was withheld under KK-KRUST-L3-MINT-NO-WIDTH, with the
+/// same verdicts.
 #[test]
 fn kprove_takes_a_widthless_mint_conversion_as_defined_only_where_it_is_declared_total() {
     let source = format!(
@@ -18787,6 +18794,8 @@ endmodule
     }
 }
 
+/// The modal claim fixture prepared once with `kcompile --for-proving`, so that a `kprove`
+/// child loads the compiled KORE instead of compiling the definition and its prelude.
 fn compiled_modal_claim_fixture() -> (PathBuf, PathBuf) {
     let (root, definition, _) = modal_claim_fixture();
     let compiled = root.join("compiled");
@@ -27217,16 +27226,15 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         "{stderr}"
     );
     // The run takes the reading at many steps; the report lists it once. The run also reads cell
-    // terms holding `dotk` as at most one element: no sentence of a kompiled text states `dotk`'s
-    // one value (form F1), so that rests on constructor-term-value-count's `one-value`
-    // (kk:t400-ctor-functional), and with it on `functional-axiom` for `dotk`'s
-    // `functional{}()`; the default run takes and records both. It starts from the admitted
-    // start and records start-counter's reading too.
+    // terms as at most one element: their outermost constructor is a cell, which kk:t400's
+    // reader's test selects with its F1 sentence written, so that rests on
+    // constructor-term-value-count's `one-value` (ruling a8 (1)) and the default run records it.
+    // No step asks `dotk`'s `functional-axiom`: no term read there has `kseq` or `dotk`
+    // outermost. It starts from the admitted start and records start-counter's reading too.
     assert_eq!(
         readings,
         [
             CONSTRUCTOR_ONE_VALUE_READING,
-            FUNCTIONAL_AXIOM_READING,
             SET_CELL_READING,
             APPLIED_BLOCKS_READING,
             START_COUNTER_READING
@@ -27268,12 +27276,11 @@ const SET_CELL_READING: &str = "hook-at-declared-sort=hook-carries";
 /// (kk:t03-applied-rule-blocks): such a state has no successor and is not final.
 const APPLIED_BLOCKS_READING: &str = "rule-blocks-with-undefined-result=applied-blocks";
 
-/// The readings report's rows of the default readings a default run takes where it reads a term
-/// holding `dotk` or `kseq` as at most one element: no sentence of a kompiled text states their
-/// one value (form F1), so it rests on constructor-term-value-count's `one-value`
-/// (kk:t400-ctor-functional) and on functional-attribute-meaning's `functional-axiom`.
+/// The readings report's row of the default reading a default run takes where it reads a cell
+/// term as at most one element: its outermost constructor, a cell of a kompiled text, is selected
+/// by kk:t400-ctor-functional's reader's test with its one-value sentence (form F1) written, so
+/// it rests on constructor-term-value-count's `one-value` (ruling a8 (1)).
 const CONSTRUCTOR_ONE_VALUE_READING: &str = "constructor-term-value-count=one-value";
-const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-axiom";
 
 /// The readings report's row of start-counter's default reading (kk:t439-kompiled-start), which
 /// every default krun of a kompiled definition takes before its first step: its admitted start
@@ -27430,10 +27437,18 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
                 "{program}, {surface_pattern}: {stderr}"
             );
             // The run's readings, the match's and its start's among them, are reported once per
-            // point.
+            // point. The projection reads the end's elements and asks nothing; the run's steps
+            // ask `one-value` as `krun_completes_star_cell_heating_with_one_or_two_cells`'s do:
+            // a strictness heating rule uses its `HOLE`, bound to an application of `+`, more
+            // than once outside its left side, a repeated binding (ruling a8, which sites ask
+            // t400).
             assert_eq!(
                 readings,
-                [SET_CELL_READING, START_COUNTER_READING],
+                [
+                    CONSTRUCTOR_ONE_VALUE_READING,
+                    SET_CELL_READING,
+                    START_COUNTER_READING
+                ],
                 "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
@@ -27600,14 +27615,13 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         let (output, readings) = run_readings(program, &[]);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{program}: {stderr}");
-        // The run also reads cell terms holding `dotk` as at most one element, which rests on
-        // `one-value` and `functional-axiom` ([`CONSTRUCTOR_ONE_VALUE_READING`]); the default run
-        // takes and records both.
+        // The run also reads cell terms as at most one element, whose outermost constructor is a
+        // cell selected with its F1 sentence written, which rests on `one-value` alone
+        // ([`CONSTRUCTOR_ONE_VALUE_READING`], ruling a8 (1)); the default run records it.
         assert_eq!(
             readings,
             [
                 CONSTRUCTOR_ONE_VALUE_READING,
-                FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
                 "hookless-token-literal=distinct-elements",
                 APPLIED_BLOCKS_READING,
@@ -27814,9 +27828,28 @@ fn krun_executes_float_fixture_to_pinned_kore_results() {
             "float-sqrt.float",
             scalar_result("Float", "2.00000000e+00p24x8"),
         ),
+        // minFloat(-0.0, 0.0), the format's two zeros: the text gives the value 0 and names
+        // neither zero (kk:t814-float-max-min-zero (4), no reading), so the application is a
+        // datum no sentence names and is left unevaluated.
         (
             "float-min-zero.float",
-            scalar_result("Float", "-0e+00p24x8"),
+            concat!(
+                "Lbl'-LT-'generatedTop'-GT-'{}(\n",
+                "  Lbl'-LT-'k'-GT-'{}(\n",
+                "    kseq{}(\n",
+                "      inj{SortFloat{}, SortKItem{}}(\n",
+                "        LblFloatMin'LParUndsCommUndsRParUnds'FLOAT-EXECUTION'Unds'Float'Unds'Float'Unds'Float{}(\n",
+                "          \\dv{SortFloat{}}(\"-0e+00p24x8\"),\n",
+                "          \\dv{SortFloat{}}(\"0e+00p24x8\")\n",
+                "        )\n",
+                "      ),\n",
+                "      dotk{}()\n",
+                "    )\n",
+                "  ),\n",
+                "  Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\"))\n",
+                ")\n",
+            )
+            .to_owned(),
         ),
         ("float-nan-eq.float", scalar_result("Bool", "false")),
         ("float2int-tie.float", scalar_result("Int", "12")),
@@ -32716,9 +32749,17 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
     }
     let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
+    // The join decides that the two `<x> 1 </x>` instances are one element, an identity of
+    // cell terms whose outermost constructor kk:t400's reader's test selects: it rests on
+    // constructor-term-value-count's `one-value` (ruling a8, which sites ask t400), and the
+    // default run records it.
     assert_eq!(
         readings,
-        ["hook-at-declared-sort=hook-carries", START_COUNTER_READING],
+        [
+            CONSTRUCTOR_ONE_VALUE_READING,
+            "hook-at-declared-sort=hook-carries",
+            START_COUNTER_READING
+        ],
         "{stderr}"
     );
     assert!(!stderr.contains("took the reading"), "{stderr}");

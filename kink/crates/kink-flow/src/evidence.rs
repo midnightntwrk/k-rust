@@ -1866,6 +1866,7 @@ mod tests {
             difference: difference.clone(),
             cause: None,
             open_application: false,
+            ticket: false,
             smt_unknowns: 0,
             decider_smt_unknowns: 0,
             allowance_bytes: None,

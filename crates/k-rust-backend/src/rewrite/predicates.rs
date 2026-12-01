@@ -708,9 +708,12 @@ fn collect_constructor_exclusions(
     let Some((subject, constructor, head)) = pair else {
         return;
     };
-    if !is_functional_pattern(subject)
-        || !subject.attributes().variables.is_disjoint(&binders)
+    // The functional-pattern test, which may ask a constructor's count, comes last: the
+    // reading-free tests decline first, and a decline records nothing (ruling a8, which sites
+    // ask t400 (3)).
+    if !subject.attributes().variables.is_disjoint(&binders)
         || !constructor_pattern_covers_head(constructor, &binders)
+        || !is_functional_pattern(subject)
     {
         return;
     }

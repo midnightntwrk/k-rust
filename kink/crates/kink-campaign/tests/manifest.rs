@@ -720,6 +720,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &specs,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -818,6 +819,7 @@ mod kink_tier {
                 module: "SYMMEM",
                 observation: &specs,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -887,6 +889,7 @@ mod kink_tier {
             module: "COUNTER",
             observation: &specs,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };

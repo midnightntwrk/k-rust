@@ -21,6 +21,8 @@ mod data_terms;
 mod deferred_definedness;
 #[path = "backend/definedness_classes.rs"]
 mod definedness_classes;
+#[path = "backend/equation_ties.rs"]
+mod equation_ties;
 #[path = "backend/evaluation_mode.rs"]
 mod evaluation_mode;
 #[path = "backend/execution_stack_stops.rs"]
@@ -99,6 +101,8 @@ mod simplify;
 mod smt_unknowns;
 #[path = "backend/stated_symbol_facts.rs"]
 mod stated_symbol_facts;
+#[path = "backend/step_value_count.rs"]
+mod step_value_count;
 #[path = "backend/structural_distinctness.rs"]
 mod structural_distinctness;
 #[path = "backend/stuck_instances.rs"]
