@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3940-bytes1-t473-mint2bytes-total-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c522-mintslice-t473-mint2bytes-unnamed's sorts and m2b (hooked MINT.MInt2bytes at
+#   (M{SixtyFour}) : B, function{}() and total{}()), K-shaped (go, c of one Bytes argument and d
+#   constructors with their one-value, no-confusion and no-junk axioms), with m2b's one-value axiom
+#   written, and the rewrite axioms go => c(m2b(1p64)) and c(X) => d at X a Bytes variable. The run
+#   starts at go.
+#   The value. 1p64 is the machine integer of width 64 and value 1 (kk:t427-mint-literal-width (2), (3);
+#   its sort's width its suffix's, t454 (6), t427 (4)). kk:t473-mint-bytes-conversion (settled) (2): at
+#   a width other than 256 no sentence states MInt2Bytes's value and none names one. The text writes
+#   m2b's one-value axiom, so m2b(1p64) denotes exactly one Bytes in every model (k-rust-a8's existence
+#   ruling, t495, 2026-11-30: a hook's result is an existing unnamed value where the text declares the
+#   symbol total by a written one-value axiom; kk:t296-total-silent-hook (1), (3)): one element no
+#   sentence names.
+#   The steps. go's one successor is c(v), v that Bytes, one element by c's one-value axiom; c(X) => d
+#   holds it at X that element, and d is one element, c(v)'s one successor; d is apart from go and every
+#   c-term (the no-confusion axioms), so no left side holds it, and it is final
+#   (kk:t06-final-configuration). The step reads that v exists, not which Bytes it is, so the end names
+#   no Bytes: {d}, in every model. No open point bears: go, c and d carry constructor{}(), which
+#   kk:t400-ctor-functional's test does not select, and no right side lacks a value.
+#   What this control tells. The silent point read as having no value even where the one-value axiom is
+#   written (t296-silent-none-unread) gives go no successor under kk:t03-applied-rule-blocks's decided
+#   applied-blocks, {}. c3941 is the same text without the axiom.
+
+[inputs]
+DEF = { "$file" = "c3940-bytes1-t473-mint2bytes-total-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3940-BYTES1-T473-MINT2BYTES-TOTAL-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
