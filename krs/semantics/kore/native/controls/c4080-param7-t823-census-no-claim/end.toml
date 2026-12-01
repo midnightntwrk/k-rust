@@ -26,8 +26,11 @@ The step. go steps to the one element c of it and to no other (kk:t02-step-succe
 {c(round{SortEight, Sort16}(5p16))}, the unnamed application written with its sort arguments, settled
 with no default.
 What this control tells. The mutant t823-census-claim-read-taken reads the claim's literal as a mark,
-so SortEight writes 8 and round is read at width 8 (PARAM1, rule t454-round-instance): 5 is 5p8, and the
-end would be {c(5p8)}.
+so SortEight is no longer of no width and the instance leaves this reading for MINTWIDTH's, which reads
+round's result width from the result sort's name (kk:t800-mint-kore-width, decided by-name); SortEight's
+name writes none, so kore.k answers KK-WAVE0-S2-MINT-WIDTH there (measured, PARAM8: desktop krust krun
+of the mutant), a ticket, not a kill. The control states the end; the mutant's killer by value is owed
+(MUTATIONS.toml).
 '''
 
 [[end]]
