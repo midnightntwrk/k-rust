@@ -34,4 +34,4 @@ MODULE = "C2251-FINFOLLOW-APART-CYCLE-BOOL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")))" } }]
