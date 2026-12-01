@@ -184,8 +184,10 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_is_refused() {
     }
 }
 
-/// The contrast: c3573's text without the third sort's sentences (c3570), whose no-junk
-/// sentences list every symbol of their sorts; its finals stand.
+/// The contrast: c3570, the text c3573 is built from (c3573 drops its two no-junk sentences and
+/// adds the sort D), whose no-junk sentences leave no symbol written apart from their generators;
+/// its finals stand. It differs from c3573 in more than the cause, so it shows only that the
+/// detector is silent on a no-junk text of that family.
 #[test]
 fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
