@@ -624,29 +624,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # EQSILENT (2026-12-02) kore.k writes the conditioned final (rule t423-cond-end-hook-dropped), and
 # c790's, c792's and c794's default documents likewise below.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c27-and-silent-first/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under the decided defaults rest, applied-blocks and one-value the end is the W3 split on e's premise f(c) = b and h(c) = b: b under the premise, k(a) cut by d under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at the premise's unnamed value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c28-and-total-first/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "c27's end, the premise's conjuncts swapped: under the decided defaults rest, applied-blocks and one-value, b under the premise and k(a) cut by d under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2200-fnargs-string-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k gives h(a) t465's unnamed value since T465 (KK-EQ-TOTAL-ATTR before), writes no such condition, and answers KK-EQ-SILENT at the premise's unnamed value, as at c27"
+# c27-and-silent-first, c28-and-total-first and c2200-fnargs-string-total had expectation waivers
+# here (ticket KK-EQ-SILENT); since EQSILENT2/EQSILENT3 (2026-12-02) kore.k splits on the equation's
+# premise that rests on an unnamed value (rule t423-eq-premise-split) and each ends at its
+# [default_end].
 
 # c2202-fnargs-bare-beside had an expectation waiver here (ticket KK-EQ-TOTAL-ATTR); since T465
 # (2026-12-01) kore.k gives h(a) t465's one value and the control ends at its [default_end], W1's
@@ -654,56 +635,12 @@ reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under ex
 
 # The ends by meaning of the dropped and kept residuals (e5 lane A2, k-rust-a8's rulings of
 # 2026-12-01: a ticket is never an end; at t13's decided default rest the end conditions on
-# definedness). Each control's end.toml states the conditioned end; kore.k answers KK-EQ-SILENT there
-# until it writes it.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c790-resid-dropped-by-list-size/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two conditioned finals, r(1) under the definedness of f(c) and go under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c794-resid-dropped-by-ite/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two conditioned finals, r(a) under the definedness of f(c) and go under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c741-resid-dropped-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-EQ-SILENT"
-reason = "under t03's undefined-rhs-does-not-block the end is two conditioned finals, d under the definedness of root(2.0, 2) and go under its negation (end.toml's argument; kk:t522-float-root gives the root some-or-none); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c742-resid-kept-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-EQ-SILENT"
-reason = "under t03's undefined-rhs-does-not-block the end is two finals, the e-term holding root(2.0, 2), its definedness carried, and go under the negation of that definedness (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c791-resid-kept-by-list-get/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two finals, q(f(c)), its definedness carried, and go under the negation of f(c)'s definedness (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1935-two-tickets-unsplit/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-EQ-SILENT"
-reason = "under t400's decided default one-value the end is four conditioned finals, T = g(f(c)) and a each cut by g(b) and by the bound h(X), split on whether T meets g(b) and whether it meets h's instances (end.toml's argument, c26's shape); kore.k splits on a left side with a variable only where it is the one open verdict, so it splits on neither and answers the lesser ticket KK-EQ-SILENT"
+# definedness). Each control's end.toml states the conditioned end. The undefined-rhs-does-not-block
+# documents of c741, c742, c790, c791 and c794 had expectation waivers here (ticket KK-EQ-SILENT);
+# since EQSILENT3 (2026-12-02) kore.k splits on the residual's definedness at the step (rule
+# t03-rhs-undefined-split) and each ends at that block's end. c1935-two-tickets-unsplit had one too;
+# since EQSILENT3 (k-rust-a8's ruling of 2026-12-02 withdrawing var-alone) kore.k splits on both its
+# open verdicts (rule t423-condnf-var-several) and it ends at its [default_end].
 
 [[waiver]]
 check = "expectation"

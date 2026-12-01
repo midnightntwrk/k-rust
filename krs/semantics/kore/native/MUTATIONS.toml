@@ -3107,10 +3107,12 @@ id = "rhs-undefined-not-final-dropped"
 misunderstanding = "under kk:t03-applied-rule-blocks's undefined-rhs-does-not-block, where a step's one successor rests on a residual of unknown definedness the state does not hold (t13's rest, a hook's rest), the run goes on only from the successor under the residual's \\ceil, and where the residual has no value the state gives nothing (against that reading: there the right side denotes nothing, the rule has been tried and failed, the rules of the next number are tried, and the state is final where none applies; the finals are the union of the two branches', kk:t423-unstated-fact-conditional-end (5), ../SCHEMA.md 2.3, CONDNF). The edit drops the state's branch under \\not of the \\ceil from the split (rule t03-rhs-undefined-split, kore.k section 5b), leaving the successor's. native/controls/c741-resid-dropped-by-step's kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml is the expected killer (end d under \\ceil(root(2.0, 2)) and go under its \\not; taken, d under the \\ceil alone), and so are c742's, c790's, c791's and c794's documents of that reading. Not run (EQSILENT3) [premise: silent]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
+  find = '''T:KorePattern, Res, I, Q, Seen, Fs, FL)
+        => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
                    judgeReqs(Cx, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], dropAt(Res, I)),
                    ListItem('''
-  replace = '''        => explore(Cx, Rs, Sg, ListItem('''
+  replace = '''T:KorePattern, _, _, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem('''
 
 [[mutation]]
 id = "resid-defined-read-unknown"
