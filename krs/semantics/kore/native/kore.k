@@ -3707,7 +3707,9 @@ module KORE-NATIVE
                 | valuedAt(Facts, KoreSymbolId)                       [function, total, symbol(valuedAt)]
                 | sameResult(Map, KoreSymbolId, KoreSymbolId)         [function, total, symbol(sameResult)]
                 | unitSameResult(SymDecl, SymDecl)                    [function, total, symbol(unitSameResult)]
-  rule unitNoModel(facts(Fu, Di, In, At, Sy)) => unitNoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  // Every walk over the symbols here is an orBool, the same for every visit order, so it visits them
+  // in the text's order (symIds, section 2), never the open order of the symbol map's keys_list.
+  rule unitNoModel(facts(Fu, Di, In, At, Sy)) => unitNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule unitNoModelIn(_, .List) => false
   rule unitNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
     => unitClash(facts(Fu, Di, In, At, Sy), C, unitOf(Sy, At, C)) orBool unitNoModelIn(facts(Fu, Di, In, At, Sy), L)
@@ -3715,7 +3717,7 @@ module KORE-NATIVE
   // The four meetings read the symbols of e's result sort whose terms have a value, Vs, the list
   // computed once (unitOfSort, then unitValued) and bound by unitClashIn.
   rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
-    => unitClashIn(facts(Fu, Di, In, At, Sy), C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, keys_list(Sy))))
+    => unitClashIn(facts(Fu, Di, In, At, Sy), C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, symIds(At))))
   rule unitClash(_, _, _) => false [owise]
   rule unitClashIn(Fa, C:KoreSymbolId, E:KoreSymbolId, Vs)
     => (C =/=K E andBool apartWhy(Fa, C, E) ==K noWhy)
@@ -3810,7 +3812,9 @@ module KORE-NATIVE
                 | finOpenIn(Map, Map, List)               [function, total, symbol(finOpenIn)]
                 | finCtorAt(Map, Map, KoreSymbolId)       [function, total, symbol(finCtorAt)]
                 | finArgDecl(Map, SymDecl)                [function, total, symbol(finArgDecl)]
-  rule finNoModel(facts(Fu, Di, In, At, Sy)) => finNoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  // The walks over the symbols in this section are orBool and andBool folds (finAllTake), the same
+  // for every visit order, so they visit the symbols in the text's order (symIds, section 2).
+  rule finNoModel(facts(Fu, Di, In, At, Sy)) => finNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule finNoModelIn(_, .List) => false
   rule finNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
     => finClash(finRec(Sy, At, C), facts(Fu, Di, In, At, Sy), C)
@@ -3821,7 +3825,7 @@ module KORE-NATIVE
   // symbol computes none of them.
   rule [t405-finite-carrier-no-model]: finClash(true, facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
     => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
-       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, keys_list(Sy))))
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, symIds(At))))
   rule finClash(false, _, _) => false
   rule finRec(Sy, At, C:KoreSymbolId) => finRecDecl(At, {Sy:Map [ C ]}:>SymDecl) requires C in_keys(Sy)
   rule finRec(_, _, _) => false [owise]
@@ -3830,7 +3834,7 @@ module KORE-NATIVE
   rule finSort(At, S:KoreSort) => domainSort(At, S, "BOOL.Bool")
   rule sortAmong(_, .KoreSorts) => false
   rule sortAmong(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortAmong(S, As)
-  rule finOpen(facts(Fu, _, _, At, Sy)) => finOpenIn(At, Sy, keys_list(Sy)) orBool finInjOpen(Fu, Sy, keys_list(Sy), finBoolSorts(At, Sy, keys_list(Sy), .List))
+  rule finOpen(facts(Fu, _, _, At, Sy)) => finOpenIn(At, Sy, symIds(At)) orBool finInjOpen(Fu, Sy, symIds(At), finBoolSorts(At, Sy, symIds(At), .List))
   rule finOpenIn(_, _, .List) => false
   rule finOpenIn(At, Sy, ListItem(C:KoreSymbolId) L) => finCtorAt(At, Sy, C) orBool finOpenIn(At, Sy, L)
   rule finOpenIn(At, Sy, ListItem(_) L) => finOpenIn(At, Sy, L) [owise]
@@ -4045,7 +4049,7 @@ module KORE-NATIVE
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
   rule finNoBase(facts(Fu, _, _, At, Sy), C:KoreSymbolId) => finNoBaseAt(finPlainCtor(Fu, At, Sy, C), At, Sy, C)
-  rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))
+  rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))
   rule finNoBaseAt(false, _, _, _) => false
   rule finPlainCtor(Fu, At, Sy, C:KoreSymbolId)
     => symHas(At, C, #token("constructor", "KoreId")) andBool finTakes({Sy:Map [ C ]}:>SymDecl, resultOf({Sy:Map [ C ]}:>SymDecl))
@@ -4076,9 +4080,9 @@ module KORE-NATIVE
   rule finTakes(_, _) => false [owise]
   // A written apart pair at a sort hooked BOOL.Bool or MINT.MInt (Bool-dispatched on a symbol of
   // such a result sort): the ticket KK-NOMODEL-FINITE-APART (k-rust-a8's ruling (c), 2026-11-30).
-  rule finApartOpen(facts(_, Di, _, At, Sy)) => finApartIn(Di, At, Sy, keys_list(Sy))
+  rule finApartOpen(facts(_, Di, _, At, Sy)) => finApartIn(Di, At, Sy, symIds(At))
   rule finApartIn(_, _, _, .List) => false
-  rule finApartIn(Di, At, Sy, ListItem(F:KoreSymbolId) L) => finApartAt(finFiniteSym(At, Sy, F), Di, F, keys_list(Sy)) orBool finApartIn(Di, At, Sy, L)
+  rule finApartIn(Di, At, Sy, ListItem(F:KoreSymbolId) L) => finApartAt(finFiniteSym(At, Sy, F), Di, F, symIds(At)) orBool finApartIn(Di, At, Sy, L)
   rule finApartIn(Di, At, Sy, ListItem(_) L) => finApartIn(Di, At, Sy, L) [owise]
   rule finApartAt(true, Di, F:KoreSymbolId, Gs) => finApartAny(Di, F, Gs)
   rule finApartAt(false, _, _, _) => false
@@ -4090,14 +4094,14 @@ module KORE-NATIVE
   rule finFiniteDecl(At, sym(_, _, S:KoreSort, _)) => domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "MINT.MInt")
   rule finFiniteDecl(_, _) => false [owise]
   // MINT.MInt at a literal width: the count and the one-way recursive shape, as at Bool.
-  rule finMint(facts(Fu, Di, In, At, Sy)) => finMintIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finMint(facts(Fu, Di, In, At, Sy)) => finMintIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule finMintIn(_, .List) => false
   rule finMintIn(Fa, ListItem(C:KoreSymbolId) L)
     => finMintClash(Fa, C) orBool finCountNoModel(Fa, C, "MINT.MInt") orBool finMintIn(Fa, L)
   rule finMintIn(Fa, ListItem(_) L) => finMintIn(Fa, L) [owise]
   rule finMintClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
     => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
-       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, keys_list(Sy))))
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, symIds(At))))
     requires finHookedCtor(At, Sy, C, "MINT.MInt") andBool finTakes({Sy:Map [ C ]}:>SymDecl, resultOf({Sy:Map [ C ]}:>SymDecl))
              andBool finCapOf(At, resultOf({Sy:Map [ C ]}:>SymDecl)) >Int 0
   rule finMintClash(_, _) => false [owise]
@@ -20336,7 +20340,7 @@ module KORE-NATIVE
   syntax List ::= injSyms(Map, List)                           [function, total, symbol(injSyms)]
                 | valuedPairs(KoreSymbolId, List, Set)         [function, total, symbol(valuedPairs)]   // F, the written pairs, facts
   syntax Set  ::= injItems(Map, Map, List, Set, List)          [function, total, symbol(injItems)]   // symbols, attributes, the injection symbols, facts, the written pairs
-                | valClosure(Map)                              [function, total, symbol(valClosure)]
+                | valClosure(List)                             [function, total, symbol(valClosure)]   // the valued pairs
                 | valCones(Map, List)                          [function, total, symbol(valCones)]
                 | valCone(Map, KoreSort, List, Set)            [function, total, symbol(valCone)]
   rule injSyms(_, .List) => .List
@@ -20344,7 +20348,7 @@ module KORE-NATIVE
     requires symHasNamed(At, F, #token("sortInjection", "KoreId"))
   rule injSyms(At, ListItem(_) L) => injSyms(At, L) [owise]
   rule [t399-closure-facts]: injItems(Sy, At, ListItem(F:KoreSymbolId), Fu, Ps)
-    => SetItem(oneInj(F)) |Set valClosure(supersOf(valuedPairs(F, Ps, Fu), .Map))
+    => SetItem(oneInj(F)) |Set valClosure(valuedPairs(F, Ps, Fu))
     requires injSym(Sy, At, F)
   rule injItems(_, _, _, _, _) => .Set [owise]
   // The written pairs (subPairs) whose one-value sentence of F is written too. A pair of the closure
@@ -20356,8 +20360,10 @@ module KORE-NATIVE
     => ListItem(subPair(A, B)) valuedPairs(F, L, Fu)
     requires inst(F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) in Fu
   rule valuedPairs(F:KoreSymbolId, ListItem(_) L, Fu) => valuedPairs(F, L, Fu) [owise]
-  // Their closure, walked as section 18's coneFrom walks the relation's.
-  rule valClosure(M) => valCones(M, keys_list(M))
+  // Their closure, walked as section 18's coneFrom walks the relation's: a |Set union over the
+  // pairs' lower sorts, visited in the order of the pairs (pairLows, section 18), never the open
+  // order of the map's keys_list.
+  rule valClosure(Vp) => valCones(supersOf(Vp, .Map), pairLows(Vp, .Set))
   rule valCones(_, .List) => .Set
   rule valCones(M, ListItem(A:KoreSort) L) => valCone(M, A, supersAt(M, A), .Set) |Set valCones(M, L)
   rule valCones(M, ListItem(_) L) => valCones(M, L) [owise]
@@ -20908,7 +20914,8 @@ module KORE-NATIVE
   // Section 3's no model under the unit law (unitClash) asks, at a unit-law symbol c with unit e,
   // which symbols D of e's result sort (sameResult(Sy, D, E)) have a value and which of those are
   // apart; a symbol of another result sort takes no part in any of the four meetings.
-  // unitOfSort(Sy, E, keys_list(Sy)) is that list, in keys_list's order; unitValued (section 3)
+  // unitOfSort(Sy, E, symIds(At)) is that list, in the text's order (symIds, section 2; every
+  // reader of it is an orBool over its members, so no order is read); unitValued (section 3)
   // keeps those whose terms have a value, and unitClashIn reads that list, computed once. Over all
   // symbols the pair walk read every symbol at each symbol, every operand of andBool and orBool
   // evaluated, so each symbol's valuedAt and apartWhy were computed once per symbol: a number of
@@ -21200,11 +21207,14 @@ module KORE-NATIVE
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
     => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
-  // text's one injection, and the pairs where it gives each element one element.
+  // text's one injection, and the pairs where it gives each element one element. injItems reads
+  // whether the injection symbols are exactly one, which no order changes, so they are listed in
+  // the text's order (symIds, section 2); the cones and meetings are each a |Set union over the
+  // sorts with a written supersort, visited in the order of the written pairs (pairLows).
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
-    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
+    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, symIds(At)), Fu, Ps)
+             |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
 
   // ---- a cell below its collection (T260)
   //
@@ -21264,12 +21274,12 @@ module KORE-NATIVE
   // and its cone (coneList, every sort reached from X upward) are commonBelow, X among them. A sort
   // with no written supersort is below no other, so it meets another only as itself.
   syntax SubItem ::= commonBelow(KoreSort, KoreSort) [symbol(commonBelow)]
-  syntax Set  ::= meetItems(Map)                  [function, total, symbol(meetItems)]
+  syntax Set  ::= meetItems(Map, List)            [function, total, symbol(meetItems)]   // each sort's written supersorts, the written pairs
                 | meetsAt(Map, List)              [function, total, symbol(meetsAt)]
                 | meetPairs(List, List)           [function, total, symbol(meetPairs)]
                 | meetOne(KoreSort, List)         [function, total, symbol(meetOne)]
   syntax List ::= coneList(Map, List, Set)        [function, total, symbol(coneList)]   // .., to visit, seen
-  rule meetItems(M) => meetsAt(M, keys_list(M))
+  rule meetItems(M, Ps) => meetsAt(M, pairLows(Ps, .Set))
   rule meetsAt(_, .List) => .Set
   rule meetsAt(M, ListItem(X:KoreSort) L)
     => meetPairs(ListItem(X) coneList(M, supersAt(M, X), SetItem(X)), ListItem(X) coneList(M, supersAt(M, X), SetItem(X))) |Set meetsAt(M, L)
@@ -21305,19 +21315,25 @@ module KORE-NATIVE
   syntax Map  ::= supersOf(List, Map)      [function, total, symbol(supersOf)]
   syntax List ::= supersAt(Map, KoreSort)  [function, total, symbol(supersAt)]
   // The cones are visited in the order of the written pairs (KEYSORDER2: never the open order of
-  // the map's keys_list): each pair's lower sort A is a key of the map, each key is some pair's A,
-  // and a sort visited twice adds its one cone twice, which the union keeps once.
+  // the map's keys_list): pairLows(Ps, .Set) lists each pair's lower sort A once, at its first
+  // pair, and these are exactly the keys of supersOf(Ps, .Map) (each pair's A is a key of the map,
+  // each key is some pair's A). The cones are a |Set union over them, the same for every order.
   syntax Set  ::= subClosure(Map, List)                    [function, total, symbol(subClosure)]   // each sort's written supersorts, the written pairs
-                | subCones(Map, List)                      [function, total, symbol(subCones)]   // .., the written pairs to visit
+                | subCones(Map, List)                      [function, total, symbol(subCones)]   // .., the sorts with a written supersort
                 | coneFrom(Map, KoreSort, List, Set)       [function, total, symbol(coneFrom)]   // .., the sort, to visit, seen
+  syntax List ::= pairLows(List, Set)                      [function, total, symbol(pairLows)]   // the written pairs, the lower sorts met
+  rule pairLows(.List, _) => .List
+  rule pairLows(ListItem(subPair(A:KoreSort, _:KoreSort)) L, Sn) => pairLows(L, Sn) requires A in Sn
+  rule pairLows(ListItem(subPair(A:KoreSort, _:KoreSort)) L, Sn) => ListItem(A) pairLows(L, Sn SetItem(A)) requires notBool A in Sn
+  rule pairLows(ListItem(_) L, Sn) => pairLows(L, Sn) [owise]
   rule supersOf(.List, M) => M
   rule supersOf(ListItem(subPair(A:KoreSort, B:KoreSort)) L, M) => supersOf(L, M:Map [ A <- ListItem(B) supersAt(M, A) ])
   rule supersOf(ListItem(_) L, M) => supersOf(L, M) [owise]
   rule supersAt(M, A:KoreSort) => {M:Map [ A ]}:>List requires A in_keys(M)
   rule supersAt(M, A:KoreSort) => .List requires notBool A in_keys(M)
-  rule subClosure(M, Ps) => subCones(M, Ps)
+  rule subClosure(M, Ps) => subCones(M, pairLows(Ps, .Set))
   rule subCones(_, .List) => .Set
-  rule subCones(M, ListItem(subPair(A:KoreSort, _:KoreSort)) L) => coneFrom(M, A, supersAt(M, A), .Set) |Set subCones(M, L)
+  rule subCones(M, ListItem(A:KoreSort) L) => coneFrom(M, A, supersAt(M, A), .Set) |Set subCones(M, L)
   rule subCones(M, ListItem(_) L) => subCones(M, L) [owise]
   rule coneFrom(_, _, .List, _) => .Set
   rule coneFrom(M, A:KoreSort, ListItem(B:KoreSort) Ws, Sn) => coneFrom(M, A, Ws, Sn) requires B in Sn
