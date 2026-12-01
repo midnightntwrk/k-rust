@@ -112,6 +112,13 @@ module MAIN
 endmodule []
 "#;
 
+/// A leaf as [`leaves`] gives it: its term, its readings, and the open point it stopped at.
+type Leaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    Option<String>,
+);
+
 /// Each leaf of the run from `start` in `mode` under `named`: its term, its readings, and the
 /// open point it stopped at, if any.
 fn leaves(
@@ -119,11 +126,7 @@ fn leaves(
     start: &str,
     mode: ReadingMode,
     named: NamedReadings,
-) -> Vec<(
-    k_rust_backend::term::Term,
-    Vec<(String, String)>,
-    Option<String>,
-)> {
+) -> Vec<Leaf> {
     let leaves: Vec<ExecutionLeaf> = k_rust_backend::rewrite::execute_with_solver(
         definition,
         Pattern {
@@ -186,11 +189,6 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     let definition = definition_of(FUNCTIONAL_TEXT);
     let g = internal_term(&definition, "g{}()");
     let run = |mode, ids: &[&str]| leaves(&definition, "q{}()", mode, named(ids));
-    type Leaf = (
-        k_rust_backend::term::Term,
-        Vec<(String, String)>,
-        Option<String>,
-    );
     let ends_at_g_with = |leaves: &[Leaf], wanted: (&str, &str), other: (&str, &str)| {
         matches!(leaves, [(term, readings, None)]
             if *term == g && has(readings, wanted) && !has(readings, other))
@@ -235,31 +233,30 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
 #[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn an_injective_term_rests_on_one_value() {
     let definition = definition_of(FUNCTIONAL_TEXT);
-    for (start, end) in [("r{}()", "h{}()")] {
-        let end = internal_term(&definition, end);
-        let default = leaves(
-            &definition,
-            start,
-            ReadingMode::Default,
-            NamedReadings::default(),
-        );
-        assert!(
-            matches!(default.as_slice(), [(term, readings, None)]
-                if *term == end && one_value(readings) && !has(readings, FUNCTIONAL_AXIOM)),
-            "{start}: {default:#?}"
-        );
-        let strict = leaves(
-            &definition,
-            start,
-            ReadingMode::Strict,
-            NamedReadings::default(),
-        );
-        assert!(
-            matches!(strict.as_slice(), [(term, _, Some(point))]
-                if *term != end && point == POINT),
-            "{start}: {strict:#?}"
-        );
-    }
+    let (start, end) = ("r{}()", "h{}()");
+    let end = internal_term(&definition, end);
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && !has(readings, FUNCTIONAL_AXIOM)),
+        "{start}: {default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, _, Some(point))]
+            if *term != end && point == POINT),
+        "{start}: {strict:#?}"
+    );
 }
 
 /// `s => m(b)` writes `b`, of which nothing is written (t400's `one-value`), beside `m`, written
@@ -350,7 +347,8 @@ fn a_step_to_a_written_selected_term_rests_on_one_value() {
 
 /// Steps whose right side writes the selected `doneB`, `doneS` or `doneI`, at which the step's
 /// answer is settled by something else before any successor exists: `refused` writes
-/// `memsetBytes` (`BYTES.memset`, no evaluator, no equation) at constructor-like arguments, so
+/// `memsetBytes` (`BYTES.memset`, no equation) at constructor-like arguments past the end of its
+/// bytes (kk:t179-memset-bounds, off the hook's stated values, which it is not evaluated at), so
 /// the step is the unsupported-hook refusal; `held`'s `requires` reads `2 ^Int -1`
 /// (int-pow-negative, kk:t202-int-pow-negative), at which a strict run stops before the step;
 /// `blocked` writes `chrChar(-1)`, which has no value under chr-ord-off-range's default
@@ -377,7 +375,7 @@ module MAIN
   symbol doneI{}(SortInt{}) : SortC{} [constructor{}()]
   axiom{} \rewrites{SortC{}}(
       \and{SortC{}}(refused{}(), \top{SortC{}}()),
-      doneB{}(memsetBytes{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("0"), \dv{SortInt{}}("2"),
+      doneB{}(memsetBytes{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("1"), \dv{SortInt{}}("5"),
           \dv{SortInt{}}("120")))
   ) [label{}("refused")]
   axiom{} \rewrites{SortC{}}(

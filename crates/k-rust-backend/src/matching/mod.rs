@@ -457,8 +457,110 @@ pub(crate) fn instance_one_value_owing(
     rule: &crate::rule::RewriteRule,
     substitution: &Substitution,
 ) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
+    instance_one_value_owing_at(rule, substitution).map(|(resting, _)| resting)
+}
+
+/// What an instance of an equation owes of the constructor counts its bindings rest on
+/// ([`instance_one_value_owing`]), for an attempt that asks them only where its outcome rests on
+/// them (`simplify::apply_equation_instance`).
+pub(crate) struct OwedCounts {
+    /// The constructors whose readings the instance owes, one per reading.
+    pub(crate) resting: Vec<std::sync::Arc<crate::term::Symbol>>,
+    /// Whether a variable bound to a term owing one of them stands in a position of the
+    /// `requires` that is not positive ([`occurs_not_positive`]).
+    pub(crate) refutation_rests: bool,
+}
+
+impl OwedCounts {
+    /// Nothing owed.
+    pub(crate) fn none() -> Self {
+        Self {
+            resting: Vec::new(),
+            refutation_rests: false,
+        }
+    }
+}
+
+/// [`OwedCounts`] of the instance of `rule` under `substitution`, or the fact some binding misses
+/// whatever a constructor reading says ([`instance_one_value_owing`]).
+///
+/// The instance at a binding `X ↦ P` is the union over the elements `x` of `P` of the instance
+/// at `X = x`: it carries `X ∈ P` beside `X`, membership, not equality, where `P`'s one value is
+/// not established. Its `requires` is decided with `P` written in place of `X`, which is that
+/// instance where `P` denotes one element. Held, the instance is used, and that rests on `P`'s
+/// one value: the counts are asked there. Refuted, the refutation carries to every element of
+/// `P` where no such `X` stands in a position that is not positive: an atom at a positive
+/// position is false of `P` by the apartness or the emptiness of what it compares, which each
+/// element of `P` inherits, so the instance is refuted in every reading of the counts and asks
+/// none. An atom at a negative position is false where what it compares is the same pattern,
+/// `\equals(P, a)` true at `P = a`, which an element `x` of a `P` of several elements need not
+/// be (`\equals(x, a)` states `a` is `x` alone); there the refutation rests on the counts too.
+pub(crate) fn instance_counts_owed(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Result<OwedCounts, MissingFact> {
+    let (resting, owing) = instance_one_value_owing_at(rule, substitution)?;
+    let refutation_rests = !owing.is_empty()
+        && rule
+            .requires
+            .iter()
+            .any(|predicate| occurs_not_positive(predicate, true, &owing));
+    Ok(OwedCounts {
+        resting,
+        refutation_rests,
+    })
+}
+
+/// Whether one of `variables` occurs in `predicate`, read at a position of polarity `positive`,
+/// at a position that is not positive: under a `\not`, in an `\implies`' premise, under an
+/// `\iff`, or in a `\floor` or an absence (each the negation of a membership).
+fn occurs_not_positive(
+    predicate: &crate::rule::Predicate,
+    positive: bool,
+    variables: &[&Variable],
+) -> bool {
+    use crate::rule::Predicate;
+    let in_term = |term: &Term| {
+        variables
+            .iter()
+            .any(|variable| term.attributes().variables.contains(*variable))
+    };
+    match predicate {
+        Predicate::True | Predicate::False => false,
+        Predicate::Term(term) | Predicate::Ceil(term) | Predicate::Defined(term) => {
+            !positive && in_term(term)
+        }
+        Predicate::Equals(left, right) | Predicate::In(left, right) => {
+            !positive && (in_term(left) || in_term(right))
+        }
+        Predicate::Floor(term) => in_term(term),
+        Predicate::Absent(absence) => in_term(absence.key()) || in_term(absence.rest()),
+        Predicate::Not(inner) => occurs_not_positive(inner, !positive, variables),
+        Predicate::Exists(_, inner) | Predicate::Forall(_, inner) => {
+            occurs_not_positive(inner, positive, variables)
+        }
+        Predicate::And(inner) | Predicate::Or(inner) => inner
+            .iter()
+            .any(|predicate| occurs_not_positive(predicate, positive, variables)),
+        Predicate::Implies(premise, conclusion) => {
+            occurs_not_positive(premise, !positive, variables)
+                || occurs_not_positive(conclusion, positive, variables)
+        }
+        Predicate::Iff(left, right) => [left, right].into_iter().any(|side| {
+            occurs_not_positive(side, true, variables)
+                || occurs_not_positive(side, false, variables)
+        }),
+    }
+}
+
+/// [`instance_one_value_owing`], with the variables whose bindings owe a reading.
+fn instance_one_value_owing_at<'s>(
+    rule: &crate::rule::RewriteRule,
+    substitution: &'s Substitution,
+) -> Result<(Vec<std::sync::Arc<crate::term::Symbol>>, Vec<&'s Variable>), MissingFact> {
     let mut in_predicates = None::<BTreeSet<Variable>>;
     let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
+    let mut owing = Vec::new();
     for (variable, value) in substitution.iter() {
         if variable.kind != crate::term::VariableKind::Element
             || matches!(value.kind(), TermKind::Variable(_))
@@ -472,7 +574,11 @@ pub(crate) fn instance_one_value_owing(
         {
             continue;
         }
-        for symbol in missing_one_value_owing(value)? {
+        let owed = missing_one_value_owing(value)?;
+        if !owed.is_empty() {
+            owing.push(variable);
+        }
+        for symbol in owed {
             let reading = symbol.attributes.value_count_reading();
             if !resting
                 .iter()
@@ -482,7 +588,7 @@ pub(crate) fn instance_one_value_owing(
             }
         }
     }
-    Ok(resting)
+    Ok((resting, owing))
 }
 
 /// The variables of `rule`'s predicates: its `requires`, its `ensures`, the `ensures` of each

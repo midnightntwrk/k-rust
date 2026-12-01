@@ -186,7 +186,17 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// step also takes `applied-blocks` of `rule-blocks-with-undefined-result` there
 /// (kk:t03-applied-rule-blocks): under it those instances are no final configuration, under
 /// `undefined-rhs-does-not-block` they would be, d having no rule of a larger priority number.
-fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: bool) {
+///
+/// `counted` says whether deciding that the sibling may apply rests on a constant's count
+/// ([`ONE_VALUE`]): where its `requires` holds at the constant it binds, the instance is used
+/// there, which reads the count (the instance carries `X ∈ a`, and `a` is its one element only
+/// under `one-value`).
+fn assert_reads_in_order(
+    definition: &BackendDefinition,
+    source: &str,
+    blocks: bool,
+    counted: bool,
+) {
     let subject = Pattern {
         term: internal_term(definition, source),
         constraints: Vec::new(),
@@ -218,6 +228,9 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: b
     let mut expected = vec!["kk:t214-eq-nonexec-owise#in-order"];
     if blocks {
         expected.insert(0, "kk:t03-applied-rule-blocks#applied-blocks");
+    }
+    if counted {
+        expected.push("kk:t400-ctor-functional#one-value");
     }
     assert_eq!(ids.into_iter().collect::<Vec<_>>(), expected, "{source}");
 }
@@ -640,7 +653,7 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         )],
         "strict"
     );
-    assert_reads_in_order(&at_one, "Lblc{}()", false);
+    assert_reads_in_order(&at_one, "Lblc{}()", false, false);
     for mode in MODES {
         assert_eq!(
             run_from(&at_two, "Lblc{}()", mode)
@@ -713,7 +726,7 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         )],
         "strict"
     );
-    assert_reads_in_order(&definition, "Lbld{}()", true);
+    assert_reads_in_order(&definition, "Lbld{}()", true, false);
 }
 
 /// At `source`, an application an owise equation applies to where a non-executable sibling may
@@ -837,7 +850,68 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         )],
         "strict naming one-value"
     );
-    assert_reads_in_order(&at_a, "Lbld{}()", true);
+    // In default mode the sibling's `requires` a = a holds at `a`, so its instance at X ∈ a is
+    // used, which reads `a`'s count.
+    assert_reads_in_order(&at_a, "Lbld{}()", true, true);
+}
+
+/// [`beside_a_conditional_nonexecutable_sibling`] with the sibling's `requires` negated:
+/// f(X) = b requires `\not(X = a)`.
+fn beside_a_negated_nonexecutable_sibling(start: &str) -> BackendDefinition {
+    let sibling = r#"axiom{R} \implies{R}(\and{R}(\not{R}(\equals{SortS{}, R}(VarX:SortS{}, Lbla{}())), \and{R}(\in{SortS{}, R}(X0:SortS{}, VarX:SortS{}), \top{R}())), \equals{SortS{}, R}(Lblf{}(X0:SortS{}), \and{SortS{}}(Lblb{}(), \top{SortS{}}()))) [label{}("hidden"), non-executable{}()]"#;
+    definition(
+        1,
+        start,
+        &[
+            sibling.to_owned(),
+            equation(
+                Some(&negated_siblings(&[])),
+                &["VarO:SortS{}"],
+                "Lblc{}()",
+                r#"label{}("otherwise"), owise{}()"#,
+            ),
+        ],
+    )
+}
+
+/// The cause of the refutation at f(b) above taking no reading: X = a stands positively in the
+/// sibling's `requires`, and `b`'s apartness from `a` carries to every element of `b`, so the
+/// instance at X ∈ b is refuted whatever `b` counts. Negated, the sibling's `requires` at f(a) is
+/// refuted where `a` is one element, but under kk:t400-ctor-functional's `at-least-one` an
+/// element x of `a` need not equal `a` (`\equals(x, a)` states that `a` is x alone), so there the
+/// instance may apply: the refutation rests on `a`'s count. A strict run naming nothing stops at
+/// it; one naming `one-value`, and a default-mode run, refute the sibling and apply the owise
+/// equation.
+#[test]
+fn a_refutation_at_a_negative_position_rests_on_the_count() {
+    let at_a = beside_a_negated_nonexecutable_sibling("Lblf{}(Lbla{}())");
+    let c = printed(&at_a, "Lblc{}()");
+    assert_eq!(
+        run(&at_a, ReadingMode::Strict),
+        [(
+            printed(&at_a, "Lbld{}()"),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        )],
+        "strict"
+    );
+    assert_eq!(
+        run_from_naming(
+            &at_a,
+            "Lbld{}()",
+            ReadingMode::Strict,
+            one_value_named(ReadingMode::Strict)
+        )
+        .into_iter()
+        .map(|(term, point, _)| (term, point))
+        .collect::<Vec<_>>(),
+        [(c.clone(), None)],
+        "strict naming one-value"
+    );
+    assert_eq!(
+        run_with_readings(&at_a, ReadingMode::Default),
+        [(c, vec![ONE_VALUE], None)],
+        "default"
+    );
 }
 
 /// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its
