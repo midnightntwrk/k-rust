@@ -10,7 +10,7 @@
 //! one (t523 (5)).
 
 use k_rust_backend::{
-    builtin::UnsupportedHookReason,
+    builtin::{ChosenClass, HookOutcome, UnsupportedHookReason, chosen_value},
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
@@ -142,7 +142,10 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
 fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
     let definition = definition();
     for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
-        for (symbol, expected) in [("maxFloat", "1.5f"), ("minFloat", "1.0")] {
+        for (symbol, expected) in [
+            ("maxFloat", "1.50000000e+00p24x8"),
+            ("minFloat", "1.0000000000000000e+00p53x11"),
+        ] {
             for (left, right) in [("1.5f", "1.0"), ("1.0", "1.5f")] {
                 let source = apply(symbol, left, right);
                 let (term, diagnostics) =
@@ -157,18 +160,19 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
         }
     }
     let source = apply("maxFloat", "1.0f", "1.0");
-    let (term, diagnostics) = simplified(&definition, &source);
+    let (term, _) = simplified(&definition, &source);
     assert_eq!(term, internal_term(&definition, &source), "{source}");
-    assert!(
-        diagnostics.iter().any(|diagnostic| matches!(
-            diagnostic,
-            BackendDiagnostic::UnsupportedHookUnevaluated {
-                hook,
-                reason: UnsupportedHookReason::Unspecified { detail, .. },
-            } if hook == "FLOAT.max" && detail.contains("kk:t523-float-max-min (5)")
-        )),
-        "{source}: {diagnostics:?}"
-    );
+    // The cause: the class float-destination at one value, and no class where the values differ.
+    let class = |left: &str, right: &str| {
+        let arguments = [
+            internal_term(&definition, &float(left)),
+            internal_term(&definition, &float(right)),
+        ];
+        chosen_value("FLOAT.max", &arguments, HookOutcome::Unknown, false)
+            .map(|chosen| chosen.class)
+    };
+    assert_eq!(class("1.0f", "1.0"), Some(ChosenClass::FloatDestination));
+    assert_eq!(class("1.5f", "1.0"), None);
 }
 
 /// Work in no reading scope withholds at a mixed `/Float`, in either evaluation mode: the

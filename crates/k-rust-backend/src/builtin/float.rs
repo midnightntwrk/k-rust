@@ -308,12 +308,15 @@ impl BinaryOperation {
 /// The maximum (minimum) of two floats is one of the two, the one of larger (smaller) value
 /// where their values differ: the operand itself, in its own format, so no destination format
 /// arises (kk:t523-float-max-min, its ruling and (2): `maxFloat(1.5f, 1.0)` is `1.5f`,
-/// `minFloat(1.5f, 1.0)` is `1.0`). [`Self::selected`] gives it. Where neither operand's value
+/// `minFloat(1.5f, 1.0)` is `1.0`; kk:t821-float-max-min-formats (3), settled, at two formats:
+/// `maxFloat(1.0, 2.0f)` is `2.0f`). [`Self::selected`] gives it. Where neither operand's value
 /// is below the other's, two operands of one value (`1.0f` and `1.0`, either zero beside either
 /// zero, two infinities of one sign) or two NaNs, the sentences name no one of the two, so which
-/// operand, and so which format, is the result is open (kk:t523-float-max-min (5): "the same
-/// case as the zeros"; class `float-destination`). k-rust's pick there, applied only in an
-/// execution, which marks it, is the binary64 operand ([`Self::picked`]).
+/// operand, and so which format, is the result is unstated (kk:t523-float-max-min (5): "the same
+/// case as the zeros"; kk:t821-float-max-min-formats (4): one of the two data, the text naming
+/// neither, no open point; class `float-destination`). k-rust's pick there, applied only in an
+/// execution, which marks it, is the binary64 operand ([`Self::picked`]). (t821 (7) rules no
+/// NaN or infinite operand; this reading of them is k-rust's, as at one format.)
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MixedPair {
     left: KFloat,
