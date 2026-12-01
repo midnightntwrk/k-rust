@@ -7573,9 +7573,9 @@ module KORE-NATIVE
   // A written equation between constructor terms (equalitiesOf, ctorEqForm) is read in each of its
   // three forms; ctorEqForm is the one test of both places.
   rule readAxiom(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
-    => fnApp(A, At) orBool fnApp(B, At) orBool ctorEqForm(Sy, At, P, A, B)
+    => fnApp(A, At) orBool fnApp(B, At) orBool ctorEqForm(Sy, At, P, A, B) orBool iteTrueEq(Sy, At, A, B) orBool iteTrueEq(Sy, At, B, A)
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
-    => fnApp(A, At) orBool fnApp(B, At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
+    => fnApp(A, At) orBool fnApp(B, At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B) orBool iteTrueEq(Sy, At, A, B) orBool iteTrueEq(Sy, At, B, A)
   rule readAxiom(\forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { S:KoreSort , R:KoreSort } ( X , C:KorePattern ) ,
                    \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
     => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)   // factOf reads no \forall: no fact of this form
@@ -20340,6 +20340,37 @@ module KORE-NATIVE
   syntax KorePatterns ::= iteArgs(KorePattern) [function, total, symbol(iteArgs)]
   rule iteArgs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => Ps
   rule iteArgs(_) => .KorePatterns [owise]
+
+  // KK-ITE-SENTENCE-PER-INSTANCE (lane SINGLESA3). A sentence of the text's own that applies F at an
+  // instance passing iteApp's test, \equals(F{S..}(C, X, Y), Z) (alone, or as the conclusion of an
+  // \implies, in either order), where C is a Bool literal, the branch C chooses is the term Z itself,
+  // and the branch not chosen is an element variable or a \dv whose literal kore.k reads (Int's or
+  // Bool's, one element each: kk:t405-hook-attribute [ruling.kore] (3)), is true of the hook's value
+  // at every valuation: by kk:t32-keq-ite at the instance (kk:t454-sort-parametric-hook-signature
+  // [ruling.kore] (2)) the left side is the chosen branch wherever the three arguments have values
+  // (kk:t30-hooks-strict), the condition and the branch not chosen have one value each, and so the
+  // left side denotes what Z denotes, at every valuation, whatever Z is (Z having no value, both are
+  // empty). A sentence true of the hook's value adds no value and denies no model (kk:t336-ite-own-hook
+  // [ruling] and reason (4)): read so, it is no sentence the evaluation must set aside (readAxiom,
+  // section 6), and F's applications keep the hook's value. A condition that is no Bool literal, or a
+  // branch not chosen that may have no value (an application, or a \dv whose literal is not read:
+  // KDADDLIT, below), is not decided here, and the sentence stays unread (eqTicket at iteStrict).
+  syntax Bool ::= iteTrueEq(Map, Map, KorePattern, KorePattern)           [function, total, symbol(iteTrueEq)]   // symbols, attributes, the side applying F, the other side
+                | iteHolds(Map, HArgs, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteHolds)]  // attributes, the condition read, X, Y, the other side
+                | iteOneElem(Map, KorePattern)                            [function, total, symbol(iteOneElem)]
+                | iteLitRead(HArgs)                                       [function, total, symbol(iteLitRead)]
+  rule [t336-ite-sentence-true]: iteTrueEq(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))), Z:KorePattern)
+    => iteHolds(At, argOf(At, C, hargs(.List)), X, Y, Z)
+    requires iteApp(Sy, At, `kore'App`(F, Ss, `kore'Patterns`(C, `kore'Patterns`(X, `kore'Patterns`(Y, .KorePatterns)))))
+  rule iteTrueEq(_, _, _, _) => false [owise]
+  rule iteHolds(At, hargs(ListItem(hBool(true))), X:KorePattern, Y:KorePattern, Z:KorePattern) => X ==K Z andBool iteOneElem(At, Y)
+  rule iteHolds(At, hargs(ListItem(hBool(false))), X:KorePattern, Y:KorePattern, Z:KorePattern) => Y ==K Z andBool iteOneElem(At, X)
+  rule iteHolds(_, _, _, _, _) => false [owise]
+  rule iteOneElem(_, `kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule iteOneElem(At, \dv { S:KoreSort } ( L:KoreString )) => iteLitRead(argOf(At, \dv { S } ( L ), hargs(.List)))
+  rule iteOneElem(_, _) => false [owise]
+  rule iteLitRead(hargs(ListItem(_))) => true
+  rule iteLitRead(_) => false [owise]
 
   // The value (evParam, below): the three arguments evaluated, combined as an application's are
   // (consArg: no value where one has none), then the branch the condition's literal chooses.
