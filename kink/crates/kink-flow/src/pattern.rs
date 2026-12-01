@@ -3525,14 +3525,14 @@ fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
 fn unwritable_in(response: &KorePatternSearchResponse) -> Option<String> {
     use IncompleteSearchOutput as I;
     let incomplete = response.incomplete.iter().flat_map(|entry| match entry {
-        I::DepthBound { state }
+        I::DepthBound { state, .. }
         | I::Indeterminate { state, .. }
         | I::Cancelled { state }
         | I::Simplification { state, .. }
         | I::Match { state, .. }
         | I::PlacementBound { state, .. }
         | I::Smt { state, .. } => std::slice::from_ref(state),
-        I::BreadthBound { states } => states.as_slice(),
+        I::BreadthBound { states, .. } => states.as_slice(),
         I::ResultBound => &[],
     });
     response
