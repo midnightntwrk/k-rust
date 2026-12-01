@@ -330,7 +330,22 @@ pub enum DirectAnswer<K = Pattern> {
         parameter: String,
         cause: String,
     },
+    /// `unwritable(<sort>, <entry>)`: a final configuration holds a value of the collection sort
+    /// `sort` that the text's signature names no symbol to write, since no symbol plays a role
+    /// its writing needs; `entry` is the full id of the catalogue entry that rules which symbols
+    /// play a role, [`UNWRITABLE_ENTRY`], and `cause` names the role. The value is settled, only
+    /// its writing is missing; the other finals are not given.
+    Unwritable {
+        sort: Sort,
+        entry: &'static str,
+        cause: String,
+    },
 }
+
+/// The entry an `unwritable` answer names: kk:t794-collection-sort-keys rules that a
+/// collection's unit, element and concatenation are the symbols at its sort hooked with the
+/// role's hook, so a sort with no such symbol has no writing for the values that need the role.
+pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
 
 /// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
 /// took a reading), or a malformed list of named readings. The text says which.
@@ -1077,7 +1092,8 @@ pub fn search_answer_under<K: Clone>(
         | DirectAnswer::Unsupported { .. }
         | DirectAnswer::Exhausted { .. }
         | DirectAnswer::NoModel { .. }
-        | DirectAnswer::CouldNotApply { .. }) => Ok(answer),
+        | DirectAnswer::CouldNotApply { .. }
+        | DirectAnswer::Unwritable { .. }) => Ok(answer),
     }
 }
 
@@ -1297,6 +1313,9 @@ pub enum AnswerKind {
     #[serde(rename = "nomodel")]
     NoModel,
     CouldNotApply,
+    /// `unwritable`, kore.k's spelling of the answer (`unwritable(..)`) and of an end's key:
+    /// the document's `sort` and `reason` (the entry) are its two arguments.
+    Unwritable,
 }
 
 /// The reason of a refused, unsupported or nomodel answer: the entry id or ticket, and the K `String`
@@ -1310,8 +1329,9 @@ pub struct ReasonDocument {
 }
 
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
-/// `{answer, finals?, reason?, cause?, readings, picks}`, `finals` each a KORE JSON v1 document
-/// (a string), `picks` each `{row, pick}`. `readings` is required: a document without it does
+/// `{answer, finals?, reason?, cause?, parameter?, sort?, readings, picks}`, `finals` each a
+/// KORE JSON v1 document (a string), `sort` an `unwritable` answer's sort as KORE text, `picks`
+/// each `{row, pick}`. `readings` is required: a document without it does
 /// not read. `picks` is always written, `[]` when none; a document without it reads as one with
 /// none, as a record written before the member was.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
@@ -1327,6 +1347,10 @@ pub struct RecordDocument {
     /// The registry parameter a `could-not-apply` answer names; absent on every other answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter: Option<String>,
+    /// The collection sort an `unwritable` answer names, as KORE text (k-rust's KORE printer);
+    /// absent on every other answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
     pub readings: Vec<String>,
     #[serde(default)]
     pub picks: Vec<PickOutput>,
@@ -1401,6 +1425,17 @@ impl DirectRecord {
             DirectAnswer::CouldNotApply { cause, .. } => {
                 (AnswerKind::CouldNotApply, None, None, Some(cause.clone()))
             }
+            DirectAnswer::Unwritable { entry, cause, .. } => (
+                AnswerKind::Unwritable,
+                None,
+                Some(reason(entry)?),
+                Some(cause.clone()),
+            ),
+        };
+        let sort = if let DirectAnswer::Unwritable { sort, .. } = &self.answer {
+            Some(sort.to_string())
+        } else {
+            None
         };
         Ok(RecordDocument {
             answer,
@@ -1408,6 +1443,7 @@ impl DirectRecord {
             reason,
             cause,
             parameter,
+            sort,
             readings: self.readings.clone(),
             picks: self.picks.clone(),
         })
@@ -1722,15 +1758,22 @@ pub fn direct_record_under<S: AsRef<str>>(
         readings: ids.clone(),
         ..SearchRequest::new(start)
     };
-    let response: KoreSearchResponse = match backend.search_kore(request) {
-        Ok(response) => response,
-        Err(error) => {
-            return before_search(reason_answer(
-                search_error_reason(&error),
-                format!("the search refuses: {error}"),
-            ));
-        }
-    };
+    let (response, unwritable): (KoreSearchResponse, _) =
+        match backend.search_kore_unwritable(request) {
+            Ok(found) => found,
+            Err(error) => {
+                return before_search(reason_answer(
+                    search_error_reason(&error),
+                    format!("the search refuses: {error}"),
+                ));
+            }
+        };
+    // A final that holds a collection value no symbol of the signature writes
+    // (kk:t794-collection-sort-keys: a role is played only by a symbol hooked with the role's
+    // hook) has a settled value and no writing: the end is `unwritable`, decided where the
+    // answer would otherwise be `finals`. Its state as the response writes it names a plain
+    // symbol for the missing role, so it is not read as an end (`normal_end`).
+    let unwritable = unwritable.into_iter().flatten().next();
     if let Some(parameter) = stopped_at_named(&response, &named) {
         let hypothesis = named
             .reading_of(&parameter)
@@ -1749,17 +1792,35 @@ pub fn direct_record_under<S: AsRef<str>>(
     readings.extend(ids);
     readings.sort();
     readings.dedup();
+    let answer = search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
+        if unwritable.is_some() {
+            return Ok(finals);
+        }
+        let sort = start_sort.ok_or_else(|| {
+            DirectFailure("a start that reads against the module has no sort".to_owned())
+        })?;
+        let finals: Vec<Pattern> = finals
+            .iter()
+            .map(|final_| unit_normal(&laws, final_))
+            .collect();
+        normal_end(&definition, module_name, &sort, &end_start, &finals)
+    })?;
+    let answer = match (answer, unwritable) {
+        (DirectAnswer::Finals(_), Some(value)) => DirectAnswer::Unwritable {
+            sort: k_rust_backend::externalize::sort(&value.sort),
+            entry: UNWRITABLE_ENTRY,
+            cause: format!(
+                "a final holds a value of the collection sort {}, whose writing needs its {}, \
+                 which no symbol of the signature plays: a symbol plays a role only by the role's \
+                 hook (kk:t794-collection-sort-keys)",
+                k_rust_backend::externalize::sort(&value.sort),
+                value.role
+            ),
+        },
+        (answer, _) => answer,
+    };
     Ok(DirectRecord {
-        answer: search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
-            let sort = start_sort.ok_or_else(|| {
-                DirectFailure("a start that reads against the module has no sort".to_owned())
-            })?;
-            let finals: Vec<Pattern> = finals
-                .iter()
-                .map(|final_| unit_normal(&laws, final_))
-                .collect();
-            normal_end(&definition, module_name, &sort, &end_start, &finals)
-        })?,
+        answer,
         readings,
         picks: picks(&response)
             .into_iter()
