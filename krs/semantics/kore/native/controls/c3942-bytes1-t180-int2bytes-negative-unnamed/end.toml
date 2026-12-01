@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c3942-bytes1-t180-int2bytes-negative-unnamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3942-BYTES1-T180-INT2BYTES-NEGATIVE-UNNAMED"
+argument = '''
+The text: c3521-kdhours1-t477-bytes2hex-letter-read's shape (go, c of one Bytes argument, d and LE
+constructors with their one-value, no-confusion and no-junk axioms; LE with K's symbol attribute
+littleEndianBytes and the KORE id kompile writes for that constant, LbllittleEndianBytes), i2b hooked
+BYTES.int2bytes at (N, N, E) : B, function{}() and total{}(), with its one-value axiom written, and
+the rewrite axioms go => c(i2b(-1, 5, LE)) and c(X) => d at X a Bytes variable. The run starts at go.
+The value. LE is K's little-endian constant under both of its marks (kk:t790-hook-constant-recognition
+does not part here). kk:t180-int2bytes-length (settled): at a length N >= 0 Int2Bytes is the N
+low-order bytes in two's complement; at the negative length -1 no sentence states its value and none
+names one. The text writes i2b's one-value axiom, so i2b(-1, 5, LE) denotes exactly one Bytes in
+every model (k-rust-a8's existence ruling, t495, 2026-11-30; kk:t296-total-silent-hook (1), (3)): one
+element no sentence names.
+The steps. go's one successor is c(v), v that Bytes; c(X) => d gives it the successor d, apart from
+go and every c-term, so final (kk:t06-final-configuration). The step reads that v exists, not which
+Bytes it is: {d}, in every model. No open point bears: go, c and d carry constructor{}(), which
+kk:t400-ctor-functional's test does not select, and no right side lacks a value.
+What this control tells. The silent point read as having no value even where the one-value axiom is
+written (t296-silent-none-unread) gives go no successor under kk:t03-applied-rule-blocks's decided
+applied-blocks, {}. Before BYTES1 kore.k answered KK-WAVE0-S2-BYTES-UNNAMED at a negative length.
+'''
+
+[[end]]
+finals = ['Lbld{}()']

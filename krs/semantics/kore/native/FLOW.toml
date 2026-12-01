@@ -700,10 +700,11 @@ cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
 reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
 
-# c309 (KDHOURS2): its end is c of the unnamed application bh at the one byte 0xab, which holds a
-# Bytes value; the end writes it in G10's form (branch kdg10bytes), \dv{SortB{}}("\xab"). Until G10
-# lands kore.k writes no Bytes value in an end and answers KK-WAVE0-S2-BYTES-END. `reaches` is kore.k's
-# answer by krust krun of kdhours1's kompiled kore.k at c054af56e2 (2026-11-30), read with answer.ts.
+# c309 (KDHOURS2; BYTES1): its default end is c of the application bh at the one byte 0xab (since
+# BYTES1 t468's rest residual, bh's one-value axiom unwritten), which holds a Bytes value; the end
+# writes it in G10's form (branch kdg10bytes), \dv{SortB{}}("\xab"). Until G10 lands kore.k writes no
+# Bytes value in an end and answers KK-WAVE0-S2-BYTES-END. `reaches` is kore.k's answer by krust krun
+# of kdhours1's kompiled kore.k at c054af56e2 (2026-11-30), read with answer.ts.
 # The waiver goes when G10 lands.
 [[waiver]]
 check = "expectation"
@@ -711,7 +712,7 @@ program = "native/controls/c309-bytesslice-t477-bytes2hex-letter/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
 cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "t477 (4) (settled) gives Bytes2Hex at the byte 0xab one String no sentence names, and bh is total (t296), so the final is c of the unnamed application at that Bytes value, c(bh(\\dv{SortB{}}(\"\\xab\"))); kore.k computes that final but writes no Bytes value in an end before G10 and answers the Bytes-end ticket"
+reason = "t477 (4) (settled) names no String of Bytes2Hex at the byte 0xab, and the text writes no one-value axiom of bh (total{}() alone is not read; a8's existence ruling), so whether bh(0xab) has a value is t468's point, decided rest: the default end is the one final c of the application at that Bytes value, c(bh(\\dv{SortB{}}(\"\\xab\"))), its definedness absorbed; kore.k computes that final but writes no Bytes value in an end before G10 and answers the Bytes-end ticket"
 
 # INT.add at two unnamed integers (KDHOURS2, k-rust-a8's ruling (b) of 2026-11-30 on
 # KK-WAVE0-S2-ADD-ARG): the sum is the unnamed application only where no sentence of the text

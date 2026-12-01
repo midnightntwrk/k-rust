@@ -8293,10 +8293,11 @@ module KORE-NATIVE
   rule resultOf(ali(_, _, R:KoreSort)) => R
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => hookRestBy(F, Vs, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
+              existBy(oneValueWhy(cxFa(Cx), F) ==K noWhy,   // a silent point's value exists by a written one-value fact (BYTES1, below)
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
               tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), oneValueWhy(cxFa(Cx), F) ==K noWhy, hookOf(cxAt(Cx), F),   // STR2TOK, section 17
-                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))
+                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))
     requires F in_keys(cxSy(Cx))
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
@@ -8312,6 +8313,25 @@ module KORE-NATIVE
   // marker evHookUnnamed never leaves hookApp either.
   syntax EvRes ::= "evHookUnnamed" [symbol(evHookUnnamed)]
   rule hookRestBy(F:KoreSymbolId, Vs:KorePatterns, evHookUnnamed) => unnamedValue(F, Vs)
+  // A hook's silent point (hSilent, section 11, BYTES1): K's text gives the hook no value there and
+  // names none, and says only that K's own declaration is total. Whether the application has a value
+  // is the object text's own declaration's (k-rust-a8's existence ruling, kk:t495-bytes-foreign-enum-value,
+  // 2026-11-30): a hook's result is an existing unnamed value only where the text declares the symbol
+  // total by a written one-value fact (oneValueWhy noWhy: the functional axiom kompile writes for a
+  // symbol declared total; the attribute total{}() alone is not read, as at HOOK-UNDESCRIBED). There
+  // it is exactly one element no sentence names (kk:t296-total-silent-hook (1), (3)): the unnamed
+  // application, evHookUnnamed (rule t296-silent-exists). Where no one-value fact is written the
+  // symbol is a function with no stated value at the point, at most one element: whether it has one
+  // is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute reason (14)), decided rest by the
+  // registry (parameter random-and-uuid-results): a residual of unknown definedness, evHookRest (rule
+  // t468-silent-rest), as [t468-undescribed-rest]. existBy is applied at each of hookBy's three callers
+  // (hookApp; silentAt and mintParamAt, section 16) with the Bool each hands unnTotal; the marker
+  // evHookSilent never leaves them. hookUnnamedAt (section 12) reads the same decision (silentUnn).
+  syntax EvRes ::= "evHookSilent" [symbol(evHookSilent)]
+                 | existBy(Bool, EvRes) [function, total, symbol(existBy)]   // the one-value fact written, the hook's answer
+  rule [t296-silent-exists]: existBy(true, evHookSilent) => evHookUnnamed
+  rule [t468-silent-rest]: existBy(false, evHookSilent) => evHookRest
+  rule existBy(_, E) => E [owise]
   // A hook at an argument the text states no value of (KDADDLIT, section 11: hargsHeld, a \dv with
   // no literal of its sort): the application itself, F(Vs). Unlike the unnamed value it rests on no
   // one-value fact, and unlike a residual it carries no mark: its arguments hold the \dv, whose
@@ -9482,10 +9502,15 @@ module KORE-NATIVE
   rule h2Value(h2From(J, D), H, ListItem(A) ListItem(B) ListItem(hInt(_))) => h2Value(D, H, ListItem(A) ListItem(B) ListItem(hInt(J)))
   rule h2Value(_, _, _) => hNone [owise]
   // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation;
-  // rest is hookApp's marker, which hookRestBy turns into the residual.
+  // rest is hookApp's marker, which hookRestBy turns into the residual; a silent point (hSilent:
+  // K's text names no value there and says only that its declaration is total) is hookBy's callers'
+  // marker, which existBy (section 12, beside hookRestBy) turns into the unnamed application or the
+  // residual by the object text's own one-value fact (BYTES1, k-rust-a8's existence ruling).
+  syntax HVal ::= "hSilent" [symbol(hSilent)]
   rule encodeH(_, hNoValue) => vals(.List)
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
   rule encodeH(_, hRest) => evHookRest
+  rule encodeH(_, hSilent) => evHookSilent
 
   // The tickets of the two points while their readings could not all be run (native/TICKETS.toml).
   // Since KDEFAULTS no rule of kore.k as written produces either, and since INTB2 no mutation does:
@@ -9721,7 +9746,8 @@ module KORE-NATIVE
   //     the text names no value (t562 (4)), decided before any host call (rule
   //     t562-round-same-width-unnamed, below);
   //   - MInt2Bytes (kk:t473-mint-bytes-conversion): the host's at width 256 only; at any other width
-  //     one Bytes no sentence names (t473 (2)), decided before any host call.
+  //     no sentence names the Bytes (t473 (2)), a silent point (hSilent, BYTES1), decided before any
+  //     host call.
   // No sentence describes signExtendMInt or Bytes2MInt (domains.md:3057-3067 describe roundMInt alone;
   // kk:t473-mint-bytes-conversion (3), kk:t563-mint-sext (3)): they are read as HOOK-UNDESCRIBED's
   // (section 11, after the unnamed values), with no host call, at the library's own {Width1, Width2}
@@ -9806,14 +9832,16 @@ module KORE-NATIVE
   // width its literal's suffix (t427 (4)). kk:t473-mint-bytes-conversion (settled): at width 256 its
   // value is the 32 bytes of the word, most significant first (the format clause, 2931), the host's
   // MINT.MInt2bytes, a library's conversion with no dispute inside it, so applied on the host
-  // (HOOK-PLAN 6.2 (a); mintBytes256). At any other width it is one Bytes no sentence names (t473 (2)),
-  // which kore.k does not carry, decided before any host call.
+  // (HOOK-PLAN 6.2 (a); mintBytes256). At any other width no sentence names the Bytes (t473 (2)) and
+  // K's declaration is total: a silent point (hSilent, BYTES1), decided before any host call; existBy
+  // (section 12) makes it the unnamed application where the object text writes the symbol's one-value
+  // fact (at an instance, oneValueAt's, mintParamAt), else t468's rest.
   rule hookSig("MINT.MInt2bytes") => msig(ListItem("MINT.MInt"), "BYTES.Bytes")
   rule hookValue("MINT.MInt2bytes", ListItem(hMInt(N, U))) => mintBytes256(U) requires N ==Int 256
   syntax HVal ::= mintBytes256(Int) [function, total, symbol(mintBytes256)]   // the unsigned reading of a held MInt of width 256
   rule mintBytes256(U) => hBytes(MInt2Bytes(mi256(U))) requires MInt2Unsigned(mi256(U)) ==Int U
   rule mintBytes256(_) => hTicket(ticketMIntHostWidth()) [owise]
-  rule hookValue("MINT.MInt2bytes", ListItem(hMInt(N, _))) => hTicket(ticketBytesUnnamed()) requires N =/=Int 256
+  rule [t473-mint2bytes-width-silent]: hookValue("MINT.MInt2bytes", ListItem(hMInt(N, _))) => hSilent requires N =/=Int 256
   syntax HVal ::= mintBin(String, List)          [function, total, symbol(mintBin)]
                 | mintOp(String, Int, Int, Int)  [function, total, symbol(mintOp)]   // the hook, the width, the two unsigned readings
   rule mintBin(H, ListItem(hMInt(N, X)) ListItem(hMInt(M, Y))) => mintOp(H, N, X, Y) requires N ==Int M
@@ -12325,21 +12353,24 @@ module KORE-NATIVE
   // kk:t461-bytes-string-char-map, settled latin1 (a8's re-read, 2026-11-30): a byte b is the
   // code point b. Bytes2String is then the host's at every Bytes, each byte at most 255; String2Bytes
   // the host's at a string each of whose code points is at most 255 (allBytes). Above 255 latin1
-  // names no Bytes, and the function is total: one Bytes no sentence names (KK-WAVE0-S2-BYTES-UNNAMED).
+  // names no Bytes, and K's declaration is total: a silent point (hSilent, BYTES1; existBy, section
+  // 12: the unnamed application where the object text writes the one-value fact, else t468's rest).
   rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(B))) => hStr(Bytes2String(B))
   rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hBytes(String2Bytes(T))
     requires allBytes(T, 0)
-  rule hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketBytesUnnamed())
+  rule [t461-string2bytes-above-silent]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hSilent
     requires notBool allBytes(T, 0)
   // Bytes2Hex (kk:t477-bytes2hex-letter-case, settled; domains.md:2091, 2095), total: each byte in
   // order as two hexadecimal digits, the more significant first. At a Bytes none of whose bytes
   // writes a digit a to f (both digits of every byte 0 to 9, .Bytes included) that is the value,
   // the host's BYTES.bytes2hex, which krust, kore.k's host, does not evaluate: the hook's host
-  // ticket, never the value computed in K. At a Bytes holding such a digit the value is one String
-  // no sentence names (t477 (4): no sentence names the letter case; the symbol is total, so it has
-  // one value there, kk:t296-total-silent-hook (1), (3)): the unnamed application, hUnnamed, which
-  // hookApp writes as the application itself, decided before any host call.
-  rule [t477-bytes2hex-letter-unnamed]: hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hUnnamed
+  // ticket, never the value computed in K. At a Bytes holding such a digit no sentence names the
+  // String (t477 (4): no sentence names the letter case), and K's declaration is total: a silent
+  // point (hSilent, BYTES1), decided before any host call. Where the object text writes the symbol's
+  // one-value fact it is one String no sentence names (kk:t296-total-silent-hook (1), (3)), the unnamed
+  // application; where it does not, t468's point, decided rest (existBy, section 12, k-rust-a8's
+  // existence ruling; before BYTES1 the unnamed application at every declaration).
+  rule [t477-bytes2hex-letter-unnamed]: hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hSilent
     requires hexLetter(B, 0)
   rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketBytes2HexHost())
     requires notBool hexLetter(B, 0)
@@ -12351,13 +12382,13 @@ module KORE-NATIVE
   rule hexLetter(_, I) => false requires I <Int 0
   // Int2Bytes (kk:t180-int2bytes-length, settled): at a length N >= 0 the N low-order bytes of I in
   // two's complement, least significant first under LE, most significant first under BE, the
-  // host's int2bytes; at N < 0 one Bytes no sentence names (the function is total), tested before
-  // any call. At an order isEndian does not name (t495's foreign value; b2iVal's first rule at
+  // host's int2bytes; at N < 0 no sentence names the Bytes and K's declaration is total, a silent
+  // point (hSilent, BYTES1; existBy, section 12), tested before any call. At an order isEndian does not name (t495's foreign value; b2iVal's first rule at
   // bytes2int alike), t495's decided described gives one of two values: the ticket. Alternative:
   // rest, t495-rest-taken (the conversion's one value, unnamed: hUnnamed at both rules).
   rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E))) => hBytes(Int2Bytes(N, I, endOf(E)))
     requires N >=Int 0 andBool isEndian(E)
-  rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesUnnamed())
+  rule [t180-int2bytes-negative-silent]: hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hSilent
     requires N <Int 0 andBool isEndian(E)
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
     requires notBool isEndian(E)
@@ -12791,7 +12822,6 @@ module KORE-NATIVE
   // The BYTES tickets (native/TICKETS.toml).
   syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]
                   | ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
-                  | ticketBytesUnnamed()     [function, total, symbol(ticketBytesUnnamed)]
                   | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
                   | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
                   | ticketMemsetEmptyValue() [function, total, symbol(ticketMemsetEmptyValue)]
@@ -12806,7 +12836,6 @@ module KORE-NATIVE
   rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
   rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"
   rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
-  rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"
   rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"
   rule ticketPadAtLeast()       => "KK-WAVE0-S2-PAD-AT-LEAST"
   rule ticketMemsetEmptyValue() => "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
@@ -13791,9 +13820,17 @@ module KORE-NATIVE
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
   rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
-    => hookUnnamedBy(hookOf(At, F), tokArgs(tokDomOf(At, Sy, F), oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F),   // STR2TOK, section 17
+    => silentUnn(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F), tokArgs(tokDomOf(At, Sy, F), oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F),   // STR2TOK, section 17
          unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgsOf(facts(Fu, Di, In, At, Sy), F, hookOf(At, F), Ps))))
   rule hookUnnamedAt(false, _, _, _) => false
+  // A silent point's value (hSilent, BYTES1) is the unnamed application where existBy (section 12,
+  // beside hookApp) decides so from the written one-value fact, the decision hookApp writes; read here
+  // by the same rule, so a mutation of it changes this fact at once. Else hookUnnamedBy's reading.
+  syntax Bool ::= silentUnn(Bool, String, HArgs) [function, total, symbol(silentUnn)]   // the one-value fact written, the hook, its arguments
+                | silentHere(String, HArgs)      [function, total, symbol(silentHere)]
+  rule silentUnn(B, H, A) => hookUnnamedBy(H, A) orBool (silentHere(H, A) andBool existBy(B, evHookSilent) ==K evHookUnnamed)
+  rule silentHere(H, hargs(L)) => hookValue(H, L) ==K hSilent
+  rule silentHere(_, _) => false [owise]
   rule hookUnnamedBy(H, hargs(L)) => isUnnHVal(hookValue(H, L))   // hUnnamed, or FLOATZERO's hZeroAny and hF2s (section 15)
   rule hookUnnamedBy(H, hargsUnnamed) => unnValue(H) ==K hUnnamed   // at an unnamed argument (KDUNNAMED, section 11)
   rule hookUnnamedBy(_, _) => false [owise]
@@ -18687,8 +18724,8 @@ module KORE-NATIVE
   rule silentAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => silentBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))
+    => silentBy(`kore'App`(F, Ss, Vs), existBy(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
+              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule silentAt(_, _, _, argNone) => vals(.List)
   rule silentAt(_, _, _, argStop(E)) => E
@@ -18769,8 +18806,8 @@ module KORE-NATIVE
   rule mintParamAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => mintParamBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
-              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))
+    => mintParamBy(`kore'App`(F, Ss, Vs), existBy(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E
