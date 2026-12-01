@@ -482,8 +482,7 @@ mod tests {
         let host = crate::hook_table::context_free();
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
-            let evaluation =
-                Evaluation::enter(host, "TOY.a", Totality::RestsOnFunctionalAttribute);
+            let evaluation = Evaluation::enter(host, "TOY.a", Totality::RestsOnFunctionalAttribute);
             let _ = evaluation.exit(unspecified());
             assert!(scope.readings().is_empty());
             assert!(Totality::RestsOnFunctionalAttribute.read());
@@ -491,12 +490,14 @@ mod tests {
         }
         {
             let scope = ReadingScope::enter(ReadingMode::Strict);
-            let evaluation =
-                Evaluation::enter(host, "TOY.a", Totality::RestsOnFunctionalAttribute);
+            let evaluation = Evaluation::enter(host, "TOY.a", Totality::RestsOnFunctionalAttribute);
             let _ = evaluation.exit(unspecified());
             assert_eq!(scope.opened(), None);
             let _ = Totality::RestsOnFunctionalAttribute.read();
-            assert_eq!(scope.opened(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING));
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
         }
         // Unasked, the defined unspecified result is recorded: exempt only under the reading
         // that declares the symbol total.

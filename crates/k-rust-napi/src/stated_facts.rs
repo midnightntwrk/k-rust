@@ -79,12 +79,13 @@ fn fact_json(fact: &StatedFact) -> Value {
     match fact {
         StatedFact::OneValue(symbol) => json!({ "form": "one-value", "symbols": [symbol] }),
         // One value at the instances of the written sort arguments only, each printed as KORE
-        // by the k-rust printer; the axiom's sort variables stand for any sort.
+        // by the k-rust printer; the axiom's sort variables stand for any sort. A form of its
+        // own, so that no reader keyed on `one-value` takes it for every instance.
         StatedFact::OneValueAt {
             symbol,
             sort_arguments,
         } => json!({
-            "form": "one-value",
+            "form": "one-value-at",
             "symbols": [symbol],
             "instance": sort_arguments.iter().map(ToString::to_string).collect::<Vec<_>>(),
         }),
