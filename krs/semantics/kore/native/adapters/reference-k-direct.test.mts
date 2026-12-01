@@ -44,9 +44,14 @@
 //                               predicate-alone.kore: two solutions, each a constructor term under
 //                               a predicate alone; the bare start steps (the server answers
 //                               `branching`), its conjunction with the negated condition is stuck;
-//   c246-load-refused           recorded live (same build) on the native control
-//                               c246-collslice-list-index-arg: step 0c marks Lblz, at the INT.Int
-//                               sort SortN, a constructor, and the server refuses to load DEF;
+//   c246                        recorded live (kore-rpc, binding k-rust-bind/8dc4114cc6, main at
+//                               FORMRW-3, 2026-12-02) on the native control
+//                               c246-collslice-list-index-arg: step 0c leaves Lblz, a functional{}()
+//                               constant at the INT.Int sort SortN, and marks nothing; the server
+//                               loads DEF, the search answers the start under \ceil(get(.., z)),
+//                               executed as its conjunction, stuck: a final. (Before FORMRW-3,
+//                               c246-load-refused: 0c marked Lblz a constructor and the server
+//                               refused DEF; the refusal path stays pinned by t410 and n21.)
 //   n21-load-refused, c113-load recorded live (kore-rpc, binding of main's crates/k-rust-napi,
 //                               2026-11-30), each on DEF after step 0a and 0b, where 0c stops:
 //                               the server refuses n21's (ErrorVerify), loads c113's;
@@ -355,15 +360,30 @@ describe("a final answer", () => {
     for (const [i, state] of executed.entries()) expect(sameCell(done([state]), done([bare[i]]))).toBe(false);
   });
 
-  test("c246, recorded live on this binding: step 0c marks Lblz, a functional{}() symbol at the INT.Int sort SortN, a constructor, and the server refuses to load DEF, so no search runs", async () => {
+  test("c246, recorded live: step 0c leaves Lblz, a functional{}() constant at the INT.Int sort SortN, so nothing is assumed; the solution under \\ceil(get(.., z)) is the final, and its CONDNF is the control's strict end", async () => {
     const c246 = control("c246-collslice-list-index-arg", "C246-COLLSLICE-LIST-INDEX-ARG");
+    // Step 0c as the leg reads it: Lblz is left at its hooked sort and the text marks every other
+    // symbol, so no symbol is marked and no hypothesis is taken.
     const form = formRewrites(binding, c246.def) as Form;
-    expect(form.marks.applied.map((m) => m.symbol)).toContain("Lblz");
-    const { answer } = await replay("c246-load-refused", c246.def, c246.pgm, c246.module, form);
-    expect(answer.end).toBe("could-not-apply");
-    if (answer.end !== "could-not-apply") return;
-    expect(answer.class).toBe("backend-refused");
-    expect(answer.reason).toContain("Cannot define constructor Lblz for hooked sort SortN{}");
+    expect(form.marks.hypothesis).toBeNull();
+    expect(form.marks.applied).toEqual([]);
+    expect(form.marks.left.map((l) => [l.symbol, l.mark])).toEqual([["Lblz", "result-sort-hook"]]);
+    const { answer, executed, solutions, done } = await constrainedRun("c246", c246);
+    expect(solutions.length).toBe(1);
+    expect(solutions[0].predicate).not.toBeNull();
+    expect(answer.readings).toEqual([START_READING]);
+    expect(answer.assumes).toBeUndefined();
+    expect(executed.length).toBe(1);
+    expect(sameCell(cell(answer), done(executed))).toBe(true);
+    expect(answer.end).toBe("final");
+    if (answer.end === "final") {
+      expect(answer.metrics?.["form-free-constructors-marked"]).toBe(0);
+      expect(answer.metrics?.["form-free-constructors-left"]).toBe(1);
+    }
+    // The control's strict end: the start pattern, whose own definedness the solution's \ceil
+    // restates (end.toml's argument).
+    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls/c246-collslice-list-index-arg/end.toml"), "utf8")) as { end: { finals: string[] }[] };
+    expect(sameCell(cell(answer), done(end.end[0].finals.map((text) => binding.parseKoreNative(text).json)))).toBe(true);
   });
 
   test("only `vacuous` at depth 0 explains an empty search by no final; depth-bound, or vacuous past depth 0, still fails", async () => {

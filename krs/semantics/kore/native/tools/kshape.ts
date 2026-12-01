@@ -27,7 +27,8 @@
 //   - `contradictions`: kompileShape reports contradicting axiom pairs, which must be ruled on first;
 //   - `shaped`: kompileShape adds nothing; the text is already K-shaped;
 //   - `invalid`, `not-fixed-point`, `hypothesis-left`: the shaped text breaks validity(), gains more
-//     from a second kompileShape, or still takes a mark or leaves a symbol at the reference legs' step 0;
+//     from a second kompileShape, or still takes a mark or leaves a symbol at the reference legs' step 0
+//     (beyond the symbols at a hooked sort kompileShape itself leaves, its `left`);
 //   - `multi-block`: end.toml has several [[end]] blocks (documents under other READINGS), which
 //     compare does not run.
 // compare: DIR1/<id>.out and DIR2/<id>.out are krust krun outputs (`--sort KorePattern`) of the control's
@@ -135,13 +136,20 @@ function classify(id: string): { row: Row; text?: string } {
   if (conv.applied.length === 0) return { row: { id, status: "shaped" } };
   // The shaped text must be valid, a fixed point of kompileShape, and need no hypothesis at the
   // reference legs' step 0 (adapters/reference-k-direct.mts: addHasDomainValues, wrapRewriteSides,
-  // then markFreeConstructors marks nothing and leaves nothing).
+  // then markFreeConstructors marks nothing and leaves no symbol but those kompileShape itself
+  // leaves). kompileShape's `left` (FORMRW-3) is a symbol marked neither way at a sort carrying a
+  // hook, no constructor since the hook fixes the sort's elements (kk:t405-hook-attribute D, (6),
+  // (12); kk:t396-ctor-attribute-alone (13)): the shaped text gives it no mark and no axiom, and
+  // step 0c leaves it for the same reason, taking no hypothesis. Any other symbol step 0c leaves
+  // (sortInjection, anywhere, ..) keeps the control unconverted, as before.
   const violation = b.KoreDefinition.parse(conv.text).validity();
   if (violation) return { row: { id, status: "invalid", reason: JSON.stringify(violation) } };
   if (b.kompileShape(conv.text).applied.length !== 0) return { row: { id, status: "not-fixed-point" } };
   const marked = b.markFreeConstructors(b.wrapRewriteSides(b.addHasDomainValues(conv.text).text).text);
-  if (marked.applied.length || marked.left.length) {
-    return { row: { id, status: "hypothesis-left", reason: JSON.stringify({ applied: marked.applied, left: marked.left }) } };
+  const leftByShape = new Set(conv.left.map((l: any) => `${l.module}\u0000${l.symbol}\u0000${l.mark}`));
+  const left = marked.left.filter((l: any) => !leftByShape.has(`${l.module}\u0000${l.symbol}\u0000${l.mark}`));
+  if (marked.applied.length || left.length) {
+    return { row: { id, status: "hypothesis-left", reason: JSON.stringify({ applied: marked.applied, left }) } };
   }
   // A control with several [[end]] blocks is several documents, some under READINGS other than
   // readings{}(); compare only checks the strict one, so it is left for a later pass.
