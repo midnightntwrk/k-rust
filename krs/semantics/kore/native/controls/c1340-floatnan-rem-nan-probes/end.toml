@@ -44,8 +44,18 @@ interpretation over its arguments' elements, which is empty at an argument that 
 (kk:t10-fn-innermost (2)), and the functional axioms quantify over elements of F. So go's right side
 denotes nothing: under kk:t03-applied-rule-blocks's applied-blocks no state is final, {}; under
 undefined-rhs-does-not-block {go}.
-The strict end is open on t809 and t03: their readings give the three ends above. Under the decided
-defaults (nan-operand-nan, and applied-blocks, which this end then does not use) it is the one below.
+The count of the c-term. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c, a
+symbol sentence at SortS with none of the attributes it excludes, and c carries functional{}() beside
+its written one-value axiom. Under t400's at-least-one that axiom keeps its at-least part alone, and
+under kk:t397-functional-attribute-alone's stated-laws-only the attribute adds no bound, so
+c(true, false, sign(rm(NaN, 3.0))) may denote two elements: go's step reaches one in one model and
+both in another, so no pattern list gives the finals in every model (T400REGEN; as at
+native/controls/c57-h3-keq-literals-apart). Under t400's one-value, or under t397's functional-axiom,
+which restores the bound (a8's ruling, 2026-12-01), it is one element. So t397 and t400 part the end
+together, and both are in the open set; the hooked isNaN, eq, sign and rm are outside t400's test.
+The strict end is open on t809, t03, t397 and t400: their readings give the ends above. Under the
+decided defaults (nan-operand-nan; applied-blocks, which this end then does not use; one-value and
+functional-axiom) it is the one below.
 No other point parts it: t144's open point is the Infinity token, t727's the zero literals,
 kk:t90-float-literal-forms's the NaN literal's sign (under nan-operand-nan the result is a NaN of the
 format whatever the operand's sign), and t145's operands of two formats; none is met.
@@ -59,8 +69,8 @@ t809-nan-operand-nan-operand-no-value-taken).
 '''
 
 [[end]]
-open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks"]
+open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"), Lblsign{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0p53x11"))))']
-defaults = { float-rem-nan-operand = "nan-operand-nan", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { float-rem-nan-operand = "nan-operand-nan", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
