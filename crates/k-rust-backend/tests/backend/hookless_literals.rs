@@ -215,7 +215,7 @@ fn assert_decided(definition: &BackendDefinition, start: &str, end: &str) {
         [(
             printed(definition, end),
             vec![],
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
         )],
         "{start}: strict"
     );
@@ -1160,7 +1160,7 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
     let hookless = r#"chkI{}(fK{}(\dv{SortKey{}}("a")))"#;
     let opaque = r#"chkI{}(fO{}(\dv{SortOdd{}}("a")))"#;
-    let finals = |readings: Vec<(&'static str, &'static str)>, point: Option<OpenPoint>| {
+    let finals = |readings: Vec<(&'static str, &'static str)>, point: Option<OpenPoints>| {
         sorted(
             ["1", "2"]
                 .into_iter()
@@ -1179,7 +1179,7 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
     };
     assert_eq!(
         sorted(run_with(&definition, &solver, opaque, ReadingMode::Strict)),
-        finals(vec![], Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        finals(vec![], Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())),
     );
     assert_eq!(
         sorted(run_with(&definition, &solver, opaque, ReadingMode::Default)),
@@ -1244,7 +1244,10 @@ fn a_cached_query_answer_is_not_shared_between_reading_modes() {
         // which a default run records and at which a strict one stops.
         let leaves = run_with(&definition, &solver, opaque, mode);
         let (count, point) = match mode {
-            ReadingMode::Strict => (vec![], Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+            ReadingMode::Strict => (
+                vec![],
+                Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+            ),
             _ => (vec![END_COUNT], None),
         };
         assert!(

@@ -382,8 +382,8 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     assert!(
         matches!(
             &avoiding.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
-                if rule_id == "other" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                if rule_id == "other" && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{avoiding:#?}"
     );

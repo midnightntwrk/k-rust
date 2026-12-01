@@ -944,7 +944,7 @@ fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
     assert!(matches!(validity(), Ok(Ok(Validity::Unknown(_)))));
     assert_eq!(
         strict.opened(),
-        Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
     );
     drop(strict);
     let default = ReadingScope::enter(ReadingMode::Default);

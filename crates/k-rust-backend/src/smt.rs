@@ -6505,7 +6505,7 @@ mod tests {
             assert_eq!(built.model_mappings(), None);
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
             drop(strict);
 

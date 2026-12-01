@@ -895,8 +895,8 @@ fn leaves_under(
             .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
             .collect();
         let halted = match &leaf.halt_reason {
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                Some(point.parameter_name().to_string())
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. }) => {
+                Some(points.to_string())
             }
             _ => None,
         };
@@ -1081,8 +1081,8 @@ fn an_execution_depth_bound_leaf_stays_the_users_limit_carrying_its_open_point()
             let halt = match leaf.halt_reason {
                 HaltReason::DepthBound { open: None } => Ok(None),
                 HaltReason::DepthBound {
-                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
-                } => Ok(Some(point.parameter_name().to_string())),
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                } => Ok(Some(points.to_string())),
                 other => Err(other),
             };
             (leaf.pattern.term, leaf.depth, halt, one_value)
@@ -1160,8 +1160,8 @@ fn a_terminal_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
                 HaltReason::TerminalRule { rule, open: None } => Ok((rule, None)),
                 HaltReason::TerminalRule {
                     rule,
-                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
-                } => Ok((rule, Some(point.parameter_name().to_string()))),
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
+                } => Ok((rule, Some(points.to_string()))),
                 other => Err(Box::new(other)),
             };
             (leaf.pattern.term, leaf.depth, halt, one_value)
@@ -1233,9 +1233,9 @@ fn a_cut_point_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
                 } => Ok((rule, None)),
                 HaltReason::CutPointRule {
                     rule,
-                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
                     ..
-                } => Ok((rule, Some(point.parameter_name().to_string()))),
+                } => Ok((rule, Some(points.to_string()))),
                 other => Err(Box::new(other)),
             };
             (leaf.pattern.term, leaf.depth, halt, one_value)
@@ -1329,9 +1329,9 @@ fn a_branch_leaf_asks_the_count_its_path_owes() {
             let halt = match leaf.halt_reason {
                 HaltReason::Branch { open: None, .. } => Ok(None),
                 HaltReason::Branch {
-                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
+                    open: Some(IndeterminateReason::OpenPoint { points, .. }),
                     ..
-                } => Ok(Some(point.parameter_name().to_string())),
+                } => Ok(Some(points.to_string())),
                 other => Err(Box::new(other)),
             };
             (leaf.pattern.term, leaf.depth, halt, one_value)
@@ -1351,8 +1351,8 @@ fn a_branch_leaf_asks_the_count_its_path_owes() {
         matches!(strict.as_slice(), [(term, 0, Err(halt), false)]
             if *term == go2
                 && matches!(halt.as_ref(), HaltReason::Indeterminate(
-                    IndeterminateReason::OpenPoint { point, .. })
-                    if point.parameter_name() == POINT)),
+                    IndeterminateReason::OpenPoint { points, .. })
+                    if points.to_string() == POINT)),
         "{strict:?}"
     );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -1392,8 +1392,8 @@ fn a_strict_count_stop_tells_an_end_from_a_step() {
         .leaves
         .into_iter()
         .map(|leaf| match leaf.halt_reason {
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, at, .. })
-                if point.parameter_name() == POINT =>
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, at, .. })
+                if points.to_string() == POINT =>
             {
                 (leaf.pattern.term, leaf.depth, POINT.to_owned(), at)
             }
@@ -1455,11 +1455,8 @@ fn open_points(
         .map(|entry| match entry {
             k_rust_backend::search::IncompleteSearch::Indeterminate {
                 state,
-                reason: IndeterminateReason::OpenPoint { point, .. },
-            } => Some((
-                state.pattern.term.clone(),
-                point.parameter_name().to_string(),
-            )),
+                reason: IndeterminateReason::OpenPoint { points, .. },
+            } => Some((state.pattern.term.clone(), points.to_string())),
             _ => None,
         })
         .collect()
@@ -1733,8 +1730,8 @@ fn entries(
             IncompleteSearch::DepthBound { state, open } => Some((
                 match open {
                     None => "depth".to_owned(),
-                    Some(IndeterminateReason::OpenPoint { point, .. }) => {
-                        format!("depth {}", point.parameter_name())
+                    Some(IndeterminateReason::OpenPoint { points, .. }) => {
+                        format!("depth {points}")
                     }
                     Some(other) => format!("depth {other:?}"),
                 },
@@ -1743,9 +1740,9 @@ fn entries(
             )),
             IncompleteSearch::Indeterminate {
                 state,
-                reason: IndeterminateReason::OpenPoint { point, .. },
+                reason: IndeterminateReason::OpenPoint { points, .. },
             } => Some((
-                point.parameter_name().to_string(),
+                points.to_string(),
                 state.pattern.term.clone(),
                 records_one_value(&state.readings()),
             )),
@@ -1928,10 +1925,10 @@ fn a_breadth_bound_frontier_reporting_its_terms_rests_on_the_count_their_paths_i
             .enumerate()
             .map(|(index, state)| {
                 let point = open.iter().find(|(at, _)| *at == index).map(|(_, reason)| {
-                    let IndeterminateReason::OpenPoint { point, .. } = reason else {
+                    let IndeterminateReason::OpenPoint { points, .. } = reason else {
                         panic!("expected an open point: {reason:?}");
                     };
-                    point.parameter_name().to_string()
+                    points.to_string()
                 });
                 (
                     state.pattern.term.clone(),
@@ -2371,8 +2368,8 @@ fn placed_leaves(
             .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
             .collect();
         let halted = match &leaf.halt_reason {
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, at, .. }) => {
-                Some((point.parameter_name().to_string(), *at))
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, at, .. }) => {
+                Some((points.to_string(), *at))
             }
             _ => None,
         };

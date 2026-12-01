@@ -126,12 +126,16 @@ fn counted(readings: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'st
 fn reached(
     b: &str,
     mode: ReadingMode,
-) -> (String, Vec<(&'static str, &'static str)>, Option<OpenPoint>) {
+) -> (
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+) {
     match mode {
         ReadingMode::Strict => (
             b.to_owned(),
             vec![],
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
         ),
         _ => (b.to_owned(), counted(&[]), None),
     }

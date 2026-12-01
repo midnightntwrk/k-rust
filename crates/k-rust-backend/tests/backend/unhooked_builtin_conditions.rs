@@ -281,10 +281,10 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
                 matches!(
                     &halt,
                     HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                        point: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                        points,
                         at: OpenPointAt::Step,
                         ..
-                    })
+                    }) if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
                 ),
                 "hooked: the one successor's count stops the step: {halt:#?}"
             );

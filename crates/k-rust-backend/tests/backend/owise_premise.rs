@@ -44,8 +44,8 @@ const END_COUNT: [(&str, &str); 2] = [ONE_VALUE, FUNCTIONAL_AXIOM];
 /// The open point a run in `mode` naming nothing halts at on an end of [`END_COUNT`]: a strict
 /// run stops there, its state the end, naming `constructor-term-value-count` (the constants'
 /// one-value sentence speaks of them); a default-mode run records the count and halts at none.
-fn end_point(mode: ReadingMode) -> Option<OpenPoint> {
-    (mode == ReadingMode::Strict).then_some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+fn end_point(mode: ReadingMode) -> Option<OpenPoints> {
+    (mode == ReadingMode::Strict).then_some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
 }
 
 /// The readings a default-mode run records at an end of [`END_COUNT`] beside `readings`, the
@@ -708,7 +708,8 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
                 .collect::<Vec<_>>(),
             [(
                 printed(&at_two, "Lblb{}()"),
-                (mode == ReadingMode::Strict).then_some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                (mode == ReadingMode::Strict)
+                    .then_some(OpenPoints::from(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING))
             )],
             "{mode:?}"
         );

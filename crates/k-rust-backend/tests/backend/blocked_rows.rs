@@ -618,8 +618,8 @@ fn stopped_at_start(
         leaves,
         [leaf] if leaf.pattern.term == *term
             && matches!(&leaf.halt_reason, HaltReason::Simplification(
-                k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                if point.parameter_name() == parameter)
+                k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                if points.to_string() == parameter)
             && leaf.readings().is_empty()
     )
 }
@@ -924,7 +924,10 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
                 );
                 assert_eq!(
                     (scope.readings(), scope.opened()),
-                    (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+                    (
+                        Vec::new(),
+                        Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+                    )
                 );
             }
             continue;

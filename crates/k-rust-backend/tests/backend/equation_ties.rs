@@ -7,7 +7,7 @@
 //! in the cause named.
 
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{OpenPoint, OpenPoints, ReadingMode};
 use k_rust_backend::rewrite::Pattern;
 use k_rust_backend::rewrite::{ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason};
 use k_rust_backend::simplify::SimplificationError;
@@ -200,7 +200,7 @@ fn a_sibling_that_does_not_apply_or_ranks_first_records_no_tie() {
 }
 
 /// The leaves' terms, and the open point each halted at.
-fn halts(result: &ExecutionResult) -> Vec<(Term, Option<OpenPoint>)> {
+fn halts(result: &ExecutionResult) -> Vec<(Term, Option<OpenPoints>)> {
     result
         .leaves
         .iter()
@@ -208,10 +208,12 @@ fn halts(result: &ExecutionResult) -> Vec<(Term, Option<OpenPoint>)> {
             (
                 leaf.pattern.term.clone(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    })
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
-                        point, ..
-                    }) => Some(*point),
+                        points, ..
+                    }) => Some(*points),
                     _ => None,
                 },
             )
@@ -269,7 +271,9 @@ fn a_tie_against_an_equated_constructor_rests_on_the_constructor_attribute_meani
             .into_iter()
             .map(|(_, point)| point)
             .collect::<Vec<_>>(),
-        [Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)],
+        [Some(OpenPoints::from(
+            OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING
+        ))],
         "strict"
     );
     assert_eq!(readings(&result), Vec::<String>::new(), "strict");
@@ -388,7 +392,9 @@ fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
             .into_iter()
             .map(|(_, point)| point)
             .collect::<Vec<_>>(),
-        [Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)],
+        [Some(OpenPoints::from(
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ))],
         "strict"
     );
     for mode in MODES {

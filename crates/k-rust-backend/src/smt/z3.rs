@@ -1842,7 +1842,7 @@ mod tests {
             ));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         {
@@ -1927,7 +1927,7 @@ mod tests {
             ));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
         }
         {
@@ -2014,7 +2014,7 @@ mod tests {
             undecided(&solver);
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
             );
             assert!(strict.readings().is_empty());
         }

@@ -8900,7 +8900,7 @@ mod tests {
         let (result, _) = run(Totality::Stated(false));
         assert_eq!(
             stopped_at(&result),
-            Some(OpenPoint::RANDOM_AND_UUID_RESULTS),
+            Some(OpenPoint::RANDOM_AND_UUID_RESULTS.into()),
             "{result:?}"
         );
         let (result, opened) = run(Totality::Stated(true));

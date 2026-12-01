@@ -5234,7 +5234,7 @@ endmodule []"#;
         let names = ordered.map(OpenPoint::parameter_name);
         let both = OpenPoints::of([b, a]).expect("two points");
 
-        let one = open_point_failure::<Value>(a.into(), Some("r".to_owned()), None);
+        let one = open_point_failure::<Value>(a.into(), Some("r".to_owned()), None, None);
         let one_value = serde_json::to_value(&one).unwrap();
         assert_eq!(
             one_value,
@@ -5244,7 +5244,7 @@ endmodule []"#;
             serde_json::from_value::<SearchFailureOutput>(one_value).unwrap(),
             one
         );
-        let several = open_point_failure::<Value>(both, None, None);
+        let several = open_point_failure::<Value>(both, None, None, None);
         let several_value = serde_json::to_value(&several).unwrap();
         assert_eq!(
             several_value,

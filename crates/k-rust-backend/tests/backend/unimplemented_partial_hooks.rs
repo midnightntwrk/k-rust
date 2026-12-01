@@ -438,9 +438,9 @@ fn a_step_that_drops_an_unimplemented_partial_application_rests_only_on_its_defi
                     &leaf.halt_reason,
                     HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
                         rule_id,
-                        point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                        points,
                         at: OpenPointAt::End,
-                    }) if rule_id == "drop"
+                    }) if rule_id == "drop" && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
                 ),
                 "{mode:?}: {:#?}",
                 leaf.halt_reason

@@ -884,10 +884,8 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
         assert!(
             matches!(
                 leaf.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                    point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-                    ..
-                })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+                    if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
             ),
             "{application}: strict halt: {:?}",
             leaf.halt_reason
@@ -985,7 +983,7 @@ fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
             );
             assert_eq!(
                 point,
-                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()),
                 "{token}: strict"
             );
         }
@@ -1346,10 +1344,8 @@ fn range_map_writings_stand_in_a_final_state() {
                 ReadingMode::Strict => (
                     matches!(
                         leaf.halt_reason,
-                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                            point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-                            ..
-                        })
+                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+                            if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
                     ),
                     vec![],
                 ),
@@ -1434,9 +1430,9 @@ fn an_observer_reads_a_range_map_standing_in_the_configuration() {
                         matches!(
                             leaf.halt_reason,
                             HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                                point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                                points,
                                 ..
-                            })
+                            }) if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
                         ),
                         "{observe} {mode:?}: {:?}",
                         leaf.halt_reason
@@ -1863,7 +1859,7 @@ fn a_split_under_a_wrapper_whose_value_rests_on_a_reading_records_that_reading()
         [(
             printed(start),
             vec![],
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            Some(OpenPoints::from(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING))
         )],
         "strict"
     );
@@ -1921,7 +1917,11 @@ const END_COUNT: (&str, &str) = ("constructor-term-value-count", "one-value");
 /// The leaf at which a strict run that reaches the end `end` (printed) stops: kk:t400's count,
 /// which it does not read, its state kept and no reading taken ([`END_COUNT`]).
 fn stopped_at_end(end: String) -> Leaf {
-    (end, vec![], Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
+    (
+        end,
+        vec![],
+        Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()),
+    )
 }
 
 /// The leaf of a run in `mode` that reaches `end` (printed), a state its last step wrote, where a
@@ -1944,8 +1944,8 @@ fn ended_at(end: String, mode: ReadingMode, readings: &[(&'static str, &'static 
 fn stopped_at_count(halt: &HaltReason) -> bool {
     matches!(
         halt,
-        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-            if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+            if *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
     )
 }
 
@@ -2036,9 +2036,9 @@ fn a_probe_ended_leaf_asks_the_count_its_path_owes() {
                     open,
                     Some(IndeterminateReason::OpenPoint {
                         rule_id,
-                        point,
+                        points,
                         at: OpenPointAt::End,
-                    }) if rule_id == "go" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+                    }) if rule_id == "go" && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
                 );
                 match side {
                     // The start, which no step wrote: nothing is owed.
@@ -4853,7 +4853,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         };
         for (_, readings, stop) in strict {
             assert_eq!(readings, [], "{application} strict");
-            assert_eq!(stop, Some(first), "{application} strict");
+            assert_eq!(stop, Some(first.into()), "{application} strict");
         }
     }
     // The contrast, differing only in that no reading is taken: work outside every run's scope
@@ -5007,7 +5007,7 @@ fn an_irrational_float_value_reads_its_rounding_row() {
         assert!(!strict.is_empty(), "{application}");
         for (_, readings, stop) in strict {
             assert_eq!(readings, [], "{application} strict");
-            assert_eq!(stop, Some(point), "{application} strict");
+            assert_eq!(stop, Some(point.into()), "{application} strict");
         }
     }
 }
@@ -6766,8 +6766,8 @@ fn assert_decided_exactly(
             ReadingMode::Strict => (
                 matches!(
                     leaf.halt_reason,
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                        if point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+                        if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
                 ),
                 vec![],
             ),
@@ -7331,7 +7331,7 @@ mod cell_set_overlap {
             ReadingMode::Strict => (
                 end,
                 vec![],
-                Halt::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+                Halt::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
             ),
         }
     }
@@ -7744,7 +7744,10 @@ mod set_overlap_readings {
                 printed(&definition, &format!("got{{}}({})", int(1))),
                 vec![],
                 vec![],
-                Some(("one-i".to_owned(), OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
+                Some((
+                    "one-i".to_owned(),
+                    OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()
+                ))
             )]
         );
 
@@ -7761,7 +7764,12 @@ mod set_overlap_readings {
                 ReadingMode::Default => (vec![super::END_COUNT], None),
                 ReadingMode::Strict => (
                     vec![],
-                    Some(("drop-k".to_owned(), OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+                    Some((
+                        "drop-k".to_owned(),
+                        k_rust_backend::open_point::OpenPoints::from(
+                            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                        ),
+                    )),
                 ),
             };
             sorted(
@@ -8231,11 +8239,8 @@ mod set_overlap_readings {
         assert!(matches!(
             leaf.halt_reason,
             HaltReason::DepthBound {
-                open: Some(IndeterminateReason::OpenPoint {
-                    point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-                    ..
-                })
-            }
+                open: Some(IndeterminateReason::OpenPoint { points, .. })
+            } if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ));
         assert_eq!((found.matched, found.refuted), (2, 1));
         assert!(found.first_clean_reach.is_none());

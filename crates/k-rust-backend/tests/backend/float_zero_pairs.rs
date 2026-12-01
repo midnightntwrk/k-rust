@@ -309,7 +309,7 @@ fn the_rule_index_keeps_a_rule_apart_from_the_subject_only_at_the_zero_sign() {
         [(
             printed(&definition, "done{}()"),
             vec![],
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
         )],
         "strict: equal"
     );
@@ -465,8 +465,8 @@ fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
     assert!(
         matches!(
             &leaf.halt_reason,
-            HaltReason::Simplification(SimplificationError::OpenPoint { point, .. })
-                if *point == POINT
+            HaltReason::Simplification(SimplificationError::OpenPoint { points, .. })
+                if *points == POINT
         ),
         "{:?}",
         leaf.halt_reason
