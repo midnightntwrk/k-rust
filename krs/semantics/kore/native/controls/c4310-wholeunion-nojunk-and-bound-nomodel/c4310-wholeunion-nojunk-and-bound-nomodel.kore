@@ -1,0 +1,59 @@
+[]
+module C4310-WHOLEUNION-NOJUNK-AND-BOUND-NOMODEL
+  sort SortS{} []
+  sort SortCmd{} []
+  sort SortYCell{} []
+  // two sorts apart from every other: D holds a, E holds e1 and e2
+  sort SortD{} []
+  sort SortE{} []
+  // YL is List's domain by its sort hook; its element symbol yel is declared at (YCell), the instance
+  // cell's result sort; its name says nothing
+  hooked-sort SortYL{} [concat{}(Lblycat{}()), element{}(Lblyel{}()), hook{}("LIST.List"), unit{}(Lblyunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the content sort Cmd's two constants
+  symbol Lblgo{}() : SortCmd{} [constructor{}(), functional{}()]
+  symbol Lbldone{}() : SortCmd{} [constructor{}(), functional{}()]
+  // the instance cell y and the collection cell ys, declared with cell{}() and nothing else
+  symbol Lbly{}(SortCmd{}) : SortYCell{} [cell{}()]
+  symbol Lblys{}(SortYL{}) : SortS{} [cell{}()]
+  // two constants of YL and one of S, none carrying an attribute
+  symbol Lblz{}() : SortYL{} []
+  symbol Lblw{}() : SortYL{} []
+  symbol Lblq{}() : SortS{} []
+  // a constant of D and two of E, none carrying an attribute; f takes D to E, a function
+  symbol Lbla{}() : SortD{} []
+  symbol Lble1{}() : SortE{} []
+  symbol Lble2{}() : SortE{} []
+  symbol Lblf{}(SortD{}) : SortE{} [function{}()]
+  // the unit, element and concatenation as kompile writes a List cell collection's: function{}() and
+  // the hook (t813-list-cell-collection/kore.txt:20, 36, 38)
+  hooked-symbol Lblyunit{}() : SortYL{} [function{}(), hook{}("LIST.unit")]
+  hooked-symbol Lblyel{}(SortYCell{}) : SortYL{} [function{}(), hook{}("LIST.element")]
+  hooked-symbol Lblycat{}(SortYL{}, SortYL{}) : SortYL{} [function{}(), hook{}("LIST.concat")]
+  // go, done, every y- and ys-term, z, w, q, a, e1 and e2 denote exactly one element
+  axiom{R} \exists{R} (Val:SortCmd{}, \equals{SortCmd{}, R} (Val:SortCmd{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortCmd{}, \equals{SortCmd{}, R} (Val:SortCmd{}, Lbldone{}())) []
+  axiom{R} \exists{R} (Val:SortYCell{}, \equals{SortYCell{}, R} (Val:SortYCell{}, Lbly{}(K0:SortCmd{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblys{}(K0:SortYL{}))) []
+  axiom{R} \exists{R} (Val:SortYL{}, \equals{SortYL{}, R} (Val:SortYL{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortYL{}, \equals{SortYL{}, R} (Val:SortYL{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblq{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lble1{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lble2{}())) []
+  // f undoes inj{E, D}; no sentence states how many values inj{E, D} has, and no subsort attribute
+  // is written
+  axiom{R} \equals{SortE{}, R} (Lblf{}(inj{SortE{}, SortD{}} (X:SortE{})), X:SortE{}) []
+  // go and done are apart; q is apart from every ys-term; no sentence names z against w
+  axiom{} \not{SortCmd{}} (\and{SortCmd{}} (Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblys{}(X0:SortYL{}), Lblq{}())) []
+  // e1 and e2 are apart
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lble1{}(), Lble2{}())) []
+  // no no-junk sentence is written at Cmd, YCell, YL or E; the no-junk sentence at D has one
+  // generator, a
+  axiom{} \or{SortD{}} (Lbla{}(), \bottom{SortD{}}()) [constructor{}()]
+  // E has at most one element: of any two, the two are one
+  axiom{R} \forall{R} (X:SortE{}, \forall{R} (Y:SortE{}, \equals{SortE{}, R} (X:SortE{}, Y:SortE{}))) []
+  // ys(w) steps to q; the start is ys(z)
+  axiom{} \rewrites{SortS{}} (Lblys{}(Lblw{}()), Lblq{}()) []
+endmodule []

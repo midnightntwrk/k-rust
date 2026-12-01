@@ -1,0 +1,62 @@
+# The end the native kore.k must give the control c4310-wholeunion-nojunk-and-bound-nomodel
+# (README.md, "Controls"; WHOLEUNION, k-rust-a8's ruling of 2026-12-02 06:50 on the whole-text no-model
+# union): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+# native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel's text with one more sentence, a written
+# bound of E's carrier at one element.
+module = "C4310-WHOLEUNION-NOJUNK-AND-BOUND-NOMODEL"
+argument = '''
+The text. native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel's text (sorts D and E apart
+from every sort of the run, a constant a of D and constants e1 and e2 of E, carrying no attribute,
+f : D -> E carrying function{}(); the one-value axioms of a, e1 and e2; the equation axiom{R}
+\equals{E, R}(f(inj{E, D}(X:E)), X:E); the apart axiom \not(\and(e1, e2)); the no-junk sentence
+axiom{} \or{D}(a, \bottom{D}()) [constructor{}()]), with one more axiom, axiom{R} \forall{R}(X:E,
+\forall{R}(Y:E, \equals{E, R}(X:E, Y:E))): of any two elements of E the two are one. The start is
+ys(z).
+Two entries each state that the text has no model.
+(1) kk:t842-carrier-bound-nomodel (settled), its class (i) at n = 1. The \forall sentence holds in a
+model only where \equals(X, Y) denotes the whole carrier at every valuation
+(introduction-to-matching-logic.tex:880-885; \forall the intersection over every valuation,
+kk:t745-propositional-connectives-quantifiers (2)), so E has at most one element. e1 and e2 each
+denote at least one element (the at-least part of each one's written one-value axiom), and the apart
+axiom keeps them from sharing one (\not(\and(e1, e2)) holds where they share none): x1 in e1's and x2
+in e2's are two distinct elements of E, which the bound denies. The derivation reads only written
+sentences, no attribute, and of the one-value axioms only the at-least part, so it holds under both
+readings of kk:t400-ctor-functional (t842's holds_under).
+(2) kk:t836-written-facts-no-denotation, as at c4190 (its end.toml states the argument): the no-junk
+sentence makes every element of D a's, one element by a's one-value axiom's at-most part, d; the
+equation, which holds at every valuation, makes inj{E, D}(x) a nonempty set of D's elements at every x
+of E (a symbol applied to the empty set denotes the empty set, tex:704-715), so {d}, and f(d) is {x1}
+and {x2}: x1 = x2, which the apart axiom denies. It needs a's at-most part, and kk:t400-ctor-functional's
+test selects a (a symbol sentence, result sort not SortK, no excluded attribute), so that part stands
+under one-value only (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2): t836 states this no model under
+one-value, and under at-least-one it states none (c4190's model of its sentences, D = {d1, d2}, stands
+there; this text has no model under at-least-one by (1) alone).
+The end. If two entries each state that the text has no model, the id set is the union of the entries
+that state it (NOMODELSET; k-rust-a8's ruling of 2026-12-02 06:50, binding), and the ids are part of
+the value (k-rust-a8, 2026-12-01: a different decided nomodel id Set is a different value). Under
+one-value, the decided default, both state it: nomodel(kk:t836-written-facts-no-denotation,
+kk:t842-carrier-bound-nomodel), the default end. Under at-least-one only t842 states it:
+nomodel(kk:t842-carrier-bound-nomodel), a different id set, so t400's readings part the end and the
+strict end is open on t400. a carries no functional{}(), so kk:t397's point does not bear (k-rust-a8's
+ruling of 2026-12-02 07:15): the open set is {t400} alone. kk:t192-sort-no-constructor states no no model
+(c4190's argument), so it is no id of this end.
+What kore.k answers. Since WHOLEUNION every whole-text no-model check of modelOf is evaluated and the
+answer is the union of the ids of those that hold (rule nomodelset-whole-union): rule
+[t192-nojunk-one-collapse] gives kk:t836-written-facts-no-denotation and rule
+[t842-carrier-bound-nomodel] gives kk:t842-carrier-bound-nomodel (the \forall sentence read as t842's
+class (i) at n = 1, the bare \equals; e1 and e2 counted two, above one), so kore.k answers the default
+end. Before WHOLEUNION the chain answered the first check met, t836's, and the answer was
+nomodel(kk:t836-written-facts-no-denotation) alone.
+What this control kills. The mutation nomodelset-whole-first-met-taken (MUTATIONS.toml), which makes
+the checks answer the first one met in kore.k's code order: taken, the answer is
+nomodel(kk:t836-written-facts-no-denotation), a different id set, killed by value.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation", "kk:t842-carrier-bound-nomodel"]
+defaults = { constructor-term-value-count = "one-value" }

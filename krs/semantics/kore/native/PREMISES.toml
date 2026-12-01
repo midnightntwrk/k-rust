@@ -143,6 +143,12 @@ t192-nojunk-one-collapse-apart-dropped = ["ends"]
 # bound (not exceeds it), and counting the valued patterns with no written apartness.
 t842-carrier-bound-count-reached-taken = ["ends"]
 t842-carrier-bound-apart-dropped-taken = ["ends"]
+# WHOLEUNION: the whole-text no-model checks answering the first check met, not the union of every
+# check that holds (NOMODELSET; k-rust-a8's ruling of 2026-12-02 06:50).
+nomodelset-whole-first-met-taken = ["commute"]
+# MODELFIRST: the ground gate's ticket read before the whole-text no-model checks (k-rust-a8's ruling
+# (a) of 2026-12-02).
+a8-modelfirst-gate-first-taken = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
 ng-split-gate-dropped-taken = ["ends"]
