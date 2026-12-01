@@ -1545,14 +1545,13 @@ fn load_readings(
 /// which the default of kk:t396 reads as this mark is read. A symbol with an
 /// algebraic attribute is left out of both rows' one way where those are read.
 fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
-    if let Some((left, _)) = stated_equation(pattern) {
-        match left {
-            kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } => {
-                heads.insert(Name::from(symbol.name.as_str()));
-            }
-            _ => {}
-        }
+    if let Some((
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. },
+        _,
+    )) = stated_equation(pattern)
+    {
+        heads.insert(Name::from(symbol.name.as_str()));
     }
 }
 
@@ -1565,14 +1564,13 @@ fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// 2026-12-01). An equation whose left side is an application marks its head by
 /// [`equation_left_heads`] instead, whatever its right side.
 fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
-    if let Some((kore::Pattern::Variable(_), right)) = stated_equation(pattern) {
-        match right {
-            kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } => {
-                heads.insert(Name::from(symbol.name.as_str()));
-            }
-            _ => {}
-        }
+    if let Some((
+        kore::Pattern::Variable(_),
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. },
+    )) = stated_equation(pattern)
+    {
+        heads.insert(Name::from(symbol.name.as_str()));
     }
 }
 

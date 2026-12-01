@@ -987,7 +987,7 @@ impl SymbolAttributes {
     /// scope ([`Self::anywhere_production`]) in and out of it.
     #[cfg(test)]
     #[must_use]
-    pub(crate) fn as_anywhere_production_for_test(mut self, anywhere_equated: bool) -> Self {
+    pub(crate) fn into_anywhere_production_for_test(mut self, anywhere_equated: bool) -> Self {
         self.declared_constructor = false;
         self.anywhere = true;
         self.anywhere_equated = anywhere_equated;
@@ -7265,7 +7265,7 @@ mod tests {
         wout.attributes = wout
             .attributes
             .clone()
-            .as_anywhere_production_for_test(false);
+            .into_anywhere_production_for_test(false);
         let wout = Arc::new(wout);
         let one = Term::raw_domain_value(s, "1");
         let c_one = apply(&c, vec![one.clone()]);

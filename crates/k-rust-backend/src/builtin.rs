@@ -8517,10 +8517,10 @@ mod tests {
         // speaks of it; `wout` is an anywhere production that heads none, outside the row's
         // scope (t818 (7)).
         let wrap = symbol("wrap", 1, &|attributes| {
-            *attributes = attributes.clone().as_anywhere_production_for_test(true);
+            *attributes = attributes.clone().into_anywhere_production_for_test(true);
         });
         let wout = symbol("wout", 1, &|attributes| {
-            *attributes = attributes.clone().as_anywhere_production_for_test(false);
+            *attributes = attributes.clone().into_anywhere_production_for_test(false);
         });
         let function = symbol("f", 1, &|attributes| {
             attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
