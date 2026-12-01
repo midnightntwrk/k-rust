@@ -28,8 +28,6 @@ t691-one-operand-written-application-taken = ["validity"]
 t691-one-operand-head-sorts-taken = ["validity"]
 t691-one-operand-kept-as-written-taken = ["validity"]
 t691-one-operand-unmatched-head-ticket-taken = ["validity"]
-t691-one-operand-alias-head-ticket-taken = ["validity"]
-t691-one-operand-alias-bare-ticket-taken = ["validity"]
 t691-one-operand-alias-applied-taken = ["validity"]
 t691-left-assoc-right-grouping-taken = ["validity"]
 t691-right-assoc-left-grouping-taken = ["validity"]
@@ -705,13 +703,11 @@ hook-eq-false-rank-blind = ["hooks"]
 hook-eq-equality-rank-blind = ["hooks"]
 # HOOKEQC: a collection concatenation's own order sentences, decided against the hook by their form
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
-hook-eq-coll-order-ticket-kept = ["hooks"]
 hook-eq-coll-unit-unchecked = ["hooks"]
-# HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places) and
-# the concatenation hooks it reads (MAP.concat left out).
+# HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places).
+# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3.)
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
-hook-eq-coll-map-unread-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
