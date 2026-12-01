@@ -61,7 +61,7 @@
 #   and BYTESEND it answered KK-WAVE0-S2-BYTES-ENUM; a ticket is never an end.
 #   What this control tells. t495-rest-taken reads t495's rest at le: the application is its one
 #   unnamed value, held, {c(i2b(2, 257, le))}, against described's {c(<01 01>)}: it tells t495's rest
-#   from described, which c798 no longer does (at 258 the two orders give two Bytes, so described's
+#   from described (it kills t495-rest-taken by value, measured at BYTESEND2), which c798 no longer does (at 258 the two orders give two Bytes, so described's
 #   value there is unnamed too and its end is rest's held application). t790-rest-taken leaves the
 #   application a residual of unknown definedness, {c(i2b(2, 257, le))}, not {c(<01 01>)} either.
 #   t790-by-kywd-taken reads le as LE and gives {c(<01 01>)}, described's end by meaning: this control
