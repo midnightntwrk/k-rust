@@ -1534,6 +1534,79 @@ fn an_int_at_a_sort_hooked_int_is_read_and_its_sum_written_there() {
     );
 }
 
+/// Two sorts hooked with each builtin domain under names that are not the builtin's
+/// (`SortN`, `SortM` hooked `INT.Int`; `SortY`, `SortY2` hooked `BYTES.Bytes`), `SortBytes`
+/// hooked `BYTES.Bytes`, two token sorts, and `KEQUAL.ite` from each argument sort to another
+/// result sort of the same domain. The condition's sort is hooked `BOOL.Bool` as `SortC`.
+const SECOND_RENAMED_SORT_DEFINITION: &str = indoc! {r#"
+    []
+    module MAIN
+        sort SortT{} [hasDomainValues{}()]
+        sort SortT2{} [hasDomainValues{}()]
+        hooked-sort SortC{} [hook{}("BOOL.Bool")]
+        hooked-sort SortN{} [hook{}("INT.Int")]
+        hooked-sort SortM{} [hook{}("INT.Int")]
+        hooked-sort SortY{} [hook{}("BYTES.Bytes")]
+        hooked-sort SortY2{} [hook{}("BYTES.Bytes")]
+        hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+        hooked-symbol LbliteNM{}(SortC{}, SortN{}, SortN{}) : SortM{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteYY2{}(SortC{}, SortY{}, SortY{}) : SortY2{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteYBytes{}(SortC{}, SortY{}, SortY{}) : SortBytes{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteBytesY{}(SortC{}, SortBytes{}, SortBytes{}) : SortY{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteTT2{}(SortC{}, SortT{}, SortT{}) : SortT2{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+    endmodule []
+"#};
+
+/// A value a hook passes through from an argument keeps the argument's sort; where that is a
+/// sort hooked with a builtin domain under another name and the declared result sort is a second
+/// such sort of the same domain, the value is the element the first sort's hook gives it, an
+/// element of the declared sort, and is written there (kk:t405-hook-attribute D): `ite` from
+/// `SortN` to `SortM` gives `\dv{SortM{}}("3")`, the term the literal `03` loads as. A byte
+/// string keeps its octets across the payload encodings of the sorts' names: `\xe9` at `SortY`
+/// (two bytes of UTF-8) is `\xe9` at `SortY2` and at `SortBytes` (one byte), and back. The
+/// condition reads as a Boolean at `SortC`, hooked `BOOL.Bool`. A token's text denotes an element
+/// of its own sort only, so `ite` from `SortT` to `SortT2` has no value there.
+#[test]
+fn a_value_at_a_renamed_sort_is_placed_at_a_second_renamed_sort_of_its_domain() {
+    let definition = load(SECOND_RENAMED_SORT_DEFINITION);
+    let condition = r#"\dv{SortC{}}("true")"#;
+    let ite = |symbol: &str, sort: &str, then: &str, otherwise: &str| {
+        format!(
+            r#"{symbol}{{}}({condition}, \dv{{{sort}{{}}}}("{then}"), \dv{{{sort}{{}}}}("{otherwise}"))"#
+        )
+    };
+    for (pattern, value) in [
+        (ite("LbliteNM", "SortN", "3", "4"), r#"\dv{SortM{}}("03")"#),
+        (
+            ite("LbliteYY2", "SortY", r"\xe9a", ""),
+            r#"\dv{SortY2{}}("\xe9a")"#,
+        ),
+        (
+            ite("LbliteYBytes", "SortY", r"\xe9a", ""),
+            r#"\dv{SortBytes{}}("\xe9a")"#,
+        ),
+        (
+            ite("LbliteBytesY", "SortBytes", r"\xe9a", ""),
+            r#"\dv{SortY{}}("\xe9a")"#,
+        ),
+    ] {
+        assert_eq!(
+            evaluated(&definition, &pattern),
+            BuiltinResult::Value(term(&definition, value)),
+            "{pattern}"
+        );
+    }
+    assert_eq!(
+        evaluated(&definition, &ite("LbliteTT2", "SortT", "a", "b")),
+        BuiltinResult::NotApplicable
+    );
+}
+
 /// `INT.lt` at `(SortN, SortN) : SortB` compares the integers its arguments denote and writes
 /// the Boolean at `SortB`, hooked `BOOL.Bool`; `BOOL.and` reads its arguments at `SortB` as
 /// Booleans.

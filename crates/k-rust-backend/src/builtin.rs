@@ -1900,12 +1900,21 @@ fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -
 /// sort and the application has no value there; the result-sort checks after the placement
 /// decide it (`of_their_sorts_kinds_but`, `member_of_result`).
 ///
+/// The value's kind is its sort's hook's where `facts` give that sort a builtin domain: a value
+/// a hook passes through from an argument (`KEQUAL.ite`'s branch) keeps its argument's sort,
+/// which may be a sort hooked with the builtin's domain under another name, and its element is
+/// the one that sort's hook gives it. So `\dv{SortN{}}("3")`, `SortN` hooked `INT.Int`, is the
+/// integer 3, and at a declared `SortM`, a second sort hooked `INT.Int`, it is
+/// `\dv{SortM{}}("3")`. Elsewhere the kind is the one the builders' spelling at a builtin's name
+/// means ([`DomainKind::named`]), whatever the definition declares at that name. A token's text
+/// (a sort of no builtin domain) denotes an element of its own sort only, so it is never placed.
+///
 /// The placed value writes the same code points as the built one, stored in the encoding of
-/// the declared sort's name (`LiteralEncoding::of_domain_value`), as a load stores a literal of
-/// that sort: a `Bytes` result built at `SortBytes` holds one byte per code point, and at a sort
-/// of another name hooked `BYTES.Bytes` the UTF-8 of those code points. Each sort so has one
-/// payload per value, and the placed result is the term its literal loads as. Every other
-/// kind's payload is UTF-8 at every name, so it is unchanged.
+/// the declared sort's name ([`payload_encoding`]), as a load stores a literal of that sort: a
+/// `Bytes` value at `SortBytes` holds one byte per code point, and at a sort of another name
+/// hooked `BYTES.Bytes` the UTF-8 of those code points. Each sort so has one payload per value,
+/// and the placed value is the term its literal loads as. Every other kind's payload is UTF-8
+/// at every name, so it is unchanged.
 fn at_declared_domain(
     value: &Term,
     result_sort: &Sort,
@@ -1917,7 +1926,10 @@ fn at_declared_domain(
     if sort == result_sort {
         return None;
     }
-    let kind = DomainKind::named(sort)?;
+    let kind = facts
+        .domain_kind(sort)
+        .filter(|kind| is_builtin_domain(*kind))
+        .or_else(|| DomainKind::named(sort))?;
     if facts.domain_kind(result_sort) != Some(kind) {
         return None;
     }
@@ -1930,11 +1942,25 @@ fn at_declared_domain(
     Some(Term::domain_value_of_canonical(kind, *result_sort, text))
 }
 
+/// Whether `kind` is a builtin domain's, whose elements its hook states whatever the sort's
+/// name (kk:t405-hook-attribute D), and not a token sort's, whose texts are its own.
+fn is_builtin_domain(kind: DomainKind) -> bool {
+    match kind {
+        DomainKind::Int
+        | DomainKind::MInt(_)
+        | DomainKind::Bool
+        | DomainKind::String
+        | DomainKind::Bytes
+        | DomainKind::Float => true,
+        DomainKind::Token | DomainKind::UnknownHook => false,
+    }
+}
+
 /// The encoding a domain value of `sort` stores its code points in, chosen by the sort's name as
 /// every KORE reader and writer chooses it (`kore::string::LiteralEncoding::of_domain_value`):
 /// one byte per code point at `SortBytes`, their UTF-8 at every other name, a sort hooked
 /// `BYTES.Bytes` under another name included.
-fn payload_encoding(sort: &Sort) -> k_rust_kore::kore::string::LiteralEncoding {
+pub(crate) fn payload_encoding(sort: &Sort) -> k_rust_kore::kore::string::LiteralEncoding {
     use k_rust_kore::kore::string::LiteralEncoding;
     if sort.is_builtin(BuiltinSort::Bytes) {
         LiteralEncoding::Bytes
@@ -4117,7 +4143,17 @@ fn kequal_ite(arguments: &[Term]) -> HookResult<Option<Term>> {
     let [condition, then_value, else_value] = arguments else {
         unreachable!()
     };
-    expect_sort("KEQUAL.ite", condition, &Sort::builtin(BuiltinSort::Bool))?;
+    // The condition is a Boolean at every sort hooked `BOOL.Bool`, whatever its name
+    // (kk:t405-hook-attribute D), as `read_bool` reads it.
+    let condition_sort = condition.sort();
+    if !reads_as_builtin(&condition_sort, BuiltinSort::Bool, DomainKind::Bool) {
+        return Err(BuiltinError::UnexpectedSort {
+            hook: "KEQUAL.ite".into(),
+            expected: Sort::builtin(BuiltinSort::Bool),
+            actual: condition_sort,
+        }
+        .into());
+    }
     if then_value.sort() != else_value.sort() {
         return Err(BuiltinError::AlternativeSortsDiffer {
             then_sort: then_value.sort(),
@@ -4964,7 +5000,7 @@ fn k_sequence_head(term: &Term) -> Option<&Term> {
 /// builtin's name that the definition declares without the builtin's hook is still read by its
 /// name here; the hook evaluation entry refuses such an argument before any reader sees it
 /// (`misread_by_name`).
-fn reads_as_builtin(sort: &Sort, builtin: BuiltinSort, kind: DomainKind) -> bool {
+pub(crate) fn reads_as_builtin(sort: &Sort, builtin: BuiltinSort, kind: DomainKind) -> bool {
     sort.is_builtin(builtin)
         || HOOK_SORTS.with_borrow(|sorts| {
             sorts
