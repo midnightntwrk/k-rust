@@ -284,18 +284,22 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 // `in-order` the sibling counts among the equations the `owise` one waits on, so
                 // the `owise` equation's premise is false (the sibling applies) or undecided (it
                 // may), and the equation states nothing there: a default-mode run takes
-                // `in-order`, records it, and the application is blocked, kept unevaluated (the
-                // sibling's own value, which `in-order` gives, is not computed: it is
-                // non-executable). A strict run stops there; work no run answers with leaves the
-                // application undecided. Where no such sibling may apply, every reading agrees
-                // and the equation applies. The sibling is tried for this decision only: its
-                // result is never used.
+                // `in-order` and records it. The sibling is then an equation of the theory like
+                // any other: `non-executable{}()` is an attribute about a backend's use, and no
+                // sentence gives it a meaning in the theory, so where its premise holds it states
+                // the application's value. So where exactly one sibling may apply and it applies
+                // (its matching and its `requires` decided true), the application is that
+                // sibling's value; where one only may apply, or two may (whose priorities would
+                // then order them), the application is blocked, kept unevaluated. A strict run
+                // stops there; work no run answers with leaves the application undecided. Where
+                // no such sibling may apply, every reading agrees and the equation applies.
+                let mut sibling_value = None;
                 let may_apply = match &rule.computed_attributes.nonexecutable_siblings {
                     None => false,
                     Some(siblings) if siblings.unread => true,
                     Some(siblings) => {
                         let applied_at = applied_instance.get();
-                        let mut may_apply = false;
+                        let mut may_apply = 0_usize;
                         for sibling in &siblings.rules {
                             if sibling
                                 .computed_attributes
@@ -306,17 +310,29 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                                 continue;
                             }
                             applied_instance.set(0);
-                            if !matches!(
-                                attempt(sibling, SetAsideRequires::Decide, &applied_instance)?,
+                            match attempt(sibling, SetAsideRequires::Decide, &applied_instance)? {
                                 EquationAttempt::NotApplicable(_)
-                                    | EquationAttempt::ContextDependent
-                            ) {
-                                may_apply = true;
+                                | EquationAttempt::ContextDependent => {}
+                                EquationAttempt::Applied(value) => {
+                                    may_apply += 1;
+                                    sibling_value =
+                                        Some((value, Arc::clone(sibling), applied_instance.get()));
+                                }
+                                EquationAttempt::Unused
+                                | EquationAttempt::Indeterminate(_)
+                                | EquationAttempt::Recurred => {
+                                    may_apply += 1;
+                                    sibling_value = None;
+                                    break;
+                                }
+                            }
+                            if may_apply > 1 {
+                                sibling_value = None;
                                 break;
                             }
                         }
                         applied_instance.set(applied_at);
-                        may_apply
+                        may_apply > 0
                     }
                 };
                 if may_apply {
@@ -333,7 +349,14 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                             }
                             .into());
                         }
-                        crate::open_point::Answer::Read | crate::open_point::Answer::Withhold => {
+                        crate::open_point::Answer::Read => {
+                            if let Some((value, sibling, instance)) = sibling_value {
+                                applied_instance.set(instance);
+                                return Ok(TheoryScan::Applied(value, sibling));
+                            }
+                            return Ok(TheoryScan::Blocked);
+                        }
+                        crate::open_point::Answer::Withhold => {
                             return Ok(TheoryScan::Blocked);
                         }
                     }

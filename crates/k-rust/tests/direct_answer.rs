@@ -3553,3 +3553,31 @@ fn a_nomodel_record_names_its_entries_in_sorted_reasons() {
     assert_eq!(refused["reason"]["value"], "kk:t12-a", "{refused}");
     assert!(refused.get("reasons").is_none(), "{refused}");
 }
+
+/// c16-t214-nonexec: the non-executable n, f(a) = b, beside the owise e, f(X0) = c, and d =>
+/// f(a). Under equation-nonexecutable-beside-owise's default `in-order` (kk:t214-eq-nonexec-owise)
+/// n counts in the order and restricts e at a, and n is an equation of the theory whose
+/// attribute states nothing there: f(a) = b, so the default end is {b}, recording the reading,
+/// not the unevaluated f(a). A strict run stops at the point.
+#[test]
+fn a_nonexecutable_equation_in_order_gives_its_value_beside_owise() {
+    let (text, start, module) =
+        case_inputs(&catalogue().join("native/controls/c16-t214-nonexec/kore-k.toml"));
+    let default = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lblb{}()")]),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(default.readings, ["kk:t214-eq-nonexec-owise#in-order"]);
+    let strict = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("equation-nonexecutable-beside-owise"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
