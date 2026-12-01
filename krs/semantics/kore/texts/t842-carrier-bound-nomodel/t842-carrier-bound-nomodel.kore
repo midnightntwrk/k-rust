@@ -46,8 +46,8 @@ module T842-CARRIER-BOUND-NOMODEL
   axiom{} \not{SortD{}} (\and{SortD{}} (Lbla{}(), Lblb{}())) []
   axiom{} \not{SortD{}} (\and{SortD{}} (Lbla{}(), Lblc{}())) []
   axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
-  // D has at most two elements: of any three, two are equal (\or at two operands, nested); no no-junk sentence is written
-  axiom{R} \forall{R} (X:SortD{}, \forall{R} (Y:SortD{}, \forall{R} (Z:SortD{}, \or{R} (\equals{SortD{}, R} (X:SortD{}, Y:SortD{}), \or{R} (\equals{SortD{}, R} (Y:SortD{}, Z:SortD{}), \equals{SortD{}, R} (X:SortD{}, Z:SortD{})))))) []
+  // D has at most two elements: of any three, two are equal (one \or at three operands); no no-junk sentence is written
+  axiom{R} \forall{R} (X:SortD{}, \forall{R} (Y:SortD{}, \forall{R} (Z:SortD{}, \or{R} (\equals{SortD{}, R} (X:SortD{}, Y:SortD{}), \equals{SortD{}, R} (Y:SortD{}, Z:SortD{}), \equals{SortD{}, R} (X:SortD{}, Z:SortD{}))))) []
   // ys(w) steps to q; the start is ys(z)
   axiom{} \rewrites{SortS{}} (Lblys{}(Lblw{}()), Lblq{}()) []
 endmodule []
