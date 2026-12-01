@@ -5647,12 +5647,14 @@ module KORE-NATIVE
   // Not decided here, and left to the split gate's ticket (section 5b): a no-junk sentence of two
   // generators or more (a pigeonhole over the count, as c3982's), a generator that takes an
   // argument, an equation in another form (\implies, a premise, a right side that is no
-  // variable), an apartness not written, and a bound written as a sentence of equalities (c3980's
-  // \forall X Y Z. X = Y \/ Y = Z \/ X = Z).
+  // variable), and an apartness not written. A bound written as a sentence of equalities (c3980's
+  // \forall X Y Z. X = Y \/ Y = Z \/ X = Z) is the next check's (rule t842-carrier-bound-nomodel).
   syntax KItem ::= njOneBy(Bool, Ctx, KoreSort, KorePattern) [symbol(njOneBy)]
   rule <k> njOneBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(SetItem(njOneEntry())) </answer>
-  rule <k> njOneBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> njOneBy(false, Cx, S:KoreSort, P:KorePattern) => cbBoundBy(cbNoModel(Sy, St), Cx, S, P) </k>
+       <symbols> Sy </symbols>
+       <stated> St </stated>
   syntax String ::= njOneEntry() [function, total, symbol(njOneEntry)]
   rule njOneEntry() => writtenFactsNoDen()
   syntax Bool ::= njOneNoModel(Facts, List)                    [function, total, symbol(njOneNoModel)]   // the facts, the stated sentences
@@ -5712,6 +5714,164 @@ module KORE-NATIVE
   rule njValuedIn(_, _, _) => false [owise]
   rule njResultIs(sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _), E:KoreSort) => R ==K E
   rule njResultIs(_, _) => false [owise]
+  // Then a written bound on a sort's carrier beside more pairwise apart patterns than it allows
+  // (CARRIERBOUND; kk:t842-carrier-bound-nomodel, settled, form no-model, its class (i), with
+  // kk:t745-propositional-connectives-quantifiers (3)(a), settled: an n-operand \or is the union of
+  // its operands, \bottom at none). It is one of the nomodel checks, so it comes before the two
+  // tickets. It reads written sentences alone: <stated>, the theory after the errata filter, rewrite
+  // axioms apart, never the facts, which also carry the defaults and the conventions (convFacts,
+  // readSupplied), since t842's derivation reads only written sentences. At a sort D with no sort
+  // variable:
+  //   (1) The bound (cbScan, cbBound): a stated sentence with no simplification attribute (a claim
+  //       states nothing, kk:t217-simp-ens), \forall{_}(X0:D, \forall{_}(X1:D, .. \forall{_}(Xn:D,
+  //       B))), n >= 1, the n + 1 variables of distinct names, whose body B is \equals{D, _}(Xi:D,
+  //       Xj:D) for every pair i < j of the quantifier order, each pair once and nothing else, joined
+  //       by \or at any number of operands, one \or or several nested in any bracketing and order
+  //       (cbDisj flattens them; an \or of no operand adds no disjunct, the union's unit), or the bare
+  //       \equals where n = 1. Each \or denotes the union of its operands (t745 (3)(a); at two
+  //       operands tex:677-685's disjunction), \equals(Xi, Xj) the whole carrier where the two are one
+  //       element and nothing elsewhere (introduction-to-matching-logic.tex:880-885), and \forall the
+  //       intersection over every valuation (t745 (2)): the sentence holds exactly where of every
+  //       n + 1 elements of D two are one, D at most n elements (t842 reason (4)(i)).
+  //   (2) The patterns (cbHeads): nullary applications c{}() of symbols declared with no sort
+  //       parameter and no argument at result sort D, each with a written one-value sentence
+  //       \exists{_}(V:D, \equals{D, _}(V:D, c{}())), either side of the \equals, no simplification.
+  //       Its at-least part gives c an element (tex:960-964; t842 reason (3), first bullet); the
+  //       at-most part is not read, so what follows holds under each reading of
+  //       kk:t400-ctor-functional (t842's holds_under). No default gives an element here: a symbol
+  //       with no written one-value sentence is not counted.
+  //   (3) Apartness (cbAparts): a written \not{D}(\and{D}(c{}(), e{}())) of two distinct symbols, no
+  //       simplification: c's and e's sets share no element (tex:732-736, 767-768; t842 reason (3),
+  //       second bullet). No convention (kk:t396-ctor-attribute-alone's default,
+  //       kk:t401-inj-ctor-distinct) is read.
+  //   (4) The count (cbBest): the largest set of patterns of (2) pairwise apart by (3), by an exact
+  //       search: each set of pairwise apart patterns is met once along the list, and a branch is cut
+  //       only where it cannot exceed the best found or the best has reached n + 1. Its answer is a
+  //       maximum over all such sets, so it reads no visit order (the patterns are listed in the
+  //       text's order, deduplicated). A set of n + 1 gives n + 1 distinct elements of D, which (1)
+  //       denies: no model satisfies the text, whatever its other sentences state (t842 reason (3),
+  //       (4)), and the run answers nomodel(kk:t842-carrier-bound-nomodel) (cbBoundEntry) before the
+  //       start is read (rule t842-carrier-bound-nomodel). A count of n or fewer decides nothing here,
+  //       and the run goes on as before.
+  // Not read here, so left as before (the split gate's ticket where the sentence bears): t842's class
+  // (ii), \forall X. \or(\equals(X, t1), .., \equals(X, tk)) (native/controls/c4281); a bound over a
+  // subset of the pairs, a pair written twice or with the later variable first, a bound under free
+  // variables or mixing the forms; patterns other than nullary applications (an application at
+  // instances); an apartness that is no written \not(\and) of two such symbols. FINCOUNT's count
+  // (finCount, finBest) is not reused: it counts constructor{}() heads through apartWhy and valuedAt,
+  // which read the defaults of t396, t400 and t397, where t842 reads written sentences only.
+  // Controls: native/controls/c3980 (n = 2, three apart: nomodel), c4280 (two of the three pairs
+  // apart, the count equal to the bound: the run), c4281 (class (ii): the ticket, waived).
+  syntax KItem ::= cbBoundBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cbBoundBy)]
+  rule <k> cbBoundBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem(cbBoundEntry())) </answer>
+  rule <k> cbBoundBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  syntax String ::= cbBoundEntry() [function, total, symbol(cbBoundEntry)]
+  rule cbBoundEntry() => "kk:t842-carrier-bound-nomodel"
+  syntax CbPair ::= cbPr(Int, Int)                              [symbol(cbPr)]   // quantifier positions i < j
+                  | cbAp(KoreSymbolId, KoreSymbolId)            [symbol(cbAp)]   // a written apart pair, both ways
+  syntax Bool ::= cbNoModel(Map, List)                          [function, total, symbol(cbNoModel)]   // the symbols, the stated sentences
+                | cbScan(Map, List, List)                       [function, total, symbol(cbScan)]      // .., all stated, those to scan
+                | cbBound(Map, List, KorePattern, List)         [function, total, symbol(cbBound)]     // .., the pattern under the binders, the binders
+                | cbBoundAt(Bool, Map, List, List)              [function, total, symbol(cbBoundAt)]
+                | cbBodyOk(KorePattern, List)                   [function, total, symbol(cbBodyOk)]
+                | cbVarsOk(List, KoreSort, Set)                 [function, total, symbol(cbVarsOk)]    // the binders, D, the names seen
+                | cbPairsOk(List, List, KoreSort, Set, Int)     [function, total, symbol(cbPairsOk)]   // the disjuncts, the binders, D, the pairs seen, n + 1
+                | cbOver(Map, List, KoreSort, Int)              [function, total, symbol(cbOver)]      // .., D, n
+                | cbNullaryAt(Map, KoreSymbolId, KoreSort)      [function, total, symbol(cbNullaryAt)]
+                | cbNullaryDecl(SymDecl, KoreSort)              [function, total, symbol(cbNullaryDecl)]
+  syntax List ::= cbDisj(KorePattern)                           [function, total, symbol(cbDisj)]
+                | cbDisjs(KorePatterns)                         [function, total, symbol(cbDisjs)]
+                | cbHeads(Map, KoreSort, List)                  [function, total, symbol(cbHeads)]     // the symbols, D, the sentences left
+                | cbOneVal(Map, KoreSort, KorePattern)          [function, total, symbol(cbOneVal)]
+                | cbAddNew(List, List)                          [function, total, symbol(cbAddNew)]
+                | cbPick(Set, KoreSymbolId, List)               [function, total, symbol(cbPick)]
+  syntax Set ::= cbAparts(KoreSort, List)                       [function, total, symbol(cbAparts)]    // D, the sentences left
+  syntax Int ::= cbIdx(List, KoreId, Int)                       [function, total, symbol(cbIdx)]       // a binder's position, -1 where none
+               | cbBest(Set, List, Int, Int, Int)               [function, total, symbol(cbBest)]      // apart pairs, patterns left, the chosen set's count, best so far, cap
+               | cbBestAt(Bool, Set, KoreSymbolId, List, Int, Int, Int) [function, total, symbol(cbBestAt)]
+  rule cbNoModel(Sy, St) => cbScan(Sy, St, St)
+  rule cbScan(_, _, .List) => false
+  rule cbScan(Sy, St, ListItem(stated(_, \forall { _:KoreSort } ( X:KoreElemVar , B:KorePattern ), As:List)) L)
+    => cbBound(Sy, St, B, ListItem(X)) orBool cbScan(Sy, St, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbScan(Sy, St, ListItem(_) L) => cbScan(Sy, St, L) [owise]
+  // (1): the binders, outermost first, then the body
+  rule cbBound(Sy, St, \forall { _:KoreSort } ( X:KoreElemVar , B:KorePattern ), Xs:List) => cbBound(Sy, St, B, Xs ListItem(X))
+  rule cbBound(Sy, St, B:KorePattern, Xs:List) => cbBoundAt(cbBodyOk(B, Xs), Sy, St, Xs) [owise]
+  rule cbBoundAt(true, Sy, St, ListItem(`kore'ElemVar`(_:KoreId, D:KoreSort)) Xs:List) => cbOver(Sy, St, D, size(Xs))
+  rule cbBoundAt(_, _, _, _) => false [owise]
+  rule cbBodyOk(B:KorePattern, ListItem(`kore'ElemVar`(X0:KoreId, D:KoreSort)) Xs:List)
+    => size(Xs) >=Int 1 andBool sortVarsOf(D) ==K .Set
+       andBool cbVarsOk(ListItem(`kore'ElemVar`(X0, D)) Xs, D, .Set)
+       andBool cbPairsOk(cbDisj(B), ListItem(`kore'ElemVar`(X0, D)) Xs, D, .Set, size(Xs) +Int 1)
+  rule cbBodyOk(_, _) => false [owise]
+  rule cbVarsOk(.List, _, _) => true
+  rule cbVarsOk(ListItem(`kore'ElemVar`(X:KoreId, D:KoreSort)) Xs:List, D, Seen:Set) => cbVarsOk(Xs, D, Seen |Set SetItem(X))
+    requires notBool (X in Seen)
+  rule cbVarsOk(_, _, _) => false [owise]
+  // the disjuncts: \or flattened at any number of operands and any nesting
+  rule cbDisj(\or { _:KoreSort } ( Ps:KorePatterns )) => cbDisjs(Ps)
+  rule cbDisj(P:KorePattern) => ListItem(P) [owise]
+  rule cbDisjs(.KorePatterns) => .List
+  rule cbDisjs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => cbDisj(P) cbDisjs(Ps)
+  // each disjunct \equals{D, _}(Xi:D, Xj:D) with i < j, each pair once; then every pair is met
+  rule cbPairsOk(.List, _, _, Ps:Set, M:Int) => size(Ps) ==Int (M *Int (M -Int 1)) /Int 2
+  rule cbPairsOk(ListItem(\equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'ElemVar`(Y:KoreId, D) )) Ds:List, Xs:List, D, Ps:Set, M:Int)
+    => cbPairsOk(Ds, Xs, D, Ps |Set SetItem(cbPr(cbIdx(Xs, X, 0), cbIdx(Xs, Y, 0))), M)
+    requires cbIdx(Xs, X, 0) >=Int 0 andBool cbIdx(Xs, X, 0) <Int cbIdx(Xs, Y, 0)
+             andBool notBool (cbPr(cbIdx(Xs, X, 0), cbIdx(Xs, Y, 0)) in Ps)
+  rule cbPairsOk(_, _, _, _, _) => false [owise]
+  rule cbIdx(.List, _, _) => -1
+  rule cbIdx(ListItem(`kore'ElemVar`(X:KoreId, _:KoreSort)) _:List, X, I:Int) => I
+  rule cbIdx(ListItem(_) Xs:List, X:KoreId, I:Int) => cbIdx(Xs, X, I +Int 1) [owise]
+  // (4): n + 1 pairwise apart patterns with an element each exceed the bound n
+  rule [t842-carrier-bound-nomodel]: cbOver(Sy, St, D:KoreSort, N:Int)
+    => cbBest(cbAparts(D, St), cbHeads(Sy, D, St), 0, 0, N +Int 1) >Int N
+  // (2): the nullary symbols at D with a written one-value sentence, once each, in the text's order
+  rule cbHeads(_, _, .List) => .List
+  rule cbHeads(Sy, D:KoreSort, ListItem(stated(_, P:KorePattern, As:List)) L) => cbAddNew(cbOneVal(Sy, D, P), cbHeads(Sy, D, L))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbHeads(Sy, D:KoreSort, ListItem(_) L) => cbHeads(Sy, D, L) [owise]
+  rule cbOneVal(Sy, D:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, D) ,
+                  \equals { D , _:KoreSort } ( `kore'ElemVar`(V, D) , `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns) ) ))
+    => ListItem(C) requires cbNullaryAt(Sy, C, D)
+  rule cbOneVal(Sy, D:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, D) ,
+                  \equals { D , _:KoreSort } ( `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns) , `kore'ElemVar`(V, D) ) ))
+    => ListItem(C) requires cbNullaryAt(Sy, C, D)
+  rule cbOneVal(_, _, _) => .List [owise]
+  rule cbNullaryAt(Sy, C:KoreSymbolId, D:KoreSort) => cbNullaryDecl({Sy:Map [ C ]}:>SymDecl, D) requires C in_keys(Sy)
+  rule cbNullaryAt(_, _, _) => false [owise]
+  rule cbNullaryDecl(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), D:KoreSort) => R ==K D
+  rule cbNullaryDecl(_, _) => false [owise]
+  rule cbAddNew(.List, L:List) => L
+  rule cbAddNew(ListItem(C) _:List, L:List) => #if C in L #then L #else ListItem(C) L #fi
+  // (3): the written apart pairs at D of two nullary applications
+  rule cbAparts(_, .List) => .Set
+  rule cbAparts(D:KoreSort, ListItem(stated(_, \not { D } ( \and { D } ( `kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns),
+                  `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)) ) ), As:List)) L)
+    => SetItem(cbAp(C, E)) |Set SetItem(cbAp(E, C)) |Set cbAparts(D, L)
+    requires C =/=K E andBool notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbAparts(D:KoreSort, ListItem(_) L) => cbAparts(D, L) [owise]
+  // (4): cbBest(Ap, P, Sum, B, Cap), as FINCOUNT's exact search (KEYSORDER5) at weight one: the
+  // largest count of a set of pairwise apart patterns that extends a set already chosen, Sum that
+  // set's count, P the patterns after the chosen ones in the list that are apart from every chosen
+  // one, B the best so far; the larger of B and that count, or B where B has reached Cap. At P's
+  // first pattern C both branches are taken: the sets with C (P narrowed to the later patterns apart
+  // from C, cbPick) and those without. A branch is cut (cbBestAt false) only where Sum plus every
+  // pattern left cannot exceed B, or where B has reached Cap. cbAp is recorded both ways, so testing
+  // C against each later pattern reads the pair once.
+  rule cbBest(_, .List, Sum:Int, B:Int, _) => maxInt(Sum, B)
+  rule cbBest(Ap, ListItem(C:KoreSymbolId) L:List, Sum:Int, B:Int, Cap:Int)
+    => cbBestAt(B <Int Cap andBool Sum +Int size(L) +Int 1 >Int B, Ap, C, L, Sum, B, Cap)
+  rule cbBest(Ap, ListItem(_) L:List, Sum:Int, B:Int, Cap:Int) => cbBest(Ap, L, Sum, B, Cap) [owise]
+  rule cbBestAt(false, _, _, _, Sum:Int, B:Int, _) => maxInt(Sum, B)
+  rule cbBestAt(true, Ap, C:KoreSymbolId, L:List, Sum:Int, B:Int, Cap:Int)
+    => cbBest(Ap, L, Sum, cbBest(Ap, cbPick(Ap, C, L), Sum +Int 1, B, Cap), Cap)
+  rule cbPick(_, _, .List) => .List
+  rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
+    requires cbAp(C, E) in Ap
+  rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
@@ -6526,7 +6686,9 @@ module KORE-NATIVE
   // constraining the value of a symbol at the elements L and T denote, or the elements of a sort
   // they are of. And through no model, whatever the fact: a sentence at a sort apart from L's and
   // T's can leave the text no model (a, b and c pairwise apart with \forall X Y Z. X = Y \/ Y = Z
-  // \/ X = Z at their sort, native/controls/c3980-condnfgaps-unread-apart-nomodel), and no model is
+  // \/ X = Z at their sort, native/controls/c3980-condnfgaps-unread-apart-nomodel, which rule
+  // [t842-carrier-bound-nomodel] decides before the start is read since CARRIERBOUND; c4281's bound in
+  // t842's class (ii) is one it does not read, and it reaches this test), and no model is
   // its own end, distinct from every finals list (k-rust-a8's ruling (5) of 2026-11-30,
   // CONDNFNARROW2), so the split's finals are wrong there, not vacuous. kore.k does not decide
   // whether a sentence it does not read keeps a model, so every unread sentence left in the List
