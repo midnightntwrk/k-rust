@@ -795,6 +795,26 @@ impl SymbolAttributes {
         self.functional_axiom_alone && !self.stated.one_value_at(sort_arguments)
     }
 
+    /// Every instance of the symbol has exactly one value, and at most one, wherever its
+    /// arguments do, with no reading asked and without any F1 sentence written at less than
+    /// every instance ([`StatedSymbolFacts::one_value_instances`]): by its class (a sort
+    /// injection, which embeds each element of its source sort as one element; a
+    /// `function{}()` beside `total{}()`), or by an F1 written at every instance. Then such an
+    /// instance F1 changes no answer of the readers that take an instance
+    /// ([`Self::exactly_one_value_at`], [`Self::has_one_value_at`] at either count,
+    /// [`Self::one_value_rests_on_functional_axiom_at`]): it states nothing the symbol does not
+    /// have without it. Not a declared constructor whose at most one value rests on
+    /// kk:t400-ctor-functional's reading, nor a symbol whose one value rests on `functional{}()`
+    /// alone, nor a partial function or a plain symbol: at an instance an F1 is written at, that
+    /// F1 gives the one value with no reading asked.
+    #[must_use]
+    pub(crate) fn one_value_without_instance_sentences(&self) -> bool {
+        self.exactly_one_value()
+            && self.at_most_one_value()
+            && !self.one_value_rests_on_constructor_reading()
+            && !self.functional_axiom_alone
+    }
+
     /// The symbol is a declared constructor whose at most one value at every argument no
     /// written sentence states (form F1): kk:t400-ctor-functional gives its application a value
     /// in both readings, and at most one only under the default `one-value` (under
