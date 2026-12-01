@@ -1590,9 +1590,11 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # server and kore-exec after two rewrites of its form that keep its meaning (a8, 2026-11-29): each
 # rewrite side φ written \and{S}(\top{S}(), φ), and hasDomainValues{}() on each sort declaration
 # that carries hook{}(..), never on a hookless sort; then a third, labelled one that takes a named
-# hypothesis (owner, 2026-11-29): constructor{}() on each symbol declared neither function nor
-# constructor (markFreeConstructorsNative), where every answer lists assumes = ["free-constructors"];
-# a final's `metrics` counts them. A vacuous start (c08, c10) ends with no final. The binding
+# hypothesis (owner, 2026-11-29): the binding's markFreeConstructorsNative, which marks symbols
+# declared neither function nor constructor as free constructors, the declarations it marks or
+# leaves being the binding's (crates/k-rust-napi, form_rewrites; the adapter's header, step 0).
+# An answer lists assumes = ["free-constructors"] where that rewrite marked a symbol of its text,
+# and none where it marked nothing; a final's `metrics` counts the rewrites. A vacuous start (c08, c10) ends with no final. The binding
 # (KORE_K_BINDING, the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built from main
 # 9bca8260cf, which kink's refill at main 2ca4957978 ran all three legs on) makes both rewrites and reads
 # every term. Its backend calls are memoized one by one (`calls`; kink-flow README, "Memoized backend
@@ -1650,7 +1652,9 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # re-keys that leg's answers alone. krust-direct.pin describes that build (its features
 # and its Z3) for a reader and keeps no digest. With the two adapter files and kore-syntax.k, whose
 # grammar reads each final at KorePattern (as L2's identity has it).
-# No committed answers: krust answers a case in about a second (measured 2026-11-28). time_ms
+# Its answers are committed records in answers-krust/ (kink-flow README, "Committed answer
+# records"), keyed by that identity, so a rebuilt binding asks each of them again; krust answers a
+# case in about a second (measured 2026-11-28). time_ms
 # defaults to [budget] time_ms; krust's own depth and breadth bounds (the adapter's DEPTH and
 # BREADTH) stop a run that keeps stepping. Its pair claim with reference-k-kore-k is the [[check]] l3-agrees-with-l1 below.
 # The memory bound: the command is adapters/krust-direct-capped.sh, which runs the adapter in a user
