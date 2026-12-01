@@ -835,6 +835,6 @@ mod tests {
             ),
             "{result:?}"
         );
-        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING));
+        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()));
     }
 }

@@ -788,7 +788,7 @@ fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<
         pattern: pattern.clone(),
         reason: IndeterminateReason::OpenPoint {
             rule_id: order.rule.clone(),
-            point: order.point,
+            points: order.point.into(),
         },
     })
 }
@@ -939,7 +939,7 @@ fn blocking_entry<'t>(
             // The emptiness query itself may need a reading the work does not take (a hookless
             // literal, `UndecidedCause::Point`), which no stop marks.
             let unread = match emptiness {
-                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point),
+                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point.into()),
                 Refutation::Undecided(UndecidedCause::Solver(_))
                 | Refutation::Refuted
                 | Refutation::NotRefuted => None,
@@ -969,11 +969,11 @@ fn blocking_entry<'t>(
     Ok(None)
 }
 
-/// The entry [`blocking_entry`] returned, with the point at which deciding its emptiness
+/// The entry [`blocking_entry`] returned, with the points at which deciding its emptiness
 /// stopped, taking no reading, if it did.
 struct BlockingEntry<'t> {
     entry: &'t TrivialApplication,
-    opened: Option<crate::open_point::OpenPoint>,
+    opened: Option<crate::open_point::OpenPoints>,
 }
 
 /// What a step's tests of `rule-blocks-with-undefined-result` ([`blocking_entry`]) leave to
@@ -1200,14 +1200,17 @@ fn clashes_at_every_instance(
 /// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
-    if let Some(point) = blocked.opened {
-        return Some(IndeterminateReason::OpenPoint { rule_id, point });
+    if let Some(points) = blocked.opened {
+        return Some(IndeterminateReason::OpenPoint { rule_id, points });
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
-    Some(IndeterminateReason::OpenPoint { rule_id, point })
+    Some(IndeterminateReason::OpenPoint {
+        rule_id,
+        points: point.into(),
+    })
 }
 
 /// `result`, a step whose tests of `rule-blocks-with-undefined-result` left `blocking`, with
@@ -1342,7 +1345,7 @@ fn with_set_variable_alternative(
             .first()
             .cloned()
             .expect("a rule binding a set variable applied"),
-        point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        points: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE.into(),
     };
     let remainder = match remainder {
         // The remainder the step has holds instances no candidate covers (where a candidate's
@@ -1601,7 +1604,7 @@ fn with_successor_count(
                 pattern: pattern.clone(),
                 reason: IndeterminateReason::OpenPoint {
                     rule_id: applied.unique_id.clone(),
-                    point,
+                    points: point.into(),
                 },
             });
         }

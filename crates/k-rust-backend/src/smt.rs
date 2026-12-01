@@ -5964,7 +5964,7 @@ mod tests {
         assert_eq!(state(Exactness::Exact).exactness(), Exactness::Approximate);
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
         );
         drop(strict);
 

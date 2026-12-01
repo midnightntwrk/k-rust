@@ -5253,7 +5253,7 @@ mod tests {
     ) -> (
         Validity,
         Vec<crate::open_point::ParameterReading>,
-        Option<crate::open_point::OpenPoint>,
+        Option<crate::open_point::OpenPoints>,
     ) {
         let checked = Predicate::Equals(
             term(definition, r#"p{}(\dv{SortInt{}}("4"))"#),

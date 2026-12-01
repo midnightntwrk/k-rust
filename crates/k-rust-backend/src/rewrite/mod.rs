@@ -673,10 +673,12 @@ pub enum IndeterminateReason {
     /// taking no reading of it (strict mode, an undecided parameter, or a route outside a run):
     /// the configuration's successors may differ between the parameter's readings, so the step
     /// gives none and names it. A rule holding a machine-integer literal its width cannot
-    /// hold answers `mint-literal-out-of-range` (`crate::literal`).
+    /// hold answers `mint-literal-out-of-range` (`crate::literal`). `points` is the set the stop
+    /// is open at: one point, or several where the answer parts only if every one of them takes
+    /// another reading (`open_point::answer_either`).
     OpenPoint {
         rule_id: String,
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
     },
     /// The rule's match needs a fact of a symbol that no sentence of the definition states
     /// ([`crate::matching::UndecidedReason::UnstatedFact`]): the step meets the named silence

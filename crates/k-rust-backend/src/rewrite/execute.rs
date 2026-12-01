@@ -607,7 +607,7 @@ impl<'a> Execution<'a> {
             }
             if let Some(point) = unread_start {
                 let failure = crate::simplify::SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: state.pattern.term.clone(),
                 };
                 leaves.push(state.leaf(

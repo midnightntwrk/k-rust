@@ -7191,7 +7191,7 @@ mod tests {
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
                 assert!(!apart(&left, &right));
-                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.opened(), Some(point.into()));
                 assert_eq!(scope.readings(), Vec::new());
             }
             let scope = ReadingScope::enter(ReadingMode::Default);
@@ -7538,7 +7538,7 @@ mod tests {
             assert!(!wrap.has_rigid_normal_forms());
             assert_eq!(
                 strict.opened(),
-                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         assert!(
@@ -7621,7 +7621,7 @@ mod tests {
             assert!(!apart(&agreeing));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         assert!(!apart(&agreeing));

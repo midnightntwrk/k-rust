@@ -203,7 +203,7 @@ pub enum ProofIndeterminateReason {
     /// that withholds the point). The readings may differ on whether the state is empty, so the
     /// branch ends at the state: neither stepped as a state with instances nor graded as empty.
     EmptinessOpenPoint {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
     },
     /// Whether the state has an instance was not decided: the solver answered neither `Unsat`
     /// nor `Sat` on its constraints (an `Unknown`, its per-query timeout among them, no solver,
@@ -465,14 +465,14 @@ pub fn prove_claim_under(
             crate::open_point::unread_load_verdict_reading(definition.load_readings())
         {
             Some(crate::simplify::SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: claim.lhs.term.clone(),
             })
         } else if let Some(point) =
             crate::open_point::unread_start_reading(&claim.frontend_readings)
         {
             Some(crate::simplify::SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: claim.lhs.term.clone(),
             })
         } else if crate::literal::answer(&claim.open_literals)
@@ -483,7 +483,7 @@ pub fn prove_claim_under(
             match claim.requires_reads.answer(true) {
                 None | Some((_, crate::open_point::Answer::Read)) => None,
                 Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: claim.lhs.term.clone(),
                 }),
             }
@@ -625,7 +625,7 @@ fn answer_destination_reads(reads: crate::rule::RequiresReads, result: &mut Proo
     for leaf in result.leaves.iter_mut().filter(|leaf| rests(leaf)) {
         leaf.outcome = ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
             crate::simplify::SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: leaf.pattern.term.clone(),
             },
         ));
@@ -979,7 +979,9 @@ fn search_claim(
             // the readings where it is empty.
             Refutation::Undecided(UndecidedCause::Point(point)) => {
                 record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
-                    ProofIndeterminateReason::EmptinessOpenPoint { point },
+                    ProofIndeterminateReason::EmptinessOpenPoint {
+                        points: point.into(),
+                    },
                 )));
                 continue;
             }
@@ -2556,7 +2558,7 @@ fn apply_claim(
         {
             ClaimApplication::Indeterminate(ClaimIndeterminateReason::Simplification(
                 crate::simplify::SimplificationError::OpenPoint {
-                    point: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+                    points: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into(),
                     term: subject.term.clone(),
                 },
             ))
@@ -6667,7 +6669,7 @@ mod tests {
         };
         let undecided = IndeterminateReason::OpenPoint {
             rule_id: "drop".into(),
-            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
         };
         let trivial = HaltReason::Trivial {
             depth: 1,

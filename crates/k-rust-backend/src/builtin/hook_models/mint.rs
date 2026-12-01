@@ -836,7 +836,7 @@ fn width_zero_divisions_are_the_open_point_and_shifts_are_zero() {
         assert!(evaluate(hook, &arguments).is_err(), "{hook}");
         assert_eq!(
             strict.opened(),
-            Some(crate::open_point::OpenPoint::MINT_DIVISION_BY_ZERO),
+            Some(crate::open_point::OpenPoint::MINT_DIVISION_BY_ZERO.into()),
             "{hook}"
         );
     }

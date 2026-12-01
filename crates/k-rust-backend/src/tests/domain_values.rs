@@ -230,7 +230,7 @@ fn string_to_token_of_no_element_takes_unnamed_element_or_stops_strict() {
         assert!(
             matches!(
                 &strict,
-                Err(BuiltinError::OpenPoint { point: at, term }) if *at == point && *term == application
+                Err(BuiltinError::OpenPoint { points: at, term }) if *at == point && *term == application
             ),
             "{pattern}: strict: {strict:?}"
         );
@@ -321,7 +321,7 @@ fn string_to_kvar_of_a_text_that_is_no_identifier_is_string_to_token_no_element(
             assert!(
                 matches!(
                     &strict,
-                    Err(BuiltinError::OpenPoint { point: at, term }) if *at == point && *term == application
+                    Err(BuiltinError::OpenPoint { points: at, term }) if *at == point && *term == application
                 ),
                 "{pattern}: strict: {strict:?}"
             );

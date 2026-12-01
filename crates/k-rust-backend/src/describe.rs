@@ -298,9 +298,10 @@ impl Display for AtSort<'_, IndeterminateReason> {
                 }
                 write!(formatter, "):{}", predicate_lines(predicates, self.sort))
             }
-            IndeterminateReason::OpenPoint { rule_id, point } => write!(
+            IndeterminateReason::OpenPoint { rule_id, points } => write!(
                 formatter,
-                "rule {rule_id} stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})), so the step gives no successors"
+                "rule {rule_id} stopped at a step depending on {}, so the step gives no successors",
+                open_halt(*points)
             ),
             IndeterminateReason::UnstatedFact {
                 rule_id,
@@ -324,9 +325,10 @@ impl Display for AtSort<'_, ProofIndeterminateReason> {
         match self.reason {
             ProofIndeterminateReason::Implication => formatter
                 .write_str("whether the state implies the claim's right-hand side was not decided"),
-            ProofIndeterminateReason::EmptinessOpenPoint { point } => write!(
+            ProofIndeterminateReason::EmptinessOpenPoint { points } => write!(
                 formatter,
-                "whether the state has an instance depends on {point}, taking no reading of it (open-point halt open({point})), so the branch ends at the state"
+                "whether the state has an instance depends on {}, so the branch ends at the state",
+                open_halt(*points)
             ),
             ProofIndeterminateReason::Emptiness(error) => write!(
                 formatter,
@@ -405,11 +407,12 @@ impl Display for SimplificationError {
                 "unsupported hook '{hook}' on constructor-like arguments: {}",
                 crate::registry_rows::refusal_text(hook, reason)
             ),
-            Self::OpenPoint { point, .. } => {
+            Self::OpenPoint { points, .. } => {
                 write!(
                     formatter,
-                    "stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})): {}",
-                    open_point_what(*point)
+                    "stopped at a step depending on {}: {}",
+                    open_halt(*points),
+                    open_point_what(*points)
                 )
             }
             Self::UndecidedPremise { .. } => formatter.write_str(
@@ -510,21 +513,42 @@ impl Display for BuiltinError {
                 formatter,
                 "hook {hook} failed in its provider {provider}: {message}"
             ),
-            Self::OpenPoint { point, .. } => {
+            Self::OpenPoint { points, .. } => {
                 write!(
                     formatter,
-                    "stopped at a step depending on {point}, taking no reading of it (open-point halt open({point})): {}",
-                    open_point_what(*point)
+                    "stopped at a step depending on {}: {}",
+                    open_halt(*points),
+                    open_point_what(*points)
                 )
             }
         }
     }
 }
 
-/// What an evaluation that stopped at a step depending on `point` met there. The arms name the
-/// point constants, so a renamed row fails the build here too.
-fn open_point_what(point: crate::open_point::OpenPoint) -> &'static str {
+/// What a stop open at `points` depends on, and its halt: at one point, the point, taking no
+/// reading of it (`open(<point>)`); at several, all of them together, since the answer there
+/// parts only if every one takes another reading than the one that restores it
+/// (`open_point::answer_either`), and the halt is open at the set.
+fn open_halt(points: crate::open_point::OpenPoints) -> String {
+    match points.single() {
+        Some(point) => {
+            format!("{point}, taking no reading of it (open-point halt open({point}))")
+        }
+        None => format!(
+            "each of {points} together (the answer parts only if every one of them takes \
+             another reading), taking no reading of any (open-point halt open({points}))"
+        ),
+    }
+}
+
+/// What an evaluation that stopped at a step depending on `points` met there: at one point, what
+/// that point is; at several, the step whose successors depend on them. The arms name the point
+/// constants, so a renamed row fails the build here too.
+fn open_point_what(points: crate::open_point::OpenPoints) -> &'static str {
     use crate::open_point::OpenPoint;
+    let Some(point) = points.single() else {
+        return "a step whose successors depend on the parameters";
+    };
     match point {
         OpenPoint::HOOK_AT_DECLARED_SORT => {
             "a set holding an element twice at a sort not its hook's own"
