@@ -16088,13 +16088,19 @@ module KORE-NATIVE
   rule rmApartInt(Fa, F:KoreSymbolId, S:KoreSort, T:KoreSort, ListItem(I:KoreSort) L) => injInjApart(Fa, F, I, S, T) andBool rmApartInt(Fa, F, S, T, L)
   rule rmApartInt(_, _, _, _, _) => false [owise]
   // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
-  // N whether the id does. Under t790's decided by-id (kk:t790-hook-constant-recognition [default]) the
-  // symbol is the constructor exactly where its id names it, whatever symbol'Kywd' holds; any other
-  // symbol is none of Range's constructors (kk:t761's foreign element where the text declares it a
-  // constructor, [t761-range-foreign-element]; else KK-WAVE0-S2-RANGE-ARG).
+  // N whether the id does. kk:t790-hook-constant-recognition (9) (ruling hash c66383c1d1...) names
+  // RANGEMAP's hooks that read Range's [ _ , _ ) (elementRng, updateRng, removeRng, removeAll: rmRange
+  // and rmRng, rmSetRng through rmRng), and its three readings speak of that production. Under the
+  // decided default by-id (registry row hook-constant-recognition) the symbol is the constructor exactly
+  // where its id names it, whatever symbol'Kywd' holds, and t565's values apply; any other symbol is
+  // none of Range's constructors (kk:t761's foreign element where the text declares it a constructor,
+  // [t761-range-foreign-element]; else KK-WAVE0-S2-RANGE-ARG). The default never gives rmParted.
   // Alternatives: by-kywd, t790-by-kywd-taken-range (the constructor where symbol'Kywd' names it);
-  // rest, t790-rest-taken-range (the constructor only where both marks name it; where they part
-  // rmParted, KK-WAVE0-S2-RANGE-MARKS, which only that mutant reaches).
+  // rest, t790-rest-taken-range (the constructor only where both marks name it; where they part,
+  // rmParted, which only that mutant reaches: rest's statement gives the hooks' applications at such a
+  // symbol no stated value, so a range read there is the marker evRangeRest, and the application that
+  // reads it stays, a residual of unknown definedness (rmStand, rmRestBy, rmOn; lanes COLLRESID2,
+  // COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS)).
   syntax RMark ::= "rmIsRange" [symbol(rmIsRange)] | "rmNotRange" [symbol(rmNotRange)] | "rmParted" [symbol(rmParted)]
   syntax RMark ::= rangeMark(Ctx, KoreSymbolId) [function, total, symbol(rangeMark)]
                  | rmMarks(Bool, Bool)         [function, total, symbol(rmMarks)]
@@ -16142,7 +16148,7 @@ module KORE-NATIVE
   rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRangeAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), V:KorePattern)
     => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
-  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evStop(unsupported(ticketRangeMarks())))
+  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evRangeRest)   // t790's rest (9): the applications at it have no stated value (lanes COLLRESID2, COLLRESID3)
   rule [t761-range-foreign-element]: rmRangeAt(rmNotRange, Cx, G:KoreSymbolId, _, _) => decStop(evRangeForeign)
     requires ctorSelected(cxSy(Cx), cxAt(Cx), G)
   rule rmRangeAt(_, _, _, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
@@ -16313,7 +16319,7 @@ module KORE-NATIVE
   rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
-  rule rmRngAt(rmParted, _, _, _) => rrStop(evStop(unsupported(ticketRangeMarks())))
+  rule rmRngAt(rmParted, _, _, _) => rrStop(evRangeRest)   // as rmRangeAt's (lanes COLLRESID2, COLLRESID3)
   rule [t761-range-foreign-element-rng]: rmRngAt(rmNotRange, Cx, G:KoreSymbolId, _) => rrStop(evRangeForeign)   // as rmRangeAt's: the reading hook's basis decides where it is answered (rmRestBy, rmOn)
     requires ctorSelected(cxSy(Cx), cxAt(Cx), G)
   rule rmRngAt(_, _, _, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
