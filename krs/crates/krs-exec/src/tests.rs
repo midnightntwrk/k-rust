@@ -726,8 +726,12 @@ fn a_start_a_macro_expands_carries_the_macro_rules_readings_into_the_run() {
         },
     )
     .unwrap();
-    let mut backend =
-        Backend::new(&compiled.definition_kore, "PGMMACRO", BackendOptions::default()).unwrap();
+    let mut backend = Backend::new(
+        &compiled.definition_kore,
+        "PGMMACRO",
+        BackendOptions::default(),
+    )
+    .unwrap();
     let mut configuration =
         Configuration::new(&loaded.into_definition(), compiled.configuration_variables).unwrap();
     let rests = |parameter: &str, reading: &str| parameter == PARAMETER && reading == READING;
