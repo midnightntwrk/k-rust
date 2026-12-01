@@ -3351,20 +3351,26 @@ impl<'a> Execution<'a> {
                             .io
                             .as_ref()
                             .or(state.io_enabled.then_some(&state.io));
+                        // The normalization above refuted the candidate (its poll withdrew its
+                        // stops, since `\bottom` holds in every reading); this one only names
+                        // the obligation, so a stop it meets is withdrawn
+                        // (`open_point::describing`) and the false constraint is named instead.
                         let (undefined, work) = crate::path_facts::collect_with_diagnostics(|| {
                             crate::path_facts::observed_by(
                                 || Some(rule),
                                 || {
-                                    successor_undefinedness(
-                                        self.definition,
-                                        &built,
-                                        &applied.before.constraints,
-                                        SimplificationOptions::keep_partial(
-                                            self.options.max_simplification_iterations,
-                                        ),
-                                        self.solver,
-                                        io,
-                                    )
+                                    crate::open_point::describing(|| {
+                                        successor_undefinedness(
+                                            self.definition,
+                                            &built,
+                                            &applied.before.constraints,
+                                            SimplificationOptions::keep_partial(
+                                                self.options.max_simplification_iterations,
+                                            ),
+                                            self.solver,
+                                            io,
+                                        )
+                                    })
                                 },
                             )
                         });
@@ -3792,6 +3798,10 @@ impl<'a> Execution<'a> {
     /// a pattern with the constraints `base`, normalized to `normalized`, whose constraints are `\bottom`: the failing obligation and
     /// the contradicted attribute when [`successor_undefinedness`] shows the successor undefined,
     /// the false constraint of `normalized` otherwise. The deciding work is `diagnostics`'.
+    ///
+    /// `normalized` is refuted already, by a normalization that polled its stops; the work here
+    /// only names the obligation, so a stop it meets is withdrawn
+    /// ([`crate::open_point::describing`]) and the false constraint is named.
     #[allow(clippy::too_many_arguments)]
     fn bottom_successor_halt(
         &self,
@@ -3807,16 +3817,18 @@ impl<'a> Execution<'a> {
             crate::path_facts::observed_by(
                 || Some(rule.clone()),
                 || {
-                    successor_undefinedness(
-                        self.definition,
-                        built,
-                        base,
-                        SimplificationOptions::keep_partial(
-                            self.options.max_simplification_iterations,
-                        ),
-                        self.solver,
-                        io,
-                    )
+                    crate::open_point::describing(|| {
+                        successor_undefinedness(
+                            self.definition,
+                            built,
+                            base,
+                            SimplificationOptions::keep_partial(
+                                self.options.max_simplification_iterations,
+                            ),
+                            self.solver,
+                            io,
+                        )
+                    })
                 },
             )
         });
@@ -6212,17 +6224,23 @@ fn joined_conditions(
             .into(),
     ));
     let rule = group[0].rule.clone();
+    // Each part was decided undefined and not shown empty before (`decide_undefined_step`
+    // polled its stops); this simplification only restates the leaf's instances, so a stop it
+    // meets is withdrawn (`open_point::describing`): the disjunction, simplified or not, holds
+    // of the same instances in every reading.
     let (simplified, _work) = crate::path_facts::collect_with_diagnostics(|| {
         crate::path_facts::observed_by(
             || rule,
             || {
-                simplify_predicates_with_solver(
-                    definition,
-                    &constraints,
-                    &[],
-                    SimplificationOptions::keep_partial(max_iterations),
-                    solver,
-                )
+                crate::open_point::describing(|| {
+                    simplify_predicates_with_solver(
+                        definition,
+                        &constraints,
+                        &[],
+                        SimplificationOptions::keep_partial(max_iterations),
+                        solver,
+                    )
+                })
             },
         )
     });
