@@ -378,6 +378,8 @@ strict = false
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#some-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding" = { status = "uncovered", gap = ["no-mutant", "no-citing-rule"] }
+"kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#rest" = { status = "uncovered", gap = "no-mutant" }
 "kk:t529-string2token-hooked-sort#no-model" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
 "kk:t529-string2token-hooked-sort#rest" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
 "kk:t529-string2token-hooked-sort#unnamed-element" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
@@ -399,8 +401,8 @@ strict = false
 # against it (the declaration's answer back), killed by value at c3937 (the datum nearest pi/2
 # against the unnamed application), come with FLOATROUND's kore.k routing; c3937 has an expectation
 # waiver until then (FLOW.toml).
-"kk:t532-float-atan2/irrational-angle#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t532-float-atan2/irrational-angle#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+"kk:t532-float-atan2/irrational-angle#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t532-float-atan2/irrational-angle#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t537-rat2float-nearest/above-range#nearest-finite" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t537-rat2float-nearest/above-range#overflow-to-infinity" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "Since KDBYTES5 kore.k reads the point at the six MInt variants that take an MInt argument (rule t538-bytes-mint-unsigned, mutant t538-signed-taken, c750), so KK-WAVE0-S2-HOOK no longer answers there. The point is widened to lengthBytes at MInt{W} (BYTES.lengthMInt, t538 (9)): which machine integer of W bits it is at a Bytes of 2^(W-1) to 2^W - 1 bytes. kore.k does not read lengthMInt (its MInt is its result, whose width no argument carries; t454 (6)), so its application at an MInt sort answers the gate's ticket before that part of the point is met: KK-WAVE0-S2-PARAM at SortMInt{SortW64{}} (probe of 2026-11-28, before KDBYTES5). One answer under every reading there. Since WIDTHNAME kore.k reads lengthMInt, its result's width by name (kk:t800-mint-kore-width#by-name, rule t800-result-width-by-name), and that part of the point is its rule t538-bytes-mint-unsigned-length (mutant t538-signed-taken-length, control c1642); the row stays uncovered because the entry has no kompiled text." }
@@ -433,8 +435,8 @@ strict = false
 # t725-unnamed-taken against it (the declaration's answer back), killed by value at c3938 ({d}
 # against rest's conditioned final), come with FLOATROUND's kore.k routing; c3938 has an expectation
 # waiver until then (FLOW.toml).
-"kk:t725-float-exp-sin-cos-atan#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t725-float-exp-sin-cos-atan#unnamed" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+"kk:t725-float-exp-sin-cos-atan#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t725-float-exp-sin-cos-atan#unnamed" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t727-float-sign#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t727-float-sign#written-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t728-float-exponent#exponent" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
