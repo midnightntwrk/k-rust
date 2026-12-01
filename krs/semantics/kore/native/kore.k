@@ -8206,10 +8206,12 @@ module KORE-NATIVE
   //   - where its argument patterns match and its premise holds, the value is its right side's at
   //     the matching's valuation (k(c) is a);
   //   - where they are apart or the premise fails, it says nothing of Q(Vs);
-  //   - where the match or the premise has no verdict (k(b) against k(c) = a, b and c stated apart
-  //     by no sentence), whether it applies is not known, and the term stands as written: the
+  //   - where the match has no verdict (k(b) against k(c) = a, b and c stated apart by no
+  //     sentence), whether it applies is not known, and the term stands as written: the
   //     remaining written equations are judged, and where none applies the value is Q(Vs) itself
   //     (rule [t12-ctor-equation-undecided]; k-rust-a8's ruling of 2026-11-30, READCTOR5);
+  //   - where the premise has no verdict, its answer stands, never the term (rule
+  //     [t12-ctor-premise-undecided], k-rust-a8's ruling of 2026-12-02, CTORPREM; below);
   //   - where the premise's evaluation finds that the theory has no model (an application in it
   //     whose sentences state two values no model makes one, as f(a) = b beside f(a) = c), the
   //     answer is that no model, and nothing stands (rule [t12-ctor-equation-no-model]; k-rust-a8's
@@ -8225,11 +8227,12 @@ module KORE-NATIVE
   // its right side names that same element again (where b is c's element, k(b) and a are one), and
   // where it does not, it says nothing of Q(Vs). So a state or a final holding Q(Vs) denotes the
   // right set in every model either way, for the reason an unnamed application left in an end does
-  // (../SCHEMA.md 2.3, "A value the text names none of"). That holds whatever left the verdict
-  // unknown: an undecided match, a premise kore.k cannot evaluate, a ticket inside it, a request for
-  // a reading; the value Q(Vs) denotes never depends on whether the equation applies. It does not
-  // hold where the premise's evaluation finds no model: then there is no model in which Q(Vs)
-  // denotes anything (above).
+  // (../SCHEMA.md 2.3, "A value the text names none of"); the value Q(Vs) denotes never depends on
+  // whether the equation applies. It does not hold where the premise's evaluation finds no model:
+  // then there is no model in which Q(Vs) denotes anything (above). Nor is it the answer where the
+  // premise's evaluation has no verdict (CTORPREM, a8 2026-12-02): that evaluation met a ticket, a
+  // missing fact or a reading, whose answer may be that no model, so kore.k answers it (rule
+  // [t12-ctor-premise-undecided]); from READCTOR5 to CTORPREM the term stood there too.
   // What standing does not settle is a fact a later step rests on that the equation, alone or with
   // other sentences, may decide: with k(a) = k(b) and k(a) => c at the start k(b), k(b) is k(a)'s
   // element in every model, while the matcher, which does not derive it, finds k(a)'s left side
@@ -8263,7 +8266,47 @@ module KORE-NATIVE
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
   rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _, _, E:EqAx, _) => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
-  rule writtenBy(eqStop(X), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => ctorStandBy(isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
+  rule writtenBy(eqStop(X), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, E:EqAx, Ws)
+    => ctorPremBy(ctorPremStop(Cx, E, Vs) andBool notBool isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
+  // An undecided premise is never "does not apply" (CTORPREM, k-rust-a8's ruling of 2026-12-02,
+  // binding). Where the arguments match Vs (no argument apart, no fact missing: ctorPremStop) and
+  // the premise, judged at the matching's valuation, has no verdict and finds no model, the verdict
+  // is the premise's evaluation's own answer, and that answer stands (rule
+  // [t12-ctor-premise-undecided]):
+  //   - a ticket (a sentence no reader takes applies a symbol the premise evaluates, KK-EQ-OFF-FORM;
+  //     a construct kore.k does not read): the premise's evaluation met a sentence or a construct
+  //     whose meaning kore.k does not know, and that meaning may leave the text no model
+  //     (kk:t836-written-facts-no-denotation (e): f(a) = b beside an unread sentence stating
+  //     f(a) = c); the term standing would answer a value where the text may have none
+  //     (native/controls/c4340-ctorprem-unread-not-premise-no-model, UNREADEQ2's c4148 at its
+  //     mutants). A ticket is the answer, as everywhere a construct is not read (KDONETICKET);
+  //   - a fact no sentence states (KK-WAVE0-L3-UNSTATED, an unnamed value inspected): the end is
+  //     kk:t423-unstated-fact-conditional-end (5)'s, conditioned on the premise, and never the
+  //     unconditioned value (a8, 2026-12-02). kore.k writes no conditioned end from inside an
+  //     evaluation (section 5b splits a step's verdict, not an equation's), so the fact's ticket is
+  //     the answer until it does (native/controls/c4341-ctorprem-unstated-premise-conditioned, its
+  //     end written by meaning under a FLOW waiver). The worse of two tickets is the lesser String
+  //     (worse, section 4), so a premise answering KK-WAVE0-L3-UNSTATED may also hold a construct
+  //     ticket that sorts after it: no premise answer that is no value is safe to set aside;
+  //   - a parameter to fork on (evNeeds) or an open point: the run forks or the readings part it,
+  //     and each reading evaluates the premise again (section 8);
+  //   - a no model: the rule below it, [t12-ctor-equation-no-model], as before.
+  // Where the argument match itself has no verdict (k(b) against k(c), b and c stated apart by no
+  // sentence), nothing was evaluated whose answer is set aside: the values Vs are already the
+  // term's, and the match reads only their facts. Q(Vs) denotes its own element in every model
+  // whether or not the equation applies, so the term stands there as before (rule
+  // [t12-ctor-equation-undecided]; c1993's strict end {k(b)}).
+  syntax EvRes ::= ctorPremBy(Bool, EvRes, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ctorPremBy)]
+  syntax Bool  ::= ctorPremStop(Ctx, EqAx, KorePatterns) [function, total, symbol(ctorPremStop)]
+                 | ctorArgsMatched(Acc)                  [function, total, symbol(ctorArgsMatched)]
+  rule [t12-ctor-premise-undecided]: ctorPremBy(true, X, _, _, _, _:KoreSymbolId, _:KorePatterns, _) => X
+  rule ctorPremBy(false, X, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => ctorStandBy(isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
+  rule ctorPremStop(Cx, eqn(_, _, Ts:KorePatterns, _, _, _), Vs:KorePatterns)
+    => ctorArgsMatched(matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
+    requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  rule ctorPremStop(_, _, _) => false [owise]
+  rule ctorArgsMatched(acc(_, false, false, noWhy)) => true
+  rule ctorArgsMatched(_) => false [owise]
   rule [t12-ctor-equation-undecided]: ctorStandBy(false, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule [t12-ctor-equation-no-model]: ctorStandBy(true, X, _, _, _, _:KoreSymbolId, _:KorePatterns, _) => X
   rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evFnUnit(unitOf(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, A)
