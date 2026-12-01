@@ -17273,8 +17273,19 @@ module KORE-NATIVE
   rule fE2(F, Lo, Hi, N, M) => fE2At(fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F, F, Lo, Hi, N, M) requires Lo <Int Hi
   rule fE2At(true, F, Lo, Hi, N, M) => fE2(F, (Lo +Int Hi +Int 1) divInt 2, Hi, N, M)
   rule fE2At(false, F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M)
-  rule fDatText(F, N, M) => fOdd(Float2Int(fScale(F, 0 -Int maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M)),
+  rule fDatText(F, N, M) => fOdd(fSigOf(F, maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M),
                                  maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
+  // fSigOf(F, U, N, M): the integer F * 2^-U, below 2^N, of a datum F >= 0 of (N, M) whose least bit
+  // is at U or above, by Float2Int of an exact scaling. Where N > emax that integer may lie past the
+  // format's range (1.5p20x4's significand 3 * 2^19 above p20x4's largest value), so F is read in
+  // (N, W) (fWideM, as fDatum builds a datum), whose data hold F and every integer below 2^N, by
+  // roundFloat, which at a datum of its format is that datum; where N <= emax W is M and F is read
+  // as it is.
+  syntax Int ::= fSigOf(Float, Int, Int, Int) [function, total, symbol(fSigOf)]   // F, U, N, M
+  syntax Float ::= fWiden(Float, Int, Int, Int) [function, total, symbol(fWiden)]   // a datum of (N, M) read in (N, W): F, N, M, W
+  rule fSigOf(F, U, N, M) => Float2Int(fScale(fWiden(F, N, M, fWideM(N, M)), 0 -Int U, N, fWideM(N, M)))
+  rule fWiden(F, _, M, W) => F requires W ==Int M
+  rule fWiden(F, N, M, W) => roundFloat(F, N, W) requires W =/=Int M
   rule fOdd(I, J) => fOdd(I /Int 2, J +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
   rule fOdd(I, J) => fDecText(I, J) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
   rule fZeroDv(R:KoreSort, N, M) => fTextDv(R, "0.0" +String fSuf(N, M))
@@ -17796,8 +17807,8 @@ module KORE-NATIVE
   rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
                                precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
                            fMinE(precisionFloat(F), exponentBitsFloat(F)))
-  rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int Float2Int(fScale(absFloat(F), 0 -Int U, precisionFloat(F), exponentBitsFloat(F)))
-                       #else Float2Int(fScale(absFloat(F), 0 -Int U, precisionFloat(F), exponentBitsFloat(F))) #fi
+  rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F))
+                       #else fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F)) #fi
   rule fExactOf(Op, X, Y) => fExactAt(Op, X, fUlpOf(X), Y, fUlpOf(Y))
   rule fExactAt(Op, X, UX, Y, UY) => fExactBy(Op, fSigAt(X, UX), UX, fSigAt(Y, UY), UY)
   rule fExactBy(fAdd, A, UA, B, UB) => fq(A *Int (2 ^Int (UA -Int minInt(UA, UB))) +Int B *Int (2 ^Int (UB -Int minInt(UA, UB))), 1, minInt(UA, UB))
