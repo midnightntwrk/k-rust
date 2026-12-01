@@ -2421,11 +2421,11 @@ misunderstanding = "kk:t427-mint-literal-width's reading rest is taken: what an 
 
 [[mutation]]
 id = "t441-rest-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so the readings cannot all be run to an end and kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO. native/controls/c343-mintslice-t441-div-zero kills it too: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, the ticket"
+misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (hRest, as t202-rest-taken's; AUDIT9 restated it by meaning from the ticket KK-WAVE0-S2-MINT-DIV-ZERO, which killed nothing by value) (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it by value: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residuals c(urem(7p8, 0p8), srem(7p8, 0p8)). native/controls/c343-mintslice-t441-div-zero kills it too: {} under the default; taken, the end holds the residual udiv(7p8, 0p8) under c. Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValue requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+  replace = '''mintDivZero(H, _, _) => hRest requires'''
 
 [[mutation]]
 id = "t441-some-value-taken"
@@ -2453,19 +2453,19 @@ misunderstanding = "kk:t178-replaceat-end-bound's point (replaceAt with index + 
 
 [[mutation]]
 id = "t178-rest-taken"
-misunderstanding = "kk:t178-replaceat-end-bound's point is read by rest, one value or none left to each interpretation, so the run is not run to one end there (KK-WAVE0-S2-REPLACEAT-END); the registry's decided default is description. The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; the ticket under rest"
+misunderstanding = "kk:t178-replaceat-end-bound's point is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT9 restated it by meaning from the ticket KK-WAVE0-S2-REPLACEAT-END, which killed nothing by value); the registry's decided default is description. The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c4200-audit9-t178-replaceat-end-stands kills it by value: under the default go steps to c([0, 0, 1, 2]); taken, the end holds the residual c(rat([0, 0, 0, 0], 2, [1, 2])). At native/controls/c303-bytesslice-t178-replaceat-end (c(258, 2) under the default) the residual is read by bytes2int and length and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, D, S) => h2Bytes(substrBytes(D, 0, I) +Bytes S)'''
-  replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2Open(ticketReplaceAtEnd())'''
+  replace = '''rule [t178-replaceat-end-bound]: replAtDom(L, I, N, _, _) => h2Rest'''
 
 [[mutation]]
 id = "t179-rest-taken"
-misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 that leaves dest) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-BOUNDS); the registry's decided default is no-value (kcore/open-points.toml memset-bounds). The edit is at the labelled rule t179-memset-bounds (kore.k BYTESSLICE). native/controls/c304-bytesslice-t179-memset-bounds kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 that leaves dest) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT9 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-BOUNDS, which killed nothing by value); the registry's decided default is no-value (kcore/open-points.toml memset-bounds). The edit is at the labelled rule t179-memset-bounds (kore.k BYTESSLICE). native/controls/c4201-audit9-t179-memset-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset([0, 0, 0, 0], 3, 2, 0)). At native/controls/c304-bytesslice-t179-memset-bounds ({} under the default) the residual is read by length and the mutant answers a ticket (KK-WAVE0-S2-HOOK-ARG), no kill by meaning. Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None'''
-  replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2Open(ticketMemsetBounds())'''
+  replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2Rest'''
 
 [[mutation]]
 id = "t448-letter-taken"
@@ -2477,7 +2477,7 @@ misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken:
 
 [[mutation]]
 id = "t448-rest-taken"
-misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: at an empty src at an index below 0 or past dest's length the text's two sentences are read as conflicting, the #False sentence giving no value and the description dest, so the text states nothing and the application is a residual of unknown definedness (h2Rest); the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range: the #False sentence is about the replaced positions, of which an empty src has none, so the value is dest). The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under description {d}; under rest the residual's definedness is not settled by the c-term's step to d, KK-EQ-SILENT"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: at an empty src at an index below 0 or past dest's length the text's two sentences are read as conflicting, the #False sentence giving no value and the description dest, so the text states nothing and the application is a residual of unknown definedness (h2Rest); the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range: the #False sentence is about the replaced positions, of which an empty src has none, so the value is dest). The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it by value: under description {d}; under rest the c-term's step to d drops the residual, so d is reached only where it has a value, and the end is the conditioned final d \\and \\ceil(rat(..)) (before, kore.k answered KK-EQ-SILENT there). native/controls/c4202-audit9-t448-replaceat-empty-stands kills it by value too: under description {c([0, 0])}; taken, the end holds the residual c(rat([0, 0], -1, [])). Measured by AUDIT9 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, the Mac refusing at disk_free < 50Gi, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
