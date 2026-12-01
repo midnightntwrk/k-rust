@@ -832,18 +832,25 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// and the bridge refuse what they refused. Kink's data facts, definedness premises and terminal
 /// values (`ground_defined`, kink-flow's `pattern.rs`) read the same walk, so each new decision
 /// is one the definition states. Mutant consistency: the stated facts are read per loaded
-/// definition, and in a kink-compiled text an F1 is kompile's emission for a `total` or
-/// `functional` production, so a mutant that removes the attribute (kink-patch's claim removal)
-/// loses the sentence, and its widening, on its own side; finding names hash the written
-/// instances under their own tag (`data_term/names/digest.rs`), absent where none is written, so
-/// every other finding keeps its name. In a kompiled text, (a) does not arise (kompile writes F1
-/// only for a `total` or `functional` production), and (b) and (c) decide a symbol only where it
-/// already had one value by its attributes or under kk:t397's `functional-axiom` (a
-/// sort-parametric `functional` symbol, whose one value the emitted F1 now states, so a
-/// default-mode run no longer records that reading for it: the answer is the same, resting on
-/// fewer readings), or is plain with the sentence written. No
-/// light test of this file or of `exclusion.rs` moved on the merge head: the class probe's
-/// earlier twelve rows answer as before. Pins: the
+/// definition. In a kink-compiled text an F1 is kompile's: `functional_axiom` for a production
+/// whose claims are functional (k-rust `module_to_kore/axioms.rs`; a `total` or `functional`
+/// function, and constructors such as `fresh`, the `premise.rs` union passage says), and the
+/// subsort axiom, F1 of `inj` at each declared subsort pair (`subsort_axiom`, per subsort
+/// production, not per rule). So a mutant that removes `total` or `functional` (kink-patch's claim
+/// removal) loses its sentence, and the widening, on its own side; `inj` and constructors have one
+/// value by their class whatever the sentences, so their F1s decide nothing. In a kompiled text
+/// (a) does not arise, since kompile writes no F1 for a production without those claims. Read
+/// from k-rust's text, not probed: (b) and (c) then decide nothing that the attributes did not
+/// already decide, except a sort-parametric `functional` function whose one value rested on
+/// kk:t397's `functional-axiom` and is now stated by its emitted F1 (the same answer on fewer
+/// readings); no such symbol is in `listrow.k`, where only `inj` carries a newly read F1.
+/// Finding names moved: the name digest (`data_term/names/digest.rs`) hashes a symbol's written
+/// instances under the tag `I` where any is written, and `inj` has one per subsort pair, so every
+/// finding that applies `inj` is renamed ([`LISTROW_ROW`], which
+/// `every_finding_is_compared_when_the_gate_read_no_head` asserts, moved with it; its doc says
+/// why and what is open). No other light test of this file or of `exclusion.rs`, nor any kink tier
+/// test of `exclusion.rs`, moved on the merge head, and the class probe's earlier twelve rows
+/// answer as before. Pins: the
 /// `exactly_one_value` entry (0afe7409, now a delegation) is dropped, and so is the unmoved
 /// `owes_definedness` (4c5f1ced, `!self.exactly_one_value()`), by one rule: a digest of a body
 /// that only delegates protects nothing, and the answers of both delegations and of their
