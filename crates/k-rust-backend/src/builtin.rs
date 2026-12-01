@@ -3147,7 +3147,9 @@ pub(crate) enum Stated {
     /// and `neg-nan`). Computing a datum there would state more than the reading: the
     /// application left unevaluated is its answer, defined wherever its arguments are
     /// ([`arguments_defined`]) whatever the symbol's declaration, since the reading, not the
-    /// declaration, gives it its value. Recorded, with no gap, in every mode.
+    /// declaration, gives it its value. Recorded, with no gap, in every mode. What the reading
+    /// does state of that value is kept beside the application by the hooks that read it as an
+    /// operand: at a Float NaN point, that it is a NaN of the operands' format (`float::SomeNan`).
     Unnamed,
 }
 
