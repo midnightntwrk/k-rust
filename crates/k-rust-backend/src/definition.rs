@@ -1540,8 +1540,9 @@ fn load_readings(
 /// axiom gives no value, and the caller passes no simplification: a simplification is a lemma
 /// outside the main semantics (user_manual.md:1388), so it narrows nothing (else the prelude's
 /// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). Nor does the unit
-/// law a convention adds at a symbol with `unit{}()`: it is no written axiom, and its side `K`
-/// is a variable, which [`variable_side_heads`] reads (ruling a8, 2026-12-01). A symbol with an
+/// law a convention adds at a symbol with `unit{}()`: it is no written axiom, and its symbol is
+/// marked from its declaration (`term::SymbolAttributes::unit_law`, ruling a8 2026-12-01),
+/// which the default of kk:t396 reads as this mark is read. A symbol with an
 /// algebraic attribute is left out of both rows' one way where those are read.
 fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     if let Some((left, _)) = stated_equation(pattern) {
@@ -4275,15 +4276,18 @@ impl BackendDefinition {
         // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
         let mut anywhere_heads = BTreeSet::new();
         let mut conditioned_anywhere_heads = BTreeSet::new();
-        // The constructors a no-claim sentence equates with a variable of their sort, of which
-        // kk:t396's readings part though no equation's left side is theirs
+        // The constructors a written no-claim sentence equates with a variable of their sort, of
+        // which kk:t396's readings part though no equation's left side is theirs
         // (`SymbolAttributes::equated_with_variable`): the other side of a written equation
-        // whose left side is a variable (`variable_side_heads`), and every symbol declared with
-        // `unit{}()`, whose unit law `c(K, e()) = K`, `c(e(), K) = K` a convention adds
-        // (kk:t100-ctor-unit [ruling.kore] (2)). At a declaration of another shape than that
-        // law's `c : S, S -> S` the law's form is open (the same paragraph); the symbol is
-        // marked too, so that no step reads its no confusion as every reading's.
-        let mut variable_equated = declared_with(KoreAttribute::Unit);
+        // whose left side is a variable (`variable_side_heads`).
+        let mut variable_equated = BTreeSet::new();
+        // The symbols declared with `unit{}()`, whose unit law `c(K, e()) = K`, `c(e(), K) = K`
+        // a convention adds (kk:t100-ctor-unit [ruling.kore] (2)), headed by the symbol, so the
+        // default of kk:t396 states no no confusion of it (`SymbolAttributes::unit_law`). At a
+        // declaration of another shape than that law's `c : S, S -> S` the law's form is open
+        // (the same paragraph); the symbol is marked too, so that no step reads its no
+        // confusion as the default's.
+        let unit_declared = declared_with(KoreAttribute::Unit);
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4327,6 +4331,12 @@ impl BackendDefinition {
                 && variable_equated.contains(name)
             {
                 Arc::make_mut(symbol).attributes.equated_with_variable = true;
+            }
+            if symbol.attributes.declares_constructor()
+                && symbol.attributes.is_constructed()
+                && unit_declared.contains(name)
+            {
+                Arc::make_mut(symbol).attributes.unit_law = true;
             }
         }
         for name in declared_with(KoreAttribute::Functional) {

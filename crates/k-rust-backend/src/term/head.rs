@@ -1265,9 +1265,9 @@ pub(crate) enum ConstructorGround {
     /// sentence stands against it, it holds"; the readings part only where such a sentence
     /// stands, and on no junk). A free constructor ([`HeadRole::FreeConstructor`]) heads the
     /// left side of no equation of the theory that is no claim
-    /// (`SymbolAttributes::constructor_equated`); where, beyond that, no such sentence equates
-    /// it with a variable of its sort, the unit law a convention adds at `unit{}()` included
-    /// (`SymbolAttributes::equated_with_variable`), this is the ground of a clash of two such
+    /// (`SymbolAttributes::constructor_equated`); where, beyond that, it carries no `unit{}()`
+    /// (`SymbolAttributes::unit_law`) and no such sentence equates it with a variable of its
+    /// sort (`SymbolAttributes::equated_with_variable`), this is the ground of a clash of two such
     /// constructors, or one's decomposition, with no written sentence:
     /// `kseq` and `dotk` in a kompiled text, and every free constructor of a hand-written text
     /// without the sentences, two applications of one parametric name at distinct sort
@@ -1276,23 +1276,72 @@ pub(crate) enum ConstructorGround {
     /// equates). No reading is taken.
     ReadingFree,
     /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it, where the
-    /// readings of kk:t396 part: a free constructor against a constructor that heads an
-    /// equation of the theory (`SymbolAttributes::constructor_equated`), the clash or the
-    /// decomposition of a free constructor a sentence equates with a variable of its sort (the
-    /// unit law of kk:t100-ctor-unit included, `SymbolAttributes::equated_with_variable`), or
-    /// a free constructor against a root no sentence of the forms can name (a
+    /// readings of kk:t396 part and the default states the separation: the clash or the
+    /// decomposition of a free constructor a written sentence equates with a variable of its
+    /// sort (`SymbolAttributes::equated_with_variable`; it heads no left side, so the default
+    /// keeps its no confusion), or a free constructor against a root no sentence of the forms
+    /// can name (a
     /// domain value or a collection), which the no confusion of constructors does not speak of.
     /// A constructor against an injection is none of these: kk:t401-inj-ctor-distinct and
     /// kk:t399 are settled (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
     AttributeOnly,
+    /// The readings of kk:t396 part, and the default `constructors-unless-equated` states
+    /// nothing: the clash or the decomposition of a constructor that heads the left side of a
+    /// sentence that is no claim, the unit law a convention adds at `unit{}()` included
+    /// (`SymbolAttributes::unit_law`, `SymbolAttributes::constructor_equated`). kk:t396 (11):
+    /// the default differs from `no-confusion` "only at a symbol that heads the left side of a
+    /// no-claim equation, as a symbol with unit{}() does under kk:t100-ctor-unit's unit law,
+    /// where the new default states no no confusion", and where `c` heads such an equation the
+    /// default "states neither" of `c` (ruling a8, 2026-12-01). `no-confusion` states the
+    /// separation anyway, so the default's withholding rests on the reading it took: a default
+    /// run records it and leaves the pair undecided, a strict run stops
+    /// ([`Self::separates`]). The weakest ground: a route through it separates nothing under
+    /// the default.
+    DefaultStatesNothing,
 }
 
 impl ConstructorGround {
+    /// Whether a route whose weakest ground is `ground` separates under every reading of
+    /// kk:t396, so that a reader takes it asking nothing: no constructor ground, a written
+    /// sentence ([`Self::WrittenAxiom`]) or every reading's no confusion
+    /// ([`Self::ReadingFree`]).
+    pub(crate) fn every_reading(ground: Option<Self>) -> bool {
+        matches!(ground, None | Some(Self::WrittenAxiom | Self::ReadingFree))
+    }
+
+    /// Whether a route whose weakest ground is `ground` separates in the work's scope, asking
+    /// kk:t396-ctor-attribute-alone where its readings part: at [`Self::AttributeOnly`] the
+    /// default `constructors-unless-equated` gives the separation
+    /// ([`crate::open_point::rests_on_constructors_unless_equated`]: recorded in default mode,
+    /// a stop in strict mode, withheld outside a run); at [`Self::DefaultStatesNothing`] the
+    /// default states nothing of it, so the answer is no in every scope, after the same ask
+    /// ([`crate::open_point::constructors_unless_equated_states_nothing`]). A reader that
+    /// answers no keeps the weaker statement, which holds in every reading.
+    pub(crate) fn separates(ground: Option<Self>) -> bool {
+        match ground {
+            None | Some(Self::WrittenAxiom | Self::ReadingFree) => true,
+            Some(Self::AttributeOnly) => crate::open_point::rests_on_constructors_unless_equated(),
+            Some(Self::DefaultStatesNothing) => {
+                crate::open_point::constructors_unless_equated_states_nothing();
+                false
+            }
+        }
+    }
+
+    /// Whether `symbol`'s no confusion is one the default `constructors-unless-equated` does
+    /// not state ([`Self::DefaultStatesNothing`]): a constructor that carries `unit{}()`, or
+    /// heads the left side of an equation of the theory.
+    fn default_states_nothing(symbol: &super::Symbol) -> bool {
+        symbol.attributes.unit_law() || symbol.attributes.constructor_equated()
+    }
+
     /// The ground of the distinctness of the free constructors `left` and `right`, of different
     /// names or sort arguments.
     fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
         if left.name != right.name && left.attributes.stated_facts().apart_from(&right.name) {
             Self::WrittenAxiom
+        } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
+            Self::DefaultStatesNothing
         } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
             || (free_constructor(left) && free_constructor(right))
         {
@@ -1373,24 +1422,58 @@ impl ConstructorGround {
         weakest
     }
 
+    /// A bound on the ground of any clash or decomposition of the free constructors applied in
+    /// `term`, for a reader that knows no route (a collection's contents that failed to match):
+    /// [`Self::DefaultStatesNothing`] where one of them is a constructor the default states
+    /// nothing of, otherwise [`Self::AttributeOnly`]; `None` where it holds no free
+    /// constructor's application. Over-asking, never a decision without the reading.
+    pub(crate) fn of_constructors_within(term: &Term) -> Option<Self> {
+        let mut weakest = None;
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.head_role() == HeadRole::FreeConstructor
+            {
+                weakest = weakest.max(Some(if Self::default_states_nothing(symbol) {
+                    Self::DefaultStatesNothing
+                } else {
+                    Self::AttributeOnly
+                }));
+            }
+            pending.extend(super::immediate_children(term.kind()));
+        }
+        weakest
+    }
+
     /// Whether decomposing an application of the free constructor `symbol` at one argument or
-    /// more rests on `constructor{}()`'s reading alone ([`Self::AttributeOnly`]): a shortcut
-    /// that separates two keys by their shared skeleton (`term::has_key_header`,
-    /// `term::rigid_apart_skeleton_hash`) cannot record that reading, so it does not take such a
-    /// key, and the pair goes to a decision that asks it (`definedness::elements_are_apart_read`).
-    pub(crate) fn decomposes_on_attribute_alone(
+    /// more rests on a reading of kk:t396 ([`Self::every_reading`] does not hold of its
+    /// ground): a shortcut that separates two keys by their shared skeleton
+    /// (`term::has_key_header`, `term::rigid_apart_skeleton_hash`) cannot ask that row, so it
+    /// does not take such a key, and the pair goes to a decision that asks it
+    /// (`definedness::elements_are_apart_read`).
+    pub(crate) fn decomposes_short_of_every_reading(
         symbol: &super::Symbol,
         arguments: &[Term],
     ) -> bool {
         !arguments.is_empty()
             && symbol.attributes.head_role() == HeadRole::FreeConstructor
-            && Self::of_decomposition(symbol) == Self::AttributeOnly
+            && !Self::every_reading(Some(Self::of_decomposition(symbol)))
+    }
+
+    /// Whether a step that decomposes an application of `symbol` at `arguments`, reading the
+    /// symbol's injectivity, is taken in the work's scope ([`Self::separates`] at its ground):
+    /// true at once where the decomposition rests on no reading of kk:t396.
+    pub(crate) fn decomposition_read(symbol: &super::Symbol, arguments: &[Term]) -> bool {
+        !Self::decomposes_short_of_every_reading(symbol, arguments)
+            || Self::separates(Some(Self::of_decomposition(symbol)))
     }
 
     /// The ground of the injectivity of the free constructor `symbol`.
     pub(crate) fn of_decomposition(symbol: &super::Symbol) -> Self {
         if symbol.attributes.stated_facts().one_way() {
             Self::WrittenAxiom
+        } else if Self::default_states_nothing(symbol) {
+            Self::DefaultStatesNothing
         } else if k_sequence_constructor(symbol) || free_constructor(symbol) {
             Self::ReadingFree
         } else {
@@ -1532,13 +1615,15 @@ impl UnvaluedHead {
 
 /// Whether `symbol` is a free constructor ([`HeadRole::FreeConstructor`]) of whose terms no
 /// sentence of the theory that is no claim speaks: it heads no such equation's left side
-/// (`SymbolAttributes::constructor_equated`), and none equates it with a variable of its sort,
-/// the unit law at `unit{}()` included (`SymbolAttributes::equated_with_variable`). So
-/// kk:t396's readings all state its injectivity and its distinctness from every other such
-/// constructor ([`ConstructorGround::ReadingFree`]).
+/// (`SymbolAttributes::constructor_equated`), carries no `unit{}()` whose unit law a convention
+/// adds (`SymbolAttributes::unit_law`), and none equates it with a variable of its sort
+/// (`SymbolAttributes::equated_with_variable`). So kk:t396's readings all state its
+/// injectivity and its distinctness from every other such constructor
+/// ([`ConstructorGround::ReadingFree`]).
 fn free_constructor(symbol: &super::Symbol) -> bool {
     symbol.attributes.head_role() == HeadRole::FreeConstructor
         && !symbol.attributes.equated_with_variable()
+        && !symbol.attributes.unit_law()
 }
 
 /// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
@@ -2427,10 +2512,13 @@ mod tests {
     /// The grounds of a constructor step: two free constructors no sentence states apart
     /// (`kseq` against `dotk`, `kseq` against `d`), and either's decomposition, rest on no
     /// reading, since no sentence equates their terms and every reading of kk:t396 then
-    /// separates them alike (t396 reason (4), corrected ruling a8 2026-12-01); a free
-    /// constructor against a constructor that heads an equation (`e`, `constructor_equated`),
-    /// where the readings part, and a constructor against a domain value, rest on the
-    /// attribute alone; a constructor against an injection reads nothing, kk:t401 and kk:t399
+    /// separates them alike (t396 reason (4), corrected ruling a8 2026-12-01); a constructor
+    /// that heads an equation (`e`, `constructor_equated`) or carries `unit{}()` (`u`,
+    /// `unit_law`), in a clash or a decomposition, rests on a pair the default
+    /// `constructors-unless-equated` states nothing of (t396 (11), ruling a8 2026-12-01), while
+    /// one a sentence equates with a variable (`v`) heads no left side, so the default keeps
+    /// its no confusion: it rests on the attribute alone, as a constructor against a domain
+    /// value does; a constructor against an injection reads nothing, kk:t401 and kk:t399
     /// being settled; two roots neither of which is a free constructor's ground nothing.
     #[test]
     fn constructor_grounds_part_kseq_injections_and_domain_values() {
@@ -2440,8 +2528,32 @@ mod tests {
         let equated = symbol("e", 1, |symbol| {
             symbol.attributes.constructor_equated = true
         });
+        let unit = symbol("u", 2, |symbol| symbol.attributes.unit_law = true);
+        let variable_equated = symbol("v", 1, |symbol| {
+            symbol.attributes.equated_with_variable = true
+        });
+        for (left, right) in [
+            (&other, &equated),
+            (&unit, &other),
+            (&unit, &variable_equated),
+        ] {
+            assert_eq!(
+                ConstructorGround::of_clash(left, right),
+                ConstructorGround::DefaultStatesNothing
+            );
+        }
+        for symbol in [&equated, &unit] {
+            assert_eq!(
+                ConstructorGround::of_decomposition(symbol),
+                ConstructorGround::DefaultStatesNothing
+            );
+        }
         assert_eq!(
-            ConstructorGround::of_clash(&other, &equated),
+            ConstructorGround::of_clash(&other, &variable_equated),
+            ConstructorGround::AttributeOnly
+        );
+        assert_eq!(
+            ConstructorGround::of_decomposition(&variable_equated),
             ConstructorGround::AttributeOnly
         );
         assert_eq!(

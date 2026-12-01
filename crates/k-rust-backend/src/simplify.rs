@@ -3854,20 +3854,17 @@ fn decompose_free_application(
             // Equal applications of a free constructor have equal arguments by its
             // injectivity: where only `constructor{}()` states it, no written sentence, the
             // step holds only under kk:t396-ctor-attribute-alone's `constructors-unless-equated`
-            // (ruling a8), asked once the step is otherwise taken. Not read, the pair is kept
-            // whole, which holds in every reading.
+            // (ruling a8), asked once the step is otherwise taken; where that default states
+            // nothing of it (a constructor with `unit{}()`, ruling a8 2026-12-01) the step is
+            // never taken, after the same ask (`ConstructorGround::decomposition_read`). Not
+            // read, the pair is kept whole, which holds in every reading.
             let injectivity_read = || match (pairs, left.kind()) {
                 (
                     SamePairs::Arguments(_),
                     TermKind::Application {
                         symbol, arguments, ..
                     },
-                ) if crate::term::head::ConstructorGround::decomposes_on_attribute_alone(
-                    symbol, arguments,
-                ) =>
-                {
-                    crate::open_point::rests_on_constructors_unless_equated()
-                }
+                ) => crate::term::head::ConstructorGround::decomposition_read(symbol, arguments),
                 _ => true,
             };
             if (unary || left_defined || right_defined) && injectivity_read() {
@@ -4426,11 +4423,11 @@ fn equality_of_sides(
             // A route that rests on a free constructor's no confusion that only
             // `constructor{}()` states (`ConstructorGround::AttributeOnly`) separates the terms
             // only under kk:t396's `constructors-unless-equated`: a default run records it, a
-            // strict run stops there, and work no run answers with keeps the equality.
+            // strict run stops there, and work no run answers with keeps the equality; one the
+            // default states nothing of (`ConstructorGround::DefaultStatesNothing`) keeps it
+            // after the same ask (`ConstructorGround::separates`).
             let apart = terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
-                apart.constructor_ground()
-                    != Some(crate::term::head::ConstructorGround::AttributeOnly)
-                    || crate::open_point::rests_on_constructors_unless_equated()
+                crate::term::head::ConstructorGround::separates(apart.constructor_ground())
             });
             let (equality, resimplify) = match apart {
                 // R-eq: disjoint denotations are equal exactly where both are empty;

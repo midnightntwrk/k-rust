@@ -381,8 +381,12 @@ open_points! {
     /// attribute alone (`term::head::ConstructorGround::AttributeOnly`), and a site that cannot
     /// record it (a pre-filter keyed on roots) leaves such a pair to one that does: a default
     /// run records it, a strict run stops there, and work no run answers with withholds the
-    /// separation. A clash or decomposition a written sentence states (ruling a8, 2026-11-30),
-    /// or one at `kseq` and `dotk`, asks nothing.
+    /// separation. Where the default states nothing of the pair, at a constructor that carries
+    /// `unit{}()` or heads an equation's left side
+    /// (`term::head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01), the same
+    /// ask is made ([`constructors_unless_equated_states_nothing`]) and the pair is never
+    /// separated. A clash or decomposition a written sentence states (ruling a8, 2026-11-30),
+    /// or one every reading states (`term::head::ConstructorGround::ReadingFree`), asks nothing.
     pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
@@ -3088,6 +3092,24 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
         ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
     }
     read
+}
+
+/// Work whose separation rests on a free constructor's no confusion that the default
+/// `constructors-unless-equated` of kk:t396-ctor-attribute-alone does not state, while
+/// `no-confusion` does (`term::head::ConstructorGround::DefaultStatesNothing`: a constructor that
+/// carries `unit{}()` or heads an equation's left side, t396 (11), ruling a8 2026-12-01): the
+/// separation is not made in any scope, but that answer rests on the reading, so the point is
+/// asked as at any other ([`answer`]): default mode records it on the path, strict mode stops
+/// there. Taken, the reading decides nothing here, so an unread answer is counted as
+/// [`rests_on_constructors_unless_equated`]'s is, and a read one is not.
+pub(crate) fn constructors_unless_equated_states_nothing() {
+    let read = answer(
+        OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+        &[CONSTRUCTORS_UNLESS_EQUATED],
+    ) == Answer::Read;
+    if !read {
+        ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
+    }
 }
 
 thread_local! {

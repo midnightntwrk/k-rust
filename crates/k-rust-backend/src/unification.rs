@@ -200,7 +200,9 @@ pub fn unify_term_pairs(
         equations: Vec::new(),
         unsupported: Vec::new(),
         before_attribute_decomposition: None,
+        decomposed: None,
         attribute_clash: None,
+        default_silent: false,
     };
     measure::bump(Counter::UnificationProblems);
     if let Err(failure) = unifier.run() {
@@ -208,9 +210,20 @@ pub fn unify_term_pairs(
     }
     // A solution reached past a decomposition at the attribute alone rests on that injectivity
     // too: without it, `f(s̄) = f(t̄)` may hold where `s̄ = t̄` does not, so the solution would
-    // not be the problem's. The same reading is asked there (ruling a8).
-    if unifier.attribute_clash.is_some() || unifier.before_attribute_decomposition.is_some() {
-        if crate::open_point::rests_on_constructors_unless_equated() {
+    // not be the problem's. The same reading is asked there (ruling a8). Where a step rests on
+    // a no confusion the default states nothing of, it is asked too, and the problem withheld
+    // whatever the answer (`ConstructorGround::separates`): over-withholding, in a problem that
+    // also holds an attribute-only clash, never a step without the reading.
+    if unifier.default_silent
+        || unifier.attribute_clash.is_some()
+        || unifier.before_attribute_decomposition.is_some()
+    {
+        let read = if unifier.default_silent {
+            ConstructorGround::separates(Some(ConstructorGround::DefaultStatesNothing))
+        } else {
+            crate::open_point::rests_on_constructors_unless_equated()
+        };
+        if read {
             if let Some(clash) = unifier.attribute_clash.take() {
                 return UnificationResult::Bottom(clash);
             }
@@ -269,17 +282,25 @@ struct Unifier<'a> {
     equations: Vec<(Term, Term)>,
     unsupported: Vec<(Term, Term)>,
     /// The problem as it stood when the unifier first decomposed two applications of a free
-    /// constructor whose injectivity only `constructor{}()` states
-    /// (`ConstructorGround::decomposes_on_attribute_alone`), the decomposed pair and the pairs
-    /// still pending among its `unsupported`; `None` before. Every later step rests on that
-    /// injectivity, so a withheld refutation returns the problem from here.
+    /// constructor whose injectivity rests on a reading of kk:t396
+    /// (`ConstructorGround::decomposes_short_of_every_reading`), the decomposed pair and the
+    /// pairs still pending among its `unsupported`; `None` before. Every later step rests on
+    /// that injectivity, so a withheld refutation returns the problem from here.
     before_attribute_decomposition: Option<Withheld>,
+    /// The weakest ground of the decompositions made ([`Self::note_decomposition`]).
+    decomposed: Option<ConstructorGround>,
     /// The first refutation that rests on `constructor{}()`'s no confusion alone
     /// ([`Unifier::refute`]), its pair kept among `unsupported`. The unifier goes on past it, so
     /// that a refutation that reads nothing wins; it holds only under kk:t396's
     /// `constructors-unless-equated`, asked when the problem is otherwise solved
     /// ([`unify_term_pairs`]).
     attribute_clash: Option<UnificationFailure>,
+    /// Some refutation or decomposition rests on a no confusion the default
+    /// `constructors-unless-equated` states nothing of
+    /// (`ConstructorGround::DefaultStatesNothing`): neither is taken in any scope, so the
+    /// problem is withheld from the first decomposition short of every reading, after asking
+    /// kk:t396 ([`unify_term_pairs`]).
+    default_silent: bool,
 }
 
 /// The state a withheld problem is returned in ([`Unifier::before_attribute_decomposition`]).
@@ -316,40 +337,49 @@ impl Unifier<'_> {
 
     /// A refutation of `pair` whose leaf rests on the free constructors' no confusion at
     /// `leaf` (`None` where it does not): refuted at once unless it, or a decomposition made
-    /// before it, rests on `constructor{}()` alone (`ConstructorGround::AttributeOnly`); such a
-    /// one is kept as [`Self::attribute_clash`], its pair among `unsupported`.
+    /// before it, rests on a reading of kk:t396: one on `constructor{}()` alone
+    /// (`ConstructorGround::AttributeOnly`) is kept as [`Self::attribute_clash`], one the
+    /// default states nothing of (`ConstructorGround::DefaultStatesNothing`) marks
+    /// [`Self::default_silent`], and either's pair is kept among `unsupported`.
     fn refute(
         &mut self,
         failure: UnificationFailure,
         leaf: Option<ConstructorGround>,
         pair: (Term, Term),
     ) -> Result<(), UnificationFailure> {
-        let decomposed = self
-            .before_attribute_decomposition
-            .is_some()
-            .then_some(ConstructorGround::AttributeOnly);
-        if leaf.max(decomposed) != Some(ConstructorGround::AttributeOnly) {
-            return Err(failure);
+        match leaf.max(self.decomposed) {
+            None | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
+                return Err(failure);
+            }
+            Some(ConstructorGround::AttributeOnly) => {
+                self.attribute_clash.get_or_insert(failure);
+            }
+            Some(ConstructorGround::DefaultStatesNothing) => self.default_silent = true,
         }
-        self.attribute_clash.get_or_insert(failure);
         self.unsupported.push(pair);
         Ok(())
     }
 
-    /// Note a decomposition of `left = right`, two applications of one symbol: the first one at
-    /// a free constructor whose injectivity rests on `constructor{}()` alone keeps the problem as
-    /// it stands ([`Self::before_attribute_decomposition`]).
+    /// Note a decomposition of `left = right`, two applications of one symbol: one at a free
+    /// constructor whose injectivity rests on a reading of kk:t396 lowers
+    /// [`Self::decomposed`], and the first such keeps the problem as it stands
+    /// ([`Self::before_attribute_decomposition`]).
     fn note_decomposition(&mut self, left: &Term, right: &Term) {
-        if self.before_attribute_decomposition.is_some() {
-            return;
-        }
         let TermKind::Application {
             symbol, arguments, ..
         } = left.kind()
         else {
             return;
         };
-        if !ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) {
+        if !ConstructorGround::decomposes_short_of_every_reading(symbol, arguments) {
+            return;
+        }
+        let ground = ConstructorGround::of_decomposition(symbol);
+        self.decomposed = self.decomposed.max(Some(ground));
+        if ground == ConstructorGround::DefaultStatesNothing {
+            self.default_silent = true;
+        }
+        if self.before_attribute_decomposition.is_some() {
             return;
         }
         let mut unsupported = self.unsupported.clone();
@@ -2177,7 +2207,9 @@ mod tests {
             equations: Vec::new(),
             unsupported: Vec::new(),
             before_attribute_decomposition: None,
+            decomposed: None,
             attribute_clash: None,
+            default_silent: false,
         };
         let counts = RefCell::new(BTreeMap::<&'static str, usize>::new());
         let mut runner = TestRunner::new(Config {

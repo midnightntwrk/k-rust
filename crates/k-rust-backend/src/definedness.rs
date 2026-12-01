@@ -1240,16 +1240,17 @@ pub(crate) fn elements_are_apart(
 /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`
 /// (`open_point::rests_on_constructors_unless_equated`: recorded in default mode, a stop in
 /// strict mode). Answering no states the disequality, which holds in every reading. A route
-/// through written no-confusion sentences, `kseq` and `dotk`, or no constructor reads nothing.
+/// the default states nothing of (`head::ConstructorGround::DefaultStatesNothing`) is not
+/// apart, after the same ask ([`ConstructorGround::separates`]). A route through written
+/// no-confusion sentences, free constructors no sentence equates, or no constructor reads
+/// nothing.
 pub(crate) fn elements_are_apart_read(
     definition: &BackendDefinition,
     left: &Term,
     right: &Term,
 ) -> bool {
-    elements_apart(definition, left, right).is_some_and(|apart| {
-        apart.constructor_ground() != Some(ConstructorGround::AttributeOnly)
-            || crate::open_point::rests_on_constructors_unless_equated()
-    })
+    elements_apart(definition, left, right)
+        .is_some_and(|apart| ConstructorGround::separates(apart.constructor_ground()))
 }
 
 /// Which of [`elements_are_apart`]'s disjuncts separated two elements.
@@ -1320,8 +1321,9 @@ fn apart_by_matching(
 /// - at two domain values, two sorts or two argument lists of different lengths, nothing;
 /// - at a collection's contents (an element not found, unpaired items, a key twice), whose
 ///   element comparisons the failure does not report, the attribute alone wherever a free
-///   constructor's application is in the pair: over-asking, never a decision without the
-///   reading.
+///   constructor's application is in the pair, and nothing the default states where one of
+///   them carries `unit{}()` ([`ConstructorGround::of_constructors_within`]): over-asking,
+///   never a decision without the reading.
 fn match_failure_ground(
     reason: &crate::matching::FailReason,
     left: &Term,
@@ -1339,26 +1341,11 @@ fn match_failure_ground(
         | FailReason::KeyNotFound(_)
         | FailReason::DuplicateKeys(..)
         | FailReason::VariableRecursion(_)
-        | FailReason::VariableConflict(..) => (holds_free_constructor(left)
-            || holds_free_constructor(right))
-        .then_some(ConstructorGround::AttributeOnly),
+        | FailReason::VariableConflict(..) => ConstructorGround::of_constructors_within(left)
+            .max(ConstructorGround::of_constructors_within(right)),
     };
     leaf.max(ConstructorGround::of_decompositions_within(left))
         .max(ConstructorGround::of_decompositions_within(right))
-}
-
-/// Whether `term` holds an application of a free constructor (`HeadRole::FreeConstructor`).
-fn holds_free_constructor(term: &Term) -> bool {
-    let mut pending = vec![term];
-    while let Some(term) = pending.pop() {
-        if let TermKind::Application { symbol, .. } = term.kind()
-            && symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
-        {
-            return true;
-        }
-        pending.extend(crate::term::immediate_children(term.kind()));
-    }
-    false
 }
 
 thread_local! {

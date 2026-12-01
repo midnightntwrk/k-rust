@@ -567,13 +567,9 @@ impl<'d> Search<'d> {
                 // The search takes no reading: two constructors are apart, and one is
                 // injective, only where every reading of kk:t396 states it (a written sentence,
                 // or reason (4) where no sentence equates their terms), not at a constructor a
-                // sentence equates with a variable of its sort, the unit law included.
-                let every_reading = |ground: ConstructorGround| {
-                    matches!(
-                        ground,
-                        ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree
-                    )
-                };
+                // sentence equates with a variable of its sort, nor at one carrying `unit{}()`.
+                let every_reading =
+                    |ground: ConstructorGround| ConstructorGround::every_reading(Some(ground));
                 if left_symbol.name != right_symbol.name {
                     return ConstructorGround::of_differing_root_symbols(
                         Some(left_symbol),

@@ -8,11 +8,11 @@
 //! of term simplification.
 
 use k_rust_backend::{
-    definition::BackendDefinition,
+    definition::{BackendDefinition, DefinitionError},
     matching::{MatchMode, MatchResult, UndecidedReason, match_terms_in_definition},
     open_point::{OpenPoint, ReadingMode, ReadingScope},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
-    rule::Predicate,
+    rule::{AxiomError, Predicate},
     simplify::SimplificationOptions,
     smt::NoSolver,
     term::Term,
@@ -611,12 +611,17 @@ fn kompiled_set_definition() -> BackendDefinition {
 }
 
 fn set_definition_with(sentences: &str) -> BackendDefinition {
+    try_set_definition_with(sentences).expect("the definition internalizes")
+}
+
+/// The source of [`set_definition_with`].
+fn set_source_with(sentences: &str) -> String {
     let subsort = |sort: &str| {
         format!(
             r"axiom{{R}} \exists{{R}}(Value:SortKItem{{}}, \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{{sort}, SortKItem{{}}}}(From:{sort}))) [subsort{{{sort}, SortKItem{{}}}}()]"
         )
     };
-    let source = format!(
+    format!(
         r#"[] module MAIN
             sort SortKItem{{}} []
             hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
@@ -646,9 +651,7 @@ fn set_definition_with(sentences: &str) -> BackendDefinition {
         subsort("SortKey{}"),
         subsort("SortS{}"),
         sentences,
-    );
-    let syntax = parse_definition(&source).expect("the definition parses");
-    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    )
 }
 
 /// The set literal of `items`, each a `SortS` term injected into `KItem`.
@@ -716,46 +719,44 @@ fn a_set_of_elements_apart_by_free_constructors_reads_nothing() {
     }
 }
 
+/// The text of [`set_definition`] with `sentences` beside it, or the load's refusal.
+fn try_set_definition_with(sentences: &str) -> Result<BackendDefinition, DefinitionError> {
+    let syntax = parse_definition(&set_source_with(sentences)).expect("the definition parses");
+    BackendDefinition::internalize(&syntax, "MAIN")
+}
+
 /// The set of the test above, `a` beside `box(1)`, in texts that write one equation of `box`'s
-/// sort beside it (ruling a8, 2026-12-01). `X = box(0)`, a variable on the left, speaks of `box`
-/// against every constructor of `SortS`, `a` included (kk:t396 (4), "a variable side speaks of c
-/// against every constructor of the sort"), so the readings part there, but `box` heads no left
-/// side and the default `constructors-unless-equated` keeps its no confusion: a default-mode
-/// scope records the reading, a strict one stops there. `box(0) = a`, `box` on the left, is the
-/// contrast: `box` heads an equation, so the default states no no confusion of it
-/// (`constructor_equated`), the pair is not apart, and the atom stays open in either mode,
-/// reading nothing.
+/// sort beside it (ruling a8, 2026-12-01). `X = box(0)`, a variable on the left, would speak of
+/// `box` against every constructor of `SortS` (kk:t396 (4)), but no spelling of it is a sentence
+/// the backend loads: the bare `\equals` is no axiom of a form it classifies, and the equation
+/// spelling `\implies(\top, \equals(X, \and(box(0), \top)))` has no application on its left.
+/// The text is refused, so nothing is decided of it. Nor does `box(X0) = a`, `box` on the left
+/// of a function equation, load: the verifier refuses a constructor heading an equation that
+/// carries none of the attributes it exempts (`verify.rs`), so in a text the backend loads such
+/// a head (`constructor_equated`) arises only from those attributes' sentences. Its pin under
+/// ruling a8 (1) (2026-12-01: as at a `unit{}()` constructor,
+/// [`a_set_apart_only_by_an_erratum_no_confusion_reads_constructors_unless_equated`]) is open.
 #[test]
-fn a_constructor_equated_with_a_variable_asks_and_one_heading_an_equation_is_not_apart() {
-    let subject = set_of(&["a{}()", r#"box{}(\dv{SortInt{}}("1"))"#]);
-    let variable_left = set_definition_with(
+fn a_variable_or_constructor_left_side_is_refused_at_load() {
+    for variable_left in [
         r#"axiom{R} \equals{SortS{}, R}(X:SortS{}, box{}(\dv{SortInt{}}("0"))) []"#,
-    );
-    assert_eq!(
-        decide_in(&variable_left, &subject, ReadingMode::Default),
-        (
-            Some(Predicate::True),
-            vec![CONSTRUCTORS_UNLESS_EQUATED],
-            None
-        )
-    );
-    let (decided, readings, opened) = decide_in(&variable_left, &subject, ReadingMode::Strict);
-    assert!(
-        decided.is_none_or(|decided| decided == defined(&variable_left, &subject)),
-        "strict: {subject}"
-    );
-    assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
-    let constructor_left = set_definition_with(
-        r#"axiom{R} \equals{SortS{}, R}(box{}(\dv{SortInt{}}("0")), a{}()) []"#,
-    );
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            decide_in(&constructor_left, &subject, mode),
-            (Some(defined(&constructor_left, &subject)), vec![], None),
-            "{mode:?}"
+        r#"axiom{R} \implies{R}(\top{R}(), \equals{SortS{}, R}(X:SortS{}, \and{SortS{}}(box{}(\dv{SortInt{}}("0")), \top{SortS{}}()))) []"#,
+    ] {
+        assert!(
+            matches!(
+                try_set_definition_with(variable_left),
+                Err(DefinitionError::Axiom(
+                    AxiomError::Unexpected | AxiomError::MalformedEquation
+                ))
+            ),
+            "{variable_left}"
         );
     }
+    let constructor_left = r"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, Y:SortInt{}), \top{R}())), \equals{SortS{}, R}(box{}(X0:SortInt{}), \and{SortS{}}(a{}(), \top{SortS{}}()))) []";
+    assert!(matches!(
+        try_set_definition_with(constructor_left),
+        Err(DefinitionError::Verification(_))
+    ));
 }
 
 /// One ground constructor term twice, `box(1)`, whose at most one value no sentence states: the
@@ -907,9 +908,13 @@ fn boxes_beside_an_int() -> String {
 /// domain values but rests on `box`'s injectivity, which in this hand-written text no sentence
 /// writes and none stands against: kk:t396 (4) states it under every reading, so the set is
 /// defined in either mode, reading nothing. `inj{Int}(3)` is apart from both by its injection's
-/// sort alone. The contrast is a text that equates `box` with a variable (`X = box(0)`, kk:t396
-/// (4)'s variable side, which speaks of `box` against itself): the readings part, a default-mode
-/// scope records `constructors-unless-equated`, and a strict one stops there.
+/// sort alone. The contrast is the same pair under a constructor that carries `unit{}()`,
+/// `cell(box(1), b)` against `cell(box(2), b)`: the decomposition of `cell` rests on its
+/// injectivity, which the default `constructors-unless-equated` does not state (the unit law
+/// heads its left side with `cell`, kk:t396 (11), ruling a8 2026-12-01) and `no-confusion`
+/// does. A default-mode scope leaves the set open, recording the reading its answer rests on,
+/// and a strict one stops there. (A text equating `box` with a variable, `X = box(0)`, is
+/// refused at load: [`a_variable_or_constructor_left_side_is_refused_at_load`].)
 #[test]
 fn a_set_of_elements_apart_through_a_free_constructor_argument_reads_nothing_unless_equated() {
     let subject = boxes_beside_an_int();
@@ -920,20 +925,36 @@ fn a_set_of_elements_apart_through_a_free_constructor_argument_reads_nothing_unl
             "{mode:?}"
         );
     }
-    let definition = set_definition_with(
-        r#"axiom{R} \equals{SortS{}, R}(X:SortS{}, box{}(\dv{SortInt{}}("0"))) []"#,
-    );
+    let definition = unit_cell_definition();
+    let celled =
+        |value: &str| format!(r#"cell{{}}(box{{}}(\dv{{SortInt{{}}}}("{value}")), b{{}}())"#);
+    let subject = set_of(&[&celled("1"), &celled("2")]);
+    assert_open_reading_constructors_unless_equated(&definition, &subject);
+}
+
+/// [`set_definition`] with `cell(S, S)`, a constructor that carries `unit{}(a())`.
+fn unit_cell_definition() -> BackendDefinition {
+    set_definition_with(
+        "symbol cell{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(a{}())]",
+    )
+}
+
+/// A pair the default `constructors-unless-equated` states nothing of, while `no-confusion`
+/// states it apart: the default leaves `Defined(subject)` open, recording the reading that
+/// answer rests on, and a strict scope stops at kk:t396's point.
+fn assert_open_reading_constructors_unless_equated(definition: &BackendDefinition, subject: &str) {
     assert_eq!(
-        decide_in(&definition, &subject, ReadingMode::Default),
+        decide_in(definition, subject, ReadingMode::Default),
         (
-            Some(Predicate::True),
+            Some(defined(definition, subject)),
             vec![CONSTRUCTORS_UNLESS_EQUATED],
             None
-        )
+        ),
+        "default: {subject}"
     );
-    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    let (decided, readings, opened) = decide_in(definition, subject, ReadingMode::Strict);
     assert!(
-        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
+        decided.is_none_or(|decided| decided == defined(definition, subject)),
         "strict: {subject}"
     );
     assert_eq!(readings, []);
@@ -993,30 +1014,31 @@ fn a_set_of_elements_apart_by_written_no_confusion_sentences_reads_nothing() {
 /// A `unit{}()` constructor without `assoc{}()`, `cell(S, S)` with unit `a`, whose written
 /// no confusion against `b` (form F2) is kk:t100-ctor-unit's erratum: the sentence is out of the
 /// theory (`k_rust_kore::kore::errata`) and states nothing, so `b` against `cell(b, b)` rests on
-/// `constructor{}()` alone, and kk:t396's `constructors-unless-equated` is asked: a default-mode
-/// scope records it, a strict one stops there.
+/// `constructor{}()` alone. The unit law heads its left side with `cell`, so the default
+/// `constructors-unless-equated` states no no confusion of `cell` (kk:t396 (11), ruling a8
+/// 2026-12-01) while `no-confusion` does: a default-mode scope leaves the set open, recording
+/// the reading, and a strict one stops there. The same holds without the erratum. Every
+/// written no-confusion sentence at a `unit{}()` constructor is that erratum, so no text states
+/// `cell` apart by a sentence. The contrast is `a` against `box(1)`, two constructors of the
+/// same text neither of which carries `unit{}()`: apart reading nothing, in either mode.
 #[test]
 fn a_set_apart_only_by_an_erratum_no_confusion_reads_constructors_unless_equated() {
-    let definition = set_definition_with(
+    let with_erratum = set_definition_with(
         r"symbol cell{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(a{}())]
           axiom{} \not{SortS{}}(\and{SortS{}}(cell{}(X0:SortS{}, X1:SortS{}), b{}())) [constructor{}()]",
     );
     let subject = set_of(&["b{}()", "cell{}(b{}(), b{}())"]);
-    assert_eq!(
-        decide_in(&definition, &subject, ReadingMode::Default),
-        (
-            Some(Predicate::True),
-            vec![CONSTRUCTORS_UNLESS_EQUATED],
-            None
-        )
-    );
-    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
-    assert!(
-        decided.is_none_or(|decided| decided == defined(&definition, &subject)),
-        "strict: {subject}"
-    );
-    assert_eq!(readings, []);
-    assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+    for definition in [&with_erratum, &unit_cell_definition()] {
+        assert_open_reading_constructors_unless_equated(definition, &subject);
+    }
+    let others = set_of(&["a{}()", r#"box{}(\dv{SortInt{}}("1"))"#]);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            decide_in(&unit_cell_definition(), &others, mode),
+            (Some(Predicate::True), vec![], None),
+            "{mode:?}"
+        );
+    }
 }
 
 /// A free constructor's application against an injection, `box(1)` against `inj{Key, S}(k)`

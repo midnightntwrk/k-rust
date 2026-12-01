@@ -1817,6 +1817,13 @@ struct Matcher<'a> {
     /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`, asked when the match
     /// concludes; matching goes on past it, as past `hookless_clash`.
     attribute_clash: Option<FailReason>,
+    /// Some pair would refute the problem only through a no confusion the default
+    /// `constructors-unless-equated` states nothing of
+    /// (`head::ConstructorGround::DefaultStatesNothing`: a constructor carrying `unit{}()`, or
+    /// heading an equation's left side). It refutes nothing in any scope, but `no-confusion`
+    /// would refute there, so where no other pair refutes the match is undecided after asking
+    /// kk:t396 (recorded in default mode, a stop in strict mode); matching goes on past it.
+    default_silent_clash: bool,
     /// The first pair whose roots are a free constructor's application and an application of a
     /// function or an `anywhere{}()` symbol at which no equation applies
     /// ([`crate::term::head::UnvaluedHead`]): no sentence states the two apart, so it refutes
@@ -1996,6 +2003,7 @@ impl<'a> Matcher<'a> {
             hookless_clash: None,
             float_clash: None,
             attribute_clash: None,
+            default_silent_clash: false,
             unvalued_clash: None,
             anywhere_clash: None,
             constructor_decomposed: None,
@@ -2229,6 +2237,19 @@ impl<'a> Matcher<'a> {
                 )
             };
         }
+        // A refutation only through a no confusion the default states nothing of refutes
+        // nothing; `no-confusion` would refute, so the undecided match rests on the default,
+        // which is asked (`ConstructorGround::separates`).
+        if self.default_silent_clash {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            ConstructorGround::separates(Some(ConstructorGround::DefaultStatesNothing));
+            return (
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
+                Bindings::Forced,
+            );
+        }
         // A constructor against a function or `anywhere{}()` application at which no equation
         // applies refutes nothing (ruling a8 on rigid heads): the match is undecided and names
         // the entry that governs the head's value there.
@@ -2342,31 +2363,45 @@ impl<'a> Matcher<'a> {
                     self.anywhere_clash.get_or_insert(reason);
                 } else if let Some(fact) = unvalued_head_clash(&reason).filter(|_| !overload_row) {
                     self.unvalued_clash.get_or_insert(fact);
-                } else if self.refutes_on_attribute_alone(&reason, overload_row) {
-                    self.attribute_clash.get_or_insert(reason);
                 } else {
-                    return Err(reason);
+                    match self.refutation_ground(&reason, overload_row) {
+                        Some(ConstructorGround::AttributeOnly) => {
+                            self.attribute_clash.get_or_insert(reason);
+                        }
+                        Some(ConstructorGround::DefaultStatesNothing) => {
+                            self.default_silent_clash = true;
+                        }
+                        None
+                        | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
+                            return Err(reason);
+                        }
+                    }
                 }
             }
         }
         Ok(())
     }
 
-    /// Whether the refutation `reason` rests on a free constructor's no confusion that only
-    /// `constructor{}()` states (`head::ConstructorGround::AttributeOnly`): a clash of two roots
-    /// at that ground (`ConstructorGround::of_differing_roots`), or any refutation after a
-    /// decomposition at it (`constructor_decomposed`). Written no-confusion sentences, `kseq`
-    /// and `dotk`, and a constructor against an injection read nothing of kk:t396; nor does a
-    /// clash an overload row separated (`overload_row`, [`Self::separated_by_overload_row`]),
-    /// whose leaf rests on that row alone, though a decomposition above it still may.
-    fn refutes_on_attribute_alone(&self, reason: &FailReason, overload_row: bool) -> bool {
+    /// The weakest ground of the free constructors' no confusion the refutation `reason` rests
+    /// on (`head::ConstructorGround`): its clash of two roots
+    /// (`ConstructorGround::of_differing_roots`), and every decomposition made before it
+    /// (`constructor_decomposed`). Written no-confusion sentences, free constructors no
+    /// sentence equates, and a constructor against an injection read nothing of kk:t396; nor
+    /// does a clash an overload row separated (`overload_row`,
+    /// [`Self::separated_by_overload_row`]), whose leaf rests on that row alone, though a
+    /// decomposition above it still may.
+    fn refutation_ground(
+        &self,
+        reason: &FailReason,
+        overload_row: bool,
+    ) -> Option<ConstructorGround> {
         let leaf = match reason {
             FailReason::DifferentSymbols(clash) if !overload_row => {
                 ConstructorGround::of_differing_roots(clash.left(), clash.right())
             }
             _ => None,
         };
-        leaf.max(self.constructor_decomposed) == Some(ConstructorGround::AttributeOnly)
+        leaf.max(self.constructor_decomposed)
     }
 
     /// Whether `reason` is a clash of roots that an overload row separated (ruling a8, case (d)):
@@ -2393,11 +2428,11 @@ impl<'a> Matcher<'a> {
     /// The end of a match refuted by `reason` under a reading taken (a hookless clash, a Float
     /// pair): the refutation rests also on every free-constructor decomposition made, so where
     /// one rests on `constructor{}()` alone it holds only under kk:t396's
-    /// `constructors-unless-equated` (`constructor_decomposed`), and is otherwise undecided.
+    /// `constructors-unless-equated` (`constructor_decomposed`), and is otherwise undecided;
+    /// where one rests on a no confusion that default states nothing of, it is undecided after
+    /// the same ask (`ConstructorGround::separates`).
     fn refuted_below_decompositions(&self, reason: FailReason) -> (MatchResult, Bindings) {
-        if self.constructor_decomposed == Some(ConstructorGround::AttributeOnly)
-            && !crate::open_point::rests_on_constructors_unless_equated()
-        {
+        if !ConstructorGround::separates(self.constructor_decomposed) {
             return (
                 MatchResult::Undecided(UndecidedReason::ConstructorAttribute),
                 Bindings::Forced,
