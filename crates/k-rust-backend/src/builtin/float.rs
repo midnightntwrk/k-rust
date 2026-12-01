@@ -5993,7 +5993,7 @@ mod tests {
         let arguments = [float("0.0p3x4"), float("1.0p3x4")];
         assert_eq!(
             in_mode(ReadingMode::Strict, || evaluate("FLOAT.min", &arguments)),
-            Ok((arguments[0].clone(), Vec::new()))
+            Ok((BuiltinResult::Value(arguments[0].clone()), Vec::new()))
         );
         let arguments = [float("-0.0p3x4"), float("-0.0p3x4")];
         let (result, readings) =

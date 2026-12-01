@@ -962,7 +962,7 @@ pub fn chosen_value(
 
 /// The detail of the `Unspecified` outcome of an application whose value the evaluation does not
 /// take, of class `chosen`.
-fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
+fn chosen_detail(chosen: &ChosenValue) -> String {
     let hook = &*chosen.hook;
     let several = |what: &str| {
         format!(
@@ -1739,7 +1739,7 @@ fn evaluate_composed(
         {
             return evaluation.exit(Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
-                    detail: chosen_detail(&chosen, arguments),
+                    detail: chosen_detail(&chosen),
                     // The class and the declaration give a value at defined arguments; an
                     // argument that denotes nothing makes the application denote nothing.
                     defined: chosen.defined && arguments_defined(),
@@ -8744,7 +8744,7 @@ mod tests {
             ))),
             None
         );
-        let detail = chosen_detail(&ChosenValue::new("STRING.float2string".into(), class), &[]);
+        let detail = chosen_detail(&ChosenValue::new("STRING.float2string".into(), class));
         assert!(
             detail.contains("kk:t471-float2string-spelling") && detail.contains("no registry row"),
             "{detail}"
@@ -8766,7 +8766,7 @@ mod tests {
         ] {
             assert!(!other.withheld_in_strict(), "{other:?}");
         }
-        let detail = chosen_detail(&ChosenValue::new("RANGEMAP.keys_list".into(), class), &[]);
+        let detail = chosen_detail(&ChosenValue::new("RANGEMAP.keys_list".into(), class));
         assert!(
             detail.contains("kk:t566-rangemap-keys-list-values")
                 && detail.contains("no registry row"),
