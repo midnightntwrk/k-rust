@@ -1075,8 +1075,16 @@ pub enum HaltReason {
         rule: String,
         next_states: Vec<AppliedRule>,
     },
+    /// The path arrived at a terminal rule the request selected: the leaf is the normalized
+    /// successor of the rule's step, where the user asked the path to stop. It is the user's stop
+    /// whatever the state's claim rests on. `open` is the open point a strict run stopped that
+    /// claim at (each element of the state's pattern is a reached state, which rests on the count
+    /// the path owes: `step::ask_owed_count`), as for [`Self::DepthBound`]: the leaf is still the
+    /// state the user's stop made, carrying the point (ruling a8, 2026-12-02). `None` where the
+    /// claim owes nothing or a reading answered it.
     TerminalRule {
         rule: String,
+        open: Option<IndeterminateReason>,
     },
     /// The path's arrival at a stop of `rule` where the stop condition was left undecided
     /// (`stop_condition`, [`StopDecision::Undecided`]): continuing would run past a possible

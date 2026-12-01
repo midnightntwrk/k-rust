@@ -5019,7 +5019,8 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     assert_eq!(
         terminal_leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(terminal_leaf.pattern, proposed.pattern);
@@ -9075,7 +9076,8 @@ fn stops_after_applying_a_terminal_rule() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
 }
@@ -9465,6 +9467,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
     };
     let terminal = || HaltReason::TerminalRule {
         rule: "a-to-c".to_owned(),
+        open: None,
     };
 
     for modality in [ResultModality::PathSet, ResultModality::StateSet] {
@@ -10303,7 +10306,8 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "to-g".into()
+            rule: "to-g".into(),
+            open: None
         }
     );
     assert_eq!(leaf.depth, 1);
@@ -13542,7 +13546,8 @@ fn console_terminal_rule_commits_the_selected_transition_output() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(leaf.io.transcript().len(), 1);

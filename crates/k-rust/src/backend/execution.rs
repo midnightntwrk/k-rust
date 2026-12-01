@@ -1614,9 +1614,12 @@ fn captured_stdout_buffer(finals: &[&ExecutionLeaf]) -> Result<Vec<u8>, io::Erro
         )));
     }
     let leaf = finals[0];
+    // A terminal leaf whose state's claim a strict run stopped at an open point is the user's
+    // stop, but not a complete answer: the bytes would be read as the run's output while the
+    // state reached rests on that point (named in the refusal).
     if !matches!(
         leaf.halt_reason,
-        HaltReason::Stuck | HaltReason::TerminalRule { .. }
+        HaltReason::Stuck | HaltReason::TerminalRule { open: None, .. }
     ) {
         return Err(io::Error::other(format!(
             "captured output requires one complete terminal execution leaf; leaf halted at depth {}: {}",
@@ -2185,14 +2188,14 @@ fn run_backend_in_execution(
             | HaltReason::Vacuous { .. }
             | HaltReason::Branch { .. }
             | HaltReason::CutPointRule { .. }
-            | HaltReason::TerminalRule { .. }
             | HaltReason::StopUndecided { .. }
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            // The bound the user asked for, whether or not a strict run stopped its state's
-            // claim at an open point (`open`, noted below): the limit stays the user's, never a
-            // failure (ruling a8, 2026-12-02).
+            // The bound or terminal rule the user asked the run to stop at, whether or not a
+            // strict run stopped its state's claim at an open point (`open`, noted below): the
+            // stop stays the user's, never a failure (ruling a8, 2026-12-02).
+            | HaltReason::TerminalRule { .. }
             | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
             | HaltReason::WorkBound => false,
@@ -2224,10 +2227,13 @@ fn run_backend_in_execution(
     }
     report_unprinted_marks(backend, &execution.implementation_chosen_values, &run_wide);
     report_unprinted_claims(&execution.contradicted_claims, &run_wide);
-    // A depth-bound state a strict run stopped the claim of at an open point is printed with the
-    // others, as the state the bound stopped at; the note names the point its claim rests on.
+    // A depth-bound or terminal state a strict run stopped the claim of at an open point is
+    // printed with the others, as the state the user's stop made; the note names the point its
+    // claim rests on.
     for leaf in &execution.leaves {
-        if let HaltReason::DepthBound { open: Some(_) } = &leaf.halt_reason {
+        if let HaltReason::DepthBound { open: Some(_) }
+        | HaltReason::TerminalRule { open: Some(_), .. } = &leaf.halt_reason
+        {
             eprintln!(
                 "warning: execution state at depth {}: {}",
                 leaf.depth,
@@ -2936,7 +2942,10 @@ mod captured_stdout_tests {
                 None,
             )
         };
-        let terminal = || HaltReason::TerminalRule { rule: "r".into() };
+        let terminal = || HaltReason::TerminalRule {
+            rule: "r".into(),
+            open: None,
+        };
         for halt_reason in [HaltReason::Stuck, terminal()] {
             let leaf = leaf(configuration(&[b"out"]), Vec::new(), halt_reason);
             assert_eq!(captured_stdout_buffer(&[&leaf]).unwrap(), b"out");

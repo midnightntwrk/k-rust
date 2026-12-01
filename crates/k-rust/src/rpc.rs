@@ -1035,7 +1035,9 @@ impl RpcService {
                         ),
                         Some(rule.clone()),
                     ),
-                    HaltReason::TerminalRule { rule } => {
+                    // The user's stop, an open point its state's claim rests on included (named
+                    // below as `open-point`).
+                    HaltReason::TerminalRule { rule, .. } => {
                         ("terminal-rule", None, Some(rule.clone()))
                     }
                     // Only an in-process request with a stop condition has it.
@@ -1053,8 +1055,8 @@ impl RpcService {
                 output.insert("reason".into(), Value::String(reason.into()).into());
                 // k-rust extension: the parameter P of an `aborted` leaf that stopped at a step
                 // depending on P, taking no reading of it (`open-point`): no larger budget passes
-                // that step. A `depth-bound` leaf names the point its state's claim stopped at
-                // the same way: the bound is the user's, the claim open there.
+                // that step. A `depth-bound` or `terminal-rule` leaf names the point its state's
+                // claim stopped at the same way: the stop is the user's, the claim open there.
                 let open_point = match &leaf.halt_reason {
                     HaltReason::Indeterminate(
                         k_rust_backend::rewrite::IndeterminateReason::OpenPoint { point, .. },
@@ -1064,6 +1066,13 @@ impl RpcService {
                             Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
                                 point, ..
                             }),
+                    }
+                    | HaltReason::TerminalRule {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                point, ..
+                            }),
+                        ..
                     }
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
                         point, ..

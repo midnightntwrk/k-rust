@@ -456,6 +456,7 @@ fn a_work_bound_leaf_and_a_terminal_leaf_of_one_configuration_are_both_kept() {
     };
     let terminal_halt = HaltReason::TerminalRule {
         rule: "b-0".to_owned(),
+        open: None,
     };
     // The stuck second arrival at `d` is final in its own right, so the terminal leaf absorbs it.
     assert_eq!(halts(&unbounded), vec![terminal_halt.clone()]);

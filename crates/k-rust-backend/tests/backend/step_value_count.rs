@@ -1109,6 +1109,81 @@ fn an_execution_depth_bound_leaf_stays_the_users_limit_carrying_its_open_point()
     }
 }
 
+/// A terminal rule's leaf is an end the user's stop made: its pattern is the successor of the
+/// selected rule's step, which claims each element of its term is a reached state, so it asks
+/// the count its path owes, and a strict run that finds it open keeps the leaf the user's stop,
+/// carrying the point, as a depth-bound leaf does (ruling a8, 2026-12-02). From `go2`,
+/// `go2 => keep(b)` introduces `b`, and the terminal rule `kept`, `keep(X) => out(X)`, keeps it
+/// through its bound variable, introducing nothing itself (so no single-successor count is asked
+/// before its step): default mode ends at the terminal leaf `out(b)`, depth 2, recording
+/// `one-value` and naming no open point; a strict run ends at the same terminal leaf carrying
+/// `open(constructor-term-value-count)` and recording nothing, never an `Indeterminate` halt.
+/// The contrast, differing only in the terminal rule discarding `b`: from `go`, the terminal
+/// rule `discard`, `hold(X) => done`, ends at `done` owing nothing, so both modes end at the
+/// terminal leaf with no open point and no `one-value`.
+#[test]
+fn a_terminal_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
+    let definition = definition_of(CARRY_TEXT);
+    let (out, done) = (
+        internal_term(&definition, "out{}(b{}())"),
+        internal_term(&definition, "done{}()"),
+    );
+    // Each leaf as its term, its depth, the terminal rule and the open point a terminal leaf
+    // carries (`Ok`) or the leaf's other halt (`Err`), and whether it records `one-value`.
+    type TerminalLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<(String, Option<String>), HaltReason>,
+        bool,
+    );
+    let run = |start: &str, rule: &str, mode: ReadingMode| -> Vec<TerminalLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                terminal_rules: [rule.to_owned()].into(),
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::TerminalRule { rule, open: None } => Ok((rule, None)),
+                HaltReason::TerminalRule {
+                    rule,
+                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
+                } => Ok((rule, Some(point.parameter_name().to_string()))),
+                other => Err(other),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    let kept = |open: Option<&str>| Ok(("kept".to_owned(), open.map(str::to_owned)));
+    assert_eq!(
+        run("go2{}()", "kept", ReadingMode::Default),
+        [(out.clone(), 2, kept(None), true)]
+    );
+    assert_eq!(
+        run("go2{}()", "kept", ReadingMode::Strict),
+        [(out.clone(), 2, kept(Some(POINT)), false)]
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("go{}()", "discard", mode),
+            [(done.clone(), 2, Ok(("discard".to_owned(), None)), false)],
+            "{mode:?} contrast"
+        );
+    }
+}
+
 /// What a search reports, as [`searched`] and [`searched_paths`] give it.
 #[derive(Debug)]
 struct Searched {

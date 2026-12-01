@@ -5210,6 +5210,8 @@ fn halt_reason(
         HaltReason::Vacuous { .. } => (HaltReasonOutput::Vacuous, None),
         HaltReason::Branch { .. } => (HaltReasonOutput::Branch, detail()),
         HaltReason::CutPointRule { .. } => (HaltReasonOutput::CutPoint, detail()),
+        // The user's stop; the detail names the rule and any open point the state's claim rests
+        // on.
         HaltReason::TerminalRule { .. } => (HaltReasonOutput::Terminal, detail()),
         HaltReason::StopUndecided { .. } => (HaltReasonOutput::StopUndecided, detail()),
         HaltReason::ProbeDifference { .. } => (HaltReasonOutput::ProbeDifference, detail()),
