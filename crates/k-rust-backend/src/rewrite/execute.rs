@@ -4186,11 +4186,12 @@ fn pattern_supports_execution_io(pattern: &Pattern) -> bool {
 /// stopped, finds `\bottom`, conjoins a refuted condition, exhausts its budget or would take an
 /// effect.
 ///
-/// Whether a conjoined condition is refuted is part of that work, in the same scope: it only
-/// chooses which of two descriptions of the halted state the leaf shows (the simplified one,
-/// whose conditions the simplification conjoined, or the state as it was, which denotes the same
-/// instances), so the leaf rests on no reading the test would take. Withheld, a test that some
-/// reading would decide is undecided, and the simplified state is shown.
+/// Whether a conjoined condition is refuted is part of that work, in the same scope. The
+/// simplification holds in every reading, so in each reading the state as it was and the
+/// simplified term under its conjoined conditions have the same instances; the test only chooses
+/// which of the two the leaf shows, the state as it was where the conditions leave the simplified
+/// one none, and the leaf rests on no reading the test would take. Withheld, a test that only
+/// some reading decides is undecided, and the simplified state is shown, its conditions included.
 fn halted_simplification_state(
     definition: &BackendDefinition,
     pattern: &Pattern,
