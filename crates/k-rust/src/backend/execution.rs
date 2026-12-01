@@ -2187,14 +2187,14 @@ fn run_backend_in_execution(
             | HaltReason::Trivial { .. }
             | HaltReason::Vacuous { .. }
             | HaltReason::Branch { .. }
-            | HaltReason::CutPointRule { .. }
             | HaltReason::StopUndecided { .. }
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            // The bound or terminal rule the user asked the run to stop at, whether or not a
-            // strict run stopped its state's claim at an open point (`open`, noted below): the
-            // stop stays the user's, never a failure (ruling a8, 2026-12-02).
+            // The bound, terminal or cut-point rule the user asked the run to stop at, whether
+            // or not a strict run stopped its state's claim at an open point (`open`, noted
+            // below): the stop stays the user's, never a failure (ruling a8, 2026-12-02).
+            | HaltReason::CutPointRule { .. }
             | HaltReason::TerminalRule { .. }
             | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
@@ -2227,12 +2227,13 @@ fn run_backend_in_execution(
     }
     report_unprinted_marks(backend, &execution.implementation_chosen_values, &run_wide);
     report_unprinted_claims(&execution.contradicted_claims, &run_wide);
-    // A depth-bound or terminal state a strict run stopped the claim of at an open point is
-    // printed with the others, as the state the user's stop made; the note names the point its
-    // claim rests on.
+    // A depth-bound, terminal or cut-point state a strict run stopped the claim of at an open
+    // point is printed with the others, as the state the user's stop made; the note names the
+    // point its claim rests on.
     for leaf in &execution.leaves {
         if let HaltReason::DepthBound { open: Some(_) }
-        | HaltReason::TerminalRule { open: Some(_), .. } = &leaf.halt_reason
+        | HaltReason::TerminalRule { open: Some(_), .. }
+        | HaltReason::CutPointRule { open: Some(_), .. } = &leaf.halt_reason
         {
             eprintln!(
                 "warning: execution state at depth {}: {}",

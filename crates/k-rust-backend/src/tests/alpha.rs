@@ -1146,12 +1146,17 @@ impl AlphaComparable for HaltReason {
                 CutPointRule {
                     rule: lr,
                     next_states: ln,
+                    open: lo,
                 },
                 CutPointRule {
                     rule: rr,
                     next_states: rn,
+                    open: ro,
                 },
-            ) if lr == rr => collect_slice(ln, rn, context, AppliedRule::collect_alpha),
+            ) if lr == rr => {
+                collect_slice(ln, rn, context, AppliedRule::collect_alpha)?;
+                lo.collect_alpha(ro, context)
+            }
             (Indeterminate(left), Indeterminate(right)) => left.collect_alpha(right, context),
             (Simplification(left), Simplification(right)) => left.collect_alpha(right, context),
             _ if self == other => Ok(()),
@@ -1195,9 +1200,14 @@ impl AlphaComparable for HaltReason {
                 branches: branches.rename_alpha(context)?,
                 remainder: remainder.rename_alpha(context)?,
             },
-            CutPointRule { rule, next_states } => CutPointRule {
+            CutPointRule {
+                rule,
+                next_states,
+                open,
+            } => CutPointRule {
                 rule: rule.clone(),
                 next_states: next_states.rename_alpha(context)?,
+                open: open.rename_alpha(context)?,
             },
             Indeterminate(reason) => Indeterminate(reason.rename_alpha(context)?),
             Simplification(error) => Simplification(error.rename_alpha(context)?),

@@ -1133,7 +1133,7 @@ fn a_terminal_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
     type TerminalLeaf = (
         k_rust_backend::term::Term,
         u64,
-        Result<(String, Option<String>), HaltReason>,
+        Result<(String, Option<String>), Box<HaltReason>>,
         bool,
     );
     let run = |start: &str, rule: &str, mode: ReadingMode| -> Vec<TerminalLeaf> {
@@ -1160,7 +1160,7 @@ fn a_terminal_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
                     rule,
                     open: Some(IndeterminateReason::OpenPoint { point, .. }),
                 } => Ok((rule, Some(point.parameter_name().to_string()))),
-                other => Err(other),
+                other => Err(Box::new(other)),
             };
             (leaf.pattern.term, leaf.depth, halt, one_value)
         })
@@ -1179,6 +1179,80 @@ fn a_terminal_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
         assert_eq!(
             run("go{}()", "discard", mode),
             [(done.clone(), 2, Ok(("discard".to_owned(), None)), false)],
+            "{mode:?} contrast"
+        );
+    }
+}
+
+/// A cut-point rule's leaf is an end the user's stop made too: it is the state the selected rule
+/// applies to, reported as reached, each element of its pattern claimed a reached state, so it
+/// asks the count its path owes, and a strict run that finds it open keeps the leaf the user's
+/// stop, carrying the point, as a terminal leaf does (ruling a8, 2026-12-02). From `go2`,
+/// `go2 => keep(b)` introduces `b`, and the cut-point rule `kept` applies at `keep(b)`: default
+/// mode ends at the cut-point leaf `keep(b)`, depth 1, recording `one-value` and naming no open
+/// point; a strict run ends at the same cut-point leaf carrying
+/// `open(constructor-term-value-count)` and recording nothing, never an `Indeterminate` halt.
+/// The contrast, differing only in the path that reaches `keep(b)`: a run starting there takes no
+/// step before the cut point, so its leaf owes nothing, and both modes end at the cut-point leaf
+/// `keep(b)`, depth 0, with no open point and no `one-value`.
+#[test]
+fn a_cut_point_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
+    let definition = definition_of(CARRY_TEXT);
+    let keep = internal_term(&definition, "keep{}(b{}())");
+    // Each leaf as its term, its depth, the cut-point rule and the open point a cut-point leaf
+    // carries (`Ok`) or the leaf's other halt (`Err`), and whether it records `one-value`.
+    type CutPointLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<(String, Option<String>), Box<HaltReason>>,
+        bool,
+    );
+    let run = |start: &str, mode: ReadingMode| -> Vec<CutPointLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                cut_point_rules: ["kept".to_owned()].into(),
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::CutPointRule {
+                    rule, open: None, ..
+                } => Ok((rule, None)),
+                HaltReason::CutPointRule {
+                    rule,
+                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
+                    ..
+                } => Ok((rule, Some(point.parameter_name().to_string()))),
+                other => Err(Box::new(other)),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    let kept = |open: Option<&str>| Ok(("kept".to_owned(), open.map(str::to_owned)));
+    assert_eq!(
+        run("go2{}()", ReadingMode::Default),
+        [(keep.clone(), 1, kept(None), true)]
+    );
+    assert_eq!(
+        run("go2{}()", ReadingMode::Strict),
+        [(keep.clone(), 1, kept(Some(POINT)), false)]
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("keep{}(b{}())", mode),
+            [(keep.clone(), 0, kept(None), false)],
             "{mode:?} contrast"
         );
     }

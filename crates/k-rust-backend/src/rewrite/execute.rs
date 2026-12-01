@@ -3168,13 +3168,17 @@ impl<'a> Execution<'a> {
             .events_since(candidate, state.observation);
         state.stops += 1;
         state.arrivals += 1;
-        state.leaf(
+        // An end: the leaf reports this state as reached, each element of its pattern a reached
+        // state, so it asks the count its path owes.
+        let halt_reason = end_halt(
+            &mut state,
             HaltReason::CutPointRule {
                 rule,
                 next_states: vec![applied],
+                open: None,
             },
-            &self.observation_log,
-        )
+        );
+        state.leaf(halt_reason, &self.observation_log)
     }
 
     /// The undecided leaf of `open`, an undecided remainder of `state`'s step: the leaf its
@@ -4535,6 +4539,11 @@ fn merge_class(halt: &HaltReason) -> MergeClass {
         | HaltReason::BreadthBound
         | HaltReason::Indeterminate(_)
         | HaltReason::Simplification(_) => MergeClass::Unexplored,
+        // A cut-point leaf carrying an open point (`open`) merges as the configuration's leaf all
+        // the same: the configuration and the rule decide its step, and a leaf of the same
+        // configuration that a path owing nothing reached claims each of its elements reached by
+        // itself, while a retained leaf carrying the point keeps it for the configuration (it
+        // claims less, never more).
         HaltReason::Stuck | HaltReason::Branch { .. } | HaltReason::CutPointRule { .. } => {
             MergeClass::ByConfiguration
         }
@@ -5662,10 +5671,11 @@ fn carry_owed_count(
 /// ([`OwedCount`]). The count is asked there (`step::ask_owed_count`): a default-mode run
 /// records its readings on the leaf, a strict run with no named reading stops at the leaf, its
 /// pattern kept, naming the latest rule that added to the count; work no run answers with takes
-/// the leaf as it is. A depth-bound or terminal leaf stays one where the strict run stops: the
-/// bound, or the terminal rule, is the user's stop, so the open point is carried on it
-/// (`HaltReason::DepthBound::open`, `HaltReason::TerminalRule::open`), never made a halt of its
-/// own (ruling a8, 2026-12-02). A final (stuck) leaf is no stop the user asked for: the run
+/// the leaf as it is. A depth-bound, terminal or cut-point leaf stays one where the strict run
+/// stops: the bound, the terminal rule or the cut-point rule is the user's stop, so the open
+/// point is carried on it (`HaltReason::DepthBound::open`, `HaltReason::TerminalRule::open`,
+/// `HaltReason::CutPointRule::open`), never made a halt of its own (ruling a8, 2026-12-02). A
+/// final (stuck) leaf is no stop the user asked for: the run
 /// claims the state final by its own work, so a strict run halts it `Indeterminate`.
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
@@ -5678,6 +5688,16 @@ fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
         (Some(open), HaltReason::DepthBound { .. }) => HaltReason::DepthBound { open: Some(open) },
         (Some(open), HaltReason::TerminalRule { rule, .. }) => HaltReason::TerminalRule {
             rule,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::CutPointRule {
+                rule, next_states, ..
+            },
+        ) => HaltReason::CutPointRule {
+            rule,
+            next_states,
             open: Some(open),
         },
         (Some(open), _) => HaltReason::Indeterminate(open),

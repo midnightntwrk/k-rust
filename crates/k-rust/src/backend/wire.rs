@@ -2963,11 +2963,14 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     };
     let result_sort = leaf.pattern.term.sort();
     let cause = match &leaf.halt_reason {
-        // A depth-bound or terminal leaf whose state's claim a strict run stopped at an open
-        // point stays the user's stop; its cause names the point.
+        // A depth-bound, terminal or cut-point leaf whose state's claim a strict run stopped at
+        // an open point stays the user's stop; its cause names the point.
         HaltReason::Indeterminate(reason)
         | HaltReason::DepthBound { open: Some(reason) }
         | HaltReason::TerminalRule {
+            open: Some(reason), ..
+        }
+        | HaltReason::CutPointRule {
             open: Some(reason), ..
         } => Some(indeterminate_failure_output(reason.clone(), &result_sort)?),
         HaltReason::Simplification(error) => {
@@ -2981,7 +2984,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::Trivial { .. }
         | HaltReason::Vacuous { .. }
         | HaltReason::Branch { .. }
-        | HaltReason::CutPointRule { .. }
+        | HaltReason::CutPointRule { open: None, .. }
         | HaltReason::TerminalRule { open: None, .. }
         | HaltReason::StopUndecided { .. }
         | HaltReason::ProbeDifference { .. }

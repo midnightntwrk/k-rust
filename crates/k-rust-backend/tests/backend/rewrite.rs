@@ -4931,7 +4931,10 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
 /// `\bottom` through `dead`'s equation, so the instances `X <Int 0`, where it applies and blocks
 /// `stop`, are its `Trivial` leaf at depth 0 (one more satisfiability query, the leaf's), before
 /// the stop rule's leaf; and again when the stop rule's leaf came to stand only for `stop`'s own
-/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them.
+/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them. Re-taken when
+/// `HaltReason::CutPointRule` gained `open` (ruling a8, 2026-12-02: a cut-point leaf is an end):
+/// its rendering adds `open: None`, nothing being owed (no reading is recorded anywhere in the
+/// result), and nothing else moved.
 #[test]
 fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     let definition = be08_portable_definition(
@@ -4983,7 +4986,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
+        "b18a69707ae59f9907dcfa68b76b60db6ea62dbc234cef3df922e724874237dc",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -5003,7 +5006,10 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     };
     assert!(undefined_step(trivial), "{cut:#?}");
     assert_eq!(cut_leaf.depth, 0);
-    let HaltReason::CutPointRule { rule, next_states } = &cut_leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &cut_leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", cut_leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -9041,7 +9047,10 @@ fn stops_before_applying_a_cut_point_rule() {
     assert_eq!(leaf.depth, 1);
     assert_eq!(leaf.pattern, subject(&definition, "middle"));
     assert_eq!(leaf.trace.len(), 1);
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt, found {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -10135,7 +10144,18 @@ fn a_cut_point_candidate_owns_both_the_diagnostics_and_the_evaluations_of_its_wo
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    assert!(leaf.diagnostics.is_empty(), "{:?}", leaf.diagnostics);
+    // The leaf carries none of the candidate's work; it records only the count its own state
+    // owes, the cut-point leaf being an end at functional{}() constructors (kk:t400 and kk:t397
+    // asked at an end, ruling a8, 2026-12-02; re-recorded from no diagnostics).
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ],
+        "{:?}",
+        leaf.diagnostics
+    );
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
     assert!(leaf.branch.is_empty());
     assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
@@ -10240,7 +10260,10 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
     };
     assert_eq!(leaf.depth, 0);
     assert_eq!(leaf.pattern.term, internal_term(&definition, "start{}()"));
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "to-g");
@@ -10312,12 +10335,15 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     );
     assert_eq!(leaf.depth, 1);
     // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
-    // the contradiction rests on, in place of the ground contradiction's record.
+    // the contradiction rests on, in place of the ground contradiction's record. The terminal
+    // leaf is an end, so it also records the count the step that introduced its constructors
+    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded).
     assert_eq!(
         leaf.diagnostics,
         [
             BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
-            term_budget_exhausted(3)
+            term_budget_exhausted(3),
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         ]
     );
     assert_observations_anchor_into_branch(leaf);
@@ -13476,7 +13502,10 @@ fn console_cut_point_keeps_candidate_output_out_of_the_parent_transcript() {
         panic!("expected one cut-point leaf: {result:#?}");
     };
     assert!(leaf.io.transcript().is_empty());
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {leaf:#?}");
     };
     assert_eq!(rule, "stop");

@@ -201,11 +201,27 @@ impl Display for AtSort<'_, HaltReason> {
                     }
                 }
             }
-            HaltReason::CutPointRule { rule, next_states } => write!(
-                formatter,
-                "the cut-point rule {rule} applies, with {}",
-                plural(next_states.len(), "next state", "next states")
-            ),
+            HaltReason::CutPointRule {
+                rule,
+                next_states,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the cut-point rule {rule} applies, with {}",
+                    plural(next_states.len(), "next state", "next states")
+                )?;
+                // The user's stop, and the open point the state's claim rests on where a strict
+                // run stopped that claim there.
+                match open {
+                    Some(reason) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        reason.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
             HaltReason::TerminalRule { rule, open: None } => {
                 write!(formatter, "the terminal rule {rule} applied")
             }

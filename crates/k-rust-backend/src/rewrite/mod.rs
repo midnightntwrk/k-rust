@@ -1071,9 +1071,19 @@ pub enum HaltReason {
         branches: Vec<AppliedRule>,
         remainder: Option<RemainderBranch>,
     },
+    /// The path arrived at a cut-point rule the request selected: the leaf is the state the rule
+    /// applies to, where the user asked the path to stop, with the rule's proposed successor in
+    /// `next_states`. It is the user's stop whatever the state's claim rests on. The leaf
+    /// reports that state as reached: each element of its pattern is claimed a reached state,
+    /// which rests on the count the path to it owes (`step::ask_owed_count`), so it is an end.
+    /// `open` is the open point a strict run stopped that claim at, as for
+    /// [`Self::TerminalRule`]: the leaf is still the state the user's stop made, carrying the
+    /// point (ruling a8, 2026-12-02). `None` where the claim owes nothing or a reading answered
+    /// it.
     CutPointRule {
         rule: String,
         next_states: Vec<AppliedRule>,
+        open: Option<IndeterminateReason>,
     },
     /// The path arrived at a terminal rule the request selected: the leaf is the normalized
     /// successor of the rule's step, where the user asked the path to stop. It is the user's stop
