@@ -45,10 +45,21 @@ elements of N (Int's carrier, the integers). The three cases, as at c30-h0-int-n
 No reading of t03 fixes a list (the single test, a8 2026-11-30), and t423 (7) rules that no other
 form holds, so the text determines no finals list: the end is undetermined, naming
 kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3). t405 settles the \dv at Int, so no open
-point of kk:t815-dv-outside-domain bears, and the end is strict. kore.k answers
-KK-WAVE0-L3-UNSTATED there (rule t423-held-dv-one-value-unstated), under a FLOW.toml expectation
-waiver. (Before KDADDLIT kore.k answered the hook's ticket here, KK-WAVE0-S2-HOOK-LIT, now
-narrowed.)
+point of kk:t815-dv-outside-domain bears, and the end is strict.
+Not a held term, nor a conditioned list (a8's test of 2026-12-02, its first form that denotes the
+finals pointwise in every model). The list [c(tdiv(D, 2))] holding the residual denotes c(0) where D
+is {0} and c(1) where D is {2}, but in the two-element pair above it denotes {c(0), c(1)} in both
+models while their finals are {c(0)} and {c(1)}: no pattern without \next, \rewrites or \mu tells
+the two models apart, so neither that list nor a list conditioned on any pattern of the text's
+symbols denotes the finals in both (t423 (7); kk:t405-hook-attribute reason (11): no sentence
+constrains such a \dv, so D may denote two elements). This differs from
+c4139-injapart-two-injections-range-key's held residual, whose text has no rewrite axiom: there the
+finals are what the start denotes, with no choice of successor.
+kore.k answers that end (rules t423-held-head-at-witnesses and t423-held-dv-undetermined, section
+5a: tdiv's one value is asked at two witnesses of D, where INT.tdiv's sentences at the non-zero
+divisor 2 give it, kk:t31-int-division; UNSTATED2). (Before UNSTATED2 it answered
+KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver; before KDADDLIT the hook's ticket,
+KK-WAVE0-S2-HOOK-LIT, now narrowed.)
 '''
 
 [[end]]

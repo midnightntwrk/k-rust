@@ -1319,53 +1319,22 @@ reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives 
 # fact missing, the \dv in no stated sentence and no left side, every rule apart from the result, and
 # the result apart at two witnesses of the \dv's sort (Int, Bool, Float). c30, c32, c44, c460-c466,
 # c500 and c501 equal their ends (krust krun of kore.k at kdl3cond 8a7fb1c4f0 on mac-worker plus
-# answer.ts --expect, L3COND2, 2026-12-01), and their waivers are gone. c51 keeps KK-WAVE0-L3-UNSTATED
-# (rule t423-held-dv-one-value-unstated): its \dv stands under INT.tdiv, and section 5a's test (2)
-# fails there at tdiv's head, not at the \dv (L3COND3): tdiv is declared function{}() with no total{}()
-# and no one-value axiom, so oneValueWhy's third rule gives it no one-value fact (the same ticket
-# string as the \dv's), and hookUnnamedAt reads the hook's value at literal arguments only. Measured:
-# the same text with functional{}() added to tdiv answers undetermined(kk:t423-unstated-fact-
-# conditional-end (7)) (krust krun of kore.k at kdl3cond3's base, a scratch copy, L3COND3). The fact
-# the end's argument uses, tdiv(n, 2) one quotient at every element n (INT.tdiv's sentences at a
-# non-zero divisor), is the hook's, which kore.k does not read at a held \dv. `reaches` is kore.k's
-# answer at that run.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c51-h2-int-hook-lit/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "\\dv{N}(\"7.0\") under INT.tdiv is no Int literal and no sentence constrains it (t405 (11)), so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value, and section 5a does not write undetermined because tdiv's own one value is unread there (its test (2), at tdiv's head: no total{}(), no one-value axiom, and the hook's value read at literals only; L3COND3)"
+# answer.ts --expect, L3COND2, 2026-12-01), and their waivers are gone. c51 equals its end since
+# UNSTATED2 (rule t423-held-head-at-witnesses: at tdiv(D, 2) the head's one value is asked at the
+# witnesses of D, where INT.tdiv's sentences at a non-zero divisor give it, kk:t31-int-division, not
+# at D), and its waiver is gone (krust 48414cea98 krun of kore.k at kdunstated 16e22346f3 on
+# mac-worker plus answer.ts --expect, UNSTATED3, 2026-12-02).
 
 # L3-COND, lane e5-l3cond-a (owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end):
 # controls whose end.toml stated a ticket now state the end by meaning, undetermined by t423 (7) or
 # finals by t423 (5), which kore.k does not reach yet (the L3-COND rule). `reaches` is kore.k's
 # answer today, the ticket each end.toml stated before, copied in the written form above; not
-# re-measured by a run when written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c132-kd400-t493-injective-unselected/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "under t493's default injectivity-unless-equated k(b) has no stated value count, so it may denote none, one or two elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks k(b)'s one value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c135-kd400-one-value-unselected/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "no sentence bounds how many elements d denotes (it is outside t400's test), so it may denote none, one or several and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks d's one value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c442-param-inj-unwritten-pair/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "off the subsort relation inj{S,T} is a symbol no sentence bounds (t413 (2)), so inj(b) may denote several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks inj(b)'s one value"
-
+# re-measured by a run when written. c132 and c135 equal their ends since UNSTATED2 (rule
+# t423-held-app-undetermined, kore.k section 5a'), and their waivers are gone (the same run as c51's).
+# c442 equals its end since UNSTATED3 (rule t423-held-app-start-undetermined, section 5a''), and its
+# waiver is gone, with the mutation waiver of t413-off-relation-as-written-pair that rested on it
+# (krust 48414cea98 krun of kore.k at kdunstated 1d3b8a3b12 on mac-worker plus answer.ts --expect,
+# UNSTATED3, 2026-12-02).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c445-inj-ctor-cycle/kore-k.toml"
@@ -1473,22 +1442,6 @@ while_waived = ["native/controls/c447-inj-ctor-idem/kore-k.toml"]
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c447's waived expectation: the mutant keeps c in t401's scope, takes c's terms and inj{S,T}(a) apart and answers {c(d, d)}, against the conditioned list; once the waiver goes c447 kills it again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t413-off-relation-as-written-pair"
-while_waived = ["native/controls/c442-param-inj-unwritten-pair/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c442's waived expectation: the mutant gives inj{S,T} a written pair's sentences, one element each, and answers a plain final, against the end undetermined; once the waiver goes c442 kills it again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t423-held-dv-one-value-taken"
-while_waived = ["native/controls/c51-h2-int-hook-lit/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c51 alone of the held-\\dv controls still has a waived expectation (kore.k answers KK-WAVE0-L3-UNSTATED there); the others answer their end undetermined since L3COND (rule t423-held-dv-undetermined) and kill the mutant by value: taken, the held \\dv is one element, the step goes on and each answers its plain finals (c30: {c(plus(1, 7.0))}), against undetermined; measured directly at c30, c32, c44 and c460 (krust krun of the mutant's kcompile, scratch branch m-l3cond2-1 at 53fd1d6392 on mac-worker, plus answer.ts --expect: each differs, a done(..) of one final against undetermined(..), L3COND2, 2026-12-01). The waiver lapses with c51's"
 
 [[waiver]]
 check = "expectation"
