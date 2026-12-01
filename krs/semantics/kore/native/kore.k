@@ -986,11 +986,20 @@ module KORE-NATIVE
     => sorted(S, sortKnown(Ns, S) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, S))
   rule sortOf(Ns, \forall { S:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , P:KorePattern ))
     => sorted(S, sortKnown(Ns, S) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, S))
-  // Fixpoints: not read in slice 1; their parts are still checked.
-  rule sortOf(Ns, \mu { } ( _:KoreSetVar , P:KorePattern ))
-    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
-  rule sortOf(Ns, \nu { } ( _:KoreSetVar , P:KorePattern ))
-    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
+  // Fixpoints. kk:t690-mu-nu-meaning (1), settled: \mu{}(@X:T, P) and \nu{}(@X:T, P) are of the
+  // variable's sort T, the body of T. Read at the identity body only (P the bound variable itself,
+  // identityBody; SMALLI3): its sort is T and it denotes T's carrier or nothing ([t690-nu-identity-read],
+  // [t690-mu-identity-read], section 15). Any other body is not read here: KK-WAVE0-S2-FIXPOINT, its
+  // parts still checked.
+  syntax SortOf ::= fixSort(Names, KoreSetVar, KorePattern) [function, total, symbol(fixSort)]
+  syntax Bool ::= identityBody(KoreSetVar, KorePattern) [function, total, symbol(identityBody)]
+  rule identityBody(V:KoreSetVar, P:KorePattern) => V ==K P
+  rule sortOf(Ns, \mu { } ( V:KoreSetVar , P:KorePattern )) => fixSort(Ns, V, P)
+  rule sortOf(Ns, \nu { } ( V:KoreSetVar , P:KorePattern )) => fixSort(Ns, V, P)
+  rule [t690-identity-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => sorted(T, sortKnown(Ns, T))
+    requires identityBody(`kore'SetVar`(X, T), P)
+  rule fixSort(Ns, V:KoreSetVar, P:KorePattern) => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
+    requires notBool identityBody(V, P)
   // Predicates: the operand at the first sort parameter, the pattern at the second.
   rule sortOf(Ns, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern ))
     => sorted(S2, sortKnown(Ns, S1) &&C sortKnown(Ns, S2) &&C checkAt(Ns, P, S1))
@@ -16535,7 +16544,27 @@ module KORE-NATIVE
     => oneHead(Ns, assocHead(Ns, F, Ss), \right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)) ), P)
   rule oneReadAt(_, `kore'ElemVar`(X:KoreId, S:KoreSort)) => `kore'ElemVar`(X, S)
   rule oneReadAt(_, `kore'SetVar`(X:KoreSetVarId, S:KoreSort)) => `kore'SetVar`(X, S)
+  rule oneReadAt(Ns, \mu { } ( V:KoreSetVar , P:KorePattern )) => muRead(Ns, V, P)
+  rule oneReadAt(Ns, \nu { } ( V:KoreSetVar , P:KorePattern )) => nuRead(Ns, V, P)
   rule oneReadAt(Ns, P:KorePattern) => oneBuilt(rebuild(P, .Map, oneReadList(Ns, subPatterns(P))), P) [owise]
+  // A fixpoint at the identity body (kk:t690-mu-nu-meaning (2), settled at a monotone body; SMALLI3).
+  // The body @X:T is monotone in @X: the function it gives on the subsets of T's carrier is the
+  // identity, A to A, and A included in B gives A included in B. Every subset is a fixed point of
+  // the identity, so the least is the empty set and the greatest the whole carrier: \mu{}(@X:T,
+  // @X:T) denotes what \bottom{T}() denotes, at every valuation, and \nu{}(@X:T, @X:T) what
+  // \top{T}() denotes. The two are read so in the theory and the start, after the aliases are
+  // expanded (an alias's right side may hold one), and every reader after this one meets \bottom or
+  // \top. Any other fixpoint is left as written, its parts read; its ticket is the verdict's already.
+  syntax KorePattern ::= muRead(Names, KoreSetVar, KorePattern) [function, total, symbol(muRead)]
+                       | nuRead(Names, KoreSetVar, KorePattern) [function, total, symbol(nuRead)]
+  rule [t690-mu-identity-read]: muRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \bottom { T } ( )
+    requires identityBody(`kore'SetVar`(X, T), P)
+  rule muRead(Ns, V:KoreSetVar, P:KorePattern) => oneBuilt(rebuild(\mu { } ( V , P ), .Map, oneReadList(Ns, ListItem(P))), \mu { } ( V , P ))
+    requires notBool identityBody(V, P)
+  rule [t690-nu-identity-read]: nuRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \top { T } ( )
+    requires identityBody(`kore'SetVar`(X, T), P)
+  rule nuRead(Ns, V:KoreSetVar, P:KorePattern) => oneBuilt(rebuild(\nu { } ( V , P ), .Map, oneReadList(Ns, ListItem(P))), \nu { } ( V , P ))
+    requires notBool identityBody(V, P)
   // A chain of two or more operands at a binary head is read as the chain it stands for
   // (kk:t691-assoc-chain (1)(a)-(d), chainOf), whose operands are read in turn; at any other head it
   // is left as written, as at one operand (ASSOCSTR).
@@ -16556,6 +16585,8 @@ module KORE-NATIVE
   rule oneReadList(_, _) => expsStop(ticketUnbuilt()) [owise]
   rule oneChainIn(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) )) => true
   rule oneChainIn(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) )) => true
+  rule oneChainIn(\mu { } ( V:KoreSetVar , P:KorePattern )) => identityBody(V, P) orBool oneChainIn(P)
+  rule oneChainIn(\nu { } ( V:KoreSetVar , P:KorePattern )) => identityBody(V, P) orBool oneChainIn(P)
   rule oneChainIn(P:KorePattern) => oneChainAny(subPatterns(P)) [owise]
   rule oneChainAny(.List) => false
   rule oneChainAny(ListItem(P:KorePattern) L) => oneChainIn(P) orBool oneChainAny(L)

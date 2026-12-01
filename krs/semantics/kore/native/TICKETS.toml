@@ -22,7 +22,7 @@ ticket = "KK-WAVE0-S2-FIXPOINT"
 family = "KK-WAVE0-S2"
 construct = "fixpoint"
 function = "ticketFixpoint"
-prose = "A \\mu or \\nu anywhere in the text but an alias's right side (the reader, sortOf). In an alias's right side, applied or not, it leaves definition condition 4c undecided, and the text answers KK-VALIDITY-UNDECIDED-4C instead (aliasBodiesCheck, section 15; KK-ALIAS-2); before KK-ALIAS-2 this ticket stood there, at the right side's head only."
+prose = "A \\mu or \\nu anywhere in the text but an alias's right side (the reader, sortOf), but at the identity body: since SMALLI3 \\mu{}(@X:T, @X:T) and \\nu{}(@X:T, @X:T) are read by kk:t690-mu-nu-meaning (1) and (2), of sort T, the least and the greatest fixed point of the identity on the subsets of T's carrier, \\bottom{T}() and \\top{T}() (sortOf's fixSort, rule t690-identity-sort; muRead and nuRead at the verdict, rules t690-mu-identity-read and t690-nu-identity-read; controls c4020, c4021, and c651, whose \\nu axiom no longer stops the t481 refusal). In an alias's right side, applied or not, it leaves definition condition 4c undecided, and the text answers KK-VALIDITY-UNDECIDED-4C instead (aliasBodiesCheck, section 15; KK-ALIAS-2); before KK-ALIAS-2 this ticket stood there, at the right side's head only."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ASSOC"
