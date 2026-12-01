@@ -7715,6 +7715,12 @@ mod tests {
     /// alone as the argument. Under a conjunction `P`, the rule binds `X` beside it, as
     /// `\and(P, X)`. An equation whose right-hand side does not name `X` keeps the pattern
     /// alone.
+    ///
+    /// `wrap`, `a` and the other constructors here have no written one-value sentence, so `P`
+    /// holding one denotes at most one element only under kk:t400-ctor-functional's
+    /// `one-value` (ruling a8, which sites ask t400 (3)). Internalized outside any run, that
+    /// reading is withheld, and the rule binds `X` beside such a `P`, which states the equation
+    /// in every reading; `P = Y`, a variable, owes nothing and keeps `P` alone (the contrast).
     #[test]
     fn an_argument_variable_the_right_hand_side_names_is_bound_by_the_left_hand_side() {
         let equation = |binder: &str, right: &str| {
@@ -7754,7 +7760,7 @@ mod tests {
         };
         assert_eq!(
             equation(r"wrap{}(Y:SortS{})", r"wrap{}(X:SortS{})"),
-            [(false, true)]
+            [(true, true)]
         );
         assert_eq!(
             equation(r"Y:SortS{}", r"wrap{}(X:SortS{})"),
@@ -7765,7 +7771,7 @@ mod tests {
                 r"\or{SortS{}}(a{}(), wrap{}(Y:SortS{}))",
                 r"wrap{}(X:SortS{})"
             ),
-            [(false, true), (false, true)]
+            [(true, true), (true, true)]
         );
         assert_eq!(
             equation(
