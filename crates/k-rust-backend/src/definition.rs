@@ -1580,11 +1580,21 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
 /// ([`equation_has_requires`]), and every symbol it applies, the head of its left side, the
 /// arguments its memberships bind and its right side, is declared in `symbols`, carries none of
 /// `assoc{}()`, `comm{}()`, `idem{}()` and `unit{}()` ([`AlgebraicAxioms`]) and is named by no
-/// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this). A
-/// domain value is no symbol and counts as neither: it is the KORE spelling of a K token, a
-/// production with none of those attributes. Elsewhere the congruence the entry describes is
-/// not the one the text's equations generate under those attributes' axioms, and the entry
-/// rules nothing (its (7), kk:t816-anywhere-production-apart's "others are not ruled here").
+/// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this), nor
+/// declared `function{}()`. A domain value is no symbol and is in the scope: it is a ground
+/// constant of its sort, two distinct ones denote distinct elements (kk:t405-hook-attribute
+/// (D)), and the congruence stays syntactic over them. Elsewhere the congruence the entry
+/// describes is not the one the text's equations generate under those attributes' axioms, and
+/// the entry rules nothing (its (7), kk:t816-anywhere-production-apart's "others are not ruled
+/// here").
+///
+/// The function symbols are out of the scope (its (7), as amended by k-rust-a8's ruling of
+/// 2026-12-01: the scope's symbols are the anywhere symbol, the sort's constructors and domain
+/// values). The readings speak of "two ground terms built from" the anywhere symbol "and the
+/// sort's constructors"; a function application's element is fixed by the function's own
+/// equations, which may give it the value of other terms, so where a side applies a function
+/// which terms the anywhere equations relate depends on those equations, and the congruence
+/// the anywhere equations alone generate does not fix it. No sentence states it there.
 fn anywhere_equation_in_apart_scope(
     pattern: &kore::Pattern,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
@@ -1602,6 +1612,7 @@ fn anywhere_equation_in_apart_scope(
                 .is_some_and(|symbol| {
                     symbol.attributes.algebraic_axioms().is_empty()
                         && symbol.attributes.overload_family.is_none()
+                        && !symbol.attributes.declares_function()
                 });
         }
     });
@@ -4283,8 +4294,8 @@ impl BackendDefinition {
         let mut equated = BTreeSet::new();
         // The heads of the equations that carry the axiom attribute `anywhere{}()`, and those of
         // such equations outside kk:t818-kore-anywhere-apart's scope, its (7): one with a
-        // requires clause, or one whose sides apply a symbol with an algebraic or overload
-        // attribute ([`anywhere_equation_in_apart_scope`]).
+        // requires clause, or one whose sides apply a function or a symbol with an algebraic or
+        // overload attribute ([`anywhere_equation_in_apart_scope`]).
         let mut anywhere_heads = BTreeSet::new();
         let mut unscoped_anywhere_heads = BTreeSet::new();
         for module in ordered {

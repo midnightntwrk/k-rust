@@ -1412,8 +1412,10 @@ pub enum UnvaluedHead {
     /// equation applies, outside kk:t818-kore-anywhere-apart's scope
     /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
     /// axiom attribute `anywhere{}()`, or one with a requires clause, or one whose sides apply a
-    /// symbol with an algebraic or overload attribute, or it carries `constructor{}()`): no
-    /// sentence states its value apart from the constructor's. Ticket
+    /// function or a symbol with an algebraic or overload attribute, or it carries
+    /// `constructor{}()`), or within that scope against a constructor named by an overload
+    /// attribute, which the scope leaves out ([`reads_anywhere_row`]): no sentence states its
+    /// value apart from the constructor's. Ticket
     /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
     UnstatedAnywhereApartness,
 }
@@ -1454,14 +1456,31 @@ impl UnvaluedHead {
             (false, true) => (right, left),
             _ => return None,
         };
-        let case = Self::of_head(&head.attributes)?;
+        let case = Self::against(&head.attributes, &constructor.attributes)?;
         Some((head.name.clone(), case, constructor.name.clone()))
     }
 }
 
+/// Whether kk:t818-kore-anywhere-apart's row speaks of the non-constructor `head` against the
+/// free constructor `constructor`: `head` is a production its (7) states the readings speak of
+/// ([`super::SymbolAttributes::anywhere_production`]) and `constructor` is named by no overload
+/// attribute. Its (7) leaves the symbols named by an overload attribute out of the scope, which
+/// covers every symbol the readings speak of, so an overloaded constructor on the other side of
+/// the clash is outside it too (k-rust-a8's ruling of 2026-12-01); and no reading of
+/// kk:t396-ctor-attribute-alone reaches the production, which carries no `constructor{}()`
+/// (kk:t818-kore-anywhere-apart (4)). There the pair's apartness is unstated
+/// ([`UnvaluedHead::UnstatedAnywhereApartness`]).
+pub(crate) fn reads_anywhere_row(
+    head: &super::SymbolAttributes,
+    constructor: &super::SymbolAttributes,
+) -> bool {
+    head.anywhere_production() && constructor.overload_family.is_none()
+}
+
 /// Whether two roots that differ are a free constructor's application and an application of a
 /// production kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of
-/// ([`super::SymbolAttributes::anywhere_production`]), at which no equation applies. Which side
+/// ([`super::SymbolAttributes::anywhere_production`]), at which no equation applies, the
+/// constructor named by no overload attribute ([`reads_anywhere_row`]). Which side
 /// is which does not matter. Under the row's default `congruence-apart` the two share no
 /// element: the congruence the anywhere equations generate relates the production's normal
 /// form to no other normal form, and so to no constructor's term (kk:t816-anywhere-production-
@@ -1480,23 +1499,57 @@ pub(crate) fn anywhere_production_clash(left: &Term, right: &Term) -> bool {
         return false;
     };
     let free = |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
-    let production = |symbol: &super::Symbol| symbol.attributes.anywhere_production();
-    (free(left) && production(right)) || (production(left) && free(right))
+    let reads = |head: &super::Symbol, constructor: &super::Symbol| {
+        free(constructor) && reads_anywhere_row(&head.attributes, &constructor.attributes)
+    };
+    reads(right, left) || reads(left, right)
+}
+
+/// Whether two roots that differ are an application of a free constructor named by an overload
+/// attribute and one of an `anywhere{}()` symbol at which no equation applies, whose apartness
+/// no sentence states ([`UnvaluedHead::UnstatedAnywhereApartness`]), within
+/// kk:t818-kore-anywhere-apart's scope or outside it ([`reads_anywhere_row`]). The overload
+/// family's rows are not asked of the pair: the readings of kk:t407-overload-uncovered separate
+/// a family's production at uncovered arguments from the constructors of its sort that
+/// kk:t228-ctor-distinct's scope holds, and that scope leaves out a symbol with anywhere rules,
+/// a constructor only modulo their axioms (its (4)); so no reading of the family's row decides
+/// the pair, and a refutation there would rest on no sentence. Which side is which does not
+/// matter.
+pub(crate) fn overloaded_constructor_against_anywhere_symbol(left: &Term, right: &Term) -> bool {
+    fn symbol(term: &Term) -> Option<&super::Symbol> {
+        match term.kind() {
+            TermKind::Application { symbol, .. } => Some(symbol),
+            _ => None,
+        }
+    }
+    let (Some(left), Some(right)) = (symbol(left), symbol(right)) else {
+        return false;
+    };
+    let against = |head: &super::Symbol, constructor: &super::Symbol| {
+        constructor.attributes.head_role() == HeadRole::FreeConstructor
+            && constructor.attributes.overload_family.is_some()
+            && UnvaluedHead::against(&head.attributes, &constructor.attributes)
+                == Some(UnvaluedHead::UnstatedAnywhereApartness)
+    };
+    against(right, left) || against(left, right)
 }
 
 impl UnvaluedHead {
 
-    /// The case of the non-constructor `head` against a free constructor, for a reader that
-    /// keeps only the symbols (a pre-filter): `None` where `head` is neither a function nor an
-    /// `anywhere{}()` symbol, and where kk:t818-kore-anywhere-apart's row decides the pair
-    /// ([`anywhere_production_clash`]).
-    pub(crate) fn of_head(head: &super::SymbolAttributes) -> Option<Self> {
+    /// The case of the non-constructor `head` against the free constructor `constructor`, for a
+    /// reader that keeps only the symbols (a pre-filter): `None` where `head` is neither a
+    /// function nor an `anywhere{}()` symbol, and where kk:t818-kore-anywhere-apart's row decides
+    /// the pair ([`reads_anywhere_row`]).
+    pub(crate) fn against(
+        head: &super::SymbolAttributes,
+        constructor: &super::SymbolAttributes,
+    ) -> Option<Self> {
         match head.head_role() {
             HeadRole::Function { .. } | HeadRole::EquationHead => {}
             HeadRole::Plain if head.anywhere => {}
             _ => return None,
         }
-        if head.anywhere_production() {
+        if reads_anywhere_row(head, constructor) {
             // kk:t818-kore-anywhere-apart's row decides the pair ([`anywhere_production_clash`]).
             return None;
         }
