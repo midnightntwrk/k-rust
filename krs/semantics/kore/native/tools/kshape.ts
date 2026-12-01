@@ -88,6 +88,7 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c797-kd790-t790-sign-swapped": "as c796: b2i's added one-value axiom gives b2i(<FF FE>, BE, LblsignedBytes) a value, which t790's reading rest leaves possibly none",
   "c798-kd790-t790-id-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none",
   "c799-kd790-t790-kywd-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, LbllittleEndianBytes) a value, which t790's reading rest leaves possibly none",
+  "c1338-t495-described-defined": "as c796: i2b's added one-value axiom gives i2b(2, 257, le) a value, which t790's reading rest leaves possibly none",
   // FNARGS, FNREAD (2026-11-30): h carries a function attribute written with an argument (by-name,
   // kk:t811-function-attribute-arguments) beside total{}(); as c27 and c28, the added one-value axiom
   // removes the point their interim end names (KK-EQ-TOTAL-ATTR, kk:t465-total-with-function's reader).

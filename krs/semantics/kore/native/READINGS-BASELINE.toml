@@ -141,10 +141,10 @@ strict = false
 "kk:t213-rule-owise-prio40#priority-40" = { status = "covered-by-default" }
 "kk:t214-eq-nonexec-owise#in-order" = { status = "covered-by-mutant" }
 "kk:t214-eq-nonexec-owise#outside-order" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/claim-modality#claim-all-path" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/claim-modality#claim-one-path" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/unmentioned-counter#counter-any" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t230-claim-reading/unmentioned-counter#counter-unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t230-claim-reading/claim-modality#claim-all-path" = { status = "distinguishing-control" }
+"kk:t230-claim-reading/claim-modality#claim-one-path" = { status = "distinguishing-control" }
+"kk:t230-claim-reading/unmentioned-counter#counter-any" = { status = "distinguishing-control" }
+"kk:t230-claim-reading/unmentioned-counter#counter-unchanged" = { status = "distinguishing-control" }
 "kk:t245-rfind-direction/direction#at-or-after" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t245-rfind-direction/direction#at-or-before" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t260-cell-collection-subsort#apart" = { status = "uncovered", waits_on = "S2" }
@@ -218,8 +218,8 @@ strict = false
 "kk:t435-literal-rule-view#literal-first" = { status = "distinguishing-control" }
 "kk:t435-literal-rule-view#prec-order" = { status = "distinguishing-control" }
 "kk:t435-literal-rule-view#rest" = { status = "distinguishing-control" }
-"kk:t439-kompiled-start#counter-unstated" = { status = "uncovered", waits_on = "KDEFAULTS" }
-"kk:t439-kompiled-start#initializer-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t439-kompiled-start#counter-unstated" = { status = "covered-by-krs-case" }
+"kk:t439-kompiled-start#initializer-value" = { status = "covered-by-krs-case" }
 "kk:t440-hookless-token-dv#distinct-elements" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t440-hookless-token-dv#distinct-texts" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t440-hookless-token-dv#every-string-one-element" = { status = "uncovered", waits_on = "TOKENSLICE" }
@@ -524,6 +524,11 @@ strict = false
 # their status the targets'; kore.k computes no STRING.floatFormat value (FLOAT5).
 "kk:t808-floatformat-hex-zero#negative-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t808-floatformat-hex-zero#negative-value" = { status = "uncovered", waits_on = "FLOATSLICE" }
+# kk:t837-float-arith-nan-operand (2026-12-01, FLOATNAN): waits on its KCore row; kore.k answers
+# KK-WAVE0-S2-FLOAT-NAN there (item (7)).
+"kk:t837-float-arith-nan-operand#nan-no-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t837-float-arith-nan-operand#unit-power-one" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "Since KDBYTES5 kore.k reads the point at the six MInt variants that take an MInt argument (rule t538-bytes-mint-unsigned, mutant t538-signed-taken, c750), so KK-WAVE0-S2-HOOK no longer answers there. The point is widened to lengthBytes at MInt{W} (BYTES.lengthMInt, t538 (9)): which machine integer of W bits it is at a Bytes of 2^(W-1) to 2^W - 1 bytes. kore.k does not read lengthMInt (its MInt is its result, whose width no argument carries; t454 (6)), so its application at an MInt sort answers the gate's ticket before that part of the point is met: KK-WAVE0-S2-PARAM at SortMInt{SortW64{}} (probe of 2026-11-28, before KDBYTES5). One answer under every reading there. Since WIDTHNAME kore.k reads lengthMInt, its result's width by name (kk:t800-mint-kore-width#by-name, rule t800-result-width-by-name), and that part of the point is its rule t538-bytes-mint-unsigned-length (mutant t538-signed-taken-length, control c1642); the row stays uncovered because the entry has no kompiled text." }
 "kk:t538-bytes-mint-signedness#unsigned" = { status = "uncovered", waits_on = "BYTESSLICE", behind_ticket = ["KK-WAVE0-S2-PARAM"], reason = "As kk:t538-bytes-mint-signedness#signed: the six MInt variants are read (rule t538-bytes-mint-unsigned, c750); lengthBytes at MInt{W}, the point's widened part (t538 (9)), is not read, and its application answers the gate's KK-WAVE0-S2-PARAM (probe at SortMInt{SortW64{}}, 2026-11-28) before that part is met." }
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE" }

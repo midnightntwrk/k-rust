@@ -90,6 +90,7 @@ fn search(manifest: &Path, mutations: &Path, only: &[&str]) -> (Value, bool) {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: Some(lock),
             locked: false,
+            from: Vec::new(),
         },
     )
 }

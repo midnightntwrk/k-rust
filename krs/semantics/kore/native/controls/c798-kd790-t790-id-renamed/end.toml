@@ -1,10 +1,13 @@
 # The end the native kore.k must give the control c798-kd790-t790-id-renamed (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file. It tells t790-by-kywd-taken and t495-one-treatment-taken apart from the
-# decided end by a Bytes value written as its \dv (kk:t835-bytes-end-written-form; MUTATIONS.toml).
+# beside it from this file, from [default_end]. It kills t790-by-kywd-taken and
+# t495-one-treatment-taken by a Bytes value written as its \dv (kk:t835-bytes-end-written-form;
+# MUTATIONS.toml); t790-rest-taken and t495-rest-taken give its end's pattern (see the argument).
 module = "C798-KD790-T790-ID-RENAMED"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
+one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E;
 one constant le at E declared with symbol'Kywd'{}("littleEndianBytes"), LE's attribute
 (domains.md:2043), whose id, Lblle, is none of the ids kompile writes for BYTES' constants (Lbl
@@ -18,44 +21,53 @@ symbol'Kywd' names LE and its id names none of the constants, LE's id renamed. T
 kk:t790-hook-constant-recognition's point (5), unsettled, its readings by-kywd (le is LE: the bytes
 <02 01>), by-id (le is none of BYTES' constants, a value outside them:
 kk:t495-bytes-foreign-enum-value's point) and rest (the application has no stated value).
-The strict end. The text does not choose, and the readings give different ends: the end is open on
-kk:t790-hook-constant-recognition. Under by-id le is a constructor of E outside BYTES' constants,
-kk:t495-bytes-foreign-enum-value's point, unsettled, whose readings give different ends too: under
-closed-sort a definition that adds a value to Endianness is outside the text, so this text has no
-end of its own (t495 [reading] closed-sort); under rest the conversion is total and its one value at
-le is stated only where module BYTES's equations reach it, which they do not here, so the end holds
-the unnamed application; under described le is treated as LE or as BE, the same at every
-conversion, the text not saying which (t495 (5)). A consumer that treats le as one of the two by a
-choice of its own (LE, say) gives c(<02 01>), one interpretation's value, not the text's (t495
-[reading] described, its consequence). So the end is open on both entries, and the registry's
-defaults choose it.
-The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
-parameter hook-constant-recognition). The symbol is the constant its id names, and Lblle names none,
-so le is a constructor of E outside BYTES' constants: kk:t495-bytes-foreign-enum-value's point. Its
-decided default described (parameter bytes-conversion-added-enum-constructor) treats le as one of
-BYTES' two orders, the same at every conversion, the text not saying which (t495 [default], (3),
-(5)). So in each interpretation i2b(2, 258, le) is Int2Bytes(2, 258, LE), the bytes <02 01>, or
-Int2Bytes(2, 258, BE), <01 02> (kk:t180-int2bytes-length, settled; domains.md:2065-2072): exactly
-one value in each, which K's text states exists (the conversion at either constant has one), and
-which of the two no sentence names. The pattern i2b(2, 258, le) denotes that one value in every
-interpretation, so go's one successor is the one element c(i2b(2, 258, le)) denotes
-(kk:t02-step-successors [ruling.kore] (2) and (3)), final by the apart axiom
-(kk:t06-final-configuration), and no rule inspects which element it is: the end holds the unnamed
-application itself (../../SCHEMA.md 2.3, "A value the text names none of"), the finals
-[Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))], below. No Bytes value is
-written in it. kore.k computes it (rules t495-int2bytes-described and t495-described-part: the
-conversions at LE and BE part, the unnamed application).
+The end under by-id (the registry's decided default, row hook-constant-recognition). The symbol is
+the constant its id names, and Lblle names none, so le is a value of E outside BYTES' constants
+(t790's by-id answer): kk:t495-bytes-foreign-enum-value's point, whose readings part.
+- closed-sort: the definition adds a value outside BYTES' constants and is outside the text, the
+  request refused naming t495.
+- described (the registry's decided default, row bytes-conversion-added-enum-constructor): le is
+  treated as one of BYTES' two orders, the text not saying which. So in each interpretation
+  i2b(2, 258, le) is one Bytes value: the two low-order bytes of 258 = 1 * 256 + 2, least significant
+  first, <02 01>, where le is treated as LE, and most significant first, <01 02>, where as BE
+  (domains.md:2038-2040, 2065-2072). Which one varies across the text's models, and no sentence
+  names it.
+- rest: i2b is total there too, and the application has exactly one value, which no sentence names.
+Under described and under rest alike the application is one element in every model, unnamed. Under
+kk:t400-ctor-functional's one-value (its test selects go and c, which carry no attribute, as at
+c797) c of it is one element, go steps to it and to no other (kk:t02-step-successors [ruling.kore]
+(2), (3)), apart from go and final (kk:t06-final-configuration). Nothing inspects the Bytes value,
+so the final holds the application itself (../SCHEMA.md 2.3, "A value the text names none of"): the
+one pattern c(i2b(\dv{N}("2"), \dv{N}("258"), le)) denotes the final in every model, <02 01>'s
+c-term in one and <01 02>'s in another, as the element any unnamed application denotes varies.
+kk:t835-bytes-end-written-form writes a Bytes value the final holds as its \dv; here no one Bytes
+value is the text's, so no \dv is written and no condition on le's order is needed. Under
+at-least-one c's written axiom keeps its at-least part alone, and c of the value may denote two
+elements, t423 (7)'s pair (c797's argument): no list.
+The strict end. t790's readings part it (by-kywd {c(<02 01>)}, rest no stated value, by-id the
+above), t495's under by-id (closed-sort refused, described the held application), and t400's under
+every reading that reaches a c-term: open on the three. Under the registry's defaults the end is
+{c(i2b(2, 258, le))}, the [default_end] below.
+kore.k computes it (rules t495-int2bytes-described and t495-described-part: the conversions at LE
+and BE part, the unnamed application). Before this end was derived kore.k answered
+KK-WAVE0-S2-BYTES-ENUM; a ticket is never an end.
 What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), and
 t495-one-treatment-taken gives the same: one Bytes value, written as its \dv
 (kk:t835-bytes-end-written-form), c(\dv{SortB{}}("\x02\x01")), a value against the unnamed
-application. t790-rest-taken leaves the application a residual of unknown definedness and
-t495-rest-taken the unnamed application: both written {c(i2b(2, 258, le))}, the decided end's
-pattern.
+application.
+t790-rest-taken leaves the application a residual of unknown definedness, the same pattern
+{c(i2b(2, 258, le))}, so against this end only its definedness, which the normal form does not
+write, would tell it (c796, c797 and c799 tell it apart). t495-rest-taken reads
+t495's rest at le: the application has exactly one value, which no sentence names, and it stays as
+the unnamed application, {c(i2b(2, 258, le))}: described's end here too, since nothing inspects the
+value, so this control no longer tells t495's rest from described.
 '''
 
 [[end]]
-open = ["kk:t790-hook-constant-recognition", "kk:t495-bytes-foreign-enum-value"]
+open = ["kk:t400-ctor-functional", "kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
 
 [default_end]
-finals = ['Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))']
-defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }
+finals = [
+  '''Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))''',
+]
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described", constructor-term-value-count = "one-value" }

@@ -1,8 +1,9 @@
 # The end the native kore.k must give the control c1584-mintwidth-t800-marks-binary (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file. It is a control of the mutant t800-marks-part-unchecked
-# (MUTATIONS.toml) at a hook of two MInt arguments (c1582 and c1583 are unary).
+# beside it from this file, from [default_end]. It is a control of the mutant
+# t800-marks-part-unchecked (MUTATIONS.toml) at a hook of two MInt arguments (c1582 and c1583 are
+# unary).
 module = "C1584-MINTWIDTH-T800-MARKS-BINARY"
 argument = '''
 The text: a sort M{W} declared with hook{}("MINT.MInt") and a width sort declared
@@ -11,23 +12,52 @@ sort parameters, an instance of &MInt's signature (domains.md:3017;
 kk:t454-sort-parametric-hook-signature, settled); constants go and c of one argument at M{Sort64};
 the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
 rewrite axiom go => c(and(\dv{M{Sort64}}("5p8"), \dv{M{Sort64}}("6p8"))). No symbol's name is read
-(kk:t405-hook-attribute [ruling.kore] (1)).
+(kk:t405-hook-attribute [ruling.kore] (1)). The text is not K-shaped: no one-value axiom of and is
+written.
 The sort's own marks. kk:t800-mint-kore-width (2) names two marks a KORE text writes on a width sort
 X: X's name, Sort followed by a numeral, and the key nat on X's declaration. Sort64 carries both and
-both give 64, so under every reading of t800's point Sort64 writes 64 (t800 (4)), as kompile writes a
-width sort (t800 [ruling.kore]).
+both give 64, so under every reading of t800's point Sort64 writes 64 (t800 (4)), and t800 does not
+bear.
 The literals. 5p8 and 6p8 are MInt's tokens with v = 5 and 6 and suffix 8
 (kk:t427-mint-literal-width (2), (3)), each 0 <= v < 2^7, so no reading of t427's point is leaned
-on; their two suffixes agree, so t427 (4)'s \dv at one sort of different suffixes is not met. A
-literal marks its sort's width where the sort's own marks write no other width (t800 (3a); t427 (4));
-here they write 64 and each suffix is 8. That is the case t800 (8) and t427 (4) both name as not ruled
-here, a \dv whose suffix differs from the width its sort's own marks write, and no entry rules it:
-K's text states neither the literals' width at M{Sort64} nor &MInt's value at them. So no end every
-reading shares follows from the text. kore.k answers that unruled point's ticket,
-KK-WAVE0-S2-MINT-WIDTH (native/TICKETS.toml), until an entry rules it. This end is open work, never
-coverage. Were the suffixes read and the marks ignored, the end would be {c(4p8)}, 00000101 and
-00000110 giving 00000100 (kk:t497-mint-bitwise).
+on; their two suffixes agree, so t427 (4)'s \dv at one sort of different suffixes is not met. Each
+suffix differs from the width the sort's marks write: that is
+kk:t829-mint-literal-suffix-against-marks's point, and its readings part.
+- literal-width: M{Sort64} is MInt{8}, and every MINT hook at it is at width 8 (t829's answer):
+  00000101 and 00000110 give 00000100 (kk:t497-mint-bitwise), the machine integer 4p8. Under
+  kk:t400-ctor-functional's one-value (its test selects go and c, which carry no attribute, as at
+  c1585) go steps to the one element of c(4p8), final by the apart axiom: {c(4p8)}. Under
+  at-least-one c(4p8) may be two elements, t423 (7)'s pair (c1585's argument): no list. So t400
+  bears.
+- marks-width (the registry's decided default, row mint-literal-suffix-against-marks): M{Sort64} is
+  MInt{64}, and neither literal, each of MInt{8}, is a literal of it: kk:t815-dv-outside-domain's
+  case (a) at each (t829 (5)). Under t815's not-valid the text is refused naming t815. Under
+  no-sentence (the registry's decided default, row dv-outside-domain) each \dv, D1 and D2, is a
+  pattern of MInt{64} that only the text's own sentences constrain, and no sentence but the rewrite
+  axiom writes either, so across the text's models each denotes none, one or several elements of
+  MInt{64}, independently.
+The step under marks-width and no-sentence: the result restriction asks the one value of
+c(and(D1, D2)) (kk:t02-step-successors [ruling.kore] (3)). Either empty: the result denotes nothing
+(pointwise extension), and kk:t03-applied-rule-blocks's readings give [] and [go]. Each one
+element: the hook states and's value there, one element of MInt{64}, and the result is one final
+element. D1 the two elements 0 and 1 and D2 the element of all ones: and(D1, D2) denotes {0, 1} and
+the result {c(0), c(1)}; two models alike in every symbol's interpretation, go stepping to c(0)
+alone in one and to c(1) alone in the other, satisfy every sentence, with finals {c(0)} and
+{c(1)}, while every pattern without \next, \rewrites or \mu denotes one set in both:
+kk:t423-unstated-fact-conditional-end (7)'s pair, under every reading of t03 and of t400. So no
+reading in play fixes a list, and the end is undetermined, naming
+kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3).
+The strict end. t829, t815 (under marks-width) and t400 (under literal-width) each part it: open on
+the three. Under the registry's defaults the end is undetermined, the [default_end] below. kore.k
+answers KK-WAVE0-S2-MINT-WIDTH there today, under a FLOW.toml expectation waiver. Before t829 was
+decided this control's end was that ticket; a ticket is never an end.
+What this control tells. The mutant t800-marks-part-unchecked takes literal-width and gives
+{c(4p8)}.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-MINT-WIDTH"
+open = ["kk:t400-ctor-functional", "kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
+
+[default_end]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
+defaults = { mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence", constructor-term-value-count = "one-value" }
