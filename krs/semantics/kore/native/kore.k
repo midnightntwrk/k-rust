@@ -17046,17 +17046,30 @@ module KORE-NATIVE
   // The datum, built on the host from integers (kink admits no token-creating hook into a hooked
   // sort, so STRING.string2token at Float is not called): q * 2^-U rounded to the nearest integer S
   // (q is no tie here, so the nearest is one integer: floor(q * 2^-U + 1/2)), S * 2^U being the
-  // nearest datum (S <= 2^N; at most the largest value, q being in range). Int2Float(S) is exact (S
-  // is a datum: at most N bits), and each scaling by a power of two below is exact, every
-  // intermediate lying between the datum and S, inside the range.
+  // nearest datum (S <= 2^N; at most the largest value, q being in range), built by fDatum.
+  // fDatum(S, U, N, M), S * 2^U a datum of (N, M) and |S| <= 2^N: Int2Float(S) is exact where S is a
+  // datum, at most N bits and at most the largest value, which holds at every S where 2^N <= 2^emax,
+  // that is where N <= emax; and the scaling by 2^U is exact (fScale). Where N > emax (as p20x4, emax
+  // 7), S may lie past the format's range though S * 2^U does not (1.5p20x4 is 3 * 2^19 times 2^-20),
+  // so S is converted and scaled in (N, W), W = max(M, log2Int(N) + 2), whose emax 2^(W-1) - 1 >= N
+  // holds every such S, and whose data hold every datum of (N, M) (the same precision, a wider
+  // exponent); the datum is read back by roundFloat, which at a datum of its format is that datum.
+  // Where N <= emax and M >= 2, W is M itself (log2Int(N) + 2 <= M), and nothing is read back.
   syntax Float ::= fBuild(Bool, Int, Int, Int, Int)  [function, total, symbol(fBuild)]   // negative, D, X, N, M
                  | fBuildQ(Bool, Int, Int, Int, Int) [function, total, symbol(fBuildQ)]  // negative, A, B, N, M
                  | fBuildU(Bool, Int, Int, Int, Int, Int) [function, total, symbol(fBuildU)]   // negative, A, B, U, N, M
                  | fScale(Float, Int, Int, Int)      [function, total, symbol(fScale)]   // F * 2^U, N, M
+                 | fDatum(Int, Int, Int, Int)        [function, total, symbol(fDatum)]   // S * 2^U, a datum of (N, M): S, U, N, M
+                 | fNarrow(Float, Int, Int, Int)     [function, total, symbol(fNarrow)]  // a datum of (N, M) held in (N, W): F, N, M, W
+  syntax Int ::= fWideM(Int, Int) [function, total, symbol(fWideM)]   // N, M: W
+  rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2)
+  rule fDatum(S, U, N, M) => fNarrow(fScale(Int2Float(S, N, fWideM(N, M)), U, N, fWideM(N, M)), N, M, fWideM(N, M))
+  rule fNarrow(F, _, M, W) => F requires W ==Int M
+  rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M
   rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
   rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
   rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
-  rule fBuildU(Neg, A, B, U, N, M) => fScale(Int2Float(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, N, M), U, N, M)
+  rule fBuildU(Neg, A, B, U, N, M) => fDatum(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, U, N, M)
   syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
   rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
   rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
@@ -17098,7 +17111,7 @@ module KORE-NATIVE
   rule fTieU(Neg, A, B, U, N, M) => fTieBy(fEven(fRound(A, B, U)) ==Int 0, Neg, fEven(fRound(A, B, U)), U, N, M)
   rule fEven(S) => S -Int (S %Int 2)
   rule fTieBy(true, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
-  rule fTieBy(false, Neg, S, U, N, M) => fVal(fScale(Int2Float(#if Neg #then 0 -Int S #else S #fi, N, M), U, N, M))
+  rule fTieBy(false, Neg, S, U, N, M) => fVal(fDatum(#if Neg #then 0 -Int S #else S #fi, U, N, M))
   // At or above the rounding threshold T (fcRange): kk:t90-float-literal-forms's point
   // out-of-range-literal, ruled overflow-to-infinity (a8, KDT90): the literal sentence's "rounded to
   // the nearest possible value in a floating-point type represented like an IEEE754 floating-point
