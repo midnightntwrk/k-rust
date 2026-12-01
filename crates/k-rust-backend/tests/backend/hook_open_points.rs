@@ -6808,6 +6808,11 @@ mod cell_set_overlap {
     /// a site asks the count where its answer turns on identity between occurrences). At
     /// `two(1, 2)` the instances differ by their values, which reads no count.
     const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+    /// kk:t397's `functional-axiom`, asked beside [`ONE_VALUE`]: `<x>` is written
+    /// `functional{}()`, so its at most one element holds under either reading, and a default-mode
+    /// run that rests on it records the pair (ruling a8, 2026-12-02: the pair comes from the
+    /// symbol). So does an end at `done` or `joined`, constructors written `functional{}()`.
+    const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
 
     /// `fallback` at `join`'s priority. At `two(1, 1)` the join of `<x> 1 </x>` with itself has
     /// no value under `hook-carries`, so `join` gives no successor, and `fallback`, which
@@ -6822,7 +6827,11 @@ mod cell_set_overlap {
         let done = printed(&definition, &top("done{}()", &[]));
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Default),
-            [(done.clone(), vec![ONE_VALUE, HOOK_CARRIES], Halt::Other)]
+            [(
+                done.clone(),
+                vec![ONE_VALUE, FUNCTIONAL_AXIOM, HOOK_CARRIES],
+                Halt::Other
+            )]
         );
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Strict),
@@ -6832,17 +6841,32 @@ mod cell_set_overlap {
                 Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT)
             )]
         );
-        let mut both = vec![
-            (
-                printed(&definition, &top("joined{}()", &[1, 2])),
-                vec![],
-                Halt::Other,
-            ),
-            (done, vec![], Halt::Other),
-        ];
-        both.sort();
+        // Each end a rule wrote (`joined` by `join`, `done` by `fallback`) asks its count:
+        // recorded in default mode, a strict run's stop at the end (re-pinned, ruling a8).
+        let ends = [printed(&definition, &top("joined{}()", &[1, 2])), done];
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let mut both = ends
+                .iter()
+                .map(|end| ended(end.clone(), mode))
+                .collect::<Vec<_>>();
+            both.sort();
             assert_eq!(run(&definition, &two(1, 2), mode), both, "{mode:?}");
+        }
+    }
+
+    /// The leaf at `end`, a state a rule wrote, of a run in `mode` that reads nothing before it:
+    /// the pair [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] recorded in default mode; a strict run's
+    /// stop at the end, naming the point of the pair the symbol's reading chooses,
+    /// functional-attribute-meaning (one of the two, `open_point::either_count_answer`'s known
+    /// gap).
+    fn ended(end: String, mode: ReadingMode) -> Leaf {
+        match mode {
+            ReadingMode::Default => (end, vec![ONE_VALUE, FUNCTIONAL_AXIOM], Halt::Other),
+            ReadingMode::Strict => (
+                end,
+                vec![],
+                Halt::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+            ),
         }
     }
 
@@ -6862,7 +6886,7 @@ mod cell_set_overlap {
             run(&definition, &two(1, 1), ReadingMode::Default),
             [(
                 start.clone(),
-                vec![ONE_VALUE, HOOK_CARRIES, APPLIED_BLOCKS],
+                vec![ONE_VALUE, FUNCTIONAL_AXIOM, HOOK_CARRIES, APPLIED_BLOCKS],
                 Halt::Undefined(Some("join".to_owned()))
             )]
         );
@@ -6870,11 +6894,12 @@ mod cell_set_overlap {
             run(&definition, &two(1, 1), ReadingMode::Strict),
             [(start, vec![], Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT))]
         );
+        // The end `join` wrote asks its count (re-pinned, ruling a8).
         let joined = printed(&definition, &top("joined{}()", &[1, 2]));
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
                 run(&definition, &two(1, 2), mode),
-                [(joined.clone(), vec![], Halt::Other)],
+                [ended(joined.clone(), mode)],
                 "{mode:?}"
             );
         }
