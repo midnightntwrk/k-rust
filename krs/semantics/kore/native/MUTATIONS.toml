@@ -2363,13 +2363,23 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
   find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
   replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
 
-[[mutation]]
-id = "c1-collection-value-operand-unread"
-misunderstanding = "A collection operand whose value is a collection term (one a match binds to a variable, or an equation passes on) is not read as the term it is: only a unit, element or concatenation term written in place is, and such a value answers the operand ticket KK-WAVE0-S2-COLL-ARG. The term denotes the collection of its items whatever names it (kk:t34-collection-values), and dec's reading of a term depends on the term alone. The edit is at decVal's rule for one value that is such a term (kore.k section 12). native/controls/c249-collslice-list-step kills it: a(X) => b(get(X, 1), size(X)) at the list go's step built ends b(k(2), 2); unread, unsupported(KK-WAVE0-S2-COLL-ARG)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => dec(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)'''
-  replace = '''rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => decStop(evStop(unsupported(ticketCollArg()))) requires collTermAt(K, Cx, V)'''
+# c1-collection-value-operand-unread is retired by construction (AUDIT10, 2026-12-02, in the form of
+#   t481-least-fixpoint-taken's retirement; for a8 to confirm). Its one edit turned decVal's rule for a
+#   collection operand whose value is a collection term (kore.k section 12: dec(K, Cx, Sg, Stk, Th, V)
+#   where collTermAt(K, Cx, V)) into decStop(evStop(unsupported(ticketCollArg()))), and its only
+#   kill, native/controls/c249-collslice-list-step, was the end b(k(2), 2) against that ticket. Where
+#   the rule applies, every reader of the Dec either passes the stop on (lookupBy, listBy, pushBy,
+#   inBy, rmBy, rmStand, rmTwo, rmRemAll, rmDecEnd, updAllAt, standing, substMap; rmChDiffSide as
+#   rmChUnknown, an undecided answer of the same ticket; with another stop, worseEv's
+#   worse of the two: still a ticket), or meets an operand with no value (concatDec's and decsStep's
+#   decNone, listBy's argNone), where kore.k's value is none as well whatever the term read, or
+#   (rmGuardBy) answers the head's own oneValueWhy, which is noWhy, as kore.k's, or a ticket. So on
+#   every input the mutant agrees with kore.k or answers a ticket: it never gives a value or a no
+#   model kore.k does not, and no value can kill it (a8's OVERASK ruling). It named no reading: the
+#   term denotes the collection of its items whatever names it (kk:t34-collection-values), and an
+#   edit that reads it as another collection is a different mutant (c1-collection-value-stands-as-
+#   written, at standVal, is one). As written it also failed kcompile -w all --warnings-to-errors
+#   (Sg, Stk and Th left unused; AUDIT9's m09). Its PREMISES.toml row (collections) went with it.
 
 [[mutation]]
 id = "c1-collection-value-stands-as-written"
@@ -2437,7 +2447,7 @@ misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken:
 
 [[mutation]]
 id = "t441-modulus-dividend-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken: %sMInt and %uMInt at a zero divisor are the dividend, its own N bits, the modulus taken as the residue modulo 0, and /sMInt and /uMInt there are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO at the quotients (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE), one rule choosing by the hook. native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, go steps to c(7p8, 7p8). native/controls/c343-mintslice-t441-div-zero kills it too: under the default the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO"
+misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken: %sMInt and %uMInt at a zero divisor are the dividend, its own N bits, the modulus taken as the residue modulo 0, and /sMInt and /uMInt there are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO at the quotients (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE), one rule choosing by the hook. native/controls/c342-mintslice-t441-rem-zero kills it by value: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, go steps to c(7p8, 7p8). At native/controls/c343-mintslice-t441-div-zero (the end {} under the default) the mutant answers its ticket KK-WAVE0-S2-MINT-DIV-ZERO, no kill by meaning. Measured by AUDIT9/AUDIT10 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml over main 72a75f0252; kore.k and both controls unchanged through the merge of main at ae4605d197)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValue requires'''
