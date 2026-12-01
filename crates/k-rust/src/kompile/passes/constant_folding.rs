@@ -393,23 +393,24 @@ impl<'view, 'definition> Folder<'view, 'definition> {
             tokens,
             argument_sorts,
             result_sort: substitute_sort(sort, &substitution),
-            // A `function` production declared `total` has exactly one value at every argument
-            // (kk:t465-total-with-function, settled). One declared `functional` and not `total`
-            // has it only under kk:t397-functional-attribute-alone's reading `functional-axiom`
-            // (K's manual documents no `functional` attribute), so its totality is handed to the
-            // backend's one reader of that reading (`Totality::RestsOnFunctionalAttribute`),
-            // which asks it only where an outcome depends on it. This pass runs in a withholding
-            // scope that no run encloses (module documentation): nothing could record the
-            // reading on the emitted definition, so the reader answers no there, and an
-            // application whose value would rest on the attribute alone is not folded; one whose
-            // value the hook's description gives is folded in every reading.
-            total: if attributes.has(AttributeKey::Total) {
-                Totality::Stated(true)
-            } else if attributes.has(AttributeKey::Functional) {
-                Totality::RestsOnFunctionalAttribute
-            } else {
-                Totality::Stated(false)
-            },
+            // The fold reads the totality from the sentence the emitted definition writes, not
+            // from an attribute: what it writes is what the backend evaluates. A labelled
+            // `function` production declared `total` or `functional` is classified
+            // `ProductionKind::Function { totality: Total }`, its claims are `functional`
+            // (`module_to_kore::roles`, `SymbolClaims::defined_by_equations`), and emission
+            // writes its one-value sentence `\exists Val. Val = f(K0, ..., Kn)` (form F1,
+            // `module_to_kore::axioms::functional_axiom`) into the semantic module of the KORE
+            // text krust loads and evaluates. That sentence is in the theory and states exactly
+            // one value at every argument (introduction-to-matching-logic.tex:960-964; kk:t296),
+            // whatever any attribute is read to state, so the totality is stated, in every
+            // reading of kk:t397-functional-attribute-alone: it is no internal side-channel
+            // claim (the a8 ruling of 2026-12-01 (3)). The test
+            // `a_hooked_functional_function_is_emitted_with_its_one_value_sentence`
+            // (tests/module_to_kore.rs) checks the sentence is written and read. A production
+            // with neither attribute has no such sentence and is not declared total.
+            total: Totality::Stated(
+                attributes.has(AttributeKey::Total) || attributes.has(AttributeKey::Functional),
+            ),
         })
     }
 
