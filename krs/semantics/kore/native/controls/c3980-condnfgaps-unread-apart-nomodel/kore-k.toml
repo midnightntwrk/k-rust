@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3980-condnfgaps-unread-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits's text without its two no-junk
+#   sentences (at Cmd and at YCell), with one more sort D and, at D, three constants a, b and c carrying
+#   no attribute, their one-value axioms, the apart axioms \not(\and(a, b)), \not(\and(a, c)) and
+#   \not(\and(b, c)), and the axiom axiom{R} \forall{R}(X:D, \forall{R}(Y:D, \forall{R}(Z:D,
+#   \or{R}(\equals(X, Y), \equals(Y, Z), \equals(X, Z))))): of any three elements of D two are one. No
+#   no-junk sentence is written. The start is ys(z).
+#   The theory has no model. Each of a, b and c denotes at least one element (its one-value axiom, under
+#   every reading of kk:t400-ctor-functional), and no two of them share one (the apart axioms:
+#   \not(\and(x, y)) holds where x and y share no element). Take x in a's, y in b's and z in c's: three
+#   pairwise distinct elements of D. The three-operand \or denotes the union of its operands
+#   (kk:t745-propositional-connectives-quantifiers (3)(a), settled: an n-operand \or is the union),
+#   \equals(X, Y) denotes the whole carrier where X and Y are one element and nothing elsewhere, and an
+#   axiom holds in a model only where it denotes the whole carrier at every valuation, so at X := x,
+#   Y := y, Z := z two of x, y and z are one element, which the apart axioms deny. So no model satisfies
+#   the text, whatever the other sentences, and under every reading of every entry (the argument reads
+#   only written sentences, no attribute, and of the one-value axioms only their at-least part).
+#   The entry that states this no model is kk:t842-carrier-bound-nomodel (settled; k-rust-a8's ruling of
+#   2026-12-02 on CONDNFDECIDE): its class (i) at n = 2 is this \forall sentence, a written bound of D's
+#   carrier at two elements, beside three patterns a, b and c each given an element by the at-least part
+#   of a written one-value sentence and pairwise apart by written \not(\and) sentences, every one entering
+#   the theory as written. Its derivation uses only the at-least part, so it holds under both readings of
+#   kk:t400-ctor-functional (t842's holds_under) and no reading of any entry parts it (its reason (5)):
+#   the end is strict, nomodel(kk:t842-carrier-bound-nomodel), open on no point. kk:t192-sort-no-constructor,
+#   which this end named before, states no such no model. The sentences at D name no symbol of the run and are at
+#   no sort of its terms; they bear on the run's end only by leaving the text no model. Without the
+#   \forall sentence the text is c3570's without its no-junk sentences, whose end is c3570's conditioned
+#   list.
+#   What kore.k answers. kore.k does not decide that the text has no model. The \forall sentence is one
+#   no reader takes (no equation, equality, fact or overload axiom). Since CONDNFGAPS every unread sentence
+#   left in the split gate's List bears, whatever the fact's closure (rule [t423-condnf-unread]): kore.k
+#   does not decide whether such a sentence keeps a model, and no model is its own end, distinct from
+#   every finals list (k-rust-a8's ruling (5) of 2026-11-30, CONDNFNARROW2). So the split is not taken
+#   and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"), which is not
+#   this end (FLOW.toml's waiver).
+#   What this control kills. The mutation t423-condnf-unread-apart-set-aside-taken (MUTATIONS.toml)
+#   restores the rule as it was before CONDNFGAPS: an unread sentence bears only where it applies a
+#   symbol of the fact's closure or is written at a sort of it. The \forall sentence applies no symbol
+#   and is written at D (and at the sort variable R of its predicates, which constrains no element),
+#   which the closure of ys(z) and ys(w) does not reach, so taken it is set aside, the split on whether
+#   ys(z) is ys(w)'s element is made and the answer is c3570's conditioned list, ys(z) cut by ys(w) and q
+#   under their meet, a value where the end is no model.
+#   kore.k does not yet decide t842's class, so FLOW.toml's waiver keeps kore.k's ticket answer waived;
+#   a follow-up lane decides t842 in kore.k.
+
+[inputs]
+DEF = { "$file" = "c3980-condnfgaps-unread-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3980-CONDNFGAPS-UNREAD-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\")))" } }]

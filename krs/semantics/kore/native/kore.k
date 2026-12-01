@@ -4986,10 +4986,11 @@ module KORE-NATIVE
   // Taken only where the verdict rests on the variable met twice alone: the left side's
   // applications meet no variable of T (ngCover; a left side's application or domain value at a
   // variable of T is the other undecided verdict of section 4b, not split here), and the gates of
-  // section 5b's split hold (condTaken, condRhsOk, splitRead, the unread sentences' closure
-  // unreadBearsOn over the List [t423-condnf-nojunk-apart] leaves, the same gate as rule
-  // [t423-condnf-var-split]'s: an apart no-junk sentence with no base or an over-count not excluded
-  // leaves the text no model whatever the valuation, CONDNFNARROW and CONDNFNARROW2; the state's
+  // section 5b's split hold (condTaken, condRhsOk, splitRead, and no unread sentence left in the
+  // List [t423-condnf-nojunk-apart] leaves, unreadBearsOn, the same gate as rule
+  // [t423-condnf-var-split]'s and with the same arguments: an unread sentence, or a no-junk
+  // sentence with no base, an over-count not excluded or a read sentence at its sort the
+  // establishment does not cover, may leave the text no model whatever the valuation; the state's
   // conditions not deciding it, condKnown). No other verdict where the
   // number bears is open and no matched rule has a requires (ngPend), as ngSteps reads them.
   syntax Split ::= ngSplit(Ctx, Map, List, KorePattern, List, Least)                       [function, total, symbol(ngSplit)]
@@ -5020,7 +5021,7 @@ module KORE-NATIVE
     => ngSplitTake(A ==K unsupported(ticketNonGround())
                    andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)
                    andBool splitRead(Cx, lhsTerm(L), T)
-                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),
+                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),
                    Cx, Sg, lhsTerm(L), T, A)
   rule ngSplitTake(true, Cx, Sg, L:KorePattern, T:KorePattern, A:Answer) => ngSplitBy(stateSort(cxSy(Cx), T), Sg, L, T, A)
   rule ngSplitTake(false, _, _, _, _, _) => noSplit
@@ -5598,7 +5599,119 @@ module KORE-NATIVE
   rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
   rule <k> finMintBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(SetItem(finMintEntry())) </answer>
-  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => njOneBy(njOneNoModel(cxFa(Cx), St), Cx, S, P) </k>
+       <stated> St </stated>
+  // Then a sort a no-junk sentence makes one element, against an equation that maps it onto two
+  // apart elements (CONDNFDECIDE, k-rust-a8's ruling of 2026-12-02 on CONDNFINJ: decide by value
+  // the no model of native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel, as its witness
+  // argument does by hand). It reads written sentences and the facts alone, as the checks above do,
+  // and is one of the nomodel checks, so it comes before the two tickets. The argument, at a sort D
+  // with no sort variable:
+  //   (1) A written no-junk sentence \or{D}(c(), \bottom{D}(), ..), no simplification (a claim
+  //       states nothing, kk:t217-simp-ens), whose disjuncts are \bottom{D}() and one application
+  //       c{}() of a nullary symbol: a disjunction denotes the union of its disjuncts
+  //       (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3)) and an axiom
+  //       holds where it denotes the whole carrier, so c's set is all of D (kk:t192's (3) reads
+  //       the same clause). Where c has exactly one
+  //       value (oneValueWhy gives noWhy: a written one-value sentence whose at-most part stands,
+  //       which at a symbol kk:t400-ctor-functional's reader's test selects is its default
+  //       one-value only, k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2; or t397's default at
+  //       functional{}() alone), D has exactly one element d.
+  //   (2) A written sentence \equals{E, R}(f{}(A), X:E), or its mirror, no simplification, f a
+  //       symbol with no sort parameter whose one argument sort is D, X an element variable: a bare
+  //       \equals is no equation axiom by kk:t12-eq-priority-owise's classification, a sentence of
+  //       the theory as written, which holds at every valuation, so at every element x of E,
+  //       f(A) denotes {x} (tex:880-885). A symbol applied to the empty set denotes the empty set
+  //       (tex:704-715, as kk:t399-inj-coherence-convention [ruling.kore] (5) reads it), so A
+  //       denotes a nonempty set of D's elements there, which is {d}; so f(d) is {x} at every x of
+  //       E: E has at most one element. Whatever A is (an injection inj{E, D}(X), with or without a
+  //       one-value sentence of inj, or any pattern at D), and whatever else it holds.
+  //   (3) Two symbols g and h whose declared result sort is E, each with a value at every argument
+  //       (valuedAt: the at-least part, which every reading of t400 and t397 states where it is
+  //       written), with a written apart sentence \not(\and(g(..), h(..))) (the facts' dpair): the
+  //       carriers are not empty, so g and h each give an element, and the two share none, so E
+  //       has two elements at least.
+  // (2) and (3) contradict: the theory has no model whatever the start (a theory has a model or
+  // not whatever the start, as at the unit law, NOMODEL). The entry that states this no model is
+  // kk:t836-written-facts-no-denotation (njOneEntry; k-rust-a8's question of 2026-12-02 on the id,
+  // NOMODELSET: the id is the entry that states the no model): written facts demand, at one
+  // application f(d), the subsets {x1} and {x2}, which no subset is (its reason (3), the construct;
+  // (4a'): the clauses are instances, not its boundary; the apartness written, the elements given
+  // by written one-value sentences' at-least parts, and where the end needs a written one-value
+  // sentence's at-most part at a symbol t400's test selects, here a's, the no model stands under
+  // one-value only). kk:t192-sort-no-constructor states that a carrier is not empty and supplies
+  // no more than the step from the disjunction to D's one element; it states no no model. Readings: (1)
+  // is c's at-most part, so under t400's at-least-one at a symbol its test selects the text may
+  // have a model (D two elements, c both of them), and the strict end is open on t400 there; the
+  // mutation t400-at-least-one-taken edits oneValueStated, so it reaches (1) through oneValueWhy.
+  // Not decided here, and left to the split gate's ticket (section 5b): a no-junk sentence of two
+  // generators or more (a pigeonhole over the count, as c3982's), a generator that takes an
+  // argument, an equation in another form (\implies, a premise, a right side that is no
+  // variable), an apartness not written, and a bound written as a sentence of equalities (c3980's
+  // \forall X Y Z. X = Y \/ Y = Z \/ X = Z).
+  syntax KItem ::= njOneBy(Bool, Ctx, KoreSort, KorePattern) [symbol(njOneBy)]
+  rule <k> njOneBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem(njOneEntry())) </answer>
+  rule <k> njOneBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  syntax String ::= njOneEntry() [function, total, symbol(njOneEntry)]
+  rule njOneEntry() => writtenFactsNoDen()
+  syntax Bool ::= njOneNoModel(Facts, List)                    [function, total, symbol(njOneNoModel)]   // the facts, the stated sentences
+                | njOneScan(Facts, List, List)                 [function, total, symbol(njOneScan)]      // the facts, all stated, those to scan
+                | njOneSort(Facts, List, KoreSort, List)       [function, total, symbol(njOneSort)]      // .., D, the generators
+                | njOneEqs(Facts, List, KoreSort)              [function, total, symbol(njOneEqs)]
+                | njOneEq(Facts, KorePattern, KoreSort)        [function, total, symbol(njOneEq)]
+                | njOneArg(Facts, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(njOneArg)]   // f, D, E
+                | njOneArgDecl(SymDecl, KoreSort)              [function, total, symbol(njOneArgDecl)]
+                | njTwoApart(Facts, KoreSort, List)            [function, total, symbol(njTwoApart)]      // E, the symbols
+                | njTwoApartOf(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(njTwoApartOf)]
+                | njValuedIn(Facts, KoreSymbolId, KoreSort)    [function, total, symbol(njValuedIn)]
+                | njResultIs(SymDecl, KoreSort)                [function, total, symbol(njResultIs)]
+  syntax List ::= njOneGens(KorePatterns)                      [function, total, symbol(njOneGens)]
+  rule njOneNoModel(Fa, St) => njOneScan(Fa, St, St)
+  rule njOneScan(_, _, .List) => false
+  rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( Ds:KorePatterns ), As:List)) L)
+    => njOneSort(Fa, St, D, njOneGens(Ds)) orBool njOneScan(Fa, St, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool sortVarsOf(D) ==K .Set
+  rule njOneScan(Fa, St, ListItem(_) L) => njOneScan(Fa, St, L) [owise]
+  // the disjuncts other than \bottom
+  rule njOneGens(.KorePatterns) => .List
+  rule njOneGens(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njOneGens(Ds)
+  rule njOneGens(`kore'Patterns`(P:KorePattern, Ds:KorePatterns)) => ListItem(P) njOneGens(Ds) [owise]
+  // (1): one disjunct, a nullary symbol with exactly one value
+  rule njOneSort(Fa, St, D:KoreSort, ListItem(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns)))
+    => oneValueWhy(Fa, C) ==K noWhy andBool njOneEqs(Fa, St, D)
+  rule njOneSort(_, _, _, _) => false [owise]
+  // (2): the written \equals of f{}(A) and an element variable
+  rule njOneEqs(_, .List, _) => false
+  rule njOneEqs(Fa, ListItem(stated(_, P:KorePattern, As:List)) L, D:KoreSort) => njOneEq(Fa, P, D) orBool njOneEqs(Fa, L, D)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njOneEqs(Fa, ListItem(_) L, D:KoreSort) => njOneEqs(Fa, L, D) [owise]
+  rule njOneEq(Fa, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) , `kore'ElemVar`(_:KoreId, E:KoreSort) ), D:KoreSort)
+    => njOneArg(Fa, F, D, E)
+  rule njOneEq(Fa, \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(_:KoreId, E:KoreSort) , `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) ), D:KoreSort)
+    => njOneArg(Fa, F, D, E)
+  rule njOneEq(_, _, _) => false [owise]
+  rule njOneArg(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, D:KoreSort, E:KoreSort)
+    => njOneArgDecl({Sy:Map [ F ]}:>SymDecl, D) andBool njTwoApart(facts(Fu, Di, In, At, Sy), E, keys_list(Sy))
+    requires F in_keys(Sy)
+  rule njOneArg(_, _, _, _) => false [owise]
+  rule njOneArgDecl(sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), _:KoreSort, _), D:KoreSort) => A ==K D
+  rule njOneArgDecl(_, _) => false [owise]
+  // (3): two valued symbols of result sort E, written apart
+  rule njTwoApart(_, _, .List) => false
+  rule njTwoApart(Fa, E:KoreSort, ListItem(G:KoreSymbolId) L)
+    => (njValuedIn(Fa, G, E) andBool njTwoApartOf(Fa, E, G, L)) orBool njTwoApart(Fa, E, L)
+  rule njTwoApart(Fa, E:KoreSort, ListItem(_) L) => njTwoApart(Fa, E, L) [owise]
+  rule njTwoApartOf(_, _, _, .List) => false
+  rule njTwoApartOf(facts(Fu, Di, In, At, Sy), E:KoreSort, G:KoreSymbolId, ListItem(H:KoreSymbolId) L)
+    => (dpair(G, H) in Di andBool njValuedIn(facts(Fu, Di, In, At, Sy), H, E)) orBool njTwoApartOf(facts(Fu, Di, In, At, Sy), E, G, L)
+  rule njTwoApartOf(Fa, E:KoreSort, G:KoreSymbolId, ListItem(_) L) => njTwoApartOf(Fa, E, G, L) [owise]
+  rule njValuedIn(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, E:KoreSort)
+    => njResultIs({Sy:Map [ G ]}:>SymDecl, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), G)
+    requires G in_keys(Sy)
+  rule njValuedIn(_, _, _) => false [owise]
+  rule njResultIs(sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _), E:KoreSort) => R ==K E
+  rule njResultIs(_, _) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
@@ -6346,7 +6459,7 @@ module KORE-NATIVE
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L) andBool condRhsOk(L, R)
      andBool splitRead(Cx, lhsTerm(L), T)
-     andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T))
+     andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T))
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
@@ -6409,9 +6522,20 @@ module KORE-NATIVE
   // where it could bear on the fact, per sentence, by a test that may block where nothing bears and
   // never splits where something could). Whether a sentence decides a fact is a question about
   // every model of the theory, which kore.k does not answer; the test over-approximates it from
-  // the sentence's form. A sentence can bear on the fact that T meets L only by constraining the
-  // value of a symbol at the elements L and T denote, or the elements of a sort they are of. So it
-  // is counted as bearing where (rule [t423-condnf-unread]):
+  // the sentence's form. A sentence bears on the end in two ways. Through the fact: by
+  // constraining the value of a symbol at the elements L and T denote, or the elements of a sort
+  // they are of. And through no model, whatever the fact: a sentence at a sort apart from L's and
+  // T's can leave the text no model (a, b and c pairwise apart with \forall X Y Z. X = Y \/ Y = Z
+  // \/ X = Z at their sort, native/controls/c3980-condnfgaps-unread-apart-nomodel), and no model is
+  // its own end, distinct from every finals list (k-rust-a8's ruling (5) of 2026-11-30,
+  // CONDNFNARROW2), so the split's finals are wrong there, not vacuous. kore.k does not decide
+  // whether a sentence it does not read keeps a model, so every unread sentence left in the List
+  // bears, whatever the closure (rule [t423-condnf-unread]; k-rust-a8's ruling of 2026-12-01 on
+  // CONDNF3's measure (a)); only a no-junk sentence, whose model kore.k can establish, is set aside,
+  // by rule [t423-condnf-nojunk-apart] before the List reaches the test. The first way alone is
+  // what the set below is for: a sentence is held to meet the fact where (rule
+  // [t423-condnf-nojunk-apart]'s elemMeets, on the element closure; until 2026-12-01 rule
+  // [t423-condnf-unread] tested each unread sentence this way, with factSorts and sortsTouch):
   //   (i)   it applies a symbol L or T applies (symsIn);
   //   (ii)  a sort it is written at is a sort of L's or T's terms (factSorts: every sort written in
   //         them, a binder's variable's, an injection's, a \dv's, and each applied symbol's
@@ -6478,10 +6602,10 @@ module KORE-NATIVE
                | termSortVarsHere(KorePattern)      [function, total, symbol(termSortVarsHere)]
                | termSortVarsAll(List)              [function, total, symbol(termSortVarsAll)]
   rule unreadBears(.List, _, _, _) => false
-  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)
-    => intersectSet(symsIn(P), Fs) =/=K .Set
-       orBool sortsTouch(Sy, P, Ss)
-       orBool unreadBears(Us, Sy, Fs, Ss)
+  // Every unread sentence left in the List bears, whatever the closure (k-rust-a8's ruling of
+  // 2026-12-01 on CONDNF3's measure (a)): it may leave the text no model, see above.
+  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) _, _, _, _)
+    => true
   rule unreadBears(ListItem(_) Us, Sy, Fs, Ss) => unreadBears(Us, Sy, Fs, Ss) [owise]
   rule sortsTouch(Sy, P:KorePattern, Ss) => termSortVars(P) =/=K .Set orBool intersectSet(factSorts(Sy, P), Ss) =/=K .Set
                                             orBool (everySort() in Ss andBool factSorts(Sy, P) =/=K .Set)
@@ -6571,10 +6695,45 @@ module KORE-NATIVE
   //     no-junk sentence holds too. Elsewhere, an over-count refuted (by meaning no model, which
   //     kore.k does not answer here) or one not excluded, the sentence is held as bearing and the
   //     ticket stands.
+  //   - every read sentence at S is one the establishment covers (njReadsAt, rule
+  //     [t423-condnf-nojunk-readforms]; k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (b)).
+  //     The argument above holds the sentences kore.k reads at S to one-value, equation, equality
+  //     and apart sentences of S's symbols. A read sentence at S of another form is not shown to
+  //     hold at the generators' carrier, and the set-aside fails there: the one way form, a
+  //     no-junk sentence section 3b reads, and a one-value sentence of a symbol applied at sort
+  //     arguments (factInst). The last is an existential at S that names no generator's element:
+  //     inj{E, S}(X) is no generator (injections are left to the written subsort relation,
+  //     sortHasBelow, and njNoOther passes them over), so its one-value sentence puts an element
+  //     of S at each element of E whether or not it lies in a generator's image. With
+  //     f(inj{E, S}(X)) = X read and two apart elements of E, \or{S}(a, \bottom{S}()) leaves the
+  //     text no model (native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel). The one-value
+  //     form is covered only at a symbol with no sort arguments: its result sort is S only where
+  //     it is a generator (njNoOther).
+  //   - no read sentence applies a symbol whose declared result is a sort parameter at an instance
+  //     whose result is S, or one that may be S (a sort variable in it) (njInjInto, rule
+  //     [t423-condnf-nojunk-inj]; k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a
+  //     soundness hole). The over-count test above counts the symbols whose declared result sort is
+  //     S (njNoOther, cycResIs) and passes inj over: its result is the parameter To, and an
+  //     injected element is left to the written subsort relation (sortHasBelow). That relation is
+  //     only what the subsort attributes write (kk:t399-inj-coherence-convention [ruling.kore] (4));
+  //     inj{E, S} applied in a read sentence is a symbol at S all the same, whatever pairs are
+  //     written, and its values are elements of S's carrier no generator need build. A symbol
+  //     applied to the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715,
+  //     which t399 [ruling.kore] (5) reads), so the read equation f(inj{E, S}(X)) = X alone, with
+  //     no one-value sentence of inj written, makes inj{E, S}(x) a nonempty set of S's elements at
+  //     every x of E, and f's values there tell them apart: with two apart elements of E,
+  //     \or{S}(a, \bottom{S}()) leaves the text no model, while the read sentence is an equation,
+  //     a covered form (native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel; before
+  //     CONDNFINJ the sentence was set aside there and the split answered a value at a text with
+  //     no model). The generators' carrier is a carrier for S only where every symbol a read
+  //     sentence applies at S is among the generators, so the set-aside fails wherever a read
+  //     sentence injects into S. Every parametric-result symbol but inj fails njNoOther already, so
+  //     the test is inj's in effect; it is written over every such symbol, the declaration's
+  //     result read at the instance (instResult), and needs no attribute.
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
-  // [t423-condnf-unread] tests it as before.
-  syntax List ::= njKeep(List, Facts, Rel)                    [function, total, symbol(njKeep)]   // the gate's sentences, the facts, the element closure
+  // [t423-condnf-unread] holds it as bearing.
+  syntax List ::= njKeep(List, List, Facts, Rel)              [function, total, symbol(njKeep)]   // the gate's sentences, all of them, the facts, the element closure
   syntax Rel ::= elemRel(Ctx, KorePattern, KorePattern)       [function, total, symbol(elemRel)]
                | elemClose(List, Map, Rel)                    [function, total, symbol(elemClose)]
                | elemPass(List, Map, Rel, List, Bool)         [function, total, symbol(elemPass)]
@@ -6603,11 +6762,51 @@ module KORE-NATIVE
   // that bears (njEmpty, which unreadBears counts so whatever the closure) where it has none.
   syntax NjEmpty ::= njEmpty(KorePattern) [symbol(njEmpty)]
   syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
-  rule njKeep(.List, _, _) => .List
-  rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+  rule njKeep(.List, _, _, _) => .List
+  rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
-  rule njKeep(ListItem(U) Us, Fa, R) => ListItem(U) njKeep(Us, Fa, R) [owise]
+  rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
+  // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
+  // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
+  // element), each of a form the establishment covers and none injecting into S (njInjInto).
+  syntax Bool ::= njReadsAt(Map, KorePattern, List)   [function, total, symbol(njReadsAt)]
+                | njReadForms(Map, KoreSort, List)    [function, total, symbol(njReadForms)]
+                | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
+                | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
+                | njInjIntoAll(Map, KoreSort, List)   [function, total, symbol(njInjIntoAll)]
+                | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
+  rule njReadsAt(Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Sy, S, As)
+  rule njReadsAt(_, _, _) => false [owise]
+  rule njReadForms(_, _, .List) => true
+  rule [t423-condnf-nojunk-readforms]: njReadForms(Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
+    => (notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set) orBool (njFormOk(P) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Sy, S, L)
+  rule njReadForms(Sy, S:KoreSort, ListItem(_) L) => njReadForms(Sy, S, L) [owise]
+  // An application, anywhere in the sentence, of a symbol whose declared result is a sort
+  // parameter, at an instance whose result is S or holds a sort variable.
+  rule njInjInto(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => njInjAt(S, {Sy:Map [ F ]}:>SymDecl, Ss) orBool njInjIntoAll(Sy, S, patList(Ps))
+    requires F in_keys(Sy)
+  rule njInjInto(Sy, S:KoreSort, P:KorePattern) => njInjIntoAll(Sy, S, subPatterns(P)) [owise]
+  rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)
+    => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)
+  rule njInjIntoAll(_, _, .List) => false
+  rule njInjIntoAll(Sy, S:KoreSort, ListItem(P:KorePattern) L) => njInjInto(Sy, S, P) orBool njInjIntoAll(Sy, S, L)
+  rule njInjIntoAll(Sy, S:KoreSort, ListItem(_) L) => njInjIntoAll(Sy, S, L) [owise]
+  // one value, either side, of a symbol with no sort arguments
+  rule njFormOk(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) ) )) => true
+  rule njFormOk(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) , `kore'ElemVar`(V, S) ) )) => true
+  // apart
+  rule njFormOk(\not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns),
+                  `kore'Patterns`(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), .KorePatterns)) ) )) => true
+  // an equation or an equality, as readAxiom's three forms
+  rule njFormOk(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) )) => true
+  rule njFormOk(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule njFormOk(\forall { _:KoreSort } ( _:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ,
+                  \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ) )) => true
+  rule njFormOk(_) => false [owise]
   rule njSet(true, _) => .List
   rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
   rule unreadBears(ListItem(njEmpty(_)) _, _, _, _) => true
