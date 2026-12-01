@@ -1396,6 +1396,16 @@ impl<'a> InputSession<'a> {
             return Ok(None);
         }
         match run.leaves() {
+            // A marked state's KORE is not the state, so it is no start to run from.
+            [
+                kink_native::execution::AdaptedLeaf {
+                    unwritable: Some(mark),
+                    ..
+                },
+            ] => Err(format!(
+                "the depth-0 run's state has no writing: {}",
+                kink_native::execution::unwritable_reason(mark)
+            )),
             [leaf] if matches!(leaf.halt, HaltClass::DepthBound | HaltClass::Stuck) => {
                 Ok(Some(leaf.branch.state.clone()))
             }
