@@ -5638,7 +5638,7 @@ module KORE-NATIVE
                 | heldFinal(List)                                               [function, total, symbol(heldFinal)]
                 | heldVaries(Ctx, Map, KorePattern, EvRes, Int)                 [function, total, symbol(heldVaries)]
                 | heldApart(Ctx, Map, KorePattern, EvRes)                       [function, total, symbol(heldApart)]
-                | isSplit(Split)                                                [function, total, symbol(isSplit)]
+                | splitTaken(Split)                                             [function, total, symbol(splitTaken)]
   rule heldDvEnd(Cx, Rs, Sg, T:KorePattern, Us, Q, Fs, St)
     => Q ==K .List andBool Fs ==K .Set andBool notBool pCond in_keys(Sg) andBool freeVars(T, .Set) ==K .Set
        andBool heldOne(Cx, Rs, Sg, T, Us, St)
@@ -5700,10 +5700,10 @@ module KORE-NATIVE
     requires I <Int 4
   rule heldVaries(_, _, _, _, _) => false [owise]
   rule heldApart(Cx, Sg, V0:KorePattern, vals(ListItem(V:KorePattern)))
-    => V0 =/=K V andBool (match(cxFa(Cx), V0, V) ==K apart orBool isSplit(splitWhere(Cx, Sg, V0, V0, V)))
+    => V0 =/=K V andBool (match(cxFa(Cx), V0, V) ==K apart orBool splitTaken(splitWhere(Cx, Sg, V0, V0, V)))
   rule heldApart(_, _, _, _) => false [owise]
-  rule isSplit(split(_, _, _)) => true
-  rule isSplit(_) => false [owise]
+  rule splitTaken(split(_, _, _)) => true
+  rule splitTaken(_) => false [owise]
   // U with each held \dv replaced by the I-th witness of its sort (the last where it has fewer).
   syntax KorePattern ::= heldSub(Map, KorePattern, Int)          [function, total, symbol(heldSub)]
                        | heldWit(KoreSort, KoreString, List, Int) [function, total, symbol(heldWit)]
