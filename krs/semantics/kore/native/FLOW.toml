@@ -783,24 +783,11 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-NO-MODEL"
 reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
 
-# NOMODELSET2 (RULINGS1, k-rust-a8's rulings of 2026-12-01, late batch): c72 and c73 end in the no model
-# of both t425 readings, the Set {t210, t836}; kore.k's strict run takes t425's decided 40 and makes no
-# fork, so it names t836 alone. `reaches` is kore.k's answer, measured (krust 48414cea98 krun of kore.k at
-# kdrulings1 72a75f0252's kore.k, desktop, answer.ts --expect; unchanged at RULINGS2's 0c86e080ea). c4180's
-# waiver went with RULINGS2's rule t836-tie-nonexec-axiom (kore.k now answers its end).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c72-nomodel-ids-differ/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t425-eq-owise-beside-another-priority"
-reason = "both readings of t425 reach no model, 40 by kk:t836-written-facts-no-denotation (e) at f(a), 200 by kk:t210-eq-several-owise at g(a), so the end is the no model of both ids (NOMODELSET); kore.k runs t425's decided 40 alone and names t836 only, a different id Set"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c73-nomodel-ids-differ-swapped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t425-eq-owise-beside-another-priority"
-reason = "c72's text with e1's marks in the other order: both readings of t425 reach no model (t836 at f(a), t210 at g(a)), so the end is the no model of both ids; kore.k runs t425's decided 40 alone and names t836 only"
+# NOMODELSET2 (RULINGS1, RULINGS2): c72's and c73's waivers are gone. k-rust-a8's ruling of 2026-12-01
+# withdrew the union of the two t425 readings' ids: the strict end is open on t425 and the default end is
+# the decided run's nomodel({t836}), which kore.k answers (krust 48414cea98 krun of kore.k at 0c86e080ea,
+# desktop, answer.ts). c4180's waiver went with RULINGS2's rule t836-tie-nonexec-axiom (kore.k now answers
+# its end).
 
 # RULINGS2 (k-rust-a8's ruling of 2026-12-01 23:20 on c441): c441's end by meaning is the conditioned
 # finals [\and(f(a), \not(a)), \and(b, \ceil(\and(a, f(a))))] under t400's one-value, open on t400;
