@@ -18,9 +18,9 @@
 //!   (`{ text, hypothesis, applied, left }`).
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
 //!   same declarations as far as their constructors go (marks, functional, injectivity,
-//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis; for a
-//!   symbol it leaves at a hooked sort it writes only the functional axiom its own
-//!   `functional{}()` states, by the reading it lists
+//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis beyond
+//!   the t397 default reading, recorded in `readings`: for a symbol it leaves at a hooked sort it
+//!   writes only the functional axiom its own `functional{}()` states, read by that default
 //!   (`{ text, applied, skipped, left, contradictions, readings }`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
@@ -147,10 +147,10 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///   written for such a symbol but its functional axiom where its declaration carries
 ///   `functional{}()` (listed in `applied` as `functional-axiom`, or `functional-attribute`
 ///   where the text already states it), and no mark is added to it;
-/// - `readings`: the readings of the input's attributes taken in what was added:
-///   `["functional{}() read as its functional axiom (t397 default)"]`
-///   (kk:t397-functional-attribute-alone's default reading `functional-axiom`) exactly when
-///   `applied` names a symbol of `left`, else `[]`;
+/// - `readings`: the readings of the input's attributes taken in what was added, each a catalogue
+///   reading id: `["kk:t397-functional-attribute-alone#functional-axiom"]` (functional{}() read
+///   as its functional axiom (t397 default), the entry's default reading) exactly when `applied`
+///   names a symbol of `left`, else `[]`;
 /// - `contradictions`: one object per pair of axioms of the control written that deny each other
 ///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
 ///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
@@ -166,7 +166,8 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 /// (it gets a constructor's axioms and no mark, except at a hooked sort, where it is left), an axiom whose `symbol-overload` attribute names
 /// an anywhere symbol and is not kompile's overload equation, a symbol with an attribute the
 /// classification does not know, a constructor with sort parameters, a symbol left at a hooked
-/// sort that carries `functional{}()` with a sort parameter named `R`, an axiom equating a
+/// sort that carries `functional{}()` with a sort parameter that is no sort variable (one named
+/// `R` is no obstacle: its axiom binds its result sort with a fresh name), an axiom equating a
 /// constructor's
 /// applications, or a subsort relation kompile's axioms would not state (a `subsort` attribute
 /// off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named

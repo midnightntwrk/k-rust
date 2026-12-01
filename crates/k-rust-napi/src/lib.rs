@@ -1634,8 +1634,10 @@ pub fn mark_free_constructors_native(definition_text: String) -> Result<String> 
 /// for the same declarations as far as their constructors and total functions go: each
 /// constructor's missing marks, and its functional, injectivity, no-confusion and no-junk axioms,
 /// each total function's `functional{}()` mark and functional axiom, every input byte kept; as
-/// JSON `{ text, applied, skipped, contradictions }` (`form_rewrites::kompile_shape`). The text
-/// written states what was added, so no hypothesis is taken; `applied` lists every mark and axiom
+/// JSON `{ text, applied, skipped, left, contradictions, readings }`
+/// (`form_rewrites::kompile_shape`). The text written states what was added, so no hypothesis is
+/// taken beyond the t397 default reading, which `readings` records by its catalogue id where a
+/// symbol left at a hooked sort gets its functional axiom; `applied` lists every mark and axiom
 /// added, `contradictions` each pair of the control's axioms that deny each other where their
 /// sorts are inhabited (an overload equation and a no-confusion axiom), on every run. A text
 /// of other than one module, a symbol of another class than function or constructor, and an

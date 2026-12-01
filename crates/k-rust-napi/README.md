@@ -444,7 +444,8 @@ or one `markFreeConstructors` would mark) gets the marks it lacks of `constructo
 and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
 per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
 axiom with each later constructor of its sort; then per sort a no-junk axiom. The text written
-states these itself, so it takes no hypothesis; `applied` lists every mark and axiom added
+states these itself, so it takes no hypothesis beyond the t397 default reading below, which
+`readings` records wherever it is taken; `applied` lists every mark and axiom added
 (`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
 given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
 written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
@@ -454,9 +455,10 @@ neither way whose result sort carries a `hook` attribute is no constructor, as f
 reason), and so is an anywhere symbol at such a sort. No axiom is written for either but its
 functional axiom where its declaration carries `functional{}()`: the attribute read as that
 axiom, by kk:t397-functional-attribute-alone's default reading `functional-axiom`, which gives
-each application one element of the sort and adds no generator. `readings` lists that reading,
-`functional{}() read as its functional axiom (t397 default)`, exactly when `applied` names a
-symbol of `left`, and is `[]` otherwise. Kompile's sort
+each application one element of the sort and adds no generator. `readings` lists that reading
+by its catalogue id, `kk:t397-functional-attribute-alone#functional-axiom` (functional{}() read
+as its functional axiom (t397 default)), exactly when `applied` names a symbol of `left`, and is
+`[]` otherwise. Kompile's sort
 injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
 the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
 written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct

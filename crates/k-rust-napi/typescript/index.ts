@@ -4386,10 +4386,10 @@ export interface KoreShapeConversion {
    */
   contradictions: KoreShapeContradiction[]
   /**
-   * The readings of the input's attributes taken in what was added:
-   * `['functional{}() read as its functional axiom (t397 default)']`
-   * (kk:t397-functional-attribute-alone's default reading `functional-axiom`) exactly when
-   * `applied` names a symbol of `left` (its functional axiom or that axiom's attribute), else `[]`.
+   * The readings of the input's attributes taken in what was added, each a catalogue reading id:
+   * `['kk:t397-functional-attribute-alone#functional-axiom']` (functional{}() read as its
+   * functional axiom (t397 default), the entry's default reading) exactly when `applied` names a
+   * symbol of `left` (its functional axiom or that axiom's attribute), else `[]`.
    */
   readings: string[]
 }
@@ -4402,7 +4402,8 @@ export interface KoreShapeConversion {
  * and kompile's functional, injectivity, no-confusion and no-junk axioms for it, and for each
  * function marked `total{}()` (hooked or not) the `functional{}()` mark and kompile's functional
  * axiom, in declaration order with the constructors' (a function not marked total is left as it
- * is), so no hypothesis is taken;
+ * is), so no hypothesis is taken beyond the t397 default reading, which `readings` records where
+ * a symbol left at a hooked sort gets the functional axiom its own `functional{}()` states;
  * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
  * marked neither function nor constructor and carrying only attributes a free constructor is
  * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an

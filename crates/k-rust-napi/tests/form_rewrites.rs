@@ -520,8 +520,11 @@ fn the_functional_constant_at_an_int_hooked_sort_in_c246_is_left_and_nothing_is_
     assert_eq!(text_of(&result), input);
 }
 
+/// The text written states each mark and axiom added, so the run takes no hypothesis beyond the
+/// t397 default reading, recorded in `readings`; here no symbol is left, so `readings` is `[]`.
+/// The contrast, a `functional{}()` constant at a hooked sort, takes that reading by its id.
 #[test]
-fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
+fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_only_the_readings_it_records() {
     let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
                 [function{}()]\nendmodule []\n";
     let shaped = call(form_rewrites::kompile_shape, text);
@@ -556,6 +559,16 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
     assert_eq!(again["applied"], json!([]));
     assert_eq!(again["contradictions"], json!([]));
     assert_eq!(text_of(&again), text_of(&shaped));
+
+    let hooked = "[]\nmodule M\n  hooked-sort I{} [hook{}(\"INT.Int\")]\n  symbol z{}() : I{} \
+                  [functional{}()]\nendmodule []\n";
+    let left = call(form_rewrites::kompile_shape, hooked);
+    assert_eq!(left["left"][0]["symbol"], json!("z"));
+    assert_eq!(left["applied"][0]["added"], json!("functional-axiom"));
+    assert_eq!(
+        left["readings"],
+        json!(["kk:t397-functional-attribute-alone#functional-axiom"])
+    );
 }
 
 /// An anywhere symbol overloaded by a constructor of its own sort (the c380-ovl-covered-lower
@@ -738,7 +751,7 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                 let readings = if naming_left.is_empty() {
                     json!([])
                 } else {
-                    json!(["functional{}() read as its functional axiom (t397 default)"])
+                    json!(["kk:t397-functional-attribute-alone#functional-axiom"])
                 };
                 assert_eq!(result["readings"], readings, "{id}");
                 for entry in applied {
