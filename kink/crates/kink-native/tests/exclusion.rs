@@ -106,21 +106,62 @@ fn strict_run(side: &ValidatedDefinition, module: &str, program: Pattern) -> Ada
         .unwrap()
 }
 
-/// Of each leaf of `execution`, whether it stopped at an open point and whether it records the
-/// reading `value-order` of `collection-member-order` (`kk:t451-collection-member-order`).
-fn value_order(execution: &AdaptedExecution) -> Vec<(bool, bool)> {
-    execution
-        .leaves()
-        .iter()
-        .map(|leaf| {
-            (
-                kink_native::bridge::open_point_leaf(leaf),
-                leaf.readings
+/// `MAP`'s `keys_list` symbol, as kompile names it.
+const KEYS_LIST: &str = "Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map";
+
+/// What kink reads of one leaf of a run that may list a map's keys.
+#[derive(Debug, PartialEq, Eq)]
+struct ListingEnd {
+    halt: HaltClass,
+    /// The leaf stopped at an open point (`bridge::open_point_leaf`).
+    open_point: bool,
+    /// The readings the leaf records.
+    readings: Vec<String>,
+    /// The state holds an application of `keys_list` (`bridge::open_applications`).
+    unevaluated_listing: bool,
+    /// The state's term has a terminal value (TV-01, `ObservationDecider::terminal_value`, with
+    /// collections trusted as the definition's exclusions say).
+    value: bool,
+}
+
+/// Of each leaf of `execution`, a run of `initial` on `side`, what [`ListingEnd`] says.
+fn listing_ends(
+    side: &ValidatedDefinition,
+    module: &str,
+    exclusions: &DefinitionExclusions,
+    initial: &Pattern,
+    execution: &AdaptedExecution,
+) -> Vec<ListingEnd> {
+    let functions = BTreeSet::from([KEYS_LIST.to_owned()]);
+    backend(side, module)
+        .with_solver(None, |definition, solver| {
+            let decider =
+                ObservationDecider::new(definition, solver, TestInitialState::of_test(initial))
+                    .trusting_collections(exclusions.collections_trusted());
+            Ok::<_, k_rust::backend::BackendError>(
+                execution
+                    .leaves()
                     .iter()
-                    .any(|id| id == "kk:t451-collection-member-order#value-order"),
+                    .map(|leaf| {
+                        let term = match &leaf.branch.state {
+                            Pattern::And { arguments, .. } => &arguments[0],
+                            term => term,
+                        };
+                        ListingEnd {
+                            halt: leaf.halt,
+                            open_point: kink_native::bridge::open_point_leaf(leaf),
+                            readings: leaf.readings.clone(),
+                            unevaluated_listing: !kink_native::bridge::open_applications(
+                                leaf, &functions,
+                            )
+                            .is_empty(),
+                            value: decider.terminal_value(term).is_some(),
+                        }
+                    })
+                    .collect(),
             )
         })
-        .collect()
+        .unwrap()
 }
 
 /// The run's `implementationChosenValues` list, as `(hook, class)`.
@@ -397,6 +438,23 @@ fn k_rust_backend() -> PathBuf {
 /// (`builtin::member_order`), so the classifier's hook set keeps the five collection hooks and
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is unchanged.
 ///
+/// Re-pin for k-rust's T451RESID (2026-11-30; `fcc789c0c0`, ruling a8; be2cd109 -> ed233358):
+/// an execution no longer answers `collection-member-order`: `builtin::member_order` leaves
+/// `choice`, `keys_list`, `Set2List` and `values` of two or more stored items unevaluated in every
+/// reading mode, taking and recording no reading and stopping nowhere, since the text gives each
+/// application one value it does not name and no value krust could compute holds in every model.
+/// `chosen_value`'s text differs from be2cd109 by one arm alone: `MAP.keys_list | MAP.values`
+/// splits in two, and `values` no longer fires where every binding's value is one term
+/// (`map::values_are_one_term`), a listing every order gives alike and krust now computes in
+/// every evaluation. The `order` and `item` arms keep all five hooks, still the class an
+/// evaluation outside an execution leaves the application unevaluated by, so the classifier's
+/// hook set is unchanged and the five stay on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. Taking them
+/// off would make them census hooks (`census_hook`: on `IMPLEMENTATION_CHOSEN_HOOKS` and on no
+/// k-rust list), which no run's reading calls for: no run takes their value at two or more items,
+/// and an end that holds the unevaluated application is no value (TV-01,
+/// `a_listing_of_two_keys_ends_unevaluated_and_is_no_value`). So no definition-level status
+/// moves.
+///
 /// Re-pin for floatrows (2026-11-28; k-rust `d5ed006fc3`, krust t143, merged by `7d80343976`):
 /// the registry rows of `kk:t143-float-special-operands` that default to `rest` are marked where
 /// the evaluator computes a value no sentence states, and `chosen_value` gains two fallthrough
@@ -588,10 +646,13 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; -> c29fd83a at
     // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; -> be2cd109
     // at rel66, `STRING.string2token` gone from the outside-domain arm, its text naming no element
-    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); ->
-    // b65915e6 at PENDROWS, the scoped arm narrowed to `BYTES.decodeBytes`, the three integer
-    // conversions off their stated domains no value in every model (`K_RUST_STATED_DOMAIN_HOOKS`,
-    // `K_RUST_RADIX_STRING_HOOKS`); as the doc above says), and
+    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); -> ed233358
+    // at T451RESID, the `MAP.keys_list | MAP.values` arm split, `values` of one shared value no
+    // class; -> b65915e6 at PENDROWS (from be2cd109), the scoped arm narrowed to
+    // `BYTES.decodeBytes`, the three integer conversions off their stated domains no value in
+    // every model (`K_RUST_STATED_DOMAIN_HOOKS`, `K_RUST_RADIX_STRING_HOOKS`); -> 2ff80593 where
+    // both land (INTEG6 merge of main), each arm as its own re-pin above says and no other; as
+    // the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -610,7 +671,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "b65915e690372f803e8239aa3c03e60a4945159aefb0aa0df8a0cfacd925dbb5".to_owned()
+                "2ff80593089480db2f3704638a43675e55318f80bc0b95d63fe6b91e73a429ee".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -4892,8 +4953,31 @@ fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
 /// exactly the runs that read it was `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`,
 /// and since base2string-letter-case is `run_facts.rs`'s
 /// `an_open_value_on_the_run_list_excludes_the_run`.
+///
+/// Re-pin for k-rust's T451RESID (`fcc789c0c0`, ruling a8 2026-11-30): `choice`, `keys_list`,
+/// `Set2List` and `values` of two or more stored items are left unevaluated in every evaluation,
+/// in every reading mode. Re-derivation: the text gives `keys_list((1 |-> 1) (2 |-> 1))` exactly
+/// one value, a listing of the two keys, and names neither order; which order it is differs
+/// between the models of every reading of `collection-member-order`, `value-order` included,
+/// whose order on `KItem` the text does not name either. So no listing krust could compute holds
+/// in every model, while the application itself denotes the right listing in each. A run
+/// therefore takes no reading of the point and does not stop at it: `start(1)` steps to
+/// `keys(keys_list((1 |-> 1) (2 |-> 1)))`, which no rule matches, and ends there, stuck, in both
+/// modes alike, with no mark, no reading and no open-point leaf, so neither list excludes it.
+/// What keeps that end from being read as the listing is the end check (TV-01): a compared end
+/// is data, built from constructors, injections, identity-safe domain values and trusted
+/// collections, and `keys_list` is a hooked function, neither a constructor nor a data head. So
+/// the end has no terminal value and the path is incomplete: the run decides nothing, as the
+/// strict stop did before. `count(3)`'s end `keys(ListItem(3))` has one, which shows that the
+/// listing, not the collection around it, is what the check refuses. The same holds of a seed
+/// that lists two keys on `keysfree`: its normalization leaves the listing in place, the run
+/// ends stuck there, and its end is no value (before: a strict run stopped in the
+/// normalization, an `indeterminate` open-point leaf, and a default-mode run took
+/// `value-order`). The initial-state check still need not flag such a seed, for the same
+/// reason. Renamed from `a_listing_of_two_keys_stops_at_collection_member_order`, which no
+/// longer holds: nothing stops.
 #[test]
-fn a_listing_of_two_keys_stops_at_collection_member_order() {
+fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
     on_a_big_stack(|| {
         let (side, module) = r0b("implchosen");
         let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
@@ -4902,37 +4986,42 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
             "{exclusions:?}"
         );
         assert_eq!(exclusions.definition_exclusion(), None);
-        for (symbol, argument, stops) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
+        for (symbol, argument, listed) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
             let program = support::app(symbol, vec![support::int(argument)]);
-            let execution = run(&side, &module, program.clone());
-            assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
-            assert_eq!(
-                exclusions.run_exclusion(&execution),
-                None,
-                "{symbol}({argument})"
-            );
-            let read = value_order(&execution);
-            assert!(
-                !read.is_empty() && read.iter().all(|(open, value)| !open && *value == stops),
-                "{symbol}({argument}): {execution:?}"
-            );
-            let execution = strict_run(&side, &module, program);
-            assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
-            assert_eq!(
-                exclusions.run_exclusion(&execution),
-                None,
-                "{symbol}({argument})"
-            );
-            let open = open_points(&execution);
-            if stops {
+            let initial = support::initial_state(program.clone(), "SortProg");
+            let mut ends = Vec::new();
+            for execution in [
+                run(&side, &module, program.clone()),
+                strict_run(&side, &module, program.clone()),
+            ] {
+                assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
                 assert_eq!(
-                    open,
-                    [(true, Some("collection-member-order"))],
+                    exclusions.run_exclusion(&execution),
+                    None,
+                    "{symbol}({argument})"
+                );
+                let read = listing_ends(&side, &module, &exclusions, &initial, &execution);
+                assert_eq!(
+                    read,
+                    [ListingEnd {
+                        halt: HaltClass::Stuck,
+                        open_point: false,
+                        readings: Vec::new(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }],
                     "{symbol}({argument}): {execution:?}"
                 );
-            } else {
-                assert_eq!(open, [(false, None)], "{symbol}({argument}): {execution:?}");
+                ends.push(
+                    execution
+                        .leaves()
+                        .iter()
+                        .map(|leaf| leaf.branch.state.clone())
+                        .collect::<Vec<_>>(),
+                );
             }
+            // The default-mode and the strict run end alike: neither takes a reading.
+            assert_eq!(ends[0], ends[1], "{symbol}({argument})");
         }
 
         let (free, free_module) = r0b("keysfree");
@@ -4952,70 +5041,45 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
             r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))))"#,
         )
         .unwrap();
-        let plain = support::app("Lblstart", vec![support::int(3)]);
-        let (listed, unlisted) = backend(&free, &free_module)
-            .with_solver(None, |definition, _| {
-                Ok::<_, k_rust::backend::BackendError>((
-                    state_references_implementation_chosen(
-                        definition,
-                        &support::initial_state(keys.clone(), "SortProg"),
-                    ),
-                    state_references_implementation_chosen(
-                        definition,
-                        &support::initial_state(plain.clone(), "SortProg"),
-                    ),
-                ))
-            })
-            .unwrap();
-        assert!(!listed && !unlisted);
-        let execution = run(&free, &free_module, keys);
-        assert!(chosen(&execution).is_empty(), "{execution:?}");
-        assert_eq!(exclusions.run_exclusion(&execution), None);
-        // collection-member-order: a seed that lists two keys is not flagged either, and its
-        // normalization, part of the run, meets the point, noting no mark. In default mode it
-        // takes `value-order` and records it, and no leaf is open. In strict mode k-rust reports
-        // a stop in a state's normalization as the open-point halt (`Indeterminate`, cause
-        // `open(collection-member-order)`, no rule; k-rust `f856ca2ab`), so it is an open-point
-        // leaf (`bridge::open_point_leaf`): the run gives no end, and it has no other terminal
-        // a one-sided kill could read. The halt is pinned so that a change of either side is
-        // read again.
         let two = parse_pattern(
             r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))))"#,
         )
         .unwrap();
+        let plain = support::app("Lblstart", vec![support::int(3)]);
         let flagged = backend(&free, &free_module)
             .with_solver(None, |definition, _| {
-                Ok::<_, k_rust::backend::BackendError>(state_references_implementation_chosen(
-                    definition,
-                    &support::initial_state(two.clone(), "SortProg"),
-                ))
+                Ok::<_, k_rust::backend::BackendError>([&keys, &two, &plain].map(|program| {
+                    state_references_implementation_chosen(
+                        definition,
+                        &support::initial_state(program.clone(), "SortProg"),
+                    )
+                }))
             })
             .unwrap();
-        assert!(!flagged);
-        let execution = run(&free, &free_module, two.clone());
-        assert!(chosen(&execution).is_empty(), "{execution:?}");
-        assert_eq!(exclusions.run_exclusion(&execution), None);
-        let read = value_order(&execution);
-        assert!(
-            !read.is_empty() && read.iter().all(|(open, value)| !open && *value),
-            "{execution:?}"
-        );
-        let execution = strict_run(&free, &free_module, two);
-        assert!(chosen(&execution).is_empty(), "{execution:?}");
-        assert_eq!(exclusions.run_exclusion(&execution), None);
-        assert_eq!(
-            open_points(&execution),
-            [(true, Some("collection-member-order"))],
-            "{execution:?}"
-        );
-        assert_eq!(
-            execution
-                .leaves()
-                .iter()
-                .map(|leaf| leaf.halt)
-                .collect::<Vec<_>>(),
-            [HaltClass::Indeterminate]
-        );
+        assert_eq!(flagged, [false; 3]);
+        // One key: a determined listing, computed in the seed's normalization; the end is a
+        // value. Two keys: the listing stays in place and the end is no value, in both modes.
+        for (program, listed) in [(&keys, false), (&two, true)] {
+            let initial = support::initial_state(program.clone(), "SortProg");
+            for execution in [
+                run(&free, &free_module, program.clone()),
+                strict_run(&free, &free_module, program.clone()),
+            ] {
+                assert!(chosen(&execution).is_empty(), "{execution:?}");
+                assert_eq!(exclusions.run_exclusion(&execution), None);
+                assert_eq!(
+                    listing_ends(&free, &free_module, &exclusions, &initial, &execution),
+                    [ListingEnd {
+                        halt: HaltClass::Stuck,
+                        open_point: false,
+                        readings: Vec::new(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }],
+                    "{execution:?}"
+                );
+            }
+        }
     });
 }
 
