@@ -21714,7 +21714,10 @@ module KORE-NATIVE
   //   - c is the argument c{}() of no symbol-overload{}() attribute of an axiom of the scope; the
   //     attribute's arguments are read and nothing else of the axiom (t401 [ruling.kore] (4)).
   // There no element is both among c(x) and inj{S',S}(v): the two heads are apart (apartAt, rule
-  // t401-inj-ctor-apart), in either order of left side and term. The test reads the absence of
+  // t401-inj-ctor-apart), in either order of left side and term, where the text declares exactly
+  // one sortInjection{}() symbol; where it declares several, which of them the convention is about
+  // is unstated (kk:t841-several-sort-injections (4); rule t841-inj-ctor-apart-unstated, below), and
+  // the pair asks apartWhy. The test reads the absence of
   // function{}() and not the presence of constructor{}(), so a symbol with assoc or comm stays in
   // scope (t401 [ruling.kore] (5)). Every other pair of heads asks apartWhy as before, so outside
   // the scope an injection against a symbol keeps KK-WAVE0-L3-UNSTATED where no sentence states the
@@ -21881,17 +21884,35 @@ module KORE-NATIVE
   rule overloadArgs(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => overloadArgs(Ps) [owise]
 
   // Two heads at one place of a match, each at its sort arguments: an injection at S', S against a
-  // symbol t401's scope test selects at S' < S, either way round, is apart (t401 (1)); any other
-  // pair asks apartWhy. Two rules, one the negation of the other's guard.
+  // symbol t401's scope test selects at S' < S, either way round (injCtorApart), is apart by t401
+  // (1) where the text declares exactly one sortInjection{}() symbol; any other pair asks apartWhy.
+  // Which symbol t401's convention is about where the text declares two or more is unstated
+  // (kk:t841-several-sort-injections [ruling] (4): K's account speaks of one injection, and no
+  // sentence says which of several symbols that carry the attribute it is, whether the first
+  // declared, the one a written subsort axiom names, or every one). So there the convention adds no
+  // sentence at any of them, and the pair asks apartWhy too: a written apart sentence still decides
+  // it, and where none is written the answer is the unstated fact's, KK-WAVE0-L3-UNSTATED, which
+  // kk:t423-unstated-fact-conditional-end's form answers (t841 [ruling] (8), [ruling.kore] (2); a8
+  // 2026-12-02, INJAPART). Taking the apartness at every sortInjection{}() symbol is the mutation
+  // t841-inj-ctor-apart-any-injection-taken. The count is injSymIn's (section 3b: one, someSym;
+  // several, severalSyms), read only where injCtorApart holds, so no other pair walks the
+  // declarations; it is a count, which no order of the declarations changes. noSym does not occur
+  // there (injCtorApart reads a symbol that carries the attribute) and asks apartWhy.
   syntax Why  ::= apartAt(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(apartAt)]
+                | apartInjBy(Facts, KoreSymbolId, KoreSymbolId, Bool)     [function, total, symbol(apartInjBy)]   // facts, F, G, injCtorApart either way
+                | apartInjSym(Facts, KoreSymbolId, KoreSymbolId, MaybeSym) [function, total, symbol(apartInjSym)]  // .., the text's sortInjection{}() symbols
   syntax Bool ::= injCtorApart(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(injCtorApart)]
                 | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
                 | t401Decl(SymDecl, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
-  rule [t401-inj-ctor-apart]: apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts) => noWhy
-    requires injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
-  rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts) => apartWhy(Fa, F, G)
-    requires notBool (injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs))
+  rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
+    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs))
+  rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, false) => apartWhy(Fa, F, G)
+  rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, true)
+    => apartInjSym(Fa, F, G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
+  rule [t401-inj-ctor-apart]: apartInjSym(_, _, _, someSym(_:KoreSymbolId)) => noWhy
+  rule [t841-inj-ctor-apart-unstated]: apartInjSym(Fa, F:KoreSymbolId, G:KoreSymbolId, severalSyms) => apartWhy(Fa, F, G)
+  rule apartInjSym(Fa, F:KoreSymbolId, G:KoreSymbolId, noSym) => apartWhy(Fa, F, G)
   // I an injection at S', S; C at no sort argument.
   rule injCtorApart(facts(Fu, _, _, At, Sy), I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), C:KoreSymbolId, .KoreSorts)
     => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
