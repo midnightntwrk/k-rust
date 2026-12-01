@@ -503,6 +503,20 @@ fn k_rust_backend() -> PathBuf {
 /// stays unsupported, on the run's `unsupportedHooks`, while `JSON2String` with no definition is
 /// not applicable.
 ///
+/// Re-pin for k-rust's FLOATBATCH (2026-11-30; krust-floatbatch-2 `7a41bc7b13`): `chosen_value`
+/// is byte-identical, and `float::mixed_destination` (c219eec2 -> 884dd9d7) gains one early
+/// return: at a hook of `MIXED_FORMAT_HOOKS` it answers `None` before reading an operand. Those
+/// hooks over two formats are the decided point `float-arith-mixed-formats`
+/// (`kk:t145-float-arith-two-formats`, `some-value`), which a default-mode run records and leaves
+/// unevaluated, and no execution rounds them to binary64. So of `BinaryOperation::of`'s six
+/// operations only `FLOAT.min` and `FLOAT.max` are still classified (`float-destination` at two
+/// formats, and `signed-zero` through `signed_zeros`), and `FLOAT.add`, `FLOAT.sub`, `FLOAT.mul`
+/// and `FLOAT.div` leave the classifier's set (`K_RUST_MIXED_FORMAT_ROW_HOOKS`). They leave
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and the census list together; none was or is a census
+/// hook, so no definition-level status moves. A run that reached one at two formats was excluded
+/// by its `float-destination` mark and now goes on under the recorded reading
+/// (`every_k_rust_class_is_judged_per_run`, `mixed` and `mdiv`).
+///
 /// Re-pin for k-rust's PENDROWS (2026-11-30; krust-pending-settled `14cc9741d0`, `e4ed843e52`;
 /// be2cd109 -> b65915e6): the text of `chosen_value` differs from be2cd109 in its scoped arm
 /// alone, whose pattern narrows from `BYTES.decodeBytes`, `STRING.string2int`,
@@ -564,7 +578,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // three LIST hooks off their domain an open point; -> 804645ee at the silent points, `ordChar`
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
-    // arm and the `zero_difference` disjunct; -> adce228c at the decided String rows, the
+    // arm and the `zero_difference` disjunct (`mixed_destination`'s -> 884dd9d7 at FLOATBATCH, its
+    // early return at `MIXED_FORMAT_HOOKS`); -> adce228c at the decided String rows, the
     // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
     // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
@@ -599,7 +614,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             ),
             (
                 "float::mixed_destination",
-                "c219eec25b1ad8899f7af425aed682f2edcb72010065a62f60a019324354d623".to_owned()
+                "884dd9d74bf127dd0cf97a405efce98ab5181e2d44f5e11d7f54dc8d212a90e1".to_owned()
             ),
             (
                 "BinaryOperation::of",
@@ -658,7 +673,30 @@ fn implementation_chosen_hooks_are_k_rusts() {
     assert!(mixed.contains("BinaryOperation::of(hook)?"), "{mixed}");
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
-    hooks.extend(operations);
+    // FLOATBATCH: `mixed_destination` returns `None` at a hook of `MIXED_FORMAT_HOOKS` before it
+    // reads an operand, so of `BinaryOperation::of`'s six only `FLOAT.min` and `FLOAT.max` are
+    // classified; the other four are `K_RUST_MIXED_FORMAT_ROW_HOOKS`.
+    assert!(
+        mixed.contains(
+            "    BinaryOperation::of(hook)?;\n    if MIXED_FORMAT_HOOKS.contains(&hook) {\n        return None;\n    }\n"
+        ),
+        "{mixed}"
+    );
+    let (row, classified): (BTreeSet<_>, BTreeSet<_>) = operations
+        .into_iter()
+        .partition(|hook| k_rust_backend::builtin::MIXED_FORMAT_HOOKS.contains(&hook.as_str()));
+    assert_eq!(
+        row,
+        K_RUST_MIXED_FORMAT_ROW_HOOKS
+            .map(str::to_owned)
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+    );
+    assert_eq!(
+        classified,
+        ["FLOAT.max".to_owned(), "FLOAT.min".to_owned()].into()
+    );
+    hooks.extend(classified);
     // rel22: `FLOAT.sign` is classified nowhere ([`K_RUST_NAN_LITERAL_HOOKS`]).
     assert!(!chosen.contains("FLOAT.sign"), "{chosen}");
     assert!(
@@ -756,6 +794,16 @@ fn implementation_chosen_hooks_are_k_rusts() {
             "{hook}"
         );
     }
+    // FLOATBATCH: the four left k-rust's list and the census list together, and none is a census
+    // hook, before (`census_hook` excludes k-rust's list) or after.
+    for hook in K_RUST_MIXED_FORMAT_ROW_HOOKS {
+        assert!(
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !census_hook(hook),
+            "{hook}"
+        );
+    }
     // floatrows: its hooks were on no list before, and none is a census hook, so their leaving
     // at the decided t143 rows moves no definition-level status either.
     for hook in K_RUST_FLOATROWS_HOOKS {
@@ -844,6 +892,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // would let a definition that reads it be compared), but the hooks a judged change took out:
     // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
     // v11 the byte conversions whose map the registry decides, since rel22 `signFloat`, a
+    // decided point a run records, since FLOATBATCH the four mixed-format arithmetic hooks, a
     // decided point a run records, since PENDROWS `Base2String`, whose letter case is a decided
     // point a run records and which off its radix domain has no value in every model, and no
     // other (`RangeMap`'s `choice`, off from the RANGEMAP sweep, is back since rel25 as a k-rust
@@ -862,6 +911,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let decided = SETTLED_BYTE_CONVERSIONS
         .into_iter()
         .chain(K_RUST_NAN_LITERAL_HOOKS)
+        .chain(K_RUST_MIXED_FORMAT_ROW_HOOKS)
         .chain(K_RUST_RADIX_STRING_HOOKS)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
@@ -1179,6 +1229,18 @@ const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
 /// `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`), and the census, which never read it, is
 /// the 501f18b9 one less it (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_NAN_LITERAL_HOOKS: [&str; 1] = ["FLOAT.sign"];
+
+/// The hooks k-rust's FLOATBATCH (krust-floatbatch-2, `8c9ea5786b`, `c25b674599`) took out of
+/// `chosen_value`'s reach: `+Float`, `-Float`, `*Float` and `/Float` over two formats are the
+/// decided point `float-arith-mixed-formats` (kk:t145-float-arith-two-formats, `some-value`),
+/// which a strict run stops at and a default-mode run takes, records and leaves unevaluated, so
+/// the class `float-destination` no longer fires for them (`float::mixed_destination` answers
+/// `None` at a hook of `MIXED_FORMAT_HOOKS`). kink re-derived its lists from it: the four are off
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`),
+/// and the census, which never read them, is the 501f18b9 one less them
+/// (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_MIXED_FORMAT_ROW_HOOKS: [&str; 4] =
+    ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div"];
 
 /// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
 /// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`
@@ -1642,7 +1704,33 @@ fn builtin_files_leave_these_hook_values_open() {
 /// `UNDOCUMENTED_EVALUATED_HOOKS` or the census. The set was first scraped short of them: a
 /// lone quote in the new `ChosenClass::JsonText` documentation desynced `dispatch_arm_hooks`,
 /// which now drops comment lines.
-const K_RUST_EVALUATED_HOOKS: [&str; 239] = [
+///
+/// k-rust's FLOATBATCH (krust-floatbatch-2, 2026-11-30; `59c68bee24`, `74a3970bf6`,
+/// `1fb46419a6`, `c25b674599`) added three:
+/// - `FLOAT.rem` (`%Float`), now evaluated: off its NOT_EVALUATED list. Over one format its
+///   value is the one `domains.md` states (1556-1558, "rounding the quotient of the two floats to
+///   the nearest integer", `f - n*g`, settled kk:t536, its tie the even quotient, settled
+///   kk:t146), always a datum of the format, so no rounding is read; its special operands are the
+///   five decided rows of kk:t809, which a default-mode run takes and records and a strict run
+///   stops at. None is a class: `chosen_value` is byte-identical
+///   (`implementation_chosen_hooks_are_k_rusts`), so nothing of it is k-rust's pick.
+/// - `FLOAT.pow` and `FLOAT.atan2` (`^Float`, `atan2Float`), scraped from the dispatch's
+///   `float::power_or_arctangent` arm, which reads the two operands only to find two formats, the
+///   decided point `float-arith-mixed-formats` (kk:t145, `some-value`): a default-mode run records
+///   it and leaves the application unevaluated, a strict run stops. At one format both stay on
+///   k-rust's NOT_EVALUATED list (the dispatch answers `NotImplemented`), so a run that needs such
+///   a value lists it on `unsupportedHooks`. Neither takes a value on any route, so neither is a
+///   class or a census hook.
+///
+/// All three are declared in `domains.md`, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the
+/// census.
+///
+/// k-rust's BYTESHOOKS (krust-byteshooks, `17286806a7`) added two, both declared and valued in
+/// `domains.md` (2095, 2167), so neither joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census:
+/// `BYTES.memset`, valued where its run lies inside `dest` and `v` in -128..127 and refused with
+/// its rows elsewhere, and `BYTES.bytes2hex`, valued where every digit is 0 to 9 and left
+/// unevaluated at a digit a to f, whose case no sentence names (no chosen value).
+const K_RUST_EVALUATED_HOOKS: [&str; 242] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1680,6 +1768,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 239] = [
     "FFI.free",
     "FLOAT.abs",
     "FLOAT.add",
+    "FLOAT.atan2",
     "FLOAT.ceil",
     "FLOAT.div",
     "FLOAT.eq",
@@ -1698,7 +1787,9 @@ const K_RUST_EVALUATED_HOOKS: [&str; 239] = [
     "FLOAT.minValue",
     "FLOAT.mul",
     "FLOAT.neg",
+    "FLOAT.pow",
     "FLOAT.precision",
+    "FLOAT.rem",
     "FLOAT.root",
     "FLOAT.round",
     "FLOAT.sign",
@@ -3048,6 +3139,17 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// their other values a text's, and the census reads the same. (Since KCore's T461ROWS that map
 /// is no registry reading: the text settles it, kk:t461-bytes-string-char-map, latin1.)
 ///
+/// Re-pin for k-rust's FLOATBATCH (2026-11-30; krust-floatbatch-2 `7a41bc7b13`; text only): the
+/// "Not open" line (4a67d066 -> bc56f1e2) changes only in its `FLOAT` clauses. The one-format
+/// `+Float`, `-Float`, `*Float` and `/Float` are listed at an exact result that is a datum of the
+/// format (no longer by their `smt-hook`s' `roundNearestTiesToEven`), an inexact one being the
+/// registry row `float-inexact-arithmetic-rounding`, a reading; `Int2Float` and `roundFloat` are
+/// listed when exact, an inexact one being the row `float-inexact-conversion`, a reading; and
+/// `Int2Float(0, P, E)` cites AM-5 alone. Every changed clause names a `FLOAT` hook, none of this
+/// list; the digest, hex-case, ECDSA and BN128 clauses of the line are byte-identical. So the
+/// crypto hooks' open values are still exactly class `outside-domain`, their other values a
+/// text's, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -3098,7 +3200,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "4a67d066ad46944d4bcdaf2374f31679bf75e69b36bc2e8b83d0a6539ca329e9",
+                "bc56f1e2be657bf21c0f89549715c8cf00d087cfe6fb20269f207ec85b65c44d",
             ),
         ],
     );

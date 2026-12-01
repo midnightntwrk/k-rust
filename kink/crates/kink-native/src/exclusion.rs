@@ -290,7 +290,8 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// are not listed here either (the test's `K_RUST_FLOATROWS_HOOKS`), and none is a census hook.
 /// Those of 8f8ad57c5 are the match arms (`MAP.keys_list`, `MAP.values`, `SET.set2list`,
 /// `MAP.choice`, `SET.choice`, `STRING.base2string`, `SUBSTITUTION.substOne`, `IO.read`), the six
-/// Float operations `float::mixed_destination` reads (`BinaryOperation::of`), `FLOAT.sign`
+/// Float operations `float::mixed_destination` read (`BinaryOperation::of`; since k-rust's
+/// FLOATBATCH only `FLOAT.min` and `FLOAT.max` of them, see the end of this comment), `FLOAT.sign`
 /// (`float::nan_sign`, until rel22) and `FLOAT.min`/`FLOAT.max` (`float::signed_zeros`, already
 /// among the six). k-rust rel22 removed `FLOAT.sign`: `signFloat` of a NaN is the decided registry
 /// point `nan-literal-identity` (row float-nan-literal-identity, `one-positive-nan`), which a
@@ -376,6 +377,26 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// `unsupported-hook`, and the two are neither census hooks nor run-list hooks; the census set is
 /// unchanged, since both were run-list hooks.
 ///
+/// `+Float`, `-Float`, `*Float` and `/Float` left this list at k-rust's FLOATBATCH
+/// (krust-floatbatch-2; `8c9ea5786b`, `c25b674599`). Over operands of two formats, to which no
+/// sentence gives a result format, they are now the open point `float-arith-mixed-formats`
+/// (`kk:t145-float-arith-two-formats`, which names them with `%Float`, `^Float` and
+/// `atan2Float`), decided `some-value`: the application has one value, of a format no text
+/// names. A default-mode run, as kink's are, takes that reading, records it on the leaf and
+/// leaves the application unevaluated; a strict run stops at it; no route rounds to binary64 any
+/// more. So none of their values is one k-rust picks: the class `float-destination` no longer
+/// fires for them (`float::mixed_destination` returns `None` at a hook of `MIXED_FORMAT_HOOKS`),
+/// and a run is judged by its own readings, as `signFloat` of a NaN is since rel22. An end that
+/// holds the unevaluated application has no definition-independent value: `+Float` and the
+/// others are hooked functions, neither constructors nor data heads, so the bridge reads such a
+/// path as incomplete before terminal classification ([`crate::bridge`], TV-01), as an end over a
+/// symbolic operand. (Argued from that rule; the bridge test SO-09 measures the mixed sum in a
+/// condition, not in an end.) `minFloat` and `maxFloat` at two formats keep the class: an execution
+/// still rounds to binary64 and marks it. The census never read a hook of this list
+/// ([`census_hook`]) and the initial-state check reads only `IO.read` of it, so taking the four
+/// off this list and off [`IMPLEMENTATION_CHOSEN_HOOKS`] together moves no definition-level
+/// status, and [`DEFINITION_EXCLUSION_VERSION`] stays.
+///
 /// `STRING.base2string` was on this list from KINK-17/2 until k-rust's PENDROWS
 /// (krust-pending-settled `14cc9741d0`, `e4ed843e52`; 2026-11-30). Its letter case left
 /// `chosen_value` at krust-decided-hook-readings (`cb493117ab`): KCore's row
@@ -408,10 +429,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "JSON.json2string",
     "SUBSTITUTION.substOne",
     "IO.read",
-    "FLOAT.add",
-    "FLOAT.sub",
-    "FLOAT.mul",
-    "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
 ];
@@ -864,10 +881,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "JSON.json2string",
     "SUBSTITUTION.substOne",
     "IO.read",
-    "FLOAT.add",
-    "FLOAT.sub",
-    "FLOAT.mul",
-    "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
     "STRING.floatFormat",

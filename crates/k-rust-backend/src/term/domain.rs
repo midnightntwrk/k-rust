@@ -231,10 +231,12 @@ mod tests {
         // `STRING.string2token`: `domain_kind` of the result sort; `STRING.token2string`: the
         // constant `String` kind of its result.
         ("builtin/string.rs", 2, 0),
-        // `float_term`: the constant `Float` kind of the `FLOAT` hooks' builtin, through
-        // `domain_value_of_canonical` (its text is canonical by construction); the evaluation
-        // entry's record leaves the application unevaluated where the definition gives
-        // `SortFloat` another kind.
+        // `canonical_float_term_at`: the constant `Float` kind of the `FLOAT` hooks' builtin,
+        // through `domain_value_of_canonical` (its text is canonical by construction), at
+        // `SortFloat` for a result (placed at the declared sort hooked `FLOAT.Float`) and at
+        // the operand's own sort for an above-range operand's infinity; the evaluation entry's
+        // record leaves the application unevaluated where the definition gives the sort built
+        // another kind.
         ("builtin/float.rs", 1, 0),
         // The `MINT` hooks' results, and the `BYTES` MInt variants' (`word_term`, through
         // `mint_of_residue`): the `MInt` kind of
