@@ -1832,6 +1832,10 @@ impl LeafFacts {
     pub(crate) fn of(leaf: &AdaptedLeaf, vouched: bool, existing: bool) -> Self {
         let real = match (leaf.halt, leaf.feasibility) {
             (HaltClass::Vacuous, _) | (_, LeafFeasibility::Unsat) => false,
+            // A state whose halt carries an open point (kink-native `AdaptedLeaf::open_point`) is
+            // not shown to be the configurations its term writes, so nothing read there is
+            // shown read of a state the path reached.
+            _ if leaf.open_point().is_some() => false,
             (_, LeafFeasibility::Syntactic | LeafFeasibility::Solver) => true,
             (_, LeafFeasibility::Unknown) => vouched || (Self::reads_existence(leaf) && existing),
         };
@@ -5659,6 +5663,17 @@ mod tests {
             assert!(!LeafFacts::existence(&unexpanded, unasked), "{halt:?}");
             assert!(!LeafFacts::of(&unexpanded, false, true).real, "{halt:?}");
         }
+        // e1's T400-END: a depth-bound leaf whose halt carries an open point is not real, even
+        // shown feasible and vouched for: its state is not shown to be what the path reached.
+        let mut bound = leaf(HaltClass::DepthBound, &residue);
+        bound.feasibility = LeafFeasibility::Syntactic;
+        assert!(LeafFacts::of(&bound, true, true).real);
+        bound.cause = Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+            parameter: "constructor-term-value-count".to_owned(),
+            rule: None,
+            term: None,
+        });
+        assert!(!LeafFacts::of(&bound, true, true).real);
         let mut vacuous = leaf(HaltClass::Vacuous, &residue);
         assert!(!LeafFacts::of(&vacuous, true, true).real);
         vacuous.feasibility = LeafFeasibility::Syntactic;

@@ -3891,13 +3891,10 @@ fn incomplete_cause(
 /// kk:t400-ctor-functional's count the state's path owes, and the entry stays the user's bound,
 /// carrying the point). Such a state is neither shown reached as written nor shown not to be, so
 /// nothing kink answers rests on it as decided.
+/// The words are kink-native's `open_point_cause`, which an execution leaf's open point is read
+/// by.
 fn open_cause(open: &SearchFailureOutput<Pattern>) -> String {
-    match open {
-        SearchFailureOutput::OpenPoint { parameter, .. } => {
-            format!("{parameter}, taking no reading of it (open-point)")
-        }
-        _ => "a point k-rust could not decide (indeterminate)".to_owned(),
-    }
+    kink_native::execution::open_point_cause(open)
 }
 
 #[cfg(test)]
