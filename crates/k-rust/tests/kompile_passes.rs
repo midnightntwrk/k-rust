@@ -4212,30 +4212,33 @@ fn leaves_a_power_at_a_negative_exponent_unfolded() {
     }
 }
 
-/// `memsetBytes` (`BYTES.memset`) has no evaluator, and its partial symbol no equation, so its
-/// application on literals is a term whose value and definedness the backend does not compute:
-/// the fold, which writes only a value the backend computes, leaves it as written, and the
-/// `total` `lengthBytes` over it too, without an error, whatever reading scope the compile runs
-/// in. Leaving it picks nothing; a run that depends on it is where it is refused.
+/// `categoryChar` (`STRING.category`) has no evaluator, and its partial symbol no equation, so
+/// its application on a literal is a term whose value and definedness the backend does not
+/// compute: the fold, which writes only a value the backend computes, leaves it as written, and
+/// the `total` `lengthString` over it too, without an error, whatever reading scope the compile
+/// runs in. Leaving it picks nothing; a run that depends on it is where it is refused. K's text
+/// states no value of `categoryChar` at any argument (domains.md:1882,
+/// kk:t530-string-category-directionality), so no evaluator could fold it.
+///
+/// (Moved: the hook was `BYTES.memset`, which now has a value where its run lies inside `dest`.)
 #[test]
 fn leaves_an_unimplemented_partial_hook_unfolded() {
     let source = indoc! {r##"
         module MAIN
           syntax Int [hook(INT.Int), token]
-          syntax Bytes [hook(BYTES.Bytes), token]
+          syntax String [hook(STRING.String), token]
           syntax Int ::= "result" [function, symbol(result)]
-          syntax Bytes ::= memsetBytes(Bytes, Int, Int, Int)
-            [function, hook(BYTES.memset), symbol(memsetBytes)]
-          syntax Int ::= lengthBytes(Bytes) [function, total, hook(BYTES.length), symbol(lengthBytes)]
-          rule result => lengthBytes(memsetBytes(#token("b\"abc\"", "Bytes"),
-            #token("0", "Int"), #token("2", "Int"), #token("120", "Int")))
+          syntax String ::= categoryChar(String)
+            [function, hook(STRING.category), symbol(categoryChar)]
+          syntax Int ::= lengthString(String) [function, total, hook(STRING.length), symbol(lengthString)]
+          rule result => lengthString(categoryChar(#token("\"A\"", "String")))
         endmodule
     "##};
     for scope in [None, Some(k_rust_backend::open_point::ReadingMode::Default)] {
         let _scope = scope.map(k_rust_backend::open_point::ReadingScope::enter);
         assert_eq!(
             Printer::new().print_term(&constant_folded_right_hand_side(source)),
-            r#"lengthBytes(memsetBytes(#token("b\"abc\"","Bytes"),#token("0","Int"),#token("2","Int"),#token("120","Int")))"#,
+            r#"lengthString(categoryChar(#token("\"A\"","String")))"#,
             "{scope:?}"
         );
     }

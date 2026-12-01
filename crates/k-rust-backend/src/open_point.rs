@@ -311,7 +311,8 @@ open_points! {
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
     /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
-    /// `memsetBytes` half has no evaluator and meets no point.
+    /// `memsetBytes` half meets no point: `memsetBytes` evaluates only where its value is stated
+    /// and refuses there.
     pub const BYTES_NEGATIVE_START: Self = Self::at("bytes-negative-start");
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
@@ -3930,7 +3931,8 @@ mod tests {
     /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
     /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
     /// deliberate edit. Moved: memset-empty-off-range left the list, its choice now the default
-    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it);
+    /// `description` (cause: KCore's rel51; `memsetBytes` refuses off its stated values, so no
+    /// site reads it);
     /// list-mint-variants-off-range left it too, this build knowing its policy
     /// `unsigned-index-else-none` (`builtin::list`'s `MInt` index variants).
     #[test]
