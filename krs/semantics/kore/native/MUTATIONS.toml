@@ -5200,6 +5200,18 @@ misunderstanding = "A \\dv the text leaves unconstrained (its text no literal of
   find = '''rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => why(unsupported(ticketUnstated()))'''
   replace = '''rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => noWhy'''
 
+# Section 5a's tests (3) heldFree, (4) heldFinal and (5) heldVaries have no mutant yet (L3COND3). A mutant
+#   that drops or strengthens one only changes heldEnd's Bool where tests (1) and (2) hold, and there
+#   the other operand, whyAnswer(steppedWhy(..)), is always the ticket KK-WAVE0-L3-UNSTATED: (2) leaves
+#   the held \dvs as the only missing facts of the step, and stepValuesIn reads each as litWhy(dvLitNone)
+#   (kore.k section 5a's note gives the walk). So such a mutant only swaps undetermined and that
+#   ticket, and no kill is measurable while the baseline is the ticket. Where dropping a test is wrong
+#   by meaning, a mutant with a waived kill is still owed, as t423-held-dv-one-value-taken had while
+#   c30 was waived: (4) at c30 beside a rule c(X) => d (a conditioned end by meaning, d where the \dv
+#   has an element, against the mutant's undetermined). (3) at a left side apart from the result is
+#   right by meaning when dropped (it constrains transitions only); (3) at a stated sentence and (5)
+#   are not probed.
+
 # --- KDFLOATZERO (2026-11-30): maxFloat and minFloat at a zero (kk:t814-float-max-min-zero, settled),
 # Int2Float at 0 (kk:t143-float-special-operands (a), stated), an exact zero product or quotient and
 # roundFloat at a zero (t143's zero-product-sign and round-zero, decided operand-signs and

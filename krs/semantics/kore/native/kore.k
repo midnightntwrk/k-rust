@@ -5503,7 +5503,12 @@ module KORE-NATIVE
   rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
-  rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
+  // The step's answer where a fact is missing: the missing fact's (whyAnswer), unless the one fact
+  // missing is the one value of a held \dv at a step whose end t423 (7) rules undetermined
+  // (heldDvEnd, section 5a, L3COND).
+  rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, _, Fs, _)
+        => ended(stopEnd(heldEnd(heldDvEnd(Cx, Rs, Sg, T, Us, Q, Fs, St), whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us))))) ... </k>
+       <stated> St </stated>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy andBool notBool dropStated(Cx, Sg, T, Us)
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy andBool notBool pCond in_keys(Sg)
@@ -5589,6 +5594,176 @@ module KORE-NATIVE
   rule residStepBy(false, resUnnamed) => noWhy
   rule residStepBy(false, resUnknown) => why(silentAnswer())
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
+
+  // ---------------------------------------------------------------- 5a. a held \dv at the step's result (L3COND)
+  //
+  // kk:t423-unstated-fact-conditional-end (7), settled: where two models of the text, alike in
+  // every symbol's interpretation, have different finals, every pattern without \next, \rewrites or
+  // \mu denotes one set in both, so no finals list states the end, and no other form holds there:
+  // the end is undetermined (../SCHEMA.md 2.3, the undetermined row; k-rust-a8's ruling,
+  // 2026-11-30). Its first instance is a step whose result holds a \dv that no sentence of the text
+  // constrains (dvLitNone: kk:t405-hook-attribute (11)-(13) at Int and Bool, kk:t815-dv-outside-
+  // domain's decided no-sentence at Float; the \dv held as written, rules t405-no-literal-held,
+  // t815-no-sentence-held and t815-hook-held). Write D for such a \dv. No sentence fixes what D
+  // denotes, so in some model D denotes two elements d1 and d2 of its sort's carrier; the result
+  // then denotes the result at d1 and the result at d2, and the step's successor is either one
+  // (kk:t02-step-successors [ruling.kore] (3); the rewrite axiom asks a successor in the result's
+  // set, the closure no more). Where the two are apart and each is final, the model where the
+  // state steps to the first and the model where it steps to the second are t423 (7)'s pair: the
+  // finals {u1} and {u2} differ. That pair exists under each reading of kk:t03-applied-rule-blocks
+  // (which bears only at an empty D), so no reading fixes a list (the single test, SCHEMA 2.3).
+  // kore.k writes undetermined where it can show the pair from the facts it reads (heldDvEnd), and
+  // keeps the missing fact's ticket (KK-WAVE0-L3-UNSTATED, rule t423-held-dv-one-value-unstated)
+  // everywhere else; each test below only narrows where it writes it:
+  //   (1) the run so far is one line: no state is queued and no final is reached (Q and Fs empty),
+  //       no condition is carried (no pCond: section 5b), the state T is ground and the step has
+  //       one successor U, so the finals are U's alone, and the pair's finals are {u1} and {u2};
+  //   (2) the missing fact is D's one value alone: T's own facts hold, T holds no residual of
+  //       unknown definedness, and the walk of U that stepValuesIn makes finds no missing fact but
+  //       held \dvs of a sort heldWits gives witnesses for (heldWhy), so U is one element at each
+  //       element D denotes;
+  //   (3) D is constrained by no sentence: it occurs in no stated sentence and in no rule's left
+  //       side (heldFree); a rewrite axiom's right side constrains the transitions, not D;
+  //   (4) U is final in every model: every rule's verdict against U is apart (heldFinal), which
+  //       the matcher gives only where D's value is not asked;
+  //   (5) the context above D is not constant: for two witnesses w0 and wi of D's sort, elements
+  //       of its carrier (INT.Int, BOOL.Bool and FLOAT.Float, whose carriers their hooks fix,
+  //       heldWits), U evaluated at D = w0 and at D = wi gives two values apart in some model: the
+  //       matcher decides them apart, or the theory leaves undecided whether they meet (the split
+  //       gate of section 5b, splitWhere, whose ground is that both kinds of model exist). Every
+  //       held \dv of U is read at the same witness index (two held \dvs denote two subsets, each
+  //       may hold both witnesses, and the result set holds every combination).
+  // At a sort with no witnesses here (a bare sort under t815, MInt, Bytes) the ticket stays: a
+  // sentence that never names D may bound the carrier there. The alternative reading, the held \dv
+  // taken as one element, is t423-held-dv-one-value-taken (killed by value at
+  // native/controls/c30-h0-int-not-literal: undetermined against plain finals).
+  // Tests (3), (4) and (5) have no mutant yet (L3COND3): each can only turn the ticket into
+  // undetermined or back, so no kill is measurable while kore.k answers the ticket where one fails
+  // (a mutant that drops or strengthens one swaps the two answers there). heldEnd reaches an answer
+  // only at the stepped rule above, as heldEnd(heldDvEnd(..), whyAnswer(steppedWhy(..))), and
+  // only where steppedWhy is not noWhy. Where (1) and (2) hold, that second operand is the ticket
+  // KK-WAVE0-L3-UNSTATED: heldWhy noWhy at U means no marked residual stands in U (heldWhyBy(true)
+  // answers silentAnswer) and every head and \dv of U has its fact but the held \dvs, and stepValuesIn
+  // walks U as heldWhy does except at a held \dv, where it reads valuesIn, litWhy(dvLitNone), the
+  // ticket; T's walk is noWhy and T holds no residual of unknown definedness ((2)), so residsKeptWhy
+  // is noWhy; and steppedWhy is not noWhy, so U holds a held \dv. worse of that one ticket is the
+  // ticket. So heldEnd's Bool, which (3)-(5) narrow, chooses between undetermined and the ticket,
+  // and a ticket is no kill (a8's OVERASK). Where a test fails the end by meaning need not be
+  // undetermined: c30 beside a rule c(X) => d fails (4), and its finals are d where the \dv has an
+  // element and none where it has none (applied-blocks), a conditioned end, so a mutant dropping (4)
+  // is wrong by meaning there; kore.k answers the ticket there (by the rules above, not measured).
+  // Such a control, with its end by meaning and waived kill, is owed for (4); (3) at a left side
+  // apart from U constrains transitions only, and dropping that half gives undetermined, right by
+  // meaning; (3) at a stated sentence and (5) are not probed.
+  syntax String ::= heldEntry() [function, total, symbol(heldEntry)]
+  rule heldEntry() => "kk:t423-unstated-fact-conditional-end (7)"
+  syntax Answer ::= heldEnd(Bool, Answer) [function, total, symbol(heldEnd)]
+  rule [t423-held-dv-undetermined]: heldEnd(true, _) => undetermined(heldEntry())
+  rule heldEnd(false, A:Answer) => A
+  syntax Bool ::= heldDvEnd(Ctx, List, Map, KorePattern, List, List, Set, List) [function, total, symbol(heldDvEnd)]   // context, rules, readings, T, successors, queue, finals, stated
+                | heldOne(Ctx, List, Map, KorePattern, List, List)              [function, total, symbol(heldOne)]
+                | heldDv(Map, KoreSort, KoreString)                             [function, total, symbol(heldDv)]
+                | heldFree(Map, KorePattern, List, List)                        [function, total, symbol(heldFree)]
+                | heldMentionedAll(Map, KorePatterns, List, List)               [function, total, symbol(heldMentionedAll)]
+                | heldInStated(KorePattern, List)                               [function, total, symbol(heldInStated)]
+                | heldInRules(KorePattern, List)                                [function, total, symbol(heldInRules)]
+                | occursIn(KorePattern, KorePattern)                            [function, total, symbol(occursIn)]
+                | occursInList(KorePattern, List)                               [function, total, symbol(occursInList)]
+                | heldFinal(List)                                               [function, total, symbol(heldFinal)]
+                | heldVaries(Ctx, Map, KorePattern, EvRes, Int)                 [function, total, symbol(heldVaries)]
+                | heldApart(Ctx, Map, KorePattern, EvRes)                       [function, total, symbol(heldApart)]
+                | splitTaken(Split)                                             [function, total, symbol(splitTaken)]
+  rule heldDvEnd(Cx, Rs, Sg, T:KorePattern, Us, Q, Fs, St)
+    => Q ==K .List andBool Fs ==K .Set andBool notBool pCond in_keys(Sg) andBool freeVars(T, .Set) ==K .Set
+       andBool heldOne(Cx, Rs, Sg, T, Us, St)
+  rule heldOne(Cx, Rs, Sg, T:KorePattern, ListItem(U:KorePattern), St)
+    => stepValuesIn(cxFa(Cx), Sg, T) ==K noWhy andBool unknownResids(Sg, T) ==K .List
+       andBool heldWhy(cxFa(Cx), Sg, U) ==K noWhy
+       andBool heldFree(cxAt(Cx), U, St, Rs)
+       andBool heldFinal(residResults(Cx, Sg, Rs, U))
+       andBool heldVaries(Cx, Sg, U, ev(Cx, Sg, .List, .Map, heldSub(cxAt(Cx), U, 0)), 1)
+  rule heldOne(_, _, _, _, _, _) => false [owise]
+  // A held \dv: no literal of its sort, at a sort heldWits gives witnesses for.
+  rule heldDv(At, S:KoreSort, L:KoreString) => litOf(At, S, L) ==K dvLitNone andBool heldWits(At, S) =/=K .List
+  // (2) stepValuesIn's walk, a held \dv read as no missing fact and a marked residual as one.
+  syntax Why ::= heldWhy(Facts, Map, KorePattern)               [function, total, symbol(heldWhy)]
+               | heldWhyBy(Bool, Facts, Map, KorePattern)       [function, total, symbol(heldWhyBy)]
+               | heldWhyAll(Facts, Map, KorePatterns)           [function, total, symbol(heldWhyAll)]
+  rule heldWhy(Fa, Sg, P:KorePattern) => heldWhyBy(pResid(P) in_keys(Sg), Fa, Sg, P)
+  rule heldWhyBy(true, _, _, _) => why(silentAnswer())
+  rule heldWhyBy(false, Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), heldWhyAll(Fa, Sg, Ps))
+  rule heldWhyBy(false, Fa, _, \dv { S:KoreSort } ( L:KoreString ))
+    => #if heldDv(cxAtOf(Fa), S, L) #then noWhy #else valuesIn(Fa, \dv { S } ( L )) #fi
+  rule heldWhyBy(false, Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
+  rule heldWhyAll(_, _, .KorePatterns) => noWhy
+  rule heldWhyAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(heldWhy(Fa, Sg, P), heldWhyAll(Fa, Sg, Ps))
+  // (3) Every held \dv of U is mentioned nowhere but in rewrite axioms' right sides; U holds one.
+  syntax Bool ::= heldSome(Map, KorePattern)        [function, total, symbol(heldSome)]
+                | heldSomeAll(Map, KorePatterns)    [function, total, symbol(heldSomeAll)]
+  rule heldFree(At, U:KorePattern, St, Rs) => heldSome(At, U) andBool notBool heldMentionedAll(At, `kore'Patterns`(U, .KorePatterns), St, Rs)
+  rule heldMentionedAll(_, .KorePatterns, _, _) => false
+  rule heldMentionedAll(At, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), Ps:KorePatterns), St, Rs)
+    => (heldDv(At, S, L) andBool (heldInStated(\dv { S } ( L ), St) orBool heldInRules(\dv { S } ( L ), Rs)))
+       orBool heldMentionedAll(At, Ps, St, Rs)
+  rule heldMentionedAll(At, `kore'Patterns`(`kore'App`(_:KoreSymbolId, _:KoreSorts, As:KorePatterns), Ps:KorePatterns), St, Rs)
+    => heldMentionedAll(At, As, St, Rs) orBool heldMentionedAll(At, Ps, St, Rs)
+  rule heldMentionedAll(At, `kore'Patterns`(_:KorePattern, Ps:KorePatterns), St, Rs) => heldMentionedAll(At, Ps, St, Rs) [owise]
+  rule heldSome(At, \dv { S:KoreSort } ( L:KoreString )) => heldDv(At, S, L)
+  rule heldSome(At, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => heldSomeAll(At, Ps)
+  rule heldSome(_, _) => false [owise]
+  rule heldSomeAll(_, .KorePatterns) => false
+  rule heldSomeAll(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => heldSome(At, P) orBool heldSomeAll(At, Ps)
+  rule heldInStated(_, .List) => false
+  rule heldInStated(D:KorePattern, ListItem(stated(_, P:KorePattern, _)) L) => occursIn(D, P) orBool heldInStated(D, L)
+  rule heldInStated(D:KorePattern, ListItem(_) L) => heldInStated(D, L) [owise]
+  rule heldInRules(_, .List) => false
+  rule heldInRules(D:KorePattern, ListItem(rl(_, L:KorePattern, _)) Rs) => occursIn(D, L) orBool heldInRules(D, Rs)
+  rule heldInRules(D:KorePattern, ListItem(_) Rs) => heldInRules(D, Rs) [owise]
+  rule occursIn(D:KorePattern, P:KorePattern) => D ==K P orBool occursInList(D, subPatterns(P))
+  rule occursInList(_, .List) => false
+  rule occursInList(D:KorePattern, ListItem(P:KorePattern) L) => occursIn(D, P) orBool occursInList(D, L)
+  rule occursInList(D:KorePattern, ListItem(_) L) => occursInList(D, L) [owise]
+  // (4) Every verdict at U is apart.
+  rule heldFinal(.List) => true
+  rule heldFinal(ListItem(res(_, apart, _)) Rs) => heldFinal(Rs)
+  rule heldFinal(_) => false [owise]
+  // (5) U at the witness w0 against U at wi, for i up to 3; a held \dv whose sort has fewer
+  // witnesses is read at its last.
+  rule heldVaries(Cx, Sg, U:KorePattern, vals(ListItem(V0:KorePattern)), I)
+    => heldApart(Cx, Sg, V0, ev(Cx, Sg, .List, .Map, heldSub(cxAt(Cx), U, I))) orBool heldVaries(Cx, Sg, U, vals(ListItem(V0)), I +Int 1)
+    requires I <Int 4
+  rule heldVaries(_, _, _, _, _) => false [owise]
+  rule heldApart(Cx, Sg, V0:KorePattern, vals(ListItem(V:KorePattern)))
+    => V0 =/=K V andBool (match(cxFa(Cx), V0, V) ==K apart orBool splitTaken(splitWhere(Cx, Sg, V0, V0, V)))
+  rule heldApart(_, _, _, _) => false [owise]
+  rule splitTaken(split(_, _, _)) => true
+  rule splitTaken(_) => false [owise]
+  // U with each held \dv replaced by the I-th witness of its sort (the last where it has fewer).
+  syntax KorePattern ::= heldSub(Map, KorePattern, Int)          [function, total, symbol(heldSub)]
+                       | heldWit(KoreSort, KoreString, List, Int) [function, total, symbol(heldWit)]
+  syntax KorePatterns ::= heldSubAll(Map, KorePatterns, Int)     [function, total, symbol(heldSubAll)]
+  rule heldSub(At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), I) => `kore'App`(F, Ss, heldSubAll(At, Ps, I))
+  rule heldSub(At, \dv { S:KoreSort } ( L:KoreString ), I)
+    => #if heldDv(At, S, L) #then heldWit(S, L, heldWits(At, S), I) #else \dv { S } ( L ) #fi
+  rule heldSub(_, P:KorePattern, _) => P [owise]
+  rule heldSubAll(_, .KorePatterns, _) => .KorePatterns
+  rule heldSubAll(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), I) => `kore'Patterns`(heldSub(At, P, I), heldSubAll(At, Ps, I))
+  rule heldWit(S:KoreSort, L:KoreString, ListItem(W:String) Ws:List, I)
+    => #if I <=Int 0 orBool Ws ==K .List #then \dv { S } ( koreString(W) ) #else heldWit(S, L, Ws, I -Int 1) #fi
+  rule heldWit(S:KoreSort, L:KoreString, _, _) => \dv { S } ( L ) [owise]
+  // The witnesses: literals of the sort, elements of its carrier, which its hook fixes.
+  syntax List ::= heldWits(Map, KoreSort) [function, total, symbol(heldWits)]
+                | intWits()   [function, total, symbol(intWits)]
+                | boolWits()  [function, total, symbol(boolWits)]
+                | floatWits() [function, total, symbol(floatWits)]
+  rule heldWits(At, S:KoreSort)
+    => #if domainSort(At, S, "INT.Int") #then intWits()
+       #else #if domainSort(At, S, "BOOL.Bool") #then boolWits()
+       #else #if domainSort(At, S, "FLOAT.Float") #then floatWits()
+       #else .List #fi #fi #fi
+  rule intWits() => ListItem("\"0\"") ListItem("\"1\"") ListItem("\"2\"") ListItem("\"-1\"")
+  rule boolWits() => ListItem("\"true\"") ListItem("\"false\"")
+  rule floatWits() => ListItem("\"0.0\"") ListItem("\"1.0\"") ListItem("\"2.0\"") ListItem("\"-1.0\"")
 
   // ---------------------------------------------------------------- 5b. conditioned ends (CONDNF)
   //
@@ -9468,16 +9643,18 @@ module KORE-NATIVE
   // may denote no element, one, or several, and at several the step's successor is any one of them:
   // the text's models disagree on the finals and no list states them (kk:t423-unstated-fact-
   // conditional-end (7)), so the end is undetermined(..) (../SCHEMA.md 2.3; native/controls/c30, c32,
-  // c44, c51, c460-c466, c500, c501). The ticket stays here, under FLOW.toml expectation waivers:
-  // undetermined holds only where (a) no other sentence of the text mentions the \dv, (b) every
-  // successor that holds it is final in every model (a later rule that sends every c(X) to one
-  // state makes one list fit), and (c) the context above the \dv is not constant at it (a hook such
-  // as BOOL.and at false, or an equation that ignores the argument, gives one value whatever the
-  // \dv denotes). (a) is a syntactic test, but litWhy is reached through valuesIn and someIn from
+  // c44, c51, c460-c466, c500, c501). undetermined holds only where (a) no other sentence of the
+  // text mentions the \dv, (b) every successor that holds it is final in every model (a later rule
+  // that sends every c(X) to one state makes one list fit), and (c) the context above the \dv is not
+  // constant at it (a hook such as BOOL.and at false, or an equation that ignores the argument,
+  // gives one value whatever the \dv denotes). litWhy is reached through valuesIn and someIn from
   // every site that asks a one value (a match, a key, an equality, a premise, besides the step's
   // result restriction), with the Facts only: neither which site asks nor the successor's later
-  // steps nor the hook's dependence on the argument is seen here. The alternative reading, the held
-  // \dv taken as one value, is t423-held-dv-one-value-taken.
+  // steps nor the hook's dependence on the argument is seen here, so the missing fact's ticket is
+  // its answer, and the step's result restriction, which sees all three, writes undetermined in its
+  // place where it can show t423 (7)'s pair (section 5a, heldDvEnd, rule t423-held-dv-undetermined;
+  // L3COND). The alternative reading, the held \dv taken as one value, is
+  // t423-held-dv-one-value-taken.
   rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => why(unsupported(ticketUnstated()))
 
   // Two \dv values of one sort matched (match, section 4): one term is matched, as two equal ground
