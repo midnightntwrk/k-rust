@@ -34,8 +34,7 @@ the constant its id names, and Lblle names none, so le is a value of E outside B
   treated as one of BYTES' two orders, the text not saying which (t495 (3), (5)). In an
   interpretation where it is treated as LE, i2b(2, 257, le) is <01 01>; where as BE, <01 01>: the
   same Bytes under both, so in every model of the text under described the application is the one
-  Bytes <01 01>. This is t495 (5)'s case i2bNoLenBiased, where the two treatments agree and the
-  value is named. Under kk:t400-ctor-functional's one-value c of it is one element; go's rule has no
+  Bytes <01 01>, named, as at t495 (5)'s i2bNoLenBiased, where the two treatments agree. Under kk:t400-ctor-functional's one-value c of it is one element; go's rule has no
   requires, so it applies at go, and c(<01 01>) is go's one successor (kk:t02-step-successors
   [ruling.kore] (2), (3)), apart from go by the written axiom, a c-term no rule rewrites: the one
   final (kk:t06-final-configuration). It holds a Bytes value, written as its \dv at B, declared with
