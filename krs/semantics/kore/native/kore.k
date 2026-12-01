@@ -8531,10 +8531,10 @@ module KORE-NATIVE
   rule hbBelowOf(E:EqAx, ListItem(S:EqAx) L, Acc)
     => #if numOpen(S) #then hbRankOpen
        #else hbBelowOf(E, L, #if eqDecidedNum(eqNum(S)) <Int eqDecidedNum(eqNum(E)) #then Acc ListItem(S) #else Acc #fi) #fi
-  rule hbBelowOf(E:EqAx, ListItem(_) L, Acc) => hbBelowOf(E, L, Acc) [owise]
-  // An item that is no equation axiom is no sibling, so the rule above passes over it; at the list's
-  // end an axiom that is not an eqn is open (not reached: hbRankIn passes an eqn).
-  rule hbBelowOf(_, .List, _) => hbRankOpen [owise]
+  // Elsewhere open: an axiom that is not an eqn at the list's end, or an item of the list that is no
+  // equation axiom (neither reached: hbRankIn passes an eqn and f's equation axioms; a8 2026-12-01,
+  // an input no caller passes gets the undecided answer).
+  rule hbBelowOf(_, _, _) => hbRankOpen [owise]
   // Whether A_p holds at the valuation Rho: some sibling S of a smaller number applies to the
   // arguments' values there, at some valuation of its own variables (renamed apart: its own Map),
   // each of Bool's sort as hbVarsOk requires, under which its written premise holds and its argument
