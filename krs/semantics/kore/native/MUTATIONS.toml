@@ -1622,8 +1622,40 @@ misunderstanding = "an applying equation against an applying equality that is no
   replace = "rule [t836-equality-against-equations]: agreed(jFails, _, true) => evNoModelAt(SetItem(\"kk:t12-eq-priority-owise\"))"
 
 [[mutation]]
+id = "t836-empty-tie-unnamed"
+misunderstanding = "the rule t836-empty-tie-no-model removed (SINGLESB): a tie at one number of an equation whose right side denotes nothing by its own form and one whose value a written one-value sentence gives an element is left a no model by no settled id (evNoModel, the interim KK-EQ-NO-MODEL), against kk:t836-written-facts-no-denotation's clause (a') (its reason (4a'), settled), which states that no model on the written sentences alone. native/controls/c4461-singlesb-t836-a-beside-t210 is its killer by value: f(a)'s tie beside g(a)'s owise tie (t210), end nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation; the mutant answers nomodel of kk:t210-eq-several-owise alone (the named over the unnamed, worseEv; measured by krust krun of the mutant's own kcompile and answer.ts --expect, SINGLESB). At c180-tie-empty-beside-value and c3990 it answers the ticket KK-EQ-NO-MODEL, which is no kill"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t836-empty-tie-no-model]: emptyTieBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))"
+  replace = "rule [t836-empty-tie-no-model]: emptyTieBy(true) => evNoModel"
+
+[[mutation]]
+id = "t836-empty-beside-written-one-value-unnamed"
+misunderstanding = "the rule t836-empty-beside-written-one-value removed (SINGLESB): the members of the least number all stating the application to denote nothing by their right sides' form, at a symbol whose one-value sentence is written, is left the empty value, which settled reads as a no model by no settled id (evNoModel, the interim KK-EQ-NO-MODEL), against kk:t836-written-facts-no-denotation's clause (c) (its reason (6), settled). native/controls/c4460-singlesb-t836-c-beside-t210 is its killer by value: f(a) = \\bottom beside f's written one-value sentence, and g(a)'s owise tie (t210), end nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation; the mutant answers nomodel of kk:t210-eq-several-owise alone (measured by krust krun of the mutant's own kcompile and answer.ts --expect, SINGLESB). At c3990 it answers the ticket KK-EQ-NO-MODEL, which is no kill"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t836-empty-beside-written-one-value]: emptyOneBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))"
+  replace = "rule [t836-empty-beside-written-one-value]: emptyOneBy(true) => vals(.List)"
+
+[[mutation]]
+id = "t836-empty-beside-functional-one-value-unnamed"
+misunderstanding = "the rule t836-empty-beside-functional-attribute removed (SINGLESB2): where the members of the least number all state the application empty by their right sides' form and its one value rests on functional{}() alone, under kk:t397-functional-attribute-alone's decided default functional-axiom (basis (d)), the empty value is kept, against kk:t836-written-facts-no-denotation's clause (c) as k-rust-a8's ruling (4) of 2026-12-02 names it there. Survivor, needs killer: at native/controls/c4464-singlesb2-t836-c-functional-attribute (end nomodel of kk:t836-written-facts-no-denotation) the mutant answers the ticket KK-EQ-NO-MODEL, the unnamed no model, which is no kill (krust krun of the mutant's own kcompile and answer.ts --expect, SINGLESB2); a killer by value is c4464's f(a) beside a named no model, as c4460 does with g's owise tie (the mutant then gives t210 alone)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t836-empty-beside-functional-attribute]: attrOne(facts(_, _, _, At, _), F:KoreSymbolId) => symHas(At, F, #token(\"functional\", \"KoreId\"))"
+  replace = "rule [t836-empty-beside-functional-attribute]: attrOne(facts(_, _, _, _, _), _:KoreSymbolId) => false"
+
+[[mutation]]
+id = "t210-owise-empty-tie-unnamed"
+misunderstanding = "the rule t210-owise-empty-tie-no-model removed (SINGLESB2): an owise tie of a member empty by its right side's form and a member of a written element is named by t836's clause (a') alone, against kk:t210-eq-several-owise's statement (two owise equations that both apply and disagree leave no model; its words exclude no right side by form), which k-rust-a8's ruling (5) of 2026-12-02 adds to the union. Killed by value (a different id set) at native/controls/c4465-singlesb2-t210-owise-empty-tie: end nomodel of t210 and t836, the mutant answers nomodel of kk:t836-written-facts-no-denotation alone (krust krun of the mutant's own kcompile and answer.ts --expect, SINGLESB2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    requires writtenFactsNoDen() in Ids andBool anyRhsNothing(Ms) andBool notBool allRhsNothing(Ms)"
+  replace = "    requires false andBool writtenFactsNoDen() in Ids andBool anyRhsNothing(Ms) andBool notBool allRhsNothing(Ms)"
+
+[[mutation]]
 id = "nomodel-some-settled-id-answers"
-misunderstanding = "where every reading of a fork ends in no model and some reading's is ruled by a settled id, the settled ids answer whatever the other readings reach (against k-rust-a8's ruling (a), 2026-11-25, kept by NOMODELSET: where some class's no model is named by no settled id, that class's reason has no id to put in the set, and the answer is the interim KK-EQ-NO-MODEL). Restated for KD-FORKCTL: c72-nomodel-ids-differ and c73-nomodel-ids-differ-swapped, its killers before (t425's fork), no longer fork under t425's decided default; restated for NOMODELSET: c129-t409-nomodel-ids-differ, its killer before, now has a settled id in every class (t836 below and at 50, t210 above). native/controls/c3990-nomodelset-t409-one-class-unnamed kills it by value: e1, f(a) = \\bottom at priority -1, beside e2, f(a) = b unmarked, under f's written one-value sentence, and b => g(a) into g's owise tie; below 50 f(a) is empty beside its one value (t836's clause (c)) and at 50 the tie of the empty set and b (clause (a')), two no models kore.k names by no entry yet, and above 50 the owise tie, t210's. Its end by meaning is nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation (kore.k answers KK-EQ-NO-MODEL under a FLOW waiver); the mutant answers the settled class's id alone, nomodel(kk:t210-eq-several-owise), a value that drops the reason of the classes at and below 50"
+misunderstanding = "where every reading of a fork ends in no model and some reading's is ruled by a settled id, the settled ids answer whatever the other readings reach (against k-rust-a8's ruling (a), 2026-11-25, kept by NOMODELSET: where some class's no model is named by no settled id, that class's reason has no id to put in the set, and the answer is the interim KK-EQ-NO-MODEL). Restated for KD-FORKCTL: c72-nomodel-ids-differ and c73-nomodel-ids-differ-swapped, its killers before (t425's fork), no longer fork under t425's decided default; restated for NOMODELSET: c129-t409-nomodel-ids-differ, its killer before, now has a settled id in every class (t836 below and at 50, t210 above). Restated for SINGLESB: native/controls/c3990-nomodelset-t409-one-class-unnamed, its killer since NOMODELSET (below 50 t836's clause (c), at 50 its clause (a'), above 50 t210), now has a settled id in every class too (rules t836-empty-beside-written-one-value and t836-empty-tie-no-model), so the mutant answers its end nomodel of kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation. Survivor, needs killer: a fork with one class whose no model no settled entry kore.k reads names, beside a named class"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule keptEnd(E, _) => E [owise]"
