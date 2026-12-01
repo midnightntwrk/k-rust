@@ -378,6 +378,8 @@ strict = false
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#some-value" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
+"kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding" = { status = "uncovered", gap = ["no-mutant", "no-citing-rule"] }
+"kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#rest" = { status = "uncovered", gap = "no-mutant" }
 "kk:t529-string2token-hooked-sort#no-model" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
 "kk:t529-string2token-hooked-sort#rest" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
 "kk:t529-string2token-hooked-sort#unnamed-element" = { status = "uncovered", waits_on = "TOKENSLICE", gap = "kill-unrecorded" }
