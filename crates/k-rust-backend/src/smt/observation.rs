@@ -129,8 +129,13 @@ impl TranslationState {
         // Source readings contain only terms derived from this operand. A closed
         // equation already emitted at the same visible source variables applies in
         // every later lexical value/domain scope, including unrelated image witnesses.
+        // A translation that names each occurrence of the term apart (`super::Occurrences::Fresh`)
+        // states the equation at each: it holds of whatever element the occurrence denotes, the
+        // term and the reading being one set where the term is defined, and the reading's own
+        // occurrences are named apart too, free to denote the element that occurrence does.
         let scope = self.source_scope(&term.attributes().variables.to_btree_set());
-        if !self.observation_reading_seen.insert((term.clone(), scope)) {
+        if !self.observation_reading_seen.insert((term.clone(), scope)) && !self.names_afresh(term)
+        {
             return Ok(original);
         }
         let value = self.observation_value(reading, &original, &mut BTreeMap::new())?;
@@ -1389,7 +1394,9 @@ mod tests {
         let prelude = crate::smt::SmtPrelude::from_definition(&definition).unwrap();
         let int = crate::term::Sort::simple("SortInt");
         for symbolic in [false, true] {
-            for count in [1, 2, 8, 32] {
+            // From two entries: at one, both orders build one term, and `\equals(φ, φ)` is
+            // `\top`, which reads no map.
+            for count in [2, 8, 32] {
                 let build = |indices: Vec<usize>| {
                     indices
                         .into_iter()
@@ -1620,7 +1627,7 @@ mod tests {
         use super::super::Validity;
         let scope = one_value_scope();
         let definition = definition(&typed_source());
-        let inject =|name: &str| format!("inj{{SortInt{{}},SortKItem{{}}}}({name}:SortInt{{}})");
+        let inject = |name: &str| format!("inj{{SortInt{{}},SortKItem{{}}}}({name}:SortInt{{}})");
         let (k, q, v, w) = (inject("K"), inject("Q"), inject("V"), inject("W"));
         let put = format!("put{{}}(M:SortMap{{}},{k},{v})");
         let read = term(&definition, &format!("get{{}}({put},{q})"));
