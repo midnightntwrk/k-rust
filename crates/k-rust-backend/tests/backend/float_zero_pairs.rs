@@ -336,8 +336,10 @@ fn map_of(keys: &[&str]) -> String {
 /// definedness (`\ceil`) is `\top` in a default scope, recording the reading, and stays as
 /// written in a strict scope, which stops at the point, and in a withholding one, which takes
 /// nothing. So with four keys, where the keys are grouped by skeleton. A default-mode run keeps
-/// both keys and records the reading; a strict run keeps both keys under the condition that
-/// they differ, `\not(0.0 = -0.0)`, which holds in every reading, and takes nothing. The controls, a map with keys `0.0`
+/// both keys and records the reading; a strict run stops at its start, open at the point, taking
+/// nothing: the start's simplification meets the map's definedness, and its stop is polled
+/// (before, the run kept both keys under `\not(0.0 = -0.0)`, which holds in every reading). The
+/// controls, a map with keys `0.0`
 /// and `1.0` and a map with one zero key, are defined with no reading in every scope.
 #[test]
 fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
@@ -398,11 +400,25 @@ fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
     };
     assert!(leaf.readings().is_empty(), "{:?}", leaf.readings());
     assert_eq!(format!("{:?}", leaf.pattern.term), both_keys);
-    let disequality = Predicate::Not(std::sync::Arc::new(Predicate::Equals(
-        internal_term(&definition, &float("-0.0")),
-        internal_term(&definition, &float("0.0")),
-    )));
-    assert_eq!(leaf.pattern.constraints, [disequality]);
+    // The strict run stops at its start, open(float-zero-literal-sign): the start's
+    // simplification asks the map's definedness, which stops at the point as the strict scope
+    // above does, and the loop head polls that stop, withdrawing it only for a refutation
+    // (re-expected from a leaf kept under `\not(-0.0 = 0.0)`; that end held in every reading,
+    // so the stop is sound and weaker, not a correction of a wrong end).
+    assert!(
+        matches!(
+            &leaf.halt_reason,
+            HaltReason::Simplification(SimplificationError::OpenPoint { point, .. })
+                if *point == POINT
+        ),
+        "{:?}",
+        leaf.halt_reason
+    );
+    assert!(
+        leaf.pattern.constraints.is_empty(),
+        "{:?}",
+        leaf.pattern.constraints
+    );
 }
 
 /// `-0.0` is absent from a map whose one key is `0.0` only under `written-sign`: `inKeys` is

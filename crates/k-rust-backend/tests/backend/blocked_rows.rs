@@ -567,6 +567,25 @@ fn open_at_overload_row_reading(
     )
 }
 
+/// Whether `leaves` is the one leaf `term`, a strict run stopped at its start by the loop head's
+/// simplification, open(`parameter`), with no reading taken: the start's normalization asks
+/// `parameter` before any rule is tried, and its stop is polled there, so the run states no end
+/// that rests on it.
+fn stopped_at_start(
+    leaves: &[ExecutionLeaf],
+    term: &k_rust_backend::term::Term,
+    parameter: &str,
+) -> bool {
+    matches!(
+        leaves,
+        [leaf] if leaf.pattern.term == *term
+            && matches!(&leaf.halt_reason, HaltReason::Simplification(
+                k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+                if point.parameter_name() == parameter)
+            && leaf.readings().is_empty()
+    )
+}
+
 /// overload-uncovered-arguments (kk:t407-overload-uncovered, policy meet-closed-family): the
 /// rule `go(l(X, E)) => done()` at `go(r(c(), one()))` (each subject below written without
 /// its `go`). Both lift to `q`, where `inj(X)` against `c()`
@@ -617,10 +636,16 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
         "{refuted:#?}"
     );
     // The strict run takes no reading and does not step. Its step rests on both points, so
-    // either is a valid stop; the run names the overload row's, at the subject. (A strict match
+    // either is a valid stop; the run names the overload row's, at the subject, where the start's
+    // simplification meets it first: `r(c(), one())` is left by `r`'s overload equation over `m`
+    // only by `r`'s distinctness at the uncovered arguments (re-expected from the step's
+    // Indeterminate stop, which the start's unpolled stop let the run reach). (A strict match
     // scope alone, below, names `functional-attribute-meaning`.)
     let strict = run(&closed, UNCOVERED, ReadingMode::Strict);
-    assert!(open_at_overload_row(&strict, &subject), "{strict:#?}");
+    assert!(
+        stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
+        "{strict:#?}"
+    );
 
     let open = overload_family_text(false);
     let subject = internal_term(&open, UNCOVERED);
@@ -1261,8 +1286,13 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
                 == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
         "{leaves:#?}"
     );
+    // A strict run stops at the start's simplification of `r(c(), one())`, site (i), before any
+    // rule is tried (re-expected from the step's Indeterminate stop: the start's stop is polled).
     let strict = run(&closed, HELD, ReadingMode::Strict);
-    assert!(open_at_overload_row(&strict, &held), "{strict:#?}");
+    assert!(
+        stopped_at_start(&strict, &held, "overload-uncovered-arguments"),
+        "{strict:#?}"
+    );
     let closed = overload_family_text_with(true, wrapped);
     let subject = internal_term(&closed, "go{}(r{}(c{}(), one{}()))");
     let refuted = run(&closed, "go{}(r{}(c{}(), one{}()))", ReadingMode::Default);
@@ -1291,11 +1321,13 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
 /// `(c(), one())` and nothing decides them, so a default run ends
 /// open(overload-uncovered-arguments) at the subject, recording the readings the decomposition
 /// took. In the closed family a default run records the injectivity beside overload-equal and
-/// does not step. In both families a strict run stops at the first point the step's answer
-/// rests on, open(overload-uncovered-arguments) at the subject, taking none: the apartness
-/// search asks `k`'s injectivity only once it finds an argument pair apart, and it meets the
-/// overload row at `l(X, E)` against `r(c(), one())` first (re-expected from
-/// open(injective-attribute-meaning), which the search asked at the shape of the pair before).
+/// does not step. A strict run takes none and stops at its start, before any rule is tried, where
+/// the start's simplification meets a point and that stop is polled: in the family without `m`
+/// open(functional-attribute-meaning) (`k` is `functional{}()` alone), in the closed family
+/// open(overload-uncovered-arguments), `r`'s overload equation over `m` being left at
+/// `r(c(), one())` only by `r`'s distinctness at the uncovered arguments (site (i)). (Re-expected
+/// from the step's open(overload-uncovered-arguments) in both families, which the start's
+/// unpolled stop let the run reach.)
 #[test]
 fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
     let wrapped = held_rule("functional{}(), injective{}()");
@@ -1335,9 +1367,13 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
         ),
         "Default: {leaves:#?}"
     );
+    // A strict run stops at its start, before the step: the start's simplification of the
+    // subject meets kk:t397's point (`k` is `functional{}()` alone), and that stop is now polled
+    // (re-expected from the step's open(overload-uncovered-arguments), which
+    // the start's unpolled stop let the run reach).
     let strict = run(&open, HELD, ReadingMode::Strict);
     assert!(
-        open_at_overload_row_reading(&strict, &held, &[]),
+        stopped_at_start(&strict, &held, "functional-attribute-meaning"),
         "Strict: {strict:#?}"
     );
 
@@ -1363,9 +1399,12 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
         ),
         "Default: {leaves:#?}"
     );
+    // A strict run stops at its start: simplifying `r(c(), one())` meets site (i), as in
+    // [`under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simplifier_does`]
+    // (re-expected from the step's stop, which the start's unpolled stop let the run reach).
     let strict = run(&closed, HELD, ReadingMode::Strict);
     assert!(
-        open_at_overload_row_reading(&strict, &held, &[]),
+        stopped_at_start(&strict, &held, "overload-uncovered-arguments"),
         "Strict: {strict:#?}"
     );
 }
