@@ -791,18 +791,38 @@ reason = "ruling (A): the hook gives size(nil) the empty sequence's number of it
 # equalitiesOf, eqDefines), and c600 reaches its end {c(3, 0)} (krust krun, answer.ts --expect), so the
 # waiver is gone; mutation equation-read-as-right-head-equality restores the equality.
 
-# A sentence equating two hooks over Int, the run applying only one (KDEQOFF): plus(X, Y) = minus(X, Y)
-# is false of INT.add and INT.sub, so the text has no model (kk:t340-hook-eq-values), whatever the run
-# applies. plus carries a hook, so kore.k holds the sentence also as an equality of minus (section 6,
-# eqDefines), and decides no sentence over Int's values against the hooks (hbKeep reads Bool's alone):
-# minus's application answers INT.sub's interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket).
+# c1289-kdeqoff-hook-eq-hook-only-g (plus(X, Y) = minus(X, Y) under INT.add and INT.sub, KDEQOFF) had
+# an expectation waiver here at KK-WAVE0-S2-HOOK-EQ: dropped by HOOKEQ2, which reads a total INT hook's
+# own sentence at a few integers per Int variable (kore.k section 9, rules t340-hook-eq-int-witnesses
+# and t340-hook-eq-witness-not-proof); at X = 0, Y = 1 the hooks give 1 and -1, a witness, so c1289
+# reaches its end nomodel(kk:t340-hook-eq-values) (krust krun on mac-worker, answer.ts --expect).
+
+# c1289's text with plus at INT.add replaced by quot at INT.tdiv (HOOKEQ2): quot(X, Y) = minus(X, Y) is
+# false of INT.tdiv and INT.sub at X = 0, Y = 1, so the text has no model (kk:t340-hook-eq-values).
+# INT.tdiv is no total hook (intTotalHook), so kore.k decides neither quot's own sentence nor its
+# equality of minus (section 9, hbKeep): minus's application answers INT.sub's interim ticket
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket). The control kills equation-of-hook-read-as-definition.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1289-kdeqoff-hook-eq-hook-only-g/kore-k.toml"
+program = "native/controls/c3950-hookeq2-t340-undecided-hook-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
 cites = "kk:t340-hook-eq-values"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "t340 (settled, no-model): plus(0, 1) = 1 and minus(0, 1) = -1 are distinct integers (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not decide a sentence over Int's values against the hooks and answers INT.sub's interim hook-equation ticket at minus(3, 1)"
+reason = "t340 (settled, no-model): quot(0, 1) = 0 and minus(0, 1) = -1 are distinct integers (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not read INT.tdiv inside a sentence and answers INT.sub's interim hook-equation ticket at minus(3, 1)"
+
+# A total INT hook's own sentence true at the integers kore.k reads an Int variable at (0, 1, -1, 2)
+# and false at another (HOOKEQ3): x (x - 1) (x + 1) (x - 2) = 0 under INT.mul, INT.add and INT.sub
+# fails at x = 3, so the text has no model (kk:t340-hook-eq-values). kore.k finds no witness among the
+# integers it reads and keeps the sentence (rule t340-hook-eq-witness-not-proof): times's application
+# answers its interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket). The control kills
+# t340-hook-eq-int-samples-proof-taken by value (the finals c(12)).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3951-hookeq3-t340-int-witness-past-samples/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "t340 (settled, no-model): at x = 3 the hooks give times(times(3, 2), times(4, 1)) = 24, an integer distinct from 0 (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k reads the Int variable at 0, 1, -1 and 2 only, finds no witness, and answers the interim hook-equation ticket at times(3, 4)"
 
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),

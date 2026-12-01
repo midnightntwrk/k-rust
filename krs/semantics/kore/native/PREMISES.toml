@@ -705,6 +705,9 @@ hook-eq-bool-ticket-kept = ["hooks"]
 # or not refused outright (kk:t193-hook-eq-user).
 t340-hook-eq-int-unasked-taken = ["hooks"]
 t193-hook-eq-int-sentence-refused-taken = ["hooks"]
+# HOOKEQ3: the integers an Int variable is read at taken for a proof (kk:t340-hook-eq-values,
+# kk:t405-hook-attribute (D)).
+t340-hook-eq-int-samples-proof-taken = ["hooks"]
 # KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
 # [ruling.kore], the priority restriction of equations).
 hook-eq-false-rank-blind = ["hooks"]

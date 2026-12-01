@@ -8766,10 +8766,15 @@ module KORE-NATIVE
   // kk:t237-hook-eq-owed (4), kk:t341-hook-eq-owise (5) rule exactly these, at INT.add), and an
   // application of one inside a sentence is read by its hook too: a \dv of a sort hooked INT.Int is
   // its integer (rule t405-hook-eq-int-literal), and F(T1..Tn) and the right side are one value
-  // where they are one integer (rule t340-hook-eq-int-values). Its variables must still be Bool's,
-  // so in practice the sentence is ground: a variable of Int's sort ranges over every integer, and
-  // no finite set of valuations decides it here (kept, the eqTicket, KK-WAVE0-S2-HOOK-EQ or, at
-  // INT.add, KK-WAVE0-S2-ADD-EQ).
+  // where they are one integer (rule t340-hook-eq-int-values).
+  // Since HOOKEQ2 a variable of a sort hooked INT.Int is admitted too (hbVarsOwn, at most four of
+  // them): it ranges over every integer, so no finite set of valuations shows the sentence true, but
+  // one valuation shows it false. Each such variable is read at a few integers (rule
+  // t340-hook-eq-int-witnesses); where the sentence fails at one, that valuation is a witness and the
+  // text has no model (kk:t340-hook-eq-values (1), (2): X +Int 1 => X fails at 0); where it holds at
+  // all of them it is kept (rule t340-hook-eq-witness-not-proof), and hookApp answers the eqTicket
+  // (KK-WAVE0-S2-HOOK-EQ or, at INT.add, KK-WAVE0-S2-ADD-EQ): deciding it true needs a symbolic check.
+  // A sibling's variables, read for the priority restriction (hbSibVs), stay Bool's alone.
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
@@ -8787,6 +8792,9 @@ module KORE-NATIVE
                 | intTotalHook(String)                [function, total, symbol(intTotalHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
+                | hbVarsOwn(Map, List)                [function, total, symbol(hbVarsOwn)]   // the sentence's own: Bool's or Int's
+  syntax Int ::= hbIntVars(Map, List) [function, total, symbol(hbIntVars)]   // how many are of a sort hooked INT.Int
+  syntax HbEq ::= hbSeed(Int)         [function, total, symbol(hbSeed)]
   syntax HbSift ::= hbSiftOf(Map, Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, the equation axioms, to read, kept, one false
                   | hbSiftBy(HbEq, EqAx, Map, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
   syntax HbEq ::= hbEqn(Map, Map, HbRk, EqAx)                                                          [function, total, symbol(hbEqn)]
@@ -8799,8 +8807,11 @@ module KORE-NATIVE
                 | hbBelowBy(HbEq, HVal)              [function, total, symbol(hbBelowBy)]   // the written verdict, whether an equation of a smaller number applies there
                 | hbSame(Bool)             [function, total, symbol(hbSame)]
                 | hbJoin(HbEq, HbEq)       [function, total, symbol(hbJoin)]
-  syntax List ::= hbRhos(List)          [function, total, symbol(hbRhos)]   // the variables: every valuation of them at true and false
-                | hbExtend(KItem, List) [function, total, symbol(hbExtend)]
+  syntax List ::= hbRhos(Map, List)            [function, total, symbol(hbRhos)]   // attributes, the variables: their valuations (hbDomOf)
+                | hbExtend(KItem, List, List)  [function, total, symbol(hbExtend)]   // the variable, its values, the valuations so far
+                | hbExtendAt(KItem, List, Map) [function, total, symbol(hbExtendAt)]
+                | hbDomOf(Map, KItem)          [function, total, symbol(hbDomOf)]   // attributes, a variable: the values it is read at
+                | hbDomBy(Bool, Bool)          [function, total, symbol(hbDomBy)]   // of Bool's sort, of Int's
                 | hbVarsIn(List, Set, List)                     [function, total, symbol(hbVarsIn)]   // to visit, seen, found
                 | hbVarsAt(VarAt, KorePattern, List, Set, List) [function, total, symbol(hbVarsAt)]
   syntax HVal ::= hbTerm(Map, Map, Map, KorePattern)  [function, total, symbol(hbTerm)]   // attributes, symbols, the valuation
@@ -8848,9 +8859,18 @@ module KORE-NATIVE
   rule hbEqn(At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
     => hbEqnVs(At, Sy, Rk, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
   rule hbEqn(_, _, _, _) => hbOpen [owise]
-  rule hbEqnVs(At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbEqnBy(hbVarsOk(At, Vs), At, Sy, Rk, F, Ts, P, Q, Vs)
+  rule hbEqnVs(At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hbEqnBy(hbVarsOwn(At, Vs) andBool hbIntVars(At, Vs) <=Int 4, At, Sy, Rk, F, Ts, P, Q, Vs)
   rule hbEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
-  rule hbEqnBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, hbRhos(Vs), F, Ts, P, Q, hbHolds)
+  rule hbEqnBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, hbRhos(At, Vs), F, Ts, P, Q, hbSeed(hbIntVars(At, Vs)))
+  // The verdict before any valuation is read (HOOKEQ2). Where every variable is of Bool's sort the
+  // valuations are all of them, so a sentence that holds at each holds (t193). Where one is of Int's
+  // sort, the valuations read are a few integers (hbDomOf) out of infinitely many: one at which the
+  // sentence fails is a witness that the text has no model (kk:t340-hook-eq-values (1) and (2): the
+  // sentence states its right side at every valuation, every integer among the sort's elements by
+  // kk:t405-hook-attribute (D)), but holding at those few proves nothing of the others, so the verdict
+  // starts open and hbJoin makes it fails or open, never holds.
+  rule [t340-hook-eq-witness-not-proof]: hbSeed(N) => #if N ==Int 0 #then hbHolds #else hbOpen #fi
   // The sentence's variables, each once. A binder is listed itself and ends the walk: no valuation
   // of free variables reads it, and hbVarsOk fails at it, as at a set variable.
   rule hbVarsIn(.List, _, Acc) => Acc
@@ -8863,11 +8883,32 @@ module KORE-NATIVE
   rule hbVarsOk(_, .List) => true
   rule hbVarsOk(At, ListItem(`kore'ElemVar`(_:KoreId, S:KoreSort)) L) => domainSort(At, S, "BOOL.Bool") andBool hbVarsOk(At, L)
   rule hbVarsOk(_, ListItem(_) _) => false [owise]
-  rule hbRhos(.List) => ListItem(.Map)
-  rule hbRhos(ListItem(V) L) => hbExtend(V, hbRhos(L))
-  rule hbExtend(_, .List) => .List
-  rule hbExtend(V, ListItem(M:Map) L) => ListItem(M:Map [ V <- true ]) ListItem(M:Map [ V <- false ]) hbExtend(V, L)
-  rule hbExtend(V, ListItem(_) L) => hbExtend(V, L) [owise]
+  // The sentence's own variables (HOOKEQ2): of Bool's sort or of Int's. A sibling's, read by
+  // hbSibVs, stay Bool's alone (hbVarsOk): there a valuation not read could apply, and a no read as
+  // "applies nowhere" would be unsound.
+  rule hbVarsOwn(_, .List) => true
+  rule hbVarsOwn(At, ListItem(`kore'ElemVar`(_:KoreId, S:KoreSort)) L)
+    => (domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "INT.Int")) andBool hbVarsOwn(At, L)
+  rule hbVarsOwn(_, ListItem(_) _) => false [owise]
+  rule hbIntVars(_, .List) => 0
+  rule hbIntVars(At, ListItem(`kore'ElemVar`(_:KoreId, S:KoreSort)) L)
+    => #if domainSort(At, S, "INT.Int") #then 1 #else 0 #fi +Int hbIntVars(At, L)
+  rule hbIntVars(At, ListItem(_) L) => hbIntVars(At, L) [owise]
+  rule hbRhos(_, .List) => ListItem(.Map)
+  rule hbRhos(At, ListItem(V) L) => hbExtend(V, hbDomOf(At, V), hbRhos(At, L))
+  rule hbExtend(_, _, .List) => .List
+  rule hbExtend(V, Ds, ListItem(M:Map) L) => hbExtendAt(V, Ds, M) hbExtend(V, Ds, L)
+  rule hbExtend(V, Ds, ListItem(_) L) => hbExtend(V, Ds, L) [owise]
+  rule hbExtendAt(_, .List, _) => .List
+  rule hbExtendAt(V, ListItem(D) Ds, M:Map) => ListItem(M:Map [ V <- D ]) hbExtendAt(V, Ds, M)
+  rule hbDomOf(At, `kore'ElemVar`(_:KoreId, S:KoreSort)) => hbDomBy(domainSort(At, S, "BOOL.Bool"), domainSort(At, S, "INT.Int"))
+  rule hbDomOf(_, _) => .List [owise]
+  rule hbDomBy(true, _) => ListItem(hBool(true)) ListItem(hBool(false))   // every element of the sort (kk:t405-hook-attribute (D))
+  // A variable of a sort hooked INT.Int (HOOKEQ2): read at 0, 1, -1 and 2, integers each, so each an
+  // element the variable ranges over (kk:t405-hook-attribute (D)). Which few is a choice of where to
+  // look for a witness, not a reading: hbSeed keeps a sentence holding at all of them open.
+  rule [t340-hook-eq-int-witnesses]: hbDomBy(false, true) => ListItem(hInt(0)) ListItem(hInt(1)) ListItem(hInt(-1)) ListItem(hInt(2))
+  rule hbDomBy(false, false) => .List
   rule hbAll(_, _, _, .List, _, _, _, _, R) => R
   rule hbAll(At, Sy, Rk, ListItem(Rho:Map) L, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, R)
     => hbAll(At, Sy, Rk, L, F, Ts, P, Q, hbJoin(R, hbAt(At, Sy, Rho, Rk, F, Ts, P, Q)))
@@ -8954,7 +8995,7 @@ module KORE-NATIVE
   rule hbSibs(At, Sy, Vs, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _)) L)
     => hbOr(hbSibVs(At, Sy, Vs, Ts, P, hbVarsIn(ListItem(P) patList(Ts), .Set, .List)), hbSibs(At, Sy, Vs, L))
   rule hbSibs(_, _, _, ListItem(_) _) => hNone [owise]
-  rule hbSibVs(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, Xs) => #if hbVarsOk(At, Xs) #then hbSib(At, Sy, Vs, Ts, P, hbRhos(Xs)) #else hNone #fi
+  rule hbSibVs(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, Xs) => #if hbVarsOk(At, Xs) #then hbSib(At, Sy, Vs, Ts, P, hbRhos(At, Xs)) #else hNone #fi
   rule hbSib(_, _, _, _, _, .List) => hBool(false)
   rule hbSib(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, ListItem(R:Map) L)
     => hbOr(hbAnd(hbPred(At, Sy, R, P), hbArgsEq(Vs, hbTerms(At, Sy, R, Ts))), hbSib(At, Sy, Vs, Ts, P, L))
@@ -8977,7 +9018,7 @@ module KORE-NATIVE
   rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(hbHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
   rule hbTerm(At, Sy, Rho, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hbTerm(At, Sy, Rho, T)
   rule hbTerm(_, _, _, _) => hNone [owise]
-  rule hbVar(Rho, V:KorePattern) => hBool({Rho:Map [ V ]}:>Bool) requires V in_keys(Rho)
+  rule hbVar(Rho, V:KorePattern) => {Rho:Map [ V ]}:>HVal requires V in_keys(Rho)
   rule hbVar(Rho, V:KorePattern) => hNone requires notBool V in_keys(Rho)
   rule hbLit(dvLitBool(B)) => hBool(B)
   // A \dv of a sort hooked INT.Int, its text a literal of Int (litOf, intLit): its integer, one per
