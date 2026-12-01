@@ -801,24 +801,11 @@ reason = "statements (3) and (4) of the ruling: the idempotency equality under a
 # expectation waiver here (KK-EQ-NO-MODEL): dropped by NOMODELSET, which names t836 at f's apart tie
 # (clause (a), rule [t836-apart-tie-no-model]); a named no model is kept over the unnamed ones of
 # g(a) and h(a) (worseEv), so the text ends nomodel of t836 (krust krun of kdnomodelset's def).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c180-tie-empty-beside-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-NO-MODEL"
-reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
-
-# NOMODELSET: t409's classes of c3990 reach no model under t836 (clause (c) below 50, (a') at 50) and
-# t210 (above 50), so the end is nomodel of both; kore.k names t210 but not t836 at those two forms,
-# and a class whose no model has no id gives the interim KK-EQ-NO-MODEL.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3990-nomodelset-t409-one-class-unnamed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-NO-MODEL"
-reason = "clauses (c) and (a'): below 50 f(a)'s empty value beside f's one-value sentence, at 50 the tie of the empty set and b, each leave the text with no model; kore.k names neither and answers its interim no-model ticket, beside t210's no model above 50"
+# c180-tie-empty-beside-value (clause (a')) and c3990-nomodelset-t409-one-class-unnamed (clause (c)
+# below 50, (a') at 50, t210 above) had expectation waivers here at KK-EQ-NO-MODEL: dropped by
+# SINGLESB, which names t836 at the least number's empty value (emptyAt: rules
+# [t836-empty-tie-no-model] and [t836-empty-beside-written-one-value]); both reach their ends
+# (krust krun of kdsinglesb's def and answer.ts --expect).
 
 # c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the

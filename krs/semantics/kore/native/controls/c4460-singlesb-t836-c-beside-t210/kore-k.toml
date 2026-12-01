@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4460-singlesb-t836-c-beside-t210.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare line number is a line of c4460-singlesb-t836-c-beside-t210.kore), hand-written, with
+#   no K-shaping: at the one sort SortS{}, constants a and e and a binary symbol k, with no attribute
+#   (:4-6); unary symbols f and g, each with function{}() alone (:7, :8). :10 and :11 are one-value
+#   sentences of a and e (introduction-to-matching-logic.tex:960-964); :13 states that a and e share no
+#   element (tex:732-736). :15 is f's one-value sentence at every argument K0; :16 is f(X0) =
+#   \and(\bottom, \top) where X0 is in a, with no mark. :18 and :19 are g(X0) = a and g(X0) = e where X0
+#   is in a, each with owise{}(). No rewrite axiom. The start is k(f(a), g(a)).
+#   At f(a). :16 is f's only equation, so it applies at a's element unrestricted
+#   (kk:t12-eq-priority-owise [ruling.kore]), and its right side denotes nothing by its own form
+#   (kk:t128-eq-rhs-bottom), so f(a) is the empty set; :15 gives f(a) exactly one element. No set is
+#   both: kk:t836-written-facts-no-denotation's clause (c) (its reason (6)), a right side that denotes
+#   nothing beside a written one-value sentence, at a symbol kk:t400-ctor-functional's test leaves out
+#   (f carries function{}()), so it rests on no reading.
+#   At g(a). :18 and :19 both have 200 and are not ordered between themselves; both premises hold at
+#   a's element, so each states its right side there (kk:t11-eq-applies): g(a) is a's set and e's set,
+#   which :10, :11 and :13 make two different sets. "A text whose [owise] equations disagree where
+#   both apply has no model there" (kk:t210-eq-several-owise [ruling], settled; k-rust-a8's ruling of
+#   2026-12-01 names t210 for this form).
+#   The end. Each of the two sets of sentences leaves the text with no model on its own, and both
+#   entries state that no model (k-rust-a8's ruling of 2026-12-02 06:50 and AUDIT13: two no models met
+#   in one run take the union of the ids of every entry whose statement denies the text a model), so
+#   the end is nomodel of {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}, compared as a
+#   set. No reading of an unsettled entry is used: no `defaults`.
+#   What this control kills. The mutation t836-empty-beside-written-one-value-unnamed (the rule
+#   t836-empty-beside-written-one-value removed: f(a)'s no model is unnamed, the interim one): beside
+#   g(a)'s named no model the run answers nomodel of kk:t210-eq-several-owise alone (the named over the
+#   unnamed, worseEv), a different id set, so a different value.
+
+[inputs]
+DEF = { "$file" = "c4460-singlesb-t836-c-beside-t210.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4460-SINGLESB-T836-C-BESIDE-T210"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t210-eq-several-owise\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
