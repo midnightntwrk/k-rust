@@ -3220,9 +3220,10 @@ struct Way {
 
 impl Way {
     /// This way with the bindings `found` of one more part, or `None` where a variable is bound
-    /// to two constructor-like terms that differ, which denote different values. A variable bound
-    /// to two other different terms may still be bound to one value, which the way leaves
-    /// `open`.
+    /// to two constructor-like terms that differ on a ground the work takes, which then denote
+    /// different values. A variable bound to two other different terms, or to two whose
+    /// difference no reading taken separates, may still be bound to one value, which the way
+    /// leaves `open`.
     fn merge(&self, found: &Substitution, reading: Bindings) -> Option<Self> {
         let mut next = self.clone();
         for (variable, value) in found {
@@ -3281,10 +3282,22 @@ impl Way {
                 {
                     next.open = true;
                 }
+                // Two other constructor-like terms that differ are different values on the ground
+                // their difference rests on (`Term::constructor_like_terms_separate`): in every
+                // reading of kk:t396-ctor-attribute-alone where some position is apart reading
+                // nothing, under `constructors-unless-equated` where one rests on
+                // `constructor{}()` alone (asked here, as the Float arm asks its reading), and
+                // in no reading the default takes where every position rests on a no confusion
+                // it states nothing of (asked too) or on none of kk:t396's readings (a
+                // constructor against a domain value, t396 (13)). Not separated, the way is
+                // left open.
                 Some(old)
                     if old.attributes().constructor_like && value.attributes().constructor_like =>
                 {
-                    return None;
+                    if old.constructor_like_terms_separate(value) {
+                        return None;
+                    }
+                    next.open = true;
                 }
                 Some(_) => next.open = true,
                 None => {

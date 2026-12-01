@@ -2962,6 +2962,39 @@ impl Term {
         separate
     }
 
+    /// The ground on which two different constructor-like terms are apart, for a reader that
+    /// holds a refutation resting on their difference back and asks its reading when it
+    /// concludes (the matcher's absent key or element, and its variable bound twice). One
+    /// position that separates them suffices, so the strongest ground a position gives is kept
+    /// ([`constructor_like_difference`]):
+    /// - `None` where some position separates them in every reading of
+    ///   kk:t396-ctor-attribute-alone and kk:t407-overload-uncovered, and where they differ
+    ///   through an overload family's row that separates them, asked here as
+    ///   [`Self::constructor_like_terms_separate`] asks it;
+    /// - [`head::ConstructorGround::AttributeOnly`] where some position separates them under
+    ///   `constructors-unless-equated` alone;
+    /// - [`head::ConstructorGround::DefaultStatesNothing`] where some position would separate
+    ///   them under `no-confusion` alone (t396 (11));
+    /// - [`head::ConstructorGround::Unstated`] where no position does in any reading: a free
+    ///   constructor against a domain value (t396 (13)) or across sorts (t396 (6)). Two equal
+    ///   terms, which no position separates, are given this too.
+    pub(crate) fn constructor_like_ground(&self, other: &Self) -> Option<head::ConstructorGround> {
+        use head::ConstructorGround;
+        let difference = constructor_like_difference(self, other)?;
+        if difference.on_attribute {
+            return Some(ConstructorGround::AttributeOnly);
+        }
+        if difference.overload.is_some() && Self::constructor_like_difference_separates(&difference)
+        {
+            return None;
+        }
+        Some(if difference.default_silent {
+            ConstructorGround::DefaultStatesNothing
+        } else {
+            ConstructorGround::Unstated
+        })
+    }
+
     /// [`Self::constructor_like_terms_separate`] at a difference no position separates reading
     /// nothing, by its positions that rest on the attribute or on an overload family's row.
     fn constructor_like_difference_separates(difference: &ConstructorLikeDifference) -> bool {

@@ -1667,6 +1667,235 @@ fn an_element_absent_only_by_a_reading_below_a_decomposition_rests_on_its_ground
     }
 }
 
+/// The constructors `p`, a variant of it, and `q`, constants of `sort`, for the contrasts of
+/// a refutation resting on `p` against `q`: `p` no sentence equates (their distinctness holds
+/// in every reading of kk:t396-ctor-attribute-alone, t396 (4)); `p` a written equation
+/// equates with a variable (distinct only under `constructors-unless-equated`, t396 (4)); `p`
+/// carrying `unit{}()` (distinct under no reading the default takes, t396 (11)); and a domain
+/// value of `sort` in `p`'s place, which no reading of kk:t396 puts apart from `q` (t396 (13)).
+fn constructor_contrasts(sort: Sort) -> (Term, [(Term, &'static str); 4]) {
+    use crate::term::Symbol;
+    let constant = |symbol: Symbol| Term::application(Arc::new(symbol), Vec::new(), Vec::new());
+    let free = Symbol::constructor("p", Vec::new(), sort);
+    let mut equated = free.clone();
+    equated.attributes.equated_with_variable = true;
+    let mut unit = free.clone();
+    unit.attributes.unit_law = true;
+    (
+        constant(Symbol::constructor("q", Vec::new(), sort)),
+        [
+            (constant(free), "free"),
+            (constant(equated), "equated"),
+            (constant(unit), "unit"),
+            (domain_value(sort, "p"), "value"),
+        ],
+    )
+}
+
+/// What a match of `pattern` against `subject` gives in a default and in a strict run, with
+/// the readings each recorded and the point the strict run stopped at.
+fn match_in_each_mode(
+    pattern: &Term,
+    subject: &Term,
+) -> [(
+    MatchResult,
+    Vec<crate::open_point::ParameterReading>,
+    Option<crate::open_point::OpenPoint>,
+); 2] {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms(MatchMode::Rewrite, &sort_graph(), pattern, subject);
+        (result, scope.readings().to_vec(), scope.opened())
+    })
+}
+
+/// A refutation by a key or element held by no subject member, or by a variable bound to two
+/// constructor-like terms that differ, rests on the separation of the two terms (ruling a8):
+/// `p` against `q` where no sentence equates `p` refutes reading nothing (t396 (4)); where a
+/// written equation equates `p` with a variable it refutes only under
+/// `constructors-unless-equated`, which a default run records and at which a strict run stops,
+/// the match undecided; where `p` carries `unit{}()` the default states no no confusion of it
+/// (t396 (11)), so the match is undecided after the default records that reading, and a
+/// strict run stops there; and a domain value against `q` is apart under no reading of
+/// kk:t396 (t396 (13)), so the match is undecided with nothing asked. Each is checked for an
+/// absent set element, an absent map key, and `pair(X, X)` against `pair(p, q)`.
+#[test]
+fn an_absent_member_or_a_conflicting_binding_rests_on_the_ground_of_its_two_terms() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint};
+    use crate::term::Symbol;
+    let unread = Vec::new;
+    let asked = || vec![CONSTRUCTORS_UNLESS_EQUATED];
+    let undecided = |reason: UndecidedReason| MatchResult::Undecided(reason);
+    let set = set_definition();
+    let (set_q, set_members) = constructor_contrasts(Sort::simple("SetElement"));
+    let map = map_definition();
+    let (map_q, map_members) = constructor_contrasts(Sort::simple("MapKey"));
+    let value = domain_value(Sort::simple("MapValue"), "v");
+    let sort = Sort::simple("SomeSort");
+    let (pair_q, pair_members) = constructor_contrasts(sort);
+    let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+    let pair_of = |left: Term, right: Term| {
+        Term::application(Arc::clone(&pair), Vec::new(), vec![left, right])
+    };
+    let mut shapes = Vec::new();
+    for (member, name) in set_members {
+        shapes.push((
+            format!("set {name}"),
+            Term::set(set.clone(), vec![member], None),
+            Term::set(set.clone(), vec![set_q.clone()], None),
+            name,
+        ));
+    }
+    for (member, name) in map_members {
+        shapes.push((
+            format!("map {name}"),
+            Term::map(map.clone(), vec![(member, value.clone())], None),
+            Term::map(map.clone(), vec![(map_q.clone(), value.clone())], None),
+            name,
+        ));
+    }
+    for (member, name) in pair_members {
+        let x = var("X", sort);
+        shapes.push((
+            format!("binding {name}"),
+            pair_of(x.clone(), x),
+            pair_of(member, pair_q.clone()),
+            name,
+        ));
+    }
+    for (shape, pattern, subject, name) in shapes {
+        let [
+            (default, default_read, default_open),
+            (strict, strict_read, strict_open),
+        ] = match_in_each_mode(&pattern, &subject);
+        match name {
+            "free" => {
+                assert!(
+                    matches!(default, MatchResult::Failed(_)),
+                    "{shape}: {default:?}"
+                );
+                assert!(
+                    matches!(strict, MatchResult::Failed(_)),
+                    "{shape}: {strict:?}"
+                );
+                assert_eq!((default_read, strict_open), (unread(), None), "{shape}");
+            }
+            "equated" => {
+                assert!(
+                    matches!(default, MatchResult::Failed(_)),
+                    "{shape}: {default:?}"
+                );
+                assert_eq!(default_read, asked(), "{shape}");
+                assert_eq!(
+                    strict,
+                    undecided(UndecidedReason::ConstructorAttribute),
+                    "{shape}"
+                );
+                assert_eq!(
+                    strict_open,
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                    "{shape}"
+                );
+            }
+            "unit" => {
+                assert_eq!(
+                    default,
+                    undecided(UndecidedReason::ConstructorAttribute),
+                    "{shape}"
+                );
+                assert_eq!(default_read, asked(), "{shape}");
+                assert_eq!(
+                    strict_open,
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                    "{shape}"
+                );
+            }
+            _ => {
+                for result in [&default, &strict] {
+                    assert_eq!(
+                        *result,
+                        undecided(UndecidedReason::UnstatedApartness),
+                        "{shape}"
+                    );
+                }
+                assert_eq!((default_read, strict_open), (unread(), None), "{shape}");
+            }
+        }
+        assert!(strict_read.is_empty(), "{shape}: {strict_read:?}");
+    }
+}
+
+/// A list scan's way that binds one variable to two constructor-like terms that differ is
+/// refuted on the ground of their difference (ruling a8): `A X B X C` against `p q` has no way
+/// reading nothing where no sentence equates `p`; one equated with a variable is apart from
+/// `q` only under `constructors-unless-equated`, which a default run records, refuting the
+/// way, while a strict run stops there and leaves it open; one carrying `unit{}()` is apart
+/// under no reading the default takes (t396 (11)), so the way stays open after the default
+/// records that reading; and a domain value is apart from `q` under no reading of kk:t396
+/// (t396 (13)), the way open with nothing asked.
+#[test]
+fn a_list_scan_refutes_a_way_binding_one_variable_twice_on_the_ground_of_the_two_terms() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope};
+    let definition = collection_definition();
+    let element = Sort::simple("SortElement");
+    let (q, members) = constructor_contrasts(element);
+    let pattern = concat_list(
+        &definition,
+        &[
+            "A:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "B:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "C:SortList{}",
+        ],
+    );
+    let written = concat_list(
+        &definition,
+        &["listItem{}(P:SortElement{})", "listItem{}(Q:SortElement{})"],
+    );
+    for (member, name) in members {
+        let subject = crate::substitution::substitute(
+            &written,
+            &Substitution::from([
+                (variable("P", element), member),
+                (variable("Q", element), q.clone()),
+            ]),
+        );
+        let ways = |mode| {
+            let scope = ReadingScope::enter(mode);
+            let ways = list_ways(&definition, &pattern, &subject);
+            (
+                ways.complete && ways.solutions.is_empty(),
+                scope.readings().to_vec(),
+                scope.opened(),
+            )
+        };
+        let (refuted, open) = match name {
+            "free" => ((true, Vec::new(), None), (true, Vec::new(), None)),
+            "equated" => (
+                (true, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                ),
+            ),
+            "unit" => (
+                (false, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                ),
+            ),
+            _ => ((false, Vec::new(), None), (false, Vec::new(), None)),
+        };
+        assert_eq!(ways(ReadingMode::Default), refuted, "{name}");
+        assert_eq!(ways(ReadingMode::Strict), open, "{name}");
+    }
+}
+
 #[test]
 fn enumerates_every_symbolic_map_key_selection() {
     let definition = map_definition();
