@@ -298,28 +298,28 @@ reason = "t312 (3) (settled): a binder over a sort with elements that the body d
 # KDTFROUNDFIX (2026-12-02; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): exp, sin, cos and
 # atan at a finite nonzero operand (kk:t725-float-exp-sin-cos-atan (4)) and atan2 at an irrational
 # angle (kk:t532-float-atan2 (3a)) take the decided nearest-even, and c3938's and c3937's default ends
-# are the rounded values. kore.k still answers both points by the text's own declaration (rules
-# t725-total-declared and t532-quarter-turn-declared, hDeclSilent), the other readings' answers, a
-# value and no ticket: rest's conditioned final at c3938, the unnamed application at c3937. Lane
-# FLOATROUND routes them to nearest-even, and the waivers lapse then. The ticket is the FLOAT points
-# kore.k does not read yet (fTot, fAtan2Pt). `reaches` is each control's expectation before this
-# change, which krust krun of main's kore.k (dfda95c13a, unchanged on this branch) reaches, by
-# answer.ts --expect.
+# are the rounded values. Since FLOATROUND kore.k routes both points to the decided nearest-even
+# (rules t725-nonzero-rounding-unread and t532-irrational-angle-rounding-unread, replacing the
+# declaration readings t725-total-declared and t532-quarter-turn-declared), whose datum it cannot
+# compute (krust evaluates none of these hooks, NOT_EVALUATED, and K has no transcendental
+# function), so it answers the ticket of the FLOAT points it does not read, as at logFloat(2.0).
+# `reaches` is that ticket, by krust 48414cea98 krun of kore.k at kdfloatround (FLOATROUND2) and
+# answer.ts. The waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3938-floatnan4-exp-number-not-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblex\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t725-float-exp-sin-cos-atan"
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t725 (4), (6) under the decided nearest-even, carried to a text that does not declare ex total by k-rust-a8's FLOAT-rounding ruling: ex(1.0) is e rounded to binary64, so c(ex(1.0)) => d gives {d}; kore.k answers by the text's declaration (rule t725-total-declared), rest's conditioned final d under the definedness of ex(1.0), the reading unnamed's answer at this text, until lane FLOATROUND routes the point to nearest-even"
+reason = "t725 (4), (6) under the decided nearest-even, carried to a text that does not declare ex total by k-rust-a8's FLOAT-rounding ruling: ex(1.0) is e rounded to binary64, so c(ex(1.0)) => d gives {d}; kore.k routes the point to nearest-even (rule t725-nonzero-rounding-unread) and cannot compute the datum, so it answers the ticket"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3937-floatnan3-atan2-quarter-turn-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblat2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t532-float-atan2"
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 0.0) is pi/2 rounded to binary64, so the end is {c(1.5707963267948965579989817342720925807952880859375p53x11)}; kore.k answers by the text's declaration (rule t532-quarter-turn-declared), the unnamed application at this text, which writes at2's functional axiom, irrational-angle's rest, until lane FLOATROUND routes the quarter turn to nearest-even"
+reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 0.0) is pi/2 rounded to binary64, so the end is {c(1.5707963267948965579989817342720925807952880859375p53x11)}; kore.k routes the quarter turn to nearest-even (rule t532-irrational-angle-rounding-unread) and cannot compute the datum, so it answers the ticket"
 
 # KDRENAME3: c3624 pins an equation's unread mark (a priority string with an escape) at the rule
 # attribute's ticket, KK-WAVE0-S2-ATTR (KK-EQ-S1 before).
@@ -1160,18 +1160,8 @@ reason = "1.0e400p53x12 and 1.0e-401p53x12 are normal data of p53x12 (t90 (2)) o
 # each (fPart; rules t725-nonzero-rounding-unread, t532-irrational-angle-rounding-unread). `reaches` by
 # krust 48414cea98 krun of kore.k at kdfloatround (desktop, its def of bfdcb47b54) plus answer.ts. The
 # waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
-# c4271 (a8 2026-12-02, after e1's FLOATNAN-K-2): isNaN of an unnamed-datum NaN result (hNaNAny, here
-# t809's nan-operand-nan) is true, its format stated, and signFloat of it one Bool none names; kore.k
-# reads hNaNAny back at the comparisons alone (unnReadAs, fCmpHook), so isNaN and signFloat there keep
-# the argument ticket KK-WAVE0-S2-HOOK-ARG. The fix (isNaN read as the NaN of its format; signFloat
-# the unnamed application) is owed by a follow-up lane.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4271-floatround-rem-nan-isnan-sign/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t809-float-rem-special-operands"
-ticket = "KK-WAVE0-S2-HOOK-ARG"
-reason = "rm(NaN, 3.0) is a NaN of binary64 whose datum is unnamed (t809's decided nan-operand-nan): isNaN of it is true and signFloat of it one Bool none names, so the end is c(true, sg(rm(NaN, 3.0p53x11))); kore.k reads the unnamed NaN back at the comparisons alone and answers the argument ticket at isNaN and signFloat"
+# (c4271's waiver is gone since FLOATROUND2: isNaN reads an unnamed-datum NaN result back as the NaN of
+# its format, rule t141-isnan-unnamed-nan-true, and c4271 reaches its end.)
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4265-floatround-log-two/kore-k.toml"

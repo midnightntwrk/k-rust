@@ -11307,7 +11307,8 @@ module KORE-NATIVE
   // (FLOAT.precision and exponentBits read the format alone, which neg-nan states; isNaN is true at
   // neg-nan's NaN and false at t143's zero; a comparison is false at a NaN, t144 (2); absFloat of
   // either zero is the positive zero, abs-zero; andBool at false, orBool at true), and kore.k does not
-  // read which unnamed argument it is.
+  // read which unnamed argument it is, except where section 15 reads it back (unnReads: the
+  // comparisons at hZeroAny and hNaNAny, isNaN at hNaNAny, rule t141-isnan-unnamed-nan-true).
   //   ==K (and =/=K) at two arguments of one value each (valuesIn) whose match the matcher's facts
   // leave undecided, where an unnamed value is held in either (unnHeld: an H1 hook's, read by
   // hookUnnamedAt, or ch(M) at a range map of two or more keys, read by rmChUnnamed): KEQUAL.eq is a function
@@ -19600,14 +19601,31 @@ module KORE-NATIVE
   // to be a NaN of the format N, M and names no datum of (t143's decided abs-nan and the zero-divisor
   // pick nan-and-negative-zero), written and read as one element as hZeroAny is. The comparisons'
   // value is false at every NaN (kk:t144-float-comparisons (2)), whichever datum, so they read it as
-  // the NaN literal of its format (fNaN), which they tell from no other NaN. Every other hook keeps
-  // the unnamed argument (signFloat and --Float at it are a NaN datum's own).
+  // the NaN literal of its format (fNaN), which they tell from no other NaN.
+  //   isNaN (FLOATROUND, c4271; k-rust-a8 2026-12-02, after e1's FLOATNAN-K-2: "is a NaN of format F"
+  // is a stated fact of an unnamed-datum NaN result, as the rows that give one state it, e.g.
+  // float-rem-nan-operand's nan-operand-nan, t837's NaN propagation, t143's abs-nan): isNaN checks
+  // whether a Float value is Not-a-Number (domains.md:1541; kk:t141-float-thin-formats (4)), so it
+  // is true at every NaN, whichever datum, and the argument is read as the NaN literal of its format,
+  // whose isNaN is true (fIsNaN; rule t141-isnan-unnamed-nan-true). Alternative: isNaN of it one
+  // Bool none names, the unnamed application, as if the unstated datum left NaN-ness unstated too
+  // (mutation t141-isnan-unnamed-nan-unnamed).
+  //   Every other hook keeps the unnamed argument (rule t296-nan-datum-unread): signFloat names the
+  // datum's sign bit (1532-1536), which no row giving hNaNAny names, so signFloat at it is one Bool
+  // none names, the unnamed application by t296-hook-arg-unnamed (signFloat is declared total,
+  // 1536); --Float and absFloat at it are a NaN datum's own likewise. Alternative: the sign read as
+  // the NaN literal's, positive (t90-nan-literal-sign-positive), as if the result were that literal
+  // (mutation t296-nan-sign-literal-read).
   syntax HVal ::= hNaNAny(Int, Int) [symbol(hNaNAny)]   // a NaN of the format N, M, its datum unnamed
+                | unnNaNReadBy(Bool, Bool, Int, Int) [function, total, symbol(unnNaNReadBy)]   // a comparison, isNaN, the format
   rule encodeH(_, hNaNAny(_, _)) => evHookUnnamed
   rule isUnnHVal(hNaNAny(_, _)) => true
-  rule unnReadAs(H, hNaNAny(N, M)) => hFl(fNaN(N, M)) requires fCmpHook(H)
+  rule unnReadAs(H, hNaNAny(N, M)) => unnNaNReadBy(fCmpHook(H), H ==String "FLOAT.isNaN", N, M)
+  rule unnNaNReadBy(true, _, N, M) => hFl(fNaN(N, M))
+  rule [t141-isnan-unnamed-nan-true]: unnNaNReadBy(false, true, N, M) => hFl(fNaN(N, M))
+  rule [t296-nan-datum-unread]: unnNaNReadBy(false, false, _, _) => hNoRead
   rule unnReadAs(H, hF2s(D)) => hF2s(D) requires H ==String "STRING.string2float"
-  rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float"
+  rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float" orBool H ==String "FLOAT.isNaN"
   syntax Bool ::= fCmpHook(String) [function, total, symbol(fCmpHook)]
                 | fB64(Float)      [function, total, symbol(fB64)]   // a datum of binary64
   rule fCmpHook(H) => H ==String "FLOAT.eq" orBool H ==String "FLOAT.le" orBool H ==String "FLOAT.lt"
@@ -19655,8 +19673,8 @@ module KORE-NATIVE
   // registry parameter float-exp-sin-cos-atan-rounding, decided nearest-even). Alternatives: t725's
   // reading unnamed, read through the text's own declaration as FLOATNAN4 did (hDeclSilent: the
   // unnamed application where the text writes the functional axiom, t468's rest where it writes none),
-  // t725-unnamed-taken; unnamed read from K's declaration whatever the text declares (exactly one
-  // Float none names), t725-total-builtin-total-taken.
+  // t725-unnamed-taken. (Unnamed read from K's declaration whatever the text declares,
+  // t725-total-builtin-total-taken, is retired: its FLOATNAN4 premise is superseded here, MUTATIONS.toml.)
   //   At a NaN the value is no datum and no rounding applies (its (5)), so no sentence states a value
   // and t725 reads one value there from K's declaration, total. The text kore.k evaluates may declare
   // the symbol otherwise, and its own declaration is what constrains the application (k-rust-a8's

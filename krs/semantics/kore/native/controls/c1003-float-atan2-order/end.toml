@@ -31,9 +31,12 @@ open("kk:t532-float-atan2") (../SCHEMA.md 2.3, `open`).
 In default mode the registry's atan2-argument-order is decided ordinate-first, and the end is
 {c(true)}, the [default_end] below; irrational-angle is not met under it, so its parameter is not
 named. The abscissa-first mutant (t532-argument-order-abscissa-first-taken) takes the other order.
-Measured at this branch's kore.k (KDTFROUNDFIX), it answers KK-WAVE0-S2-HOOK-ARG here, eq at the
-quarter turn's residual: a ticket, no kill by meaning. Once kore.k rounds the quarter turn
-(irrational-angle's nearest-even, lane FLOATROUND) it ends {c(false)} here, a kill by value.
+Measured at KDTFROUNDFIX's kore.k it answered KK-WAVE0-S2-HOOK-ARG here, eq at the quarter turn's
+residual; since FLOATROUND kore.k routes the quarter turn to irrational-angle's nearest-even, whose
+datum it cannot compute, and the mutant answers KK-WAVE0-S2-FLOAT-POINT-UNREAD here (FLOATROUND2,
+measured): a ticket either way, no kill by meaning. Its value killer is
+c3937-floatnan3-atan2-quarter-turn-total; this control kills it by value ({c(false)}) once kore.k
+computes the rounded quarter turn.
 '''
 
 [[end]]
