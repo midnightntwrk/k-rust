@@ -286,6 +286,60 @@ fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     }
 }
 
+/// [`TOTAL_CHR_OFF_RANGE`]'s text with a second rule from `go` that writes the constructor `d`,
+/// at `ARGUMENT`: `chrChar`'s argument in `go => doneS(totalChrChar(ARGUMENT))`.
+const TOTAL_CHR_BESIDE_AN_END: &str = r#"
+[]
+module M
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortString{} [hasDomainValues{}(), hook{}("STRING.String")]
+  sort SortS{} []
+  hooked-symbol LbltotalChrChar{}(SortInt{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.chr")]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lbld{}() : SortS{} [constructor{}()]
+  symbol LbldoneS{}(SortString{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), LbldoneS{}(LbltotalChrChar{}(\dv{SortInt{}}("ARGUMENT")))) []
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lbld{}()) []
+endmodule []
+"#;
+
+/// A no model whose derivation takes no reading pre-empts the count an end owes (ruling a8,
+/// 2026-12-02 ~03:50): the theory has no model under every reading, so no claim about a reached
+/// state is made and the count bears on nothing. At `-1`, off the code points, `chrChar` has no
+/// value (kk:t174-chr-off-range) against its `total` declaration (kk:t190-eq-ens-total), which
+/// leaves the text no model, found with no reading taken, so a strict run answers that no model,
+/// not the stop at the count of the end `d` its other rule wrote. The contrast differs only in the
+/// argument: at `65`, a code point, the declaration holds, the text keeps its models, and the
+/// strict run stops at the count of its rule-written ends (`d`, and `doneS` of the one-character
+/// string). A default run answers the no model too. Whether its record should list the
+/// `one-value` the end `d` read, which bears on no claim the answer makes, is left open: the
+/// record does not tell an end's reading from a step's. Where a no model rests on a reading, a
+/// strict run stops on that reading instead
+/// (`a_no_model_that_rests_on_t400s_one_value_records_it`).
+#[test]
+fn a_reading_free_no_model_pre_empts_an_ends_count() {
+    let off_range = TOTAL_CHR_BESIDE_AN_END.replace("ARGUMENT", "-1");
+    let (strict, default) = strict_and_default(&off_range, "M", "Lblgo{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        match &record.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                    "{mode}: {cause}"
+                );
+                assert!(cause.contains("contradicted claim"), "{mode}: {cause}");
+            }
+            other => panic!("{mode}: {other:?}"),
+        }
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let in_range = TOTAL_CHR_BESIDE_AN_END.replace("ARGUMENT", "65");
+    let (strict, _) = strict_and_default(&in_range, "M", "Lblgo{}()");
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict, in range");
+}
+
 const GROWING: &str = r"
 []
 module M
