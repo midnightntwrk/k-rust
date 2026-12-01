@@ -29,46 +29,27 @@ at SortKItem with none of the attributes it excludes, and c, at SortS; it reads 
 sort SortK, so kseq's and dotk's written one-value axioms are sentences of the text whatever t400's
 reading. Under one-value, the registry's decided default (constructor-term-value-count), k's and
 c's written one-value axioms are stated too (t400 [ruling.kore] (1), (4)). Under at-least-one each
-keeps its at-least part alone, and k and c each carry functional{}(), which bounds their counts under
-t397's functional-axiom (the last paragraph).
+keeps its at-least part alone.
 Under one-value. k(7) is one element, so A is one element, and eqk of it and itself is true (t32: true
 where they denote the same element), the element \dv{B}("true") denotes (t405 [ruling] (D);
 domains.md:1084). go is go's left side, and c(true) denotes one element by c's one-value axiom, so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
 element by the apart axiom, so c(true) is final (kk:t06-final-configuration). The end is the finals
-pattern c(\dv{B}("true")), the [default_end] below. Under at-least-one with t397's functional-axiom
-the attributes state k's and c's one value, and the run is the same.
-Under at-least-one with t397's stated-laws-only. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
+pattern c(\dv{B}("true")), the [default_end] below.
+Under at-least-one. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
 different elements kseq(u1, dotk) and kseq(u2, dotk), and eqk applied to A at both arguments holds its
 value at each pair of their elements (tex:704-715), false at the pair of different ones (t32), beside
 true: go's right side then holds c(false) beside c(true). And c(true) may itself denote two elements,
 as at native/controls/c57-h3-keq-literals-apart (T400REGEN; a8's t400 parting test 3(a), 2026-11-30).
 Whether either happens varies from model to model, so no pattern list gives the finals in every
-model there. (This control's earlier argument held the end to be the same in every model; it read
-k's and c's one-value axioms as stated under both readings, which t400 does not give.)
-t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15; T400K2). Under t400's at-least-one
-the at-most part of a written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1),
-(4)), so the one sentence left that can bound a selected symbol's count from above is its
-functional{}() attribute, kk:t397-functional-attribute-alone's point. Here every symbol whose count
-can part the end carries functional{}(). Under t397's decided reading functional-axiom (parameter
-functional-attribute-meaning) the attribute states that symbol's one value at every argument, as
-though that sentence were written, so with t400 at at-least-one the term is one element and the end
-is the [default_end]'s; under stated-laws-only the attribute states nothing, and at at-least-one the
-pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone moves the end
-the same way: one-value states the one value, at-least-one does not. So each point moves the end at
-some assignment of the other (the open-set test of
-native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
-non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
-kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value, the
-end is the [default_end] below. (An earlier reading here held that functional{}() beside a written
-one-value axiom is not t397's point; that holds under one-value only, where the written axiom bounds
-the count, and not under at-least-one.) This paragraph is the same in every control T400K2 opens on
-both points.
+model, and the strict end is open on kk:t400-ctor-functional. (This control's earlier argument held
+the end to be the same in every model; it read k's and c's one-value axioms as stated under both
+readings, which t400 does not give.)
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = "kk:t400-ctor-functional"
 
 [default_end]
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(\dv{SortB{}}("true"))''']
