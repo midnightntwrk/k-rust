@@ -5166,6 +5166,7 @@ fn defers_uncomputed(
             reason,
             UnsupportedHookReason::NotImplemented
                 | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+                | UnsupportedHookReason::ValueUncomputed { .. }
         ) || (symbol.attributes.is_computed()
             && symbol
                 .attributes
@@ -5188,7 +5189,8 @@ fn uncomputed_reason(
     match outcome {
         Some(
             UnsupportedHookReason::NotImplemented
-            | UnsupportedHookReason::ArgumentSortUnhooked { .. },
+            | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+            | UnsupportedHookReason::ValueUncomputed { .. },
         ) if has_equations => None,
         Some(UnsupportedHookReason::Unspecified { .. }) => None,
         Some(reason) => Some(reason),
@@ -5313,11 +5315,16 @@ fn uncomputed_refusal(
 
 /// Whether the `\ceil` of `term`, an application [`uncomputed_refusal`] refuses for `reason`,
 /// holds although the backend did not compute it: the application is one of a `total` symbol, or
-/// its evaluator reported a result above a size bound, which it does only where the hook is
+/// its evaluator reported a result above a size bound, or a value the reading taken at a
+/// registry row states (`ValueUncomputed`), each of which it does only where the hook is
 /// defined (`builtin::evaluated_definedness`). The `\ceil` of a partial application with no
 /// evaluator and no equation (`NotImplemented`) is unknown.
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
-    matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
+    matches!(
+        reason,
+        UnsupportedHookReason::ResultTooLarge { .. }
+            | UnsupportedHookReason::ValueUncomputed { .. }
+    )
         || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
             if symbol.attributes.is_computed()
                 && symbol
@@ -10438,12 +10445,15 @@ fn root_unrewritten(
                 // nothing the user can act on. The outcome says so whatever the arguments
                 // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
                 // the application's definedness unknown (`defined: false`), which is that
-                // argument's and no gap of the hook. An outcome whose definedness is unknown even
-                // at defined arguments is still warned.
+                // argument's and no gap of the hook. Nor is an outcome at a parameter the run
+                // answered by a reading ([`read_at_a_point`]), whatever its definedness. An
+                // outcome whose definedness is unknown even at defined arguments, at no parameter
+                // or at one left undecided, is still warned.
                 Some(UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
                     ..
                 }) => None,
+                Some(reason) if read_at_a_point(&reason) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
@@ -10476,6 +10486,7 @@ fn root_unrewritten(
                     ..
                 }
             )
+            && !read_at_a_point(&reason)
         {
             diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated {
                 hook: hook.to_owned(),
@@ -10514,6 +10525,23 @@ fn root_unrewritten(
         None,
         None,
     ))
+}
+
+/// Whether `reason`, an outcome that leaves a hooked application unevaluated, is the answer of a
+/// reading the work took at a parameter of the registry: an `Unspecified` at a `point`, met where
+/// every point is answered by a reading or a stop ([`crate::open_point::answers_every_point`]).
+/// The definition leaves the value open there, and the reading taken says what the application
+/// is; under `rest` (kk:t468-rand-uuid-results's default among others) it is the application
+/// itself, one value or none per interpretation, whose `\ceil` a step that rests on it carries
+/// as its condition. The run records that reading, so leaving the application unevaluated is no
+/// gap of the hook, whatever its definedness, and the run record lists no unsupported hook for it
+/// (`path_facts::note_unevaluated_hook`). With no scope, or in a withholding one, the point is
+/// left undecided and the application's definedness unknown, which is still warned.
+fn read_at_a_point(reason: &UnsupportedHookReason) -> bool {
+    matches!(
+        reason,
+        UnsupportedHookReason::Unspecified { point: Some(_), .. }
+    ) && crate::open_point::answers_every_point()
 }
 
 /// A function equation applied to an `Unspecified` application by `simplify_root`, with what the

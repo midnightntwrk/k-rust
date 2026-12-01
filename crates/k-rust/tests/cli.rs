@@ -4382,22 +4382,43 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
     for program in ["tie", "over"] {
         let (success, stdout, text, readings) = run(program, false, false);
         assert!(success, "{program}: {text}");
-        assert!(readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
-        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program}: {text}");
+        assert!(
+            readings.contains(&nearest_even),
+            "{program}: {readings:?}\n{text}"
+        );
+        assert!(
+            stdout.contains("Lblres{}(\\dv{SortFloat{}}"),
+            "{program}: {text}"
+        );
         let (_, _, text, readings) = run(program, true, false);
-        assert!(!readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
-        assert!(text.contains("float-inexact-arithmetic-rounding"), "{program}: {text}");
+        assert!(
+            !readings.contains(&nearest_even),
+            "{program}: {readings:?}\n{text}"
+        );
+        assert!(
+            text.contains("float-inexact-arithmetic-rounding"),
+            "{program}: {text}"
+        );
         let (success, stdout, text, readings) = run(program, true, true);
         assert!(success, "{program} granted: {text}");
-        assert!(readings.contains(&nearest_even), "{program} granted: {readings:?}");
-        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program} granted: {text}");
+        assert!(
+            readings.contains(&nearest_even),
+            "{program} granted: {readings:?}"
+        );
+        assert!(
+            stdout.contains("Lblres{}(\\dv{SortFloat{}}"),
+            "{program} granted: {text}"
+        );
     }
     let (_, over, _, _) = run("over", false, false);
     assert!(over.contains("Infinity"), "{over}");
     for strict in [false, true] {
         let (success, _, text, readings) = run("exact", strict, false);
         assert!(success, "exact strict {strict}: {text}");
-        assert!(!readings.contains(&nearest_even), "exact strict {strict}: {readings:?}");
+        assert!(
+            !readings.contains(&nearest_even),
+            "exact strict {strict}: {readings:?}"
+        );
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -11193,13 +11214,11 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         // t143 float-zero-divisor: `0.0 /Float 0.0` and `0.0f /Float 0.0f` are the point
         // zero-divisor, a reading only a run records, so the fold leaves them as written; a NaN
-        // dividend and a finite binary32 quotient stand in.
-        &[
-            &["1.0", "3.0"],
-            &["NaN", "2.0"],
-            &["-1.0", "4.0"],
-            &["1.0f", "4.0f"],
-        ],
+        // dividend and a finite binary32 quotient stand in. `NaN /Float 2.0`, the point
+        // float-arith-nan-operand (kk:t837), is no case: a run gives it a NaN whose datum the
+        // reading does not name, no domain value, so it is pinned where the fold leaves it
+        // (kompile_passes.rs, `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`).
+        &[&["1.0", "3.0"], &["-1.0", "4.0"], &["1.0f", "4.0f"]],
     ),
     (
         "FLOAT.eq",
@@ -11264,7 +11283,12 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "FLOAT.max",
         &["Float", "Float"],
         "Float",
-        &[&["1.0f", "2.0f"], &["-1.0", "NaN"]],
+        // `maxFloat(-1.0, NaN)` is no case: no sentence states min or max at a NaN
+        // (kk:t523-float-max-min (5)), so a run gives the declaration reading, the application
+        // kept, no domain value; it is pinned where the fold leaves it (kompile_passes.rs,
+        // `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`). A negative operand stands
+        // in.
+        &[&["1.0f", "2.0f"], &["-1.0", "0.5"]],
     ),
     (
         "FLOAT.maxValue",
@@ -11372,8 +11396,10 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Float",
         // t143 float-zero-result-sign: `-0.0 -Float 0.0` is the point zero-result-sign, a reading
         // only a run records, so the fold leaves it as written; binary64's `0.0 -Float 0.0`,
-        // whose positive zero `domains.md`:1553 states, stands in.
-        &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["NaN", "1.0"]],
+        // whose positive zero `domains.md`:1553 states, stands in. `NaN -Float 1.0`, the point
+        // float-arith-nan-operand (kk:t837), is no case, as `NaN /Float 2.0` is not
+        // (`FLOAT.div`'s cases); a finite binary64 difference stands in.
+        &[&["0.0", "0.0"], &["1.0f", "0.5f"], &["-1.0", "0.5"]],
     ),
     ("FLOAT.trunc", &["Float"], "Float", &[&["-2.7"], &["2.7f"]]),
 ];
@@ -17189,6 +17215,12 @@ endmodule
 /// (`rtf-even-zero`, `+0.0` by `rootn` and `-0.0` by IEEE 754's squareRoot, which `sqrtFloat`'s
 /// rule ties to it) and a degree of 0 (`rtf-degree-zero`, where the partial hook may be
 /// undefined) stay undecided.
+///
+/// Moved: `rtf-nan` was proven by AM-11, and is undecided now (cause: AM-11 narrowed
+/// 2026-12-01, the root of a NaN no longer its: no sentence states it, so `rootFloat(NaN, 2)`, a
+/// function not declared `total`, is kk:t468-rand-uuid-results's point, row
+/// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
+/// `NaN` is one value among those the definition admits).
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(
@@ -17253,6 +17285,7 @@ endmodule
         "rtf-negative-some",
         "rtf-even-zero",
         "rtf-degree-zero",
+        "rtf-nan",
         "ecdsa-some",
     ] {
         assert_undecided(&verdicts, claim, &output);
@@ -17275,7 +17308,6 @@ endmodule
         "fl-half",
         "rtf-odd-negative",
         "rtf-odd-zero",
-        "rtf-nan",
         "kec-some",
         "kraw-digest",
         "s2b-latin1",
@@ -17293,9 +17325,11 @@ endmodule
         "disproved",
         "{output}"
     );
+    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
+        "random-and-uuid-results=rest",
     ] {
         assert!(
             readings.iter().any(|taken| taken == reading),

@@ -273,7 +273,9 @@ pub(super) fn only_document(document: &mut Value) {
 }
 
 /// Why `options` cannot go with [`RunMode::BaselinesOnly`], or `None`: each refused option
-/// chooses or judges mutations, and a baselines-only run judges none.
+/// chooses or judges mutations, and a baselines-only run judges none. A selection of programs
+/// (`--program`, `--programs-from`) is not refused: the run is then the baseline phase of the
+/// selected programs alone ([`super::session::program_selection`]).
 #[must_use]
 pub fn baselines_only_conflict(options: &RunOptions) -> Option<&'static str> {
     if !options.only.is_empty() {
@@ -282,12 +284,6 @@ pub fn baselines_only_conflict(options: &RunOptions) -> Option<&'static str> {
     if options.schedule == ScheduleMode::Full {
         return Some(
             "--full runs every program on every mutation, and --baselines-only judges none",
-        );
-    }
-    if options.selects_programs() {
-        return Some(
-            "--program and --programs-from select the programs a mutant runs on, and \
-             --baselines-only runs no mutant: every program's baseline runs",
         );
     }
     None

@@ -1,7 +1,9 @@
 //! `kink-flow run --full --program ID` and `--programs-from SUMMARY` (search.rs module
-//! documentation, "A selection of programs"): the mutants run on the selected programs alone, every
-//! cell recorded is the one an unfiltered `run --full` records, a mutation no selected program
-//! kills is `not-killed-on-selection` (never `survived`), and the lock is read, never written.
+//! documentation, "A selection of programs"): the baselines and the mutants run on the selected
+//! programs alone, under the selection's floor of polls, so where the selection holds the corpus's
+//! largest baseline polls every cell recorded is the one an unfiltered `run --full` records; a
+//! mutation no selected program kills is `not-killed-on-selection` (never `survived`), and the
+//! lock is read, never written.
 
 mod flow_support;
 
@@ -348,8 +350,9 @@ mod kink_tier {
             .unwrap()
     }
 
-    /// The cells of `--program add --program sub` are byte for byte those an unfiltered full run
-    /// records for add and sub, under the same keys and floor of polls, and no other program has
+    /// `--program add --program sub` makes the baselines of add and sub alone, and its floor of
+    /// polls is theirs, which in calc is the corpus's; so its cells are byte for byte those an
+    /// unfiltered full run records for add and sub, under the same keys, and no other program has
     /// a cell; a mutation only an unselected program kills is not killed on the selection, never
     /// survived; the lock is read and left as it was.
     #[test]
@@ -394,6 +397,18 @@ mod kink_tier {
         // The verdicts rendering takes the new status.
         let rendered = kink_flow::verdicts::verdicts(&document).unwrap();
         assert!(rendered.contains(NOT_KILLED_ON_SELECTION), "{rendered}");
+        // The baselines of the selection alone, and the floor taken over it, which here is the
+        // corpus's.
+        let baselines = document["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|program| program["id"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(baselines, ["add", "sub"], "{document:#}");
+        assert!(full["programs"].as_array().unwrap().len() > 2, "{full:#}");
+        assert_eq!(document["poll_floor_over"], "selection");
+        assert_eq!(full["poll_floor_over"], "corpus");
         assert_eq!(document["poll_floor"], full["poll_floor"]);
         assert_eq!(
             document["outcome_cache"]["context_sha256"],
