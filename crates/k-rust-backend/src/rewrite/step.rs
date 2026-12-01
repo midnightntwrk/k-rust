@@ -1676,9 +1676,9 @@ pub(crate) fn ask_owed_count(
     let (stopped, facts) =
         crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
     (
-        // Every caller asks where a claim about a reached state rests on the count (an end:
-        // `execute`'s `end_halt`, a search's result, bound entry and witness), so the stop stands
-        // at an end.
+        // Every caller asks where a claim about a reached state rests on the count (an end: a
+        // search's result, bound entry and witness; `execute`'s `end_halt` asks through
+        // [`ask_owed_count_at_end`]), so the stop stands at an end.
         stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
             point,
@@ -1703,9 +1703,11 @@ pub(crate) fn ask_owed_count_at_end(
     let stopped =
         crate::path_facts::aside(|| crate::open_point::written_successor_count_stop(owed.count));
     (
+        // The stop stands at the end leaf, as every [`ask_owed_count`] stop does.
         stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
             point,
+            at: super::OpenPointAt::End,
         }),
         crate::path_facts::diagnostics(&crate::path_facts::since(mark)),
     )
