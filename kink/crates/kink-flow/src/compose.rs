@@ -144,9 +144,12 @@ fn not_a_part(name: &str, document: &Value, list_sha256: &str) -> Option<String>
             "{name}: mismatches: --verify found a stored record that differs"
         ));
     }
-    if document["lock"]["reason"] == crate::search::PROGRAMS_REASON {
+    if document["lock"]["reason"] == crate::search::PROGRAMS_REASON
+        || !document[crate::search::PROGRAMS_SELECTED].is_null()
+    {
         return Some(format!(
-            "{name}: lock.reason: a run on a selection of programs decides no whole-corpus verdict"
+            "{name}: programs_selected: a run on a selection of programs decides no whole-corpus \
+             verdict"
         ));
     }
     let selection = &document[SELECTION];
