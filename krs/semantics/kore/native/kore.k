@@ -3744,7 +3744,11 @@ module KORE-NATIVE
   //     A text where both the variant's fact and another fact each meet the law (t833's and t100's
   //     steps each sufficient) is named t100 by this rule: the test reads whether the variant is
   //     needed, not whether it suffices; a point for a8 (KDKERRPARAM's hand-back).
-  // The recognizer (t833Variant) is erratumOf's two t100 rules' shape with Vs not empty. A pattern
+  // The recognizer (t833Variant) is erratumOf's two t100 rules' shape with Vs not empty, read on
+  // <stated>, whose axioms are read through their aliases (axiomsRead), where erratumOf reads the
+  // written sentence: an axiom{R} that has the shape only once its aliases are expanded (c4058's
+  // sentence written axiom{R}) is recognized too, though as written it is not of t100 (4)'s form;
+  // open (KDKERRPARAM's hand-back), no control reaches it yet. A pattern
   // of that shape applies c and d at no sort arguments (.KoreSorts), so every sort in it is a sort
   // of their declarations, no sort variable of the axiom; a valid text (definition condition 1)
   // therefore uses none of Vs in it, and t833 (5)'s point left unruled, a variant whose pattern
