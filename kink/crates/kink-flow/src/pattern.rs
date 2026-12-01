@@ -2238,6 +2238,9 @@ impl Searcher {
     /// depth and state as the run reported them, `rules` null, and the bindings of an unconditional match
     /// of the pattern against the reached state ([`Self::stopped_bindings`]).
     fn stopped_witness(&mut self, reach: &MatchedState, lowered: &LoweredPattern) -> Value {
+        // A hit is never a reach k-rust marks `unwritable` (kink-campaign `MatchUnknown::
+        // Unwritable`), so the state printed and matched again here is the state.
+        debug_assert!(reach.unwritable.is_none(), "a marked reach is no hit");
         let bindings = self.stopped_bindings(&reach.state, lowered);
         json!({
             "depth": reach.depth,
@@ -2403,8 +2406,13 @@ impl Searcher {
                                 .to_owned(),
                         )
                     },
-                    // A binding is written as the matched state is, so where the state's KORE
-                    // is not its writing ([`unwritable`]) neither is a binding's.
+                    // A binding is written with the matched state's symbols, so where the
+                    // state's KORE is not its writing ([`unwritable`]) the bindings are refused.
+                    // The converse does not hold: a match may bind a value the state does not
+                    // hold as such (a list's rest), which may have no writing in a state that
+                    // has one, and k-rust's search matches carry no mark of their bindings
+                    // (k-rust `SearchMatchOutput`), so such a binding is printed unmarked here.
+                    // The bindings are for the reader only (no answer reads them).
                     |found| match unwritable(&found.state) {
                         Some(why) => absent(format!(
                             "matching the reached state against the pattern again gave a match \
@@ -2453,6 +2461,15 @@ fn chain_witness(
     completion: &kink_native::execution::ChainCompletion,
     chain: &LoweredChain,
 ) -> Value {
+    // A hit is never a completion with a step state or binding k-rust marks `unwritable`
+    // (kink-campaign `MatchUnknown::Unwritable`), so each state and value printed here is its own.
+    debug_assert!(
+        completion
+            .steps
+            .iter()
+            .all(|step| step.unwritable_step().is_none()),
+        "a marked completion is no hit"
+    );
     let mut all = Vec::new();
     let mut seen = BTreeSet::new();
     let steps = completion
@@ -2819,8 +2836,10 @@ fn run_cause<R: Reach>(
         ),
         MatchUnknown::Exclusion(exclusion) => exclusion_cause(*exclusion, would),
         MatchUnknown::Unwritable(why) => format!(
-            "{would}: a leaf of the run is not its KORE ({name}): {why}, so neither a witness \
-             printed from the run's states nor a refutation resting on that leaf is of the run"
+            "{}: a state its answer would be read from is not its KORE ({name}): {why}, so \
+             neither a witness printed from that state nor a refutation resting on it is of the \
+             run",
+            words.run
         ),
         MatchUnknown::MatcherStackStop(stops) => format!(
             "{would}: the matcher stopped {stops} time(s) for lack of native stack ({name}), \

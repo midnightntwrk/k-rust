@@ -1618,6 +1618,20 @@ fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
         && !(declared_total && attributes.declaration().declared_function)
 }
 
+/// The names of a definition's symbols that carry a hook ([`BackendDefinition::hooked_symbols`]):
+/// the symbols that may play a collection role, since a symbol plays a role only by the role's
+/// hook (kk:t794-collection-sort-keys). They decide which values have a writing in the text's
+/// symbols, so a holder of them marks a state as the definition does, without the definition.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HookedSymbols(Arc<BTreeSet<Name>>);
+
+impl HookedSymbols {
+    /// [`BackendDefinition::unwritable_value`] of the definition these were taken from.
+    pub fn unwritable_value(&self, pattern: &Pattern) -> Option<externalize::UnwritableValue> {
+        externalize::unwritable_value(pattern, &|name| self.0.contains(name))
+    }
+}
+
 /// A validated immutable semantic snapshot of a selected KORE module closure.
 ///
 /// Its signature, source sentences, executable theories, constructor-domain facts and lazy
@@ -4889,6 +4903,18 @@ impl BackendDefinition {
                 .get(name)
                 .is_some_and(|symbol| symbol.attributes.hook.is_some())
         })
+    }
+
+    /// The names of the symbols that carry a hook, all that [`Self::unwritable_value`] reads of
+    /// the definition, kept apart from it ([`HookedSymbols`]).
+    pub fn hooked_symbols(&self) -> HookedSymbols {
+        HookedSymbols(Arc::new(
+            self.symbols
+                .iter()
+                .filter(|(_, symbol)| symbol.attributes.hook.is_some())
+                .map(|(name, _)| name.clone())
+                .collect(),
+        ))
     }
 
     /// The symbols a range map of `sort` is written with, where `sort` is hooked

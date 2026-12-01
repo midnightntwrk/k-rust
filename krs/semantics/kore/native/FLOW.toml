@@ -621,18 +621,14 @@ reason = "c27's end, the premise's conjuncts swapped: under the decided defaults
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2200-fnargs-string-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-EQ-TOTAL-ATTR"
-reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k gives h(a) t465's unnamed value since T465 (KK-EQ-TOTAL-ATTR before), writes no such condition, and answers KK-EQ-SILENT at the premise's unnamed value, as at c27"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2202-fnargs-bare-beside/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-EQ-TOTAL-ATTR"
-reason = "h(a) is one element by t465, unnamed and not stated apart from d, so under t400's decided default one-value the end is W1's h(a) cut by d (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+# c2202-fnargs-bare-beside had an expectation waiver here (ticket KK-EQ-TOTAL-ATTR); since T465
+# (2026-12-01) kore.k gives h(a) t465's one value and the control ends at its [default_end], W1's
+# h(a) cut by d.
 
 # The ends by meaning of the dropped and kept residuals (e5 lane A2, k-rust-a8's rulings of
 # 2026-12-01: a ticket is never an end; at t13's decided default rest the end conditions on
@@ -727,13 +723,11 @@ cites = "kk:t91-set-variable-lemmas"
 ticket = "KK-SETVAR-RHS"
 reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's range including the empty set (t91), where it asks a's element for a successor in no set: the text has no model under every reading (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-EQ-TOTAL-ATTR"
-reason = "h(go) is one element by t465 (settled), so no ticket is the end, and under the decided defaults one-value and injectivity-unless-equated the text has no model, nomodel(kk:t836-written-facts-no-denotation) (end.toml's argument; kk:t12-eq-priority-owise before NOMODELSET); kore.k answers KK-EQ-TOTAL-ATTR at h(go) and keeps it beside a t836 no model (rule worseev-other-id-not-text)"
+# c2206-worseev-t12-default-nomodel-beside-ticket had an expectation waiver here (ticket
+# KK-EQ-TOTAL-ATTR at h(go), kept beside a t836 no model by rule worseev-other-id-not-text); since
+# T465 (2026-12-01) kore.k gives h(go) t465's one value and the control ends at its [default_end],
+# nomodel(["kk:t836-written-facts-no-denotation"]) (kk:t12-eq-priority-owise before NOMODELSET;
+# krust krun of the merged kore.k and answer.ts --expect, T465RESTACK).
 
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
@@ -923,27 +917,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-VALIDITY-U
 cites = "kk:t832-alias-fixpoint-right-side"
 ticket = "KK-VALIDITY-UNDECIDED-4C"
 reason = "settled (kk:t832-alias-fixpoint-right-side): the right side \\mu{}(@Z:SortS{}, X:SortS{}) is a valid pattern of SortS{}, the declared result sort, so definition condition 4c holds and the text is valid; no pattern applies fix, so it adds no sentence, a => b steps a to b and b is final; kore.k does not read a fixpoint's sort and answers KK-VALIDITY-UNDECIDED-4C"
-
-# kk:t100-ctor-unit's erratum sentences written axiom{R}, R unused (e5, lane B2b): the parametric
-# variant states its pattern as a fact (kk:t833-erratum-parametric-variant), which beside the unit
-# law at plus leaves the text no model. kore.k names t100's silence with KK-ERRATUM-PARAMETRIC. The
-# work that closes it is reading a sentence whose pattern uses none of its sort variables as the
-# sentence with an empty list.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c103-kerr-t100-parametric/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }] }
-cites = "kk:t833-erratum-parametric-variant"
-ticket = "KK-ERRATUM-PARAMETRIC"
-reason = "settled (kk:t833-erratum-parametric-variant): axiom{R} with R unused states its pattern, (4)(b)'s no confusion of plus with itself, which is no erratum and stays; with the unit law plus(x1, e) and plus(e, x1) are both {x1} while the sentence puts their conjunction within plus at the empty set, so the text has no model; kore.k answers KK-ERRATUM-PARAMETRIC"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c107-kerr-t100-a-parametric/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }] }
-cites = "kk:t833-erratum-parametric-variant"
-ticket = "KK-ERRATUM-PARAMETRIC"
-reason = "settled (kk:t833-erratum-parametric-variant): axiom{R} with R unused states its pattern, (4)(a)'s plus and x apart, which is no erratum and stays; with the unit law plus(x1, e) is {x1}, an element of x, against the sentence, so the text has no model; kore.k answers KK-ERRATUM-PARAMETRIC"
 
 # A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
 # every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
