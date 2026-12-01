@@ -20,7 +20,30 @@
 #   parameter hook-constant-recognition). LblJSONnull is null, so the text's JSON is the unextended sort and
 #   every term is read as at c1530: each of the three applications is one string no sentence names (t475,
 #   point 1, settled), the unnamed application, one element, and c of them is final, as c1530's argument
-#   derives. The end is c1530's one final.
+#   derives. Under the registry's decided defaults of kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional too (next paragraph) the end is c1530's one final, the [default_end] below.
+#   The count of the final (T397ENDS, 2026-12-02; a8's ruling that where an end claims a term of a symbol
+#   writing constructor{}() and functional{}() as a reached final, the strict end is open on t397 and t400).
+#   The final is headed by c, which kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3)),
+#   and under by-id its arguments are three elements (the three unnamed applications, each one string by
+#   t475 (3)), no undecided residual, so the end rests on how many elements c of them denotes, as at c1530.
+#   c1530's argument gives the pair of models (kk:t423-unstated-fact-conditional-end (7)) in which, under
+#   t400's at-least-one with c's functional{}() stating nothing (kk:t397-functional-attribute-alone's
+#   stated-laws-only), c(v1, v2, v3) denotes two elements and go's step reaches a different one in each: the
+#   finals differ, and no pattern list gives them in every such model. Under t400's at-least-one the at-most
+#   part of c's written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the
+#   one sentence left that can bound c's count from above is its functional{}() attribute, t397's point;
+#   every symbol of this text that t400's test selects (go, c, and JSON-SYNTAX's six constructors, the
+#   renamed null among them) carries functional{}(). Under t397's functional-axiom (parameter
+#   functional-attribute-meaning) the attribute states c's one value, so the end parts only where both
+#   points take their non-default readings, and each moves the end at some assignment of the other (the
+#   open-set test of native/controls/c126-kdefaults-t397-functional-value). Here the end is already open on
+#   kk:t790-hook-constant-recognition, so t397 and t400 join the open set by the same test: at that point's
+#   decided reading by-id the step reaches c(v1, v2, v3), and the pair parts the finals there under
+#   stated-laws-only and at-least-one. The strict end is open on kk:t790-hook-constant-recognition,
+#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional; under the registry's decided defaults,
+#   by-id, functional-axiom and one-value (parameter constructor-term-value-count), the end is the
+#   [default_end] below.
 #   What this control tells. t790-by-kywd-taken-json and t790-rest-taken-json read LblJSONnull as no
 #   constructor of JSON-SYNTAX, so the text declares a constructor of its own at JSON: the extended sort,
 #   of which kk:t475-json-string-conversions (7) states nothing, and LblJSONnull's term is an element no
@@ -33,7 +56,7 @@
 #   but here not a different end: the final c(..) holds the three applications, and a symbol applied to
 #   the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715), so c(..) denotes
 #   nothing exactly where some application has none, and the one final c(..) is the finals in every model
-#   under each reading (lane COLLRESID3; before it, KK-WAVE0-S2-JSON-ARG; a8, EXISTLOSS). So this control
+#   under each reading, at t397's and t400's decided defaults (lane COLLRESID3; before it, KK-WAVE0-S2-JSON-ARG; a8, EXISTLOSS). So this control
 #   tells neither mutant from by-id. c4319-jsonk-t790-rest-dropped, whose step c(X0, X1, X2) => d drops
 #   the applications, does: there the end under rest is d conditioned on their definedness.
 
