@@ -7,9 +7,10 @@
 //! in the cause named.
 
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::open_point::ReadingMode;
+use k_rust_backend::open_point::{OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::Pattern;
-use k_rust_backend::rewrite::{ExecutionOptions, ExecutionResult};
+use k_rust_backend::rewrite::{ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason};
+use k_rust_backend::simplify::SimplificationError;
 use k_rust_backend::term::Term;
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -195,6 +196,124 @@ fn a_sibling_that_does_not_apply_or_ranks_first_records_no_tie() {
     for mode in MODES {
         assert_eq!(ties(&run(&not_applying, mode)), [], "{mode:?}");
         assert_eq!(ties(&run(&ranked, mode)), [], "{mode:?}");
+    }
+}
+
+/// The leaves' terms, and the open point each halted at.
+fn halts(result: &ExecutionResult) -> Vec<(Term, Option<OpenPoint>)> {
+    result
+        .leaves
+        .iter()
+        .map(|leaf| {
+            (
+                leaf.pattern.term.clone(),
+                match &leaf.halt_reason {
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    | HaltReason::Simplification(SimplificationError::OpenPoint {
+                        point, ..
+                    }) => Some(*point),
+                    _ => None,
+                },
+            )
+        })
+        .collect()
+}
+
+/// f(a) = g(c) and f(a) = b, one group, where g is a constructor of S and h one of T, a subsort
+/// of S. Where g heads a written equation, the overload axiom g(inj(X)) = inj(h(X)) (no claim;
+/// the load accepts an equation at a constructor that is no simplification only as an algebraic
+/// or overload axiom, `verify::verify_function_head`, and refuses a constructor an algebraic one
+/// identifies), kk:t396-ctor-attribute-alone's readings part: its default
+/// `constructors-unless-equated` states nothing of g's terms against b, so g(c) = b has a model
+/// and the first value stands, while its other readings state g's no confusion with b and the
+/// tie no model. A default-mode run takes the default, records it and ends at g(c) with no tie;
+/// a strict run stops at the point, recording neither. Contrast: the same text without the
+/// overload axiom, where g is a free constructor apart from b under every reading: the tie is
+/// recorded in both modes and no reading is taken. And the equated text with no tie (both
+/// equations state g(c)): no stop and no reading.
+#[test]
+fn a_tie_against_an_equated_constructor_rests_on_the_constructor_attribute_meaning() {
+    let g = "  sort SortT{} []\n  \
+             symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]\n  \
+             axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, \
+             inj{SortT{}, SortS{}}(From:SortT{}))) [subsort{SortT{}, SortS{}}()]\n  \
+             symbol Lblg{}(SortS{}) : SortS{} [constructor{}()]\n  \
+             symbol Lblh{}(SortT{}) : SortT{} [constructor{}()]\n";
+    let g_equation = "  axiom{} \\equals{SortS{}, SortS{}} (Lblg{}(inj{SortT{}, SortS{}}(X:SortT{})), \
+                      inj{SortT{}, SortS{}}(Lblh{}(X:SortT{}))) [symbol-overload{}(Lblg{}(), Lblh{}())]\n";
+    let g_of_c = "Lblg{}(Lblc{}())";
+    let tie = equation("a", g_of_c, "") + &equation("a", "Lblb{}()", "");
+    let equated = text(false, &format!("{g}{g_equation}{tie}"));
+    let free = text(false, &format!("{g}{tie}"));
+    let first = internal_term(&equated, g_of_c);
+    // The load's reading of a definition where a constructor overloads a constructor, which
+    // every default-mode run over it lists (`BackendDefinition::load_readings`): no step here
+    // lifts or lowers through the overload axiom.
+    let overload_equal = "overload-covered-arguments#overload-equal";
+
+    let result = run(&equated, ReadingMode::Default);
+    assert_eq!(ties(&result), [], "default");
+    assert_eq!(halts(&result), [(first.clone(), None)], "default");
+    assert_eq!(
+        readings(&result),
+        [
+            "constructor-attribute-meaning#constructors-unless-equated",
+            overload_equal
+        ],
+        "default"
+    );
+    let result = run(&equated, ReadingMode::Strict);
+    assert_eq!(ties(&result), [], "strict");
+    assert_eq!(
+        halts(&result)
+            .into_iter()
+            .map(|(_, point)| point)
+            .collect::<Vec<_>>(),
+        [Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)],
+        "strict"
+    );
+    assert_eq!(readings(&result), Vec::<String>::new(), "strict");
+
+    for mode in MODES {
+        let result = run(&free, mode);
+        assert_eq!(
+            ties(&result),
+            [(
+                internal_term(&free, "Lblf{}(Lbla{}())"),
+                [
+                    internal_term(&free, g_of_c),
+                    internal_term(&free, "Lblb{}()")
+                ],
+                false,
+                true,
+            )],
+            "{mode:?}"
+        );
+        assert_eq!(readings(&result), Vec::<String>::new(), "{mode:?}");
+    }
+
+    // Contrast: the same equated text with no tie, the second equation stating g(c) too. Equal
+    // values are one set, so no reading of kk:t396 bears: both modes end at g(c), a default-mode
+    // run listing only the load's reading. The stop and the reading above are the tie's.
+    let agree = text(
+        false,
+        &format!(
+            "{g}{g_equation}{}",
+            equation("a", g_of_c, "") + &equation("a", g_of_c, "")
+        ),
+    );
+    for (mode, listed) in [
+        (ReadingMode::Default, vec![overload_equal]),
+        (ReadingMode::Strict, vec![]),
+    ] {
+        let result = run(&agree, mode);
+        assert_eq!(ties(&result), [], "{mode:?}");
+        assert_eq!(
+            halts(&result),
+            [(internal_term(&agree, g_of_c), None)],
+            "{mode:?}"
+        );
+        assert_eq!(readings(&result), listed, "{mode:?}");
     }
 }
 
