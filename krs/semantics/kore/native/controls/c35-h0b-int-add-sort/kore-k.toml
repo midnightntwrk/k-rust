@@ -54,10 +54,11 @@
 #   states that a fact giving its symbol no value at some argument leaves the text no model ([ruling]
 #   statement; reason (5)), and hook-carries' graph is such a fact at every element of L{N}.
 #   kk:t836-written-facts-no-denotation does not state it. Its clause (c), no value beside a one-value
-#   fact, is narrowed to a written one-value sentence and an empty value that an equation that applies
-#   states (its statement's last sentence); here the one value is the attributes' (function{}() and
-#   total{}(), t465) and the absence of a value the hook convention's graph (t207's hook-carries), and
-#   neither is a written sentence. That is where c35 parts from
+#   fact, takes the empty value from an equation that applies or from K's text through a hook that
+#   reaches the symbol, but asks the one-value fact to be a written sentence (its statement's last
+#   sentence; reason (6), "Narrowed (the hook form)", which names this control). Here the one value is
+#   the attributes' (function{}() and total{}(), t465), no written sentence, so (c) does not reach it,
+#   whatever t207's reading makes of the hook at L{N}. That is where c35 parts from
 #   c2206-worseev-t12-default-nomodel-beside-ticket, which names t836 since NOMODELSET: there a written
 #   equation axiom and a written equality state the two values (t836 (e)), and a decided default
 #   supplies only their apartness, under which reading t836's no model holds (its statement's last

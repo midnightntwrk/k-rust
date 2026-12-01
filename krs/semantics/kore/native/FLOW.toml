@@ -1030,16 +1030,11 @@ reason = "every reading of t451 and t206 states keys_list a list of each key onc
 # equal their ends (BYTESEND2, krust krun on the desktop, answer.ts --expect): their
 # KK-WAVE0-S2-BYTES-ENUM waivers are gone.
 
-# PARAM8 (2026-12-01): c4082, BYTES.getMInt at an instance of no width, its Bytes built by int2bytes (a
-# \dv of Bytes is not read, KK-WAVE0-S2-DV). `reaches` is kore.k's answer by desktop krust krun of
-# kdparam4's kore.k (98db484acc's) on the control, read with answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4082-param7-t468-bytes-getmint-no-width/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
-cites = "kk:t468-rand-uuid-results"
-ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "the end is open on t468, and c(gb{SortW}(i2b(3, 6382179, BE), Int2MInt{SortW}(1))), the residual, under t468's decided default rest and t03's applied-blocks; the residual's first argument is the three bytes 97, 98, 99, a Bytes value, which kore.k carries in its internal spelling and does not write in an end (gap G10), so it answers the Bytes-end ticket; the end's i2b(..) is the text's own pattern for that value, pending G10's written form, as at c1430"
+# C4082 (2026-12-01): c4082-param7-t468-bytes-getmint-no-width's [default_end] wrote the Bytes value
+# i2b(3, 6382179, BE) by the text's own pattern, pending G10; t835 (settled) writes it as its \dv, so
+# the end is respelled {c(gb{SortW}(\dv{SortB{}}("abc"), Int2MInt{SortW}(1)))}, one end with the
+# earlier by t835 (5), as c1430 was. kore.k at main 72a75f0252 equals it (desktop krust 48414cea98
+# krun, answer.ts --expect), and its KK-WAVE0-S2-BYTES-END waiver is gone.
 
 # An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
 # the text settles a value through which data an unnamed value can be, the control states the text's
