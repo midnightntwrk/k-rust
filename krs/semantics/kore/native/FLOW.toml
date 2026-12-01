@@ -333,8 +333,8 @@ reason = "f has one equation, so its priority orders it against none and f() = c
 
 # A sentence no reader takes beside the split (SPLITGATE2, k-rust-a8's ruling (B) of 2026-11-30):
 # since rule t423-condnf-unread kore.k keeps the ticket where a stated sentence it does not read
-# applies a symbol of the left side or the state, or is written at a sort of their terms. Each end
-# below is the conditioned list its end.toml argues, kept as written, and in each the unread
+# applies a symbol of the left side or the state, or is written at a sort of their terms. Each such end
+# was the conditioned list its end.toml argues, kept as written, and in each the unread
 # sentence holds in both models of the argument's pair (c99's no-junk \or: every element of the
 # binary trees and of the carrier {.E, x} is .E, x or a plus term); so the sentence bears on no fact
 # the split rests on there, and the test, which reads its form and not its models, blocks where
@@ -349,72 +349,18 @@ reason = "f has one equation, so its priority orders it against none and f() = c
 # or is written at a sort of the gate's closed set, here k and a of the split's own terms (rule
 # t423-condnf-ctor-combined), so the four answer KK-WAVE0-L3-UNSTATED at the split k(b) reaches
 # (krust krun of kdreadctor's kore.k plus answer.ts, READCTOR3 to READCTOR5; with the stop and the
-# stand alike). While waived these controls kill
-# nothing: the t493 criterion mutants each was written for rest on the mutation waivers below;
+# stand alike). Since UNSTG2 (k-rust-a8's ruling G1b of 2026-12-02) kore.k derives what the
+# equation decides with the other sentences meeting the gate's closed set: their ground congruence
+# closure leaves k(b) meeting k(a) open (both quotients, with and without k(b) = k(a), are models of
+# every such sentence), so the gate takes the split (rule t423-condnf-cc-open), and the four reach
+# their conditioned lists and are no longer waived (mac-worker krust krun of 0bc88b4a5f's kore.k
+# plus answer.ts --expect, UNSTG2). The t493 criterion mutants each was written for
+# (t493-injectivity-axiom-taken at c1660, t493-criterion-premise-unread at c1750,
+# t493-criterion-and-unread at c1751, t493-criterion-forall-unread at c1754) are killed by value
+# there again: taken, k is one way, the closure reads no one-way symbol, and each answers {k(b)}
+# against the conditioned list (measured once each, UNSTG3, mac-worker scratch branches
+# m-unstg3-t493a/p/n/f plus answer.ts --expect); their mutation waivers are removed.
 # kerr-errata-read keeps c101-kerr-t35-left-out.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1660-kdt493new-injective-equated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "under t493's and t400's defaults whether k(b) is k(a)'s element is a fact the theory does not decide, so the default end is the conditioned list of k(b) cut by k(a) and a under their meet (end.toml's argument); kore.k reads the equation k(c) = a as an equality of k (rule t12-ctor-equation-read), whose verdict at k(b) is undecided, b and c being stated apart by no sentence, so k(b) stands as written (rule t12-ctor-equation-undecided; k-rust-a8's ruling of 2026-11-30, READCTOR5); at the split on whether k(b) is k(a)'s element the gate counts the equation among the unread, since it may with other sentences decide that fact, which kore.k does not derive, and it applies k, a symbol of the split's terms, so kore.k answers KK-WAVE0-L3-UNSTATED there (rule t423-condnf-ctor-combined, READCTOR3 to READCTOR5)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1750-kdt396-t493-premise-equated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the text having c1660's models (end.toml's argument); kore.k reads the equation k(c) = a under the premise \\top as c1660's (rule t12-ctor-equation-read), undecided at k(b), where k(b) stands (rule t12-ctor-equation-undecided, READCTOR5); its split gate counts the equation among the unread at the split k(b) reaches, as at c1660, and answers KK-WAVE0-L3-UNSTATED (rule t423-condnf-ctor-combined, READCTOR3 to READCTOR5)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1751-kdt396-t493-and-equated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the text having c1660's models (end.toml's argument); kore.k reads the equation \\and(k(c), \\top) = a as c1660's k(c) = a (rule t12-ctor-equation-read), undecided at k(b), where k(b) stands (rule t12-ctor-equation-undecided, READCTOR5); its split gate counts the equation among the unread at the split k(b) reaches, as at c1660, and answers KK-WAVE0-L3-UNSTATED (rule t423-condnf-ctor-combined, READCTOR3 to READCTOR5)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the text having c1660's models (end.toml's argument); kore.k reads the equation \\forall X. X = c -> k(X) = a (rule t12-ctor-equation-read), whose premise b = c is undecided at k(b), where k(b) stands (rule t12-ctor-equation-undecided, READCTOR5); its split gate counts the equation among the unread at the split k(b) reaches, as at c1660, and answers KK-WAVE0-L3-UNSTATED (rule t423-condnf-ctor-combined, READCTOR3 to READCTOR5)"
-
-[[waiver]]
-check = "mutation"
-mutation = "t493-injectivity-axiom-taken"
-while_waived = ["native/controls/c1660-kdt493new-injective-equated/kore-k.toml"]
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1660's waived expectation: taken, k is one way, k(a) and k(b) are apart and c1660 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k decides the equation k(c) = a at k(b), or derives what it decides with the other sentences, and the waiver goes, c1660 kills it against the conditioned list again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t493-criterion-premise-unread"
-while_waived = ["native/controls/c1750-kdt396-t493-premise-equated/kore-k.toml"]
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1750's waived expectation: taken, k heads no equation under a premise, k is one way and c1750 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once the waiver goes c1750 kills it against the conditioned list again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t493-criterion-and-unread"
-while_waived = ["native/controls/c1751-kdt396-t493-and-equated/kore-k.toml"]
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1751's waived expectation: taken, k heads no equation through a left-side \\and, k is one way and c1751 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once the waiver goes c1751 kills it against the conditioned list again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t493-criterion-forall-unread"
-while_waived = ["native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"]
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1754's waived expectation: taken, k heads no equation under a \\forall prefix, k is one way and c1754 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once the waiver goes c1754 kills it against the conditioned list again"
 
 # The unread sentence that does bear (SPLITGATE3): S has at most two elements, an axiom that applies
 # no symbol, written at the sort of the split's terms. With a apart from b and from e it makes e b's
@@ -443,23 +389,16 @@ reason = "depends on c1221's waived expectation: taken, the unread axiom at S no
 # t423-condnf-closure). Since READCTOR d1 = d2 is read, and since READCTOR3 (k-rust-a8's ruling (b)
 # of 2026-11-30) the gate counts it among the unread all the same, since READCTOR4 wherever it meets
 # the closed set, which p(d1) = k(a) brings d1 into (rule t423-condnf-ctor-combined): kore.k answers
-# the ticket again (krust krun of kdreadctor's kore.k plus answer.ts). Its mutant, the set left
-# unclosed, splits there and answers a conditioned list.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1222-ksplitgate4-t423-unread-bears-through-read/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "d1 = d2 with p(d1) = k(a) and p(d2) = k(b) makes k(b) k(a)'s element, so k(b) steps to c and the end is {c} (end.toml's argument); kore.k reads d1 = d2 as an equality of d1 (rule t12-ctor-equation-read) and derives nothing from it with p's equalities, so its split gate counts it among the unread (rule t423-condnf-ctor-combined, READCTOR3 and READCTOR4), and answers KK-WAVE0-L3-UNSTATED where it meets, through p's read equalities, the symbols of k(a) and k(b) (rules t423-condnf-closure and t423-condnf-unread)"
-
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-unread-closure-dropped"
-while_waived = ["native/controls/c1222-ksplitgate4-t423-unread-bears-through-read/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1222's waived expectation: taken, the set is k(a)'s and k(b)'s symbols and sorts alone, which d1 = d2 does not meet, the split on whether k(b) is k(a)'s element is made and c1222 answers the conditioned list of k(b) cut by k(a) and c under their meet, against kore.k's KK-WAVE0-L3-UNSTATED and against c1222's end {c}; wherever the closure keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k derives what such a sentence decides with the sentences it reads"
+# the ticket again (krust krun of kdreadctor's kore.k plus answer.ts). Since UNSTG2 (k-rust-a8's
+# ruling G1b of 2026-12-02) the ground congruence closure of the equations meeting the closed set
+# (p(d1) = k(a), p(d2) = k(b), d1 = d2) puts k(b) and k(a) in one class, k(b) one value, so k(a)
+# matches k(b) (rule t12-ctor-equation-closure-meets) and kore.k answers {c}, c1222's end; it is no
+# longer waived (mac-worker krust krun of 0bc88b4a5f's kore.k plus answer.ts --expect, UNSTG2). Its
+# mutant, the set left unclosed (t423-condnf-unread-closure-dropped), measured once at c1222 under
+# UNSTG2's kore.k (UNSTG3): it splits and answers {\and(c, \ceil(\and(k(a), k(b)))), \and(k(b),
+# \not(k(a)))}, which in every model of the text, where k(a) = p(d1) = p(d2) = k(b), denotes {c}: a
+# difference of form only, no kill (k-rust-a8's CTORPREM), so CONDNFINJ's retirement of the mutant
+# as equivalent stands, and its entry is removed here as on main.
 
 # CONDNFNARROW (k-rust-a8's ruling of 2026-11-30): a no-junk sentence at a sort apart from the fact
 # is set aside only where it has a base (rule t423-condnf-nojunk-apart) and, since CONDNFNARROW2
@@ -494,30 +433,14 @@ reason = "the no-junk sentence \\or{D}(d1, \\bottom{D}()) makes d2 d1's element,
 # READCTOR4 (k-rust-a8's ruling of 2026-11-30): a constructor equation that alone decides the step's
 # fact. c1286's k(a) = k(b) at the start k(b) and c1287's k(a) = e at the start e each make the start
 # k(a)'s element, so it steps to c, and at c, which no sentence states apart from k(a), the end is
-# the cut \and(c, \not(k(a))) (each end.toml's argument). At c1286's start k(b) stands at the
-# equation's undecided verdict (rule t12-ctor-equation-undecided, READCTOR5), and at c1287 kore.k
-# applies the equation to no term, its start e being headed by no k; at each the split on whether
-# the start is k(a)'s element is made at a state the equation meets, and the split gate counts the
-# equation among the unread and keeps the ticket, the equation applying k and a of the split's left
-# side (rules t423-condnf-ctor-combined and t423-condnf-unread). Before READCTOR4 the gate counted
-# such an equation as read and kore.k split there, a conditioned list that cuts the start by k(a), a
-# fact the equation decides (krust krun of 8f18c3c0ae's and this branch's kore.k plus answer.ts,
-# READCTOR4).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1286-kreadctor4-t12-ctor-equation-decides-start/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "k(a) = k(b) makes the start k(b) k(a)'s element, so it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k (rule t12-ctor-equation-read), whose verdict at k(b), a against b, is undecided, so k(b) stands as written (rule t12-ctor-equation-undecided, READCTOR5) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR4 and READCTOR5)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1287-kreadctor4-t423-ctor-equation-decides-left/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k uses the equation at terms headed by k the evaluation builds, and the start e is none, so k(a)'s verdict at e is undecided for it; its split gate counts the equation among the unread, and it applies k and a of the split's left side, so it answers KK-WAVE0-L3-UNSTATED where the equation decides the fact it does not derive (rules t423-condnf-ctor-combined and t423-condnf-unread, READCTOR4)"
+# the cut \and(c, \not(k(a))) (each end.toml's argument). From READCTOR4 to UNSTG1 the split gate
+# counted the equation among the unread and kept the ticket at the split on whether the start is
+# k(a)'s element (rules t423-condnf-ctor-combined and t423-condnf-unread). Since UNSTG2 (k-rust-a8's
+# ruling G1b of 2026-12-02) kore.k derives what the equation decides: the ground congruence closure
+# of the equations meeting the fact's closed set puts the start and k(a) in one class, the start one
+# value, so k(a) matches it (rule t12-ctor-equation-closure-meets), and at c it leaves c meeting k(a)
+# open, so the gate takes the split there (rule t423-condnf-cc-open). Both reach their ends and are
+# no longer waived (mac-worker krust krun of 0bc88b4a5f's kore.k plus answer.ts --expect, UNSTG2).
 
 # READCTOR6 (k-rust-a8's condition of 2026-11-30 on READCTOR5's stand for every way the verdict can
 # stop): c1286's text with its equation in the \forall form, k(X) = k(a) where X = C, the match binding

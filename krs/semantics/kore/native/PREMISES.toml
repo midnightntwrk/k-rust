@@ -118,9 +118,6 @@ t423-condnf-unread-split-taken = ["ends"]
 # SPLITGATE3: an unread sentence written at a sort of the split's terms, applying none of their
 # symbols, not counted as bearing on the fact (rule t423-condnf-unread's clause (ii) dropped).
 t423-condnf-unread-sort-dropped = ["ends"]
-# SPLITGATE4: the set an unread sentence is tested against left unclosed over the read sentences
-# (rule t423-condnf-closure: L's and T's symbols and sorts alone).
-t423-condnf-unread-closure-dropped = ["ends"]
 # CONDNFNARROW: a no-junk sentence apart from the fact's element closure set aside with no base among
 # its disjuncts (rule t423-condnf-nojunk-apart's base test dropped).
 t423-condnf-nojunk-base-dropped = ["ends"]
