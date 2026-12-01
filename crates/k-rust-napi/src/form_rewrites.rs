@@ -12,7 +12,8 @@
 //!   those the case already holds identically, which are reported `reused`.
 //! - `markFreeConstructors`: those of `constructor{}()`, `functional{}()` and `injective{}()` it
 //!   lacks are added to each symbol declaration marked neither function nor constructor whose own
-//!   marks show no evaluation. This one takes a named hypothesis, "every non-function symbol is a
+//!   marks show no evaluation, other than one with no attribute at a sort carrying a sort hook.
+//!   This one takes a named hypothesis, "every non-function symbol is a
 //!   free constructor", of which all three marks are statements, and reports it
 //!   (`{ text, hypothesis, applied, left }`).
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
@@ -90,9 +91,11 @@ pub fn add_k_prelude(text: &str) -> Result<String, String> {
 ///   sentence order: `module`, `sentence` (its index among the module's sentences, every kind
 ///   counted), `symbol` (its name), `marks` (the attributes added, in the order written: those of
 ///   `constructor`, `functional` and `injective` it lacked) and `hypothesis` (the name above);
-/// - `left`: one object per declaration marked neither function nor constructor and left so,
-///   because a mark of its own shows it evaluated: `module`, `sentence`, `symbol`, and `mark`
-///   (`hooked-symbol`, or the attribute's name: `hook`, `sortInjection`, `anywhere`, ...).
+/// - `left`: one object per declaration marked neither function nor constructor and left so:
+///   `module`, `sentence`, `symbol`, `mark` and `reason` (in words, naming the symbol). `mark` is
+///   `hooked-symbol` or the name of an attribute of its own (`hook`, `sortInjection`, `anywhere`,
+///   ...), which shows it evaluated, or `result-sort-hook`: it carries no attribute and its
+///   result sort carries a `hook` attribute, which fixes that sort's elements.
 ///
 /// # Errors
 ///
@@ -218,6 +221,7 @@ fn left_json(left: &SymbolLeft) -> Value {
         "sentence": left.sentence,
         "symbol": left.symbol,
         "mark": left.mark,
+        "reason": left.reason,
     })
 }
 
