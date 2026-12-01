@@ -1067,6 +1067,44 @@ cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
 reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
 
+# FLOATFMT-K (2026-12-01): the reader and writer at formats other than binary32 and binary64, stated
+# from the format's own emax, minE and precision (fOverT, fClassL, fScale, fDatum, fSigOf). Each end
+# is written by meaning; kore.k gates every such format behind KK-WAVE0-S2-FLOAT-FORMAT (fFmtTk), which
+# it retires once its host krust computes FLOAT's exact arithmetic at those formats (e1's lane
+# krust-float-format: +, -, *, / at every format of fields >= 2, not on main at 3dbc0d282b). Each
+# waiver goes with that ticket. `reaches` is the ticket kore.k answers at the literal's format.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4090-floatfmtk-p20x4-below-threshold/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "t90 (3) gives a literal between p20x4's largest value MAX = (2^20 - 1) * 2^-12 and its threshold T = MAX + 2^-13 the value MAX under every sense (p20x4 a format like any other, kk:t141-float-thin-formats): the end is c(255.999755859375p20x4); kore.k answers the format ticket until krust computes p20x4's arithmetic (e1's krust-float-format)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4091-floatfmtk-p20x4-at-threshold/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "at p20x4's threshold T = 2^8 - 2^-13 t90's decided overflow-to-infinity names p20x4's positive infinity and t143's decided abs-infinity keeps it: the default end is c(Infinityp20x4); kore.k answers the format ticket until krust computes p20x4's arithmetic (e1's krust-float-format)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4092-floatfmtk-p11x5-least-subnormal/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "t90 (2) gives 6.0e-8p11x5 the nearest datum, p11x5's least subnormal 2^-24: the end is c(0.000000059604644775390625p11x5); kore.k answers the format ticket until krust computes p11x5's arithmetic (e1's krust-float-format)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4093-floatfmtk-p53x12-past-ten-400/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t728-float-exponent"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "1.0e400p53x12 and 1.0e-401p53x12 are normal data of p53x12 (t90 (2)) of exponents 1328 and -1333, which t728's decided exponent gives: the default end is c(1328, -1333); kore.k answers the format ticket until krust computes p53x12's arithmetic (e1's krust-float-format)"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1565-float-pow-negative-base/kore-k.toml"
