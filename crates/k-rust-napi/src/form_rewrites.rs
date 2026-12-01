@@ -140,8 +140,9 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`);
 /// - `left`: one object per symbol declaration marked neither function nor constructor whose
 ///   result sort carries a `hook` attribute, left unmarked with no axiom written for it, as
-///   `markFreeConstructors` leaves it: `module`, `sentence`, `symbol`, `mark`
-///   (`result-sort-hook`) and `reason`;
+///   `markFreeConstructors` leaves it, and per anywhere symbol at such a sort, left with no axiom
+///   (`markFreeConstructors` leaves it for its `anywhere` mark): `module`, `sentence`, `symbol`,
+///   `mark` (`result-sort-hook`) and `reason`;
 /// - `contradictions`: one object per pair of axioms of the control written that deny each other
 ///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
 ///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
@@ -154,7 +155,7 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///
 /// A text that does not parse; one with other than one module; a symbol of another class than
 /// function, constructor, kompile's sort injection or an anywhere symbol as kompile declares one
-/// (it gets a constructor's axioms and no mark), an axiom whose `symbol-overload` attribute names
+/// (it gets a constructor's axioms and no mark, except at a hooked sort, where it is left), an axiom whose `symbol-overload` attribute names
 /// an anywhere symbol and is not kompile's overload equation, a symbol with an attribute the
 /// classification does not know, a constructor with sort parameters, an axiom equating a
 /// constructor's
