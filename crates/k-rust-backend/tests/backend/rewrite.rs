@@ -8025,33 +8025,36 @@ fn assert_indeterminate_on_unevaluated_prepare(result: &ExecutionResult) {
     );
 }
 
-/// The reading a default run of `equation_requires_budget_definition` records beside its other
-/// diagnostics: its constructors (`stackState`, `cons`, `nil`) are written with their one-value
-/// sentences (form F1), so the run's use of their terms' one value rests on kk:t400's
-/// `one-value` (ruling a8 (1)), not on a budget.
+/// The reading a default run of `equation_requires_budget_definition` records where it decides a
+/// `prepare` instance held: the instance binds `S` to the chain, a term of constructors (`cons`,
+/// `nil`) written with their one-value sentences (form F1), and `S` stands in its `requires`
+/// (`size(S)`), which is decided with the chain written for `S`. Using the instance rests on the
+/// chain denoting one element, kk:t400-ctor-functional's `one-value` (ruling a8 (ii), the
+/// equation-instance site), not on a budget. Where the budget leaves both instances undecided,
+/// no instance is used and nothing rests on the count: the run records no reading
+/// ([`assert_records_no_count`]).
 fn budget_run_reading() -> BackendDiagnostic {
     BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
 }
 
-/// `diagnostics` without [`budget_run_reading`], after asserting it is among them.
-fn without_budget_run_reading(diagnostics: &[BackendDiagnostic]) -> Vec<BackendDiagnostic> {
+/// Asserts [`budget_run_reading`] is not among `diagnostics`: an undecided instance asks nothing
+/// of the counts it owes (ruling a8, the equation-instance site). The contrast is
+/// `equation_requires_within_budget_emits_no_exhaustion`, the same chain and equations within
+/// budget, where `prepare-ok`'s instance holds and the run records the reading.
+fn assert_records_no_count(diagnostics: &[BackendDiagnostic]) {
     assert!(
-        diagnostics.contains(&budget_run_reading()),
-        "the run records t400's one-value: {diagnostics:?}"
+        !diagnostics.contains(&budget_run_reading()),
+        "an undecided instance records no t400 reading: {diagnostics:?}"
     );
-    diagnostics
-        .iter()
-        .filter(|diagnostic| **diagnostic != budget_run_reading())
-        .cloned()
-        .collect()
 }
 
 /// The diagnostics are exactly one budget exhaustion over `Predicates` for each `prepare`
-/// equation, each qualified by the equation it left unapplied, beside [`budget_run_reading`]; the
-/// repeated attempts on the same redex report the same fact once.
+/// equation, each qualified by the equation it left unapplied, and no reading
+/// ([`assert_records_no_count`]); the repeated attempts on the same redex report the same fact
+/// once.
 fn assert_only_prepare_exhaustions(run: &EquationRequiresRun, limit: usize) {
-    let diagnostics = without_budget_run_reading(&run.diagnostics);
-    let diagnostics = diagnostics.as_slice();
+    assert_records_no_count(&run.diagnostics);
+    let diagnostics = run.diagnostics.as_slice();
     let exhaustion = BackendDiagnostic::SimplificationBudgetExhausted {
         limit,
         subject: BudgetSubject::Predicates,
@@ -8083,7 +8086,7 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
     // The single leaf's path emitted every diagnostic; it records each distinct one once, so the
     // budget exhaustion the two qualified rules share appears once, before both qualifiers.
     let mut path = Vec::new();
-    for diagnostic in &without_budget_run_reading(&run.diagnostics) {
+    for diagnostic in &run.diagnostics {
         if !path.contains(diagnostic) {
             path.push(diagnostic.clone());
         }
@@ -8091,13 +8094,10 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
     assert_eq!(path.len(), 3, "{path:?}");
     // The step that reached it left an undefined sub-case beside it (`leaves[0]`, where
     // `\ceil(prepare(S))` fails), whose right-hand side may have no value and whose instances no
-    // solver refutes: it took `applied-blocks`, recorded first. The leaf's path records
-    // [`budget_run_reading`] too.
+    // solver refutes: it took `applied-blocks`, recorded first. The leaf's path records no
+    // [`budget_run_reading`] either.
     path.insert(0, applied_blocks_reading());
-    assert_eq!(
-        without_budget_run_reading(&run.result.leaves[1].diagnostics),
-        path
-    );
+    assert_eq!(run.result.leaves[1].diagnostics, path);
 }
 
 #[test]

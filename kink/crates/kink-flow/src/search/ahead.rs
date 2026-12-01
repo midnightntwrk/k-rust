@@ -47,6 +47,9 @@ pub(super) struct WorkerParts<'a> {
     pub(super) authors: &'a RuleAuthors,
     pub(super) schedule: ScheduleMode,
     pub(super) options: CampaignOptions,
+    /// The waived programs' ids, whose sides the ticket rule leaves to the waived phase
+    /// (`BaselineRunner::call_ordered`).
+    pub(super) waived: BTreeSet<String>,
     /// A test's holds of rest jobs made ahead ([`crate::results::AHEAD_HOOKS`]), read on the
     /// calling thread.
     #[cfg(test)]
@@ -116,6 +119,7 @@ pub(super) fn worker_call<'a>(
             &mut first,
             &kink_campaign::MutantStarts::new(),
             stops,
+            &parts.waived,
         )
         .ok();
     if cancel.is_some_and(CancelHandle::is_cancelled) {
@@ -880,6 +884,7 @@ impl<'a> Search<'a, '_> {
             authors: self.runner.authors(),
             schedule: self.schedule,
             options: self.call_options(),
+            waived: self.waived_ids(),
             #[cfg(test)]
             hooks: crate::results::AHEAD_HOOKS.with(|hooks| hooks.borrow().clone()),
             #[cfg(test)]

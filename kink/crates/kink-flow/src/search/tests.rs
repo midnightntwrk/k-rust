@@ -409,6 +409,7 @@ fn tier_one_follows_the_record() {
         difference: Value::Null,
         cause: None,
         open_application: false,
+        ticket: false,
         smt_unknowns: 0,
         decider_smt_unknowns: 0,
         allowance_bytes: None,

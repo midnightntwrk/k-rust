@@ -3963,6 +3963,21 @@ impl BackendDefinition {
                     .copied()
                     .unwrap_or_default();
                 let name = symbol.name.as_str();
+                // An F1 written at less than every instance, over its axiom's sort variables,
+                // which stand for any sort there (`StatedSymbolFacts::one_value_at`).
+                let one_value_instances = stated_facts
+                    .one_value_instances(name)
+                    .map(|instance| {
+                        let mut variables = BTreeSet::new();
+                        for sort in instance {
+                            kore_sort_variables(sort, &mut variables);
+                        }
+                        instance
+                            .iter()
+                            .map(|sort| internalize_sort(sort, &sorts, &variables))
+                            .collect::<Result<Vec<_>, _>>()
+                    })
+                    .collect::<Result<BTreeSet<_>, _>>()?;
                 let stated = StatedSymbolFacts::new(
                     stated_facts.one_value(name),
                     stated_facts.one_way(name),
@@ -3971,7 +3986,8 @@ impl BackendDefinition {
                         .into_iter()
                         .map(Name::from)
                         .collect(),
-                );
+                )
+                .with_one_value_instances(one_value_instances);
                 let attributes = symbol_attributes(name, attributes, facts, stated)?;
                 validate_binder_attribute(&attributes, &argument_sorts, &sorts)?;
                 let internal = Arc::new(Symbol {
@@ -6428,6 +6444,20 @@ fn rule_sentence_indices(module: &kore::Module) -> Vec<usize> {
         })
         .map(|(index, _)| index)
         .collect()
+}
+
+/// Adds the name of every sort variable of `sort` to `variables`.
+fn kore_sort_variables(sort: &kore::Sort, variables: &mut BTreeSet<Name>) {
+    match sort {
+        kore::Sort::Variable(name) => {
+            variables.insert(Name::from(name.as_str()));
+        }
+        kore::Sort::Application { arguments, .. } => {
+            for argument in arguments {
+                kore_sort_variables(argument, variables);
+            }
+        }
+    }
 }
 
 pub(crate) fn internalize_sort(
