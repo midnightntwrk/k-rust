@@ -4229,8 +4229,8 @@ export interface KoreConstructorMarked {
 
 /**
  * One symbol declaration marked neither function nor constructor that `markFreeConstructors`
- * left so: a mark of its own shows its applications are evaluated, or it carries no attribute and
- * its result sort carries a sort hook, which fixes that sort's elements.
+ * left so: a mark of its own shows its applications are evaluated, or its result sort carries a
+ * sort hook, which fixes that sort's elements, whatever other attributes it carries.
  */
 export interface KoreSymbolLeft {
   module: string
@@ -4373,6 +4373,11 @@ export interface KoreShapeConversion {
   text: string
   applied: KoreShapeAdded[]
   skipped: KoreNoJunkSkipped[]
+  /**
+   * Each symbol marked neither function nor constructor whose result sort carries a sort hook,
+   * left unmarked with no axiom written for it (mark `result-sort-hook`), in sentence order.
+   */
+  left: KoreSymbolLeft[]
   /**
    * The control's contradicting axiom pairs, reported on every run, a run on `kompileShape`'s own
    * output included (where `applied` is empty): a consumer must not take the control as consistent
