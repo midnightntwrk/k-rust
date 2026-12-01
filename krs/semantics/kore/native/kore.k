@@ -5477,7 +5477,35 @@ module KORE-NATIVE
   // NONGROUND): at each valuation such a start denotes one element, its variables theirs
   // (kk:t750-element-variable (2)), and section 4b reads it. Any other start answers the gate's
   // ticket, KK-WAVE0-S2-NONGROUND at a variable among them.
-  rule <k> groundChecked(false, S:KoreSort, P:KorePattern) => ngChecked(ngStart(Sy, At, P), S, P) </k> <symbols> Sy </symbols> <attrs> At </attrs>
+  // The whole text before that gate (MODELFIRST; k-rust-a8's ruling (a) of 2026-12-02, binding). A
+  // start that reaches here passed sortChecked: it is a pattern of the signature, valid. The ground
+  // gate's refusal and section 4b's KK-WAVE0-S2-NONGROUND at it are kore.k's own incompleteness, a
+  // ticket, no fact about the text. Whether the theory has a model does not depend on which valid
+  // start is asked about (NOMODEL): where a whole-text check holds, the end of every valid start is
+  // that no model, under the same id set modelOf answers (NOMODELSET). So modelOf's whole-text checks
+  // (wholeNoModel, below, the same function modelOf reads, of the same cells, never of the start) are
+  // read first (rule a8-modelfirst-whole-before-gate); where one holds the answer is their no model
+  // (rule a8-modelfirst-whole-nomodel), and where none holds the gate and the rest run as before (rule
+  // a8-modelfirst-whole-model; a start ngStart admits reaches modelOf, which finds the same empty set
+  // and goes on). The two answers are dispatched on one Bool, so neither depends on an order. t463's
+  // refusal stays before this (rule t463-start-refused at sortChecked; ruling (b) of the same day): a
+  // start that is no pattern of the signature has no denotation, and t463 (3) says no model question
+  // is said of it; nor does a construct ticket of sortOf move here (the start's validity is unknown
+  // there). The alternative, gate first (MUTATIONS.toml a8-modelfirst-gate-first-taken), differs only
+  // where kore.k would answer the gate's ticket. Control native/controls/c4311-modelfirst-ng-start-
+  // bottom-axiom-nomodel: c4024's text, whose axiom \bottom{S}() leaves no model, at the start f(X:S),
+  // f a function the gate refuses at a variable: nomodel(kk:t840-axiom-denotes-empty-set), strict.
+  syntax KItem ::= ngWhole(Set, KoreSort, KorePattern)          [symbol(ngWhole)]
+                 | ngWholeBy(Bool, Set, KoreSort, KorePattern)  [symbol(ngWholeBy)]
+  rule [a8-modelfirst-whole-before-gate]: <k> groundChecked(false, S:KoreSort, P:KorePattern) => ngWhole(wholeNoModel(convCtx(ctxOf(St, At, Sy), St Hs), St, Hs, At, Sy), S, P) </k>
+       <stated> St:List </stated>
+       <rules> Hs:List </rules>
+       <attrs> At:Map </attrs>
+       <symbols> Sy:Map </symbols>
+  rule <k> ngWhole(Ids:Set, S:KoreSort, P:KorePattern) => ngWholeBy(Ids =/=K .Set, Ids, S, P) </k>
+  rule [a8-modelfirst-whole-nomodel]: <k> ngWholeBy(true, Ids:Set, _, _) => .K </k>
+       <answer> _ => nomodel(Ids) </answer>
+  rule [a8-modelfirst-whole-model]: <k> ngWholeBy(false, _, S:KoreSort, P:KorePattern) => ngChecked(ngStart(Sy, At, P), S, P) </k> <symbols> Sy </symbols> <attrs> At </attrs>
   rule <k> ngChecked(true, S:KoreSort, P:KorePattern) => groundChecked(true, S, P) </k>
   rule <k> ngChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
        <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
