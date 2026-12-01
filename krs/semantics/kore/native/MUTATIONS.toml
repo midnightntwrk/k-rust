@@ -5903,8 +5903,8 @@ id = "t31-hook-eq-int-div-zero-unread"
 misunderstanding = "a division hook's application at a zero divisor inside a hook's own sentence is left unread, as if no entry stated it, though kk:t31-int-division (settled, hook-value) states that at B = 0 none of INT.tdiv, INT.tmod, INT.ediv and INT.emod has a value: an equality one side of which denotes none and the other an integer is false at that valuation, and a sentence stated there (premise \\top) leaves the text no model by t31's stated absence (k-rust-a8's ruling for c3950, HOOKSUP; kore.k section 9, rule t31-hook-eq-int-div-zero-none, HOOKSUP2). One-site edit removing the rule (hDivNone is never made, so the valuation stays open). Expected killers native/controls/c3950-hookeq2-t340-undecided-hook-equated (quot(X, Y) = minus(X, Y)) and native/controls/c3954-hooksup2-t31-div-zero-unapplied (quot(X, Y) = X): each end nomodel [kk:t31-int-division, kk:t340-hook-eq-values], taken nomodel [kk:t340-hook-eq-values] alone, a different decided id set, so a kill by value (k-rust-a8, NOMODELSET). Kill measured by value at both (HOOKSUP2, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect): c3950 and c3954 nomodel [kk:t340-hook-eq-values] [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValue) => hDivNone'''
-  replace = '''  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValue) => hNoValue'''
+  find = '''  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValueStated) => hDivNone'''
+  replace = '''  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValueStated) => hNoValueStated'''
 
 [[mutation]]
 id = "hook-eq-false-rank-blind"

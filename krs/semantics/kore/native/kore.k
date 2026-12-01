@@ -11038,9 +11038,10 @@ module KORE-NATIVE
   rule hbApp(true, H, hbVals(L)) => hbAppBy(hbListHook(H) orBool hbSetHook(H), H, L)
   rule hbApp(_, _, _) => hNone [owise]
   rule hbAppBy(false, H, L) => hbIntVal(intDivHook(H), hookValue(H, L))
-  // A division hook's no value (divDom's h2None at a zero divisor) is kk:t31-int-division's stated
-  // absence (HOOKSUP2): hDivNone, which hbAtBy reads (rule t31-hook-eq-int-div-zero-fails).
-  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValue) => hDivNone
+  // A division hook's no value (divDom's h2NoneStated at a zero divisor, hNoValueStated since H2NONE)
+  // is kk:t31-int-division's stated absence (HOOKSUP2): hDivNone, which hbAtBy reads (rule
+  // t31-hook-eq-int-div-zero-fails).
+  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValueStated) => hDivNone
   rule hbIntVal(_, V) => V [owise]
   rule hbAppBy(true, H, L) => hbList(H, L)
   // A list value (HOOKEQ4): hSeq(L), L its items in order, each an integer or a Boolean read
