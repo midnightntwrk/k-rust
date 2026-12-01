@@ -1182,13 +1182,10 @@ cites = "kk:t692-claim-sentence"
 ticket = "KK-WAVE0-S2-CLAIM"
 reason = "t692 (2): a claim is no axiom of the module's theory and adds no step, so go => c alone runs and the end is {c}; kore.k answers the claim ticket at a claim sentence in scope"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1063-sort-library-constructor-sorts/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t782-unification-world"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the connective ticket (KK-WAVE0-S2-SIDE before KDRENAME2; re-measured at kdrename2, krust krun on mac-worker, answer.ts)"
+# KDSIDE3 (2026-12-01): kore.k reads a left side's \exists of a predicate in which its variable is not
+# free (rule t234-lhs-pred-read; kk:t782-unification-world, every carrier non-empty): c1063 equals its
+# end c(#istream(0), #sint) (krust krun of kore.k at kdside3 53d8945e0c on mac-worker, answer.ts
+# --expect), and its waiver is gone. Its mutant t782-exists-empty-carrier-taken answers {go} there.
 
 # A settled control kore.k does not reach yet (KDVALUE2D, 2026-11-29; e5's c1304, whose departure row
 # KCore's rel51 drops). `reaches` is kore.k's answer by krust krun of this branch's kompiled kore.k
