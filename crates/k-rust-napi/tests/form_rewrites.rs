@@ -231,7 +231,14 @@ fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_on
     );
     assert_eq!(
         marked["left"],
-        json!([{ "module": "M", "sentence": 3, "symbol": "inj", "mark": "sortInjection" }])
+        json!([{
+            "module": "M",
+            "sentence": 3,
+            "symbol": "inj",
+            "mark": "sortInjection",
+            "reason": "symbol inj carries sortInjection, which shows its applications are \
+                       evaluated, so it is no free constructor",
+        }])
     );
     assert_eq!(
         text_of(&marked),
@@ -346,6 +353,7 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
     ids.sort();
     let (mut changed, mut unchanged, mut symbols, mut with_left) = (0, 0, 0, 0);
     let mut refused = Vec::new();
+    let mut left_at_hooked = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -367,8 +375,17 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
                     changed += 1;
                     symbols += marked;
                 }
-                if !result["left"].as_array().unwrap().is_empty() {
+                let left = result["left"].as_array().unwrap();
+                if !left.is_empty() {
                     with_left += 1;
+                }
+                let at_hooked: Vec<&str> = left
+                    .iter()
+                    .filter(|entry| entry["mark"] == "result-sort-hook")
+                    .map(|entry| entry["symbol"].as_str().unwrap())
+                    .collect();
+                if !at_hooked.is_empty() {
+                    left_at_hooked.push(format!("{id} {at_hooked:?}"));
                 }
             }
             Err(error) => {
@@ -382,10 +399,89 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
     }
     eprintln!(
         "{} controls: {changed} changed ({symbols} symbols marked), {unchanged} unchanged, {} \
-         refused {refused:?}, {with_left} with symbols left",
+         refused {refused:?}, {with_left} with symbols left, {} with a bare symbol left at a \
+         hooked sort {left_at_hooked:?}",
         ids.len(),
-        refused.len()
+        refused.len(),
+        left_at_hooked.len()
     );
+}
+
+/// The DEF text of the native control `id`, after the two meaning-preserving rewrites.
+fn control_after_meaning_rewrites(id: &str) -> String {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls")
+        .join(id);
+    let case: toml::Value =
+        toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+    let text = match &case["inputs"]["DEF"] {
+        toml::Value::String(text) => text.clone(),
+        other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+    };
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    text_of(&added).to_owned()
+}
+
+/// The controls that declare the constants z and w with no attribute at YL, a sort hooked
+/// LIST.List: both are left (`result-sort-hook`, the reason naming each), while the bare constant
+/// q at the hookless S, and the cell symbols, are marked, so the hook is what leaves z and w.
+#[test]
+fn the_bare_constants_at_a_list_hooked_sort_are_left_in_each_control_that_declares_them() {
+    for (id, extra) in [
+        ("c2774-listcell-t446-list-nojunk-dropped", &[][..]),
+        ("c3570-condnfnarrow-cell-nojunk-apart-splits", &[][..]),
+        ("c3571-condnfnarrow-nojunk-no-base-nomodel", &[][..]),
+        (
+            "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+            &["Lbla", "Lblb", "Lblc"][..],
+        ),
+    ] {
+        let result = call(
+            form_rewrites::mark_free_constructors,
+            &control_after_meaning_rewrites(id),
+        );
+        let left: Vec<(&str, &str)> = result["left"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|left| {
+                (
+                    left["symbol"].as_str().unwrap(),
+                    left["mark"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            left,
+            [
+                ("inj", "sortInjection"),
+                ("Lblz", "result-sort-hook"),
+                ("Lblw", "result-sort-hook"),
+            ],
+            "{id}"
+        );
+        for entry in &result["left"].as_array().unwrap()[1..] {
+            let symbol = entry["symbol"].as_str().unwrap();
+            let reason = entry["reason"].as_str().unwrap();
+            assert!(
+                reason.starts_with(&format!(
+                    "symbol {symbol} carries no attribute and its result sort SortYL{{}} \
+                     carries hook{{}}(\"LIST.List\")"
+                )),
+                "{id}: {reason}"
+            );
+        }
+        let applied: Vec<&str> = result["applied"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|marked| marked["symbol"].as_str().unwrap())
+            .collect();
+        let mut expected = vec!["Lbly", "Lblys", "Lblq"];
+        expected.extend_from_slice(extra);
+        assert_eq!(applied, expected, "{id}");
+    }
 }
 
 #[test]
