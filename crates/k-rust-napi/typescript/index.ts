@@ -25,6 +25,7 @@ import {
   koreSentenceAttributeStringNative,
   koreSentenceLocationNative,
   koreSentencesEqualNative,
+  krustNomodelTermNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
   parseKoreDefinitionNative,
@@ -3108,6 +3109,17 @@ export function kastToken(text: string, sort: string): Kast {
 }
 
 /**
+ * kore.k's answer `nomodel(S)` of a theory with no model, `S` the K `Set` of the catalogue entries'
+ * full ids `entries` (a nomodel record's `reasons`, by their `value`s), built by k-rust's one
+ * builder (`k_rust::direct_answer::nomodel_term`): a function of the set, so the ids' order and
+ * repetitions do not change it. Print it with `printKast`. Throws for an empty `entries`: a theory
+ * has no model by at least one ruling.
+ */
+export function nomodelTerm(entries: string[]): Kast {
+  return JSON.parse(krustNomodelTermNative(entries)) as Kast
+}
+
+/**
  * The value a K `String` token denotes: its text's quotes removed and each escape decoded by
  * k-rust's decoder of K's `String` literals (`\"`, `\\`, `\n`, `\x41`, `é`, an octal `\101`,
  * ...), so a caller never unquotes a token itself. The token's sort must be K's `String`; a term
@@ -3538,7 +3550,8 @@ export interface ExpectedEnd {
   assignment: Record<string, string> | null
   kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
-   * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
+   * An open end's ids in written order (a single string is one id); the ids of `nomodel`, a set
+   * of entry ids (a singleton included), sorted by code point, each once; the one id of
    * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
    * none for `finals`.
    */
