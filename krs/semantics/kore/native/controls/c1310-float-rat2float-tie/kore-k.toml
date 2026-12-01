@@ -21,10 +21,11 @@
 #   round in opposite directions, so no rule that rounds every tie one way gives both.
 #   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
 #   final (kk:t06-final-configuration). The end is {c(16777216.0p24x8, 16777220.0p24x8)}, settled.
-#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
-#   answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
-#   as at c1569. Once the host evaluates it, this control tells ties to even from ties down, up, towards
-#   zero and away from zero.
+#   What kore.k answers today. krust's backend, kore.k's host, evaluates FLOAT.rat2float since RAT2FLOAT
+#   (main 232fd3663b), but kore.k's rule for the hook (fR2f) still answers the host ticket
+#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT in place of calling it, the waiver of this control in
+#   native/FLOW.toml, as at c1569. Once fR2f calls the host, this control tells ties to even from ties
+#   down, up, towards zero and away from zero.
 
 [inputs]
 DEF = { "$file" = "c1310-float-rat2float-tie.kore" }
