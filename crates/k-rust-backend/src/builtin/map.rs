@@ -932,14 +932,16 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option
     }
 }
 
-/// Whether `M <=Map M`, a map term compared with itself, takes `true`. The term is the same on
-/// both sides, so the count of the values a constructor in it denotes is the same on both:
-/// that `true` asks nothing of kk:t400-ctor-functional (ruling a8, which sites ask t400: a term
-/// compared with itself does not ask), as `KEQUAL`'s `true` on one term does not. A hookless
-/// literal in it is still asked kk:t440-hookless-token-dv's sentence (b), as
-/// [`Term::at_most_one_element_read`] asks it.
+/// Whether `M <=Map M`, a map term compared with itself, takes `true`. The application compares
+/// each map `M` denotes with each: `true` holds where `M` denotes one map, as a variable does and
+/// a term does in which no count rests on a reading. Where `M` holds a constructor no written
+/// sentence states one value of, or a hookless literal, it denotes one map only under
+/// kk:t400-ctor-functional's `one-value`, or kk:t440-hookless-token-dv's sentence (b), and a
+/// term compared with itself is no exception (ruling a8, which sites ask t400 (3')): each is
+/// asked here, as [`Term::at_most_one_element_read`] asks it, and as `KEQUAL`'s `true` on one
+/// term asks it.
 fn self_inclusion_read(map: &Term) -> bool {
-    !map.holds_hookless_literal() || crate::hookless::decides().is_some()
+    map.at_most_one_element_read()
 }
 
 /// Whether each binding of a closed left map is a binding of the right one, or `None` when that
@@ -1680,14 +1682,14 @@ mod tests {
         );
     }
 
-    /// `M <=Map M`, a map term holding constructors no written sentence states one value of
-    /// compared with itself, is `true` asking nothing of kk:t400-ctor-functional (ruling a8,
-    /// which sites ask t400: a term compared with itself does not ask), so a strict run does not
-    /// stop there. Its contrast differs only in comparing `M` with another term, a map holding
-    /// `M`'s binding and one more: its `true` reads `M`'s binding as the other's, which rests on
-    /// `one-value`, and a strict run stops at it.
+    /// `M <=Map M`, a map term compared with itself, is `true` only where `M` denotes one map
+    /// (ruling a8, which sites ask t400 (3')). A map variable does, in every reading: a strict
+    /// run takes `true` and stops nowhere. A map holding constructors no written sentence states
+    /// one value of does only under kk:t400-ctor-functional's `one-value`: a strict run stops at
+    /// it, and a default-mode run takes `true` and records the reading, as it does comparing
+    /// `M` with a map holding `M`'s binding and one more.
     #[test]
-    fn a_map_included_in_itself_asks_no_constructor_count() {
+    fn a_map_included_in_itself_asks_a_constructor_count_unless_it_denotes_one_map() {
         use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
         let int = Sort::simple("SortInt");
         let constructor = |name: &str, sort: &str, argument: &str| {
@@ -1720,12 +1722,16 @@ mod tests {
             ],
             None,
         );
+        let variable = Term::variable(Variable::new("M", Sort::simple("SortMap")));
         let truth = Ok(Some(bool_term(true)));
 
         let strict = ReadingScope::enter(ReadingMode::Strict);
-        assert_eq!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert_eq!(
+            inclusion(&[variable.clone(), variable.clone()], None),
+            truth
+        );
         assert_eq!(strict.opened(), None);
-        assert_ne!(inclusion(&[map.clone(), larger.clone()], None), truth);
+        assert_ne!(inclusion(&[map.clone(), map.clone()], None), truth);
         assert_eq!(
             strict.opened(),
             Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
@@ -1733,8 +1739,13 @@ mod tests {
         drop(strict);
 
         let default = ReadingScope::enter(ReadingMode::Default);
-        assert_eq!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert_eq!(inclusion(&[variable.clone(), variable], None), truth);
         assert!(default.readings().is_empty());
+        assert_eq!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert_eq!(default.readings(), [ONE_VALUE]);
+        drop(default);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
         assert_eq!(inclusion(&[map, larger], None), truth);
         assert_eq!(default.readings(), [ONE_VALUE]);
     }

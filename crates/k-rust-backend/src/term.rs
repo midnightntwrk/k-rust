@@ -335,6 +335,25 @@ impl ConstructorCountAsks {
         .flatten()
         .all(|reading| constructor_one_value_answer(reading) == Answer::Read)
     }
+
+    /// [`Self::read`] at a site whose weaker statement holds in every reading of the count
+    /// (`open_point::value_count_decides_symbolically`): a default-mode scope takes and records
+    /// each reading owed, and anywhere else (strict, work no run answers with, a named
+    /// `at-least-one`) the answer is no without stopping, the site keeping its weaker statement.
+    /// True, asking nothing, where nothing is owed.
+    #[must_use]
+    pub(crate) fn read_symbolically(self) -> bool {
+        use crate::open_point::{ValueCountReading, value_count_decides_symbolically};
+        [
+            self.functional_axiom
+                .then_some(ValueCountReading::FunctionalAxiom),
+            self.one_value
+                .then_some(ValueCountReading::ConstructorOneValue),
+        ]
+        .into_iter()
+        .flatten()
+        .all(value_count_decides_symbolically)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

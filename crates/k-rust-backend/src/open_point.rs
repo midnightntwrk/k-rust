@@ -2962,6 +2962,26 @@ pub(crate) fn value_count_answer(reading: ValueCountReading) -> Answer {
     answer(reading.point(), &[reading.reading()])
 }
 
+/// Whether a site whose weaker statement holds in every reading of the count takes `reading`
+/// for its stronger one ([`decides_symbolically`]): where an application is read as at most one
+/// element the site states the stronger fact (an equality `X = t`), and elsewhere the weaker
+/// one, which holds whatever the count (a membership `X ∈ t`). A default-mode scope takes the
+/// reading and records it; a strict scope, work no run answers with, and a scope whose named
+/// readings name another reading of the parameter (`at-least-one`) take none and stop nowhere,
+/// the site keeping the weaker statement.
+#[must_use]
+pub(crate) fn value_count_decides_symbolically(reading: ValueCountReading) -> bool {
+    let point = reading.point();
+    let reading = reading.reading().reading;
+    match named_reading(point) {
+        Some(named) if named != reading && named != REST => {
+            holds_in_every_reading();
+            false
+        }
+        _ => decides_symbolically(point, &[Some(reading)]),
+    }
+}
+
 /// Whether work that uses the one way of a symbol whose one way rests on `injective{}()` alone
 /// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`: two applications at
 /// arguments of which some pair is apart are apart, and `f(s̄) = f(t̄)` with one side defined is

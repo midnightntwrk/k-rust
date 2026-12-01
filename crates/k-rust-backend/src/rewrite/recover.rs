@@ -598,9 +598,20 @@ pub(crate) fn collection_unification_definedness(
 /// configuration variable.
 ///
 /// Rule variables left unbound by ordinary matching become fresh variables in the successor. The
-/// resulting equality is retained on the applied branch and negated on its complementary branch.
+/// resulting condition is retained on the applied branch and negated on its complementary branch.
 /// Function-like fragments additionally retain the definedness conditions produced by their
 /// `ceil` theory.
+///
+/// The configuration variable `X` denotes one element, and the rule's term `t` matches it exactly
+/// where that element is one of `t`'s: `X ∈ t`, which holds in every reading of the count of
+/// `t`'s values. `X = t` says more, that `t` denotes `X` alone, and is `X ∈ t` only where `t`
+/// denotes at most one element. Where that rests on a reading of a constructor's count
+/// (kk:t400-ctor-functional's `one-value`, or kk:t397's `functional-axiom`), which condition
+/// the branch keeps is the site's ask of that reading (ruling a8, which sites ask t400 (1)):
+/// taken (and recorded) by a default-mode run, the branch keeps `X = t`, which the solver
+/// reasons with; elsewhere it keeps `X ∈ t`, opaque to the solver, so a query holding it is
+/// `Approximate`, and nothing stops. The reading is asked once every pair is otherwise
+/// recovered, so a decline asks nothing.
 pub(super) fn recover_functional_symbolic_match(
     definition: &BackendDefinition,
     rule: &RewriteRule,
@@ -616,7 +627,7 @@ pub(super) fn recover_functional_symbolic_match(
         let TermKind::Variable(configuration_variable) = configuration_term.kind() else {
             return None;
         };
-        if !is_functional_pattern(&rule_term)
+        if functional_pattern_owing(&rule_term).is_none()
             || rule_term
                 .attributes()
                 .variables
@@ -633,7 +644,7 @@ pub(super) fn recover_functional_symbolic_match(
     let (substitution, fresh_variables) =
         freshen_unbound_rule_variables(rule, pattern, substitution, fresh_counter, one_state);
 
-    let mut conditions = Vec::new();
+    let mut recovered = Vec::new();
     for (rule_term, configuration_term) in remainder {
         let rule_term = substitute(rule_term, &substitution);
         let configuration_term = substitute(configuration_term, &substitution);
@@ -643,7 +654,7 @@ pub(super) fn recover_functional_symbolic_match(
         let TermKind::Variable(configuration_variable) = configuration_term.kind() else {
             return None;
         };
-        debug_assert!(is_functional_pattern(&rule_term));
+        let owed = functional_pattern_owing(&rule_term)?;
         debug_assert!(
             definition
                 .sort_graph()
@@ -655,7 +666,16 @@ pub(super) fn recover_functional_symbolic_match(
         } else {
             Vec::new()
         };
-        conditions.push(Predicate::Equals(configuration_term, rule_term));
+        recovered.push((configuration_term, rule_term, owed, definedness));
+    }
+
+    let mut conditions = Vec::new();
+    for (configuration_term, rule_term, owed, definedness) in recovered {
+        conditions.push(if owed.read_symbolically() {
+            Predicate::Equals(configuration_term, rule_term)
+        } else {
+            Predicate::In(configuration_term, rule_term)
+        });
         for predicate in definedness {
             if matches!(
                 &predicate,
@@ -1891,6 +1911,93 @@ mod tests {
             assert_eq!(stopped_since(&mark), None);
             assert!(!is_functional_pattern(&unit));
             assert!(stopped_since(&mark).is_some());
+        }
+    }
+
+    /// A configuration variable `X` matched by the rule's constructor term `c(Y)` keeps
+    /// `X = c(Y)` only where `c(Y)` is read as one element, which for `c`, a constructor no
+    /// written sentence states one value of, is kk:t400-ctor-functional's `one-value` (ruling
+    /// a8, which sites ask t400 (1)): a default-mode run takes it and records it. A strict run,
+    /// and work outside a run, keep `X ∈ c(Y)`, which holds in every reading, and stop nowhere.
+    /// The contrast differs only in the head: `w`'s one value is written (form F1) at a sort the
+    /// reader's test does not select, so `X = w(Y)` is kept in every scope, asking nothing.
+    #[test]
+    fn a_variable_matched_by_a_constructor_term_is_equal_to_it_only_where_its_count_is_read() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope, stopped_since, stops};
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortK{} []
+                symbol c{}(SortK{}) : SortK{} [constructor{}()]
+                symbol w{}(SortK{}) : SortK{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, w{}(K0:SortK{}))) []
+                axiom{} \rewrites{SortK{}}(
+                    \and{SortK{}}(c{}(Y:SortK{}), \top{SortK{}}()),
+                    Y:SortK{}
+                ) []
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+        let term = |source: &str| {
+            definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                    &[],
+                )
+                .expect("the term internalizes")
+        };
+        let rule = definition
+            .rewrite_theory()
+            .values()
+            .flat_map(|groups| groups.values())
+            .flatten()
+            .next()
+            .map(|stored| stored.rule.clone())
+            .expect("the rewrite rule is indexed");
+        let x = term("X:SortK{}");
+        let pattern = Pattern {
+            term: x.clone(),
+            constraints: Vec::new(),
+        };
+        let recovered = |rule_term: &Term| {
+            recover_functional_symbolic_match(
+                &definition,
+                &rule,
+                &pattern,
+                Substitution::new(),
+                &[(rule_term.clone(), x.clone())],
+                &mut crate::fresh::FreshCounter::default(),
+                true,
+            )
+            .expect("the match is recovered")
+            .1
+        };
+        let resting = term("c{}(Y:SortK{})");
+        let written = term("w{}(Y:SortK{})");
+        let equal = |rule_term: &Term| vec![Predicate::Equals(x.clone(), rule_term.clone())];
+        let member = |rule_term: &Term| vec![Predicate::In(x.clone(), rule_term.clone())];
+
+        let mark = stops();
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(recovered(&resting), member(&resting));
+            assert_eq!(recovered(&written), equal(&written));
+            assert!(strict.readings().is_empty() && strict.opened().is_none());
+        }
+        {
+            let withholding = ReadingScope::withholding();
+            assert_eq!(recovered(&resting), member(&resting));
+            assert!(withholding.readings().is_empty());
+        }
+        assert_eq!(stopped_since(&mark), None);
+        {
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(recovered(&written), equal(&written));
+            assert!(default.readings().is_empty());
+            assert_eq!(recovered(&resting), equal(&resting));
+            assert_eq!(default.readings(), [ONE_VALUE]);
         }
     }
 }
