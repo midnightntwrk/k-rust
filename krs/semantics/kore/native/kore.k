@@ -8233,41 +8233,67 @@ module KORE-NATIVE
   // application only (cxUnread at coveredBy and uncoveredBy), and a constructor's term stood beside
   // it (mutation ctorprem3-unread-ctor-ignored; native/controls/c4380-ctorprem3-unread-ctor-
   // equation-no-model).
-  //   - The gate (a8's: could the unread form constrain what this end rests on). Bool-dispatched:
-  //     cxUnread first, then, only where it holds, whether a sentence no reader takes (UNREADEQ's
-  //     offSyms over the unread part of cxSens: no simplification, no readAxiom or ovlAxiom
-  //     sentence, none ovlInvRecord reads, less the constructor equations and the overload axioms
-  //     their readers hold) applies F and is not set aside below, then whether the result is a
-  //     value (coveredVal).
-  //   - Set aside: a no-junk sentence \or{S}(D1, .., Dn) (njAt) with a base (njBase) and no
-  //     over-count (njOnlyGens), the two conditions of rule [t423-condnf-nojunk-apart] (k-rust-a8's
-  //     ruling (5) of 2026-11-30, CONDNFNARROW2). It states only that every element of S is a
-  //     generator's value (t710 (2), (5)); it equates no two terms, and Q(Vs), F one of its
-  //     generators, is such a value in every model. Under the two conditions the elements the
-  //     generators build from the other sorts' carriers are, in a model of the other sentences, a
-  //     carrier of S at which every sentence kore.k reads at S holds and the no-junk sentence holds
-  //     too (that rule's argument): the sentence leaves the text a model wherever the read
-  //     sentences do, and every verdict kore.k decides holds in every model of the read sentences,
-  //     so in every model of the text, and the value denotes the finals there. Where either
-  //     condition fails (no base: S may be left empty; an over-count: S's carrier may be too
-  //     small for the read apartness) the sentence may leave the text no model, and it counts.
+  //   - The gate (a8's: could the unread form constrain what this end rests on). Bool-dispatched
+  //     over each sentence no reader takes (the unread part of cxSens: no simplification, no
+  //     readAxiom or ovlAxiom sentence, none ovlInvRecord reads): a no-junk sentence (njAt) is
+  //     judged as below; any other counts where cxUnread holds and it applies F (UNREADEQ's offSyms,
+  //     less the constructor equations and the overload axioms their readers hold). Then whether
+  //     the result is a value (coveredVal).
+  //   - Set aside: a no-junk sentence \or{S}(D1, .., Dn) (njAt, the form section 5b's no-junk
+  //     readers recognise) that lists F as a disjunct's generator (njLists), k-rust-a8's ruling of
+  //     2026-12-02 (CTORPREM3 gate, binding: an unread sentence applying constructor k answers the
+  //     ticket, other than a no-junk sentence that lists k as a disjunct). By meaning: the sentence
+  //     states only that every element of S is some generator's value (t710 (2), (5)); it equates
+  //     no two terms, and Q(Vs), F one of its generators, is such a value in every model, so it
+  //     neither touches Q(Vs)'s value nor F's apartness (no term is equated with Q(Vs), and every
+  //     element Q(Vs) denotes is already in the sentence's union). Its only effect is on the whole
+  //     text, whether S's carrier can be what the read sentences need (no base: S left empty; an
+  //     over-count: S's carrier too small for the read apartness), and that is the whole-text
+  //     gates' question (rules [t423-condnf-nojunk-apart] and [t423-condnf-nojunk-count], CONDNFINJ's
+  //     inj test, the whole-text no-model union), not this application's. So a function or a
+  //     subsort at S (njNoOther, sortHasBelow) does not bring the sentence into F's gate either.
+  //     Since a no-junk disjunct applies its generator to bound variables only (njArgs), such a
+  //     sentence applies F exactly where it lists F. Before CTORPREM4 the sentence was set aside
+  //     only with a base and no over-count (CTORPREM3's own extension, a8 unruled),
+  //     so at a sort with a hook (Bool's no-junk sentence, finPlainSort) every constructor of the
+  //     sort answered KK-EQ-OFF-FORM, as did every generator of a sentence at a sort holding a
+  //     symbol it does not list (njNoOther).
+  //   - Held, the same ruling's other side: a no-junk sentence at F's result sort S that does not
+  //     list F (rule [ctorprem4-nojunk-omits-ctor-bears]). It applies no F, so cxUnread and offSyms
+  //     never see it, yet it bears on Q(Vs): every element of S is a listed generator's value, so
+  //     Q(Vs)'s element, where it has one, is one of theirs, and a read apartness of F from the
+  //     listed generators (written, or a reading's) then leaves the text no model
+  //     (native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel: k(b) one element, apart from a
+  //     and from b, beside \or{S}(a, b, \bottom)). kore.k does not decide here whether Q(Vs) can be
+  //     a listed generator's value, so the application answers the ticket. Only the sort S itself
+  //     is asked: a no-junk sentence at a sort above S (through inj) is the whole-text gates'
+  //     question, as above. So the scan runs at every constructor application, cxUnread no longer
+  //     a guard of the whole gate: it guards the offSyms test of the sentences of other forms, as
+  //     before.
   //   - A parametric constructor's application (an injection) is not on this path (ev reads an
   //     application with no sort argument only), so the gate needs no sort test.
   syntax EvRes ::= ctorUnreadBy(Ctx, KoreSymbolId, Bool, EvRes) [function, total, symbol(ctorUnreadBy)]
                  | ctorOffBy(Bool, Bool, EvRes)                 [function, total, symbol(ctorOffBy)]
-  syntax Bool  ::= ctorOffApplies(List, Facts, KoreSymbolId)    [function, total, symbol(ctorOffApplies)]   // cxSens, the facts, F
-                 | ctorOffOne(Bool, KorePattern, Facts)         [function, total, symbol(ctorOffOne)]
-  rule ctorUnreadBy(_, _, false, E) => E
-  rule ctorUnreadBy(Cx, F:KoreSymbolId, true, E) => ctorOffBy(ctorOffApplies(cxSens(Cx), cxFa(Cx), F), coveredVal(E), E)
+  syntax Bool  ::= ctorOffApplies(List, Facts, KoreSymbolId, Bool) [function, total, symbol(ctorOffApplies)]   // cxSens, the facts, F, cxUnread
+                 | ctorOffOne(Bool, Bool, KorePattern, KoreSymbolId, List, Map, Map) [function, total, symbol(ctorOffOne)]   // cxUnread, njAt, the sentence, F, it as a List, attributes, symbols
+                 | ctorNjOne(Bool, KorePattern, KoreSymbolId, Map) [function, total, symbol(ctorNjOne)]   // njLists, the sentence, F, symbols
+                 | njLists(KorePattern, KoreSymbolId)           [function, total, symbol(njLists)]
+  rule ctorUnreadBy(Cx, F:KoreSymbolId, U:Bool, E) => ctorOffBy(ctorOffApplies(cxSens(Cx), cxFa(Cx), F, U), coveredVal(E), E)
   rule [ctorprem3-unread-ctor-ticket]: ctorOffBy(true, true, _) => evStop(unsupported(ticketOffForm()))
   rule ctorOffBy(true, false, E) => E
   rule ctorOffBy(false, _, E) => E
-  rule ctorOffApplies(.List, _, _) => false
-  rule ctorOffApplies(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
-    => ctorOffOne(F in offSyms(ListItem(stated(Vs, P, As)), At, Sy), P, facts(Fu, Di, In, At, Sy)) orBool ctorOffApplies(L, facts(Fu, Di, In, At, Sy), F)
-  rule ctorOffApplies(ListItem(_) L, Fa, F:KoreSymbolId) => ctorOffApplies(L, Fa, F) [owise]
-  rule ctorOffOne(false, _, _) => false
-  rule [ctorprem3-nojunk-aside]: ctorOffOne(true, P:KorePattern, Fa) => notBool (njAt(P) andBool njBase(Fa, P) andBool njOnlyGens(Fa, P))
+  rule ctorOffApplies(.List, _, _, _) => false
+  rule ctorOffApplies(ListItem(stated(Vs:KoreSortVars, P:KorePattern, As)) L, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, U:Bool)
+    => ctorOffOne(U, njAt(P), P, F, ListItem(stated(Vs, P, As)), At, Sy) orBool ctorOffApplies(L, facts(Fu, Di, In, At, Sy), F, U)
+  rule ctorOffApplies(ListItem(_) L, Fa, F:KoreSymbolId, U:Bool) => ctorOffApplies(L, Fa, F, U) [owise]
+  rule ctorOffOne(_, true, P:KorePattern, F:KoreSymbolId, _, _, Sy) => ctorNjOne(njLists(P, F), P, F, Sy)
+  rule ctorOffOne(true, false, _, F:KoreSymbolId, Us, At, Sy) => F in offSyms(Us, At, Sy)
+  rule ctorOffOne(false, false, _, _, _, _, _) => false
+  rule [ctorprem4-nojunk-lists-ctor-aside]: ctorNjOne(true, _, _, _) => false
+  rule [ctorprem4-nojunk-omits-ctor-bears]: ctorNjOne(false, \or { S:KoreSort } ( _:KorePatterns ), F:KoreSymbolId, Sy) => cycResIs(Sy, F, S)
+  rule ctorNjOne(false, _, _, _) => false [owise]
+  rule njLists(\or { _:KoreSort } ( Ds:KorePatterns ), F:KoreSymbolId) => F in njGens(Ds)
+  rule njLists(_, _) => false [owise]
   // The equalities of a constructor-like symbol: the overload axiom of a constructor overloading a
   // function (section 3b, rule [t330-overload-equal-read]) and, judged after it, a written
   // equation between constructor terms (written(E), below; section 6, ctorEquality). At the

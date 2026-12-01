@@ -3769,6 +3769,22 @@ file = "kore.k"
 find = "rule [ctorprem3-unread-ctor-ticket]: ctorOffBy(true, true, _) => evStop(unsupported(ticketOffForm()))"
 replace = "rule [ctorprem3-unread-ctor-ticket]: ctorOffBy(true, true, E) => E"
 
+[[mutation]]
+id = "ctorprem4-nojunk-lists-ctor-counted"
+misunderstanding = "A no-junk sentence no reader of kore.k takes that lists the constructor k among its generators bears on k's application like any other unread sentence applying k, so the application answers KK-EQ-OFF-FORM; against k-rust-a8's ruling of 2026-12-02 on CTORPREM3's gate: such a sentence equates no terms and touches neither k(b)'s value nor k's apartness (every element k(b) denotes is a k-term's, in the sentence's union in every model); its only effect is on the whole text, the t423 no-junk gates' question. The edit makes rule [ctorprem4-nojunk-lists-ctor-aside] count the sentence. Expected killer: native/controls/c4381-ctorprem3-nojunk-aside-value-stands (end {k(b)}); taken, the answer there is the ticket KK-EQ-OFF-FORM, and a ticket is no kill by value (OVERASK), so this mutant can only over-ask. Measured: PENDING"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem4-nojunk-lists-ctor-aside]: ctorNjOne(true, _, _, _) => false"
+replace = "rule [ctorprem4-nojunk-lists-ctor-aside]: ctorNjOne(true, _, _, _) => true"
+
+[[mutation]]
+id = "ctorprem4-nojunk-omits-ctor-ignored"
+misunderstanding = "A no-junk sentence at the constructor k's result sort that does not list k applies no k, so it does not bear on k's application and the value k's equalities give stands beside it; against k-rust-a8's ruling of 2026-12-02 on CTORPREM3's gate: such a sentence forces k(b)'s element, where it has one, to be a listed generator's value, which a read apartness of k from the generators denies, leaving the text no model. The edit makes rule [ctorprem4-nojunk-omits-ctor-bears] hold no such sentence. Expected killer: native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel (k(b) one element, apart from a and from b, beside \\or{S}(a, b, \\bottom), end nomodel(kk:t192-sort-no-constructor)); taken, k(b) stands and the answer is {k(b)}, a value where the text has no model. Measured: PENDING"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem4-nojunk-omits-ctor-bears]: ctorNjOne(false, \\or { S:KoreSort } ( _:KorePatterns ), F:KoreSymbolId, Sy) => cycResIs(Sy, F, S)"
+replace = "rule [ctorprem4-nojunk-omits-ctor-bears]: ctorNjOne(false, \\or { S:KoreSort } ( _:KorePatterns ), F:KoreSymbolId, Sy) => false"
+
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
 [[mutation]]
