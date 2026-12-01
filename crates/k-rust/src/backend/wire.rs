@@ -5001,6 +5001,7 @@ endmodule []"#;
     #[test]
     fn an_open_point_failure_names_one_point_or_lists_several() {
         use k_rust_backend::open_point::{OpenPoint, OpenPoints, PARAMETERS};
+        use serde_json::json;
         let (a, b) = (
             OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
             OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
