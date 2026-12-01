@@ -3,8 +3,9 @@ module C4002-HOOK-T524-LOG-STRING-DOTK-DECLARED
   sort SortS{} []
   // K by that name; no constructor of it is declared
   sort SortK{} []
-  // dotk, the symbol K's empty sequence is written with, declared at K with no attribute and no axiom
-  symbol dotk{}() : SortK{} []
+  // dotk, the symbol K's empty sequence is written with, declared at K, one element; no sentence says K has no other
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) [functional{}()]
   // String is String's domain by its sort hook
   hooked-sort SortString{} [hook{}("STRING.String")]
   // go and c are constructors

@@ -11032,7 +11032,8 @@ module KORE-NATIVE
   // stating .K, t524 (5)'s step most open to reversal; t468's readings closure-none and any-member at
   // t468-log-string-rest (t468-closure-none-taken-logstring, t468-any-member-taken-logstring).
   // Controls: c1121-world-t524-log-remove-unnamed, c4000-hook-t524-log-string-rest,
-  // c4001-hook-t468-log-string-defined (go => c(lg("A")), c(X) => d: d conditioned on lg("A")).
+  // c4001-hook-t468-log-string-defined (go => c(lg("A")), c(X) => d: d conditioned on lg("A")),
+  // c4002-hook-t524-log-string-dotk-declared (the probe's killer: dotk{}() declared, so .K is writable).
   syntax Bool ::= logStrHook(String)                [function, total, symbol(logStrHook)]
                 | logStrSym(Map, Map, KoreSymbolId) [function, total, symbol(logStrSym)]
   rule logStrHook(H) => H ==String "IO.logString"

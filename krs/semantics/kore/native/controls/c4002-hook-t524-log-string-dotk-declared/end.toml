@@ -7,8 +7,9 @@ argument = '''
 c1121-world-t524-log-remove-unnamed's IO.logString alone, in a text that declares dotk{}() at K
 (HOOK2, 2026-12-01), so that a reading of #log's value as .K has a symbol of the text to be written
 with.
-The text: K declared by that name, with no constructor; dotk{}() : K declared with no attribute and no
-axiom, so it denotes some set of elements of K and no sentence bounds it; String declared with
+The text: K declared by that name; dotk{}() : K declared constructor{}() and functional{}() with its
+one-value axiom, so it denotes one element of K, and no sentence says K has no other element (no
+no-junk axiom of K is written); String declared with
 hook{}("STRING.String"); constructors go and c(K), K-shaped (one value each, injective, apart, no
 junk); lg declared with hook{}("IO.logString") at (String) : K, K's signature for #log
 (domains.md:2678), function{}() and total{}() with the functional axiom kompile writes for a symbol
@@ -25,8 +26,8 @@ side c(lg("hello")) is one element; it is go's one successor, and no axiom rewri
 (kk:t06-final-configuration). No unsettled entry bears: the end is that one final in every model.
 What this control tells. The probe t524-returnsunit-unit-probe-taken (#log's returnsUnit read as
 stating .K, the step t524 (5) rejects) gives c(dotk{}()), which states lg("hello") equal to dotk{}()
-in every model, where the text admits a model with dotk{}() denoting no element or one other than
-lg("hello")'s. c1121 declares no dotk, so the probe's answer there names a symbol the text does not
+in every model, where the text admits a model with lg("hello") an element of K other than dotk{}()'s.
+c1121 declares no dotk, so the probe's answer there names a symbol the text does not
 declare.
 '''
 
