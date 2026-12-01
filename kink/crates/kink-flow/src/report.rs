@@ -2486,7 +2486,8 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// The kill matrix of a full run (`run --full`), from its program rows (the `coverage` rows, in
 /// corpus order) and its mutation rows: `{programs: [{id, kills, sole_killer_of, undecided}]}`,
 /// one entry per program that can kill (`comparable` or `comparable-prefix`), in corpus order (a list, since a JSON
-/// object would order the ids by name): each program that counts ([`crate::results::counts`]),
+/// object would order the ids by name): each program of `run`'s O ([`crate::results::covers`]: it
+/// counts, and its baseline ends in no ticket),
 /// and each waived program that kills outside O ([`crate::results::kills_waived`]), whose entry
 /// says `waived: true`, so that every program a row's `killed_by` names has its entry. `kills`
 /// are the mutations (in row order) whose `killed_by` holds the program, `sole_killer_of` those
@@ -2502,7 +2503,7 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
     let comparable = programs
         .iter()
-        .filter(|row| crate::results::counts(row) || crate::results::kills_waived(row))
+        .filter(|row| crate::results::covers(row) || crate::results::kills_waived(row))
         .map(|row| {
             let id = &row["id"];
             let waived = !crate::results::counts(row);

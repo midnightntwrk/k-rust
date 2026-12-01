@@ -660,6 +660,12 @@ impl KEnds {
             .any(|end| end.incomplete && end.item == item)
     }
 
+    /// Whether the flow declares some end `incomplete`: only then can a run end in a ticket.
+    #[must_use]
+    pub fn declares_incomplete(&self) -> bool {
+        self.ends.iter().any(|end| end.incomplete)
+    }
+
     /// The reason `function` gives at `end`, as a term: its value, where the evaluation ends at a
     /// term that no longer applies the function.
     fn reason_term(&self, end: &Pattern, function: &Function) -> Answer<Pattern> {

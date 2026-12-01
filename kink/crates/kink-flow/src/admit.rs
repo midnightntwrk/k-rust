@@ -1295,6 +1295,31 @@ impl<'a> InputSession<'a> {
         )
     }
 
+    /// Whether some of `ends`, a mutant run's ends as the flow's second slot projects them, each
+    /// where no rule applies, is of an end the flow declares incomplete: the mutant answers that
+    /// program with a ticket there, which is never a kill (`search::waived`). The classes are read
+    /// as a baseline's are (`crate::expect::incomplete_end`), by the baseline definition's own
+    /// declared-end functions, one observer for both sides, so an edit of a declared end's
+    /// function changes no class. False where the flow declares no incomplete end.
+    pub fn ends_at_ticket(&self, ends: &[k_rust::kore::ast::Pattern]) -> bool {
+        let Some(own) = self
+            .spec
+            .ends
+            .as_deref()
+            .filter(|own| own.declares_incomplete())
+        else {
+            return false;
+        };
+        let not_compared = &self.spec.result.not_compared;
+        self.spec
+            .declared_ends(self.renderer, ends, not_compared)
+            .is_some_and(|classes| {
+                classes.iter().any(|class| {
+                    crate::expect::incomplete_end(class, &|item| own.incomplete(item)).is_some()
+                })
+            })
+    }
+
     /// `row`, `program`'s row whose `ends` summarize `baseline`'s ends, with their declared
     /// classes and the finding they make, where the front end reads declared ends
     /// (`crate::expect::with_declared`); `stop` is whether the manifest has a `[stop]`.

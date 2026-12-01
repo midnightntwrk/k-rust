@@ -2731,20 +2731,25 @@ impl ProgramRow {
             && !crate::expect::refutes(&self.row["expectation"])
     }
 
-    /// Whether the program counts towards `coverage`'s obligations and kills ([`covers`]): it
-    /// counts ([`Self::counts`]) and no end of its run is incomplete.
+    /// Whether the program counts towards `coverage`'s obligations and `run`'s kills in O
+    /// ([`covers`]): it counts ([`Self::counts`]) and no end of its run is incomplete.
     pub fn covers(&self) -> bool {
         self.counts() && !ends_incomplete(&self.row)
     }
 }
 
 /// Whether the program of `row`, a document's program row, counts towards `coverage`'s
-/// obligations and its flips' kills: it counts ([`counts`]), and no end of its run is of an end
-/// the flow declares incomplete ([`ends_incomplete`]). On such a path the definition
-/// gives the program no value yet, so no value tests what its run went through: the run is open,
-/// not coverage. A run's coverage merges its paths, so a run with one such end covers nothing,
-/// whatever its other ends. Only `coverage` asks this: `run`'s kills and the witnesses of a
-/// mutant's edit read [`counts`], since a kill on such a program is a fact about the mutant.
+/// obligations, its flips' kills and `run`'s kills (its O, the kill matrix): it counts
+/// ([`counts`]), and no end of its run is of an end the flow declares incomplete
+/// ([`ends_incomplete`]). On such a path the definition gives the program no value yet, a ticket,
+/// so no value tests what its run went through: the run is open, not coverage. A run's coverage
+/// merges its paths, so a run with one such end covers nothing, whatever its other ends. Nor is
+/// the baseline a reference there (a8's ruling, 2026-12-01: a ticket answer is never a kill): a
+/// mutant whose ends differ from a ticket differs from a placeholder, which shows nothing wrong
+/// with the mutant, so the program kills nothing in O and is unknown for every mutant. Where the
+/// program's case states a value and the flow's waiver says the baseline reaches the ticket
+/// instead, the program kills by value against the ruling, outside O ([`kills_waived`],
+/// `search::waived`).
 #[must_use]
 pub fn covers(row: &Value) -> bool {
     counts(row) && !ends_incomplete(row)
