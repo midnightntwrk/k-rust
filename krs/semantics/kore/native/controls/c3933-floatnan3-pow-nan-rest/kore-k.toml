@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3933-floatnan3-pow-nan-rest.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3683-floatnan2-log-nan-rest's, with pw declared with hook{}("FLOAT.pow") at (F, F) : F,
+#   function{}() and no total{}(), as K's text declares ^Float (domains.md:1563), with no one-value axiom;
+#   go => c(pw(NaN, 2.0)) and c(X) => d, both operands of binary64. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of pw.
+#   The value of pw(NaN, 2.0). The sentence computes "the exponentation `^Float` of two floats" (1555), a
+#   power of numbers, and a NaN is none (1541); kk:t535-float-pow-exact rules positive values only, and no
+#   decided row reads ^Float at a NaN; naming IEEE 754 states no value (kk:t140-float-ieee-references).
+#   The operands are of one format, so kk:t145-float-arith-two-formats is not met. So only the
+#   declaration's attributes constrain the application (k-rust-a8's ruling (a) of 2026-12-01; t405 reason
+#   (14)): pw is a function and not total, so pw(NaN, 2.0) is one Float or nothing, and whether it has a
+#   value is kk:t468-rand-uuid-results's point.
+#   The steps and the end: as at c3683. Under any-member {d}; under closure-none {}, or {go}. Under the
+#   registry's decided defaults the one conditioned final below, 2.0 written as kore.k spells its datum of
+#   binary64 (c1560's convention), d not holding the application (../SCHEMA.md 2.3, CONDNF); t400 joins
+#   the open set for the count of d, decided one-value.
+#   What this control tells. Before lane FLOATNAN3 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
+#   t535-pow-nan-propagates-taken (a NaN of the operands' format, the second reading reported to KCore)
+#   the run gives {d}.
+
+[inputs]
+DEF = { "$file" = "c3933-floatnan3-pow-nan-rest.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3933-FLOATNAN3-POW-NAN-REST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblpw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
