@@ -1,0 +1,63 @@
+# The end the native kore.k must give the control c1340-floatnan-rem-nan-probes (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1340-FLOATNAN-REM-NAN-PROBES"
+argument = '''
+The text: c3934-floatnan3-rem-nan-operand's, with c of three arguments at B, a sort declared with
+hook{}("BOOL.Bool"). rm at (F, F) : F declared with hook{}("FLOAT.rem"), function and not total, as K's
+text declares %Float (domains.md:1567), with no one-value axiom; isNaN at (F) : B with
+hook{}("FLOAT.isNaN") and sign at (F) : B with hook{}("FLOAT.sign"), each function and total, as K's
+text declares isNaN and signFloat (1544, 1536), each with the functional axiom kompile writes for a
+symbol declared total; eq at (F, F) : B with hook{}("FLOAT.eq"), function and not total (1645), no
+axiom. Constructors go and c, K-shaped. The one rewrite axiom is
+go => c(isNaN(rm(NaN, 3.0)), eq(rm(NaN, 3.0), rm(NaN, 3.0)), sign(rm(NaN, 3.0))), every operand of rm
+a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The facts.
+(a) rm(NaN, 3.0) is kk:t809-float-rem-special-operands's point nan-operand (NaN %Float 3.0 is its
+example; its (7)). Under nan-operand-nan it is a NaN of the operands' format, binary64, which NaN
+datum not named; rm being a function, it is that one element wherever it occurs. Under
+nan-operand-no-value it denotes nothing. The registry decides nan-operand-nan (parameter
+float-rem-nan-operand). The operands are of one format, so kk:t145-float-arith-two-formats is not met.
+(b) isNaN checks whether a Float value is Not-a-Number (domains.md:1541, 1544): it is true at every
+NaN datum, whichever (kk:t141-float-thin-formats (4)).
+(c) A NaN compares unequal to all values, itself included (domains.md:1636-1638;
+kk:t144-float-comparisons (2)): X ==Float X is false at every NaN datum X.
+(d) signFloat is the sign bit of the datum (kk:t727-float-sign (1)). At a NaN no sentence states that
+bit or tells two NaN data apart by it (t727 (4)), and t809's nan-operand-nan leaves the datum unnamed.
+sign is declared total, and its functional axiom states one Bool at every element of F, so at a NaN it
+is one value no sentence names (kk:t296-total-silent-hook (1), (5)): both Bools are possible, a NaN of
+either sign being a NaN of the format.
+The derivation and the end per reading.
+Under nan-operand-nan: rm(NaN, 3.0) is one NaN datum. isNaN of it is true (b); eq of it with itself is
+false (c); sign of it is one Bool no sentence names (d), and no rule inspects it, so it is written as
+the unnamed application itself, which denotes that one Bool in every model (SCHEMA.md 2.3, "A value
+the text names none of"; as at native/controls/c950-kdunnamed-sign-of-neg-nan). It is never true or
+false: either would state a sign bit no sentence states. c is a constructor, go's rule has no requires
+and c-terms are no left side, so the one successor is final (kk:t06-final-configuration):
+{c(true, false, sign(rm(NaN, 3.0)))}, 3.0 written as kore.k spells its datum of binary64 (c1560's
+convention).
+Under nan-operand-no-value: rm(NaN, 3.0) denotes nothing, and so does each application holding it,
+isNaN and sign included although they are total: an application denotes the union of its symbol's
+interpretation over its arguments' elements, which is empty at an argument that denotes nothing
+(kk:t10-fn-innermost (2)), and the functional axioms quantify over elements of F. So go's right side
+denotes nothing: under kk:t03-applied-rule-blocks's applied-blocks no state is final, {}; under
+undefined-rhs-does-not-block {go}.
+The strict end is open on t809 and t03: their readings give the three ends above. Under the decided
+defaults (nan-operand-nan, and applied-blocks, which this end then does not use) it is the one below.
+No other point parts it: t144's open point is the Infinity token, t727's the zero literals,
+kk:t90-float-literal-forms's the NaN literal's sign (under nan-operand-nan the result is a NaN of the
+format whatever the operand's sign), and t145's operands of two formats; none is met.
+What this control tells. Nothing else exercises the facts of "some NaN of F" end to end. The three
+probes are packed in one c-term and hide nothing: the end holds the two Bool \dv's beside the unnamed
+sign application, and each wrong answer gives another final: isNaN left unevaluated or false, eq true
+or unevaluated, sign evaluated to either Bool (a datum chosen for the NaN, as a host would), or the
+whole term refused. Under t809-nan-operand-no-value-taken the run gives {}.
+'''
+
+[[end]]
+open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"), Lblsign{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0p53x11"))))']
+defaults = { float-rem-nan-operand = "nan-operand-nan", rule-blocks-with-undefined-result = "applied-blocks" }
