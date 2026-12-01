@@ -232,12 +232,33 @@ module MAIN
 endmodule
 "#;
 
-/// One leaf of an execution as [`mode_leaves`] gives it: its printed state, reason, readings (as
-/// parameter and reading names) and marks.
-type ModeLeaf = (String, Value, Vec<(String, String)>, BTreeSet<Mark>);
+/// One leaf of an execution as [`mode_leaves`] gives it: its printed state, reason, cause,
+/// readings (as parameter and reading names) and marks.
+type ModeLeaf = (String, Value, Value, Vec<(String, String)>, BTreeSet<Mark>);
 
-/// Each leaf of an execution of `program` in `mode`: its printed state, reason, readings and
-/// marks.
+/// `strict`, the leaves of a strict run, are those of `default`, a default run that recorded
+/// [`end_pair`] alone at each, each halted at its count ([`assert_stops_at_end_count`]): the same
+/// states, `indeterminate`, an `open-point` cause at [`VALUE_COUNT`] at `end`, and no reading or
+/// mark.
+#[track_caller]
+fn assert_strict_halts_at_end_counts(default: &[ModeLeaf], strict: &[ModeLeaf], program: &str) {
+    assert_eq!(strict.len(), default.len(), "{program}: {strict:?}");
+    for ((state, reason, cause, read, marked), (expected, _, _, default_read, _)) in
+        strict.iter().zip(default)
+    {
+        assert_eq!(state, expected, "{program}");
+        assert_eq!(*default_read, end_pair(), "{program}: {default:?}");
+        assert_eq!(reason, "indeterminate", "{program}: {strict:?}");
+        assert_eq!(cause["kind"], "open-point", "{program}: {strict:?}");
+        assert_eq!(cause["parameter"], VALUE_COUNT, "{program}: {strict:?}");
+        assert_eq!(cause["at"], "end", "{program}: {strict:?}");
+        assert!(read.is_empty(), "{program}: {strict:?}");
+        assert!(marked.is_empty(), "{program}: {strict:?}");
+    }
+}
+
+/// Each leaf of an execution of `program` in `mode`: its printed state, reason, cause, readings
+/// and marks.
 fn mode_leaves(kore: &str, initial: &Pattern, mode: ReadingModeArg) -> Vec<ModeLeaf> {
     let result = execute_edited(
         kore,
@@ -253,6 +274,7 @@ fn mode_leaves(kore: &str, initial: &Pattern, mode: ReadingModeArg) -> Vec<ModeL
             (
                 printed(leaf),
                 leaf["reason"].clone(),
+                leaf["cause"].clone(),
                 readings(leaf),
                 marks(leaf),
             )
@@ -265,11 +287,15 @@ fn mode_leaves(kore: &str, initial: &Pattern, mode: ReadingModeArg) -> Vec<ModeL
 /// bindings of distinct values each have exactly one value, which no text names and which differs
 /// between the models of every reading of the point; the application itself denotes the right
 /// value in each (ruling a8, 2026-11-30). So a run in either reading mode ends with the
-/// application unevaluated in the end state, taking and recording no reading, with no mark and
-/// no stop, and the two modes give the same leaves. Where every model gives one value it is
-/// computed in both modes: `choice` of one binding, and `values` of bindings that share one value
-/// (5, once per binding). (Moved: a default-mode run took `value-order`, 10 first, and recorded
-/// it; a strict run stopped at the point.)
+/// application unevaluated in the end state, taking and recording no reading of the point, with
+/// no mark and no stop there. Where every model gives one value it is computed in both modes:
+/// `choice` of one binding, and `values` of bindings that share one value (5, once per binding).
+/// (Moved: a default-mode run took `value-order`, 10 first, and recorded it; a strict run stopped
+/// at the point.)
+///
+/// Each run ends at the `done(..)` its rule wrote: a default run records [`end_pair`] there, and
+/// a strict run reaches the same state and halts at its count
+/// ([`assert_strict_halts_at_end_counts`]). (Moved: the two modes gave equal, unrecorded leaves.)
 #[test]
 fn a_collection_member_or_order_is_left_unevaluated_in_every_reading_mode() {
     for (program, application) in [
@@ -281,17 +307,17 @@ fn a_collection_member_or_order_is_left_unevaluated_in_every_reading_mode() {
     ] {
         let (kore, initial) = compile(COLLECTIONS, program);
         let default = mode_leaves(&kore, &initial, ReadingModeArg::Default);
-        let [(state, reason, read, marked)] = default.as_slice() else {
+        let [(state, reason, _, read, marked)] = default.as_slice() else {
             panic!("{program}: one leaf: {default:?}");
         };
         assert!(state.contains(application), "{program}: {state}");
         assert_ne!(reason, "indeterminate", "{program}: {default:?}");
-        assert!(read.is_empty(), "{program}: {default:?}");
+        assert_eq!(*read, end_pair(), "{program}: {default:?}");
         assert!(marked.is_empty(), "{program}: {default:?}");
-        assert_eq!(
-            mode_leaves(&kore, &initial, ReadingModeArg::Strict),
-            default,
-            "{program}"
+        assert_strict_halts_at_end_counts(
+            &default,
+            &mode_leaves(&kore, &initial, ReadingModeArg::Strict),
+            program,
         );
     }
     for (program, application, value) in [
@@ -308,17 +334,17 @@ fn a_collection_member_or_order_is_left_unevaluated_in_every_reading_mode() {
     ] {
         let (kore, initial) = compile(COLLECTIONS, program);
         let default = mode_leaves(&kore, &initial, ReadingModeArg::Default);
-        let [(state, _, read, marked)] = default.as_slice() else {
+        let [(state, _, _, read, marked)] = default.as_slice() else {
             panic!("{program}: one leaf: {default:?}");
         };
         assert!(state.contains(value), "{program}: {state}");
         assert!(!state.contains(application), "{program}: {state}");
-        assert!(read.is_empty(), "{program}: {default:?}");
+        assert_eq!(*read, end_pair(), "{program}: {default:?}");
         assert!(marked.is_empty(), "{program}: {default:?}");
-        assert_eq!(
-            mode_leaves(&kore, &initial, ReadingModeArg::Strict),
-            default,
-            "{program}"
+        assert_strict_halts_at_end_counts(
+            &default,
+            &mode_leaves(&kore, &initial, ReadingModeArg::Strict),
+            program,
         );
     }
 }
@@ -352,7 +378,7 @@ endmodule
 ///   reads, so the stop names the rule.
 ///
 /// The default-mode run of each takes the point's default (`zero`, `description`), records it
-/// and does not stop. (Moved: the point was collection-member-order, at `keys_list` and
+/// and does not stop; a run that steps also records [`end_pair`] at the state its rule wrote. (Moved: the point was collection-member-order, at `keys_list` and
 /// `Set2List` of two items, which no run now reads, kk:t451-collection-member-order.)
 #[test]
 fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt() {
@@ -407,14 +433,18 @@ fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt(
 
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
         assert!(!leaves(&default).is_empty(), "{program}: {default:#}");
+        // A run that steps ends at the state its rule wrote, and records [`end_pair`] there; the
+        // starting state `done(..)` is written by no rule.
+        let read = [(parameter.to_owned(), reading.to_owned())];
+        let expected = if program.starts_with("done(") {
+            read.to_vec()
+        } else {
+            with_end_pair(&read)
+        };
         for leaf in leaves(&default) {
             assert_ne!(leaf["reason"], "indeterminate", "{program}: {default:#}");
             assert!(leaf.get("cause").is_none(), "{program}: {default:#}");
-            assert_eq!(
-                readings(leaf),
-                [(parameter.to_owned(), reading.to_owned())],
-                "{program}: {default:#}"
-            );
+            assert_eq!(readings(leaf), expected, "{program}: {default:#}");
         }
 
         let search = serde_json::to_value(
@@ -511,8 +541,9 @@ fn float_and_substitution_values_computed_at_run_time_are_marked() {
 /// letters `Base2String` writes is an open point, read where the result holds a digit from 10
 /// up. A default-mode run takes `lowercase` (`ff` of 255 in radix 16) and records it on every
 /// leaf, with no mark; a strict run stops there, taking no reading. A result of the digits 0 to
-/// 9 alone (9 in radix 16) reads the same in either case: no reading, no mark. (Moved: 255 was
-/// the mark `letter-case`, a class no longer.)
+/// 9 alone (9 in radix 16) reads the same in either case: no reading of the point, no mark. Each
+/// default leaf also records [`end_pair`], at the `done(..)` its rule wrote. (Moved: 255 was the
+/// mark `letter-case`, a class no longer.)
 #[test]
 fn base2string_letter_case_is_a_recorded_reading_not_a_mark() {
     let (kore, initial) = compile(VALUES, "b2s(255)");
@@ -526,7 +557,7 @@ fn base2string_letter_case_is_a_recorded_reading_not_a_mark() {
             );
             assert_eq!(
                 readings(leaf),
-                [("base2string-letter-case".to_owned(), "lowercase".to_owned())],
+                with_end_pair(&[("base2string-letter-case".to_owned(), "lowercase".to_owned())]),
                 "{modality:?}: {default:#}"
             );
             assert!(marks(leaf).is_empty(), "{modality:?}: {default:#}");
@@ -555,7 +586,7 @@ fn base2string_letter_case_is_a_recorded_reading_not_a_mark() {
         let result = execute(&kore, &initial, modality);
         assert!(!leaves(&result).is_empty(), "{modality:?}: {result:#}");
         for leaf in leaves(&result) {
-            assert!(readings(leaf).is_empty(), "{modality:?}: {result:#}");
+            assert_eq!(readings(leaf), end_pair(), "{modality:?}: {result:#}");
             assert!(marks(leaf).is_empty(), "{modality:?}: {result:#}");
         }
     }
@@ -669,9 +700,12 @@ endmodule
 /// The settled kk:t461-bytes-string-char-map states `String2Bytes` of a string whose code points
 /// are each at most U+00FF and `Bytes2String` of every `Bytes` (latin1), so a run of either
 /// reading mode, in both modalities, gives those values (the state of the run that writes the
-/// value itself), records no reading, carries no mark and does not stop. Of a string holding a
-/// code point above U+00FF the entry names no value: in both modes the application is left
-/// unevaluated, the hook is on the result's `unsupportedHooks`, and no reading is recorded.
+/// value itself), records no reading of the row, carries no mark and does not stop there. Of a
+/// string holding a code point above U+00FF the entry names no value: in both modes the
+/// application is left unevaluated, the hook is on the result's `unsupportedHooks`, and no
+/// reading of the row is recorded. Every run ends at the `done(..)` its rule wrote: a default run
+/// records [`end_pair`] there and a strict run halts at its count ([`assert_stops_at_end_count`];
+/// moved: both modes ended there unrecorded).
 /// (Moved: while the entry was open a default run took and recorded the reading `latin1` of
 /// KCore's row bytes-string-char-map, and a strict run stopped there.)
 #[test]
@@ -700,6 +734,15 @@ fn the_byte_conversions_are_the_settled_map_in_every_mode() {
             .map(|entry| entry["hook"].as_str().unwrap().to_owned())
             .collect::<Vec<_>>()
     };
+    // Each run ends at the `done(..)` its rule wrote: a default run records [`end_pair`] alone
+    // there, a strict run halts at its count.
+    let assert_end = |leaf: &Value, mode: ReadingModeArg, context: &str| match mode {
+        ReadingModeArg::Default => {
+            assert_ne!(leaf["reason"], "indeterminate", "{context}");
+            assert_eq!(readings(leaf), end_pair(), "{context}");
+        }
+        ReadingModeArg::Strict => assert_stops_at_end_count(leaf, context),
+    };
     for modality in MODALITIES {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             for (program, value) in [
@@ -715,8 +758,7 @@ fn the_byte_conversions_are_the_settled_map_in_every_mode() {
                     "{context}"
                 );
                 for leaf in leaves(&result) {
-                    assert_ne!(leaf["reason"], "indeterminate", "{context}");
-                    assert!(readings(leaf).is_empty(), "{context}");
+                    assert_end(leaf, mode, &context);
                     assert!(marks(leaf).is_empty(), "{context}");
                 }
                 assert!(unsupported(&result).is_empty(), "{context}");
@@ -725,7 +767,7 @@ fn the_byte_conversions_are_the_settled_map_in_every_mode() {
             let context = format!("{modality:?} {mode:?}: {result:#}");
             assert!(!leaves(&result).is_empty(), "{context}");
             for leaf in leaves(&result) {
-                assert!(readings(leaf).is_empty(), "{context}");
+                assert_end(leaf, mode, &context);
             }
             assert_eq!(unsupported(&result), ["BYTES.string2bytes"], "{context}");
         }
@@ -2158,9 +2200,52 @@ fn residue() -> Vec<(String, String)> {
     vec![("mint-literal-out-of-range".to_owned(), "residue".to_owned())]
 }
 
+/// The parameter kk:t400-ctor-functional's count of a constructor term is read at.
+const VALUE_COUNT: &str = "constructor-term-value-count";
+
+/// What a default run records at an end its rule wrote (end site C1, ruling a8, 2026-12-02): the
+/// leaf claims that its state is a reached element, which rests on how many elements the
+/// constructor term the rule wrote denotes, kk:t400-ctor-functional's count. Every such
+/// constructor here is K-compiled, so declared `functional{}()`, and the count's at most one
+/// rests on the pair, t400's `one-value` or kk:t397-functional-attribute-alone's
+/// `functional-axiom`, either sufficing (ruling a8, 2026-12-02: the pair at every site asking
+/// t400's at-most part).
+fn end_pair() -> [(String, String); 2] {
+    [
+        (VALUE_COUNT.to_owned(), "one-value".to_owned()),
+        (
+            "functional-attribute-meaning".to_owned(),
+            "functional-axiom".to_owned(),
+        ),
+    ]
+}
+
+/// `read` with [`end_pair`], in the order a leaf lists its readings (by parameter).
+fn with_end_pair(read: &[(String, String)]) -> Vec<(String, String)> {
+    let mut all = read.to_vec();
+    all.extend(end_pair());
+    all.sort();
+    all
+}
+
+/// `leaf`, a strict run's leaf at a final state its rule wrote, halts there at [`VALUE_COUNT`]:
+/// the strict run takes no reading of kk:t400-ctor-functional, so it cannot claim that the state
+/// it reached is one element; the state is kept and the leaf is `indeterminate`, its cause an
+/// `open-point` at `end`, taking no reading (end site C1, ruling a8, 2026-12-02). A default run
+/// reads [`end_pair`] there.
+#[track_caller]
+fn assert_stops_at_end_count(leaf: &Value, context: &str) {
+    assert_eq!(leaf["reason"], "indeterminate", "{context}");
+    assert_eq!(leaf["cause"]["kind"], "open-point", "{context}");
+    assert_eq!(leaf["cause"]["parameter"], VALUE_COUNT, "{context}");
+    assert_eq!(leaf["cause"]["at"], "end", "{context}");
+    assert!(readings(leaf).is_empty(), "{context}");
+}
+
 /// Every leaf of a run of `program`, in both modalities, lists the reading of
 /// mint-literal-out-of-range exactly when `read`, and no run marks anything: an open literal is
-/// a parameter's reading, not a chosen value.
+/// a parameter's reading, not a chosen value. Each run ends at a state its rule wrote, so every
+/// leaf also lists [`end_pair`].
 fn assert_read(source: &str, program: &str, read: bool) {
     let (kore, initial) = compile(source, program);
     for modality in MODALITIES {
@@ -2170,7 +2255,7 @@ fn assert_read(source: &str, program: &str, read: bool) {
         for leaf in leaves(&result) {
             assert_eq!(
                 readings(leaf),
-                if read { residue() } else { Vec::new() },
+                with_end_pair(&if read { residue() } else { Vec::new() }),
                 "{context}"
             );
             assert!(marks(leaf).is_empty(), "{context}");
@@ -2220,8 +2305,8 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
 }
 
 /// krust's pick at float-literal-above-range: every leaf of a default-mode run of `program`, in
-/// both modalities, records `overflow-to-infinity` and nothing else, holds `needle` and is
-/// unmarked; a strict run stops at the row.
+/// both modalities, records `overflow-to-infinity` and, at the end its rule wrote, [`end_pair`],
+/// holds `needle` and is unmarked; a strict run stops at the row.
 fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
     let (kore, initial) = compile(source, program);
     for modality in MODALITIES {
@@ -2231,10 +2316,10 @@ fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
         for leaf in leaves(&result) {
             assert_eq!(
                 readings(leaf),
-                [(
+                with_end_pair(&[(
                     "float-literal-above-range".to_owned(),
                     "overflow-to-infinity".to_owned()
-                )],
+                )]),
                 "{context}"
             );
             assert!(printed(leaf).contains(needle), "{context}");
@@ -2274,6 +2359,11 @@ fn the_start_takes_and_records_krusts_pick_at_an_above_range_literal() {
 /// `fmiss(1.0e400)` (and `10.0e399`, the same exact rational) in every mode. A subject that
 /// krust's pick reads as the same infinity, `Infinity`, is no separate value under the pick,
 /// which the term layer does not identify with the literal, so that step stays undecided.
+///
+/// The match takes no reading: the default run records only [`end_pair`] at the `done(0)` its
+/// rule wrote, and a strict run reaches that state and halts there at its count
+/// ([`assert_stops_at_end_count`]), not at float-literal-above-range. (Moved: both modes ended at
+/// `done(0)` recording nothing.)
 #[test]
 fn an_above_range_left_hand_side_matches_its_own_literal_without_a_reading() {
     for program in ["fmiss(1.0e400)", "fmiss(10.0e399)"] {
@@ -2293,7 +2383,11 @@ fn an_above_range_left_hand_side_matches_its_own_literal_without_a_reading() {
             let context = format!("{program} strict={strict}: {result:#}");
             assert!(!leaves(&result).is_empty(), "{context}");
             for leaf in leaves(&result) {
-                assert!(readings(leaf).is_empty(), "{context}");
+                if strict {
+                    assert_stops_at_end_count(leaf, &context);
+                } else {
+                    assert_eq!(readings(leaf), end_pair(), "{context}");
+                }
                 assert!(
                     printed(leaf).contains("\\dv{SortInt{}}(\"0\")"),
                     "{context}"
@@ -2368,7 +2462,9 @@ fn k_rusts_own_power_ceil_equations_are_known_by_their_source() {
 /// rule applies with an undefined result, so the step also takes rule-blocks-with-undefined-
 /// result's default `applied-blocks` (kk:t03-applied-rule-blocks): the start has no successor
 /// and is not final, where under `undefined-rhs-does-not-block` it would be final. Each such
-/// leaf records it beside the point's reading.
+/// leaf records it beside the point's reading. `one(-3)`'s step is taken: its leaf ends at the
+/// state its rule wrote and records [`end_pair`] too; `st(5, 0, ..)` stays at its start, which no
+/// rule wrote. A strict run stops at the point before any end.
 #[test]
 fn the_list_and_power_points_are_readings_not_marks() {
     let source = OUTSIDE_BOTTOM
@@ -2379,25 +2475,35 @@ fn the_list_and_power_points_are_readings_not_marks() {
         );
     let list = ("list-off-range", "no-value");
     let power = ("int-pow-negative", "no-value");
-    for (program, (parameter, reading), blocks) in [
-        ("upd(5)", list, true),
-        ("upd(-1)", list, true),
-        ("rng(2)", list, true),
-        ("rng(-1)", list, true),
-        ("ul(1)", list, true),
-        ("ul(-1)", list, true),
-        ("get(5)", list, true),
-        ("make(-1)", list, true),
-        ("skip(5)", list, true),
-        ("st(5, 0, ListItem(1))", list, false),
-        ("pow(-1)", power, true),
-        ("one(-3)", ("int-pow-negative", "integer-power"), false),
+    // Each program, its point and reading, whether the step applies with an undefined result,
+    // and whether it is taken to a state the rule wrote.
+    for (program, (parameter, reading), blocks, wrote) in [
+        ("upd(5)", list, true, false),
+        ("upd(-1)", list, true, false),
+        ("rng(2)", list, true, false),
+        ("rng(-1)", list, true, false),
+        ("ul(1)", list, true, false),
+        ("ul(-1)", list, true, false),
+        ("get(5)", list, true, false),
+        ("make(-1)", list, true, false),
+        ("skip(5)", list, true, false),
+        ("st(5, 0, ListItem(1))", list, false, false),
+        ("pow(-1)", power, true, false),
+        (
+            "one(-3)",
+            ("int-pow-negative", "integer-power"),
+            false,
+            true,
+        ),
     ] {
         let (kore, initial) = compile(&source, program);
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
         let mut expected = vec![(parameter.to_owned(), reading.to_owned())];
         if blocks {
             expected.push(applied_blocks());
+        }
+        if wrote {
+            expected = with_end_pair(&expected);
         }
         for leaf in leaves(&default) {
             assert_eq!(readings(leaf), expected, "{program}: {default:#}");
@@ -2422,7 +2528,8 @@ fn the_list_and_power_points_are_readings_not_marks() {
         assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
     }
     // Within range every operation is determined and takes no reading, a list that is its own
-    // update matched by value included.
+    // update matched by value included: each leaf records only [`end_pair`], at the state its
+    // rule wrote.
     for program in [
         "upd(0)",
         "rng(1)",
@@ -2434,7 +2541,7 @@ fn the_list_and_power_points_are_readings_not_marks() {
         let (kore, initial) = compile(&source, program);
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
         for leaf in leaves(&default) {
-            assert!(readings(leaf).is_empty(), "{program}: {default:#}");
+            assert_eq!(readings(leaf), end_pair(), "{program}: {default:#}");
         }
     }
 }
@@ -2452,7 +2559,8 @@ fn the_list_and_power_points_are_readings_not_marks() {
 /// result, so the step also takes rule-blocks-with-undefined-result's default `applied-blocks`
 /// (kk:t03-applied-rule-blocks): the start has no successor and is not final, where under
 /// `undefined-rhs-does-not-block` it would be final. Each such leaf records it beside the
-/// point's reading; `rpl(1)` and `b2i` step to a value and take no such reading.
+/// point's reading; `rpl(1)` and `b2i` step to a value and take no such reading, and their leaf,
+/// at the state the rule wrote, records [`end_pair`].
 ///
 /// `ordChar("ab")` and `chrChar(-1)` have no value (kk:t174-chr-off-range, settled), no point of
 /// the hook: their step reads rule-blocks-with-undefined-result alone, recording its
@@ -2462,10 +2570,7 @@ fn the_list_and_power_points_are_readings_not_marks() {
 #[test]
 fn the_registered_hook_points_are_readings_not_marks() {
     let source = OUTSIDE_BOTTOM;
-    let (blocking, applied) = (
-        "rule-blocks-with-undefined-result",
-        "applied-blocks",
-    );
+    let (blocking, applied) = ("rule-blocks-with-undefined-result", "applied-blocks");
     for (program, parameter, reading, total, blocks) in [
         (r#"ord("ab")"#, blocking, applied, false, false),
         ("chr(-1)", blocking, applied, false, false),
@@ -2485,6 +2590,10 @@ fn the_registered_hook_points_are_readings_not_marks() {
         let mut expected = vec![(parameter.to_owned(), reading.to_owned())];
         if blocks {
             expected.push(applied_blocks());
+        }
+        // A step to a value (`rpl(1)`, `b2i`) ends at the state its rule wrote.
+        if !blocks && parameter != blocking {
+            expected = with_end_pair(&expected);
         }
         for leaf in leaves(&default) {
             assert_eq!(readings(leaf), expected, "{program}: {default:#}");
@@ -2518,8 +2627,9 @@ fn the_registered_hook_points_are_readings_not_marks() {
 /// it on every leaf, with no mark; the reading rests on a `total` declaration, so at this partial
 /// one the application is left unevaluated with its definedness unknown, and the step splits on
 /// it. A strict run stops
-/// there, taking no reading. `tok("7")` names 7 and reads nothing. (Moved: an `outside-domain`
-/// mark on k-rust's `\bottom`.)
+/// there, taking no reading. `tok("7")` names 7 and reads nothing of the point; its leaf records
+/// only [`end_pair`], at the `done(7)` its rule wrote. (Moved: an `outside-domain` mark on
+/// k-rust's `\bottom`.)
 #[test]
 fn a_string_to_token_of_no_element_is_a_reading_not_a_mark() {
     let parameter = "string-to-token-no-element";
@@ -2527,17 +2637,21 @@ fn a_string_to_token_of_no_element_is_a_reading_not_a_mark() {
     let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
     // Two leaves: the step under the application's definedness, stuck at `done(String2PInt("x"))`,
     // and the start kept under its negation (`trivial`), where the rule applies with an undefined
-    // result, which takes rule-blocks-with-undefined-result's `applied-blocks`.
+    // result, which takes rule-blocks-with-undefined-result's `applied-blocks`. The stepped leaf,
+    // at the state its rule wrote, also records [`end_pair`]; the start, which no rule wrote,
+    // does not.
     assert_eq!(leaves(&default).len(), 2, "{default:#}");
     for leaf in leaves(&default) {
-        assert_eq!(
-            readings(leaf),
-            [
-                applied_blocks(),
-                (parameter.to_owned(), "unnamed-element".to_owned())
-            ],
-            "{default:#}"
-        );
+        let read = [
+            applied_blocks(),
+            (parameter.to_owned(), "unnamed-element".to_owned()),
+        ];
+        let expected = if leaf["depth"] == 0 {
+            read.to_vec()
+        } else {
+            with_end_pair(&read)
+        };
+        assert_eq!(readings(leaf), expected, "{default:#}");
         assert!(marks(leaf).is_empty(), "{default:#}");
     }
     let strict = execute_edited(
@@ -2554,8 +2668,9 @@ fn a_string_to_token_of_no_element_is_a_reading_not_a_mark() {
     assert!(readings(leaf).is_empty(), "{strict:#}");
     let (kore, initial) = compile(OUTSIDE_BOTTOM, r#"tok("7")"#);
     let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    assert!(!leaves(&default).is_empty(), "{default:#}");
     for leaf in leaves(&default) {
-        assert!(readings(leaf).is_empty(), "{default:#}");
+        assert_eq!(readings(leaf), end_pair(), "{default:#}");
         assert!(marks(leaf).is_empty(), "{default:#}");
     }
 }
@@ -2585,7 +2700,9 @@ fn one_backend_keeps_the_reading_modes_apart() {
         let default = run(ReadingModeArg::Default);
         let strict = run(ReadingModeArg::Strict);
         assert!(
-            default.iter().all(|(_, _, read)| *read == residue()),
+            default
+                .iter()
+                .all(|(_, _, read)| *read == with_end_pair(&residue())),
             "{program}: {default:?}"
         );
         assert!(
@@ -2600,8 +2717,11 @@ fn one_backend_keeps_the_reading_modes_apart() {
 
 /// kk:t451-collection-member-order: one backend serves default, strict, default and strict
 /// executions of `choice` at two items, of `keys_list` and of `Set2List`. Each leaves the
-/// application unevaluated, taking no reading, with no mark and no stop, and every run gives the
-/// same leaves, so nothing one run of the backend keeps changes another's answer. (Moved: a
+/// application unevaluated, taking no reading of the point, with no mark and no stop there, and
+/// every run of a mode gives the same leaves, so nothing one run of the backend keeps changes
+/// another's answer. Each run ends at the `done(..)` its rule wrote: a default run records
+/// [`end_pair`] there, and a strict run reaches the same state and halts at its count
+/// ([`assert_stops_at_end_count`]; moved: both modes gave equal, unrecorded leaves). (Moved: a
 /// default one took `value-order` and recorded it, and a strict one stopped at
 /// `open(collection-member-order)` also after a default run had taken the member; before that a
 /// default `choice` took the first stored member marked `item`.)
@@ -2626,6 +2746,7 @@ fn one_backend_leaves_a_choice_unevaluated_in_every_run() {
                         printed(leaf),
                         leaf["reason"].clone(),
                         leaf.to_string().contains("collection-member-order"),
+                        leaf["cause"]["parameter"].clone(),
                         readings(leaf),
                         marks(leaf),
                     )
@@ -2635,12 +2756,24 @@ fn one_backend_leaves_a_choice_unevaluated_in_every_run() {
         let default = run(ReadingModeArg::Default);
         let strict = run(ReadingModeArg::Strict);
         assert!(!default.is_empty(), "{program}: {default:?}");
-        for (_, reason, _, read, marked) in &default {
+        for (_, reason, member, _, read, marked) in &default {
             assert_ne!(reason, "indeterminate", "{program}: {default:?}");
-            assert!(read.is_empty(), "{program}: {default:?}");
+            assert!(!member, "{program}: {default:?}");
+            assert_eq!(*read, end_pair(), "{program}: {default:?}");
             assert!(marked.is_empty(), "{program}: {default:?}");
         }
-        assert_eq!(strict, default, "{program}");
+        // The strict run reaches the same states and halts at their count, nowhere at the member.
+        assert_eq!(strict.len(), default.len(), "{program}: {strict:?}");
+        for ((state, reason, member, stopped, read, marked), (expected, ..)) in
+            strict.iter().zip(&default)
+        {
+            assert_eq!(state, expected, "{program}");
+            assert_eq!(reason, "indeterminate", "{program}: {strict:?}");
+            assert!(!member, "{program}: {strict:?}");
+            assert_eq!(stopped, VALUE_COUNT, "{program}: {strict:?}");
+            assert!(read.is_empty(), "{program}: {strict:?}");
+            assert!(marked.is_empty(), "{program}: {strict:?}");
+        }
         assert_eq!(run(ReadingModeArg::Default), default, "{program}");
         assert_eq!(run(ReadingModeArg::Strict), strict, "{program}");
     }
@@ -2649,7 +2782,9 @@ fn one_backend_leaves_a_choice_unevaluated_in_every_run() {
 /// GAP K3: a request's own out-of-range literal (here the program's) is read by every path: in
 /// default mode every leaf of an execution and every state of a search records the reading; in
 /// strict mode the request is refused, naming open(mint-literal-out-of-range). GAP A2: a Float
-/// request literal is determined (AM-8), `1.0e400` and `Infinity` among them.
+/// request literal is determined (AM-8), `1.0e400` and `Infinity` among them. Each leaf and the
+/// search state at the `done(..)` its rule wrote also record [`end_pair`]; the search's start,
+/// which no rule wrote, does not.
 #[test]
 fn an_open_literal_of_the_request_records_the_reading() {
     assert_read(LITERALS, "mid(256p8)", true);
@@ -2665,13 +2800,20 @@ fn an_open_literal_of_the_request_records_the_reading() {
     let response = serde_json::to_value(backend(&kore).search_kore(search).unwrap()).unwrap();
     let states = response["states"].as_array().unwrap();
     assert!(!states.is_empty(), "{response:#}");
+    // The start, which no rule wrote, records the residue alone; the `done(..)` its rule wrote
+    // records [`end_pair`] beside it, and so does the search's list.
     for state in states {
-        assert_eq!(readings(state), residue(), "{response:#}");
+        let expected = if state["depth"] == 0 {
+            residue()
+        } else {
+            with_end_pair(&residue())
+        };
+        assert_eq!(readings(state), expected, "{response:#}");
     }
     assert!(run_marks(&response).is_empty(), "{response:#}");
     assert_eq!(
         readings_list(&response["readings"]),
-        residue(),
+        with_end_pair(&residue()),
         "{response:#}"
     );
     // A strict search stops at its initial state, taking no reading, and does not explore it.
@@ -3524,7 +3666,8 @@ fn unsupported(result: &Value) -> Vec<(String, String)> {
 
 /// The one leaf of a default-mode run of `program` in both modalities: it holds `value` as the
 /// string in its `<k>` cell, carries the marks `marked` (also the run's list, in order), takes
-/// the readings `taken`, and meets no unsupported hook.
+/// the readings `taken` and, at the `done(..)` its rule wrote, [`end_pair`], and meets no
+/// unsupported hook.
 fn assert_json_default(
     kore: &str,
     initial: &Pattern,
@@ -3555,10 +3698,12 @@ fn assert_json_default(
         );
         assert_eq!(
             readings(leaf),
-            taken
-                .iter()
-                .map(|(parameter, reading)| ((*parameter).to_owned(), (*reading).to_owned()))
-                .collect::<Vec<_>>(),
+            with_end_pair(
+                &taken
+                    .iter()
+                    .map(|(parameter, reading)| ((*parameter).to_owned(), (*reading).to_owned()))
+                    .collect::<Vec<_>>()
+            ),
             "{context}"
         );
         assert!(unsupported(&result).is_empty(), "{context}");
@@ -3590,7 +3735,8 @@ fn assert_json_strict_stop(kore: &str, initial: &Pattern, program: &str, paramet
 /// - At a string written in valid JSON a default-mode run gives the round trip's JSON text and
 ///   marks both values, `json-term` and `json-text` (kk:t475-json-string-conversions, no
 ///   registry row). A strict run takes neither: `String2JSON` alone stays unevaluated, defined,
-///   marking nothing (its leaf is stuck, its `<k>` cell holding only the argument's string). The
+///   marking nothing (its leaf, its `<k>` cell holding only the argument's string, is the
+///   `done(..)` its rule wrote, where it halts at the count, [`assert_stops_at_end_count`]). The
 ///   run's result names t475 nowhere: the withheld application's detail does not reach it.
 ///   Pinned gap, not the intended outcome: `JSON2String` over that unevaluated application stops
 ///   at rule-blocks-with-undefined-result. By t475 the composite is defined at a valid text, but
@@ -3638,8 +3784,9 @@ fn json_conversions_run_through_the_kompiled_definition() {
         let [leaf] = leaves(&result).as_slice() else {
             panic!("one leaf: {context}");
         };
-        assert_eq!(leaf["reason"], "stuck", "{context}");
-        assert!(leaf["cause"].is_null(), "{context}");
+        // It reaches the `done(..)` its rule wrote and halts at its count there. (Moved: the leaf
+        // was `stuck`, with no cause.)
+        assert_stops_at_end_count(leaf, &context);
         let mut strings = Vec::new();
         strings_in_k_cell(
             &codec::from_value(&leaf["state"]).unwrap(),
@@ -3742,7 +3889,9 @@ fn json_conversions_run_through_the_kompiled_definition() {
 /// - `JSON2String(foo())` is also t795's `converted` case: both readings are recorded and krust
 ///   writes `foo()`'s compact KORE text; a strict run stops.
 /// - `String2JSON` reads no such point (json.md:34-35 carries no assumption): `null`'s term,
-///   marked `json-term`, no reading.
+///   marked `json-term`, no reading of it.
+///
+/// Every default leaf also records [`end_pair`], at the `done(..)` its rule wrote.
 #[test]
 fn a_json_sort_extended_by_a_subsort_production_records_json_subsort_extension() {
     let text = mark("JSON.json2string", "json-text");
@@ -3776,16 +3925,14 @@ fn a_json_sort_extended_by_a_subsort_production_records_json_subsort_extension()
         };
         assert!(written.starts_with("Lblfoo"), "{context}");
         assert_eq!(
-            readings(leaf).into_iter().collect::<BTreeSet<_>>(),
-            [
+            readings(leaf),
+            with_end_pair(&[
                 (own.0.to_owned(), own.1.to_owned()),
                 (
                     "json2string-non-json-term".to_owned(),
                     "converted".to_owned()
                 ),
-            ]
-            .into_iter()
-            .collect(),
+            ]),
             "{context}"
         );
         assert_eq!(
@@ -3813,7 +3960,7 @@ fn a_json_sort_extended_by_a_subsort_production_records_json_subsort_extension()
         let [leaf] = leaves(&result).as_slice() else {
             panic!("one leaf: {context}");
         };
-        assert!(readings(leaf).is_empty(), "{context}");
+        assert_eq!(readings(leaf), end_pair(), "{context}");
         assert_eq!(
             marks(leaf),
             [mark("JSON.string2json", "json-term")]
