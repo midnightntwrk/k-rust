@@ -728,6 +728,12 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
     {
         return Spec::unspecified();
     }
+    // `absFloat` and `--Float` of a NaN (kk:t143-float-special-operands, points abs-nan and
+    // neg-nan): the readings state a NaN of the operand's format and name no datum, so the hook
+    // leaves the application unevaluated, `Unspecified`. Other operands keep the exact model.
+    if nan_operand && matches!(hook, "FLOAT.abs" | "FLOAT.neg") {
+        return Spec::unspecified();
+    }
     let unary = |operation: &dyn Fn(Format, u64) -> u64| match arguments {
         [Float(format, bits)] => Spec::value(float(*format, operation(*format, *bits))),
         _ => panic!("{hook} takes one Float: {arguments:?}"),
@@ -759,6 +765,18 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
             && super::super::MIXED_FORMAT_HOOKS.contains(&hook)
         {
             return Spec::unspecified();
+        }
+        // kk:t837-float-arith-nan-operand: a NaN operand of `+Float`, `-Float`, `*Float` or
+        // `/Float` at one format, but a quotient by a zero (float-zero-divisor's point), is that
+        // row's point, whose readings state a NaN of the format and name no datum
+        // (`nan-propagates`) or no value: the hook leaves the application unevaluated,
+        // `Unspecified`. Only there; every other operand pair keeps the exact model.
+        if let [Float(format, left), Float(_, right)] = arguments {
+            let nan = |bits: u64| matches!(classify(*format, bits), Exact::Nan);
+            let zero_divisor = hook == "FLOAT.div" && right & !format.sign_bit() == 0;
+            if (nan(*left) || nan(*right)) && !zero_divisor {
+                return Spec::unspecified();
+            }
         }
         let (format, left, right) = common();
         Spec::value(float(format, operation(format, left, right)))
