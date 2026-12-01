@@ -133,7 +133,7 @@ text = '''kompile writes both marks of each constant from its one symbol(_) argu
 parameter = "hook-constant-recognition"
 reading = "by-id"
 decided_by = "KCore"
-reason = '''In a KORE text a symbol is its declared name: the manual gives a production's identifier as that name and uses it to reference the production when constructing terms by hand (user_manual.md:326-344), and a name is declared once (kore-syntax.md:309). symbol'Kywd' is an attribute no sentence describes, only a hint (kore-syntax.md:223-228; kk:t756-symbol-label-names), so it states nothing a reader could key on. So LE, BE, Signed and Unsigned are recognised by their ids, and two differently named symbols can never both be LE (kk:t790-hook-constant-recognition). This is the ground kk:t800-mint-kore-width's by-name takes at sorts; by-kywd stays a reading and a mutant.'''
+reason = '''In a KORE text a symbol is its declared name: the manual gives a production's identifier as that name and uses it to reference the production when constructing terms by hand (user_manual.md:326-344), and a name is declared once (kore-syntax.md:309). symbol'Kywd' is an attribute no sentence describes, only a hint (kore-syntax.md:223-228; kk:t756-symbol-label-names), so it states nothing a reader could key on. So every production a hook reads is recognised by its id: BYTES' LE, BE, Signed and Unsigned, and RANGEMAP's constructor [ _ , _ ) of Range, whose id symbol(RangeMap:Range) declares (kk:t790-hook-constant-recognition (9)). Two differently named symbols can never both be LE, or both be Range's constructor. This is the ground kk:t800-mint-kore-width's by-name takes at sorts; by-kywd stays a reading and a mutant.'''
 
 [rules]
 hook = ["BYTES.bytes2int", "BYTES.int2bytes"]
