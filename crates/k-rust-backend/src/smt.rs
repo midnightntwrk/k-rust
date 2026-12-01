@@ -530,6 +530,10 @@ pub struct TranslationState {
     counter: usize,
     /// The exactness of everything translated so far; lowered by each site that approximates.
     exactness: Exactness,
+    /// The constructor readings the operands read as one value each owe
+    /// (`Self::eligible_operand`), asked only where the translation is otherwise exact
+    /// (`Self::exactness`).
+    owed_counts: crate::term::ConstructorCountAsks,
     /// Whether the translation has written text it did not author (`Self::write_foreign_text`).
     foreign_text: bool,
 }
@@ -598,13 +602,24 @@ impl TranslationState {
             bound_variables: Vec::new(),
             counter: 1,
             exactness: Exactness::Exact,
+            owed_counts: crate::term::ConstructorCountAsks::default(),
             foreign_text: false,
         }
     }
 
     /// The exactness of everything this state has translated and declared so far.
+    ///
+    /// An eligible operand is read as one SMT value (`Self::eligible_operand`), which takes each
+    /// constructor in it whose at most one value rests on a reading as one element. A model of
+    /// the translation is read as a K valuation only where it is `Exact`
+    /// (`TranslatedQuery::model_mappings`); an `Approximate` one serves refutation and takes
+    /// nothing from its model. So the readings owed are asked here, only where the translation
+    /// is otherwise `Exact` (ruling a8, which sites ask t400 (5)); not read, it is `Approximate`.
     pub fn exactness(&self) -> Exactness {
-        self.exactness
+        match self.exactness {
+            Exactness::Exact if !self.owed_counts.read() => Exactness::Approximate,
+            exactness => exactness,
+        }
     }
 
     fn approximate(&mut self, exactness: Exactness) {
@@ -1450,13 +1465,14 @@ impl TranslationState {
                 pending.extend(children.into_iter().map(|child| (child.clone(), false)));
             }
         }
-        // The memo holds structure alone; the constructor readings are asked where the operand
-        // is taken as eligible, never on a decline (ruling a8, which sites ask t400 (3)).
-        self.eligible_operands
-            .get(term)
-            .copied()
-            .flatten()
-            .is_some_and(crate::term::ConstructorCountAsks::read)
+        // The memo holds structure alone. What an operand taken as eligible owes is kept and
+        // asked only where the translation is otherwise exact (`Self::exactness`; ruling a8,
+        // which sites ask t400 (5)); a decline relies on nothing.
+        let Some(owed) = self.eligible_operands.get(term).copied().flatten() else {
+            return false;
+        };
+        self.owed_counts = self.owed_counts.join(owed);
+        true
     }
 
     fn congruence_head(&mut self, term: &Term) -> Option<CongruenceHead> {
@@ -5918,6 +5934,48 @@ mod tests {
             "SMT-1"
         );
         assert_eq!(translation.predicate_mappings.len(), 1);
+    }
+
+    /// An operand read as one SMT value owes the `one-value` of a constructor in it whose count
+    /// no written sentence states; the translation asks it only where it is otherwise `Exact`
+    /// (ruling a8, which sites ask t400 (5)). Owed by an `Approximate` translation, nothing is
+    /// asked: a strict run does not stop and a default run records nothing. The contrast differs
+    /// only in the translation's exactness: owed by an `Exact` one, a strict run stops at the
+    /// point and the translation is `Approximate`, a default run records `one-value` and it
+    /// stays `Exact`.
+    #[test]
+    fn an_operands_constructor_count_is_asked_only_by_an_exact_translation() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let symbol = Symbol::constructor("c", vec![], Sort::simple("SortS"));
+        let owed = crate::term::ConstructorCountAsks::of_symbol(&symbol.attributes);
+        let state = |exactness| {
+            let mut state = TranslationState::new();
+            state.exactness = exactness;
+            state.owed_counts = owed;
+            state
+        };
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(
+            state(Exactness::Approximate).exactness(),
+            Exactness::Approximate
+        );
+        assert_eq!(strict.opened(), None);
+        assert_eq!(state(Exactness::Exact).exactness(), Exactness::Approximate);
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        );
+        drop(strict);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            state(Exactness::Approximate).exactness(),
+            Exactness::Approximate
+        );
+        assert!(default.readings().is_empty());
+        assert_eq!(state(Exactness::Exact).exactness(), Exactness::Exact);
+        assert_eq!(default.readings(), [ONE_VALUE]);
     }
 
     #[test]
