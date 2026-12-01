@@ -175,6 +175,7 @@ impl Display for AtSort<'_, HaltReason> {
             HaltReason::Branch {
                 branches,
                 remainder,
+                open,
             } => {
                 let remainder = remainder.as_ref().map(|remainder| {
                     format!(
@@ -199,6 +200,16 @@ impl Display for AtSort<'_, HaltReason> {
                             None => Ok(()),
                         }
                     }
+                }?;
+                // The stop at the branch, and the open point the state's claim rests on where a
+                // strict run stopped that claim there.
+                match open {
+                    Some(reason) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        reason.at(self.sort)
+                    ),
+                    None => Ok(()),
                 }
             }
             HaltReason::CutPointRule {

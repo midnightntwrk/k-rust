@@ -1258,6 +1258,110 @@ fn a_cut_point_rule_leaf_stays_the_users_stop_carrying_its_open_point() {
     }
 }
 
+/// [`CARRY_TEXT`]'s sorts and symbols with the rule `introduce-kept` (`go2 => keep(b)`) and two
+/// rules at `keep(X)`, `keep(X) => out(X)` and `keep(X) => hold(X)`, so the step from `keep(..)`
+/// branches.
+const FORK_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  sort SortK{} []
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol go2{}() : SortK{} [constructor{}()]
+  symbol hold{}(SortS{}) : SortK{} [constructor{}()]
+  symbol keep{}(SortS{}) : SortK{} [constructor{}()]
+  symbol out{}(SortS{}) : SortK{} [constructor{}()]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(go2{}(), \top{SortK{}}()),
+      \and{SortK{}}(keep{}(b{}()), \top{SortK{}}())
+  ) [label{}("introduce-kept")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(keep{}(X:SortS{}), \top{SortK{}}()),
+      \and{SortK{}}(out{}(X:SortS{}), \top{SortK{}}())
+  ) [label{}("fork-out")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(keep{}(X:SortS{}), \top{SortK{}}()),
+      \and{SortK{}}(hold{}(X:SortS{}), \top{SortK{}}())
+  ) [label{}("fork-hold")]
+endmodule []
+"#;
+
+/// A branch leaf under `StopAtBranch` reports the state at the branch point as reached, so it is
+/// an end and asks the count its path owes (ruling a8, 2026-12-02, scope (B)). From `go2`,
+/// `go2 => keep(b)` introduces `b`, and the step from `keep(b)` branches by `fork-out` and
+/// `fork-hold`: default mode ends at the branch leaf `keep(b)`, depth 1, recording `one-value`.
+/// A strict run stops earlier, at `go2`, by the single-successor ask a step under `StopAtBranch`
+/// makes (C3, a step's stop), so `HaltReason::Branch::open` is not reached here. The contrast, differing only in the path that reaches `keep(b)`: a run starting there takes
+/// no step before the branch, so its leaf owes nothing, and both modes end at the branch leaf
+/// `keep(b)`, depth 0, with no open point and no `one-value`.
+#[test]
+fn a_branch_leaf_asks_the_count_its_path_owes() {
+    let definition = definition_of(FORK_TEXT);
+    let keep = internal_term(&definition, "keep{}(b{}())");
+    // Each leaf as its term, its depth, the open point a branch leaf carries (`Ok`) or the leaf's
+    // other halt (`Err`), and whether it records `one-value`.
+    type BranchLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<Option<String>, Box<HaltReason>>,
+        bool,
+    );
+    let run = |start: &str, mode: ReadingMode| -> Vec<BranchLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                branch_mode: k_rust_backend::rewrite::ExecutionBranchMode::StopAtBranch,
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::Branch { open: None, .. } => Ok(None),
+                HaltReason::Branch {
+                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
+                    ..
+                } => Ok(Some(point.parameter_name().to_string())),
+                other => Err(Box::new(other)),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    assert_eq!(
+        run("go2{}()", ReadingMode::Default),
+        [(keep.clone(), 1, Ok(None), true)]
+    );
+    // A strict run never reaches that branch leaf owing the count: under `StopAtBranch` the
+    // single-successor ask before `go2`'s step (C3) asks the same count first, and stops there,
+    // at depth 0, before the step.
+    let strict = run("go2{}()", ReadingMode::Strict);
+    let go2 = internal_term(&definition, "go2{}()");
+    assert!(
+        matches!(strict.as_slice(), [(term, 0, Err(halt), false)]
+            if *term == go2
+                && matches!(halt.as_ref(), HaltReason::Indeterminate(
+                    IndeterminateReason::OpenPoint { point, .. })
+                    if point.parameter_name() == POINT)),
+        "{strict:?}"
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("keep{}(b{}())", mode),
+            [(keep.clone(), 0, Ok(None), false)],
+            "{mode:?} contrast"
+        );
+    }
+}
+
 /// What a search reports, as [`searched`] and [`searched_paths`] give it.
 #[derive(Debug)]
 struct Searched {

@@ -2339,6 +2339,7 @@ fn execution_candidates_output<K: WireKore>(
         HaltReason::Branch {
             branches,
             remainder,
+            ..
         } => Ok((
             Some(
                 branches
@@ -2963,14 +2964,17 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     };
     let result_sort = leaf.pattern.term.sort();
     let cause = match &leaf.halt_reason {
-        // A depth-bound, terminal or cut-point leaf whose state's claim a strict run stopped at
-        // an open point stays the user's stop; its cause names the point.
+        // A depth-bound, terminal, cut-point or branch leaf whose state's claim a strict run
+        // stopped at an open point stays the user's stop; its cause names the point.
         HaltReason::Indeterminate(reason)
         | HaltReason::DepthBound { open: Some(reason) }
         | HaltReason::TerminalRule {
             open: Some(reason), ..
         }
         | HaltReason::CutPointRule {
+            open: Some(reason), ..
+        }
+        | HaltReason::Branch {
             open: Some(reason), ..
         } => Some(indeterminate_failure_output(reason.clone(), &result_sort)?),
         HaltReason::Simplification(error) => {
@@ -2983,7 +2987,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::Stuck
         | HaltReason::Trivial { .. }
         | HaltReason::Vacuous { .. }
-        | HaltReason::Branch { .. }
+        | HaltReason::Branch { open: None, .. }
         | HaltReason::CutPointRule { open: None, .. }
         | HaltReason::TerminalRule { open: None, .. }
         | HaltReason::StopUndecided { .. }
@@ -4080,6 +4084,7 @@ mod tests {
             HaltReason::Branch {
                 branches: Vec::new(),
                 remainder: Some(remainder),
+                open: None,
             },
         )
         .unwrap();

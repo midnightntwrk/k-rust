@@ -4211,6 +4211,7 @@ fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4279,6 +4280,7 @@ fn stopping_at_a_branch_expands_remainders_through_lower_priorities() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4313,6 +4315,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4365,6 +4368,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4423,6 +4427,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4560,6 +4565,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with an indeterminate remainder: {result:#?}");
@@ -4704,6 +4710,7 @@ fn cascade_continues_where_a_reattempt_would_have_been_indeterminate() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -6747,6 +6754,7 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch without a remainder: {leaf:#?}");
@@ -6829,6 +6837,7 @@ fn remainder_work_is_attributed_to_the_remainder_path() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with a remainder: {leaf:#?}");
@@ -10374,6 +10383,7 @@ fn without_observations(mut result: ExecutionResult) -> ExecutionResult {
             HaltReason::Branch {
                 branches,
                 remainder,
+                ..
             } => {
                 for applied in branches {
                     applied.observations.clear();
@@ -10515,6 +10525,7 @@ fn branch_halt_candidates_carry_their_own_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch halt: {:?}", leaf.halt_reason);
@@ -10571,6 +10582,7 @@ fn a_single_surviving_remainder_keeps_its_normalization_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!(
@@ -12039,6 +12051,7 @@ fn stops_at_a_rewrite_branch_when_requested() {
     let HaltReason::Branch {
         branches,
         remainder,
+        ..
     } = &result.leaves[0].halt_reason
     else {
         panic!("expected an unconditional branch point");
@@ -16495,6 +16508,7 @@ fn a_discarded_operand_keeps_its_definedness_obligation_at_every_leaf() {
         let HaltReason::Branch {
             branches,
             remainder,
+            ..
         } = &leaf.halt_reason
         else {
             panic!("expected a branch leaf, found {:?}", leaf.halt_reason);

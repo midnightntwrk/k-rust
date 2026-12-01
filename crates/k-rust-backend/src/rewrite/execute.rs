@@ -3818,12 +3818,20 @@ impl<'a> Execution<'a> {
                         // undefined.
                         let mut original = original;
                         excluded.exclude_from(&mut original);
-                        Err(Box::new(state.leaf_with_pattern(
-                            original,
+                        // An end: the leaf reports the state at the branch point as reached, so
+                        // it asks the count its path owes.
+                        let mut state = state;
+                        let halt_reason = end_halt(
+                            &mut state,
                             HaltReason::Branch {
                                 branches,
                                 remainder,
+                                open: None,
                             },
+                        );
+                        Err(Box::new(state.leaf_with_pattern(
+                            original,
+                            halt_reason,
                             &self.observation_log,
                         )))
                     }
@@ -4539,11 +4547,11 @@ fn merge_class(halt: &HaltReason) -> MergeClass {
         | HaltReason::BreadthBound
         | HaltReason::Indeterminate(_)
         | HaltReason::Simplification(_) => MergeClass::Unexplored,
-        // A cut-point leaf carrying an open point (`open`) merges as the configuration's leaf all
-        // the same: the configuration and the rule decide its step, and a leaf of the same
-        // configuration that a path owing nothing reached claims each of its elements reached by
-        // itself, while a retained leaf carrying the point keeps it for the configuration (it
-        // claims less, never more).
+        // A branch or cut-point leaf carrying an open point (`open`) merges as the
+        // configuration's leaf all the same: the configuration decides its step, and a leaf of
+        // the same configuration that a path owing nothing reached claims each of its elements
+        // reached by itself, while a retained leaf carrying the point keeps it for the
+        // configuration (it claims less, never more).
         HaltReason::Stuck | HaltReason::Branch { .. } | HaltReason::CutPointRule { .. } => {
             MergeClass::ByConfiguration
         }
@@ -5671,11 +5679,12 @@ fn carry_owed_count(
 /// ([`OwedCount`]). The count is asked there (`step::ask_owed_count`): a default-mode run
 /// records its readings on the leaf, a strict run with no named reading stops at the leaf, its
 /// pattern kept, naming the latest rule that added to the count; work no run answers with takes
-/// the leaf as it is. A depth-bound, terminal or cut-point leaf stays one where the strict run
-/// stops: the bound, the terminal rule or the cut-point rule is the user's stop, so the open
-/// point is carried on it (`HaltReason::DepthBound::open`, `HaltReason::TerminalRule::open`,
-/// `HaltReason::CutPointRule::open`), never made a halt of its own (ruling a8, 2026-12-02). A
-/// final (stuck) leaf is no stop the user asked for: the run
+/// the leaf as it is. A depth-bound, terminal, cut-point or branch leaf stays one where the strict
+/// run stops: the bound, the terminal rule, the cut-point rule or the request's stop at branches
+/// is the user's stop, so the open point is carried on it (`HaltReason::DepthBound::open`,
+/// `HaltReason::TerminalRule::open`, `HaltReason::CutPointRule::open`,
+/// `HaltReason::Branch::open`), never made a halt of its own (ruling a8, 2026-12-02). A final
+/// (stuck) leaf is no stop the user asked for: the run
 /// claims the state final by its own work, so a strict run halts it `Indeterminate`.
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
@@ -5698,6 +5707,18 @@ fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
         ) => HaltReason::CutPointRule {
             rule,
             next_states,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::Branch {
+                branches,
+                remainder,
+                ..
+            },
+        ) => HaltReason::Branch {
+            branches,
+            remainder,
             open: Some(open),
         },
         (Some(open), _) => HaltReason::Indeterminate(open),

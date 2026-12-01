@@ -987,9 +987,12 @@ impl RpcService {
                     HaltReason::Indeterminate(_) | HaltReason::Simplification(_) => {
                         ("aborted", None, None)
                     }
+                    // The stop at the branch, an open point its state's claim rests on included
+                    // (named below as `open-point`).
                     HaltReason::Branch {
                         branches,
                         remainder,
+                        ..
                     } => {
                         let mut next_states = branches
                             .iter()
@@ -1059,9 +1062,9 @@ impl RpcService {
                 output.insert("reason".into(), Value::String(reason.into()).into());
                 // k-rust extension: the parameter P of an `aborted` leaf that stopped at a step
                 // depending on P, taking no reading of it (`open-point`): no larger budget passes
-                // that step. A `depth-bound`, `terminal-rule` or `cut-point-rule` leaf names the
-                // point its state's claim stopped at the same way: the stop is the user's, the
-                // claim open there.
+                // that step. A `depth-bound`, `terminal-rule`, `cut-point-rule` or `branching`
+                // leaf names the point its state's claim stopped at the same way: the stop is the
+                // user's, the claim open there.
                 let open_point = match &leaf.halt_reason {
                     HaltReason::Indeterminate(
                         k_rust_backend::rewrite::IndeterminateReason::OpenPoint { point, .. },
@@ -1080,6 +1083,13 @@ impl RpcService {
                         ..
                     }
                     | HaltReason::CutPointRule {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                point, ..
+                            }),
+                        ..
+                    }
+                    | HaltReason::Branch {
                         open:
                             Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
                                 point, ..

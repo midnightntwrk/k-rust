@@ -1133,14 +1133,17 @@ impl AlphaComparable for HaltReason {
                 Branch {
                     branches: lb,
                     remainder: lr,
+                    open: lo,
                 },
                 Branch {
                     branches: rb,
                     remainder: rr,
+                    open: ro,
                 },
             ) => {
                 collect_slice(lb, rb, context, AppliedRule::collect_alpha)?;
-                lr.collect_alpha(rr, context)
+                lr.collect_alpha(rr, context)?;
+                lo.collect_alpha(ro, context)
             }
             (
                 CutPointRule {
@@ -1196,9 +1199,11 @@ impl AlphaComparable for HaltReason {
             Branch {
                 branches,
                 remainder,
+                open,
             } => Branch {
                 branches: branches.rename_alpha(context)?,
                 remainder: remainder.rename_alpha(context)?,
+                open: open.rename_alpha(context)?,
             },
             CutPointRule {
                 rule,

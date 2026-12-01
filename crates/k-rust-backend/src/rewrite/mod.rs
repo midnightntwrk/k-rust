@@ -1022,6 +1022,9 @@ pub enum TraceKind {
     Remainder,
 }
 
+// `Branch` grew past the lint's bound when it gained `open` (ruling a8, 2026-12-02); whether to
+// box its remainder or its `open` is left to review (a halt reason is made once per leaf).
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum HaltReason {
     /// The state's step, or the request, stopped before the step produced its answer: the leaf
@@ -1067,9 +1070,18 @@ pub enum HaltReason {
         /// `total` symbol reduced an application of it to bottom.
         contradicted_total: Option<Box<ContradictedTotal>>,
     },
+    /// The step branches where the request stops at branches (`ExecutionBranchMode::StopAtBranch`):
+    /// the leaf is the state at the branch point, with the step's candidates in `branches` and
+    /// its undecided remainder in `remainder`. The leaf reports that state as reached, each
+    /// element of its pattern claimed a reached state, which rests on the count the path to it
+    /// owes (`step::ask_owed_count`), so it is an end. `open` is the open point a strict run
+    /// stopped that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the
+    /// request asked for, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes
+    /// nothing or a reading answered it.
     Branch {
         branches: Vec<AppliedRule>,
         remainder: Option<RemainderBranch>,
+        open: Option<IndeterminateReason>,
     },
     /// The path arrived at a cut-point rule the request selected: the leaf is the state the rule
     /// applies to, where the user asked the path to stop, with the rule's proposed successor in
