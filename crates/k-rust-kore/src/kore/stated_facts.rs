@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::ast::{Definition, Module, Pattern, Sentence, Variable, VariableKind};
+use super::ast::{Definition, Module, Pattern, Sentence, Sort, Variable, VariableKind};
 use super::errata::{Declarations, matching_in, unit_no_confusion_under_sort_parameters};
 use super::query::{attribute, sentence_attributes};
 use super::silence::Silence;
@@ -25,7 +25,9 @@ pub enum StatedFact {
     /// Form F1: `\exists{R}(V:S, \equals{S, R}(V:S, f(X1:S1, ..., Xn:Sn)))`, or with the
     /// `\equals` operands exchanged. `f(x̄)` is exactly one element at every argument
     /// (introduction-to-matching-logic.tex:960-964; kk:t397-functional-attribute-alone reason
-    /// (1), its [ruling.kore] (2); kk:t423-unstated-fact-conditional-end reason (1)).
+    /// (1), its [ruling.kore] (2); kk:t423-unstated-fact-conditional-end reason (1)). `f` may be
+    /// a sort-parametric symbol applied at the axiom's own sort variables, and then the fact
+    /// holds at every instance of `f` ([`stated_fact`]).
     OneValue(String),
     /// Form F2: `\not{S}(\and{S}(f(X1, ..., Xm), g(Y1, ..., Yn)))`, `f` and `g` different, in
     /// either operand order: no element is in both images (tex:1011-1027, quoted at kk:t396).
@@ -44,14 +46,22 @@ pub enum StatedFact {
 /// `\not` or the `\implies`. The axiom's sort parameters and the connectives' sorts are not part
 /// of the match: a predicate pattern's meaning does not depend on its result sort. The
 /// applied symbols are applied with no sort arguments and declared once without sort
-/// parameters. Every `Xi`, `Yi` and `V` is an element variable; the `Xi` are pairwise different
+/// parameters, but for F1's symbol, which may also be one declared once with sort parameters
+/// and applied at pairwise different sort variables of the axiom. An axiom with sort parameters
+/// holds at every instance of them, so F1 written at the symbol's instance at the axiom's own
+/// sort variables states one value at every instance of the symbol: `f{T̄}(X̄)` is `f{S̄}(X̄)`
+/// with `T̄` for the axiom's `S̄`. Every `Xi`, `Yi` and `V` is an element variable; the `Xi` are pairwise different
 /// and different from `V` (F1), from every `Yi` (F2, F3), the `Yi` pairwise different too,
 /// by name. Renaming the variables and exchanging the operands of `\equals` (symmetric) or of
 /// `\and` (an intersection, tex:732-736) give the same sentence, so each counts.
 ///
 /// A variant that states a weaker sentence is not read, since reading it as the fact would be
 /// stronger than the text: a repeated variable, an argument that is no variable, a variable
-/// shared between F2's operands, a set variable, a symbol applied with sort arguments. Three
+/// shared between F2's operands, a set variable, a symbol applied with sort arguments (F2,
+/// F3), or at sort arguments of which some is no sort variable of the axiom or two are the same
+/// variable (F1: such an axiom states one value only at some instances, which this reader, that
+/// records one value for every instance, does not record; a named limit, and the conservative
+/// absence of a fact). Three
 /// equivalent spellings are not read either, a named limit of this reader: F2 written as
 /// `\implies(\and(f(X̄), g(Ȳ)), \bottom)`, an `\and` of more than two operands, a form inside
 /// `\forall`.
@@ -65,10 +75,15 @@ pub enum StatedFact {
 /// it, and does not read it as what its pattern would state.
 #[must_use]
 pub fn stated_fact(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<StatedFact> {
-    let Sentence::Axiom { pattern, .. } = sentence else {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        ..
+    } = sentence
+    else {
         return None;
     };
-    let fact = form(declarations, pattern)?;
+    let fact = form(declarations, parameters, pattern)?;
     if attribute(sentence_attributes(sentence), "simplification").is_some()
         || matching_in(declarations, sentence).is_some()
         || passed_silence(declarations, sentence).is_some()
@@ -93,7 +108,11 @@ pub fn passed_silence(declarations: &Declarations<'_>, sentence: &Sentence) -> O
     .then_some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS)
 }
 
-fn form(declarations: &Declarations<'_>, pattern: &Pattern) -> Option<StatedFact> {
+fn form(
+    declarations: &Declarations<'_>,
+    parameters: &[String],
+    pattern: &Pattern,
+) -> Option<StatedFact> {
     match pattern {
         Pattern::Exists { variable, body, .. } => {
             let Pattern::Equals { left, right, .. } = body.as_ref() else {
@@ -108,7 +127,8 @@ fn form(declarations: &Declarations<'_>, pattern: &Pattern) -> Option<StatedFact
                 }
                 _ => return None,
             };
-            let (symbol, xs) = plain_application(declarations, application)?;
+            let (symbol, xs) = plain_application(declarations, application)
+                .or_else(|| every_instance_application(declarations, parameters, application))?;
             let mut seen = BTreeSet::from([variable.name.as_str()]);
             all_new(&mut seen, &xs).then(|| StatedFact::OneValue(symbol.to_owned()))
         }
@@ -177,6 +197,43 @@ fn plain_application<'p>(
     };
     let (declared, ..) = declarations.sole(&symbol.name)?;
     if !symbol.sort_parameters.is_empty() || !declared.sort_parameters.is_empty() {
+        return None;
+    }
+    let variables = arguments
+        .iter()
+        .map(|argument| match argument {
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(variable),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some((symbol.name.as_str(), variables))
+}
+
+/// The name and the element-variable arguments of `pattern` when it applies a symbol declared
+/// once with sort parameters at pairwise different sort variables of the axiom (`parameters`),
+/// one for each of the declaration's, to element variables only: an axiom with sort parameters
+/// holds at every instance of them, so what it states of this application it states of the
+/// symbol at every instance. Read for F1 only ([`stated_fact`]).
+fn every_instance_application<'p>(
+    declarations: &Declarations<'_>,
+    parameters: &[String],
+    pattern: &'p Pattern,
+) -> Option<(&'p str, Vec<&'p Variable>)> {
+    let Pattern::Application { symbol, arguments } = pattern else {
+        return None;
+    };
+    let (declared, ..) = declarations.sole(&symbol.name)?;
+    if declared.sort_parameters.is_empty()
+        || symbol.sort_parameters.len() != declared.sort_parameters.len()
+    {
+        return None;
+    }
+    let mut instance = BTreeSet::new();
+    let at_axiom_variables = symbol.sort_parameters.iter().all(|sort| match sort {
+        Sort::Variable(name) => parameters.contains(name) && instance.insert(name.as_str()),
+        Sort::Application { .. } => false,
+    });
+    if !at_axiom_variables {
         return None;
     }
     let variables = arguments

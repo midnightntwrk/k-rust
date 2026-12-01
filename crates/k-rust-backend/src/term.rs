@@ -684,16 +684,24 @@ impl SymbolAttributes {
     /// uses it asks through [`Self::has_one_value`]; this form serves definedness and
     /// classification, which hold in both readings) and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
     /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
-    /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
+    /// written sentence, form F1, and nothing else. A written F1 sentence states it of every
+    /// symbol, whatever its attributes, a partial function's included: the sentence
+    /// `∃V. V = f(X̄)` is in the theory and says that `f` has exactly one value at every argument
+    /// (introduction-to-matching-logic.tex:960-964; kk:t397 reason (2); kk:t296), at every
+    /// instance of a sort-parametric `f` where the sentence is written at the axiom's own sort
+    /// variables ([`StatedSymbolFacts::one_value`]). Not a symbol whose one value rests on
     /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
     /// a reading of kk:t397-functional-attribute-alone, asked where a step uses it.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
         match self.symbol_type {
             SymbolType::Constructor => true,
-            SymbolType::Function(FunctionType::Total) => !self.functional_axiom_alone,
-            SymbolType::Function(FunctionType::Partial) => false,
-            SymbolType::Plain => self.stated.one_value,
+            SymbolType::Function(FunctionType::Total) => {
+                self.stated.one_value || !self.functional_axiom_alone
+            }
+            SymbolType::Function(FunctionType::Partial) | SymbolType::Plain => {
+                self.stated.one_value
+            }
         }
     }
 

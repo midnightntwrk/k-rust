@@ -34,7 +34,9 @@ use std::{
 use num_bigint::BigInt;
 
 use k_rust_backend::{
-    builtin::{BuiltinResult, DeclarationFacts, HookOutcome, chosen_value, evaluate_declared},
+    builtin::{
+        BuiltinResult, DeclarationFacts, HookOutcome, Totality, chosen_value, evaluate_declared,
+    },
     evaluation::EvaluationMode,
     term::{DomainKind, Sort as BackendSort, Term as BackendTerm, TermKind},
 };
@@ -391,7 +393,23 @@ impl<'view, 'definition> Folder<'view, 'definition> {
             tokens,
             argument_sorts,
             result_sort: substitute_sort(sort, &substitution),
-            total: attributes.has(AttributeKey::Total) || attributes.has(AttributeKey::Functional),
+            // A `function` production declared `total` has exactly one value at every argument
+            // (kk:t465-total-with-function, settled). One declared `functional` and not `total`
+            // has it only under kk:t397-functional-attribute-alone's reading `functional-axiom`
+            // (K's manual documents no `functional` attribute), so its totality is handed to the
+            // backend's one reader of that reading (`Totality::RestsOnFunctionalAttribute`),
+            // which asks it only where an outcome depends on it. This pass runs in a withholding
+            // scope that no run encloses (module documentation): nothing could record the
+            // reading on the emitted definition, so the reader answers no there, and an
+            // application whose value would rest on the attribute alone is not folded; one whose
+            // value the hook's description gives is folded in every reading.
+            total: if attributes.has(AttributeKey::Total) {
+                Totality::Stated(true)
+            } else if attributes.has(AttributeKey::Functional) {
+                Totality::RestsOnFunctionalAttribute
+            } else {
+                Totality::Stated(false)
+            },
         })
     }
 
@@ -483,7 +501,7 @@ struct Application<'a> {
     tokens: Vec<(&'a str, &'a Sort)>,
     argument_sorts: Vec<Option<Sort>>,
     result_sort: Sort,
-    total: bool,
+    total: Totality,
 }
 
 /// The KORE sort the emitted definition writes for `sort`, as the backend holds it, and the

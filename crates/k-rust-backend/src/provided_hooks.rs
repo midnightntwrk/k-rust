@@ -191,7 +191,7 @@ pub(crate) fn capture<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
 pub(crate) struct Evaluation<'a> {
     host: &'a HookHost,
     hook: &'a str,
-    declared_defined: bool,
+    declared_defined: crate::builtin::Totality,
     recorded: bool,
 }
 
@@ -199,18 +199,31 @@ impl<'a> Evaluation<'a> {
     /// The evaluation of an application of `hook` by the host that serves it (`host`), which
     /// its declaration alone states defined exactly when `declared_defined` holds: its symbol is
     /// declared `total` and every argument is defined by its own construction ([`records`]).
-    pub(crate) fn enter(host: &'a HookHost, hook: &'a str, declared_defined: bool) -> Self {
+    pub(crate) fn enter(
+        host: &'a HookHost,
+        hook: &'a str,
+        declared_defined: impl Into<crate::builtin::Totality>,
+    ) -> Self {
         Self {
             host,
             hook,
-            declared_defined,
+            declared_defined: declared_defined.into(),
             recorded: true,
         }
     }
 
-    /// `result`, the result the evaluation returns, recorded unless [`records`] exempts it.
+    /// `result`, the result the evaluation returns, recorded unless [`records`] exempts it. The
+    /// declared definedness is read only at an unspecified result, the one result whose record
+    /// depends on it ([`crate::builtin::Totality::read`]): a totality that rests on
+    /// `functional{}()` alone is asked nowhere else.
     pub(crate) fn exit(mut self, result: HookResult<BuiltinResult>) -> HookResult<BuiltinResult> {
-        self.recorded = records(&result, self.declared_defined);
+        let declared_defined = matches!(
+            result,
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified { .. }
+            ))
+        ) && self.declared_defined.read();
+        self.recorded = records(&result, declared_defined);
         result
     }
 }
