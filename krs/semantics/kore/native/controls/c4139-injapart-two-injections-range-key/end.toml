@@ -1,0 +1,61 @@
+# The end the native kore.k must give the control c4139-injapart-two-injections-range-key (README.md,
+# "Controls"; INJAPART, kk:t806-rangemap-non-int-arguments beside kk:t401-inj-ctor-distinct (2) and
+# kk:t841-several-sort-injections (4)): the module whose theory is read, the end, and the argument
+# for it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it.
+module = "C4139-INJAPART-TWO-INJECTIONS-RANGE-KEY"
+argument = '''
+The text: native/controls/c1791-kdt806-t806-key-non-int's, without r and lod, with a second symbol
+declared with sortInjection{}(): sorts KItem and Range, N, B, T and R by the sort hooks of INT.Int,
+BOOL.Bool, STRING.String and RANGEMAP.RangeMap, inj and inj2 each of the prelude's shape (inj
+declared first), Range's constructor with both marks of K's RangeMap:Range, ink at (KItem, R) : B
+(RANGEMAP.in_keys, total) and elem, rcat, runit, and the subsort sentences of N < KItem and
+T < KItem written with inj. No sentence names inj2. Write n for inj{SortN{}, SortKItem{}}(
+\dv{SortN{}}("n")) and "m" for inj{SortT{}, SortKItem{}}(\dv{SortT{}}("m")); each is one element
+by its subsort sentence. The start is ink("m", M), M = [0, 1) r|-> 1, a range map at a proper Int
+range holding the one Int 0 (kk:t469-rangemap-element-choice-writings (1), every reading).
+The point. kk:t806-rangemap-non-int-arguments: a key that is not an Int is in no range map. Whether
+"m" is an Int, that is, whether "m" shares its element with some n, is stated by no written
+sentence: the subsort sentences say each is one element, and none relates an injection of T to one
+of N. kk:t401-inj-ctor-distinct (2) would add \not(\and(inj{N,KItem}(X0:N), inj{T,KItem}(Y0:T)))
+at the injection of K's account of subsorts (no sort is at or below both N and T), and so make "m"
+no Int, as at c1791. But which symbol that convention is about, where a text declares two symbols
+that carry sortInjection{}(), is unstated (kk:t841-several-sort-injections [ruling] (4)): K's text
+speaks of one injection, and no sentence says which of two symbols carrying the attribute it is. A
+key on the symbol the written subsort sentences name (inj) would be a choice of scope, not a
+sentence of K's text (t841 reason (4)). So "m" and 0 may share their element or not: a model of the
+written sentences where inj{T,KItem} maps "m" to 0's element, and one where it maps it to an
+element of no n, both satisfy every sentence. The point is unstated, with no reading (t841
+[ruling.kore] (2)), so it is in no open set, and the end is kk:t423-unstated-fact-conditional-end's
+form (t841 [ruling] (8)).
+The finals. in_keys is a function of elements: at a key with the element of 0 it gives what it gives
+at 0, true, since 0 is in [0, 1). Where "m" shares no element with 0, it is either an Int other
+than 0, in no range of M, or no Int, in no range map (t806): in_keys is false. ink is total and
+gives one value (its function{}() and total{}(), kk:t465, a8 2026-12-02 05:00), so each final is
+that one Bool value under its condition, written as a predicate of the model at KItem lifted to B
+(W2's \ceil of the meet; the cut's \not of it): \and{SortB{}}(\ceil{SortKItem{}, SortB{}}(
+\and{SortKItem{}}(0, "m")), true) and \and{SortB{}}(\not{SortB{}}(\ceil{SortKItem{}, SortB{}}(
+\and{SortKItem{}}(0, "m"))), false), the \dv state last and the inner \and's operands in A4's order
+(../SCHEMA.md 2.3). Neither holds \next, \rewrites or \mu, and the text has no rewrite axiom, so the
+run ends at the start's value.
+What kore.k computes. The key "m" is an injection of T, no Int sort, into KItem, so kore.k asks
+t806's non-Int test (rmKeyOther), whose t401 (2) reading (rmApartInt, injInjApart) holds at N and
+T; but the text declares two sortInjection{}() symbols (injSymIn's severalSyms), so rule
+[t841-range-key-non-int-unstated] answers the unstated fact's ticket
+unsupported("KK-WAVE0-L3-UNSTATED"); kore.k writes no split here, and the ticket stands under a
+FLOW expectation waiver.
+Under a reading that took t401 (2) at every sortInjection{}() symbol, "m" would be no Int, in_keys
+false, and the end {false}: a value the text does not support (the mutation
+t841-range-key-non-int-any-injection-taken, kore.k before this rule).
+Nothing is open: the values are hooked BOOL values of a total hook, the range M is proper under
+every t469 reading, and no constructor term is in a final, so no count of kk:t400-ctor-functional
+or kk:t397 enters. The range's bounds 0 and 1 are read as the Int keys 0 and 1, as at c1791 (the
+hook's reading of its written arguments); whether that reading itself turns on t841 (4) under
+several injections is asked of a8 (INJAPART, 2026-12-02), not ruled here.
+'''
+
+[[end]]
+finals = [
+  '''\and{SortB{}}(\ceil{SortKItem{}, SortB{}}(\and{SortKItem{}}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortT{}, SortKItem{}}(\dv{SortT{}}("m")))), \dv{SortB{}}("true"))''',
+  '''\and{SortB{}}(\not{SortB{}}(\ceil{SortKItem{}, SortB{}}(\and{SortKItem{}}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortT{}, SortKItem{}}(\dv{SortT{}}("m"))))), \dv{SortB{}}("false"))''',
+]

@@ -16182,9 +16182,29 @@ module KORE-NATIVE
   // holding a residual or a variable, an Int sort's term that is no literal, an Int injected along a
   // chain (inj{A,T}(inj{I,A}(n)), an Int key), a sort that meets an Int sort, a pair off the relation,
   // and a term with no injection.
+  // The test reads t401 (2) only where the text declares exactly one sortInjection{}() symbol, as
+  // section 16's matcher does (rule t841-inj-inj-apart-unstated): where it declares two or more,
+  // which of them t401's convention is about is unstated (kk:t841-several-sort-injections [ruling]
+  // (4)), so whether the value shares its element with some inj{I,T}(n) is the unstated fact's, and
+  // the key answers KK-WAVE0-L3-UNSTATED, which kk:t423-unstated-fact-conditional-end's form answers
+  // (t841 [ruling] (8), [ruling.kore] (2); a8 2026-12-02, INJAPART). Where the text declares no Int
+  // sort, the value is no Int whatever the injections (rmApartInt over no sort), and t401 is not
+  // read. The count is rmInjSym's (injSymIn, section 3b), order-free, read only where rmApartInt
+  // holds at one Int sort or more. Taking the test at every sortInjection{}() symbol is the
+  // mutation t841-range-key-non-int-any-injection-taken.
+  syntax RKey ::= rmKeyAt(Ctx, KoreSymbolId, KoreSort, KoreSort, List)   [function, total, symbol(rmKeyAt)]    // .., F, S, T, the Int sorts
+                | rmKeyApart(Ctx, List, Bool)                            [function, total, symbol(rmKeyApart)] // .., the Int sorts, rmApartInt
+                | rmKeyInjSym(MaybeSym)                                  [function, total, symbol(rmKeyInjSym)]
   rule [t806-non-int-argument]: rmKeyOther(Cx, `kore'App`(F:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), _:KorePatterns), S:KoreSort)
-    => #if rmApartInt(cxFa(Cx), F, S, T, intSortsIn(cxAt(Cx), attrIds(cxAt(Cx)))) #then rkNonInt #else rkStop(evStop(unsupported(ticketRangeArg()))) #fi
+    => rmKeyAt(Cx, F, S, T, intSortsIn(cxAt(Cx), attrIds(cxAt(Cx))))
   rule rmKeyOther(_, _, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]   // rmKey passes an injection application: none reaches it
+  rule rmKeyAt(Cx, F:KoreSymbolId, S:KoreSort, T:KoreSort, Is:List) => rmKeyApart(Cx, Is, rmApartInt(cxFa(Cx), F, S, T, Is))
+  rule rmKeyApart(_, _, false) => rkStop(evStop(unsupported(ticketRangeArg())))
+  rule rmKeyApart(_, Is:List, true) => rkNonInt requires Is ==K .List
+  rule rmKeyApart(Cx, Is:List, true) => rmKeyInjSym(rmInjSym(Cx)) requires Is =/=K .List
+  rule rmKeyInjSym(someSym(_:KoreSymbolId)) => rkNonInt
+  rule [t841-range-key-non-int-unstated]: rmKeyInjSym(severalSyms) => rkStop(evStop(unsupported(ticketUnstated())))
+  rule rmKeyInjSym(noSym) => rkStop(evStop(unsupported(ticketRangeArg())))   // not reached: rmApartInt at an Int sort reads injSym(F)
   // The Int sorts are listed in the text's order (attrIds, section 2): rmApartInt is an andBool over
   // them, the same for every order.
   syntax List ::= intSortsIn(Map, List) [function, total, symbol(intSortsIn)]   // the sorts declared with hook{}("INT.Int")
