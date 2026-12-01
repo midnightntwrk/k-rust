@@ -5923,7 +5923,7 @@ misunderstanding = "UNSTATED: the rule t423-tok-at-most-held is removed: at STRI
 
 [[mutation]]
 id = "unstg4-meet-split-ticket"
-misunderstanding = "UNSTG4: the rule t423-meet-split is removed: where a right side's value rests on whether two one-valued ground terms meet, a fact no sentence states (pMeet, asked by KEQUAL.eq or a map's concatenation), the step answers the missing fact's ticket KK-WAVE0-L3-UNSTATED instead of splitting the state on \\ceil(\\and(X, Y)) as W3 splits on a requires. By meaning the predicate holds or not in each model whichever element the state is, and the end is t423 (5)'s conditioned list (kk:t423-unstated-fact-conditional-end (5), (6)(ii)). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, both answer the ticket, which is no kill (a8's OVERASK): survivor, needs killer"
+misunderstanding = "UNSTG4: the rule t423-meet-split is removed: where a right side's value rests on whether two one-valued ground terms meet, a fact no sentence states (pMeet, asked by KEQUAL.eq or a map's concatenation), the step answers the missing fact's ticket KK-WAVE0-L3-UNSTATED instead of splitting the state on \\ceil(\\and(X, Y)) as W3 splits on a requires. By meaning the predicate holds or not in each model whichever element the state is, and the end is t423 (5)'s conditioned list (kk:t423-unstated-fact-conditional-end (5), (6)(ii)). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, both answer the ticket, which is no kill (a8's OVERASK): survivor, needs killer (measured once, UNSTG5: desktop krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect: the ticket at both)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t423-meet-split]: <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(pMeet(K:KoreSort, X:KorePattern, Y:KorePattern), _)), Q, Seen, Fs, FL)
@@ -5933,7 +5933,7 @@ misunderstanding = "UNSTG4: the rule t423-meet-split is removed: where a right s
 
 [[mutation]]
 id = "unstg4-keq-ask-unasked"
-misunderstanding = "UNSTG4: the rule t423-meet-keq-ask is removed: KEQUAL.eq at two one-valued ground arguments whose verdict rests on the missing apart fact of a nameable pair answers that fact's ticket instead of asking it, though ==K's value is true where the pair meets and false where it does not (kk:t32-keq-ite) and the end is the list conditioned on that meet (kk:t423-unstated-fact-conditional-end (5)). Expected killer native/controls/c59-h3-keq-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer"
+misunderstanding = "UNSTG4: the rule t423-meet-keq-ask is removed: KEQUAL.eq at two one-valued ground arguments whose verdict rests on the missing apart fact of a nameable pair answers that fact's ticket instead of asking it, though ==K's value is true where the pair meets and false where it does not (kk:t32-keq-ite) and the end is the list conditioned on that meet (kk:t423-unstated-fact-conditional-end (5)). Expected killer native/controls/c59-h3-keq-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer (measured once, UNSTG5: desktop krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect: the ticket)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t423-meet-keq-ask]: keqAskBy(ask(P:Param), hargsStop(unsupported(T:String))) => hargsAsk(P) requires T ==String ticketUnstated()'''
@@ -5941,7 +5941,7 @@ misunderstanding = "UNSTG4: the rule t423-meet-keq-ask is removed: KEQUAL.eq at 
 
 [[mutation]]
 id = "unstg4-key-ask-unasked"
-misunderstanding = "UNSTG4: the rule t423-meet-key-ask is removed: a map's (set's) concatenation whose one undecided pair of keys (items) rests on the missing apart fact of a nameable pair answers that fact's ticket instead of asking it, though the concatenation has no value exactly where the keys meet and is the union where they do not (kk:t36-map-concat, kk:t35-set-concat-overlap), and the end is the list conditioned on that meet (kk:t423-unstated-fact-conditional-end (5)). Expected killer native/controls/c66-c1-map-key-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer"
+misunderstanding = "UNSTG4: the rule t423-meet-key-ask is removed: a map's (set's) concatenation whose one undecided pair of keys (items) rests on the missing apart fact of a nameable pair answers that fact's ticket instead of asking it, though the concatenation has no value exactly where the keys meet and is the union where they do not (kk:t36-map-concat, kk:t35-set-concat-overlap), and the end is the list conditioned on that meet (kk:t423-unstated-fact-conditional-end (5)). Expected killer native/controls/c66-c1-map-key-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer (measured once, UNSTG5: desktop krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect: the ticket)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t423-meet-key-ask]: keyAskBy(ask(P:Param), kUndec(why(unsupported(T:String)))) => kAsk(P) requires T ==String ticketUnstated()'''
@@ -5949,7 +5949,7 @@ misunderstanding = "UNSTG4: the rule t423-meet-key-ask is removed: a map's (set'
 
 [[mutation]]
 id = "unstg4-meet-held-unread"
-misunderstanding = "UNSTG4: the rule t423-meet-held is removed: under a split's predicate \\ceil(\\and(X, Y)) the evaluation does not read that X and Y meet, so the pair stays undecided there and the run answers the fact's ticket (the split is not made twice, condReqKnown). By meaning the state's predicates hold in every model the branch stands for, and two one-valued terms that meet are one element (kk:t423-unstated-fact-conditional-end (5); ../SCHEMA.md 2.3, W3). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer"
+misunderstanding = "UNSTG4: the rule t423-meet-held is removed: under a split's predicate \\ceil(\\and(X, Y)) the evaluation does not read that X and Y meet, so the pair stays undecided there and the run answers the fact's ticket (the split is not made twice, condReqKnown). By meaning the state's predicates hold in every model the branch stands for, and two one-valued terms that meet are one element (kk:t423-unstated-fact-conditional-end (5); ../SCHEMA.md 2.3, W3). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer (measured once, UNSTG5: desktop krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect: the ticket at both)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t423-meet-held]: meetRead(facts(Fu, _, _, _, _), mpair(K:KoreSort, X:KorePattern, Y:KorePattern), _) => matched(.Map)'''
@@ -5957,7 +5957,7 @@ misunderstanding = "UNSTG4: the rule t423-meet-held is removed: under a split's 
 
 [[mutation]]
 id = "unstg4-meet-cut-unread"
-misunderstanding = "UNSTG4: the rule t423-meet-cut is removed: under a split's predicate \\not(\\ceil(\\and(X, Y))) the evaluation does not read that X and Y share no element, so the pair stays undecided there and the run answers the fact's ticket. By meaning the cut holds in every model its branch stands for (kk:t423-unstated-fact-conditional-end (5); ../SCHEMA.md 2.3, W3). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer"
+misunderstanding = "UNSTG4: the rule t423-meet-cut is removed: under a split's predicate \\not(\\ceil(\\and(X, Y))) the evaluation does not read that X and Y share no element, so the pair stays undecided there and the run answers the fact's ticket. By meaning the cut holds in every model its branch stands for (kk:t423-unstated-fact-conditional-end (5); ../SCHEMA.md 2.3, W3). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, the ticket, no kill (OVERASK): survivor, needs killer (measured once, UNSTG5: desktop krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect: the ticket at both)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t423-meet-cut]: meetRead(facts(Fu, _, _, _, _), mpair(K:KoreSort, X:KorePattern, Y:KorePattern), _) => apart'''
