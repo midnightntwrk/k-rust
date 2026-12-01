@@ -797,6 +797,7 @@ mod tests {
             diagnostics,
             readings: Vec::new(),
             term_conjunction: false,
+            unwritable: None,
         }
     }
 
@@ -1306,6 +1307,8 @@ mod tests {
                         variable: Pattern::Variable(variable_p()),
                         value: int(i64::try_from(depth).unwrap()),
                     }],
+                    unwritable: None,
+                    bindings_unwritable: None,
                 })
                 .collect(),
             diagnostics,
@@ -1652,6 +1655,7 @@ mod tests {
             count,
             first: reach(1, Vec::new()),
             bindings: Vec::new(),
+            bindings_unwritable: None,
         }
     }
 
