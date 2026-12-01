@@ -3443,16 +3443,32 @@ module KORE-NATIVE
   //     "errata") that carries no simplification attribute (a claim, kk:t217-simp-ens), of the form
   //     \equals{S, R}(A, B), or \implies{R}(P, \equals{S, R}(A, B)) (an equation under a premise,
   //     the form kompile writes for an anywhere rule, t491's kore.txt:462-479, and for a function's
-  //     equations, section 6), either under a top-level \forall prefix \forall{R}(X, ..) (rule
+  //     equations, section 6), or either with the \equals as the first operand of an
+  //     \and{R}(\equals{S, R}(A, B), E, ..) (rules [t493-unless-equated-and] and
+  //     [t493-unless-equated-premise-and]). This is the reading's "\and whose first operand is the
+  //     \equals (\and(\equals(A, B), E), the form in which an equation's ensures clause E is
+  //     written, read as \equals(A, B))", "the body's, around the \equals" (t493's statement at
+  //     ruling hash 73d462b0; k-rust-a8's ruling of 2026-12-01). An axiom states its body, and a conjunction
+  //     holds only where each operand does, so the sentence states \equals(A, B) whatever E is: it
+  //     equates A with B as the bare form does. Where E is \top the body is held bare already
+  //     (eqBody, section "axiom kinds"); the two rules read the other ensures, and the form under a
+  //     premise or a \forall prefix, which eqBody leaves as written. Either form under a top-level \forall prefix \forall{R}(X, ..) (rule
   //     [t493-unless-equated-forall]: an axiom's free variables are universally quantified, so the
   //     prefix changes no value the sentence gives; only the prefix of the axiom's body is read, so a
   //     \forall under \or or \not, or inside the \equals, marks nothing): F heads A, the left side, the term whose value the sentence gives
   //     (\equals is symmetric, so the side is the text's convention: KORE's equations, overload
   //     axioms and the conventions' sentences write the defined term on the left, as t493's own
   //     :15-16 do). Both operands are of S, so B is a pattern of F's sort. A symbol heading only B
-  //     is not marked by the sentence. A left side that is a conjunction \and{S}(Q1, .., Qn) is
-  //     read through: its elements are elements of every Qi, so the sentence gives each Qi's
-  //     terms a value at those elements. The overload axiom, \equals(Q(..), P(..)), is of the
+  //     is not marked by the sentence. A left side A that is itself a conjunction \and{S}(Q1, .., Qn)
+  //     is read through its operands (equatedHead). That is outside the reading's words: the
+  //     body's \and is read "around the \equals, never an \and inside the \equals's left operand
+  //     A" (t493's statement at ruling hash 73d462b0). It is kept, pending k-rust-a8's ruling, as
+  //     kore.k's reading of what such a left side denotes: its elements are elements of every Qi,
+  //     so the sentence speaks of each Qi's terms at those elements, and \and{S}(k(c), \top{S}())
+  //     denotes what k(c) does (READAND's law, section "axiom kinds";
+  //     native/controls/c1751-kdt396-t493-and-equated, whose end rests on it). A mark only
+  //     withholds the one-way fact, so this reading errs, if at all, on the withholding side.
+  //     The overload axiom, \equals(Q(..), P(..)), is of the
   //     first form and marks Q, the less specific symbol, not P (kk:t330-ovl-fun-ctor's plusExp
   //     against plusInt).
   //   - the unit law kk:t100-ctor-unit's convention adds at a symbol c with unit{}() (unitOf, the
@@ -3465,7 +3481,7 @@ module KORE-NATIVE
   // \equals{S, R}(A, B) it denotes (eqBody, section "axiom kinds", READAND), so it is of the first
   // form: c1339's p, \and(\equals(j(a), j(b)), \top), marks j.
   // Not read (a gap, on the unsound side): an \equals under another connective (a \forall below
-  // the top-level prefix, a top-level \and with an operand other than \top, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
+  // the top-level prefix, an \and whose first operand is no \equals, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
   // relation is the step's, not equality; section "axiom kinds"). The functional axiom
   // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
   // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
@@ -3489,6 +3505,10 @@ module KORE-NATIVE
     => equatedHead(A)
   rule [t493-unless-equated-forall]: equatedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern ))
     => equatedBy(P)
+  rule [t493-unless-equated-and]: equatedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ))
+    => equatedHead(A)
+  rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
+    => equatedHead(A)
   rule equatedBy(_) => .Set [owise]
   rule equatedHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(equatedSym(F))
   rule equatedHead(\and { _:KoreSort } ( Ps:KorePatterns )) => equatedHeads(Ps)
@@ -3510,7 +3530,8 @@ module KORE-NATIVE
   // with a G-term speaks of F and G apart (of F's injectivity where G is F); one equated with a
   // variable speaks of F against every constructor of the sort, F itself included. So for the
   // sentences equatedBy reads (the same forms: an \equals at the axiom's top or under an \implies
-  // premise, through a top-level \forall prefix and a side's \and) pairedBy gives, for each side
+  // premise, bare or as the first operand of the body's \and around it, through a top-level \forall
+  // prefix, and a side that is a conjunction read through its operands) pairedBy gives, for each side
   // headed by F (\equals is symmetric, so both sides are read), equatedPair(F, G) where the other
   // side is headed by a G that carries constructor{}() (symHas over the attribute table), and
   // equatedVar(F) where it is a variable; a side headed by a symbol without constructor{}() (a
@@ -3530,6 +3551,10 @@ module KORE-NATIVE
   rule pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
     => pairedHead(At, A, B) |Set pairedHead(At, B, A)
   rule pairedBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => pairedBy(At, P)
+  rule pairedBy(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
+  rule pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ) ))
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
   rule pairedBy(_, _) => .Set [owise]
   rule pairedHead(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), B:KorePattern) => pairedSide(At, F, B)
   rule pairedHead(At, \and { _:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => pairedHeads(At, Ps, B)
@@ -3640,8 +3665,8 @@ module KORE-NATIVE
   // the ground is kore-syntax.md:223-228, the criterion kk:t493-injective-attribute-alone's
   // injectivity-unless-equated takes, here at constructor{}(). So the criterion is t493's, one
   // test for both attributes: equatedOf (above), the facts' first Set's equatedSym items, which
-  // count an \equals only at an axiom's top or under an \implies premise, a left-side \and read
-  // through, never one under \exists (kompile's functional axiom), \or or \not. No confusion with
+  // count an \equals only at an axiom's top or under an \implies premise, bare or as the first
+  // operand of the body's \and around it (t493's statement at ruling hash 73d462b0), never one under \exists (kompile's functional axiom), \or or \not. No confusion with
   // itself is the one-way fact of this section's head: a symbol that carries the attribute and
   // heads no such equation is one way (ctorOneWay, rule t396-one-way). No confusion of two such
   // symbols is the apart fact (ctorApart, rule t396-apart), per symbol: c and d are apart only where
