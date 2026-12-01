@@ -2030,3 +2030,172 @@ fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
         "{strict:#?}"
     );
 }
+
+/// `k` is a constructor selected by t400's test with its one-value sentence written, so its at
+/// most one value rests on t400's `one-value` alone. `a`, `c`, `o`, `t` and `pr` are written
+/// `functional{}()` and no one-value sentence: an application the right side writes of one of
+/// them rests on the pair of t400's `one-value` and kk:t397's `functional-axiom`, either
+/// sufficing, which naming `functional-axiom` answers. `a(X) => c(X, X)` writes its binding
+/// twice, `o(X) => t(X)` once, and `pr(X) => t(X)` uses it once more in its `requires`.
+const DUPLICATE_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol k{}() : SortS{} [constructor{}()]
+  symbol a{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol c{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol o{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol t{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol pr{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, k{}())) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(a{}(X:SortS{}), \top{SortS{}}()),
+      \and{SortS{}}(c{}(X:SortS{}, X:SortS{}), \top{SortS{}}())
+  ) [label{}("twice")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(o{}(X:SortS{}), \top{SortS{}}()),
+      \and{SortS{}}(t{}(X:SortS{}), \top{SortS{}}())
+  ) [label{}("once")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(pr{}(X:SortS{}), \not{SortS{}}(\equals{SortS{}, SortS{}}(X:SortS{}, c{}(X:SortS{}, X:SortS{})))),
+      \and{SortS{}}(t{}(X:SortS{}), \top{SortS{}}())
+  ) [label{}("in-requires")]
+endmodule []
+"#;
+
+/// A leaf as [`placed_leaves`] gives it: its term, its readings, and the open point it stopped
+/// at with where it stood.
+type PlacedLeaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    Option<(String, k_rust_backend::rewrite::OpenPointAt)>,
+);
+
+/// [`leaves`], keeping where each stop stood (`OpenPointAt`).
+fn placed_leaves(
+    definition: &BackendDefinition,
+    start: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
+) -> Vec<PlacedLeaf> {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            named_readings: named,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| {
+        let readings = leaf
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+            .collect();
+        let halted = match &leaf.halt_reason {
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, at, .. }) => {
+                Some((point.parameter_name().to_string(), *at))
+            }
+            _ => None,
+        };
+        (leaf.pattern.term, readings, halted)
+    })
+    .collect()
+}
+
+/// `a(k()) => c(k(), k())`, the binding of `X` written twice (the shape of control c250, whose
+/// second step writes its bound list twice). Each element `x` of `k()` steps to `c(x, x)`, and
+/// `c(k(), k())` also holds `c(x, y)` for two elements of `k()` where it has two: the built term
+/// holds every successor in every reading, so the step rests on no count, and only the end's
+/// claim that each element of `c(k(), k())` is reached rests on `k()`'s at most one value
+/// (ruling a8, which sites ask t400: the end, not the step). So the binding's count is carried
+/// to the end beside the written `c`'s. Default mode ends at `c(k(), k())` recording
+/// `one-value`; a strict run with nothing named stops at the end leaf, at `End`; a strict run
+/// naming `functional-axiom`, which answers the written `c` alone, still stops there at
+/// constructor-term-value-count, which only the duplicated binding owes; naming `one-value` too
+/// ends at `c(k(), k())`. Contrast: `o(k()) => t(k())` writes the binding once, so a strict run
+/// naming `functional-axiom` ends at `t(k())` asking nothing of `k()`.
+#[test]
+fn a_binding_the_right_side_writes_twice_owes_its_count_at_the_end_not_the_step() {
+    use k_rust_backend::rewrite::OpenPointAt;
+    let definition = definition_of(DUPLICATE_TEXT);
+    let end = internal_term(&definition, "c{}(k{}(), k{}())");
+    let functional = "kk:t397-functional-attribute-alone#functional-axiom";
+    let start = "a{}(k{}())";
+
+    let default = placed_leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    for named_ids in [&[][..], &[functional][..]] {
+        let strict = placed_leaves(&definition, start, ReadingMode::Strict, named(named_ids));
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some((point, OpenPointAt::End)))]
+                if *term == end && point == POINT && !one_value(readings)),
+            "{named_ids:?}: {strict:#?}"
+        );
+    }
+    let granted = placed_leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        named(&[functional, "kk:t400-ctor-functional#one-value"]),
+    );
+    assert!(
+        matches!(granted.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{granted:#?}"
+    );
+
+    let once = placed_leaves(
+        &definition,
+        "o{}(k{}())",
+        ReadingMode::Strict,
+        named(&[functional]),
+    );
+    assert!(
+        matches!(once.as_slice(), [(term, readings, None)]
+            if *term == internal_term(&definition, "t{}(k{}())") && !one_value(readings)),
+        "{once:#?}"
+    );
+}
+
+/// `pr(X) => t(X)` whose `requires` uses `X` too: the predicate is no union over `k()`'s
+/// elements (`\equals(p(P), a)` states each element of `p(P)` is `a`), so whether the rule
+/// applies to `pr(k())` is decided of the instance only where `k()` denotes at most one element:
+/// the step itself rests on the count, and a strict run naming `functional-axiom` stops there,
+/// at `Step`, naming constructor-term-value-count. The contrast is
+/// [`a_binding_the_right_side_writes_twice_owes_its_count_at_the_end_not_the_step`]'s `a(k())`,
+/// whose binding no predicate uses and which stops at `End`.
+#[test]
+fn a_binding_a_requires_uses_owes_its_count_at_the_step() {
+    use k_rust_backend::rewrite::OpenPointAt;
+    let definition = definition_of(DUPLICATE_TEXT);
+    let strict = placed_leaves(
+        &definition,
+        "pr{}(k{}())",
+        ReadingMode::Strict,
+        named(&["kk:t397-functional-attribute-alone#functional-axiom"]),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some((point, OpenPointAt::Step)))]
+            if *term == internal_term(&definition, "pr{}(k{}())")
+                && point == POINT
+                && !one_value(readings)),
+        "{strict:#?}"
+    );
+}

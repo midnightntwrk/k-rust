@@ -862,6 +862,8 @@ impl AlphaComparable for AppliedRule {
             instance_head: self.instance_head.clone(),
             // Read of the rule alone: it holds no variable to rename.
             written_count: self.written_count,
+            // The readings of the bound constructors, which hold no variable to rename.
+            repeated_count: self.repeated_count,
             written_right_side: self.written_right_side.clone(),
         })
     }

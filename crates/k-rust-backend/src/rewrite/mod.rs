@@ -241,6 +241,13 @@ pub struct AppliedRule {
     /// rests on it (`step::introduced_count`). `Debug` leaves it out: it is read of the rule
     /// alone.
     pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
+    /// What fixes the count of the constructors in the bindings of variables the rule's right
+    /// side writes more than once and no predicate of it uses
+    /// (`matching::repeated_binding_count`), `None` where there are none: the built term holds
+    /// each successor in every reading, and the run carries the count to the claims that rest
+    /// on it, as it carries `written_count`. `Debug` leaves it out: it is read of the
+    /// `substitution`.
+    pub(crate) repeated_count: Option<crate::term::WrittenSelectedCount>,
     /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
     /// count only of the applications its successor holds that the match did not bind
     /// (`Term::introduced_selected_count`), which needs the nodes the rule writes.

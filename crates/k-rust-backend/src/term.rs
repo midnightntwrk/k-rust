@@ -395,6 +395,13 @@ impl ConstructorCountAsks {
         }
     }
 
+    /// The readings owed, as the count a state carries to where a claim rests on it
+    /// (`rewrite::OwedCount`); `None` where nothing is owed.
+    #[must_use]
+    pub(crate) fn owed_count(self) -> Option<WrittenSelectedCount> {
+        (self.owed != WrittenSelectedCount::default()).then_some(self.owed)
+    }
+
     /// Asks each reading owed, the single readings first, `functional-axiom` first, as
     /// [`SymbolAttributes::constructor_one_value_read`] asks it of one symbol: a default-mode
     /// run takes and records it, a strict run stops at the first it does not name, and work
