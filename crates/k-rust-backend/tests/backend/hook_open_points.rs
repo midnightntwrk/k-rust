@@ -3169,9 +3169,11 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
             internal_term(&definition, &format!("doneI{{}}({})", int(value)))
         );
         let overlapping = !readings.is_empty();
+        // The end `go` wrote also asks its count: recorded in default mode, and where nothing
+        // else stops a strict run, its stop at the end (re-pinned, ruling a8).
         assert_eq!(
             leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
-            [(end.clone(), readings, None)],
+            [ended_at(end.clone(), ReadingMode::Default, &readings)],
             "{application}: default"
         );
         let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
@@ -3181,7 +3183,11 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
                 "{application}: strict: {strict:?}"
             );
         } else {
-            assert_eq!(strict, [(end, vec![], None)], "{application}: strict");
+            assert_eq!(
+                strict,
+                [ended_at(end, ReadingMode::Strict, &[])],
+                "{application}: strict"
+            );
         }
     }
 }
@@ -3218,21 +3224,23 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             go("go{}()", wrap, application)
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
+        let unevaluated = printed(&format!("{wrap}{{}}({application})"));
+        // No reading of collection-member-order; the end `go` wrote asks only its count
+        // (re-pinned, ruling a8).
         assert_eq!(
             strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict)),
-            std::slice::from_ref(&unevaluated),
+            [ended_at(unevaluated.clone(), ReadingMode::Strict, &[])],
             "{application}: strict"
         );
         assert_eq!(
             leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
-            std::slice::from_ref(&unevaluated),
+            [ended_at(unevaluated.clone(), ReadingMode::Default, &[])],
             "{application}: default"
         );
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                std::slice::from_ref(&unevaluated),
+                [ended_at(unevaluated.clone(), mode, &[])],
                 "{application}: proof {mode:?}"
             );
         }
@@ -3258,18 +3266,19 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             go("go{}()", wrap, application)
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let end = (printed(&format!("{wrap}{{}}({value})")), vec![], None);
+        let end = printed(&format!("{wrap}{{}}({value})"));
+        // The end `go` wrote asks its count (re-pinned, ruling a8).
         for reading in [ReadingMode::Strict, ReadingMode::Default] {
             assert_eq!(
                 leaves(&execution(&definition, "go{}()", reading)),
-                std::slice::from_ref(&end),
+                [ended_at(end.clone(), reading, &[])],
                 "{application}: {reading:?}"
             );
         }
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                std::slice::from_ref(&end),
+                [ended_at(end.clone(), mode, &[])],
                 "{application}: proof {mode:?}"
             );
         }
@@ -3331,16 +3340,14 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
         // is final).
         let default = leaves(&execution(&definition, initial, ReadingMode::Default));
         if initial == with_rest {
-            let unevaluated = (
-                printed(&format!("{wrap}{{}}({application})")),
-                vec![APPLIED_BLOCKS],
-                None,
-            );
+            // The end `go` wrote also records its count, that leaf's alone (re-pinned, ruling
+            // a8); every other leaf records `applied-blocks` only.
+            let end = printed(&format!("{wrap}{{}}({application})"));
+            let unevaluated = (end.clone(), vec![END_COUNT, APPLIED_BLOCKS], None);
             assert!(default.contains(&unevaluated), "{application}: default");
             assert!(
-                default.iter().all(|(_, readings, stopped)| readings
-                    .as_slice()
-                    .eq(&[APPLIED_BLOCKS])
+                default.iter().all(|(term, readings, stopped)| (*term == end
+                    || readings.as_slice().eq(&[APPLIED_BLOCKS]))
                     && stopped.is_none()),
                 "{application}: default"
             );
@@ -3357,16 +3364,21 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                 "{application}: strict"
             );
         } else {
-            let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
+            let unevaluated = printed(&format!("{wrap}{{}}({application})"));
             assert_eq!(
                 default,
-                std::slice::from_ref(&unevaluated),
+                [ended_at(unevaluated.clone(), ReadingMode::Default, &[])],
                 "{application}: default"
             );
             // That answer rests on no reading of the point, so a strict run does not stop
-            // there: it ends where the default-mode run does (moved: it stopped at the point
-            // whatever the collection, ruling a8).
-            assert_eq!(strict, [unevaluated], "{application}: strict");
+            // there: it reaches the end the default-mode run does (moved: it stopped at the
+            // point whatever the collection, ruling a8), and stops there at the end's count
+            // (re-pinned, ruling a8).
+            assert_eq!(
+                strict,
+                [ended_at(unevaluated, ReadingMode::Strict, &[])],
+                "{application}: strict"
+            );
         }
     }
 }
@@ -3393,10 +3405,16 @@ fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
     let configuration = printed(&format!("doneL{{}}({application})"));
+    // `go()`'s successor, the end `go` wrote, asks its count; `init()`'s simplified start, which
+    // no step wrote, owes none (re-pinned, ruling a8).
+    let ended = |start: &str, mode: ReadingMode| match start {
+        "go{}()" => ended_at(configuration.clone(), mode, &[]),
+        _ => (configuration.clone(), vec![], None),
+    };
     for start in ["init{}()", "go{}()"] {
         assert_eq!(
             strict_leaves(&execution(&definition, start, ReadingMode::Strict)),
-            [(configuration.clone(), vec![], None)],
+            [ended(start, ReadingMode::Strict)],
             "{start}: strict"
         );
         assert_ne!(
@@ -3406,7 +3424,7 @@ fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
         );
         assert_eq!(
             leaves(&execution(&definition, start, ReadingMode::Default)),
-            [(configuration.clone(), vec![], None)],
+            [ended(start, ReadingMode::Default)],
             "{start}: default"
         );
     }
@@ -3427,10 +3445,11 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
         go("go{}()", "doneI", &application)
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    // The end `go` wrote asks only its count (re-pinned, ruling a8).
     for mode in MODES {
         assert_eq!(
             leaves(&execution(&definition, "go{}()", mode)),
-            [(printed(&format!("doneI{{}}({})", int(7))), vec![], None)],
+            [ended_at(printed(&format!("doneI{{}}({})", int(7))), mode, &[])],
             "{mode:?}"
         );
     }
