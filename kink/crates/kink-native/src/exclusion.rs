@@ -322,14 +322,20 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// mark-based argument does not reach it, and the run-list contract names the positions of a rule
 /// or equation, not the initial state.
 ///
-/// The five collection hooks no longer take a value in an execution where their classes apply
-/// (k-rust 58cf0652cf, kk:t451): `choice` of a map or set that stores two or more items, and
-/// `keys_list`, `values` and `Set2List` of two or more, are the open point
-/// `collection-member-order`, at which kink's strict run stops (kink `trust.md`, "The readings of
-/// K's open points a verdict holds under"); a starting state that lists two or more stops in its
-/// normalization. So a run reads none of their chosen values, and the classes `order` and `item`
-/// stay on this list for k-rust's classifier, which still withholds them in the work that must
-/// hold in every reading.
+/// The five collection hooks take no value at two or more items in any evaluation (k-rust
+/// T451RESID, fcc789c0c0, kk:t451-collection-member-order, ruling a8): `choice` of a map or set
+/// that stores two or more items, and `keys_list`, `Set2List` and `values` of two or more
+/// (`values` but where every value is one term, which every order lists alike), have
+/// one value each that the text does not name and that differs between models, so k-rust leaves
+/// the application unevaluated in every reading mode, taking no reading of the point and
+/// stopping nowhere (before, 58cf0652cf to T451RESID, a strict run stopped at the point and a
+/// default-mode one read `value-order`). A run that reaches one ends with the application in its
+/// state, an end that is no value (TV-01: a hooked function is neither a constructor nor a data
+/// head), so its path is incomplete; a starting state that lists two or more keeps the listing
+/// too. So a run reads none of their chosen values, and the classes `order` and `item` stay on
+/// this list for k-rust's classifier, which still names them where an evaluation outside an
+/// execution leaves the application unevaluated; off it they would be census hooks, which no
+/// run calls for.
 ///
 /// `RangeMap`'s `keys_list` and `values` were kink-side hooks ([`DOMAINS_OPEN_HOOKS`], and
 /// [`RUN_LIST_HOOKS`] while k-rust had no evaluator) until k-rust's RANGEMAP remainder

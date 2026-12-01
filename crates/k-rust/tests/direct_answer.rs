@@ -2028,6 +2028,77 @@ fn rangemap_controls_reach_their_ends() {
     }
 }
 
+/// The native controls of kk:t806-rangemap-non-int-arguments (settled) reach end.toml's one end in
+/// both modes, taking no reading: a pair `[A, B)` one of whose bounds is a String is no range, so
+/// `updateRng` (c1789) and `removeRng` (c1790) have no value at it and the start has no final; a
+/// String key is in no range map, so `in_keys` is false and `lookupOrDefault` gives its default
+/// (c1791, `r(false, 9)`), and `lookup` has no value (c1792), which is no point of
+/// rangemap-off-domain. Before, krust read neither a String bound nor a String key, and each run
+/// ended on the unevaluated hook application.
+#[test]
+fn t806_rangemap_controls_at_non_int_arguments_reach_their_ends() {
+    for control in [
+        "c1789-kdt806-t806-update-non-int-bound",
+        "c1790-kdt806-t806-remove-non-int-bound",
+        "c1791-kdt806-t806-key-non-int",
+        "c1792-kdt806-t806-lookup-non-int",
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|taken| taken.contains("rangemap")),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// The native controls of kk:t451-collection-member-order whose end is open on the entry (c1131
+/// `Set2List` of three integers, c1132 `keys_list` and c1133 `values` of two keys whose values are
+/// apart): the listing differs between models, and its application denotes it in each, so krust
+/// leaves it unevaluated in every reading mode. Each run ends at one final holding the
+/// application, which holds in every model, takes no reading of the entry and stops nowhere, and
+/// the strict and default runs give the same final: no order of krust's is taken in either.
+/// (Moved by T451RESID: a strict run stopped at collection-member-order and a default run listed by
+/// krust's order recording `value-order`; this test was
+/// `t451_listing_controls_stop_strictly_at_collection_member_order`.)
+#[test]
+fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
+    for control in [
+        "c1131-kdcollq2-t451-set2list-integers",
+        "c1132-kdcollq2b-t451-keys-list-two-keys",
+        "c1133-kdcollq2b-t451-values-apart",
+    ] {
+        let finals = [ReadingModeArg::Strict, ReadingModeArg::Default].map(|mode| {
+            let record = control_record(control, mode);
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|taken| taken.contains("collection-member-order")),
+                "{control} {mode:?}: {record:?}"
+            );
+            match &record.answer {
+                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        });
+        assert_eq!(finals[0], finals[1], "{control}");
+    }
+}
+
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
 /// `Int2Float` at a tie of either parity (c327, c1756) and an inexact `roundFloat` (c1335, a
 /// binary64 0.1 into binary32; c1336, a tie). A strict run stops at float-inexact-conversion; a
@@ -2099,6 +2170,90 @@ fn c1415_default_run_names_krusts_least_first_pick() {
             "{record:?}"
         ),
         other => panic!("{other:?}"),
+    }
+}
+
+/// The native controls of kk:t451-collection-member-order at two or more members: `SET.choice`
+/// and `MAP.choice` (c422 to c425, c780, c781), `Set2List` (c1131), `keys_list` (c1132) and
+/// `values` of two different values (c1133). The text gives each application exactly one value
+/// and names none, and which member or order it is differs between the interpretations of every
+/// reading of the point, so the end is the application itself, unevaluated, which denotes the
+/// right element in every model (ruling a8, 2026-11-30; SCHEMA.md 2.3): settled, in both modes,
+/// with no reading recorded. The finals are those of each control's `end.toml` on KRS's branches
+/// kdchoiceres and kdlistres (batches 2 and 3), not yet on main, whose `end.toml` still refuses
+/// the default-mode end; once they land, read them with `control_finals`. (Moved: krust's
+/// default run took `value-order` and gave its least member or increasing listing, and a strict
+/// run stopped at the point.)
+#[test]
+fn t451_controls_end_at_the_unevaluated_application() {
+    for (control, end) in [
+        (
+            "c422-nd-t451-choice-numerals",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblk{}(\dv{SortN{}}("10"))), Lblit{}(Lblk{}(\dv{SortN{}}("9"))))))"#,
+        ),
+        (
+            "c423-nd-t451-choice-written-order",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblk{}(\dv{SortN{}}("1"))), Lblit{}(Lblk{}(\dv{SortN{}}("2"))))))"#,
+        ),
+        (
+            "c424-nd-t451-map-choice",
+            r#"Lblr{}(Lblch{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+        (
+            "c425-nd-choice-unnamed",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblj{}(Lblf{}())), Lblit{}(Lblk{}(\dv{SortN{}}("1"))))))"#,
+        ),
+        (
+            "c780-nd-t451-choice-int-injections",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))"#,
+        ),
+        (
+            "c781-nd-choice-inj-source-below",
+            r#"Lblr2{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortA{}, SortKItem{}}(Lbla{}())), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))), Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblit{}(inj{SortZ{}, SortKItem{}}(Lblz{}())))))"#,
+        ),
+        (
+            "c1131-kdcollq2-t451-set2list-integers",
+            r#"Lblr{}(Lbls2l{}(Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))"#,
+        ),
+        (
+            "c1132-kdcollq2b-t451-keys-list-two-keys",
+            r#"Lblr{}(Lblkl{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+        (
+            "c1133-kdcollq2b-t451-values-apart",
+            r#"Lblr{}(Lblvals{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.iter().all(|taken| !taken.contains("collection-member-order")),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c1130: `keys_list` and `Set2List` of one member or none, and `values` of two bindings that
+/// share one value, list the same in every order, so no reading of kk:t451-collection-member-order
+/// parts the end, which is end.toml's computed listing in both modes.
+#[test]
+fn c1130_listings_that_no_order_parts_are_computed() {
+    let control = "c1130-kdcollq2-t451-lists-value-order";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
     }
 }
 
