@@ -1087,10 +1087,10 @@ reason = "every reading of t451 and t206 states keys_list a list of each key onc
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM\\\"\",\"String\"))" } }] }
-cites = "kk:t536-float-rem-non-tie"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k applies FLOAT.pow on the host where t535 states the power (FLOATHOSTK), but krust, kore.k's host, does not evaluate FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each of those applications inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM, -RAT2FLOAT), and the run answers one of them (FLOATHOSTK re-pointed this waiver from pow's retired ticket to rem's, the first application reached; not measured, the krust pin ab32be57b4 halting on main's kore.k: if the run answers -RAT2FLOAT's, re-point it there). The waiver goes when krust evaluates FLOAT.rat2float and kore.k applies it and FLOAT.rem inside their ruled domains (for FLOAT.rem, kore.k's own rule with t146's tie test)"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
+cites = "kk:t537-rat2float-nearest"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k applies FLOAT.pow on the host where t535 states the power (FLOATHOSTK), but krust, kore.k's host, does not evaluate FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each of those applications inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM, -RAT2FLOAT), and the run answers one of them (FLOATHOSTK re-pointed this waiver from pow's retired ticket to rem's, not measured then; FLOATSUP measured it with krust 77629ddb59 on mac-worker, answer.ts: the run answers -RAT2FLOAT's, the lesser ticket, and the waiver names it). The waiver goes when krust evaluates FLOAT.rat2float and kore.k applies it and FLOAT.rem inside their ruled domains (for FLOAT.rem, kore.k's own rule with t146's tie test)"
 
 # FLOATHOST2 (2026-11-29): %Float and #Rat2Float each in a control of its own, on the MINT host-gap
 # shape (c1101-c1104), so that each host ticket is reached and named by a run: `reaches` is kore.k's
@@ -1115,43 +1115,11 @@ cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
 reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
 
-# FLOATFMT-K (2026-12-01): the reader and writer at formats other than binary32 and binary64, stated
-# from the format's own emax, minE and precision (fOverT, fClassL, fScale, fDatum, fSigOf). Each end
-# is written by meaning; kore.k gates every such format behind KK-WAVE0-S2-FLOAT-FORMAT (fFmtTk), which
-# it retires once its host krust computes FLOAT's exact arithmetic at those formats (e1's lane
-# krust-float-format: +, -, *, / at every format of fields >= 2, not on main at 3dbc0d282b). Each
-# waiver goes with that ticket. `reaches` is the ticket kore.k answers at the literal's format.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4090-floatfmtk-p20x4-below-threshold/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
-cites = "kk:t90-float-literal-forms"
-ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "t90 (3) gives a literal between p20x4's largest value MAX = (2^20 - 1) * 2^-12 and its threshold T = MAX + 2^-13 the value MAX under every sense (p20x4 a format like any other, kk:t141-float-thin-formats): the end is c(255.999755859375p20x4); kore.k answers the format ticket until krust computes p20x4's arithmetic (e1's krust-float-format)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4091-floatfmtk-p20x4-at-threshold/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
-cites = "kk:t90-float-literal-forms"
-ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "at p20x4's threshold T = 2^8 - 2^-13 t90's decided overflow-to-infinity names p20x4's positive infinity and t143's decided abs-infinity keeps it: the default end is c(Infinityp20x4); kore.k answers the format ticket until krust computes p20x4's arithmetic (e1's krust-float-format)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4092-floatfmtk-p11x5-least-subnormal/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
-cites = "kk:t90-float-literal-forms"
-ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "t90 (2) gives 6.0e-8p11x5 the nearest datum, p11x5's least subnormal 2^-24: the end is c(0.000000059604644775390625p11x5); kore.k answers the format ticket until krust computes p11x5's arithmetic (e1's krust-float-format)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4093-floatfmtk-p53x12-past-ten-400/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
-cites = "kk:t728-float-exponent"
-ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "1.0e400p53x12 and 1.0e-401p53x12 are normal data of p53x12 (t90 (2)) of exponents 1328 and -1333, which t728's decided exponent gives: the default end is c(1328, -1333); kore.k answers the format ticket until krust computes p53x12's arithmetic (e1's krust-float-format)"
+# FLOATFMT-K (2026-12-01) ended c4090-c4093 by meaning (the reader and writer at formats other than
+# binary32 and binary64) under waivers on KK-WAVE0-S2-FLOAT-FORMAT (fFmtTk). FLOATHOSTK's fFmtTk admits
+# every format of fields >= 2, which krust computes since krust-float-format, and FLOATSUP measured
+# c4090-c4093 and c323 equal to their ends (krust 77629ddb59 krun of kore.k at kdfloatsup on mac-worker,
+# answer.ts --expect): their waivers are gone.
 
 # e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answers the
 # unbound-variable ticket at the right-only variable (kink's probe at ce0083548d). The waiver goes when
@@ -1164,17 +1132,6 @@ cites = "kk:t839-rewrite-right-only-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "t839 (settled) reads a free element variable that only the right side holds universally, so a => Y steps a to every element and b is final: the end is {b}; kore.k answers the unbound-variable ticket there"
 
-# e5-floatformat (2026-12-01): c323's end by meaning, {c(1.5p20x8)}; `reaches` is the answer its
-# kore-k.toml stated before (the ticket kore.k's fFmtTk raises at p20x8). The waiver goes when kore.k
-# admits the format, which waits on krust's *Float and /Float at it (branch krust-float-format).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c323-floatslice-host-format/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
-cites = "kk:t90-float-literal-forms"
-ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "t90 (2) makes 1.5p20x8 the datum 3/2 of p20x8 (20 bits of precision and 8 of exponent, domains.md:1484-1490), and absFloat keeps it: the end is c(1.5p20x8); kore.k reads a literal at binary32 and binary64 alone and answers the host-format ticket, since its reader and writer scale by *Float and /Float, which main's krust does not compute at p20x8 (it computes the exact operations there, absFloat among them)"
-
 # e5-ends3 (2026-12-01): c35's end by meaning, open on t207 and t815, nomodel(t465) in default mode;
 # `reaches` is the answer its kore-k.toml stated before (the gate's lesser ticket of ADD-SIG and DV).
 # The waiver goes when kore.k reads INT.add at a failing signature and a \dv at a parametric sort.
@@ -1186,14 +1143,9 @@ cites = "kk:t207-hook-result-sort"
 ticket = "KK-WAVE0-S2-ADD-SIG"
 reason = "plus carries function and total, so t465 gives it exactly one value at every argument; under t207's decided hook-carries it is INT.add's graph at (L{N}, N) : N, and an element of L{N}, no integer, is no argument of INT.add, so the graph gives it no value there (registry row hook-at-declared-sort, scope at (7)); L{N}'s carrier is not empty, so the theory has no model: under t815's decided no-sentence the default end is nomodel naming t465, the settled entry that rules the clash (end.toml's argument); kore.k's gate answers the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1565-float-pow-negative-base/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t826-float-pow-negative-base"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t826 (settled) makes F ^Float G at a negative base and a positive integer exponent the real power f^g where it is a datum: the end is c(-8.0); kore.k's ^Float domain (fGapDom) is still t535's, both operands positive, so it answers the unread-point ticket; then the host ticket of FLOAT.pow until krust evaluates it"
-
+# c1565 (t826, ^Float at a negative base) equals its end c(-8.0) since FLOATHOSTK (fGapDom reads t826,
+# fPowAt applies FLOAT.pow): measured by FLOATSUP (krust 77629ddb59 on mac-worker, answer.ts --expect),
+# and its waiver is gone. c1567 (t827) reads its domain since FLOATSUP and answers the host ticket.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"
