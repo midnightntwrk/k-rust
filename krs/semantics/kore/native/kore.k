@@ -6801,18 +6801,20 @@ module KORE-NATIVE
     requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
      andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
               orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
-  // A left side headed by an injection at its two sort arguments, inj{S', S}(a) (UNSTG4; c445-c447:
-  // against a constant or a constructor term that kk:t401-inj-ctor-distinct's scope test does not
-  // select, the cycle's B < A, an overload's argument or idem{}(), no sentence states that the two
-  // share no element). The argument above reads neither head: T is at most one element and L is
-  // ground, so T meets L exactly where \ceil(\and(L, T)) holds (kk:t423-unstated-fact-conditional-end
-  // (5), (6)(ii)), whatever symbol heads L. Before UNSTG4 only a head at no sort argument was split
-  // on, and an injection's left side answered the fact's ticket. Another head at sort arguments is
-  // not split on here (the scope of this lane, not a meaning: no control reaches one).
-  rule [t423-condnf-inj-head]: splitTest(facts(Fu, Di, In, At, Sy), Sg, `kore'App`(G:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
-    => splitVerdict(`kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), S, match(facts(Fu, Di, In, At, Sy), `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts)))
-    requires injSym(Sy, At, G)
-     andBool notBool condKnown(condsOf(Sg), S, `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts))
+  // A left side headed by a symbol at sort arguments, G{S1, .., Sn}(..) with n at least one: an
+  // injection inj{S', S}(a) (UNSTG4; c445-c447: against a constant or a constructor term that
+  // kk:t401-inj-ctor-distinct's scope test does not select, the cycle's B < A, an overload's argument
+  // or idem{}(), no sentence states that the two share no element), or any other parametric head
+  // (UNSTG6, k-rust-a8's ruling of 2026-12-02: the split covers any head at sort arguments;
+  // native/controls/c4475-unstg6-param-head-splits). The argument above reads neither head: T is at
+  // most one element and the gates upstream (splitWhere: splitRead, the unread gate) passed, so T
+  // meets L exactly where \ceil(\and(L, T)) holds (kk:t423-unstated-fact-conditional-end (5),
+  // (6)(ii)), whatever symbol heads L and whatever its sort arguments: an instance G{S1, .., Sn} is a
+  // symbol of the text like any other, and the predicate is a pattern of the text's symbols. Before
+  // UNSTG4 only a head at no sort argument was split on; before UNSTG6 only an injection at two.
+  rule [t423-condnf-inj-head]: splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, `kore'Sorts`(A1:KoreSort, As:KoreSorts), Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
+    => splitVerdict(`kore'App`(G, `kore'Sorts`(A1, As), Gp), S, match(Fa, `kore'App`(G, `kore'Sorts`(A1, As), Gp), `kore'App`(F, Fs, Ts)))
+    requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, `kore'Sorts`(A1, As), Gp), `kore'App`(F, Fs, Ts))
      andBool ((Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
               orBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnnamed)
   rule splitTest(_, _, _, _, _) => noSplit [owise]
@@ -14822,9 +14824,19 @@ module KORE-NATIVE
   rule keyJoin(kUndec(W1), kUndec(W2)) => kUndec(worse(W1, W2))
   // kAsk(P): a pair whose verdict the facts leave to a nameable missing apart fact, asked (section
   // 5b, "a fact asked from inside an evaluation"). One key in common still decides; beside apart
-  // pairs the ask stands; beside another undecided pair, asked or not, the fact's ticket (a split on
-  // the one would leave the other undecided where the keys are two, and two asks are not ordered
-  // here), except one same ask.
+  // pairs the ask stands; beside an undecided pair not asked, the fact's ticket (no condition names
+  // that pair's verdict); beside another ask, the lesser of the two (UNSTG6, k-rust-a8's ruling of
+  // 2026-12-02: several asks split on the product of their conditions, no ticket). The run splits on
+  // that one ask (rule [t423-meet-split]); where its pair meets, that key in common decides (kSame)
+  // whatever the other pair; where it does not, the pair is apart under the branch's predicate
+  // (rule [t423-meet-cut]), the other ask stands beside it, and the run splits on it in turn. So the
+  // branches are the product of the conditions, each combination's value the one the concatenation
+  // has in the models where those conditions hold (kk:t36-map-concat, kk:t35-set-concat-overlap;
+  // kk:t423-unstated-fact-conditional-end (5)), the combinations under a met pair joined into that
+  // pair's branch. Which ask is split on first changes no branch's denotation, only the form of the
+  // conditions written on its finals, so the choice is the lesser of the two meets in SCHEMA 2.3's
+  // order (patOrder), never the order the keys are listed in, and keyJoin stays commutative. A
+  // pair of meets that order does not rank (ordStop) keeps the ticket.
   // crossAsk and crossAskOne are crossAll and crossOne with each pair's ask, read by concatDec alone
   // (crossed reads kAsk; crossAll's other readers, the queries of section 12 (c), keep the ticket).
   syntax KeyV ::= kAsk(Param)            [symbol(kAsk)]
@@ -14842,7 +14854,15 @@ module KORE-NATIVE
   rule keyJoin(kAsk(P:Param), kApart) => kAsk(P)
   rule keyJoin(kAsk(_), kUndec(_)) => kUndec(why(unsupported(ticketUnstated())))
   rule keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => kAsk(P1) requires P1 ==K P2
-  rule keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => kUndec(why(unsupported(ticketUnstated()))) requires P1 =/=K P2
+  rule [t423-meet-key-asks]: keyJoin(kAsk(P1:Param), kAsk(P2:Param)) => askLesser(P1, P2, askOrder(P1, P2)) requires P1 =/=K P2
+  syntax Ord ::= askOrder(Param, Param) [function, total, symbol(askOrder)]
+  rule askOrder(pMeet(K1:KoreSort, X1:KorePattern, Y1:KorePattern), pMeet(K2:KoreSort, X2:KorePattern, Y2:KorePattern)) => patOrder(meetKey(K1, X1, Y1), meetKey(K2, X2, Y2))
+  rule askOrder(_, _) => ordStop(ticketUnstated()) [owise]
+  syntax KeyV ::= askLesser(Param, Param, Ord) [function, total, symbol(askLesser)]
+  rule askLesser(P1:Param, _, ordLt) => kAsk(P1)
+  rule askLesser(P1:Param, _, ordEq) => kAsk(P1)   // one meet, its pair written in the other order
+  rule askLesser(_, P2:Param, ordGt) => kAsk(P2)
+  rule askLesser(_, _, _) => kUndec(why(unsupported(ticketUnstated()))) [owise]
   rule [t423-meet-key-ask]: keyAskBy(ask(P:Param), kUndec(why(unsupported(T:String)))) => kAsk(P) requires T ==String ticketUnstated()
   rule keyAskBy(_, V) => V [owise]
   // The matcher reads the state's predicates (condMatch, section 5b), so a lookup or a concatenation

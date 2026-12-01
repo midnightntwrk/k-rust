@@ -903,3 +903,6 @@ unstg4-inj-head-unsplit = ["ends"]
 # entirely splits where an unread sentence leaves the text no model (kk:t192-sort-no-constructor).
 unstg5-free-premise-gated = ["ends"]
 unstg5-split-gate-dropped = ["ends"]
+# UNSTG6: several asks split on the product of their conditions (k-rust-a8, 2026-12-02); the
+# widened t423-condnf-inj-head keeps unstg4-inj-head-unsplit's row above.
+unstg6-meet-key-asks-ticket = ["collections"]
