@@ -38,7 +38,7 @@ use super::{
 };
 use crate::{
     matching::SortGraph,
-    term::{Items, MapDefinition, Term, TermKind, chunked::Item},
+    term::{Items, MapDefinition, Term, TermKind, chunked::Item, items::RootKind},
 };
 
 pub(super) fn evaluate(
@@ -266,8 +266,9 @@ where
 ///
 /// Without a rest, every possible key is among the entries. Strict operands make apartness a
 /// difference of values, so a key different from each entry's key is absent. Two
-/// constructor-like terms denote different values exactly when they differ syntactically, so a
-/// constructor-like key differs from every constructor-like key of the entries already, and is
+/// constructor-like terms whose roots are of one kind (`items::RootKind`) denote different
+/// values where they differ syntactically, so a constructor-like key of the kind every
+/// constructor-like key of the entries shares differs from each of them already, and is
 /// compared only with the keys that are not constructor-like: the entries' summary counts them
 /// and leads to them (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such keys among `n`.
 /// A key that is not constructor-like is compared with each entry.
@@ -307,9 +308,13 @@ fn absent(
                     }
                     (!silent, silent)
                 };
+                // Only a key of the root kind every constructor-like key shares (`RootKind`) is
+                // apart from them by its text: a free constructor's application against a domain
+                // value is apart under no reading of kk:t396-ctor-attribute-alone (its (13)).
+                let summary = &entries.summary().extra;
                 if key.attributes().constructor_like
-                    && !(key.holds_reading_pair_value()
-                        && entries.summary().extra.holds_reading_pair_key())
+                    && summary.constructor_like_keys_of_kind(RootKind::of(key))
+                    && !(key.holds_reading_pair_value() && summary.holds_reading_pair_key())
                 {
                     compared(&mut entries.symbolic_keyed())
                 } else {

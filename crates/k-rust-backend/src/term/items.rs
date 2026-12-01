@@ -72,7 +72,7 @@ use rustc_hash::FxHasher;
 #[cfg(debug_assertions)]
 use super::Sort;
 use super::{
-    Term, Variable,
+    Term, TermKind, Variable,
     chunked::{
         self, Chunked, Item, NodeSummary, Summary,
         multiset::Multiset,
@@ -80,6 +80,31 @@ use super::{
     },
     has_key_header, same_apart_skeleton,
 };
+
+/// The kind of a constructor-like term's root, which decides whether two different such terms
+/// are different values by their texts. Two domain values of one sort that differ are different
+/// values (a pair apart only by a reading, `head::ReadingPair`, is set apart by its own test),
+/// and two applications or injections that differ at their roots are apart by those roots. A
+/// free constructor's application against a domain value or a collection is apart under no
+/// reading of kk:t396-ctor-attribute-alone (its (13)), so a step that separates keys by their
+/// texts takes only keys of one kind ([`ItemSummary::constructor_like_keys_of_kind`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RootKind {
+    DomainValue,
+    Collection,
+    /// An application or an injection.
+    Built,
+}
+
+impl RootKind {
+    pub(crate) fn of(term: &Term) -> Self {
+        match term.kind() {
+            TermKind::DomainValue { .. } => Self::DomainValue,
+            TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. } => Self::Collection,
+            _ => Self::Built,
+        }
+    }
+}
 
 /// A sequence of collection items (see the [module documentation](self)).
 ///
@@ -731,6 +756,9 @@ pub(crate) struct ItemSummary {
     rigidity_reading: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
+    /// The root kind every constructor-like key shares, or `Mixed`; a key that is not
+    /// constructor-like gives nothing.
+    constructor_like_root: Uniform<RootKind>,
     /// Debug builds: the sorts of an item's first and last term (a map entry's key and value, an
     /// element twice), shared by all items or `Mixed`.
     #[cfg(debug_assertions)]
@@ -772,6 +800,11 @@ impl ItemSummary {
                     .sum(),
             ),
             symbolic_keys: Count::of(!key.attributes().constructor_like),
+            constructor_like_root: if key.attributes().constructor_like {
+                Uniform::One(RootKind::of(key))
+            } else {
+                Uniform::Empty
+            },
             #[cfg(debug_assertions)]
             sorts: Uniform::One((
                 terms.first().map_or_else(|| key.sort(), |term| term.sort()),
@@ -845,6 +878,34 @@ impl ItemSummary {
     pub(crate) fn symbolic_keys(&self) -> usize {
         self.symbolic_keys.0
     }
+
+    /// Whether every constructor-like key's root is of `kind`, a domain value or a built term
+    /// ([`RootKind`]); true for no such key. Where it holds, a constructor-like key of that kind
+    /// that is none of them syntactically differs from each of them at the first position
+    /// where the two texts differ, and a step may take that without comparing it with each.
+    /// Two collections are never taken so: they differ where their members do, which may be a
+    /// constructor against a domain value.
+    pub(crate) fn constructor_like_keys_of_kind(&self, kind: RootKind) -> bool {
+        kind != RootKind::Collection
+            && match self.constructor_like_root {
+                Uniform::Empty => true,
+                Uniform::One(shared) => shared == kind,
+                Uniform::Mixed => false,
+            }
+    }
+
+    /// Whether every constructor-like key of these items and of `other`'s is of one kind
+    /// ([`Self::constructor_like_keys_of_kind`]): a domain value or a built term throughout, or
+    /// no such key on one side.
+    pub(crate) fn constructor_like_keys_of_one_kind_with(&self, other: &Self) -> bool {
+        match self.constructor_like_root {
+            Uniform::Empty => true,
+            Uniform::One(kind) => {
+                kind != RootKind::Collection && other.constructor_like_keys_of_kind(kind)
+            }
+            Uniform::Mixed => false,
+        }
+    }
 }
 
 impl Summary for ItemSummary {
@@ -860,6 +921,7 @@ impl Summary for ItemSummary {
             rigidity_reading: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
+            constructor_like_root: Uniform::identity(),
             #[cfg(debug_assertions)]
             sorts: Uniform::identity(),
         }
@@ -877,6 +939,9 @@ impl Summary for ItemSummary {
             rigidity_reading: self.rigidity_reading.combine(&right.rigidity_reading),
             k_cells: self.k_cells.combine(&right.k_cells),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
+            constructor_like_root: self
+                .constructor_like_root
+                .combine(&right.constructor_like_root),
             #[cfg(debug_assertions)]
             sorts: self.sorts.combine(&right.sorts),
         }
