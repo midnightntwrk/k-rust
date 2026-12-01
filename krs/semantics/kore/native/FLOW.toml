@@ -620,13 +620,9 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # expectation waiver goes (README, "A waiver that rests on a waived expectation"). Each control now
 # counts; whether it kills its mutant by value is the batch's kink-flow run to measure.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c793-resid-dropped-by-map-choice/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
+# c793-resid-dropped-by-map-choice had an expectation waiver here (ticket KK-EQ-SILENT); since
+# EQSILENT (2026-12-02) kore.k writes the conditioned final (rule t423-cond-end-hook-dropped), and
+# c790's, c792's and c794's default documents likewise below.
 
 [[waiver]]
 check = "expectation"
@@ -663,35 +659,11 @@ reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under ex
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c790-resid-dropped-by-list-size/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, r(1) under the definedness of the residual f(c) that LIST.size drops (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at size's value"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c790-resid-dropped-by-list-size/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
 cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two conditioned finals, r(1) under the definedness of f(c) and go under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c792-resid-dropped-by-map-lookup/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(b) under the definedness of the residual f(c) that MAP.lookup drops (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at the lookup's value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c794-resid-dropped-by-ite/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, r(a) under the definedness of the residual f(c) that KEQUAL.ite's branch not taken holds (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at ite's value"
 
 [[waiver]]
 check = "expectation"
