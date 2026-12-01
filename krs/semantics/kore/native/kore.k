@@ -13053,6 +13053,8 @@ module KORE-NATIVE
   // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
   // t177). It never goes through the host's String2Bytes or Bytes2String: it was built while
   // kk:t461-bytes-string-char-map's map was open, and it does not depend on t461's settled latin1.
+  // It is also the value's written form in an end: kk:t835-bytes-end-written-form (settled, G10)
+  // writes a Bytes value as that \dv, so canonP keeps it as it is (rule t835-bytes-end-dv, below).
   //
   // What is not read, and why.
   //   - A \dv of a Bytes sort written in a text. kk:t405-hook-attribute (12), as re-read
@@ -13061,10 +13063,6 @@ module KORE-NATIVE
   //     dvRead stays false at a Bytes sort, and such a \dv answers KK-WAVE0-S2-DV at the gate, as
   //     before, a reading kore.k lacks (gap G10), not the text's silence. A Bytes value reaches a term only from an operation
   //     (.Bytes, Int2Bytes, and the operations over those).
-  //   - A Bytes value in an end: no written form of a Bytes value is given (gap G10, a design item
-  //     of D1's kind). The carrier (above) is kore.k's own form between steps (the gate refuses
-  //     every written one), read back by litOf. Where an end would hold one, the end is not
-  //     written: canonP stops at it with KK-WAVE0-S2-BYTES-END.
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
@@ -13139,8 +13137,15 @@ module KORE-NATIVE
   rule allBytes(T, I) => ordChar(substrString(T, I, I +Int 1)) <=Int 255 andBool allBytes(T, I +Int 1)
     requires I <Int lengthString(T)
 
-  // No end holds a Bytes value (G10).
-  rule canonP(_, At, \dv { S:KoreSort } ( _:KoreString )) => canonStop(ticketBytesEnd())
+  // A Bytes value in an end (G10), kk:t835-bytes-end-written-form (settled): at a sort S declared
+  // with hook BYTES.Bytes, \dv{S}(L), L a literal whose decoded code points are the bytes in order,
+  // denotes exactly that value in every model (kk:t405-hook-attribute [ruling.kore] (3)), so a final
+  // holding the value is written with that \dv in its place, its context kept; a \dv needs no symbol
+  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv: the gate
+  // refuses every \dv a text writes at a Bytes sort (dvRead), so the only one a term holds is
+  // kore.k's own, built by strDv (encodeH, dvValue) from the string of one code point per byte, in
+  // the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is compared in.
+  rule [t835-bytes-end-dv]: canonP(_, At, \dv { S:KoreSort } ( L:KoreString )) => canonOk(\dv { S } ( L ))
     requires domainSort(At, S, "BYTES.Bytes")
 
   // Endianness and Signedness arguments, by their two marks (kk:t790-hook-constant-recognition):
@@ -13164,7 +13169,8 @@ module KORE-NATIVE
   // hook-constant-recognition): a symbol is its declared name (user_manual.md:326-344, a name
   // declared once, kore-syntax.md:309), and symbol'Kywd' is a hint no sentence describes, so the
   // constant is the one the id names, hEnum(N), whatever symbol'Kywd' holds. An id that names none
-  // gives hEnum(""), which the hooks answer KK-WAVE0-S2-BYTES-ENUM, t495's point, as the reading says.
+  // gives hEnum(""), a value outside BYTES' constants, t495's point, which the hooks read by t495's
+  // decided described (rules t495-int2bytes-described and t495-bytes2int-described).
   // Alternatives: by-kywd, t790-by-kywd-taken (the constant symbol'Kywd' names, K); rest,
   // t790-rest-taken (a constant only where both marks name it, else no stated value: hEnumParted,
   // then hRest at the two hooks below, which only that mutant reaches).
@@ -13255,15 +13261,41 @@ module KORE-NATIVE
   // Int2Bytes (kk:t180-int2bytes-length, settled): at a length N >= 0 the N low-order bytes of I in
   // two's complement, least significant first under LE, most significant first under BE, the
   // host's int2bytes; at N < 0 one Bytes no sentence names (the function is total), tested before
-  // any call. At an order isEndian does not name (t495's foreign value; b2iVal's first rule at
-  // bytes2int alike), t495's decided described gives one of two values: the ticket. Alternative:
-  // rest, t495-rest-taken (the conversion's one value, unnamed: hUnnamed at both rules).
+  // any call. At an order whose id names no constant (hEnum(""): under t790's decided by-id a value
+  // of the order's sort outside BYTES' constants, t495's foreign value) the value is t495's decided
+  // described's, below (rule t495-int2bytes-described). At an order that names a constant of the other
+  // sort (Signed or Unsigned at the order's place), the ticket.
   rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E))) => hBytes(Int2Bytes(N, I, endOf(E)))
     requires N >=Int 0 andBool isEndian(E)
   rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesUnnamed())
     requires N <Int 0 andBool isEndian(E)
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
-    requires notBool isEndian(E)
+    requires notBool isEndian(E) andBool E =/=String ""
+  // kk:t495-bytes-foreign-enum-value, decided described (registry bytes-conversion-added-enum-
+  // constructor; t495 [default], (3) and (5)): K's either-or sentences are said of the conversions
+  // (domains.md:2038-2040, 2049-2050, 2059-2072), so a conversion at a value of Endianness or
+  // Signedness outside BYTES' constants treats it as one of the two the prose describes, the same
+  // treatment at every conversion, the text not saying which. The application's value is then the
+  // value of the conversion at one of the two constants in each interpretation: one value, which the
+  // value at each constant states (t180, t445 and 2059-2063 at a constant, the rows above), so its
+  // existence is K's text's and not a written one-value fact's. Where the conversion at the two
+  // constants (at bytes2int, at each pair of constants for the foreign places) gives one value, that
+  // is the value, in every interpretation (t495 (5)'s i2bNoLenBiased; a negative length's one Bytes no
+  // sentence names likewise). Where they give different values, the value is one of them and no
+  // sentence names which: the unnamed application itself (hUnnamed; ../SCHEMA.md 2.3's value the
+  // text names none of), never one treatment's value. kore.k does not carry which treatment a foreign
+  // value gets, so a second conversion at the same value is read as a separate unnamed value
+  // (its argument the unnamed application: argTicket), a weaker end than the text's.
+  // Alternatives: rest, t495-rest-taken (the one value unnamed at every argument, the two treatments
+  // never compared); one treatment taken, t495-one-treatment-taken (the foreign value read as LE,
+  // and as Signed, the consequence t495 [reading] described calls one interpretation's choice).
+  rule [t495-int2bytes-described]: hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E)))
+    => described2(hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum("littleEndianBytes"))),
+                  hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum("bigEndianBytes"))))
+    requires E ==String ""
+  syntax HVal ::= described2(HVal, HVal) [function, total, symbol(described2)]   // the values at the two treatments
+  rule [t495-described-agree]: described2(V1:HVal, V2:HVal) => V1 requires V1 ==K V2
+  rule [t495-described-part]: described2(V1:HVal, V2:HVal) => hUnnamed requires V1 =/=K V2
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
   // An order or signedness argument whose two marks part, under t790's rest (reached only by the
   // mutant t790-rest-taken; the decided by-id, [t790-marks-by-id], names a constant there): no
@@ -13274,18 +13306,34 @@ module KORE-NATIVE
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnumParted) ListItem(_)) => hRest
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnum(_)) ListItem(hEnumParted)) => hRest
   syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
-  rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (isEndian(E) andBool isSign(G))
+  rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (endOrForeign(E) andBool signOrForeign(G))
+  // t495's described at bytes2int (rule t495-int2bytes-described's argument): an order, a signedness
+  // or both whose id names no constant, each read at both of its place's constants. Under
+  // endOrForeign and signOrForeign, "not both a constant" (notBool b2iConsts) is "E or G is \"\"";
+  // the constant rules below require b2iConsts, so the two guards are complementary as written.
+  rule [t495-bytes2int-described]: b2iVal(B, E, G) => b2iDesc(B, E, G)
+    requires endOrForeign(E) andBool signOrForeign(G) andBool notBool b2iConsts(E, G)
+  syntax Bool ::= endOrForeign(String)  [function, total, symbol(endOrForeign)]   // a constant of the order's place, or no constant ("")
+                | signOrForeign(String) [function, total, symbol(signOrForeign)]
+                | b2iConsts(String, String) [function, total, symbol(b2iConsts)]   // the order and the signedness each name a constant of its place
+  rule endOrForeign(E) => isEndian(E) orBool E ==String ""
+  rule signOrForeign(G) => isSign(G) orBool G ==String ""
+  rule b2iConsts(E, G) => isEndian(E) andBool isSign(G)
+  syntax HVal ::= b2iDesc(Bytes, String, String) [function, total, symbol(b2iDesc)]
+  rule b2iDesc(B, E, G) => described2(b2iDesc(B, "littleEndianBytes", G), b2iDesc(B, "bigEndianBytes", G)) requires E ==String ""
+  rule b2iDesc(B, E, G) => described2(b2iDesc(B, E, "signedBytes"), b2iDesc(B, E, "unsignedBytes")) requires E =/=String "" andBool G ==String ""
+  rule b2iDesc(B, E, G) => b2iVal(B, E, G) requires E =/=String "" andBool G =/=String ""
   // kk:t445-bytes2int-empty, decided default zero (kcore/open-points.toml bytes-to-int-empty;
   // native/DEFAULTS.toml): Bytes2Int(.Bytes, E, S) = 0 at every order and signedness, never the
   // host's answer there.
-  rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
+  rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool b2iConsts(E, G)
   rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
-    requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
+    requires lengthBytes(B) >Int 0 andBool b2iConsts(E, G)
   // K's constructors of the two sorts (domains.md:2044, 2054), by the keyword the id names
   // (kk:t790-hook-constant-recognition, constMark); each applied only behind isEndian or isSign. The
   // identification of LE, BE, Signed and Unsigned (G16) is t790's point, decided by-id
-  // ([t790-marks-by-id]); a value whose id names none of them is t495's and t357's, still
-  // KK-WAVE0-S2-BYTES-ENUM.
+  // ([t790-marks-by-id]); a value whose id names none of them is t495's and t357's, read at both
+  // constants of its place by t495's decided described (described2, b2iDesc).
   syntax Endianness ::= endOf(String) [function, symbol(endOf)]
   syntax Signedness ::= signOf(String) [function, symbol(signOf)]
   rule endOf(E) => LE requires E ==String "littleEndianBytes"
@@ -13692,8 +13740,7 @@ module KORE-NATIVE
   rule ticketDecodeSubst()     => "KK-WAVE0-S2-DECODEBYTES-SUBST"
 
   // The BYTES tickets (native/TICKETS.toml).
-  syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]
-                  | ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
+  syntax String ::= ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]
                   | ticketBytesUnnamed()     [function, total, symbol(ticketBytesUnnamed)]
                   | ticketBytesStringMap()   [function, total, symbol(ticketBytesStringMap)]
                   | ticketPadAtLeast()       [function, total, symbol(ticketPadAtLeast)]
@@ -13707,7 +13754,6 @@ module KORE-NATIVE
                   | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
   rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
   rule ticketBytes2HexHost()    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
-  rule ticketBytesEnd()         => "KK-WAVE0-S2-BYTES-END"
   rule ticketBytesEnum()        => "KK-WAVE0-S2-BYTES-ENUM"
   rule ticketBytesUnnamed()     => "KK-WAVE0-S2-BYTES-UNNAMED"
   rule ticketBytesStringMap()   => "KK-WAVE0-S2-BYTES-STRING-MAP"
