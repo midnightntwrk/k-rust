@@ -12,9 +12,32 @@
 entry = "kore.k"
 main_module = "KORE-NATIVE"
 syntax_module = "KORE-NATIVE-SYNTAX"
-# No assume_joined: no rule of kore.k matches a Set pattern (KK-POSTL6 restated leastOf/leastFrom,
-# setVarIn, oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here
-# before; README.md, "The kink flow"), and kink's critical-pair check finds none.
+# No rule of kore.k matches a Set pattern (KK-POSTL6 restated leastOf/leastFrom, setVarIn,
+# oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here before;
+# README.md, "The kink flow"). assume_joined names the undecided findings below, each an overlap
+# whose conditions cannot both hold, which kink's check does not refute because it does not unfold
+# the functions the guards call:
+#   worseEv (kore.k, section 7): the rank rules `worseEv(E1, E2) => E1 requires evRank(E1) >Int
+#     evRank(E2)` and `=> E2 requires evRank(E1) <Int evRank(E2)` against the two ticket rules
+#     `worseEv(evStop(unsupported(T1)), evStop(unsupported(T2)))` (guards ticketBefore(T1, T2) and
+#     its negation). Where the ticket rules match, both operands are evStop(unsupported(_)), and
+#     evRank(evStop(A)) is 5 wherever isUnsupported(A) holds, which it does of every unsupported(_):
+#     the ranks are equal, so neither strict comparison holds and the overlap is empty. (The same
+#     pairs stood unassumed under main's earlier ticket guards, `T2 <String T1` and its negation;
+#     CTORPREM2's ticketBefore changed the sentences and so the names.)
+#   collRestOf (kore.k, collRestBy, lane COLLRESID): `collRestOf(evCollRest, ...)` and
+#     `collRestOf(evCollHeld, ...)` against `collRestOf(E, _, _, _) => E requires notBool
+#     collKept(E)`. collKept(E) is `E ==K evCollRest orBool E ==K evCollHeld`, true at both
+#     constants, so the third rule's guard is false exactly where the first two match: the overlap
+#     is empty, and the third rule is the other two's complement.
+assume_joined = [
+  # worseEv: rank rules against the ticket rules
+  "root:id:15c0fefaa72fa6668284175d6bdb9e41f383c2feb7ec86e05471aa2ce935c3d2,id:83eb9b81970194828735821c5fddd65e236c65bea3f1f1da47f9f250d508a71b#db0116ec171fa424f273e62a1ffc55bd",
+  "root:id:2fa2c852d5f5273775ddb28f331a3b5f9eab7cd50679bc28f1847f5a9474a27f,id:c88723750607bbc2ce3aa1d40dc2b4c4cf897a91f44d4c66f66b52e9556dba18#502ea39ecf2bb62e43cf27a73d1d1942",
+  # collRestOf: the two constant rules against the complement rule
+  "root:id:8d46459231c12a1d09462c8c48d1019ca0088aaf8c9153f37ebe0b7c3e546011,id:eb69f32a478eade4cfc2a8902ddaf4170b13a7b713858bb314447a43ce97e21f#d12c80baec6dfeb7eb5adc1ec9edba7c",
+  "root:id:af106cfb26ce6e90e81b0d9f23daa3733baa6b3f2320772c4f0eab7d3d382fcb,id:eb69f32a478eade4cfc2a8902ddaf4170b13a7b713858bb314447a43ce97e21f#f552ab33fd98c3d49b2ea3f65d0a05f4",
+]
 
 # The cases sit beside the entries and the malformed programs, which belong to no definition.
 [corpus]
@@ -1489,14 +1512,6 @@ reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at 
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c348-mintslice-signed-neg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-SIGNED-NEG\\\"\",\"String\"))" } }] }
-cites = "kk:t828-mint-signed-division-negative"
-ticket = "KK-WAVE0-S2-MINT-SIGNED-NEG"
-reason = "t828 (settled) makes /sMInt at a negative signed reading the quotient rounded towards zero: -7 by 2 is -3, the end under the residue and one-value defaults c(253p8); kore.k still answers the ticket of that point at a negative operand"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1310-float-rat2float-tie/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
@@ -1722,46 +1737,6 @@ while_waived = ["native/controls/c442-param-inj-unwritten-pair/kore-k.toml"]
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c442's waived expectation: the mutant gives inj{S,T} a written pair's sentences, one element each, and answers a plain final, against the end undetermined; once the waiver goes c442 kills it again"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1582-mintwidth-t800-marks-slice/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t829-mint-literal-suffix-against-marks"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "t829's decided marks-width keeps M{Sort64} at its marks' width 64, so 5p8 is no literal of it, t815's case (a); under t815's decided no-sentence the \\dv may denote none, one or several elements, and the step asks c(uv(D))'s one value: the default end is undetermined by t423 (7) (end.toml's argument); kore.k still answers the marks-part ticket at rule t800-mint-marks-part"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1583-mintwidth-t800-marks-instance/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t829-mint-literal-suffix-against-marks"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "c1582's end at the instance uv{Sort64}: under t829's decided marks-width and t815's decided no-sentence the \\dv 5p8 at MInt{64} is unconstrained and the step asks its result's one value, undetermined by t423 (7); kore.k still answers the marks-part ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1584-mintwidth-t800-marks-binary/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t829-mint-literal-suffix-against-marks"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "c1582's end at &MInt of 5p8 and 6p8: under t829's decided marks-width and t815's decided no-sentence each \\dv at MInt{64} is unconstrained and the step asks and's one value, undetermined by t423 (7); kore.k still answers the marks-part ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1588-mintwidth-t800-name-only-parts/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t829-mint-literal-suffix-against-marks"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "under t800's decided by-name Sort64 writes 64 and the suffix 8 parts from it: c1582's case, whose default end under t829's marks-width and t815's no-sentence is undetermined by t423 (7); kore.k still answers the marks-part ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1589-mintwidth-t800-name-parts-nat/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t829-mint-literal-suffix-against-marks"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "under t800's decided by-name Sort64 writes 64 whatever its nat, and the suffix 8 parts from it: c1582's case, whose default end under t829's marks-width and t815's no-sentence is undetermined by t423 (7); kore.k still answers the marks-part ticket"
 
 [[waiver]]
 check = "expectation"

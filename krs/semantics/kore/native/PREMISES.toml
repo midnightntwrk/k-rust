@@ -820,9 +820,15 @@ t537-denominator-sign-unchecked = ["hooks"]
 # a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
 t454-mint-instance-unread = ["hooks"]
 t454-mint-signature-by-declaration = ["hooks"]
-# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
-# numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
-t800-marks-part-unchecked = ["hooks"]
+# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): a suffix other than the numeral the sort's name
+# writes; since kdmintwidth2 t829's decided marks-width (rule t829-marks-width-no-literal), its
+# reading literal-width taken (formerly t800-marks-part-unchecked).
+t829-literal-width-taken = ["defaults"]
+# kdmintwidth2 (kore.k section 5a, L3COND): MINT.MInt's witnesses at a width its sort's name writes
+# dropped; section 11, MINTSLICE: t828's signed division at a negative operand, floor taken and unread.
+t423-held-dv-mint-wits-dropped = ["ends"]
+t828-floor-division-taken = ["hooks"]
+t828-signed-division-unread = ["hooks"]
 # MINTWIDTH3: mint-kore-width's decided by-name (rel33b, rule t800-mint-width-by-name); its other
 # readings, by-nat and rest, taken.
 t800-by-nat-taken = ["hooks"]
