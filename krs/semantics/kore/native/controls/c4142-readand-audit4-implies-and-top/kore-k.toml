@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4142-readand-audit4-implies-and-top.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c22-bare-equals-conflict's, with its sentence q written under a premise
+#   and with its conclusion a conjunction. At the one sort SortS{}, f a function symbol; e, the equation
+#   axiom f(X0) = b where X0 is a; q, \implies(\and(\top, \and(\in(X0, a), \top)), \and(\equals(f(X0),
+#   c), \top)), which carries no attribute; the rewrite axiom d => f(a). Each constant denotes one
+#   element, and no two share one. The start is d.
+#   q is no equation axiom. kk:t12-eq-priority-owise [ruling.kore] keys an equation axiom on its
+#   written form, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)): "No other axiom is one, whatever it
+#   states" (2nd bullet). q's conclusion is an \and, so q is neither restricted nor a competitor, and it
+#   is "a sentence of the theory as written" (3rd bullet). What it states: \top{R} denotes the whole
+#   carrier, so \and(\equals(f(X0), c), \top) holds exactly where \equals(f(X0), c) does
+#   (introduction-to-matching-logic.tex:732-736), and the premise holds exactly where X0 is a's element.
+#   So q states f(a) = c, as c22's bare q does.
+#   At a. e has no sibling and is unchanged: f(a) = b. q states f(a) = c. b and c are two elements,
+#   so no model makes the two values equal: "where it and an equation axiom of f, restricted, state
+#   values of one application that no model makes equal, the text has no model there" (t12's 3rd
+#   bullet). The text has no model; no reading of an entry bears on that, the facts used being written
+#   sentences (each constant's one value and the apartness of b and c).
+#   The end. The run reaches f(a) at d, so the end is no model. The entry that states it is
+#   kk:t836-written-facts-no-denotation: written value facts at one application, an applying equation
+#   against an applying written sentence that is no equation axiom, that no set satisfies (its clause
+#   (e); k-rust-a8's ruling of 2026-12-01, NOMODELSET): nomodel("kk:t836-written-facts-no-denotation")
+#   (../SCHEMA.md 2.3, `nomodel`).
+#   How kore.k reads q (k-rust-a8's ruling of 2026-12-02, AUDIT4): equalitiesOf, readAxiom and
+#   ctorEqShape read \implies(P, \and(\equals(A, B), \top)) wherever they read \implies(P, \equals(A,
+#   B)); q, no equation axiom, is held as an equality of f under its premise (rule
+#   [audit4-equality-implies-and-top]), and against e's value it is the no model of rule
+#   [t836-equality-against-equations]. What this control kills: audit4-implies-and-top-unread
+#   (MUTATIONS.toml) reads q as no equality; f(a) is then e's b (an unread sentence is consulted only at
+#   an application no equation covers), the finals b, against the no model.
+
+[inputs]
+DEF = { "$file" = "c4142-readand-audit4-implies-and-top.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4142-READAND-AUDIT4-IMPLIES-AND-TOP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
