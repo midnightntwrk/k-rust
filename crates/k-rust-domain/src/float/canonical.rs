@@ -227,8 +227,9 @@ impl std::error::Error for KoreKFloatRefusal {}
 /// - a signed mantissa with no integer part, `+.5` and `-.5`: outside FLOAT-SYNTAX here, so
 ///   refused as unreadable; kore.k's reader reads them by t90's prose form;
 /// - a format other than binary32 and binary64: computed here; kore.k's reader tickets it;
-/// - a literal beyond [`MAX_FLOAT_CANONICAL_BITS`]: refused here as unreadable, where kore.k's
-///   reader has no such limit.
+/// - a literal beyond [`MAX_FLOAT_CANONICAL_BITS`]: it names a value, which k-rust declines to
+///   write because its text is beyond that resource bound of the build (ruling a8); the refusal
+///   keeps the kind `Unreadable` and names the bound, and kore.k's reader has no such limit.
 ///
 /// A backend's finals avoid the last three by construction (standard formats, at most 17
 /// significant digits). The first does not arise either: a final is the value's decimal rounded to
