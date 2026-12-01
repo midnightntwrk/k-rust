@@ -276,24 +276,11 @@ reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y wit
 # t840-and-not-axiom; kk:t840-axiom-denotes-empty-set), so they have no waiver.
 
 # KDRENAME3 (k-rust-a8's rulings of 2026-11-30): c3622 pins a premise's \exists-bound variable that no
-# \in binds (bound, unwitnessed: KK-WAVE0-S2-EXISTS-WITNESS, not -UNBOUND-VAR), and c3623 a right
-# side's \exists (KK-WAVE0-S2-CONNECTIVE in an equation). Both ends are values by settled entries.
-# `reaches` by krust krun of kore.k at kdrename2 plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3622-rename3-exists-witness-premise/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "the premise \\exists Y. Y = X holds at every element x of S (Y at x), so the equation states f(x) = c() at every x and f(a) is c(); kore.k judges the premise, meets Y bound by the \\exists and bound by no \\in conjunct, and lacks a witness for it"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3623-rename3-connective-eq-rhs/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t312-eq-exists-unconfined"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "t312 (3) (settled): a binder over a sort with elements that the body does not hold adds no condition, so f(x) = x at every x and f(a) is a; kore.k evaluates f(a) by the equation and meets the right side's \\exists, a connective ev does not read"
+# \in binds, and c3623 a right side's \exists. Both ends are values by settled entries. Since lane
+# SINGLESA (2026-12-02) both reach them, so they have no waiver: c3622 by rule
+# [t750-exists-witness-equals] (the \exists-bound Y equated with the bound X takes X's value, its one
+# witness), c3623 by rule [t312-exists-unconfined] (a binder over a variable the body does not hold
+# adds no condition, kk:t312-eq-exists-unconfined (3)).
 
 # KDTFROUNDFIX (2026-12-02; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): exp, sin, cos and
 # atan at a finite nonzero operand (kk:t725-float-exp-sin-cos-atan (4)) and atan2 at an irrational

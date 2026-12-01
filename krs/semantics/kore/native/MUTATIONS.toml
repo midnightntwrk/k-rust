@@ -5912,3 +5912,24 @@ misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at I
   file = "kore.k"
   find = '''rule [t468-log-string-rest]: logStrValue(false) => hRest'''
   replace = '''rule [t468-log-string-rest]: logStrValue(false) => hUnnamed'''
+
+[[mutation]]
+id = "t312-binder-as-condition-taken"
+misunderstanding = "an \\exists over an element variable that its body does not hold is read as a condition that no witness meets, so it denotes the empty set (against kk:t312-eq-exists-unconfined [ruling] (3), settled: every sort has an element in every model, so \\exists Z. P denotes P's set where Z is not free in P, and the binder adds no condition). One edit, at the labelled rule t312-exists-unconfined (kore.k section 7, lane SINGLESA): ev answers no value for the \\exists instead of reading its body. native/controls/c3623-rename3-connective-eq-rhs kills it: f(X) = \\exists Z. X makes f(a) a, end {a()}; under the mutant f(a) has no value. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t312-exists-unconfined]: ev(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, T:KoreSort) , P:KorePattern ))
+    => ev(Cx, Sg, Stk, Th, P)'''
+  replace = '''rule [t312-exists-unconfined]: ev(_, _, _, _, \exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, T:KoreSort) , P:KorePattern ))
+    => vals(.List)'''
+
+[[mutation]]
+id = "t750-witness-equals-fails-taken"
+misunderstanding = "a premise's \\exists Y. (Y = X /\\ ..), Y bound by no \\in conjunct and X an element variable the valuation binds, is read as failing for want of a witness (against kk:t750-element-variable (2), (3): X denotes one element at the valuation, so \\equals(Y, X) holds at exactly that value of Y, which is the \\exists's witness). One edit, at the labelled rule t750-exists-witness-equals (kore.k section 7, bindIns, lane SINGLESA; its mirror t750-exists-witness-equals-r, the other operand order, is untouched, as no control writes that order). native/controls/c3622-rename3-exists-witness-premise kills it: the premise \\exists Y. Y = X holds at every x, so f(a) is c(), end {c()}; under the mutant the premise fails and no equation gives f(a) a value. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+               Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(Y, S) , `kore'ElemVar`(X, S) )), J)'''
+  replace = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th, Cs, Rest, jAnd(J, jFails))'''

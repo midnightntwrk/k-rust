@@ -886,3 +886,7 @@ t497-not-as-negation-probe-taken = ["hooks"]
 t524-returnsunit-unit-probe-taken = ["hooks"]
 t468-closure-none-taken-logstring = ["defaults"]
 t468-any-member-taken-logstring = ["defaults"]
+# SINGLESA: kk:t312-eq-exists-unconfined (3)'s vacuous binder and kk:t750-element-variable's witness
+# of \exists Y. Y = X.
+t312-binder-as-condition-taken = ["ml-meaning"]
+t750-witness-equals-fails-taken = ["ml-meaning"]

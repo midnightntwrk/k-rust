@@ -7970,6 +7970,15 @@ module KORE-NATIVE
     => evAnd(Cx, Sg, Stk, Th, B, A)
     requires isPred(A) andBool notBool isPred(B)
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
+  // kk:t312-eq-exists-unconfined [ruling] (3) (settled): a binder over an element variable that the
+  // body does not hold adds no condition. \exists Z. P denotes the union over every element z of Z's
+  // sort of P's set at Z = z; P's set does not depend on Z's value where Z is not free in P, and every
+  // sort has an element in every model, so the union is P's set itself. ev reads P in its place, at the
+  // same valuation: since Z is not free in P, no binding of Z in Th can reach P. A binder whose variable the body holds stays unread here (evParam's owise, formTicket's
+  // KK-WAVE0-S2-CONNECTIVE), and a premise's \exists keeps jdg's own reading (exBind, section 7).
+  rule [t312-exists-unconfined]: ev(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, T:KoreSort) , P:KorePattern ))
+    => ev(Cx, Sg, Stk, Th, P)
+    requires notBool `kore'ElemVar`(Z, T) in freeVars(P, .Set)
   rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv (section 11), else evOther's ticket
 
   // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
@@ -8800,6 +8809,20 @@ module KORE-NATIVE
   rule bindIns(Cx, Sg, Stk, Th, ListItem(\in { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern )) Cs, Rest, J)
     => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,
               \in { S1 , S2 } ( `kore'ElemVar`(X, S) , T ), Cs, Rest, J)
+  // kk:t750-element-variable (2), (3): an \exists-bound variable Y (exWit) that no \in conjunct
+  // bound, equated with an element variable X the valuation binds. X denotes the one element
+  // Th[X] denotes at this valuation, so \equals(Y, X) holds at exactly one value of Y, X's, and the
+  // \exists over Y of the conjunction is the conjunction at Y = X: the witness is X's value. Y is
+  // bound to it, and the conjunct itself, true there, is judged after with the rest (judgeRest).
+  // Either operand order; the two guards are disjoint (one operand in Th, the other not).
+  rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+               Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(Y, S) , `kore'ElemVar`(X, S) )), J)
+    requires exWit(`kore'ElemVar`(Y, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
+  rule [t750-exists-witness-equals-r]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(Y:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+               Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(Y, S) )), J)
+    requires exWit(`kore'ElemVar`(Y, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
   rule bindIns(Cx, Sg, Stk, Th, ListItem(C) Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
