@@ -939,13 +939,9 @@ reason = "every reading of t451 and t206 states keys_list a list of each key onc
 # since main 48414cea98): c1101, c1102, c1103 and c1104 equal their ends (krust krun of kore.k at
 # kdminthost, answer.ts --expect), and their waivers are gone.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1121-world-t524-log-remove-unnamed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t524-io-log-string"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t524 (settled) states no value of #log, which is declared total, and t771 (11) gives #remove .K or an IOError, which one the world's; each application, total with its one-value fact written, is one element no sentence names (t296), so the end is the unnamed c(lg(\"hello\"), rm(\"f\"), rm(\"\")); kore.k reads IO.remove but not IO.logString and answers the hook ticket"
+# HOOK (2026-12-01) reads IO.logString (kore.k section 11, LOGSTRING): c1121-world-t524-log-remove-unnamed
+# equals its end (krust 48414cea98 krun of kore.k at kdhook 8892252772 on mac-worker, answer.ts
+# --expect), and its waiver is gone.
 
 [[waiver]]
 check = "expectation"

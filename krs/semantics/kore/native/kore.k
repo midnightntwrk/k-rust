@@ -11029,8 +11029,10 @@ module KORE-NATIVE
   // leaves none (hookApp at argNone); a sentence of the text that applies the symbol is eqTicket's
   // (hookBy). A declaration with sort parameters, or without function{}(), keeps the gate's ticket.
   // The alternative, a probe (MUTATIONS.toml): t524-returnsunit-unit-probe-taken, returnsUnit read as
-  // stating .K, t524 (5)'s step most open to reversal. Controls: c1121-world-t524-log-remove-unnamed,
-  // c4000-hook-t524-log-string-rest.
+  // stating .K, t524 (5)'s step most open to reversal; t468's readings closure-none and any-member at
+  // t468-log-string-rest (t468-closure-none-taken-logstring, t468-any-member-taken-logstring).
+  // Controls: c1121-world-t524-log-remove-unnamed, c4000-hook-t524-log-string-rest,
+  // c4001-hook-t468-log-string-defined (go => c(lg("A")), c(X) => d: d conditioned on lg("A")).
   syntax Bool ::= logStrHook(String)                [function, total, symbol(logStrHook)]
                 | logStrSym(Map, Map, KoreSymbolId) [function, total, symbol(logStrSym)]
   rule logStrHook(H) => H ==String "IO.logString"
