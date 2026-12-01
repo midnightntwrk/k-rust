@@ -2406,8 +2406,13 @@ impl Searcher {
                                 .to_owned(),
                         )
                     },
-                    // A binding is written as the matched state is, so where the state's KORE
-                    // is not its writing ([`unwritable`]) neither is a binding's.
+                    // A binding is written with the matched state's symbols, so where the
+                    // state's KORE is not its writing ([`unwritable`]) the bindings are refused.
+                    // The converse does not hold: a match may bind a value the state does not
+                    // hold as such (a list's rest), which may have no writing in a state that
+                    // has one, and k-rust's search matches carry no mark of their bindings
+                    // (k-rust `SearchMatchOutput`), so such a binding is printed unmarked here.
+                    // The bindings are for the reader only (no answer reads them).
                     |found| match unwritable(&found.state) {
                         Some(why) => absent(format!(
                             "matching the reached state against the pattern again gave a match \
