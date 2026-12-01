@@ -28,8 +28,8 @@
 // rewrites, which the backend needs to run the text as it is meant (below), stop on a text, the
 // server is still given DEF after the rewrites made before the refused one (each keeps DEF's
 // meaning, and 0c's hypothesis is never among them), only to load it: a refusal is
-// backend-refused, its words first, then the text it was given and step 0's reason (n21, n22,
-// n26 and n31, which k-rust finds invalid and step 0c stops on, ErrorVerify); a load is
+// backend-refused, its words first, then the text it was given and step 0's reason (the test's
+// n21-load-refused, ErrorVerify); a load is
 // could-not-apply adapter-refused with the binding's reason, saying the server loads DEF, so that
 // the rewrite of the adapter's own, not the backend, stops the run. The adapter answers by itself
 // only where it can form no request at all, and then says so, adapter-refused, never as a verdict
@@ -73,7 +73,8 @@
 //      (FREE_CONSTRUCTORS, the name agreed with kink; never the binding's string, which only the
 //      evidence line holds); where it marked none, the text run is DEF's own and no answer lists
 //      it. The declarations it leaves unmarked, as the binding reports them, are the evidence
-//      line's `left` and the metric form-free-constructors-left. A text it refuses stops step 0
+//      line's `left` and the metric form-free-constructors-left; a control the rewrite marks or
+//      leaves a symbol of is no K-shaped KORE, and KK-KSHAPE's (TICKETS.toml). A text it refuses stops step 0
 //      as above: the server is given DEF after 0a and 0b, and where it loads, the answer is
 //      adapter-refused with the binding's reason.
 //      The answer records the rewrites: a final's `metrics` counts them (formMetrics, reported by
@@ -394,8 +395,7 @@ export function formRewrites(binding: Binding, defText: string): Form | FormRefu
   try {
     marked = JSON.parse(binding.markFreeConstructorsNative(wrapped.text));
   } catch (e) {
-    // The binding's reason names the sentence (an unknown attribute on an unmarked symbol, or a
-    // to-be-marked symbol an axiom's \equals equates: c113-t407-not-meet-closed).
+    // The binding's reason, which names the sentence; when it refuses is the binding's (header, step 0).
     return refused("its unmarked symbols could not be marked free constructors", e, wrapped.text, "after steps 0a and 0b (hasDomainValues, the side wraps)");
   }
   return {
