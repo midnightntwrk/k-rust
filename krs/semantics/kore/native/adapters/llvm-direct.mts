@@ -223,7 +223,8 @@
 // {"end": "unavailable"}.
 //
 // Memoized calls (kink's `calls`, calls.mts; FLOW.toml): the backend's two calls, `build` and
-// `run`, are one session started from the text built (MemoBackend), each recorded by kink under
+// `run`, are one session started from the text built under this host's guard and stack limit
+// (MemoBackend: `{backend, definition_sha256, guard, stack}`), each recorded by kink under
 // that session, the earlier request and its own bytes, and the leg's `calls.identity`: the run
 // side (llvm-direct-run.mts: the tools and the live backend) and llvm-direct.pin. Everything else
 // (the binding's step 0 rewrites, the reading of the end, the answer) runs live on every compare,
@@ -248,12 +249,12 @@ import * as path from "node:path";
 import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
 import { Calls, callsOf, Lines, requestText, Stopped } from "./calls.mts";
 import {
-  fail, Failure, guardUsed, HEURISTIC, LiveBackend, RUN_STACK_KIB, scrubLog, SEARCH_DEPTH, THRESHOLD, tools, Unavailable,
-  type Backend, type BuildReply, type RunReply, type Step, type Tools,
+  fail, Failure, guardUsed, HEURISTIC, limits, LiveBackend, RUN_STACK_KIB, scrubLog, SEARCH_DEPTH, THRESHOLD, tools, Unavailable,
+  type Backend, type BuildReply, type Limits, type RunReply, type Step, type Tools,
 } from "./llvm-direct-run.mts";
 
 export { fail, Failure, HEURISTIC, LiveBackend, RUN_STACK_KIB, scrubLog, SEARCH_DEPTH, THRESHOLD, tools, Unavailable };
-export type { Backend, BuildReply, RunReply, Step };
+export type { Backend, BuildReply, Limits, RunReply, Step };
 
 const PROTOCOL = "kink-implementation/6";
 const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
@@ -947,20 +948,23 @@ async function runOnForm(r: Run): Promise<Answer> {
 // made live.
 
 // Under kink's memoized calls (calls.mts): `build` and `run` are one session, started from DEF as
-// built (the sha256 of the text written for llvm-kompile, which stands for those bytes): the run
-// uses what the build left in the scratch directory, so a run made live after a recorded build
+// built (the sha256 of the text written for llvm-kompile, which stands for those bytes) under this
+// host's limits (llvm-direct-run.mts limits(): `guard`, the memory guard, and `stack`, the stack
+// limit the interpreter will have; runSignalled reads both from the run's reply, and both vary with
+// the host, so a record made under one guard or stack is never served under another; the build,
+// in the same session, is keyed by them too): the run uses what the build left in the scratch directory, so a run made live after a recorded build
 // first builds again (the session's replay), and kink checks the rebuilt reply against the
 // record. Its requests are `build` (the matching step and codegen, at the run side's heuristic and
 // threshold) and then `run`, with the start. The live backend is made at the first call kink has
 // made (`start`, which finds the tools then): a host with every call recorded needs no LLVM tool.
 export class MemoBackend implements Backend {
   private live?: LiveBackend;
-  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string) {}
+  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private limits: Limits) {}
   private backend(): LiveBackend {
     return (this.live ??= this.start());
   }
   private session(): string {
-    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256 });
+    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256, guard: this.limits.guard, stack: this.limits.stack });
   }
   build() {
     return this.calls.call(this.session(), JSON.stringify({ call: "build" }), () => this.backend().build());
@@ -1068,7 +1072,7 @@ async function respond(stdin: string, lines: Lines): Promise<Answer> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-"));
   fs.writeFileSync(path.join(dir, "definition.kore"), form.text);
   const start = () => new LiveBackend(found ?? tools(), dir);
-  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8"))) : start();
+  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8")), limits()) : start();
   const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(used) : used;
   let stopped = false;
   let answer: Answer | undefined;

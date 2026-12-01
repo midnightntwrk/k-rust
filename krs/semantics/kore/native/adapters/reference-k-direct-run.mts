@@ -1,7 +1,9 @@
 // reference-k-direct's run side: the reference tools (tools(), the pin's kore-rpc and kore-exec)
 // and the live backend that runs them under the memory guard's limits, with the shape of each
 // reply. It is what shapes each backend call's reply on this host, so it and reference-k.pin are
-// the leg's `calls.identity` (FLOW.toml): a change here re-keys every call record. The leg's logic
+// the leg's `calls.identity` (FLOW.toml): a change here re-keys every call record. What shapes a
+// reply and varies with the host, the memory guard and the stack limit (limits()), is in each
+// session's bytes instead. The leg's logic
 // (reference-k-direct.mts) builds each call and reads each reply, and is run live on every compare.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -239,3 +241,24 @@ export class LiveBackend implements Backend {
 
 // The memory guard the runs of this process were under, once one ran.
 export const guardUsed = () => guardKind;
+
+// The limits this host gives every reference process, before any runs: the memory guard (guard():
+// the systemd scope where a user manager starts one, else the RLIMIT_AS fallback) and the stack
+// limit, the host's own as `ulimit -s` prints it (no process here sets one; they inherit this
+// process's limits under either guard). A process that ends before its server listens is read as
+// the backend's refusal (`refused`, whatever ended it), a search's exit and log are read, and an
+// allocation the address-space limit refuses or a stack the limit cuts can end either; a kill at
+// the scope's MemoryMax fails the run instead. So both are part of what a reply means, and they vary
+// with the host: they are in every session's bytes (reference-k-direct.mts MemoBackend), and a
+// record made under one is never served under another.
+export type Limits = { guard: "systemd-scope" | "rlimit-as"; stack: string };
+let stackInForce: string | undefined;
+export function limits(): Limits {
+  if (stackInForce === undefined) {
+    const probe = spawnSync("bash", ["-c", "ulimit -s"], { encoding: "utf8" });
+    const stack = probe.status === 0 ? probe.stdout.trim() : "";
+    if (stack === "") fail(1, `the stack limit could not be read (bash exited ${probe.status}): ${probe.stderr}`);
+    stackInForce = stack;
+  }
+  return { guard: guard(), stack: stackInForce };
+}

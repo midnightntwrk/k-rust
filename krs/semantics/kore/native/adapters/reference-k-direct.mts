@@ -251,7 +251,8 @@
 // binding is the .node file KORE_K_BINDING names, which makes step 0's rewrites and reads every term.
 //
 // Memoized calls (kink's `calls`, calls.mts; FLOW.toml): the server's calls (`open`, each
-// `simplify` and `execute`) are one session started from the text run and MODULE, and each
+// `simplify` and `execute`) are one session started from the text run and MODULE under this
+// host's guard and stack limit (`{backend, module, definition_sha256, guard, stack}`), and each
 // kore-exec search a session of its own (MemoBackend), each call recorded by kink under its
 // session, the session's earlier requests and its own bytes, and the leg's `calls.identity`: the
 // run side (reference-k-direct-run.mts: the tools and the live backend) and reference-k.pin.
@@ -284,8 +285,8 @@ import * as path from "node:path";
 import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
 import { Calls, callsOf, Lines, requestText, Stopped } from "./calls.mts";
 import {
-  DEPTH, fail, Failure, guardUsed, LiveBackend, memoryHalt, scrubLog, tools, Unavailable,
-  type Backend, type Halt, type Opened, type RpcReply, type SearchReply, type Tools,
+  DEPTH, fail, Failure, guardUsed, limits, LiveBackend, memoryHalt, scrubLog, tools, Unavailable,
+  type Backend, type Halt, type Limits, type Opened, type RpcReply, type SearchReply, type Tools,
 } from "./reference-k-direct-run.mts";
 
 export { DEPTH, fail, Failure, LiveBackend, memoryHalt, scrubLog, tools, Unavailable };
@@ -801,12 +802,15 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
 // memoized one states each call to kink, which answers it from its record or has it made live.
 
 // Under kink's memoized calls (calls.mts). The server is one session, started from DEF as run (the
-// sha256 of the text it is given, which stands for those bytes) and MODULE; its requests are `open`
+// sha256 of the text it is given, which stands for those bytes) and MODULE, under this host's limits
+// (reference-k-direct-run.mts limits(): `guard`, the memory guard, and `stack`, the stack limit;
+// a reply's meaning depends on both, so a record made under one is never served under another);
+// its requests are `open`
 // (the start itself, whose reply is whether it listens), then each `simplify` and each `execute`,
 // in order, each the method, its parameters and the state as the leg wrote it, and no JSON-RPC id
 // (an id numbers the server's requests, and no reply depends on it). Each search is a session of
-// its own: a kore-exec process started from DEF as run, MODULE, the start, the pattern and the
-// search's type and depth, whose one request is the search; it reaches no server, so its key names
+// its own: a kore-exec process started from DEF as run, MODULE, the start, the pattern, the
+// search's type and depth and the same limits, whose one request is the search; it reaches no server, so its key names
 // none of the server's requests and a replay of the server never runs a search. The live backend
 // is made at the first call kink has made (`start`, which finds the tools then): a host with every
 // call recorded needs no reference tool.
@@ -814,13 +818,13 @@ export class MemoBackend implements Backend {
   private live?: LiveBackend;
   constructor(
     private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private module: string,
-    private depth = DEPTH,
+    private limits: Limits, private depth = DEPTH,
   ) {}
   private backend(): LiveBackend {
     return (this.live ??= this.start());
   }
   private server(): string {
-    return JSON.stringify({ backend: "kore-rpc", module: this.module, definition_sha256: this.definitionSha256 });
+    return JSON.stringify({ backend: "kore-rpc", module: this.module, definition_sha256: this.definitionSha256, guard: this.limits.guard, stack: this.limits.stack });
   }
   open() {
     return this.calls.call(this.server(), JSON.stringify({ call: "open" }), () => this.backend().open());
@@ -834,7 +838,7 @@ export class MemoBackend implements Backend {
   search(startKore: string, patternKore: string) {
     const session = JSON.stringify({
       backend: "kore-exec", module: this.module, definition_sha256: this.definitionSha256,
-      start: startKore, pattern: patternKore, search_type: "FINAL", depth: this.depth,
+      start: startKore, pattern: patternKore, search_type: "FINAL", depth: this.depth, guard: this.limits.guard, stack: this.limits.stack,
     });
     return this.calls.call(session, JSON.stringify({ call: "search" }), () => this.backend().search(startKore, patternKore));
   }
@@ -941,7 +945,7 @@ async function respond(stdin: string, lines: Lines): Promise<Answer> {
   const runText = form?.text ?? formRefused!.text;
   fs.writeFileSync(definition, runText);
   const start = () => new LiveBackend(found ?? tools(), dir, definition, inputs.get("MODULE")!);
-  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(runText, "utf8")), inputs.get("MODULE")!) : start();
+  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(runText, "utf8")), inputs.get("MODULE")!, limits()) : start();
   const backend = process.env.REFERENCE_K_DIRECT_RECORD ? new RecordingBackend(used) : used;
   let stopped = false;
   let premise: Premise | undefined;

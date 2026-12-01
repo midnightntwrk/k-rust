@@ -41,10 +41,11 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
+  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
+import type { Calls } from "./calls.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -606,3 +607,21 @@ test.skipIf(process.env.LLVM_DIRECT_LIVE !== "1")("live: c320 end to end answers
   expect(run.status).toBe(0);
   expect(JSON.parse(run.stdout).end).toBe("final");
 }, 600000);
+
+describe("memoized calls", () => {
+  test("the session names the host's guard and stack limit, so a record made under one is never served under another", async () => {
+    const sessions: string[] = [];
+    const calls = { call: async (session: string) => (sessions.push(session), { exit: 0, output: null, log: "" }) } as unknown as Calls;
+    const unused = () => { throw new Error("no call is made live"); };
+    for (const limits of [
+      { guard: "systemd-scope", stack: RUN_STACK_KIB }, { guard: "rlimit-as", stack: RUN_STACK_KIB }, { guard: "systemd-scope", stack: "8192" },
+    ] as const) {
+      const memo = new MemoBackend(calls, unused, "d".repeat(64), limits);
+      await memo.build();
+      await memo.run("start");
+    }
+    expect(sessions[0]).toBe(sessions[1]); // build and run are one session
+    expect(JSON.parse(sessions[0])).toEqual({ backend: "llvm", definition_sha256: "d".repeat(64), guard: "systemd-scope", stack: RUN_STACK_KIB });
+    expect(new Set(sessions).size).toBe(3);
+  });
+});

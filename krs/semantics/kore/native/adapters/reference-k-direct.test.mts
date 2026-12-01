@@ -85,9 +85,10 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, FINALS_UNDER_PREDICATE, moduleRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, FINALS_UNDER_PREDICATE, moduleRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, MemoBackend, memoryHalt, runLeg,
   INVALID_PARAMS, KORE_RPC_RUNTIME_ERROR, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
+import type { Calls } from "./calls.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -773,3 +774,19 @@ test.skipIf(process.env.REFERENCE_K_DIRECT_LIVE !== "1" || !definitions.c100)("l
   const answer = JSON.parse(r.stdout) as Answer;
   expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.init.kore", "c100.final.kore"))).toBe(true);
 }, 300000);
+
+describe("memoized calls", () => {
+  test("the server's and each search's sessions name the host's guard and stack limit, so a record made under one is never served under another", async () => {
+    const sessions: string[] = [];
+    const calls = { call: async (session: string) => (sessions.push(session), { listening: true }) } as unknown as Calls;
+    const unused = () => { throw new Error("no call is made live"); };
+    for (const limits of [{ guard: "systemd-scope", stack: "8192" }, { guard: "rlimit-as", stack: "8192" }, { guard: "systemd-scope", stack: "unlimited" }] as const) {
+      const memo = new MemoBackend(calls, unused, "d".repeat(64), "M", limits);
+      await memo.open();
+      await memo.search("start", "pattern");
+    }
+    expect(JSON.parse(sessions[0])).toEqual({ backend: "kore-rpc", module: "M", definition_sha256: "d".repeat(64), guard: "systemd-scope", stack: "8192" });
+    expect(JSON.parse(sessions[1])).toMatchObject({ backend: "kore-exec", guard: "systemd-scope", stack: "8192" });
+    expect(new Set(sessions).size).toBe(6);
+  });
+});
