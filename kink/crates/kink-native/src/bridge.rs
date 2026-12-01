@@ -2430,6 +2430,7 @@ mod tests {
                 k_rust::backend::BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                     hook: "TEST.hook".into(),
                     reason: "unavailable".into(),
+                    resource_bound: false,
                 },
             );
             assert_eq!(discarded(&diagnosed), None);
@@ -2524,6 +2525,7 @@ mod tests {
                         k_rust::backend::BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                             hook: "TEST.hook".into(),
                             reason: "unavailable".into(),
+                            resource_bound: false,
                         },
                     );
                 }
@@ -2794,6 +2796,7 @@ mod tests {
                 .push(BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                     hook: "TEST.hook".into(),
                     reason: "unavailable".into(),
+                    resource_bound: false,
                 });
             let execution = AdaptedExecution {
                 leaves: vec![diagnosed],
@@ -2848,6 +2851,7 @@ mod tests {
                     BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "TEST.hook".into(),
                         reason: "unavailable".into(),
+                        resource_bound: false,
                     },
                 );
             }
@@ -3030,6 +3034,7 @@ mod tests {
         let diagnostic = BackendDiagnosticOutput::UnsupportedHookUnevaluated {
             hook: "TEST.hook".into(),
             reason: "unavailable".into(),
+            resource_bound: false,
         };
         for source in 0..3 {
             let mut diagnosed = clean.clone();
@@ -3175,6 +3180,7 @@ mod tests {
                 .push(BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                     hook: "TEST.hook".into(),
                     reason: "unavailable".into(),
+                    resource_bound: false,
                 });
             leaf
         };
@@ -3201,6 +3207,7 @@ mod tests {
                 vec![vec![BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                     hook: "TEST.hook".into(),
                     reason: "unavailable".into(),
+                    resource_bound: false,
                 }]];
             leaf
         };
