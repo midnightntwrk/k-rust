@@ -2242,15 +2242,9 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
-                Some(HookNamespace::String) => string::evaluate(
-                    hook,
-                    arguments,
-                    string::Declaration {
-                        result_sort,
-                        facts,
-                        total,
-                    },
-                ),
+                Some(HookNamespace::String) => {
+                    string::evaluate(hook, arguments, string::Declaration { result_sort, facts })
+                }
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
@@ -3308,14 +3302,19 @@ fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bo
 /// elsewhere its definedness is unknown. An argument holding a repeated set element (`set`'s
 /// repeat, `\bottom` under `hook-carries`) is not defined by its construction, so the
 /// declaration decides nothing there.
+///
+/// The declaration is read only where the application is left unevaluated, the one answer whose
+/// definedness it decides: a reading's value is the answer whatever the declaration, and a stop
+/// at `point` is one whatever it, so neither asks a totality that rests on `functional{}()` alone
+/// (kk:t397; kk:t400's rule, a reading is asked only where the answer changes with it).
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
     at: &Term,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
-    let defined = total_at_defined_arguments();
     let unknown = || {
+        let defined = total_at_defined_arguments();
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             detail: if defined {
                 format!(
