@@ -21,9 +21,8 @@ hooks, and mv passes t405 (2)'s test at the sorts K's text states FLOAT.minValue
 (Int, Int) : Float.
 The value of mv(1, 1). The fields 1 and 1 are positive, so kk:t442-float-nonpositive-format-field's
 point does not arise: they specify p1x1 (kk:t525-float-bounds-no-positive-datum (2);
-kk:t141-float-thin-formats). Under t525's ieee-encoding, the registry's decided default
-(float-thin-format-finite-data), p1x1's finite data are those of IEEE 754's binary encoding at those
-widths, its two zeros (t525 (3)), so no Float is the smallest positive finite value expressible in it, which
+kk:t141-float-thin-formats). On IEEE 754's binary encoding at those widths p1x1's finite data are its
+two zeros (t525 (3)), so no Float is the smallest positive finite value expressible in it, which
 minValueFloat's sentence describes (domains.md:1603-1604): t525's point min-no-positive-datum,
 unsettled (readings no-value, some-value, rest). The registry decides it (parameter
 float-min-value-off-domain, default no-value, t525's [[default]]): minValueFloat(1, 1) has no value.
@@ -34,23 +33,6 @@ Float or none per interpretation, and the end adds c of it: {c(mv(1, 1)), d}, th
 (../SCHEMA.md 2.3, CONDNF). The readings part the end, so the strict end is open on
 kk:t525-float-bounds-no-positive-datum, and the end under the decision is {Lbld{}()}. (1) and (2) are
 of one priority, so kk:t03-applied-rule-blocks's question does not arise.
-t525's other point, thin-format-finite-data (2026-12-02), parts it too. Under its rest, (7)'s reading,
-the text does not state which finite data p1x1 has: in an interpretation where p1x1 has a smallest
-positive datum, mv(1, 1) is it and the end is {c(mv(1, 1)), d}; min-no-positive-datum's question is
-reached only where p1x1 has no positive datum, as under ieee-encoding, the default, which the end above
-takes.
-The count of d and of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
-constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore]
-(3)) selects c and d, and each carries functional{}() (K-shaped). Under t400's one-value
-(constructor-term-value-count) or kk:t397-functional-attribute-alone's functional-axiom
-(functional-attribute-meaning), the registry's decided defaults, d is one element and the end above
-holds. Under at-least-one and stated-laws-only together, d's one-value axiom keeps its at-least part
-alone and no other sentence bounds d: it may denote two elements v1 and v2, and go's step by (2), which
-writes d, reaches v1 alone in one model and both in another (as at
-native/controls/c57-h3-keq-literals-apart), so no pattern list gives the finals in every model. The two
-points part the end only together (a8's ruling, 2026-12-01), so the strict end is open on
-kk:t397-functional-attribute-alone and kk:t400-ctor-functional as well. The count is asked at the end,
-where d is final (C1).
 In default mode the registry decides no-value, and the end is {Lbld{}()}, the [default_end] below:
 kore.k's rule t525-min-no-positive-datum-no-value (native/kore.k, fMinTk, FLOATMIN11) gives it at
 p1x1 under fField's format ticket, which says only that the host is not asked. Before FLOATMIN11
@@ -63,8 +45,8 @@ minValueFloat(1, 1). A backend that gives some Float there takes some-value or r
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t525-float-bounds-no-positive-datum"]
+open = "kk:t525-float-bounds-no-positive-datum"
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-min-value-off-domain = "no-value", float-thin-format-finite-data = "ieee-encoding", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { float-min-value-off-domain = "no-value" }
