@@ -255,9 +255,10 @@ pub(crate) struct WrittenSelectedCount {
 
 impl WrittenSelectedCount {
     /// The count of one application of `symbol`, `None` where the reader's test does not select
-    /// it.
+    /// it, or where a unit law the theory states makes it one element under both of
+    /// kk:t400-ctor-functional's readings (`SymbolAttributes::one_element_by_unit_law`).
     fn of(symbol: &Symbol) -> Option<Self> {
-        if !symbol.attributes.t400_selected {
+        if !symbol.attributes.t400_selected || symbol.attributes.one_element_by_unit_law {
             return None;
         }
         let (reading, pair) = symbol.attributes.value_count_ask();
@@ -803,6 +804,17 @@ pub struct SymbolAttributes {
     /// nothing beyond the written laws, and the count is t400's again. Read with
     /// `t400_selected`, false until then.
     pub(crate) t400_functional: bool,
+    /// The symbol, of no argument, is the unit `e` of a unit law the theory states at a symbol
+    /// `c : S, S -> S` (kk:t100-ctor-unit [ruling.kore] (2): `c(K, e()) = K` and
+    /// `c(e(), K) = K`, `k_rust_kore::kore::unit_law::unit_laws_in`) that kk:t400-ctor-functional's
+    /// reader's test selects. Then `e()` denotes one element under both of t400's readings: it
+    /// denotes at least one (reason (2)), and were `e1` and `e2` two of its elements, the left law
+    /// at `K = e2` puts `c(e1, e2)` within `{e2}` and the right law at `K = e1` within `{e1}`,
+    /// so `c(e1, e2)`, an application of a selected symbol at elements, would denote nothing,
+    /// which reason (2) rules out. So the count of an application of it rests on no reading
+    /// (`WrittenSelectedCount::of`). Read from the definition's sentences once every symbol is
+    /// known, false until then.
+    pub(crate) one_element_by_unit_law: bool,
     /// The symbol heads the left side of an equation that carries the axiom attribute
     /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
     /// every such equation it heads has no requires clause: the scope of
@@ -886,6 +898,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             constructor_equated: false,
             t400_selected: false,
             t400_functional: false,
+            one_element_by_unit_law: false,
             anywhere_equated: false,
         }
     }
@@ -924,6 +937,7 @@ impl SymbolAttributes {
             constructor_equated: false,
             t400_selected: false,
             t400_functional: false,
+            one_element_by_unit_law: false,
             anywhere_equated: false,
         }
     }
@@ -1615,6 +1629,8 @@ impl SymbolAttributes {
             t400_selected: _,
             // Read with `t400_selected`.
             t400_functional: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            one_element_by_unit_law: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
         } = self.clone();
@@ -3358,15 +3374,49 @@ impl Term {
     /// symbol's reading.
     #[must_use]
     pub(crate) fn written_selected_count(&self) -> Option<WrittenSelectedCount> {
+        self.selected_count_where(&|_| true)
+    }
+
+    /// [`Self::written_selected_count`] of the applications in this term whose symbol `kept`
+    /// holds of.
+    fn selected_count_where(&self, kept: &dyn Fn(&Symbol) -> bool) -> Option<WrittenSelectedCount> {
         let mut count = None;
         let mut pending = vec![self];
         while let Some(term) = pending.pop() {
-            if let TermKind::Application { symbol, .. } = term.kind() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && kept(symbol)
+            {
                 count = WrittenSelectedCount::joined(count, WrittenSelectedCount::of(symbol));
             }
             pending.extend(immediate_children(term.kind()));
         }
         count
+    }
+
+    /// The names of the symbols of the selected applications this term, a rewrite rule's right
+    /// side as written, holds, where the normalization of its instance keeps each such
+    /// application's head: every node of it is a variable, a domain value, an application of a
+    /// declared `function{}()`, or an application or injection `followed` says the
+    /// normalization rewrites only by rebuilding it from its arguments
+    /// ([`Self::introduced_selected_count`]). `None` where some node is none of these.
+    fn written_selected_heads(&self, followed: &dyn Fn(&Term) -> bool) -> Option<BTreeSet<Name>> {
+        let mut heads = BTreeSet::new();
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            match term.kind() {
+                TermKind::Variable(_) | TermKind::DomainValue { .. } => {}
+                TermKind::Application { symbol, .. } if followed(term) => {
+                    if WrittenSelectedCount::of(symbol).is_some() {
+                        heads.insert(symbol.name.clone());
+                    }
+                }
+                TermKind::Application { symbol, .. } if symbol.attributes.declared_function => {}
+                TermKind::Injection { .. } if followed(term) => {}
+                _ => return None,
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        Some(heads)
     }
 
     /// [`Self::written_selected_count`] of the applications in this term, a rewrite step's
@@ -3387,6 +3437,23 @@ impl Term {
     ///   this term holds the term bound to it, adds no count: below followed positions only, it
     ///   is the bound term as the state held it, and the variable denotes one element of it at
     ///   each match. Where the normalization rewrote it there, it is read as below.
+    /// - A position where `written` applies a declared `function{}()` `f` to arguments whose
+    ///   every node the normalization keeps the head of ([`Self::written_selected_heads`]) counts
+    ///   only the selected applications in this term there whose symbol the arguments write. Its
+    ///   value is `f`'s at the arguments' instances, which the normalization reached by
+    ///   equalities alone. An equation of a declared function states, at each element of what
+    ///   its variables are bound to, that the application is what its right side denotes there,
+    ///   and the convention keyed on `function{}()` bounds that application to at most one
+    ///   element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)): so the nodes an
+    ///   equation's right side writes add no count of their own, the right side denoting at most
+    ///   one element at each element of its bindings (`d => f(a)`, `f(X) = b` where `X` is in
+    ///   `a`, ends at `b`, one element in every reading). What may hold more is what the
+    ///   bindings carry: the arguments' own applications, which keep their heads, so an
+    ///   application of such a head is counted (`f(X) = w(X)` ends at `w(a)`, which holds `a`,
+    ///   `f(a1)` and `f(a2)` where `a` denotes two). An application of another head is the
+    ///   equations' or the state's, the latter carried by [`crate::rewrite::OwedCount`]. A node
+    ///   whose head the normalization may rewrite (a constructor an equation is indexed at, an
+    ///   `anywhere{}()` symbol, whose equations state no bound) leaves the position read whole.
     /// - Every other position (a head `followed` leaves out, a function's application above all,
     ///   whose equations may give the bound term or a written one; a collection; a head the
     ///   normalization changed; a variable the match does not bind) is read whole: every selected
@@ -3444,6 +3511,28 @@ impl Term {
                 ) if source == written_source && target == written_target && followed(written) => {
                     pending.push((written_inner, inner));
                     None
+                }
+                (
+                    TermKind::Application {
+                        symbol: written_symbol,
+                        arguments: written_arguments,
+                        ..
+                    },
+                    _,
+                ) if written_symbol.attributes.declared_function => {
+                    let heads = written_arguments.iter().try_fold(
+                        BTreeSet::new(),
+                        |mut heads, argument| {
+                            heads.extend(argument.written_selected_heads(followed)?);
+                            Some(heads)
+                        },
+                    );
+                    match heads {
+                        Some(heads) => {
+                            term.selected_count_where(&|symbol| heads.contains(&symbol.name))
+                        }
+                        None => term.written_selected_count(),
+                    }
                 }
                 _ => term.written_selected_count(),
             };

@@ -1279,11 +1279,12 @@ endmodule []
 
 /// A theory with a unit law inside one of `kore::unit_law::UnitFragment`'s fragments, whose run
 /// meets no application of the law's symbol once the start is in the law's normal form, answers
-/// the finals of that start: c97 (`plus(x, .E)` is `x`, no rewrite axiom; the ground terms
-/// modulo the law are a model), in either mode and resting on no reading, and c98 (the same
-/// start, then `x => .E`), in a default run, which reads `one-value` of the `.E` its rule wrote;
-/// a strict run of c98 stops at that count ([`assert_stops_at_end_count`]). Each finals are
-/// end.toml's for a default-mode run ([`control_default_mode_finals`]).
+/// the finals of that start, in either mode and resting on no reading: c97 (`plus(x, .E)` is
+/// `x`, no rewrite axiom; the ground terms modulo the law are a model) and c98 (the same start,
+/// then `x => .E`). The `.E` c98's rule writes is one element under both of
+/// kk:t400-ctor-functional's readings, the unit law at `plus`, which that entry's test selects,
+/// bounding it (its end.toml; `SymbolAttributes::one_element_by_unit_law`), so its end owes no
+/// count. Each finals are end.toml's for a default-mode run ([`control_default_mode_finals`]).
 ///
 /// c171 and c173 left this list when kk:t710-ctor-terms-finite was ruled (KRS kdfinfollow,
 /// d6bbe66107): their ends are now open, finals under t710's `one-step` and no model under its
@@ -1293,7 +1294,7 @@ endmodule []
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
     for (control, strict_ends, default_readings) in [
         ("c97-kerr-t100-unit", true, &[][..]),
-        ("c98-kerr-t100-unit-step", false, &[ONE_VALUE][..]),
+        ("c98-kerr-t100-unit-step", true, &[][..]),
     ] {
         let end = control_default_mode_finals(control);
         let finals_of = |record: &DirectRecord, mode: &str| match &record.answer {
@@ -1315,6 +1316,38 @@ fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
             );
         } else {
             assert_stops_at_end_count(&strict, VALUE_COUNT, control);
+        }
+    }
+}
+
+/// c7, c11, c15 and c77 (c11's text): `d => f(a)`, `f` written `function{}()`, whose equation
+/// gives `f(a)` the value `b`. The rule writes `f(a)`, not `b`: the equation states `f(x) = b`
+/// at each element `x` of `a`, and `function{}()` bounds `f(x)` to at most one element
+/// (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so `b` is one element under both of
+/// kk:t400-ctor-functional's readings and the end `{b}` rests on no count. Each control's run
+/// answers end.toml's finals in both modes, recording no reading.
+#[test]
+fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
+    for control in [
+        "c7-t425-disjoint",
+        "c11-t210-tie-agrees",
+        "c15-simplification-claim",
+        "c77-dd-t03-unmet-applied",
+    ] {
+        let end = control_default_mode_finals(control);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
         }
     }
 }
