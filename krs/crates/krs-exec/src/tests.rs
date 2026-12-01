@@ -2093,7 +2093,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
     );
     // A state stopped at several parameters together keeps its set whole, beside the one-point
     // stops: a stop at P and Q together is no stop at P and none at Q. Each set is as the stop
-    // names it, in the registry's row order; the sets are sorted and each once.
+    // names it, in the registry's row order; the list is sorted by name and each set is once.
     let together = |parameters: &[&str]| SearchFailureOutput::OpenPoint {
         parameter: None,
         parameters: Some(parameters.iter().map(|&name| name.to_owned()).collect()),
