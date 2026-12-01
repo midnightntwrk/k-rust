@@ -46,13 +46,6 @@ function = "ticketAlias"
 prose = "Since KK-ALIAS: an alias at the head of \\left-assoc or \\right-assoc in an axiom of $MODULE's scope or the start, sugar the expansion does not read (expandAt, section 15). Since KDT691ALIAS not a chain of one operand at an alias declared binary (its left side two variables): by kk:t691-assoc-chain (1)(e) that chain stands for its operand and applies no alias, so the expansion reads its operand and keeps the chain for the verdict's oneRead (sugarStop, rule t691-one-operand-alias-expand), and the recursion walk counts no application of the alias there (sugarApplied, rule t691-one-operand-alias-unapplied), so it gives no kk:t481-recursive-alias refusal of its own. Since ALIAS not a chain of two or more operands at an alias declared binary either: by (1)(a)-(d) and (2) it stands for its chain of applications of the alias, nested on the left or the right, which the expansion builds (chainOf) and reads by meaning (rule t691-chain-alias-expand; sugarStop, chainAtBinAlias). The ticket stands only at an alias of another arity than two, which (3)(a) leaves unstated. An alias applied elsewhere is read by its meaning, and an alias sentence alone does not bear. Before KK-ALIAS, any alias sentence in $MODULE's scope or alias applied in a pattern (the reader)."
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-ALIAS-CAPTURE"
-family = "KK-WAVE0-S2"
-construct = "alias capture"
-function = "ticketAliasCapture"
-prose = "A binder in an applied alias's right side binds a name free in an argument, so the replacement could capture it; kore.k does not rename, and the test is conservative (expandAt, section 15). A limit of kore.k's own, lazy since KK-ALIAS-2: it bears in the start and in the axioms the run reads, and a written rewrite axiom at another sort than the start's is not read (lazyRead). The lazy class holds only axioms stopped by an expansion ticket (this one and KK-WAVE0-S2-ALIAS at a sugar head); an axiom stopped by a validity ticket (KK-VALIDITY-UNDECIDED-4C) or by a recursive alias is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2). Since KDALSET a recursive alias applied is no ticket: kk:t481-recursive-alias's decided default undefined refuses the request naming the entry, after every ticket (section 15, rule t481-undefined); before KDALSET it answered KK-WAVE0-S2-ALIAS-REC. Follow-up: capture-avoiding renaming of the binder retires it."
-
-[[ticket]]
 ticket = "KK-VALIDITY-UNDECIDED-4C"
 family = "KK-VALIDITY-UNDECIDED"
 construct = "alias right side of a sort not read"

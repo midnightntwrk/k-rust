@@ -627,6 +627,32 @@ misunderstanding = "kk:t481-recursive-alias's reading least-fixpoint is taken: a
        <answer> _ => unsupported("KK-WAVE0-S2-ALIAS-REC") </answer>'''
 
 [[mutation]]
+id = "t690-nu-identity-least-taken"
+misunderstanding = "\\nu{}(@X:T, @X:T) is read as the least fixed point of the identity, \\bottom{T}(), against kk:t690-mu-nu-meaning (2), settled at a monotone body: \\nu is the greatest fixed point, and every subset of T's carrier is a fixed point of the identity, so the greatest is the whole carrier, \\top{T}() (SMALLI3, kore.k section 15, rule [t690-nu-identity-read]). A regression mutant, not a reading: the entry names no other fixpoint for \\nu. native/controls/c4020-smalli3-nu-identity-premise kills it: f(X) = a() under the premise \\nu{}(@Z:R, @Z:R) and f(X) = b() under its negation, a and b apart, the start f(a): {a()}; taken, the first premise holds nowhere and the end is {b()}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t690-nu-identity-read]: nuRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \top { T } ( )'''
+  replace = '''rule [t690-nu-identity-read]: nuRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \bottom { T } ( )'''
+
+[[mutation]]
+id = "t690-mu-identity-greatest-taken"
+misunderstanding = "\\mu{}(@X:T, @X:T) is read as the greatest fixed point of the identity, \\top{T}(), against kk:t690-mu-nu-meaning (2), settled at a monotone body: \\mu is the least fixed point, and the empty set is a fixed point of the identity, so the least is the empty set, \\bottom{T}() (SMALLI3, kore.k section 15, rule [t690-mu-identity-read]). A regression mutant, not a reading: the entry names no other fixpoint for \\mu. native/controls/c4021-smalli3-mu-identity-premise kills it: f(X) = a() under the premise \\mu{}(@Z:R, @Z:R) and f(X) = b() under its negation, a and b apart, the start f(a): {b()}; taken, the first premise holds everywhere and the end is {a()}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t690-mu-identity-read]: muRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \bottom { T } ( )'''
+  replace = '''rule [t690-mu-identity-read]: muRead(_, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => \top { T } ( )'''
+
+[[mutation]]
+id = "t480-alias-binder-captured-taken"
+misunderstanding = "An alias application is expanded by replacing the parameters in its right side as written, with no renaming of a binder whose name is free in an argument, so the binder captures the argument's free variable. Against kk:t224-all-path-alias reason (2) and kk:t480-alias-sort-instance: an application denotes the right side at the valuation where each parameter is valued as its argument, and an argument's free variable denotes there what it denotes outside the application; a binder's name is no part of what it denotes, so the binder is renamed to a name free in no argument (SMALLI3, kore.k section 15, rule [t480-binder-renamed]; before SMALLI3 kore.k answered KK-WAVE0-S2-ALIAS-CAPTURE there). A regression mutant, not a reading: no entry reads an alias by a capturing replacement. native/controls/c4022-smalli3-alias-binder-renamed kills it: eqv{R}(W1, W2) := \\exists Y. (W1 \\in Y and Y = W2) applied to (X, Y) in the premise of f(X, Y) = a(), and its negation's f(X, Y) = b(), a and b apart, the start f(a, b): {b()}; taken, the premise reads \\exists Y. (X \\in Y and Y = Y), which holds at every X, and the end is {a()}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t480-binder-renamed]: expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => renamedAt(Ad, Vi, Th, Sb, Fn, X, freshBinder(P, Fn |Set writtenNames(P)))'''
+  replace = '''rule [t480-binder-renamed]: expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb[X <- undef], Fn, subPatterns(P)))'''
+
+[[mutation]]
 id = "t481-named-before-t751-taken"
 misunderstanding = "k-rust-a8's ruling (3) on ASSOCSTR is not taken: where kk:t481-recursive-alias's refusal (an axiom of $MODULE's scope applies a recursive alias) and kk:t751-string-literal-pattern's (an axiom of the scope is a string literal alone) both stand, t481 is named, by String order of the entries' ids (against the ruling: the refusal named is the one resting on the fewest unsettled readings; t751 is settled and refuses under every reading of t481's point, while t481 is unsettled and refuses only under its default reading undefined, so t751 is named). The edit is rule [t751-before-t481], whose literal test no longer sets t481's refusal aside. native/controls/c3506-alias-rec-literal-axiom kills it: refused naming kk:t481-recursive-alias against refused naming kk:t751-string-literal-pattern"
   [[mutation.edit]]

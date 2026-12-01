@@ -16063,11 +16063,9 @@ module KORE-NATIVE
   //     alone answers the literal's ticket, KK-WAVE0-S2-STRING (aliasBody; kk:t751 (5), e5's
   //     dd24cf4fdb: one construct, one ticket). An alias sentence alone adds nothing else
   //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
-  //   kore.k's expansion limits, lazy: met only in the axioms a run reads and in the start.
-  //     KK-WAVE0-S2-ALIAS-CAPTURE  a binder of the right side binds a name free in an argument, so
-  //                                the replacement could capture it; no renaming is done here, and
-  //                                the test is conservative (any binder of such a name, in the
-  //                                right side being instantiated);
+  //   kore.k's expansion limit, lazy: met only in the axioms a run reads and in the start (since
+  //     SMALLI3 a binder of the right side whose name is free in an argument is renamed,
+  //     [t480-binder-renamed]; before, it answered KK-WAVE0-S2-ALIAS-CAPTURE, a limit of the same class).
   //     KK-WAVE0-S2-ALIAS          an alias of another arity than two at the head of \left-assoc
   //                                or \right-assoc (kk:t691-assoc-chain (3)(a), unstated), sugar
   //                                no reader here expands (ticketAlias, section 10); not an alias
@@ -16084,7 +16082,7 @@ module KORE-NATIVE
   //     is an alias may be a rule at the start's sort, and a stated axiom may be an equation or a
   //     fact the run reads (an over-approximation: an unsupported answer, never a wrong end). The
   //     start bears always. The lazy class holds only axioms stopped by an expansion ticket
-  //     (CAPTURE, the sugar head); an axiom stopped by a validity ticket (4C, decided in
+  //     (the sugar head; CAPTURE too before SMALLI3); an axiom stopped by a validity ticket (4C, decided in
   //     checkModules before any axiom is expanded) or by REC (axiomRead tests recReached before the
   //     lazy case) is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2).
   //   A recursive alias applied: an alias applied inside its own expansion, directly or through
@@ -16105,8 +16103,8 @@ module KORE-NATIVE
   //     it is carried as partial(recursiveAlias()), the entry's id, which by String order comes
   //     after every KK- ticket: &&C keeps any construct's ticket (KK-VALIDITY-UNDECIDED-4C among
   //     them) before it, and the refusal is answered only where it alone stands. That is
-  //     conservative where a construct ticket bears that hides no invalidity (CAPTURE, a lazy
-  //     stop the run reads): under undefined the end is the refusal whatever that construct
+  //     conservative where a construct ticket bears that hides no invalidity (a lazy stop the run
+  //     reads): under undefined the end is the refusal whatever that construct
   //     means, and kore.k answers the construct's ticket instead, an unsupported answer, never a
   //     wrong end. The alternative, least-fixpoint (the least solution of the defining equation,
   //     loop(X) the empty set), is not computed; its mutant t481-least-fixpoint-taken answers the
@@ -16119,10 +16117,8 @@ module KORE-NATIVE
   //     sortChecked answers it). The expansion's own case for it is ticketUnbuilt, which no valid
   //     text reaches.
   syntax String ::= recursiveAlias()     [function, total, symbol(recursiveAlias)]       // a recursive alias applied: kk:t481's id
-                  | ticketAliasCapture() [function, total, symbol(ticketAliasCapture)]   // a binder of the right side over an argument's free name
                   | ticketValidity4c()   [function, total, symbol(ticketValidity4c)]     // 4c undecided: a sort of an alias's right side not read
   rule recursiveAlias()     => "kk:t481-recursive-alias"
-  rule ticketAliasCapture() => "KK-WAVE0-S2-ALIAS-CAPTURE"
   // Named outside the KK-WAVE0 family, so that by String order (&&C) it comes before every
   // construct ticket: a text whose validity is undecided may have no theory to read constructs of.
   rule ticketValidity4c()   => "KK-VALIDITY-UNDECIDED-4C"
@@ -16376,12 +16372,73 @@ module KORE-NATIVE
     => expd(`kore'SetVar`(N, substSort(Th, S)))
     requires notBool X in_keys(Sb)
   // A binder: the parameter of its name is bound below it; a name free in an argument is not
-  // bound there (no capture).
-  rule expandAt(_, _, _, _, Fn, bindsVar(X:KItem, _), _) => expStop(ticketAliasCapture())
+  // bound there (no capture). Where the binder's name X is free in an argument (Fn), the binder is
+  // renamed first ([t480-binder-renamed]; SMALLI3). An application denotes the right side at the
+  // valuation where each parameter is valued as its argument (kk:t224-all-path-alias reason (2),
+  // kk:t480-alias-sort-instance), and an argument's free name denotes what it denotes outside the
+  // application, so a binder of the right side must not bind it. A binder's name is no part of
+  // what it denotes: \exists{S}(X:T, B) denotes the union over the elements x of T of B at X
+  // valued x, and \exists{S}(Y:T, B') with B' B with Y in place of each free X denotes the same
+  // where Y is free in no part of B (likewise \forall, an intersection, and \mu, \nu, fixed points
+  // over the subsets valued at @X). So the binder takes a name V written nowhere in it (free or
+  // bound) and free in no argument (freshBinder), its free occurrences of X are read as V (Sb), and
+  // V joins the names free in the arguments, so that a binder inside it renamed in turn takes
+  // another. The right side's own free names are its parameters only (kk:t419 4d), each read as its
+  // argument; a name bound around the binder in the right side is written in it.
+  rule [t480-binder-renamed]: expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
+    => renamedAt(Ad, Vi, Th, Sb, Fn, X, freshBinder(P, Fn |Set writtenNames(P)))
     requires X in Fn
   rule expandAt(Ad, Vi, Th, Sb, Fn, bindsVar(X:KItem, _), P:KorePattern)
     => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb[X <- undef], Fn, subPatterns(P)))
     requires notBool X in Fn
+  // Q is the binder renamed, its body as written: X's free occurrences in it are read as Q's
+  // variable at the instance Th.
+  syntax Exp ::= renamedAt(Map, Set, Map, Map, Set, KItem, KorePattern) [function, total, symbol(renamedAt)]
+  rule renamedAt(Ad, Vi, Th, Sb, Fn, X:KItem, Q:KorePattern)
+    => rebuild(Q, Th, expandAll(Ad, Vi, Th, Sb:Map [ X <- varAtInst(Th, binderOf(Q)) ], Fn:Set |Set writtenNames(binderOf(Q)), subPatterns(Q)))
+  // The names a pattern writes, free or bound: each variable's and each binder's.
+  syntax Set ::= writtenNames(KorePattern)        [function, total, symbol(writtenNames)]
+               | writtenAt(VarAt, KorePattern)    [function, total, symbol(writtenAt)]
+               | writtenAll(List)                 [function, total, symbol(writtenAll)]
+  rule writtenNames(P:KorePattern) => writtenAt(varAt(P), P)
+  rule writtenAt(isVar(X:KItem, _), _) => SetItem(X)
+  rule writtenAt(bindsVar(X:KItem, _), P:KorePattern) => SetItem(X) |Set writtenAll(subPatterns(P))
+  rule writtenAt(notVar, P:KorePattern) => writtenAll(subPatterns(P))
+  rule writtenAll(.List) => .Set
+  rule writtenAll(ListItem(P:KorePattern) L) => writtenNames(P) |Set writtenAll(L)
+  rule writtenAll(ListItem(_) L) => writtenAll(L) [owise]
+  // The binder with its variable named boundName(I), I the least index whose name U does not hold,
+  // at the written sort; the body is kept. An element binder takes an element name, a set binder a
+  // set name (@ before it).
+  syntax KoreSetVarId ::= setVarIdOf(String) [function, total, hook(STRING.string2token), symbol(setVarIdOf)]
+  syntax String ::= boundName(Int) [function, total, symbol(boundName)]
+  rule boundName(I) => "VarAliasBound" +String Int2String(I)
+  syntax Int ::= elemIndex(Set, Int) [function, total, symbol(elemIndex)]
+               | setIndex(Set, Int)  [function, total, symbol(setIndex)]
+  rule elemIndex(U, I) => elemIndex(U, I +Int 1) requires koreIdOf(boundName(I)) in U
+  rule elemIndex(U, I) => I requires notBool koreIdOf(boundName(I)) in U
+  rule setIndex(U, I) => setIndex(U, I +Int 1) requires setVarIdOf("@" +String boundName(I)) in U
+  rule setIndex(U, I) => I requires notBool setVarIdOf("@" +String boundName(I)) in U
+  syntax KorePattern ::= freshBinder(KorePattern, Set) [function, total, symbol(freshBinder)]
+                       | binderOf(KorePattern)         [function, total, symbol(binderOf)]
+                       | varAtInst(Map, KorePattern)   [function, total, symbol(varAtInst)]
+  rule freshBinder(\exists { S:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , B:KorePattern ), U)
+    => \exists { S } ( `kore'ElemVar`(koreIdOf(boundName(elemIndex(U, 0))), T) , B )
+  rule freshBinder(\forall { S:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , B:KorePattern ), U)
+    => \forall { S } ( `kore'ElemVar`(koreIdOf(boundName(elemIndex(U, 0))), T) , B )
+  rule freshBinder(\mu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , B:KorePattern ), U)
+    => \mu { } ( `kore'SetVar`(setVarIdOf("@" +String boundName(setIndex(U, 0))), T) , B )
+  rule freshBinder(\nu { } ( `kore'SetVar`(_:KoreSetVarId, T:KoreSort) , B:KorePattern ), U)
+    => \nu { } ( `kore'SetVar`(setVarIdOf("@" +String boundName(setIndex(U, 0))), T) , B )
+  rule freshBinder(P:KorePattern, _) => P [owise]   // not reached: varAt gives bindsVar at these four only
+  rule binderOf(\exists { _:KoreSort } ( V:KoreElemVar , _:KorePattern )) => V
+  rule binderOf(\forall { _:KoreSort } ( V:KoreElemVar , _:KorePattern )) => V
+  rule binderOf(\mu { } ( V:KoreSetVar , _:KorePattern )) => V
+  rule binderOf(\nu { } ( V:KoreSetVar , _:KorePattern )) => V
+  rule binderOf(P:KorePattern) => P [owise]   // not reached, as above
+  rule varAtInst(Th, `kore'ElemVar`(N:KoreId, T:KoreSort)) => `kore'ElemVar`(N, substSort(Th, T))
+  rule varAtInst(Th, `kore'SetVar`(N:KoreSetVarId, T:KoreSort)) => `kore'SetVar`(N, substSort(Th, T))
+  rule varAtInst(_, P:KorePattern) => P [owise]   // not reached, as above
   // An alias applied: its arguments first, at the sort parameters' instance here.
   rule expandAt(Ad, Vi, Th, Sb, Fn, notVar, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
     => aliasExp(Ad, Vi, F, substSorts(Th, Ss), expandAll(Ad, Vi, Th, Sb, Fn, patList(Ps)))

@@ -258,6 +258,17 @@ cites = "kk:t91-set-variable-lemmas"
 ticket = "KK-WAVE0-S2-SETVAR"
 reason = "t91 (settled): the equation f(@X) = c() holds at every set of S's elements, and at the empty set f(@X) denotes nothing while c() denotes one element, so the text has no model; kore.k evaluates f(a) by the equation, whose argument pattern @X it does not read, and answers the form ticket of a set variable"
 
+# SMALLI3: c94's alias binder is renamed (rule t480-binder-renamed), and the rule's right side is
+# then an \exists, a form kore.k does not read at a rule's side. `reaches` by krust krun of kore.k at
+# kdsmalli3 (mac-worker) plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c94-alias-capture-read/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-CONNECTIVE"
+reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y with Y free, stated at every element of SortT{}; the no-junk axiom makes c's element the only one, so c steps to c and the run has no final, {}; kore.k renames the binder and answers the form ticket of the \\exists in the rule's right side"
+
 # KDRENAME3 (k-rust-a8's rulings of 2026-11-30): c3622 pins a premise's \exists-bound variable that no
 # \in binds (bound, unwitnessed: KK-WAVE0-S2-EXISTS-WITNESS, not -UNBOUND-VAR), and c3623 a right
 # side's \exists (KK-WAVE0-S2-CONNECTIVE in an equation). Both ends are values by settled entries.
