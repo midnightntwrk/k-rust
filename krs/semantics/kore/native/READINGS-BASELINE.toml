@@ -397,7 +397,7 @@ strict = false
 # (DEFAULTS row float-atan2-irrational-rounding). The mutant t532-irrational-angle-rest-taken (the
 # declaration's answer back, hDeclSilent) is killed by value at c4270 (the datum nearest pi/4
 # against the residual) and c3937 (the datum nearest pi/2 against the unnamed application).
-"kk:t532-float-atan2/irrational-angle#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t532-float-atan2/irrational-angle#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t532-float-atan2/irrational-angle#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t537-rat2float-nearest/above-range#nearest-finite" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t537-rat2float-nearest/above-range#overflow-to-infinity" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
@@ -429,7 +429,7 @@ strict = false
 # compute, so KK-WAVE0-S2-FLOAT-POINT-UNREAD (DEFAULTS row float-exp-sin-cos-atan-rounding). The
 # mutant t725-unnamed-taken (the declaration's answer back, hDeclSilent) is killed by value at
 # c4266-c4269 and c3938 ({d} against rest's conditioned final).
-"kk:t725-float-exp-sin-cos-atan#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t725-float-exp-sin-cos-atan#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t725-float-exp-sin-cos-atan#unnamed" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t727-float-sign#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t727-float-sign#written-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
