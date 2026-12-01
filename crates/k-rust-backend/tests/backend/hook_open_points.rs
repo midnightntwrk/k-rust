@@ -4290,8 +4290,10 @@ const DECLARATION_READINGS: &str = r#"
 /// the sentence states, reading nothing; `logFloat(2.0)` has the value row
 /// float-transcendental-rounding decides, which krust lacks the evaluator for, so it stays the
 /// unsupported hook and reads no point; `expFloat(0.0)` is 1.0 by
-/// kk:t725-float-exp-sin-cos-atan (3), likewise; and so does atan2's quarter turn at a zero
-/// token, whose angle rests on that token's sign, which the evaluator does not read there.
+/// kk:t725-float-exp-sin-cos-atan (3), likewise. (Moved: atan2's quarter turn at a zero token,
+/// `atan2Float(1.0, 0.0)`, was the unsupported hook reading nothing; it now reads
+/// float-zero-literal-sign, atan2-argument-order and float-atan2-irrational-rounding, pinned in
+/// `builtin::float`'s `arctangent_beside_a_zero_reads_the_order_and_the_zero_sign`.)
 /// `expFloat(1.0)` and atan2 at two positive operands read their own rounding rows
 /// (`an_irrational_float_value_reads_its_rounding_row`).
 #[test]
@@ -4430,18 +4432,6 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     for (hook, application) in [
         ("FLOAT.log", format!("partialLog{{}}({})", float("2.0"))),
         ("FLOAT.exp", format!("totalExp{{}}({})", float("0.0"))),
-        (
-            "FLOAT.atan2",
-            format!(
-                "totalAtan2{{}}({}, {})",
-                float("1.0p20x4"),
-                float("0.0p20x4")
-            ),
-        ),
-        (
-            "FLOAT.atan2",
-            format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
-        ),
     ] {
         let definition = definition_of(&application);
         for mode in MODES {
