@@ -105,8 +105,8 @@ use crate::{
     term::{
         Sort, SortNode, Term, TermKind, Variable,
         head::{
-            Fixed, FixedRoot, Head, InheritedFromArguments, RootComparison, ScannedPatterns,
-            classify_value, compare_roots,
+            ConstructorGround, Fixed, FixedRoot, Head, InheritedFromArguments, RootComparison,
+            ScannedPatterns, classify_value, compare_roots,
         },
     },
 };
@@ -489,11 +489,13 @@ impl<'a> SyntacticUnifier<'a> {
             // neither is an equation-head application on the subject side, whose root is fixed
             // by the precondition of `may_unify`.
             (TermKind::Injection { .. }, TermKind::Application { .. })
-            | (TermKind::Application { .. }, TermKind::Injection { .. }) => !self
-                .fixed(left)
-                .zip(self.fixed(right))
-                .is_some_and(|(left, right)| separated(compare_roots(left, right)))
-                || !crate::open_point::separates_overloaded(left.1, right.1),
+            | (TermKind::Application { .. }, TermKind::Injection { .. }) => {
+                !self
+                    .fixed(left)
+                    .zip(self.fixed(right))
+                    .is_some_and(|(left, right)| separated(left, right))
+                    || !crate::open_point::separates_overloaded(left.1, right.1)
+            }
             // Two different fixed roots have no common instance. This test separates an
             // injection only from an application (the arm above) and a collection from no root:
             // answering "may unify" is always sound here, and equation matching, the scan's
@@ -501,15 +503,15 @@ impl<'a> SyntacticUnifier<'a> {
             // Separating an application of a ruled overload family's production from another
             // root is `overload-equal`'s distinctness at uncovered arguments
             // (kk:t407-overload-uncovered), asked last, only where the roots alone separate.
-            _ => !self
-                .fixed(left)
-                .zip(self.fixed(right))
-                .is_some_and(|(left, right)| {
-                    compared_by_root(left)
-                        && compared_by_root(right)
-                        && separated(compare_roots(left, right))
-                })
-                || !crate::open_point::separates_overloaded(left.1, right.1),
+            _ => {
+                !self
+                    .fixed(left)
+                    .zip(self.fixed(right))
+                    .is_some_and(|(left, right)| {
+                        compared_by_root(left) && compared_by_root(right) && separated(left, right)
+                    })
+                    || !crate::open_point::separates_overloaded(left.1, right.1)
+            }
         }
     }
 
@@ -559,10 +561,25 @@ fn compared_by_root(fixed: Fixed<'_>) -> bool {
 }
 
 /// Whether two fixed roots, compared by root, have no common instance.
+///
+/// Two distinct roots one of which is a free constructor's application are separated on the
+/// ground their pair rests on ([`ConstructorGround::of_distinct_roots`], read by
+/// [`ConstructorGround::separates`]). That a root is fixed (a value-claimed equation head,
+/// admitted by the check) shows that no equation rewrites it to the constructor, not that
+/// its application denotes another element: an application no equation covers may denote
+/// any element an interpretation gives it (kk:t13-fn-no-equation; kk:t396 (6) states nothing of a symbol
+/// without `constructor{}()`). So an anywhere production within kk:t818-kore-anywhere-apart's
+/// scope against a constructor is apart only under its row's `congruence-apart`
+/// ([`ConstructorGround::AnywhereCongruence`]: recorded in default mode, a stop in strict
+/// mode), and a function head, any other equation head, or a domain value against a
+/// constructor (t396 (13)) is not separated in any mode and asks nothing
+/// ([`ConstructorGround::Unstated`]): the pair may unify.
 #[deny(clippy::wildcard_enum_match_arm)]
-fn separated(comparison: RootComparison<'_>) -> bool {
-    match comparison {
-        RootComparison::Distinct(_) => true,
+fn separated(left: Fixed<'_>, right: Fixed<'_>) -> bool {
+    match compare_roots(left, right) {
+        RootComparison::Distinct(witness) => {
+            ConstructorGround::separates(ConstructorGround::of_distinct_roots(witness, left, right))
+        }
         // Equal names, two domain values and two injections have arms of their own in
         // `unify_one`; the root alone separates none of these pairs.
         RootComparison::SameApplication(_)
@@ -997,12 +1014,21 @@ mod tests {
     }
 
     /// The classifier arms of the syntactic test separate two roots exactly where the rigidity
-    /// predicate `rigid` below does: a domain value, a free-constructor application, an
-    /// equation-head application on the subject side, and one on the pattern side exactly when
-    /// the check admits its head; an injection only from such an application; a collection from
-    /// nothing. Checked for every pair of root kinds those arms decide, on every combination of
-    /// sides a resolved pair can have, in a definition where every head is admitted and in one
-    /// where the pair `wrap(z) = m1`, `wrap(X) = m2` withdraws `wrap`.
+    /// predicate `rigid` below holds of both and their pair rests on a ground that separates
+    /// (`grounded`): rigid are a domain value, a free-constructor application, an equation-head
+    /// application on the subject side, and one on the pattern side exactly when the check
+    /// admits its head; an injection is separated only from such an application, a collection
+    /// from nothing. A free constructor's application is separated from another rigid root
+    /// only on the ground of that pair: from another free constructor's of its sort, in every
+    /// reading (kk:t396 (4)); from an anywhere production's of its sort under
+    /// kk:t818-kore-anywhere-apart's `congruence-apart`, which this default run takes; and from
+    /// nothing else, nothing asked: not a domain value (t396 (13)), not an equation head that
+    /// is no such production (rigidity says no equation rewrites it to the constructor, not
+    /// that it denotes another element, kk:t13-fn-no-equation), not a term of another sort
+    /// (t396 (6)). Checked for every pair of root kinds those arms decide, on every combination
+    /// of sides a resolved pair can have, in a definition where every head is admitted and in
+    /// one where the pair `wrap(z) = m1`, `wrap(X) = m2` withdraws `wrap` and makes it such a
+    /// production, so that `m1` against `wrap(z)` is separated there on the subject side only.
     #[test]
     fn the_classifier_arms_separate_the_roots_the_rigidity_predicate_did() {
         let _run = run();
@@ -1051,9 +1077,9 @@ mod tests {
         for (equations, wrap_admitted) in [("", true), (withdrawing.as_str(), false)] {
             checked += classifier_arms_agree_with(rigid, equations, wrap_admitted);
         }
-        // Nine roots on each side, less the two same-kind pairs and the six same-name pairs, in
+        // Ten roots on each side, less the two same-kind pairs and the seven same-name pairs, in
         // each of the two definitions.
-        assert_eq!(checked, 2 * 4 * (9 * 9 - 2 - 6));
+        assert_eq!(checked, 2 * 4 * (10 * 10 - 2 - 7));
     }
 
     /// The pairs of `the_classifier_arms_separate_the_roots_the_rigidity_predicate_did` checked
@@ -1118,7 +1144,28 @@ mod tests {
             term("tag{}(z{}())"),
             term("f{}(z{}())"),
             term("label{}(z{}())"),
+            term("m1{}()"),
         ];
+        let production = |term: &Term| {
+            matches!(term.kind(), TermKind::Application { symbol, .. }
+                if symbol.attributes.anywhere_production())
+        };
+        // `wrap` heads anywhere equations exactly where they withdraw it; `tag` heads none.
+        assert_eq!(production(&terms[5]), !wrap_admitted);
+        assert!(!production(&terms[6]));
+        // The ground of two rigid roots that differ, as the doc of the test states it.
+        let grounded = |left: &Term, right: &Term| {
+            let free = |term: &Term| {
+                matches!(term.kind(), TermKind::Application { symbol, .. }
+                    if symbol.attributes.head_role() == HeadRole::FreeConstructor)
+            };
+            match (free(left), free(right)) {
+                (false, false) => true,
+                (true, true) => left.sort() == right.sort(),
+                (true, false) => left.sort() == right.sort() && production(right),
+                (false, true) => left.sort() == right.sort() && production(left),
+            }
+        };
         let arguments = NormalArguments::of_subterms_for_test(&definition, &zero)
             .expect("a constant has no subterms");
         let sides = [Side::Pattern, Side::Subject];
@@ -1147,7 +1194,11 @@ mod tests {
                             (TermKind::Application { .. }, TermKind::Injection { .. }) => {
                                 !rigid(&definition, left)
                             }
-                            _ => !(rigid(&definition, left) && rigid(&definition, right)),
+                            _ => {
+                                !(rigid(&definition, left)
+                                    && rigid(&definition, right)
+                                    && grounded(left.1, right.1))
+                            }
                         };
                         let mut unifier = SyntacticUnifier {
                             definition: &definition,
@@ -1174,8 +1225,15 @@ mod tests {
     /// whose pair with itself the check does not show to join, so `seq` is withdrawn; without,
     /// `seq` has no equation. `h` has the executable equation `h(c) = z`, which mentions no `seq`,
     /// and the simplification lemma `h(seq(X, Y)) = z`, which the check's closure does not read,
-    /// so `h` is admitted in both. `wk` has the equation `wk(seq(X, a)) = z`.
+    /// so `h` is admitted in both. `wk` has the equation `wk(seq(X, a)) = z`. With
+    /// `idempotent_at_c` and not `withdrawn`, `seq` has the one equation `c ; c = c`, which
+    /// overlaps no other left side, so `seq` stays admitted and heads an anywhere equation with
+    /// no requires: what kk:t818-kore-anywhere-apart speaks of.
     fn nested_heads(withdrawn: bool) -> BackendDefinition {
+        nested_heads_with(withdrawn, false)
+    }
+
+    fn nested_heads_with(withdrawn: bool, idempotent_at_c: bool) -> BackendDefinition {
         let anywhere = |head: &str, result: &str, arguments: &[&str], right: &str| {
             let variables = (0..arguments.len())
                 .map(|index| format!("X{index}:SortS{{}}"))
@@ -1208,6 +1266,8 @@ mod tests {
                 ),
             ]
             .join("\n")
+        } else if idempotent_at_c {
+            anywhere("seq", "SortS", &["c{}()", "c{}()"], "c{}()")
         } else {
             String::new()
         };
@@ -1243,22 +1303,52 @@ mod tests {
 
     /// An equation-head application written in a scanned left-hand side is read by its root
     /// where the check admits its head: a step of the normal-form model matches `seq(X, a)` only
-    /// against a sequence, so `wk(b)` and `wk(seq(b, c))` are normal forms, and the lemma's
-    /// `h(seq(X, Y))` does not reach `h(b)`. Where `seq` is withdrawn, `seq(b, c)` gets no token,
-    /// and neither does `wk(b)`: `wk`'s pair with `seq`'s unit equation at `wk(seq(a, a))` (`z`
-    /// against `wk(a)`) does not join, so the gate at `wk` itself refuses it. The pattern-side
-    /// gate at a head that keeps its claims is pinned by
-    /// `a_lemma_that_nests_a_withdrawn_head_reads_it_up_to_equations`.
+    /// against a sequence, so `wk(seq(b, c))` is a normal form, its `c` apart from `a`.
+    ///
+    /// A fixed root against a constructor is apart only on the ground of that pair: rigidity
+    /// shows that no equation rewrites `seq(X, a)` to `b`, not that it denotes another element.
+    /// Where `seq` heads no equation it is no production kk:t818-kore-anywhere-apart speaks of,
+    /// and an application no equation covers may denote any element (kk:t13-fn-no-equation;
+    /// kk:t396 (6) states nothing of a symbol without `constructor{}()`): `seq(X, a)` against
+    /// `b` is unstated, in every mode and with nothing asked, so neither `wk(b)` nor `h(b)`
+    /// (the lemma's `h(seq(X, Y))`) gets a token. Where `seq` heads the anywhere equation
+    /// `c ; c = c` and stays admitted, the pair is apart under kk:t818's `congruence-apart`
+    /// (the congruence relates no `seq(X, a)` to `b`): a default run takes and records it and
+    /// `wk(b)` gets a token, a strict run stops there.
+    ///
+    /// Where `seq` is withdrawn, `seq(b, c)` gets no token, and neither does `wk(b)`: `wk`'s
+    /// pair with `seq`'s unit equation at `wk(seq(a, a))` (`z` against `wk(a)`) does not join,
+    /// so the gate at `wk` itself refuses it. The pattern-side gate at a head that keeps its
+    /// claims is pinned by `a_lemma_that_nests_a_withdrawn_head_reads_it_up_to_equations`.
     #[test]
     fn a_pattern_side_equation_head_is_read_by_its_root_where_it_is_admitted() {
+        use crate::open_point::{CONGRUENCE_APART, OpenPoint, ReadingMode, ReadingScope};
         let admitted = nested_heads(false);
         assert!(admitted.value_claims().tainted_symbols().is_empty());
-        assert!(normal(&admitted, "wk{}(b{}())"));
         assert!(normal(&admitted, "wk{}(seq{}(b{}(), c{}()))"));
         assert!(!normal(&admitted, "wk{}(seq{}(b{}(), a{}()))"));
         assert!(!normal(&admitted, "wk{}(seq{}(b{}(), X:SortS{}))"));
-        assert!(normal(&admitted, "h{}(b{}())"));
         assert!(!normal(&admitted, "h{}(c{}())"));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert!(!normal(&admitted, "wk{}(b{}())"), "{mode:?}");
+            assert!(!normal(&admitted, "h{}(b{}())"), "{mode:?}");
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), Vec::new());
+        }
+        let productive = nested_heads_with(false, true);
+        assert!(productive.value_claims().tainted_symbols().is_empty());
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(normal(&productive, "wk{}(b{}())"));
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), vec![CONGRUENCE_APART]);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!normal(&productive, "wk{}(b{}())"));
+            assert_eq!(scope.opened(), Some(OpenPoint::KORE_ANYWHERE_APART));
+        }
         let withdrawn = nested_heads(true);
         let tainted = withdrawn.value_claims().tainted_symbols();
         assert!(
@@ -1277,24 +1367,57 @@ mod tests {
     /// `h` keeps its claims, since its executable equation mentions no `seq` and the closure
     /// does not read the lemma `h(seq(X, Y)) = z`, but `seq` is withdrawn, so the lemma's
     /// `seq(X, Y)` is read up to equations and `h(b)` gets no token. With the gate forced open
-    /// at every equation head (`admit_equation_heads`), the lemma's `seq` is read by its root and
-    /// `h(b)` gets one.
+    /// at every equation head (`admit_equation_heads`), the lemma's `seq` is read by its root.
+    /// The pin shows what that forced gate then asks, not that its answer is right: the switch
+    /// overrides the withdrawal, and `seq`'s unit equation relates `seq(a, b)` to `b`. A fixed
+    /// root alone does not put `seq(X, Y)` apart from `b`, as it shows that no equation
+    /// rewrites it to `b`, not that it denotes another element. `seq` is what
+    /// kk:t818-kore-anywhere-apart speaks of (no `function{}()` read, no `constructor{}()`,
+    /// heading anywhere equations with no requires), so the forced pair is separated only
+    /// under its row's `congruence-apart`: a default run takes and records it and `h(b)` gets a
+    /// token, a strict run stops there, and work in no run withholds, leaving `h(b)` without
+    /// one. Without the forced gate nothing is asked: the root is open.
     #[test]
     fn a_lemma_that_nests_a_withdrawn_head_reads_it_up_to_equations() {
+        use crate::open_point::{CONGRUENCE_APART, OpenPoint, ReadingMode, ReadingScope};
         let withdrawn = nested_heads(true);
         let tainted = withdrawn.value_claims().tainted_symbols();
         assert!(
             !tainted.iter().any(|symbol| symbol.as_ref() == "h"),
             "{tainted:?}"
         );
-        assert!(!normal(&withdrawn, "h{}(b{}())"));
-        let forced = crate::confluence::switches::with(
-            crate::confluence::switches::Switches {
-                admit_equation_heads: true,
-                ..crate::confluence::switches::Switches::default()
-            },
-            || normal(&withdrawn, "h{}(b{}())"),
+        let forced = |mode: Option<ReadingMode>| {
+            let scope = mode.map(ReadingScope::enter);
+            let normal = crate::confluence::switches::with(
+                crate::confluence::switches::Switches {
+                    admit_equation_heads: true,
+                    ..crate::confluence::switches::Switches::default()
+                },
+                || normal(&withdrawn, "h{}(b{}())"),
+            );
+            (
+                normal,
+                scope.as_ref().and_then(ReadingScope::opened),
+                scope.as_ref().map(ReadingScope::readings),
+            )
+        };
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(!normal(&withdrawn, "h{}(b{}())"));
+            assert_eq!(scope.readings(), Vec::new());
+        }
+        assert_eq!(
+            forced(Some(ReadingMode::Default)),
+            (true, None, Some(vec![CONGRUENCE_APART]))
         );
-        assert!(forced);
+        assert_eq!(
+            forced(Some(ReadingMode::Strict)),
+            (
+                false,
+                Some(OpenPoint::KORE_ANYWHERE_APART),
+                Some(Vec::new())
+            )
+        );
+        assert_eq!(forced(None), (false, None, None));
     }
 }
