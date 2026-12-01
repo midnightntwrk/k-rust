@@ -220,7 +220,7 @@ misunderstanding = "an application may have more or fewer arguments than its sym
 
 [[mutation]]
 id = "validity-1a-unchecked"
-misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown"
+misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown. malformed/n20-arity-sorts, its killer before, no longer kills it: there the ill application b{SortA{}}() is a rewrite axiom's left side, and under the mutant the run meets it as a sort-parameter construct and answers KK-WAVE0-S2-PARAM, a ticket, which is no kill (a8's OVERASK ruling). native/controls/c4370-valid1a-claim-sort-param-count kills it by value: its one ill application, go{S}() where go declares no sort parameter, stands in a claim, which kk:t412-ill-sorted-application (3) makes the text's no-meaning as an axiom's would and which kk:t692-claim-sentence (2) keeps out of the theory, so kore.k refuses the text (kk:t412-ill-sorted-application) and the mutant, reading the claim at no sort, runs the axioms to the finals {c} (krust 48414cea98 krun on mac-worker of the mutant's own kcompile, 18 s; answer.ts --expect differs; VALID1A). What the kill shows: 1a is checked in every sentence the text holds as a pattern, not only in those a run reads"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))"
