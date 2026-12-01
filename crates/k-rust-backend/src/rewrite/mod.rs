@@ -234,8 +234,9 @@ pub struct AppliedRule {
     pub(crate) instance_head: Option<crate::term::Name>,
     /// What fixes the count of the applications the rule's right side as written makes of
     /// symbols kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`),
-    /// `None` where it makes none: the step asks it once its answer is settled
-    /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
+    /// `None` where it makes none: the run carries it to the end or the single successor that
+    /// rests on it (`step::introduced_count`). `Debug` leaves it out: it is read of the rule
+    /// alone.
     pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
     /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
     /// count only of the applications its successor holds that the match did not bind

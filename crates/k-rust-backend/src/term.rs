@@ -254,7 +254,7 @@ impl WrittenSelectedCount {
     }
 
     /// The count of the applications counted by `count` and by `found`.
-    fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
+    pub(crate) fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
         match (count, found) {
             (Some(count), Some(found)) => Some(Self {
                 functional_axiom: count.functional_axiom || found.functional_axiom,

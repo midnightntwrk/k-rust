@@ -3255,9 +3255,10 @@ fn apply_rhs_alternative(
     // The step gives a successor here. Whether it reaches every element the built term denotes
     // rests on the count of the applications the right side as written makes of symbols
     // kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`), which is
-    // read here, asking nothing, and asked only where the step's answer is settled
-    // (`step::with_successor_count`): an attempt refused or stopped after this point, or a step
-    // that another rule leaves undecided, gives no successor, so nothing rests on the count.
+    // read here, asking nothing, and asked only where a decision rests on it: an end the
+    // successor reaches, or the successor taken as its state's one successor (`execute`'s owed
+    // count, `step::introduced_count`). An attempt refused or stopped after this point, or a
+    // step that another rule leaves undecided, gives no successor, so nothing rests on the count.
     let written_count = rhs_term.written_selected_count();
     let mut constraints = pattern.constraints.clone();
     extend_unique(&mut constraints, rule_predicates.iter().cloned());

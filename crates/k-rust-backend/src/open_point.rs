@@ -3089,8 +3089,8 @@ pub(crate) struct WrittenCountFacts {
 
 /// Which reading a decision that uses an application's at most one value records, read from the
 /// symbol's written facts alone (ruling a8, which entry governs): the one choice every site
-/// that concludes from such a count makes, the rewrite step's successor count
-/// (`rewrite::step::with_successor_count`), the collection hooks, unification and matching
+/// that concludes from such a count makes, the count a rewrite step's successor owes
+/// (`rewrite::step::introduced_count`), the collection hooks, unification and matching
 /// (`term::SymbolAttributes::constructor_one_value_answer`), so that a strict run that names
 /// one reading passes or stops at each of them alike.
 ///
@@ -3230,10 +3230,11 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
     read
 }
 
-/// How a rewrite step whose right side as written applies symbols kk:t400-ctor-functional's
-/// reader's test selects answers the count of its successor, asked once the step's answer is
-/// settled (`rewrite::step::with_successor_count`): `None` where it takes the successor as
-/// built, the point it stops at where it does not. `count` holds the readings
+/// How a run answers the count a rewrite step's successor owes, where the step's right side as
+/// written applies symbols kk:t400-ctor-functional's reader's test selects, asked where a
+/// decision rests on it: an end leaf that holds the applications, or the successor taken as its
+/// state's one successor (`rewrite::execute`'s owed count, `rewrite::step::introduced_count`).
+/// `None` where it takes the successor as built, the point it stops at where it does not. `count` holds the readings
 /// [`value_count_reading`] chooses at those applications' symbols
 /// (`term::WrittenSelectedCount`).
 ///

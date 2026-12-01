@@ -550,6 +550,7 @@ impl<'a> Execution<'a> {
                     probe_path: ProbePath::ROOT,
                     windows: windows.as_ref().map(|_| Box::default()),
                     chain: None,
+                    owed_count: None,
                 }
             })
             .collect::<VecDeque<_>>();
@@ -1153,6 +1154,22 @@ impl<'a> Execution<'a> {
                 ));
             }
         };
+        let mut rewritten = rewritten;
+        match self.single_successor_count(&mut state, &mut rewritten) {
+            Ok(None) => {}
+            Ok(Some(reason)) => {
+                rewritten = RewriteResult::Indeterminate {
+                    pattern: state.pattern.clone(),
+                    reason,
+                };
+            }
+            Err(stop) => {
+                return Err(interrupted_with(
+                    Box::new(self.stopped_leaf(state, stop)),
+                    &[&step_diagnostics, &owned_step_facts],
+                ));
+            }
+        }
         match rewritten {
             RewriteResult::Stuck(_)
             | RewriteResult::Trivial(_, _)
@@ -1199,6 +1216,62 @@ impl<'a> Execution<'a> {
                 }
             }
         }
+    }
+
+    /// Where the step `rewritten` from `state` has one candidate and the run takes it as the
+    /// state's one successor, under `StopAtBranch` (no branch point) or as a selected cut-point
+    /// or terminal rule's step (a stop rule stops a run only as the state's one successor): ask
+    /// the count of the selected applications the candidate's successor introduces
+    /// (`step::successor_introduced_count`). Under `at-least-one` such a successor may denote
+    /// several elements, so several successor states, and "one successor" is the verdict under
+    /// `one-value` alone (ruling a8, which sites ask t400). A default-mode run records the
+    /// reading on the state's path; a strict run with no named reading stops at the state before
+    /// the step, the open point returned, naming the candidate's rule; work no run answers with
+    /// takes the candidate as built. Only the step's own count is asked: what the path owes from
+    /// earlier steps is owed by elements that each step on (`w(X) => X` from a state owing
+    /// `b`'s count has one successor per element), and is asked at the end ([`end_halt`]).
+    fn single_successor_count(
+        &self,
+        state: &mut ExecutionState,
+        rewritten: &mut RewriteResult,
+    ) -> Stoppable<Option<IndeterminateReason>> {
+        if !self.may_halt_on_successor_count() {
+            return Ok(None);
+        }
+        let applied = match rewritten {
+            RewriteResult::Finished(applied) => applied,
+            RewriteResult::Branch {
+                branches,
+                remainder: None,
+                ..
+            } if branches.len() == 1 => &mut branches[0],
+            _ => return Ok(None),
+        };
+        if self.options.branch_mode != ExecutionBranchMode::StopAtBranch
+            && selected_stop_name(applied, &self.options.cut_point_rules).is_none()
+            && selected_stop_name(applied, &self.options.terminal_rules).is_none()
+        {
+            return Ok(None);
+        }
+        let Some(count) = super::step::successor_introduced_count(
+            self.definition,
+            SimplificationOptions::keep_partial(self.options.max_simplification_iterations),
+            self.solver,
+            state.io_enabled.then_some(&state.io),
+            applied,
+        )?
+        else {
+            return Ok(None);
+        };
+        let (stopped, facts) =
+            crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(count));
+        state
+            .diagnostics
+            .extend(&crate::path_facts::diagnostics(&facts));
+        Ok(stopped.map(|point| IndeterminateReason::OpenPoint {
+            rule_id: applied.unique_id.clone(),
+            point,
+        }))
     }
 
     /// Whether the request's options let a state's halt rest on how many of its step's
@@ -1665,17 +1738,27 @@ impl<'a> Execution<'a> {
             Some(probing) => self.probe_step(state, *probing, false)?,
             None => state,
         };
+        if let Some(producer) = state.producer.clone() {
+            carry_owed_count(
+                self.definition,
+                &mut state,
+                producer.written.as_ref(),
+                &producer.rule.unique_id,
+            );
+        }
         if state.depth >= self.options.max_depth {
             // A state the depth bound stops is reached; it takes no part in merging.
             if let ExecutionStateKind::Rewritable = state.kind {
                 self.match_state(&mut state);
             }
             let pattern = state.pattern.clone();
+            // An end: each element of its pattern is claimed a reached state.
+            let halt_reason = end_halt(&mut state, HaltReason::DepthBound);
             return Err(Box::new(externalise_leaf(
                 self.definition,
                 state,
                 pattern,
-                HaltReason::DepthBound,
+                halt_reason,
                 self.options.max_simplification_iterations,
                 self.solver,
                 &mut self.observation_log,
@@ -1763,7 +1846,7 @@ impl<'a> Execution<'a> {
     #[deny(clippy::wildcard_enum_match_arm)]
     fn halt_leaf(
         &mut self,
-        state: ExecutionState,
+        mut state: ExecutionState,
         rewritten: RewriteResult,
         deferred_initial_vacuity: Option<Pattern>,
     ) -> ExecutionLeaf {
@@ -1774,16 +1857,20 @@ impl<'a> Execution<'a> {
                         vacuous_halt(state.depth, &pattern, state.trace.last_rewrite(), None);
                     state.leaf_with_pattern(pattern, halt_reason, &self.observation_log)
                 }
-                None => externalise_leaf(
-                    self.definition,
-                    state,
-                    pattern,
-                    HaltReason::Stuck,
-                    self.options.max_simplification_iterations,
-                    self.solver,
-                    &mut self.observation_log,
-                    self.observation,
-                ),
+                None => {
+                    // A final: each element of its pattern is claimed a reached end.
+                    let halt_reason = end_halt(&mut state, HaltReason::Stuck);
+                    externalise_leaf(
+                        self.definition,
+                        state,
+                        pattern,
+                        halt_reason,
+                        self.options.max_simplification_iterations,
+                        self.solver,
+                        &mut self.observation_log,
+                        self.observation,
+                    )
+                }
             },
             RewriteResult::Trivial(pattern, applications) => {
                 record_trivial_candidates(
@@ -2041,6 +2128,14 @@ impl<'a> Execution<'a> {
             }
             // The successor is normalized and defined: committed and reached, the path's last
             // arrival.
+            if let Some(producer) = next.producer.clone() {
+                carry_owed_count(
+                    self.definition,
+                    &mut next,
+                    producer.written.as_ref(),
+                    &producer.rule.unique_id,
+                );
+            }
             return self.terminal_end(next, rule, deferred);
         }
         Ok(vec![next])
@@ -2075,10 +2170,9 @@ impl<'a> Execution<'a> {
         self.match_state(&mut next);
         next.stops += 1;
         next.arrivals += 1;
-        Err(Box::new(next.leaf(
-            HaltReason::TerminalRule { rule },
-            &self.observation_log,
-        )))
+        // An end: each element of its pattern is claimed a reached state.
+        let halt_reason = end_halt(&mut next, HaltReason::TerminalRule { rule });
+        Err(Box::new(next.leaf(halt_reason, &self.observation_log)))
     }
 
     /// The points a probe observes of a step by `applied` from `state`, which the path takes:
@@ -3608,11 +3702,15 @@ impl<'a> Execution<'a> {
         match survivors {
             Survivors::Normalized(mut defined) => match (defined.len(), remainder.is_some()) {
                 (0, false) if undefined => Ok(Vec::new()),
-                (0, false) => Err(Box::new(state.leaf_with_pattern(
-                    original,
-                    HaltReason::Stuck,
-                    &self.observation_log,
-                ))),
+                (0, false) => {
+                    let mut state = state;
+                    let halt_reason = end_halt(&mut state, HaltReason::Stuck);
+                    Err(Box::new(state.leaf_with_pattern(
+                        original,
+                        halt_reason,
+                        &self.observation_log,
+                    )))
+                }
                 (1, false) => {
                     let applied = defined.pop().expect("one defined candidate");
                     self.finished(state, applied, &excluded)
@@ -3623,11 +3721,15 @@ impl<'a> Execution<'a> {
                 match (branches.len(), remainder.is_some()) {
                     // Every instance of the state is on the undefined step's leaf.
                     (0, false) if undefined => Ok(Vec::new()),
-                    (0, false) => Err(Box::new(state.leaf_with_pattern(
-                        original,
-                        HaltReason::Stuck,
-                        &self.observation_log,
-                    ))),
+                    (0, false) => {
+                        let mut state = state;
+                        let halt_reason = end_halt(&mut state, HaltReason::Stuck);
+                        Err(Box::new(state.leaf_with_pattern(
+                            original,
+                            halt_reason,
+                            &self.observation_log,
+                        )))
+                    }
                     (1, false) => {
                         // The only surviving candidate is the unique successor of this state,
                         // as a `Finished` step's application is: the stop rules apply to it
@@ -3667,7 +3769,12 @@ impl<'a> Execution<'a> {
                             )));
                         }
                         let probing = self.probing(&state, &applied);
+                        let written = written_successor(&applied);
+                        let rule_id = applied.unique_id.clone();
                         let mut next = commit_applied(state, applied, observation);
+                        // Normalized within the step, so it takes no producer: its owed count
+                        // is carried here.
+                        carry_owed_count(self.definition, &mut next, written.as_ref(), &rule_id);
                         next.arriving = plan.arriving;
                         next.probing = probing;
                         if let Some(rule) = plan.terminal {
@@ -5520,6 +5627,128 @@ struct ExecutionState {
     /// ([`super::StateMatchOptions::chain`]); `None` on every state of another run and before the
     /// path's first state is matched. Successors share it.
     chain: Option<Rc<Progress>>,
+    /// The count of the selected applications the path's steps introduced into this state's
+    /// term, owed and not yet asked ([`OwedCount`]); `None` where none is owed, the initial
+    /// configuration's included.
+    owed_count: Option<OwedCount>,
+}
+
+/// What a state owes on kk:t400-ctor-functional's `constructor-term-value-count`
+/// ([`ExecutionState::owed_count`]): the readings that fix how many elements the selected
+/// applications its path's steps wrote, and that its term still may hold, denote
+/// (`step::introduced_count`), and the rule of the latest step that added to it.
+///
+/// A step `a => b` states that each element of `a` has a successor among the elements of `b`,
+/// which holds under `one-value` and `at-least-one` alike, so the step owes nothing on `b`'s
+/// count. What rests on it is a claim that each element of `b` is reached (an end: a final,
+/// depth-bound or terminal leaf), or a count of states (a single successor under
+/// `StopAtBranch` or a stop rule). The count is carried to such a site and asked there (ruling
+/// a8, which sites ask t400: the end, not the step).
+///
+/// It is carried by reading, not by occurrence: a later step keeps a reading only where the
+/// term it builds still holds a selected application whose count rests on it
+/// ([`Execution::carry_owed_count`]). An owed application can reach a later state only through
+/// a variable its rule's match bound, as every other node the step's successor holds is the
+/// step's own, so where none holds the reading the owed occurrence left the term (`a => b`,
+/// `b => 1` ends at `1` owing nothing). Where one does, the debt is kept though that application
+/// may be another one, the configuration's own: an over-ask, conservative, since the reading is
+/// then asked of an end that may not rest on it.
+#[derive(Clone)]
+struct OwedCount {
+    count: crate::term::WrittenSelectedCount,
+    rule_id: String,
+}
+
+/// A step's rule's right side as written with its match, where the right side writes an
+/// application of a selected symbol ([`Producer::written`]).
+type WrittenSuccessor = (crate::term::Term, Arc<crate::substitution::Substitution>);
+
+/// [`Producer::written`] of `applied`.
+fn written_successor(applied: &AppliedRule) -> Option<WrittenSuccessor> {
+    applied
+        .written_count
+        .and(applied.written_right_side.0.clone())
+        .map(|written| (written, applied.substitution.clone()))
+}
+
+/// Carry `state`'s owed count past the step that built it ([`OwedCount`]), `state` being that
+/// step's successor once its normalization shows it defined, `written` the step's rule's right
+/// side as written with its match, `rule_id` the rule. The step adds the count of the selected
+/// applications it introduced (`step::introduced_count`); a reading owed before the step is
+/// kept only where the successor's term or constraints still hold a selected application whose
+/// count rests on it, an owed one being able to reach the successor only through a variable the
+/// match bound.
+fn carry_owed_count(
+    definition: &BackendDefinition,
+    state: &mut ExecutionState,
+    written: Option<&WrittenSuccessor>,
+    rule_id: &str,
+) {
+    let fresh = written.and_then(|(written, bound)| {
+        super::step::introduced_count(definition, written, bound, &state.pattern.term)
+    });
+    let kept = state.owed_count.take().and_then(|owed| {
+        let added = fresh.unwrap_or_default();
+        let beyond = crate::term::WrittenSelectedCount {
+            functional_axiom: owed.count.functional_axiom && !added.functional_axiom,
+            one_value: owed.count.one_value && !added.one_value,
+        };
+        if beyond == crate::term::WrittenSelectedCount::default() {
+            return Some(owed);
+        }
+        let mut held = state.pattern.term.written_selected_count();
+        for predicate in &state.pattern.constraints {
+            predicate.visit_terms(&mut |term| {
+                held =
+                    crate::term::WrittenSelectedCount::joined(held, term.written_selected_count());
+            });
+        }
+        let held = held.unwrap_or_default();
+        let count = crate::term::WrittenSelectedCount {
+            functional_axiom: owed.count.functional_axiom && held.functional_axiom,
+            one_value: owed.count.one_value && held.one_value,
+        };
+        (count != crate::term::WrittenSelectedCount::default()).then_some(OwedCount {
+            count,
+            rule_id: owed.rule_id,
+        })
+    });
+    state.owed_count = match (fresh, kept) {
+        (Some(fresh), kept) => Some(OwedCount {
+            count: crate::term::WrittenSelectedCount::joined(
+                Some(fresh),
+                kept.map(|kept| kept.count),
+            )
+            .unwrap_or(fresh),
+            rule_id: rule_id.to_owned(),
+        }),
+        (None, kept) => kept,
+    };
+}
+
+/// The halt of an end leaf of `state` (a final, a depth-bound or a terminal leaf), `halt` where
+/// nothing is owed: the leaf claims each element of its pattern is a reached state, which rests
+/// on how many elements the selected applications its path's steps introduced denote
+/// ([`OwedCount`]). The count is asked there (`open_point::written_successor_count_stop`): a
+/// default-mode run records its readings on the leaf, a strict run with no named reading stops
+/// at the leaf, its pattern kept, naming the latest rule that added to the count; work no run
+/// answers with takes the leaf as it is.
+fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
+    let Some(owed) = state.owed_count.take() else {
+        return halt;
+    };
+    let (stopped, facts) =
+        crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
+    state
+        .diagnostics
+        .extend(&crate::path_facts::diagnostics(&facts));
+    match stopped {
+        Some(point) => HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+            rule_id: owed.rule_id,
+            point,
+        }),
+        None => halt,
+    }
 }
 
 /// The points of a step a probe observes ([`ExecutionState::probing`]): the rule of its before
@@ -5629,6 +5858,11 @@ struct Producer {
     /// What the step's instance bound that the run's binding collection records, recorded when
     /// the successor is committed (`Execution::note_committed`).
     bindings: crate::coverage::CarriedBindings,
+    /// The rule's right side as written and the step's match, where the right side writes an
+    /// application of a selected symbol (`AppliedRule::written_count`): read beside the
+    /// successor's normalized term for what the step adds to its owed count
+    /// ([`Execution::carry_owed_count`]).
+    written: Option<WrittenSuccessor>,
 }
 
 /// The id of the rule whose step built `state`, by its producer.
@@ -5718,6 +5952,7 @@ impl Producer {
                 .clone()
                 .filter(|normalization| normalization.built == applied.pattern),
             bindings: applied.bindings.clone(),
+            written: written_successor(applied),
         }
     }
 }
@@ -6900,6 +7135,7 @@ mod tests {
             probe_path: ProbePath::ROOT,
             windows: None,
             chain: None,
+            owed_count: None,
             pattern: subject(definition, "state"),
             depth: 500,
             trace,
@@ -7795,6 +8031,7 @@ mod tests {
                         probe_path: ProbePath::ROOT,
                         windows: None,
                         chain: None,
+                        owed_count: None,
                         pattern: pattern.clone(),
                         depth: 0,
                         trace: PathTrace::default(),

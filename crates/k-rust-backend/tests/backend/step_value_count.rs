@@ -1,14 +1,17 @@
-//! kk:t400-ctor-functional's `one-value` (registry row `constructor-term-value-count`) at a
-//! rewrite step's successor (a8's parting test 3(a), 2026-11-30).
+//! kk:t400-ctor-functional's `one-value` (registry row `constructor-term-value-count`) at the
+//! end a rewrite step's successor reaches (a8's parting test 3(a), 2026-11-30; ruling a8, which
+//! sites ask t400: the end, not the step).
 //!
 //! A rewrite axiom `a => b` states that each element of `a` has a successor among the elements
 //! of `b`, not that every element of `b` is one. Where `b` applies a symbol t400's reader's test
 //! selects ([ruling.kore] (3)), `b` denotes one element under `one-value` and may denote two
 //! under `at-least-one`, the at-most part of `b`'s written one-value sentence being the erratum
-//! there. With two, the finals are `{b1}` in one model and `{b2}` in another, and no list of
-//! patterns, `[b]` included, denotes both: the end `[b]` is the end under `one-value` alone. So
-//! a default-mode run records that reading, a strict run stops at
-//! `open(constructor-term-value-count)` there, and a run under the named reading takes it.
+//! there. The step itself is sound under both readings: the successors lie among `b`'s elements
+//! either way. With two, the finals are `{b1}` in one model and `{b2}` in another, and no list
+//! of patterns, `[b]` included, denotes both: the end `[b]` is the end under `one-value` alone.
+//! So the count the step introduced is carried to the leaf, and a default-mode run records the
+//! reading there, a strict run stops at `open(constructor-term-value-count)` at the leaf holding
+//! `b`, and a run under the named reading takes it.
 //!
 //! What does not part the end (TEST.md items 1, 2 and 4): a right side that is a variable, which
 //! denotes one element of the term it is bound to at each match, so that each element of a
@@ -179,12 +182,13 @@ fn named(ids: &[&str]) -> NamedReadings {
 /// `g`, so the attribute is kk:t397's, whose `functional-axiom` reads it as the sentence
 /// `∃y. g() = y`, and that is the one reading `g()`'s count rests on (ruling a8 (1),
 /// `value_count_reading`); t400 is not asked. Default mode ends at `g` recording
-/// `functional-axiom` and not `one-value`; strict mode with no named reading stops at the step,
-/// at kk:t397; a strict run naming `functional-axiom` ends at `g` recording it alone; a strict
-/// run naming `one-value` alone stops at kk:t397 too, since t400's reading does not state this
-/// count.
+/// `functional-axiom` and not `one-value`; strict mode with no named reading halts at the leaf
+/// holding `g`, at kk:t397; a strict run naming `functional-axiom` ends at `g` recording it
+/// alone; a strict run naming `one-value` alone halts at the leaf at kk:t397 too, since t400's
+/// reading does not state this count. The strict halts are at the leaf, not short of it: the
+/// step `q => g` is sound under both readings (its successor lies among `g`'s elements), and
+/// only the leaf's claim that each element of `g` is a reached end parts them.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     let definition = definition_of(FUNCTIONAL_TEXT);
     let g = internal_term(&definition, "g{}()");
@@ -201,7 +205,7 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     let strict = run(ReadingMode::Strict, &[]);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term != g && readings.is_empty() && point == "functional-attribute-meaning"),
+            if *term == g && readings.is_empty() && point == "functional-attribute-meaning"),
         "{strict:#?}"
     );
     let t397 = run(
@@ -215,7 +219,7 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
     assert!(
         matches!(t400.as_slice(), [(term, _, Some(point))]
-            if *term != g && point == "functional-attribute-meaning"),
+            if *term == g && point == "functional-attribute-meaning"),
         "{t400:#?}"
     );
     // krust has no code path under `stated-laws-only`: no run is named it.
@@ -227,10 +231,10 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
 
 /// `injective{}()` states no value count (kk:t493's `injectivity-unless-equated`), and nothing
 /// else is written of `h`, so `r => h` rests on t400's `one-value` alone. It ends at `h` in
-/// default mode recording `one-value` and not `functional-axiom`, and a strict run stops at
-/// `constructor-term-value-count`.
+/// default mode recording `one-value` and not `functional-axiom`, and a strict run halts at
+/// `constructor-term-value-count` at the leaf holding `h`: the step is sound under both
+/// readings, and only the leaf's end claim parts them.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn an_injective_term_rests_on_one_value() {
     let definition = definition_of(FUNCTIONAL_TEXT);
     let (start, end) = ("r{}()", "h{}()");
@@ -254,7 +258,7 @@ fn an_injective_term_rests_on_one_value() {
     );
     assert!(
         matches!(strict.as_slice(), [(term, _, Some(point))]
-            if *term != end && point == POINT),
+            if *term == end && point == POINT),
         "{start}: {strict:#?}"
     );
 }
@@ -262,11 +266,12 @@ fn an_injective_term_rests_on_one_value() {
 /// `s => m(b)` writes `b`, of which nothing is written (t400's `one-value`), beside `m`, written
 /// `functional{}()` with no one-value sentence (kk:t397's `functional-axiom`): each application's
 /// count rests on the one reading its symbol's written facts choose (ruling a8 (1)), so the step
-/// rests on both. Default mode ends at `m(b)` recording both; a strict run naming nothing stops
-/// at `functional-attribute-meaning`, asked first; one naming `functional-axiom` alone stops at
-/// `constructor-term-value-count`; one naming both ends at `m(b)`.
+/// rests on both. Default mode ends at `m(b)` recording both; a strict run naming nothing halts
+/// at the leaf `m(b)` at `functional-attribute-meaning`, asked first; one naming
+/// `functional-axiom` alone halts there at `constructor-term-value-count`; one naming both ends
+/// at `m(b)`. The strict halts hold the leaf: the step is sound under both readings, and only
+/// the leaf's end claim parts them.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn a_mixed_right_side_rests_on_each_applications_reading() {
     let definition = definition_of(FUNCTIONAL_TEXT);
     let end = internal_term(&definition, "m{}(b{}())");
@@ -287,7 +292,7 @@ fn a_mixed_right_side_rests_on_each_applications_reading() {
         let strict = run(ReadingMode::Strict, ids);
         assert!(
             matches!(strict.as_slice(), [(term, _, Some(point))]
-                if *term != end && point == stop),
+                if *term == end && point == stop),
             "{ids:?}: {strict:#?}"
         );
     }
@@ -305,11 +310,12 @@ fn a_mixed_right_side_rests_on_each_applications_reading() {
     );
 }
 
-/// `a => b` with `b` selected: default mode ends at `b` recording `one-value`; strict mode stops
-/// at the step, short of `b`, taking no reading; a strict run under the named reading
-/// `one-value` ends at `b` and records it.
+/// `a => b` with `b` selected: default mode ends at `b` recording `one-value`; strict mode halts
+/// at the leaf holding `b`, taking no reading; a strict run under the named reading `one-value`
+/// ends at `b` and records it. The strict halt is at the leaf, not short of `b`: the step
+/// `a => b` is sound under both readings (`a`'s successor lies among `b`'s elements either way),
+/// and only the leaf's claim that each element of `b` is a reached end parts them.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn a_step_to_a_written_selected_term_rests_on_one_value() {
     let definition = definition();
     let b = internal_term(&definition, "b{}()");
@@ -332,7 +338,7 @@ fn a_step_to_a_written_selected_term_rests_on_one_value() {
     );
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term != b && !one_value(readings) && point == POINT),
+            if *term == b && !one_value(readings) && point == POINT),
         "{strict:#?}"
     );
     let granted = NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
@@ -778,7 +784,6 @@ endmodule []
 /// ends at `done(z())` recording `one-value`, and a strict run with no named reading stops at the
 /// count. Telling it apart needs the normalization to say which argument an equation gave.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn a_bound_selected_application_beside_a_written_one_evaluated_away_is_an_over_ask() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
@@ -811,7 +816,6 @@ fn a_bound_selected_application_beside_a_written_one_evaluated_away_is_an_over_a
 /// equal to the bound one but another occurrence, whose count is the step's. Default mode ends
 /// at `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
@@ -840,6 +844,181 @@ fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
     );
 }
 
+/// The term, readings, depth and open point of each leaf of the run from `start` in `mode`
+/// under `options`, with no named reading.
+fn leaves_under(
+    definition: &BackendDefinition,
+    start: &str,
+    mode: ReadingMode,
+    options: ExecutionOptions,
+) -> Vec<(
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    u64,
+    Option<String>,
+)> {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..options
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| {
+        let readings = leaf
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+            .collect();
+        let halted = match &leaf.halt_reason {
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
+                Some(point.parameter_name().to_string())
+            }
+            _ => None,
+        };
+        (leaf.pattern.term, readings, leaf.depth, halted)
+    })
+    .collect()
+}
+
+/// A single successor under `StopAtBranch`, and a terminal rule's step. `a => b` from `a` has
+/// one candidate, which `StopAtBranch` takes as no branch point, and a terminal rule as the
+/// state's one successor: under `at-least-one` `b` may denote two elements, so `a` may have two
+/// successor states, and "one successor" rests on `one-value`. So the count is asked at the
+/// step: default mode records `one-value` and ends at `b`; a strict run stops at `a`, before
+/// the step, at depth 0, not at the leaf `b` an end alone would stop at. The contrast, differing
+/// only in the right side being a variable: `w(X) => X` from `w(b)` has one successor per element
+/// of `b`, the start's own, so no count is asked: both modes end at `b` stopping nowhere and
+/// recording no `one-value`.
+#[test]
+fn a_single_successor_under_stop_at_branch_or_a_terminal_rule_rests_on_one_value() {
+    use k_rust_backend::rewrite::ExecutionBranchMode;
+    let definition = definition();
+    let (a, b) = (
+        internal_term(&definition, "a{}()"),
+        internal_term(&definition, "b{}()"),
+    );
+    let stopping = || ExecutionOptions {
+        branch_mode: ExecutionBranchMode::StopAtBranch,
+        ..ExecutionOptions::default()
+    };
+    let terminal = || ExecutionOptions {
+        terminal_rules: ["written".to_owned()].into(),
+        ..ExecutionOptions::default()
+    };
+    for (name, options) in [
+        ("stop-at-branch", stopping as fn() -> ExecutionOptions),
+        ("terminal", terminal),
+    ] {
+        let default = leaves_under(&definition, "a{}()", ReadingMode::Default, options());
+        assert!(
+            matches!(default.as_slice(), [(term, readings, 1, None)]
+                if *term == b && one_value(readings)),
+            "{name}: {default:#?}"
+        );
+        let strict = leaves_under(&definition, "a{}()", ReadingMode::Strict, options());
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, 0, Some(point))]
+                if *term == a && !one_value(readings) && point == POINT),
+            "{name}: {strict:#?}"
+        );
+    }
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves_under(&definition, "w{}(b{}())", mode, stopping());
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, 1, None)]
+                if *term == b && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
+/// The count a step introduces, carried to the end. `b` is selected; `hold`, `keep`, `out`,
+/// `done` and the starts are at `SortK`, which t400's test leaves out ([ruling.kore] (3)), so
+/// they owe nothing. `go => hold(b)` introduces `b`; `hold(X) => done` discards it. `go2 =>
+/// keep(b)` introduces `b`; `keep(X) => out(X)` binds it and keeps it.
+const CARRY_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  sort SortK{} []
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol go{}() : SortK{} [constructor{}()]
+  symbol go2{}() : SortK{} [constructor{}()]
+  symbol hold{}(SortS{}) : SortK{} [constructor{}()]
+  symbol keep{}(SortS{}) : SortK{} [constructor{}()]
+  symbol out{}(SortS{}) : SortK{} [constructor{}()]
+  symbol done{}() : SortK{} [constructor{}()]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(go{}(), \top{SortK{}}()),
+      \and{SortK{}}(hold{}(b{}()), \top{SortK{}}())
+  ) [label{}("introduce")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(hold{}(X:SortS{}), \top{SortK{}}()),
+      \and{SortK{}}(done{}(), \top{SortK{}}())
+  ) [label{}("discard")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(go2{}(), \top{SortK{}}()),
+      \and{SortK{}}(keep{}(b{}()), \top{SortK{}}())
+  ) [label{}("introduce-kept")]
+  axiom{} \rewrites{SortK{}}(
+      \and{SortK{}}(keep{}(X:SortS{}), \top{SortK{}}()),
+      \and{SortK{}}(out{}(X:SortS{}), \top{SortK{}}())
+  ) [label{}("kept")]
+endmodule []
+"#;
+
+/// `go => hold(b) => done`: the `b` the first step introduced is discarded by the second, so the
+/// leaf `done` claims nothing of `b`'s elements, and the run owes nothing at its end: both modes
+/// end at `done`, recording no `one-value` and stopping nowhere. The intermediate state
+/// `hold(b)` asks nothing either: the steps are sound under both readings. Its contrast,
+/// differing only in that the second step keeps the bound `b`: `go2 => keep(b) => out(b)` ends
+/// at `out(b)` recording `one-value` in default mode, and a strict run halts at the leaf
+/// `out(b)` at the count, the `b` the first step introduced being an element of the end.
+#[test]
+fn a_count_introduced_then_discarded_is_owed_at_no_end() {
+    let definition = definition_of(CARRY_TEXT);
+    let done = internal_term(&definition, "done{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(&definition, "go{}()", mode, NamedReadings::default());
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == done && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+    let out = internal_term(&definition, "out{}(b{}())");
+    let default = leaves(
+        &definition,
+        "go2{}()",
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == out && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        "go2{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == out && !one_value(readings) && point == POINT),
+        "{strict:#?}"
+    );
+}
+
 /// `again(done(z())) => pick(done(z()), pick(z(), done(z())))`, the start `again(mk())`
 /// normalized to `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written `mk()`'s `done(z())`, whose count is the
 /// step's, though its normalization gives it as the very node the match bound to `X` (the
@@ -847,7 +1026,6 @@ fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
 /// bound from introduced by node identity took the step asking nothing. Default mode ends at
 /// `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
 #[test]
-#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
 fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
