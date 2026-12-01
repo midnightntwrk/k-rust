@@ -658,12 +658,20 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
         lines: 3,
         digest: "a9e9078660f2e9b72771ea120bf09d678724c04f62440c79f9c1f24d81605950",
     },
+    // Re-pin (2026-12-02; k-rust INTEG8, hooksort4 `7c2d0ec0c2`, "hook-table readers and result
+    // placement go by the sort's hook"; 8a320e49 -> 39b749dd, 19 -> 29 lines): `#if`'s builtin
+    // now takes its condition at every sort hooked `BOOL.Bool`, whatever the sort's name
+    // (kk:t405-hook-attribute D), where it took `Bool` alone. Its choice is unchanged: `true` gives
+    // the then-branch, `false` the else-branch, an undecided condition leaves it unevaluated.
+    // The premise needs only that the builtin agrees with `#if`'s two equations wherever an
+    // equation reads the condition, a `Bool`, which it still does; a condition at another sort
+    // hooked `BOOL.Bool` is one no equation of `#if` reads. So the check stands on the same ground.
     passage::Passage {
         file: BUILTIN,
         anchor: "fn kequal_ite(",
         opening: "fn kequal_ite(arguments",
-        lines: 19,
-        digest: "8a320e49f2ea377f2864ac0b8e54404a9dce48479b065f3e2ee0bdd2bdb58d0a",
+        lines: 29,
+        digest: "39b749ddf23b2fd01ecbfcebde054ea80d2c7308fdd90ef3c5bd8b1a3c613c07",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/set.rs",

@@ -14,6 +14,20 @@
 //! [`Search::waived_verdict`] is that one decision; every path that folds a waived program's
 //! outcome into a status asks it.
 //!
+//! **Tickets** (a8's ruling, 2026-12-01: a ticket answer is never a kill). An end the flow
+//! declares `incomplete` (`[[end]] incomplete = true`) is the definition saying it gives the
+//! program no value yet, so a difference against it pins a placeholder, never a meaning.  A
+//! baseline at a ticket is no reference, and a mutant at one gives no value: kink-campaign's ticket
+//! rule makes every pair of a program of O with a side at a ticket unknown (`TicketJudge`,
+//! `crate::results::BaselineRunner`), and leaves the waived programs to this phase
+//! ([`Search::waived_ids`]). The one way such a program kills is this phase, where the program's case states
+//! a value and the flow's waiver says the baseline reaches the ticket instead: the ruling, not the
+//! baseline, is then the reference, so a mutant whose value contradicts it is killed by value, and
+//! one whose value meets it answers where the definition does not, a candidate fix. A mutant whose
+//! own ends are at a ticket (`mutant_at_ticket`, read by the baseline definition's declared-end
+//! functions, as a baseline's are) is incomplete there, not wrong: its difference is `Undecided`,
+//! whatever the ruling says, and the program is unknown for it (`waiver_undecided`).
+//!
 //! Such programs are candidates after the counting ones ([`Search::waived_from`]) and outside
 //! O, so tier 1's decision, the recorded killer's call and the canonical call judge without them.
 //! The waived phase ([`Search::waived_kill`]) runs once those leave no kill (first-kill), or on
@@ -53,7 +67,8 @@ pub(super) enum WaivedVerdict {
     Kills,
     /// A difference whose mutant ends meet the ruling: a candidate fix, never a kill.
     Fix,
-    /// A difference the ruling's check cannot judge: no kill.
+    /// A difference the ruling's check cannot judge, or one whose mutant ends in a ticket (an
+    /// end the flow declares incomplete): no kill.
     Undecided,
 }
 
@@ -102,6 +117,17 @@ impl Search<'_, '_> {
             && !self.in_grammar
             && self.starts.is_empty()
             && self.excluded.is_empty()
+    }
+
+    /// The ids of every waived program (candidates from [`Search::waived_from`]), whose sides
+    /// kink-campaign's ticket rule leaves to this phase (`BaselineRunner::call_ordered`): their
+    /// reference is the case's stated value, not the baseline's slot, and a mutant's ticket on
+    /// them is judged here (`mutant_at_ticket`).
+    pub(super) fn waived_ids(&self) -> BTreeSet<String> {
+        self.candidates[self.waived_from..]
+            .iter()
+            .map(|candidate| candidate.id.to_owned())
+            .collect()
     }
 
     /// The waived programs the waived phase judges, in `FLOW.toml`'s order: every one, or, under
@@ -166,6 +192,12 @@ impl Search<'_, '_> {
         debug_assert!(c >= self.waived_from, "a waived program's candidate");
         if !differs {
             return WaivedVerdict::NoDifference;
+        }
+        // A ticket answer is never a kill (module documentation): a mutant whose run ends where
+        // the flow declares the definition gives no value yet is incomplete there, not wrong,
+        // whatever the ruling says of a ticket.
+        if self.mutant_at_ticket(ends) {
+            return WaivedVerdict::Undecided;
         }
         let ruling = view.map_or(ExpectationVerdict::Inconclusive, |view| {
             self.mutant_ruling(c, ends, view)
@@ -320,6 +352,28 @@ impl Search<'_, '_> {
             records,
             ends,
         })
+    }
+
+    /// Whether the mutant's ends record `ends` has an end of an end the flow declares incomplete
+    /// (`crate::admit::InputSession::ends_at_ticket`): each end as the flow's second slot projects
+    /// it, as a baseline's end is read for its row's `incomplete`, and, under a `[stop]`, only the
+    /// ends no path reached at its last stop, the ends at which no rule applies. False with no
+    /// record or no end, where the ruling is inconclusive anyway.
+    fn mutant_at_ticket(&self, ends: Option<&MutantEnds>) -> bool {
+        let Some(ends) = ends else {
+            return false;
+        };
+        let Ok(patterns) = ends.patterns() else {
+            return false;
+        };
+        let stop = self.manifest.stop.is_some();
+        let own = patterns
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| !stop || !ends.stop_ends.contains(index))
+            .map(|(_, end)| crate::projected::project(&self.spec.result, end))
+            .collect::<Vec<_>>();
+        !own.is_empty() && self.inputs.ends_at_ticket(&own)
     }
 
     /// The ruling's verdict on candidate `c`'s mutant ends `ends` (the record of its request,

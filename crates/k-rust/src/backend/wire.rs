@@ -161,6 +161,30 @@ pub enum ContradictedClaimKind {
     /// ceil equation (`ruleId`, `ruleLabel`, `origin`), the application (`application`) and where
     /// its evaluation found `\bottom` (`undefined`), and has no `symbol`.
     CeilEquation,
+    /// Two function equations of one priority group, not all `owise`, that both apply at one
+    /// application with values that share no element, one of them non-empty
+    /// (`k_rust_backend::path_facts::ContradictedTie`): the record names the first equation
+    /// (`ruleId`, `ruleLabel`, `origin`), the application, which has no allowed denotation
+    /// (`application` and `undefined`), and the sibling and both values (`tie`).
+    EquationTie,
+    /// [`Self::EquationTie`] where every equation of the group is marked `owise{}()` and nothing
+    /// else.
+    OwiseTie,
+}
+
+/// The sibling and the two values of a tie record ([`ContradictedClaimKind::EquationTie`],
+/// [`ContradictedClaimKind::OwiseTie`]).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct TieOutput<K = Value> {
+    pub other_rule_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_rule_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_origin: Option<CompiledRuleOriginOutput>,
+    /// The first equation's value, then the sibling's.
+    pub values: Vec<K>,
 }
 
 /// Who observed a run-level record (`k_rust_backend::path_facts::ObservedIn`): the load of the
@@ -233,11 +257,28 @@ pub struct ContradictedClaimOutput<K = Value> {
     pub rewrite_rule_origin: Option<CompiledRuleOriginOutput>,
     pub ground: bool,
     pub observed_in: ObservedInOutput,
+    /// For a tie record ([`ContradictedClaimKind::EquationTie`],
+    /// [`ContradictedClaimKind::OwiseTie`]), the sibling and the two values; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tie: Option<Box<TieOutput<K>>>,
 }
 
 pub(super) fn contradicted_claim_output<K: WireKore>(
     claim: &k_rust_backend::path_facts::ContradictedClaim,
 ) -> Result<ContradictedClaimOutput<K>, BackendError> {
+    let tie = match claim.equation_tie() {
+        Some(tie) => Some(Box::new(TieOutput {
+            other_rule_id: tie.other_rule_id.clone(),
+            other_rule_label: tie.other_label.clone(),
+            other_origin: tie.other_origin.as_ref().map(Into::into),
+            values: tie
+                .values
+                .iter()
+                .map(encode_term)
+                .collect::<Result<Vec<_>, _>>()?,
+        })),
+        None => None,
+    };
     let (kind, symbol, k_label, rule_id, rule_label, origin, application, undefined) =
         match &claim.claim {
             k_rust_backend::path_facts::Claim::Total(total) => {
@@ -281,6 +322,22 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
                 encode_term(&ceil.application)?,
                 encode_term(&ceil.undefined_term)?,
             ),
+            // The application is where no allowed denotation is left: both `application` and
+            // `undefined` name it.
+            k_rust_backend::path_facts::Claim::EquationTie(tie) => (
+                if tie.owise {
+                    ContradictedClaimKind::OwiseTie
+                } else {
+                    ContradictedClaimKind::EquationTie
+                },
+                None,
+                None,
+                tie.rule_id.clone(),
+                tie.label.clone(),
+                tie.origin.as_ref().map(Into::into),
+                encode_term(&tie.application)?,
+                encode_term(&tie.application)?,
+            ),
             _ => unreachable!("every claim kind of this backend is written"),
         };
     Ok(ContradictedClaimOutput {
@@ -301,6 +358,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
             .map(Into::into),
         ground: claim.ground,
         observed_in: claim.observed_in.into(),
+        tie,
     })
 }
 
@@ -1035,9 +1093,7 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// The initial configuration, which the request did not assume defined, is defined only
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
     /// instances denote no configuration and have no result.
-    UndefinedInitialInstances {
-        definedness: Vec<K>,
-    },
+    UndefinedInitialInstances { definedness: Vec<K> },
     /// The path read a value of `hook` the definition leaves open, of class `class` (the names
     /// of [`ChosenValueOutput`](super::ChosenValueOutput)): in another model of the definition
     /// that agrees with the request's inputs and k-rust's order of console effects this leaf may
@@ -4503,6 +4559,7 @@ mod tests {
             rewrite_rule_origin: None,
             ground: true,
             observed_in: ObservedInOutput::Run,
+            tie: None,
         });
         let value = serde_json::to_value(&output).unwrap();
         assert_eq!(
@@ -4546,6 +4603,7 @@ mod tests {
                 rewrite_rule_origin: None,
                 ground: false,
                 observed_in: ObservedInOutput::Run,
+                tie: None,
             });
         let preservation_value = serde_json::to_value(&preservation).unwrap();
         assert_eq!(
@@ -4583,6 +4641,7 @@ mod tests {
             rewrite_rule_origin: None,
             ground: true,
             observed_in: ObservedInOutput::Run,
+            tie: None,
         });
         let ceil_value = serde_json::to_value(&ceil).unwrap();
         assert_eq!(
@@ -4616,7 +4675,13 @@ mod tests {
                 "exporttypeContradictedClaim=\
                  |({claim:'total';symbol:string;kLabel?:string}&ContradictedClaimFields)\
                  |({claim:'preserves-definedness'}&ContradictedClaimFields)\
-                 |({claim:'ceil-equation'}&ContradictedClaimFields)"
+                 |({claim:'ceil-equation'}&ContradictedClaimFields)\
+                 |({claim:'equation-tie';tie:ContradictedTie}&ContradictedClaimFields)\
+                 |({claim:'owise-tie';tie:ContradictedTie}&ContradictedClaimFields)"
+            ));
+            assert!(compact.contains(
+                "exportinterfaceContradictedTie{otherRuleId:stringotherRuleLabel?:string\
+                 otherOrigin?:RuleOriginvalues:Kore[]}"
             ));
             let shared = compact
                 .split_once("exportinterfaceContradictedClaimFields{")
@@ -4651,6 +4716,8 @@ mod tests {
                 "preserves-definedness",
             ),
             (ContradictedClaimKind::CeilEquation, "ceil-equation"),
+            (ContradictedClaimKind::EquationTie, "equation-tie"),
+            (ContradictedClaimKind::OwiseTie, "owise-tie"),
         ] {
             assert_eq!(serde_json::to_value(kind).unwrap(), word);
         }

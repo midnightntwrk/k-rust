@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4100-kdjson1-t805-repeated-names-valid.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts, as c1304-depart-t475-string2json-invalid's: the added axioms
+#   are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one, no junk); s2j, not total,
+#   gains no one-value axiom.
+#   The text: c1304's with another string in place of "NaN" (String, Int, Float and Bool by their sort
+#   hooks; SortJSON{}, SortJSONs{} and SortJSONKey{} with no attribute; every production of JSON-SYNTAX,
+#   json.md:21-27, with its KORE name and its symbol'Kywd' naming one production; the subsort axioms; s2j
+#   with hook{}("JSON.string2json") at (String) : JSON, function and not total, as K's text declares
+#   String2JSON, json.md:45); constants go and d, and c of one argument at JSON; the one-value axioms of
+#   go, d and every c-term; the apart axioms; and two rewrite axioms of one priority, neither with a
+#   requires: (1) go => c(s2j(S)) and (2) go => d, S the KORE literal "{\"a\":1,\"a\":2}", the String of
+#   the 13 code points {"a":1,"a":2}.
+#   The sorts and symbols read, as at c1304: SortJSON{} meets kk:t405-hook-attribute [ruling.kore] (2)'s
+#   test by its whole name at s2j's result (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)),
+#   SortString{} by its sort hook; each JSON-SYNTAX symbol is that production under every reading of
+#   kk:t790-hook-constant-recognition, both its marks naming it; and the text declares no constructor or
+#   subsort of its own at the JSON sorts, so its JSON is the unextended sort (t798 reason (3)), the one
+#   kk:t475-json-string-conversions reads.
+#   The value of s2j(S). S is one object of two members whose names repeat. By
+#   kk:t805-json-valid-text-edges (2) (settled), RFC 8259's grammar puts no condition on an object's names
+#   and ECMA-404 says the syntax does not require them to be unique, so S is written in valid JSON for both
+#   versions t475 (4) reads. At a String written in valid JSON, String2JSON has one value, a term of the
+#   JSON sort no sentence names (t475 (2), (4); t805's statement). That a value exists is the text's own
+#   sentence, json.md:34-35 ("Given a string written in valid JSON, you can convert it", t475 (2)), and
+#   that there is at most one is the declaration's (function); no one-value axiom is needed or written.
+#   Which term, holding both members, the first or the last, is a hypothesis (t805 (2)). So s2j(S) is the
+#   unnamed application, written as itself, one element (kk:t14-total-no-equation's shape; SCHEMA.md 2.2).
+#   The strict end. c(s2j(S)) is one element (c's one-value axiom over an argument of one value). (1) and
+#   (2) apply at go, of one priority, and each result has a value, so go's successors are c(s2j(S)) and d
+#   (kk:t02-step-successors), and kk:t03-applied-rule-blocks's question does not arise. Each is a
+#   constructor term no left side matches, final (kk:t06-final-configuration). The end is
+#   {c(s2j(S)), d}, settled.
+#   What this control tells. A reader that takes repeated names as no JSON text gives s2j(S) no value
+#   and ends {d}, as does a reader that gives String2JSON no value at any string (the mutation
+#   t475-string2json-every-string-invalid-taken). A reader that names a term (the measured backend's
+#   object with both members, t805's llvm note) ends with c of that term.
+
+[inputs]
+DEF = { "$file" = "c4100-kdjson1-t805-repeated-names-valid.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4100-KDJSON1-T805-REPEATED-NAMES-VALID"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"{\\\\\\\"a\\\\\\\":1,\\\\\\\"a\\\\\\\":2}\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

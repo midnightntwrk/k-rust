@@ -1,0 +1,28 @@
+[]
+module C1340-FLOATNAN-REM-NAN-PROBES
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rm is hooked FLOAT.rem, a function and not total, as K's text declares %Float (domains.md:1567): no one-value axiom
+  hooked-symbol Lblrm{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.rem")]
+  // isNaN, by its hook attribute, a function and total, as K's text declares it (domains.md:1544)
+  hooked-symbol LblisNaN{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.isNaN"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every isNaN-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, LblisNaN{}(K0:SortF{}))) [functional{}()]
+  // ==Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1645)
+  hooked-symbol Lbleq{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.eq")]
+  // signFloat, by its hook attribute, a function and total, as K's text declares it (domains.md:1536)
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every sign-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblsign{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of three probes of rm at the NaN literal and 3.0: isNaN of it, it ==Float itself, signFloat of it
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(LblisNaN{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0"))), Lbleq{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0")), Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0"))), Lblsign{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}, Y1:SortB{}, Y2:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{}), Lblc{}(Y0:SortB{}, Y1:SortB{}, Y2:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortB{}, \exists{SortS{}}(X2:SortB{}, Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortB{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

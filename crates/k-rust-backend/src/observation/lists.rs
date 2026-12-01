@@ -493,9 +493,14 @@ pub(crate) fn match_view(
     let Some(ops) = definition.list_operations(&subject.sort()) else {
         return Ok(None);
     };
-    if collection != &ops.collection || !super::reading::Builder::new(definition).pure(subject)? {
+    if collection != &ops.collection {
         return Ok(None);
     }
+    // The subject's constructor readings are asked once the witness is built, where the match
+    // takes the answer that rests on them (ruling a8, which sites ask t400 (3)).
+    let Some(owed) = super::reading::Builder::new(definition).purity(subject)? else {
+        return Ok(None);
+    };
     let mut variables = BTreeSet::new();
     for item in heads.iter().chain(std::iter::once(rest)) {
         if item.attributes().variables.len() != 1
@@ -530,7 +535,7 @@ pub(crate) fn match_view(
         Predicate::Ceil(subject.clone()),
     ];
     guards.push(Predicate::Equals(witness.clone(), subject.clone()));
-    Ok(Some((witness, guards)))
+    Ok(owed.read().then_some((witness, guards)))
 }
 
 impl BackendDefinition {

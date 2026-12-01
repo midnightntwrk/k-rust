@@ -1352,6 +1352,12 @@ mod kink_tier {
     /// In default mode each takes `some-value`, records it on every leaf, none of which is an
     /// open-point leaf, and leaves the application unevaluated in its end; a strict run ends in one
     /// open-point leaf naming `float-arith-mixed-formats`.
+    /// T523MINMAX-3 (`kk:t814-float-max-min-zero`, settled): `minFloat` and `maxFloat` of a
+    /// format's two zeros are a zero whose sign the text does not state, one datum of the two and
+    /// no open point (t814 (4)), so the class `signed-zero` is gone: `mz(1)` and `mx(1)`, whose
+    /// operands are `+0.0` and `-0.0`, list no mark and are not excluded by the list; before,
+    /// each listed `signed-zero` and was `implementation-chosen-value`. The application stays
+    /// unevaluated in their end, defined, reading nothing, in every mode.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1376,8 +1382,9 @@ mod kink_tier {
                 // rel22: `signFloat` of the NaN is the decided point nan-literal-identity, a
                 // recorded reading, no mark (`nan-sign` is gone).
                 ("nan", 1, &[]),
-                ("mz", 1, &[("FLOAT.min", "signed-zero")]),
-                ("mx", 1, &[("FLOAT.max", "signed-zero")]),
+                // T523MINMAX-3: the two zeros, no mark (kk:t814-float-max-min-zero (4)).
+                ("mz", 1, &[]),
+                ("mx", 1, &[]),
                 ("b2s", 255, &[]),
                 ("lit", 0, &[]),
                 ("cond", 255, &[]),

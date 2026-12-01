@@ -1573,6 +1573,52 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
     }
 }
 
+/// Whether the equation `pattern`, an axiom carrying the axiom attribute `anywhere{}()`, is one
+/// kk:t818-kore-anywhere-apart's readings speak of, by the words of its (7): an anywhere
+/// equation "with no requires whose two sides are built from" symbols "with no assoc, comm,
+/// idem, unit or overload attribute" and variables. So it has no requires clause
+/// ([`equation_has_requires`]), and every symbol it applies, the head of its left side, the
+/// arguments its memberships bind and its right side, is declared in `symbols`, carries none of
+/// `assoc{}()`, `comm{}()`, `idem{}()` and `unit{}()` ([`AlgebraicAxioms`]) and is named by no
+/// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this), nor
+/// declared `function{}()`. A domain value is no symbol and is in the scope: it is a ground
+/// constant of its sort, two distinct ones denote distinct elements (kk:t405-hook-attribute
+/// (D)), and the congruence stays syntactic over them. Elsewhere the congruence the entry
+/// describes is not the one the text's equations generate under those attributes' axioms, and
+/// the entry rules nothing (its (7), kk:t816-anywhere-production-apart's "others are not ruled
+/// here").
+///
+/// The function symbols are out of the scope (its (7), as amended by k-rust-a8's ruling of
+/// 2026-12-01: the scope's symbols are the anywhere symbol, the sort's constructors and domain
+/// values). The readings speak of "two ground terms built from" the anywhere symbol "and the
+/// sort's constructors"; a function application's element is fixed by the function's own
+/// equations, which may give it the value of other terms, so where a side applies a function
+/// which terms the anywhere equations relate depends on those equations, and the congruence
+/// the anywhere equations alone generate does not fix it. No sentence states it there.
+fn anywhere_equation_in_apart_scope(
+    pattern: &kore::Pattern,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> bool {
+    if equation_has_requires(pattern) {
+        return false;
+    }
+    let mut in_scope = true;
+    k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+        if let kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } = node
+        {
+            in_scope &= symbols
+                .get(&Name::from(symbol.name.as_str()))
+                .is_some_and(|symbol| {
+                    symbol.attributes.algebraic_axioms().is_empty()
+                        && symbol.attributes.overload_family.is_none()
+                        && !symbol.attributes.declares_function()
+                });
+        }
+    });
+    in_scope
+}
+
 /// [`equation_left_heads`] below the axiom's `\forall` prefix.
 fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     match pattern {
@@ -1607,8 +1653,8 @@ fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) 
 ///   from that role (`term::SymbolAttributes::exactly_one_value`, and injections' embedding),
 ///   not from `functional{}()` alone; where no sentence states a constructor's one value, a
 ///   step that uses its at most one value records `one-value` of
-///   `constructor-term-value-count`, and `functional-axiom` beside it where the constructor is
-///   declared `functional{}()` (`term::SymbolAttributes::one_value_rests_on_constructor_reading`);
+///   `constructor-term-value-count`, or `functional-axiom` alone where the constructor is
+///   declared `functional{}()` (`term::SymbolAttributes::value_count_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
 fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
@@ -4226,6 +4272,17 @@ impl BackendDefinition {
                 Arc::make_mut(symbol).attributes.apart_from_injections = Arc::new(sources);
             }
         }
+        // Before any term is built from these symbols, as above: each symbol
+        // kk:t400-ctor-functional's reader's test selects is marked, so that a step whose right
+        // side writes an application of one asks the reading its successor's count rests on
+        // (`SymbolAttributes::t400_selected`).
+        for (name, functional) in t400_scope(ordered, &symbols) {
+            if let Some(symbol) = symbols.get_mut(&name) {
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                attributes.t400_selected = true;
+                attributes.t400_functional = functional;
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
@@ -4249,9 +4306,9 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: a symbol whose one value rests
         // on `functional{}()` alone states no one value in its attributes, and the step that
         // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
-        // `functional{}()` too gives a step that uses its at most one value both rows' readings
-        // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). Whether a constructor
+        // declared `functional{}()` too has its at most one value from that reading or from
+        // kk:t400's is `SymbolAttributes::value_count_reading`'s one choice.
         // Before any term is built from these symbols, as above: an injective symbol of
         // kk:t493's scope that heads the left side of no equation of the theory is one way by
         // the row's default `injectivity-unless-equated`
@@ -4263,9 +4320,11 @@ impl BackendDefinition {
         // equate no two applications of a symbol, and the simplifications.
         let mut equated = BTreeSet::new();
         // The heads of the equations that carry the axiom attribute `anywhere{}()`, and those of
-        // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
+        // such equations outside kk:t818-kore-anywhere-apart's scope, its (7): one with a
+        // requires clause, or one whose sides apply a function or a symbol with an algebraic or
+        // overload attribute ([`anywhere_equation_in_apart_scope`]).
         let mut anywhere_heads = BTreeSet::new();
-        let mut conditioned_anywhere_heads = BTreeSet::new();
+        let mut unscoped_anywhere_heads = BTreeSet::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4281,8 +4340,8 @@ impl BackendDefinition {
                 {
                     equation_left_heads(pattern, &mut equated);
                     if attributes.has(KoreAttribute::Anywhere) {
-                        if equation_has_requires(pattern) {
-                            equation_left_heads(pattern, &mut conditioned_anywhere_heads);
+                        if !anywhere_equation_in_apart_scope(pattern, &symbols) {
+                            equation_left_heads(pattern, &mut unscoped_anywhere_heads);
                         } else {
                             equation_left_heads(pattern, &mut anywhere_heads);
                         }
@@ -4294,7 +4353,7 @@ impl BackendDefinition {
             if symbol.attributes.declares_injective() && !equated.contains(name) {
                 Arc::make_mut(symbol).attributes.injective_unequated = true;
             }
-            if anywhere_heads.contains(name) && !conditioned_anywhere_heads.contains(name) {
+            if anywhere_heads.contains(name) && !unscoped_anywhere_heads.contains(name) {
                 Arc::make_mut(symbol).attributes.anywhere_equated = true;
             }
             if symbol.attributes.declares_constructor()
@@ -7290,6 +7349,58 @@ fn t401_scope(
             if !sources.is_empty() {
                 scope.insert(Name::from(symbol.name.as_str()), sources);
             }
+        }
+    }
+    scope
+}
+
+/// The symbols kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3)), read from the
+/// written text alone: those declared by a symbol sentence, not a hooked-symbol sentence (nor an
+/// alias sentence, which declares no symbol), with a result sort other than `SortK`, whose
+/// attributes as written hold none of `function{}()`, `sortInjection{}()`, `anywhere{}()`,
+/// `macro{}()`, `macro-rec{}()`, `alias{}()` and `alias-rec{}()`. The test reads no
+/// `constructor{}()`, no `assoc`, `comm`, `idem` or `unit`, no sort parameter, and no written
+/// one-value sentence: under `at-least-one` such a sentence states its at-least part alone
+/// ([ruling.kore] (1), (4)), so it does not take the symbol out of the reading's reach. Each is
+/// paired with whether its sentence writes `functional{}()` (`SymbolAttributes::t400_functional`).
+fn t400_scope(
+    ordered: &[&kore::Module],
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Vec<(Name, bool)> {
+    const EXCLUDED: [KoreAttribute; 7] = [
+        KoreAttribute::Function,
+        KoreAttribute::SortInjection,
+        KoreAttribute::Anywhere,
+        KoreAttribute::Macro,
+        KoreAttribute::MacroRec,
+        KoreAttribute::Alias,
+        KoreAttribute::AliasRec,
+    ];
+    let mut scope = Vec::new();
+    for module in ordered {
+        for sentence in &module.sentences {
+            let kore::Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if EXCLUDED.into_iter().any(|key| attributes.has(key)) {
+                continue;
+            }
+            let Some(declared) = symbols.get(symbol.name.as_str()) else {
+                continue;
+            };
+            if declared.result_sort.is_builtin(BuiltinSort::K) {
+                continue;
+            }
+            scope.push((
+                Name::from(symbol.name.as_str()),
+                attributes.has(KoreAttribute::Functional),
+            ));
         }
     }
     scope

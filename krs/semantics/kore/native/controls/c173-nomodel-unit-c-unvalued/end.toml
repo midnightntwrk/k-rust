@@ -17,7 +17,9 @@ confusion with itself); no other symbol of S carries constructor{}(), so the att
 apart fact. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) leaves e and c out, their
 attributes holding anywhere{}(), so t400's default states no one value of either; neither carries
 functional{}(), injective{}() or total{}(), so no other reading gives either a value. a and b are
-one value each (written, and selected by t400's test) and apart (written).
+selected by t400's test and their one-value sentences are written: one value each under t400's
+one-value, and under at-least-one only the at-least part stands (k-rust-a8's ruling of 2026-12-01
+23:20, BYTES2 narrowed); they are apart (written).
 Why no case of kore.k section 3's no-model check holds. (a): c is apart from no symbol (no written
 apart fact names it, and a, b and e carry no constructor{}()). (b): no symbol is apart from e. (c):
 e has no one-value fact. (d) asks c one way, c's term with a value at every argument, and two apart
@@ -36,7 +38,10 @@ The end rests on no decided default. Under t396's stated-laws-only c has no one-
 check finds no case still (each of (b) to (d) asks it; (a) asks an apart fact of c); the law still
 gives c(a, e) = a. Under t400's at-least-one, e and c stay out of the test and a and b are valued by
 their existence (valuedAt), so the check reads the same, and the start, which takes no step, reads
-no one value. So the finals are {a} under either reading of each.
+no one value. So the finals are {a} under either reading of each. No t423 (7) pair parts it: the
+finals are the start's own elements, a's set whatever its count, and no step chooses among them, so
+two models differing only at t400 give the finals that the pattern a denotes in each (BYTES2
+narrowed: nothing is open on t400 where the end holds under both models).
 The departing implementation, weighed. The measured reference-k-direct leg keeps c(a, e) unreduced
 (record32, request 89f05358aad9f802; kk:t100-ctor-unit's notes): the law not applied (likely cause:
 the unit law is not applied to a hand-written symbol). A term left as it stands is no value claimed

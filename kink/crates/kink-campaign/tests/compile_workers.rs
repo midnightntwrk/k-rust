@@ -207,6 +207,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &|_| kink_pattern::ExecutionTerminalKind::Normal,
+                tickets: None,
                 tests: &tests,
                 budget: kink_native::execution::ExecutionBudget {
                     time: std::time::Duration::from_secs(30),

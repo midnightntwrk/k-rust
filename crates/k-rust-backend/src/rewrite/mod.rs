@@ -33,10 +33,14 @@ use apply::{
 };
 use execute::execute_using;
 pub(crate) use execute::{
-    Sibling, UndefinedDecision, UndefinedGroup, UndefinedPart, decide_undefined_step,
-    entry_undefined_part, note_undefined_result, sibling_undefined_parts, simplify_leaf_pattern,
-    simplify_result_pattern, successor_undefinedness,
+    SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
+    UndefinedPart, conjoins_bottom, decide_undefined_step, entry_undefined_part,
+    note_undefined_result, polled_phase,
+    sibling_undefined_parts, simplify_leaf_pattern, simplify_result_pattern,
+    successor_undefinedness,
 };
+#[cfg(test)]
+pub(crate) use execute::PHASE_RAISES;
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
     Refutation, UndecidedCause, alpha_normal, check_concreteness,
@@ -57,8 +61,8 @@ use recover::{
     solve_collection_remainders_with_narrowing,
 };
 pub(crate) use recover::{
-    RecoveredMatch, collection_unification_definedness, functional_pattern_node,
-    is_functional_pattern, recover_indeterminate_match,
+    RecoveredMatch, collection_unification_definedness, functional_pattern_node_owing,
+    functional_pattern_owing, is_functional_pattern, recover_indeterminate_match,
 };
 use roles::{Applicability, Remainder};
 pub use state_match::{
@@ -231,7 +235,29 @@ pub struct AppliedRule {
     /// instances may match the same subject, so the step's successors through it are not shown
     /// complete (`step::with_instance_alternative`). `None` for a match whose bindings are forced.
     pub(crate) instance_head: Option<crate::term::Name>,
+    /// What fixes the count of the applications the rule's right side as written makes of
+    /// symbols kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`),
+    /// `None` where it makes none: the step asks it once its answer is settled
+    /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
+    pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
+    /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
+    /// count only of the applications its successor holds that the match did not bind
+    /// (`Term::introduced_selected_count`), which needs the nodes the rule writes.
+    pub(crate) written_right_side: WrittenRightSide,
 }
+
+/// The right side a candidate's rule writes ([`AppliedRule::written_right_side`]). It is read
+/// of the rule alone: equality ignores it, as `Debug` does.
+#[derive(Clone, Default)]
+pub(crate) struct WrittenRightSide(pub(crate) Option<Term>);
+
+impl PartialEq for WrittenRightSide {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for WrittenRightSide {}
 
 impl AppliedRule {
     /// The rule, as a contradicted claim its successor's normalization observes names it.
@@ -1492,7 +1518,42 @@ pub(crate) enum InitialDefinedness {
 /// instance on which a `requires` is undefined is a configuration all the same, and stays stuck
 /// where no rule applies to it. A failed simplification states the obligations as `⌈t⌉` gives
 /// them, which denote the same instances.
+///
+/// A point the run's scope stopped at in this work without raising it (an apartness of two keys
+/// the walk did not take, so it stated their disequality; a simplification that left an
+/// obligation undecided) is polled here ([`crate::open_point::polled`]): whether the start is
+/// defined, and where, may differ between the parameter's readings, so the start stops there
+/// (the `open(<parameter>)` halt, [`InitialDefinedness::Unsupported`] with
+/// [`crate::simplify::SimplificationError::OpenPoint`] at the start's term), except where the
+/// obligations are refuted, which holds in every reading. A raised open point is named as it was.
 pub(crate) fn initial_definedness(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+) -> Stoppable<InitialDefinedness> {
+    let (definedness, stopped) = crate::open_point::polled(
+        || initial_definedness_unpolled(definition, pattern, options, solver),
+        |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
+    );
+    Ok(match (definedness?, stopped) {
+        (
+            raised @ InitialDefinedness::Unsupported(
+                crate::simplify::SimplificationError::OpenPoint { .. },
+            ),
+            _,
+        ) => raised,
+        (_, Some(point)) => {
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                point,
+                term: pattern.term.clone(),
+            })
+        }
+        (definedness, None) => definedness,
+    })
+}
+
+fn initial_definedness_unpolled(
     definition: &BackendDefinition,
     pattern: &Pattern,
     options: SimplificationOptions,

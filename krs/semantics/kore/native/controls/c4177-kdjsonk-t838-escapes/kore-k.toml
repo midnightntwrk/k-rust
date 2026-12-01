@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4177-kdjsonk-t838-escapes.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+#   go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+#   nothing of s2j(S). The text's four rewrite axioms are of one priority, none with a requires:
+#   (1) go => c(s2j(V)), V the String of a quotation mark, the eight two-character escapes \" \\ \/ \b \f
+#   \n \r \t, the escape \u00e9 (lowercase hexadecimal digits) and a quotation mark; (2) go => c(s2j(A)),
+#   A the String of a quotation mark, the two characters \a and a quotation mark; (3) go => c(s2j(U)), U
+#   the String of a quotation mark, the four characters \u12 and a quotation mark; (4) go => d. The KORE
+#   literals write each reverse solidus of the String as \\ and each quotation mark as \". The sorts and
+#   symbols are read as at c1304.
+#   The values. By kk:t838-string2json-valid-text-grammar (7) (settled), an escape is a reverse solidus
+#   followed by one of " \ / b f n r t, or by u and four hexadecimal digits of either case, and nothing
+#   else: V is a JSON text, so s2j(V) is one term no sentence names (t475 (2), (4)). A has a reverse
+#   solidus followed by another letter (t838's statement names String2JSON("\"\\a\""), no value), and U a
+#   \u with fewer than four hexadecimal digits (t838 (7)): s2j(A) and s2j(U) denote nothing, c of each
+#   nothing (kk:t10-fn-innermost (2)), and (2) and (3) give go no successor (kk:t03-applied-rule-blocks
+#   (2)).
+#   The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), each final
+#   (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
+#   What this control tells. A reader that admits any escape letter (the mutation
+#   t838-7-any-escape-taken) gives s2j(A) a value and ends {c(s2j(V)), c(s2j(A)), d}; one that drops one of
+#   the eight letters loses c(s2j(V)).
+
+[inputs]
+DEF = { "$file" = "c4177-kdjsonk-t838-escapes.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4177-KDJSONK-T838-ESCAPES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\\\\"\\\\\\\\\\\\\\\"\\\\\\\\\\\\\\\\\\\\\\\\/\\\\\\\\b\\\\\\\\f\\\\\\\\n\\\\\\\\r\\\\\\\\t\\\\\\\\u00e9\\\\\\\"\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
