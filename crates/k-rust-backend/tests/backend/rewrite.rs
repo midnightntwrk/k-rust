@@ -188,6 +188,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // line is left out: no axiom of these pins' definitions carries
                         // `anywhere{}()`; a set line still moves the pin.
                         | "anywhere_equated: false,"
+                        // `SymbolAttributes::written_function`, added later (kk:t818's scope
+                        // keyed on the written `function{}()`): whether the declaration writes
+                        // `function{}()`, which differs from `declared_function` only where
+                        // `value-production{}()` masks it. No symbol of these pins' definitions
+                        // writes `value-production{}()`, so both values restate
+                        // `declared_function`, which the rendering shows; both lines are left out.
+                        | "written_function: false,"
+                        | "written_function: true,"
                 )
         })
         .collect::<Vec<_>>()
