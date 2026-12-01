@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c4180-nomodelset2-t836-tie-nonexec-axiom (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4180-NOMODELSET2-T836-TIE-NONEXEC-AXIOM"
+argument = '''
+NOMODELSET2: an apart tie of two equations of one number, one of them carrying non-executable{}().
+The text: at the one sort SortS{}, constants a, b, c and d, no attribute on any; f a function symbol,
+function{}() alone; each constant's one-value sentence written, and no two constants share an element
+(six apart axioms); e1, f(X0) = b where X0 is a, with no mark; e2, f(X0) = c where X0 is a, carrying
+non-executable{}() and no priority mark; the rewrite axiom d => f(a). The start is d.
+e2 is an axiom of the theory. non-executable{}() is an attribute about a backend's use, and no sentence
+gives it meaning in the theory (kk:t214-eq-nonexec-owise's registry reason; kore-syntax.md:223-228, the
+meaning of an attribute is the axioms it stands for, and this one stands for none). e2 carries no
+simplification{}(), so it is no claim (kk:t217-simp-ens); it is no rewrite axiom; it is an equation axiom
+by kk:t12-eq-priority-owise [ruling.kore]'s classification (the form \implies(P, \equals(f(..), Q))). Its
+number is 50, as e1's (t12: neither mark, 50), and neither has a sibling of a smaller number, so both
+enter as written: a tie at a.
+t214's point does not part the end. Its two readings differ only in whether the [owise] equation's premise
+waits on the non-executable one (in-order) or skips it (outside-order); the text has no [owise] equation,
+and under both readings e2 is a sentence of the theory that holds as written. So both readings give the
+theory below.
+The no model. a has an element x (its one-value sentence's at-least part). At X0 = x both premises hold,
+so f(x) is b's set by e1 and c's set by e2 (kk:t11-eq-applies; an equality holds exactly where its two
+sides denote one set, introduction-to-matching-logic.tex:880-885): the two sets are one. b and c share no
+element (their apart axiom), so both are empty, and b's one-value sentence's at-least part gives b's set
+an element. No interpretation of f, a, b and c satisfies these sentences, so the text has no model: the
+construct of kk:t836-written-facts-no-denotation, its clause (a), two equations of one priority that both
+apply at an argument and state two values the text makes apart (its reason (4); k-rust-a8's ruling of
+2026-12-01, NOMODELSET2: a non-executable member that is an axiom of the theory still gives this no
+model). The derivation uses only written sentences and the at-least parts of a's and b's one-value
+sentences, which stand under both readings of kk:t400-ctor-functional; f carries function{}() alone, and
+no declaration carries constructor{}(), functional{}() or injective{}(), so no reading of
+kk:t396-ctor-attribute-alone, kk:t397-functional-attribute-alone or kk:t493-injective-attribute-alone
+reaches the text, and any reading only adds sentences, which give no model to a set that has
+none.
+The end. The run reaches f(a) at d's one step (kk:t02-step-successors [ruling.kore]), so the end is the
+no model named by the entry that states it (NOMODELSET): nomodel({kk:t836-written-facts-no-denotation}),
+strict.
+What this control tells. A reader that keeps a tie with a non-executable member out of t836's no model
+(kore.k's apartTie guard noneNonExec, section 6, which reads such a tie as kk:t214-eq-nonexec-owise's
+point) leaves this end. c4181-nomodelset2-t836-tie-simplification-claim is its pair, where the second
+member is a claim and there is no tie.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

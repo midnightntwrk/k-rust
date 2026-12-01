@@ -44,22 +44,21 @@ k-rust-a8's ruling (a), 2026-11-25, case 2, the answer was the interim ticket, a
 2026-12-01 (NOMODELSET) a fork whose readings all reach a settled no model names their union, here
 {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}. Nothing here reads the order of
 the readings.
-The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
-equation-owise-beside-priority, policy least-candidate. e1's candidates are 40 and 200, so the
-strict run takes 40 (priority-attribute's pick, N < 200) and makes no fork: e1 restricts e2 at a,
-the equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d: no model,
-stated by kk:t836-written-facts-no-denotation (above). The 200 reading is not run, so the end is
-nomodel("kk:t836-written-facts-no-denotation"), whichever order e1's marks are written in.
-What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids
-(interim KK-EQ-NO-MODEL). In the strict run it is a no model at t425's default's number; the fork
-is reached only under a t425 hypothesis, which kore.k does not read.
-Why the end stays strict, an interim (k-rust-a8, END-SHAPE): nomodel("kk:t836-written-facts-no-denotation") is
-kore.k's current answer, not a ruling that the text settles the end. Across t425's readings the end is
-the interim KK-EQ-NO-MODEL, kore.k saying it cannot yet answer a no model reached under two ids, not
-a decision about a value, so the end does not take the open-plus-[default_end] shape of a
-registry-decided reading. Once that gap closes, with a no-model answer that carries a set of ids, the
-strict end becomes open on t425's point or that answer.
+The end does not rest on the registry's decision. The registry decides t425's point (parameter
+equation-owise-beside-priority, policy least-candidate: 40), but both readings end in no model, so the
+end is the no model of their union whichever reading is taken, strict and with no default: re-recorded
+as that set by k-rust-a8's ruling of 2026-12-01 (NOMODELSET2: c72 and c73 as sets, per this argument),
+in place of the one id {kk:t836-written-facts-no-denotation} the end held while a no model carried one
+id (END-SHAPE's interim).
+What kore.k answers. Its strict run takes t425's decided 40 and makes no fork: e1 restricts e2 at a, the
+equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d, answering
+nomodel({kk:t836-written-facts-no-denotation}); the 200 reading is not run, so t210's id is not reached.
+That differs from the end by the id Set (a different id Set is a different value, k-rust-a8's ruling of
+2026-12-01), a kore.k gap: native/FLOW.toml's expectation waiver of this control.
+What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids (interim
+KK-EQ-NO-MODEL). Now, that a no model reached under each reading of an open point names every reading's
+entry, whichever reading the registry decides.
 '''
 
 [[end]]
-nomodel = ["kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]
