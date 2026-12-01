@@ -789,6 +789,7 @@ fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<
         reason: IndeterminateReason::OpenPoint {
             rule_id: order.rule.clone(),
             point: order.point,
+            at: super::OpenPointAt::Step,
         },
     })
 }
@@ -1201,13 +1202,21 @@ fn clashes_at_every_instance(
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
     if let Some(point) = blocked.opened {
-        return Some(IndeterminateReason::OpenPoint { rule_id, point });
+        return Some(IndeterminateReason::OpenPoint {
+            rule_id,
+            point,
+            at: super::OpenPointAt::Step,
+        });
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
-    Some(IndeterminateReason::OpenPoint { rule_id, point })
+    Some(IndeterminateReason::OpenPoint {
+        rule_id,
+        point,
+        at: super::OpenPointAt::Step,
+    })
 }
 
 /// `result`, a step whose tests of `rule-blocks-with-undefined-result` left `blocking`, with
@@ -1343,6 +1352,7 @@ fn with_set_variable_alternative(
             .cloned()
             .expect("a rule binding a set variable applied"),
         point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        at: super::OpenPointAt::Step,
     };
     let remainder = match remainder {
         // The remainder the step has holds instances no candidate covers (where a candidate's
@@ -1666,9 +1676,13 @@ pub(crate) fn ask_owed_count(
     let (stopped, facts) =
         crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
     (
+        // Every caller asks where a claim about a reached state rests on the count (an end:
+        // `execute`'s `end_halt`, a search's result, bound entry and witness), so the stop stands
+        // at an end.
         stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
             point,
+            at: super::OpenPointAt::End,
         }),
         crate::path_facts::diagnostics(&facts),
     )

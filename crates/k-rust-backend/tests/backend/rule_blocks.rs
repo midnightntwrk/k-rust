@@ -428,7 +428,7 @@ fn both_steps_answer_the_open_point_without_a_default_scope() {
     let zero = subject(&definition, ZERO);
     let open = |result: RewriteResult| match result {
         RewriteResult::Indeterminate {
-            reason: IndeterminateReason::OpenPoint { rule_id, point },
+            reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
             pattern,
         } => {
             assert_eq!(pattern, zero);
@@ -975,6 +975,7 @@ mod symbolic {
                         Some(UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint {
                             rule_id,
                             point,
+                            ..
                         })) if rule_id == "divides"
                             && *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
                     ),

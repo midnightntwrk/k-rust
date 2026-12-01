@@ -1142,7 +1142,11 @@ impl AlphaComparable for HaltReason {
                 },
             ) => {
                 collect_slice(lb, rb, context, AppliedRule::collect_alpha)?;
-                lr.collect_alpha(rr, context)?;
+                match (lr, rr) {
+                    (Some(left), Some(right)) => left.as_ref().collect_alpha(right, context)?,
+                    (None, None) => {}
+                    _ => return Err("one branch leaf has a remainder, the other none".into()),
+                }
                 lo.collect_alpha(ro, context)
             }
             (
@@ -1202,7 +1206,10 @@ impl AlphaComparable for HaltReason {
                 open,
             } => Branch {
                 branches: branches.rename_alpha(context)?,
-                remainder: remainder.rename_alpha(context)?,
+                remainder: remainder
+                    .as_deref()
+                    .map(|remainder| remainder.rename_alpha(context).map(Box::new))
+                    .transpose()?,
                 open: open.rename_alpha(context)?,
             },
             CutPointRule {

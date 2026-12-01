@@ -848,7 +848,7 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                         &stopped,
                         RewriteResult::Indeterminate {
                             pattern,
-                            reason: IndeterminateReason::OpenPoint { rule_id, point },
+                            reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
                         } if *pattern == subject
                             && rule_id == "list-update-pattern"
                             && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE

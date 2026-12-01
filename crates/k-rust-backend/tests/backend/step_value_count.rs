@@ -1362,6 +1362,68 @@ fn a_branch_leaf_asks_the_count_its_path_owes() {
     }
 }
 
+/// A strict stop at the count tells where it stands (`IndeterminateReason::OpenPoint::at`, ruling
+/// a8, 2026-12-02, T400-END (C)). On [`FORK_TEXT`] from `go2`, one point, two places: under
+/// `StopAtBranch` the run asks the count before `go2`'s step, whose one successor it would take
+/// (a step's stop, `OpenPointAt::Step`: the leaf is `go2`, depth 0, the step not taken); exploring
+/// all branches, no step asks it, and each path ends stuck at `out(b)` and `hold(b)`, depth 2, whose
+/// claim to be reached rests on the count (an end's stop, `OpenPointAt::End`: the state is the
+/// end's, kept).
+#[test]
+fn a_strict_count_stop_tells_an_end_from_a_step() {
+    use k_rust_backend::rewrite::{ExecutionBranchMode, OpenPointAt};
+    let definition = definition_of(FORK_TEXT);
+    let run = |branch_mode| -> Vec<(k_rust_backend::term::Term, u64, String, OpenPointAt)> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, "go2{}()"),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                branch_mode,
+                reading_mode: ReadingMode::Strict,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| match leaf.halt_reason {
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, at, .. })
+                if point.parameter_name() == POINT =>
+            {
+                (leaf.pattern.term, leaf.depth, POINT.to_owned(), at)
+            }
+            other => panic!("expected a stop at {POINT}: {other:?}"),
+        })
+        .collect()
+    };
+    assert_eq!(
+        run(ExecutionBranchMode::StopAtBranch),
+        [(
+            internal_term(&definition, "go2{}()"),
+            0,
+            POINT.to_owned(),
+            OpenPointAt::Step
+        )]
+    );
+    let mut ends = run(ExecutionBranchMode::ExploreAll);
+    ends.sort_by_key(|(term, ..)| format!("{term:?}"));
+    let mut expected = ["out{}(b{}())", "hold{}(b{}())"]
+        .map(|end| {
+            (
+                internal_term(&definition, end),
+                2,
+                POINT.to_owned(),
+                OpenPointAt::End,
+            )
+        })
+        .to_vec();
+    expected.sort_by_key(|(term, ..)| format!("{term:?}"));
+    assert_eq!(ends, expected);
+}
+
 /// What a search reports, as [`searched`] and [`searched_paths`] give it.
 #[derive(Debug)]
 struct Searched {

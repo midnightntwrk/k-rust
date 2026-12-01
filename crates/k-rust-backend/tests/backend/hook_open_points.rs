@@ -6642,6 +6642,7 @@ mod set_overlap_readings {
                             k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
                                 rule_id,
                                 point,
+                                ..
                             },
                         ) => Some((rule_id.to_string(), *point)),
                         _ => None,

@@ -1124,6 +1124,24 @@ pub enum SatisfiabilityOutput<K = Value> {
     Error { error: SmtFailureOutput<K> },
 }
 
+/// Where an `open-point` stop stands when it is not a step's (`SearchFailureOutput::OpenPoint`'s
+/// `at`): wire `"end"`. A step's stop carries no `at`.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenPointAtOutput {
+    End,
+}
+
+impl OpenPointAtOutput {
+    /// The wire marker of `at`: `Some(End)` at an end, `None` at a step.
+    pub fn of(at: k_rust_backend::rewrite::OpenPointAt) -> Option<Self> {
+        match at {
+            k_rust_backend::rewrite::OpenPointAt::End => Some(Self::End),
+            k_rust_backend::rewrite::OpenPointAt::Step => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(
     tag = "kind",
@@ -1240,12 +1258,21 @@ pub enum SearchFailureOutput<K = Value> {
     /// successors, and what lies past it may or may not differ between the readings: `rule` is
     /// the rule whose attempt stopped there, if a rule's did, and `term` the term the step
     /// depends on, where the failure carries it. Not a solver query.
+    ///
+    /// `at` is `end` where the stop stands at an end rather than a step
+    /// (`k_rust_backend::rewrite::OpenPointAt::End`): the state was reached and is reported, a
+    /// final or bound leaf, a terminal, cut-point or branch leaf, or a search's result, bound
+    /// entry or witness, and only its claim to be reached rests on the parameter (the count its
+    /// path owes); nothing after it is withheld. Absent at a step, so a step's stop serializes as
+    /// it did before the field.
     OpenPoint {
         parameter: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         term: Option<K>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<OpenPointAtOutput>,
     },
     /// The run stopped at `term`, a ground application whose `owise` equation's written premise
     /// is undecided there (an equation the premise waits on, or the premise itself, is neither
@@ -1960,6 +1987,7 @@ fn builtin_search_failure_output<K: WireKore>(
                 parameter: point.parameter_name().to_owned(),
                 rule: None,
                 term: Some(encode_term(&term)?),
+                at: None,
             });
         }
         BuiltinError::WrongArity { .. }
@@ -2348,7 +2376,7 @@ fn execution_candidates_output<K: WireKore>(
                     .collect::<Result<_, _>>()?,
             ),
             remainder
-                .map(|remainder| remainder_output(marking, remainder))
+                .map(|remainder| remainder_output(marking, *remainder))
                 .transpose()?,
         )),
         HaltReason::CutPointRule { next_states, .. } => Ok((
@@ -2482,6 +2510,7 @@ fn simplification_failure_output<K: WireKore>(
             parameter: point.parameter_name().to_owned(),
             rule: None,
             term: Some(encode_term(&term)?),
+            at: None,
         },
         SimplificationError::UndecidedPremise { term } => SearchFailureOutput::UndecidedPremise {
             term: encode_term(&term)?,
@@ -2538,10 +2567,11 @@ fn indeterminate_failure_output<K: WireKore>(
             predicates: predicates_output(predicates, result_sort)?,
             satisfiability: satisfiability_output(satisfiability, result_sort)?,
         },
-        IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
+        IndeterminateReason::OpenPoint { rule_id, point, at } => SearchFailureOutput::OpenPoint {
             parameter: point.parameter_name().to_owned(),
             rule: Some(rule_id),
             term: None,
+            at: OpenPointAtOutput::of(at),
         },
         // A constructor against an unvalued head: the entry that governs the head's value names
         // the answer (`direct_answer::failure_reason`).
@@ -4083,7 +4113,7 @@ mod tests {
             Marking::Hooked(&HookedSymbols::default()),
             HaltReason::Branch {
                 branches: Vec::new(),
-                remainder: Some(remainder),
+                remainder: Some(Box::new(remainder)),
                 open: None,
             },
         )

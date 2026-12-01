@@ -514,6 +514,7 @@ fn set_variable_answer(
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
         point,
+        at: super::OpenPointAt::Step,
     }))
 }
 
@@ -536,6 +537,7 @@ fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
     Some(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
         point,
+        at: super::OpenPointAt::Step,
     })
 }
 
@@ -554,6 +556,7 @@ fn axiom_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
             Some(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 point,
+                at: super::OpenPointAt::Step,
             })
         }
     }
@@ -637,6 +640,7 @@ pub(super) fn apply_rule_reporting(
         RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
             rule_id: rule.attributes.unique_id.clone(),
             point,
+            at: super::OpenPointAt::Step,
         })
     };
     Ok(
@@ -994,6 +998,7 @@ pub(super) fn apply_rule_with_match(
             return Ok(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 point: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+                at: super::OpenPointAt::Step,
             }));
         }
     }
@@ -1151,6 +1156,7 @@ fn apply_rule_phases(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                at: super::OpenPointAt::Step,
             },
         )));
     }
@@ -1184,6 +1190,7 @@ fn apply_rule_phases(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 point: symbol.attributes.constructor_count_point(),
+                at: super::OpenPointAt::Step,
             },
         )));
     }
@@ -1422,6 +1429,7 @@ fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Opti
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: context.rule.attributes.unique_id.clone(),
         point: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+        at: super::OpenPointAt::Step,
     }))
 }
 

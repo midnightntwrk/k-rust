@@ -1532,9 +1532,12 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known.
+   * on, where known. `at` is 'end' where the stop stands at an end, not a step: the state is
+   * reached and reported (a final or bound leaf, a terminal, cut-point or branch leaf, a search's
+   * result, bound entry or witness), and only its claim to be reached rests on the parameter (the
+   * count its path owes); absent at a step.
    */
-  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
+  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore; at?: 'end' }
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }

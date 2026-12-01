@@ -1269,9 +1269,12 @@ impl<'a> Execution<'a> {
         state
             .diagnostics
             .extend(&crate::path_facts::diagnostics(&facts));
+        // A step's stop: the decision to take the candidate as the state's one successor rests
+        // on the count, and the state before the step is the leaf.
         Ok(stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: applied.unique_id.clone(),
             point,
+            at: super::OpenPointAt::Step,
         }))
     }
 
@@ -3825,7 +3828,7 @@ impl<'a> Execution<'a> {
                             &mut state,
                             HaltReason::Branch {
                                 branches,
-                                remainder,
+                                remainder: remainder.map(Box::new),
                                 open: None,
                             },
                         );

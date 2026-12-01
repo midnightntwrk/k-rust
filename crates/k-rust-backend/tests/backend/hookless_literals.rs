@@ -1282,7 +1282,7 @@ fn a_query_withheld_at_a_hookless_literal_leaves_the_branch_undecided() {
         matches!(
             &hookless,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { rule_id, point },
+                reason: IndeterminateReason::OpenPoint { rule_id, point, .. },
                 ..
             } if rule_id == "second" && *point == POINT
         ),
@@ -1412,7 +1412,7 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
             && matches!(
                 &leaf.outcome,
                 ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
-                    IndeterminateReason::OpenPoint { rule_id, point }
+                    IndeterminateReason::OpenPoint { rule_id, point, .. }
                 )) if rule_id == "drop"
                     && *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
             ),
