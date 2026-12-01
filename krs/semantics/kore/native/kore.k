@@ -6684,6 +6684,34 @@ module KORE-NATIVE
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
+  // A no-junk sentence that meets the closure (UNSTG1; c99's \or at Exp of .E, the plus terms and
+  // x, at the split on whether plus(x, x) is x's element). Where it has a base and no over-count
+  // (njBase and njOnlyGens, the two tests above) and its sort S is a sort of the closed set, it
+  // decides no fact the split can rest on, whatever symbols of the fact it applies. The fact is
+  // about ground terms; every symbol whose result sort is S is a generator of the sentence, no sort
+  // lies below S and S has neither a hook nor domain values (njOnlyGens), so every ground term at S
+  // denotes elements of C, the elements the generators build from the other sorts' carriers and
+  // from C itself, closed under them. Take any model of the other sentences and cut S's carrier to
+  // C: C is not empty (njBase: a base has an element in every model, kk:t192-sort-no-constructor
+  // (1)'s non-empty carriers kept); every element of C is a generator's value at arguments in C or
+  // in another sort's carrier, so the no-junk sentence holds there (t710 (2), (5): it states the
+  // one-step property and nothing else); the sentences kore.k reads at S (one-value, equation,
+  // equality, apart and rewrite sentences of S's symbols) speak of every element of S at once or
+  // name a value a generator builds, so they hold on C; and each ground term keeps its value, so
+  // whether one ground term meets another is the same fact in the cut model. So the sentence adds
+  // no model's fact beyond the other sentences' and removes no model they have: it cannot decide
+  // the fact the split rests on (kk:t423-unstated-fact-conditional-end (6)(ii)), and the gate sets
+  // it aside. Any other unread sentence written at S bears by itself, S lying in the closed set, so
+  // the cut is never asked of a sentence the gate does not test. Where the base, the count or S's
+  // place in the set is not established, the sentence stays in the gate's List (the rule below),
+  // where it meets the set and bears, as before.
+  rule [t423-condnf-nojunk-generated]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
+             andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
+  syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
+  rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
+  rule njSortOf(_) => .Set [owise]
   rule njKeep(ListItem(U) Us, Fa, R) => ListItem(U) njKeep(Us, Fa, R) [owise]
   rule njSet(true, _) => .List
   rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
