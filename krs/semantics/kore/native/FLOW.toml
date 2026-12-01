@@ -1001,6 +1001,33 @@ reason = "clauses (c) and (a'): below 50 f(a)'s empty value beside f's one-value
 # c3950 reaches nomodel(kk:t31-int-division, kk:t340-hook-eq-values) and c3951
 # nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect).
 
+# c3950's shape with quot at INT.tdiv replaced by len at STRING.length (HOOKSUP3): len(S) = plus(len(S), 1)
+# under STRING.length and INT.add is false at every string, so the text has no model
+# (kk:t340-hook-eq-values). kore.k's sentence check reads no STRING hook, so the sentence stays undecided
+# and plus's application, equated by it, answers INT.add's interim ticket (TICKETS.toml,
+# KK-WAVE0-S2-ADD-EQ; eqTicket). The control kills equation-of-hook-read-as-definition by value.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3955-hooksup3-hook-eq-unread-hook-equated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-ADD-EQ"
+reason = "t340 (settled, no-model): at every string s, len(s) is one integer n (STRING.length, total) and plus(len(s), 1) the integer n + 1, another element (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not read STRING.length inside a sentence and answers INT.add's interim hook-equation ticket at plus(1, 2)"
+
+# c3951's polynomial put under INT.max (HOOKSUP3): max(x (x - 1) (x + 1) (x - 2), 0) = 0 holds at the
+# integers kore.k reads an Int variable at (0, 1, -1, 2) and fails at x = 3, so the text has no model
+# (kk:t340-hook-eq-values). The sentence is no polynomial, so no grid reads it (rule
+# t340-hook-eq-int-degree-bound), and kore.k keeps it (rule t340-hook-eq-witness-not-proof): max's
+# application answers its interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket). The control
+# kills t340-hook-eq-int-samples-proof-taken by value (the finals c(5)).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3956-hooksup3-t340-max-witness-past-samples/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "t340 (settled, no-model): at x = 3 the hooks give max(24, 0) = 24, an integer distinct from 0 (kk:t715-int-min-max-abs; kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k reads the Int variable at 0, 1, -1 and 2 only, reads no grid at max, finds no witness, and answers the interim hook-equation ticket at max(5, 0)"
+
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
 # so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
