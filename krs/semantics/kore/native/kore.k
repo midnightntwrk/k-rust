@@ -8523,8 +8523,9 @@ module KORE-NATIVE
   // t214's outside-order). Not read here (the run keeps evNoModel, the interim KK-EQ-NO-MODEL, or
   // the empty value as before): an empty value by any other producer (an ensures, an inner
   // application with no value), and a one value or an element from any basis but a written
-  // sentence (kk:t400-ctor-functional's default, functional{}() alone, total{}(),
-  // kk:t465-total-with-function, which t836 (6) leaves to the entry that states the one value).
+  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function, which t836
+  // (6) leaves to the entry that states the one value); since SINGLESB2 clause (c) also reads
+  // functional{}() alone under t397's decided default (attrOne, below; a8's ruling (4)).
   syntax EvRes ::= emptyAt(Bool, Ctx, Map, List, KoreSymbolId, List, EvRes) [function, total, symbol(emptyAt)]
                  | emptyTieBy(Bool)                                          [function, total, symbol(emptyTieBy)]
                  | emptyOneBy(Bool)                                          [function, total, symbol(emptyOneBy)]
@@ -8537,7 +8538,7 @@ module KORE-NATIVE
                 | writtenSomeAll(Facts, KorePatterns)            [function, total, symbol(writtenSomeAll)]
                 | writtenOne(Facts, KoreSymbolId)                [function, total, symbol(writtenOne)]
   rule emptyAt(true, Cx, Sg, Stk, _, Ms:List, evNoModel) => emptyTieBy(anyRhsNothing(Ms) andBool anyWrittenSome(Cx, Sg, Stk, Ms))
-  rule emptyAt(true, Cx, _, _, F:KoreSymbolId, Ms:List, vals(.List)) => emptyOneBy(allRhsNothing(Ms) andBool writtenOne(cxFa(Cx), F))
+  rule emptyAt(true, Cx, _, _, F:KoreSymbolId, Ms:List, vals(.List)) => emptyOneBy(allRhsNothing(Ms) andBool (writtenOne(cxFa(Cx), F) orBool attrOne(cxFa(Cx), F)))
   rule emptyAt(_, _, _, _, _, _, E) => E [owise]
   rule [t836-empty-tie-no-model]: emptyTieBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))
   rule emptyTieBy(false) => evNoModel
@@ -8563,6 +8564,17 @@ module KORE-NATIVE
   rule writtenSomeAll(_, .KorePatterns) => true
   rule writtenSomeAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => writtenSome(Fa, P) andBool writtenSomeAll(Fa, Ps)
   rule writtenOne(facts(Fu, _, _, _, _), F:KoreSymbolId) => F in Fu
+  // Clause (c) where the application's one value rests on functional{}() alone (SINGLESB2, k-rust-a8's
+  // ruling (4) of 2026-12-02: basis (d)): under kk:t397-functional-attribute-alone's decided default
+  // functional-axiom the attribute states exactly one value at every argument, as the written
+  // sentence does (rule [t397-functional-attribute-meaning]), and the members of the least number
+  // state the application empty by their right sides' form: no set is both, and the no model is
+  // t836 (c)'s, named, the reading recorded in the end's defaults and its strict end open on t397.
+  // Only clause (c) reads it (emptyOneBy); clause (a')'s writtenSome reads written sentences alone.
+  // The alternative (mutation t836-empty-beside-functional-one-value-unnamed): false here, the
+  // empty value kept (vals(.List)) where only the attribute states the one value.
+  syntax Bool ::= attrOne(Facts, KoreSymbolId) [function, total, symbol(attrOne)]
+  rule [t836-empty-beside-functional-attribute]: attrOne(facts(_, _, _, At, _), F:KoreSymbolId) => symHas(At, F, #token("functional", "KoreId"))
   // A tie of apart values (NOMODELSET, k-rust-a8's ruling of 2026-12-01 at c129's class at 50):
   // kk:t836-written-facts-no-denotation [ruling], clause (a): "two equations of one priority that
   // both apply at an argument and state two values the text makes apart" leave the application no
@@ -8611,6 +8623,18 @@ module KORE-NATIVE
   rule severalOwise() => "kk:t210-eq-several-owise"
   rule owiseTie(true, Cx, Sg, Stk, Ms:List, vals(L:List)) => owiseTieBy(eachOneElement(Cx, Sg, Stk, Ms), oneOf(Cx, vals(L)), vals(L))
     requires size(L:List) >=Int 2
+  // An owise tie of an empty member and a member of a written element (SINGLESB2, k-rust-a8's ruling
+  // (5) of 2026-12-02): emptyAt named it t836's clause (a') (rule [t836-empty-tie-no-model]: some
+  // member's right side denotes nothing by its form, some member's a written one-value term, so not
+  // every member is empty). Where every member at the number is owise{}() only, the same pair is two
+  // [owise] equations that both apply and state two different sets, one empty and one with an
+  // element: they disagree where both apply, which t210's statement says leaves the text no model.
+  // Its words exclude no right side by form (eachOneElement's one element is kore.k's guard for the
+  // apart-values case, not the entry's), so both entries' statements deny the model, and the set is
+  // their union (NOMODELSET; AUDIT13). The alternative (mutation t210-owise-empty-tie-unnamed): the
+  // rule removed, {t836} alone.
+  rule [t210-owise-empty-tie-no-model]: owiseTie(true, _, _, _, Ms:List, evNoModelAt(Ids:Set)) => evNoModelAt(Ids |Set SetItem(severalOwise()))
+    requires writtenFactsNoDen() in Ids andBool anyRhsNothing(Ms) andBool notBool allRhsNothing(Ms)
   rule owiseTie(_, _, _, _, _, E) => E [owise]
   rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()))
   rule owiseTieBy(_, _, E) => E [owise]
