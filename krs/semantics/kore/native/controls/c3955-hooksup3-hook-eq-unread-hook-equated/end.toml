@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c3955-hooksup3-hook-eq-unread-hook-equated (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3955-HOOKSUP3-HOOK-EQ-UNREAD-HOOK-EQUATED"
+argument = '''
+The text: N declared with hook{}("INT.Int") and T with hook{}("STRING.String"); len at (T) : N
+declared with hook{}("STRING.length") and plus at (N, N) : N with hook{}("INT.add"), each function,
+total and functional; constructors go and c of one argument at N, with their one-value and apart
+axioms written by hand; one sentence of the text's own, \implies(\top, len(S) = plus(len(S), 1));
+and the rewrite axiom go => c(plus(1, 2)), each literal a \dv of N. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)). It is c3950's shape with quot at INT.tdiv
+replaced by len at STRING.length, a hook kore.k's sentence check does not read, and minus by plus.
+The values. K's text states STRING.length at (String) : Int, declared total (domains.md: lengthString,
+function and total, the number of characters of the string), and INT.add at (Int, Int) : Int, total
+(the sum); T and N carry those domains' sort hooks, so len and plus pass kk:t405-hook-attribute
+[ruling.kore] (2)'s test, and each gives the library operation (t405 A): len(s) one integer, the
+length of s, at every string s, and plus(n, 1) the integer n + 1 at every integer n. N's elements
+are the integers, distinct literals distinct (t405 D and [ruling.kore] (3)); T's the strings.
+The sentence. Its premise is \top, so it is stated at every string s. len and plus are hooks, so the
+sentence defines no value of either: it is true or false of the hooks' values. At every s, len(s) is
+one integer n and plus(len(s), 1) the integer n + 1, another element: two values of one application,
+so the sentence is false at every valuation (at s = "" 0 against 1), and the text has no model
+(kk:t340-hook-eq-values, settled, form no-model, (1) and (2)). No other entry states a no model here:
+both sides have a value at every valuation. The run applies plus and never len, and the end does not
+turn on it (a no model is a property of the text, k-rust-a8, 2026-11-30, KDEQOFF).
+The end: nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+kore.k answers INT.add's KK-WAVE0-S2-HOOK-EQ at plus(1, 2) today: its sentence check reads no STRING
+hook, so the sentence stays undecided and plus's application, equated by it, answers its interim
+ticket (FLOW.toml's expectation waiver). A ticket is never an end.
+What this control kills. equation-of-hook-read-as-definition (MUTATIONS.toml) reads the sentence as
+defining len's value, an equality of no symbol, so plus is not equated and the run gives the finals
+c(3), a value where the text has no model.
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]
