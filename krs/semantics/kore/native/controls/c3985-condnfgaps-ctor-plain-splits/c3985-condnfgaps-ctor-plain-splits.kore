@@ -1,0 +1,27 @@
+[]
+module C3985-CONDNFGAPS-CTOR-PLAIN-SPLITS
+  sort SortS{} []
+  sort SortF{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // d is one way, by its constructor attribute and its written one-way sentence
+  symbol Lbld{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // two constants of F, carrying no attribute; no sentence names k against m
+  symbol Lblk{}() : SortF{} []
+  symbol Lblm{}() : SortF{} []
+  // go, e, every d-term, k and m denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblk{}())) []
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblm{}())) []
+  // no two of go, e and a d-term share an element; d is one way
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbld{}(X0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbld{}(X0:SortF{}), Lbld{}(Y0:SortF{})), Lbld{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  // no no-junk sentence is written
+  // go steps to d(k); d(m) steps to e; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(Lblk{}())) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(Lblm{}()), Lble{}()) []
+endmodule []
