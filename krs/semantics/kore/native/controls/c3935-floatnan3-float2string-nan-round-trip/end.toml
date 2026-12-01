@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c3935-floatnan3-float2string-nan-round-trip
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C3935-FLOATNAN3-FLOAT2STRING-NAN-ROUND-TRIP"
+argument = '''
+The text: c3681-floatnan-string2float-nan's, with f2s declared with hook{}("STRING.float2string") at
+(F) : T, function{}() and total{}(), with the functional axiom kompile writes for that, as K's text
+declares Float2String (domains.md:1813); go => d(s2f(f2s(NaN))) and d(NaN) => e. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of s2f(f2s(NaN)). kk:t471-float2string-spelling (settled) (2)(c): "converting that String
+back to a Float is guaranteed to return the original Float" (1803-1804), the element converted, not
+one ==Float equal to it. Which string f2s(NaN) is the text does not name, but String2Float of it is
+the NaN literal's element itself, the literal of a format denoting one element whatever its spelling
+(kk:t90-float-literal-forms (3), since KCore's rel65). So d(s2f(f2s(NaN))) is d(NaN), which meets the
+second rule's left side: go => d(NaN) => e, and e is final. The end is {e}, strict; no open point
+bears on it.
+What this control tells. Before lane FLOATNAN3 kore.k gave Float2String at a NaN literal the unnamed
+application and did not read it back. Under t471-round-trip-nan-some-nan-taken (some NaN of the format
+no sentence names) whether d(s2f(f2s(NaN))) meets d(NaN) rests on which NaN it is: the conditioned
+list.
+'''
+
+[[end]]
+finals = ['Lble{}()']

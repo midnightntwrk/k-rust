@@ -1,0 +1,24 @@
+[]
+module C3931-FLOATNAN3-ROUND-NAN-REST
+  sort SortS{} []
+  // F is Float's domain and I Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // rnd is hooked FLOAT.round, a function and not total, as K's text declares roundFloat (domains.md:1609): no one-value axiom
+  hooked-symbol Lblrnd{}(SortF{}, SortI{}, SortI{}) : SortF{} [function{}(), hook{}("FLOAT.round")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}())) []
+  // go steps to c of rnd at the NaN literal, 24 and 8 (binary32's fields)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrnd{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("24"), \dv{SortI{}}("8")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}()) []
+endmodule []
