@@ -67,12 +67,16 @@
 #   c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled entry
 #   states its clash, only the definition of a model. The [default_end]: the no model of the one id
 #   kk:t465-total-with-function.
-#   What kore.k answers. The gate's walk meets plus at the failing signature (addGate) and the \dv at a
-#   sort with sort parameters (dvGate), and keeps the lesser ticket by String order (native/README.md,
-#   "Where tickets meet"): KK-WAVE0-S2-ADD-SIG, under a FLOW.toml expectation waiver. Were the ADD-SIG
-#   rule built, the \dv at the parametric sort L{N} would answer KK-WAVE0-S2-DV here first, so the rule
-#   takes a control of its own, with no parametric \dv. Before this end the control's end was the
-#   ticket KK-WAVE0-S2-ADD-SIG, the interim answer of HOOK-PLAN's rule 3.
+#   What kore.k answers. Since SINGLESB3 the clash is one of the whole-text checks, read before the
+#   rules and the start (wholeNoModel, rule t465-hook-no-value-no-model: a symbol hooked INT.add with
+#   function{}() and total{}() and no sort parameter, whose argument sort L{N} carries no hook and lies in
+#   no subsort pair), so the answer is the [default_end], nomodel({kk:t465-total-with-function}), before
+#   the gate's walk would meet plus at the failing signature or the \dv at a sort with sort parameters.
+#   The \dv bears on none of it: the no model holds whatever it denotes, under t815's no-sentence. (Before
+#   SINGLESB3 the gate's walk kept the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV by String order,
+#   KK-WAVE0-S2-ADD-SIG, under a FLOW.toml expectation waiver; before this end the control's end was that
+#   ticket, the interim answer of HOOK-PLAN's rule 3.) native/controls/c4462-singlesb3-t465-hook-no-
+#   value-unapplied is the clash with no application of plus, c4463 its near miss without total{}().
 
 [inputs]
 DEF = { "$file" = "c35-h0b-int-add-sort.kore" }
