@@ -571,6 +571,11 @@ strict = false
 # t448's decided rows are.
 "kk:t90-float-literal-forms/out-of-range-literal#overflow-to-infinity" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t90-float-literal-forms/out-of-range-literal#rest" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
+# kk:t837-float-arith-nan-operand (2026-12-01, FLOATNAN): waits on its KCore row; kore.k answers
+# KK-WAVE0-S2-FLOAT-NAN there (item (7)).
+"kk:t837-float-arith-nan-operand#nan-no-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t837-float-arith-nan-operand#unit-power-one" = { status = "uncovered", waits_on = "KDEFAULTS" }
 
 [evidence]
 "t112-not-a-definition-evidence" = { status = "uncovered" }
