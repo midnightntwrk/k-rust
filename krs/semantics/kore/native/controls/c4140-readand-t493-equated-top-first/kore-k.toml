@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4140-readand-t493-equated-top-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c1339-worseev-t493-equated-and-form's without c and r, the equality of j's
+#   terms written with \top on both sides. One sort S; constants a, b and go carrying constructor{}(),
+#   functional{}() and injective{}(), each stated to denote exactly one element and no two stated to
+#   share one; j from S to S, which carries injective{}() alone, each j-term stated to denote exactly one
+#   element; d from S, S to S, which carries no attribute, its terms stated one element each and apart
+#   from go; f from S to S, which carries function{}(); e, the equation axiom f(X0) = j(X0) where X0 is
+#   a, in kompile's form (right side \and(j(X0), \top)); p, \and(\top, \and(\equals(j(a), j(b)), \top));
+#   q, the bare equality \equals(f(a), j(b)); and the rewrite axiom go => d(f(a), b). The start is go.
+#   The sentences. e is f's one equation axiom (kk:t12-eq-priority-owise [ruling.kore], 2nd bullet). p
+#   and q are no equation axioms by that key, and each is a sentence of the theory as written (its 3rd
+#   bullet). \top{S} denotes the whole carrier of S, so a conjunction with \top denotes what its other
+#   operand does, in either order and nested (introduction-to-matching-logic.tex:732-736, the
+#   conjunction is the meet of its operands' sets): p states exactly what \equals(j(a), j(b)) states, j(a)
+#   and j(b) denote one set. Likewise e's right side denotes what j(X0) does.
+#   j's injectivity. j carries injective{}() and not function{}(), so its attribute is
+#   kk:t493-injective-attribute-alone's point, decided injectivity-unless-equated (KCore rel44b): the no
+#   confusion of j with itself is withheld where a no-claim sentence equates j's terms, j heading its left
+#   side. p is such a sentence: it states the equality j(a) = j(b), j heading the left side, with no
+#   attribute. So under the decided default the attribute states nothing of j beyond the sentences.
+#   The values, under t400's decided one-value and t493's decided injectivity-unless-equated. e applies at
+#   a (t12's convention restricts nothing: e has no sibling): f(a) is j(a); p makes j(a) j(b); q makes
+#   f(a) j(b): e, p and q agree, and f(a), j(a) and j(b) denote one element, j(b)'s, one by j's one-value
+#   axiom. So go steps to d(f(a), b), the element of d(j(b), b), one by d's one-value axiom, apart from go
+#   (written), to which no rule applies. The text has a model: S = {0, 1, 2, 3, 4}, a = 0, b = 1, go = 2,
+#   j(x) = 3 and d(x, y) = 4 at every x and y, f(x) = 3 at every x, 2 stepping to 4. It satisfies every
+#   written sentence: the one-value and apart sentences, e (f(0) = 3 = j(0)), p (j(0) = 3 = j(1)), q
+#   (f(0) = 3 = j(1)) and the rewrite axiom. So the finals are {d(j(b), b)} in every model, spelled as
+#   c1339 spells them: no sentence has j(b) on its left side, so j(b) is held as the unnamed application,
+#   and f(a) is spelled by the route the sentences give, e then p, or q alone, both ending at j(b).
+#   The other readings, as at c1339: under t493's attribute-only and unique-output the finals are as
+#   under the default; under injectivity-axiom the no confusion of j with itself holds whatever p says,
+#   j(a) and j(b) are apart and p makes them one, so the text has no model; under t400's at-least-one d's
+#   written one-value axiom keeps its at-least part alone, and the step may reach either of two elements
+#   in two models agreeing on every pattern without \next or \rewrites: no list is the end
+#   (kk:t423-unstated-fact-conditional-end (7)). So the strict end is open on kk:t400-ctor-functional and
+#   kk:t493-injective-attribute-alone, and under the registry's decided defaults, one-value
+#   (constructor-term-value-count) and injectivity-unless-equated (injective-attribute-meaning), it is
+#   {d(j(b), b)}, the [default_end] below.
+#   What this control kills (READAND). readand-sentence-equality-unread (MUTATIONS.toml) does not read a
+#   body \and(\equals, \top) as the equality it denotes: p is then no sentence any reader takes, j is
+#   equated by none, its decided default keeps j(a) and j(b) apart, and e and q give f(a) two apart
+#   values: nomodel(kk:t836-written-facts-no-denotation), a no model against the finals.
+#   readand-and-top-left-unread reads \and(\top, t) as written, so p's outer conjunction is no equality
+#   and the same no model follows.
+
+[inputs]
+DEF = { "$file" = "c4140-readand-t493-equated-top-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4140-READAND-T493-EQUATED-TOP-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblj\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

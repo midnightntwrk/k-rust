@@ -1266,6 +1266,32 @@ misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a 
   replace = '''=> equalitiesOf(L, I +Int 1, Sy, At, ctorEquality(addEquality(E, At, I, P, B, A, As, R), Sy, At, I, P, A, B, As))'''
 
 [[mutation]]
+id = "readand-sentence-equality-unread"
+misunderstanding = "a stated axiom whose body is \\and{R}(\\equals{S, R}(A, B), \\top{R}()) is not the equality \\equals{S, R}(A, B), so no reader takes it (kore.k before READAND; against matching logic's meaning: \\top{R} denotes the whole carrier, so the conjunction denotes what the equality does, introduction-to-matching-logic.tex:732-736; k-rust-a8's principle of 2026-12-01). The edit makes eqBody's rule [readand-sentence-equality] give the body as written. native/controls/c4140-readand-t493-equated-top-first kills it by value: its p, \\and(\\top, \\and(\\equals(j(a), j(b)), \\top)), equates j's terms, so under kk:t493-injective-attribute-alone's decided injectivity-unless-equated the [default_end] is the finals {d(j(b), b)}; taken, p is read by none, j's default keeps j(a) and j(b) apart, and f's equation and the bare equality give f(a) two apart values: a no model against the finals. At native/controls/c1339-worseev-t493-equated-and-form the mutant answers kore.k's answer before READAND, the ticket KK-EQ-OFF-FORM at f(c), no kill"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [readand-sentence-equality]: eqBody(\and { S:KoreSort } ( Ps:KorePatterns )) => andTop(\and { S } ( Ps ))'''
+  replace = '''rule [readand-sentence-equality]: eqBody(\and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( Ps )'''
+
+[[mutation]]
+id = "readand-and-top-left-unread"
+misunderstanding = "a conjunction \\and{S}(\\top{S}(), t), \\top first, is not t: only \\and{S}(t, \\top{S}()), kompile's order, is read as t (against matching logic's meaning: the conjunction is the meet of its operands' sets, whatever their order, introduction-to-matching-logic.tex:732-736; k-rust-a8's principle of 2026-12-01). The edit makes andTop's rule [readand-and-top-left] give the conjunction as written. native/controls/c4140-readand-t493-equated-top-first kills it by value: its p is \\and(\\top, \\and(\\equals(j(a), j(b)), \\top)), which is then no equality, so j's terms are equated by no sentence, j(a) and j(b) stay apart by kk:t493-injective-attribute-alone's decided default, and f(a)'s two values leave the text no model, against the [default_end]'s finals {d(j(b), b)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [readand-and-top-left]: andTop(\and { S:KoreSort } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => andTop(T)'''
+  replace = '''rule [readand-and-top-left]: andTop(\and { S:KoreSort } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => \and { S } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T, .KorePatterns)) )'''
+
+[[mutation]]
+id = "readand-equality-side-unread"
+misunderstanding = "an operand \\and{S}(g(T1..Tn), \\top{S}()) of an equality is no application of g, so the sentence holds no equality of g (kore.k before READAND, addEquality's [owise]; against matching logic's meaning: the conjunction denotes what g(T1..Tn) does, introduction-to-matching-logic.tex:732-736; k-rust-a8's principle of 2026-12-01). The edit makes addEquality's rule [readand-equality-side] hold nothing. native/controls/c4141-readand-hook-eq-right-and-top kills it by value: its sentence \\implies(\\top, \\equals(not(B), \\and(g(B), \\top))), not at BOOL.not, gives g(true) = not(true) = false in every model, the end {c(false, true)}; taken, g has no equality while readAxiom counts the sentence read, and g(true) is answered as kk:t13-fn-no-equation's residual, the final c(g(true), true)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [readand-equality-side]: addEquality(E, At, I, P:KorePattern, \and { S:KoreSort } ( Ps:KorePatterns ), Q:KorePattern, As, R:KoreSort)
+    => addEquality(E, At, I, P, andTop(\and { S } ( Ps )), Q, As, R)'''
+  replace = '''rule [readand-equality-side]: addEquality(E, _, _, _:KorePattern, \and { S:KoreSort } ( Ps:KorePatterns ), _:KorePattern, _, _:KoreSort)
+    => E'''
+
+[[mutation]]
 id = "equation-of-hook-read-as-definition"
 misunderstanding = "an equation axiom \\implies(P, \\equals(f(T1..Tn), Q)) of a hooked function symbol f is read as defining f's value, as at a function of the text's own, and so as an equality of no symbol, Q's head g's application then given its own value (bc9a86c704; against kk:t405-hook-attribute (A): a hooked f's values are the hook's, so the sentence defines none and is true or false of the hooks' values, and where it is false the text has no model, kk:t340-hook-eq-values, whatever the run applies; kore.k section 6, eqDefines). The one edit, at equalitiesOf's \\implies rule, takes every function symbol's application for one the equation defines. native/controls/c1289-kdeqoff-hook-eq-hook-only-g killed it before HOOKEQ2 (plus(X, Y) = minus(X, Y), end nomodel(kk:t340-hook-eq-values); taken, the finals c(2)). Since HOOKEQ2 it does not: plus's own equation axiom is decided false at X = 0, Y = 1 (rule t340-hook-eq-int-witnesses) whichever symbols the sentence is an equality of, so kore.k and the mutant both answer nomodel(kk:t340-hook-eq-values) there (krust krun of the mutant's own kcompile on mac-worker and answer.ts --expect, HOOKEQ2 2026-12-01: c1289, c1290 and c600 equal their ends). native/controls/c3950-hookeq2-t340-undecided-hook-equated kills it since HOOKEQ2: quot(X, Y) = minus(X, Y) under INT.tdiv and INT.sub, false at X = 0, Y = 1, the end nomodel(kk:t340-hook-eq-values); INT.tdiv is no total hook, so kore.k decides neither direction and answers INT.sub's KK-WAVE0-S2-HOOK-EQ at minus(3, 1) (FLOW.toml's waiver); taken, the finals c(2) (krust krun of the mutant's own kcompile on mac-worker and answer.ts --expect, HOOKEQ2 2026-12-01)"
   [[mutation.edit]]

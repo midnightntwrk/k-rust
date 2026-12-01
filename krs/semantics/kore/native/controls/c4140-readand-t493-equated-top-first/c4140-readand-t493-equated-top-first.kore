@@ -1,0 +1,31 @@
+[]
+module C4140-READAND-T493-EQUATED-TOP-FIRST
+  sort SortS{} []
+  // a, b and go: constructors, each one element, no two one element
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // j carries injective{}() alone; d, of two arguments, carries no attribute
+  symbol Lblj{}(SortS{}) : SortS{} [injective{}()]
+  symbol Lbld{}(SortS{}, SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant, every j-term and every d-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblj{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  // no two constants denote one element; no element is both go and a d-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortS{}, X1:SortS{}))) [constructor{}()]
+  // e: f(a) = j(a), the one equation axiom of f
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblj{}(X0:SortS{}), \top{SortS{}} ()))) []
+  // p: j(a) = j(b), the equality conjoined with \top on both sides, \top first outside
+  axiom{R} \and{R} (\top{R} (), \and{R} (\equals{SortS{}, R} (Lblj{}(Lbla{}()), Lblj{}(Lblb{}())), \top{R} ())) []
+  // q: a bare equality f(a) = j(b), no equation axiom
+  axiom{R} \equals{SortS{}, R} (Lblf{}(Lbla{}()), Lblj{}(Lblb{}())) []
+  // go steps to d(f(a), b)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(Lblf{}(Lbla{}()), Lblb{}())) []
+endmodule []

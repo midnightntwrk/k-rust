@@ -30,4 +30,4 @@ no model. c1840 and c1841 tell it apart only by its ticket.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

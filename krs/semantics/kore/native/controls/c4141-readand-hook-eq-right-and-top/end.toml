@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4141-readand-hook-eq-right-and-top (README.md,
+# "Controls"; READAND): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4141-READAND-HOOK-EQ-RIGHT-AND-TOP"
+argument = '''
+The text: B declared with hook{}("BOOL.Bool"); not at (B) : B declared with hook{}("BOOL.not"),
+function, total and functional, as K's text declares notBool_; g at (B) : B, which carries
+function{}() and no hook; constructors go and c of two arguments at B, with their one-value and apart
+axioms written by hand; one sentence \implies(\top, \equals(not(B), \and(g(B), \top))), the right side
+in the form kompile writes an equation's; and the rewrite axiom go => c(g(true), true), each literal a
+\dv of B. The start is go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. The hook gives not the negation of Bools at every argument (kk:t405-hook-attribute A),
+and B's elements are true and false, distinct, and no other (kk:t405-hook-attribute (D)).
+The sentence. Its premise is \top, which holds everywhere, and \and(g(B), \top) denotes what g(B)
+denotes, \top{B} being the whole carrier (introduction-to-matching-logic.tex:732-736). So it states
+not(b) = g(b) at every b of B: it gives g's value at each b, the hook's negation of b, and is true of
+not's hooked values in every model that so interprets g. No other sentence applies g.
+The step. go steps to c(g(true), true) (kk:t02-step-successors). g(true) is not(true) by the
+sentence, false, in every model: the text has the model in which g is the negation. c(false, true)
+is one element by c's one-value axiom and apart from go, to which no rule applies: it is final
+(kk:t06-final-configuration). The end: the finals pattern c(\dv{B}("false"), \dv{B}("true")). No
+unsettled entry bears: g(true) has the value the sentence gives, so kk:t13-fn-no-equation's point is
+not met.
+What kore.k answers. It holds the sentence also as an equality of g, g(B) = not(B), reading the
+right side through \and with \top (rule readand-equality-side, READAND), and since not carries a hook
+the sentence is one over a hook that hbKeep (section 9) does not decide, B being a variable: g's
+application answers the ticket KK-WAVE0-S2-HOOK-EQ (k-rust-a8's ruling of 2026-11-30, KDEQOFF;
+native/TICKETS.toml), under a native/FLOW.toml expectation waiver.
+What this control kills. readand-equality-side-unread (MUTATIONS.toml) holds no equality of g, the
+right side \and(g(B), \top) being no application as written, while readAxiom still counts the
+sentence read: g(true) is then an application of a function no sentence gives a value, and the
+mutant answers kk:t13-fn-no-equation's residual, the final c(g(true), true), a value the text does
+not give: in every model g(true) is false.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))''']
