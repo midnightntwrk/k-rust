@@ -12254,9 +12254,12 @@ module KORE-NATIVE
   syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
   rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (endOrForeign(E) andBool signOrForeign(G))
   // t495's described at bytes2int (rule t495-int2bytes-described's argument): an order, a signedness
-  // or both whose id names no constant, each read at both of its place's constants.
+  // or both whose id names no constant, each read at both of its place's constants. With
+  // endOrForeign and signOrForeign, "not both a constant" is "E or G is \"\"", written so that the
+  // condition is the negation of the constant rules' isEndian(E) andBool isSign(G) (BYTESEND: the
+  // critical-pair check found the two apart only through isEndian's and isSign's definitions).
   rule [t495-bytes2int-described]: b2iVal(B, E, G) => b2iDesc(B, E, G)
-    requires endOrForeign(E) andBool signOrForeign(G) andBool (E ==String "" orBool G ==String "")
+    requires endOrForeign(E) andBool signOrForeign(G) andBool notBool (isEndian(E) andBool isSign(G))
   syntax Bool ::= endOrForeign(String)  [function, total, symbol(endOrForeign)]   // a constant of the order's place, or no constant ("")
                 | signOrForeign(String) [function, total, symbol(signOrForeign)]
   rule endOrForeign(E) => isEndian(E) orBool E ==String ""
