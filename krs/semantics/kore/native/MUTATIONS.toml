@@ -275,8 +275,8 @@ id = "declaration-scope-unchecked"
 misunderstanding = "a symbol sentence's argument and result sorts need no declaration in its module's scope (definition condition 2b off)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
-  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), aliasesFail(names(So, Sy), Ss))"
 
 [[mutation]]
 id = "undeclared-use-unchecked"
@@ -295,8 +295,8 @@ id = "alias-unchecked"
 misunderstanding = "an alias sentence's left side and right side are not checked against its declaration (definition conditions 4a to 4d off)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
-  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), false)"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), false)"
 
 # t691-zero-operand-accepted-taken is retired by construction (AUDIT4; k-rust-a8's rule of 2026-12-01:
 #   a ticket answer is never a kill; its one kill, c1914-kdt691-assoc-no-operand, was kore.k's refusal
@@ -728,8 +728,54 @@ id = "t481-named-before-t751-taken"
 misunderstanding = "k-rust-a8's ruling (3) on ASSOCSTR is not taken: where kk:t481-recursive-alias's refusal (an axiom of $MODULE's scope applies a recursive alias) and kk:t751-string-literal-pattern's (an axiom of the scope is a string literal alone) both stand, t481 is named, by String order of the entries' ids (against the ruling: the refusal named is the one resting on the fewest unsettled readings; t751 is settled and refuses under every reading of t481's point, while t481 is unsettled and refuses only under its default reading undefined, so t751 is named). The edit is rule [t751-before-t481], whose literal test no longer sets t481's refusal aside. native/controls/c3506-alias-rec-literal-axiom kills it: refused naming kk:t481-recursive-alias against refused naming kk:t751-string-literal-pattern"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t751-before-t481]: litStands(C, Ax) => litRefused(recLifted(C) &&C literalAxioms(Ax))'''
-  replace = '''rule [t751-before-t481]: litStands(C, Ax) => litRefused(C &&C literalAxioms(Ax))'''
+  find = '''rule [t751-before-t481]: litStands(C, Ax, Lc) => litRefused(recLifted(C) &&C literalAxioms(Ax) &&C Lc)'''
+  replace = '''rule [t751-before-t481]: litStands(C, Ax, Lc) => litRefused(C &&C literalAxioms(Ax) &&C Lc)'''
+
+[[mutation]]
+id = "t751-alias-literal-left-out-taken"
+misunderstanding = "An alias of $MODULE's scope whose right side is a string literal standing alone, alias lit{}() : S where lit{}() := \"x\", is left out and the module's theory read without it, against kk:t751-string-literal-pattern (5) (e5's sentence at dd24cf4fdb, settled): whether the literal fails definition condition 4c or falls outside it is unstated, and either way the text has no meaning (an alias failing 4c has none, kk:t419-alias-sentence (2); a theory one of whose patterns is a literal alone is no theory, t751 (3)), so the run asked of the module has no answer, refused naming t751 (t751 (7)). The edit is rule [t751-alias-literal-refuses] (kore.k section 15, lane SINGLESA2), which no longer carries t751's refusal for such an alias, so the theory is read as if the alias were not there. native/controls/c3507-alias-literal-body kills it by value (SINGLESA3, measured once: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect): refused naming kk:t751-string-literal-pattern against go's step to done, done({done()}). [premise: request]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t751-alias-literal-refuses]: aliasLiterals(ListItem(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString)) L:List)
+    => partial(stringLiteralPattern()) &&C aliasLiterals(L)'''
+  replace = '''rule [t751-alias-literal-refuses]: aliasLiterals(ListItem(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString)) L:List)
+    => aliasLiterals(L)'''
+
+[[mutation]]
+id = "t832-fixpoint-body-ill-taken"
+misunderstanding = "An alias's right side \\mu{}(@Z:S, Q) is read as no valid pattern of any sort (ill-sorted, pattern condition 4 failing), against kk:t832-alias-fixpoint-right-side (1), (3) (settled): by kk:t690-mu-nu-meaning (1) the implicits' signature \\mu{}(@X:S, S) : S gives the pattern its variable's sort, the right side is valid where Q is a valid pattern of S, and 4c's comparison is decided. The edit is rule [t832-fixpoint-body] (kore.k section 15, lane SINGLESA2), whose verdict on the right side becomes ill. native/controls/c95-alias-validity-undecided kills it by value (SINGLESA3, measured once: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect): a => b, b final, {b}, against refused naming kk:t412-ill-sorted-application. [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t832-fixpoint-body]: aliasBody(Ns, \mu { } ( V:KoreSetVar , Q:KorePattern ), _) => bodyCheck(fixBodySort(Ns, V, Q))'''
+  replace = '''rule [t832-fixpoint-body]: aliasBody(_, \mu { } ( _:KoreSetVar , _:KorePattern ), _) => ill'''
+
+[[mutation]]
+id = "t690-fixpoint-sort-unread"
+misunderstanding = "A \\mu or \\nu whose body is not its bound variable is given no sort, as kore.k did before SINGLESA2, against kk:t690-mu-nu-meaning (1) (settled): the implicits' signature \\mu{}(@X:S, S) : S makes the pattern, its variable and its body of the variable's sort. With no sort, an alias's 4c is never seen to fail at a fixpoint right side (resultIs reads no sort), so an alias declared at another result sort than its \\mu's is read as valid. The edit is rule [t690-fixpoint-sort] (kore.k section 4), which answers no sort again. native/controls/c4450-alias-fixpoint-other-sort kills it by value (SINGLESA3, measured once: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect): refused naming kk:t419-alias-sentence (4c fails, kk:t832-alias-fixpoint-right-side (3)), against a => b, {b}. [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t690-fixpoint-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern)
+    => sorted(T, partial(ticketFixpoint()) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, T))'''
+  replace = '''rule [t690-fixpoint-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern)
+    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))'''
+
+[[mutation]]
+id = "t91-set-variable-empty-unchecked"
+misunderstanding = "A sentence with a free set variable is not tested at the assignment of the empty set, as kore.k did before SINGLESA3, against kk:t91-set-variable-lemmas (settled): a sentence holds at every assignment of a set of elements to its set variable, the empty set among them; there an application over the variable denotes nothing (kk:t308-rule-rhs-bottom-inside [ruling] (1), kk:t10-fn-innermost (2)), so an equation equating it with a term that has a value, or a rewrite axiom whose right side is so empty from a left side that has one, fails in every model and the text has none. The edit is rule [t91-set-variable-empty] (kore.k section 5, after t840's check), which then finds no such sentence. native/controls/c4452-setvar-eq-empty-unapplied kills it by value (SINGLESA3, measured once: krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect): nomodel(kk:t91-set-variable-lemmas) against a's step to b, done({b}), f(@X) = b being read as f's equation and never applied. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t91-set-variable-empty]: svEmptyNoModel(Fa, St, Hs) => svEmptyStated(Fa, St) orBool svEmptyRules(Fa, Hs)'''
+  replace = '''rule [t91-set-variable-empty]: svEmptyNoModel(_, _, _) => false'''
+
+[[mutation]]
+id = "t336-ite-sentence-unread"
+misunderstanding = "A sentence of the text's own that applies a KEQUAL.ite symbol at a sort instance, \\equals(ite{N}(true, X, Y), X) with Y an element variable or a read literal, is left unread, as kore.k did before SINGLESA3, against kk:t336-ite-own-hook [ruling] and reason (4) with kk:t32-keq-ite at the instance (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)) and kk:t30-hooks-strict: the left side is the chosen branch at every valuation, so the sentence is true of the hook's value, adds no value and denies no model. The edit is rule [t336-ite-sentence-true] (kore.k section 11, KEQSLICE), which then reads no such sentence, so the hook is applied nowhere the sentence's symbol is (eqTicket at iteStrict). native/controls/c624-keqite-sentence-applies was the expected killer (end {c(1)}). Survivor, needs killer (SINGLESA3, measured once: krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect): at c624 the mutant answers the ticket KK-WAVE0-S2-HOOK-EQ, which is no kill (OVERASK), and c620-keqite-values and c730-keqite-in-equation are equal; a killer needs a text where the unread sentence changes a value or a no model. [premise: kequal]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t336-ite-sentence-true]: iteTrueEq(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))), Z:KorePattern)
+    => iteHolds(At, argOf(At, C, hargs(.List)), X, Y, Z)'''
+  replace = '''rule [t336-ite-sentence-true]: iteTrueEq(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))), _:KorePattern)
+    => false'''
 
 [[mutation]]
 id = "t409-unread-is-50-taken"
@@ -1714,8 +1760,8 @@ misunderstanding = "the axioms of $MODULE's theory are read through their aliase
   replace = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad) ~> errCx(Sy, At, Cs) </k>'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z) </k>'''
-  replace = '''rule <k> (aliasRead(axExp(Ax, Cx, Z), C, Ad) ~> Ec:ErrCx) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx &&C errataCheck(Ec, Ax), keptAxioms(Ec, Ax), Z) </k>'''
+  find = '''rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z, aliasLiterals(values(Ad))) </k>'''
+  replace = '''rule <k> (aliasRead(axExp(Ax, Cx, Z), C, Ad) ~> Ec:ErrCx) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx &&C errataCheck(Ec, Ax), keptAxioms(Ec, Ax), Z, aliasLiterals(values(Ad))) </k>'''
 
 # --- the decided defaults at INT.pow and INT.powmod (KD-POW; KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27)
 # h2-pow-negative-guard-dropped (no value at every B < 0) is removed: it is t202-no-value-taken
@@ -6335,3 +6381,32 @@ misunderstanding = "UNSTG4: the rule t423-condnf-inj-head is removed: a ground l
     => splitVerdict(`kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), S, match(facts(Fu, Di, In, At, Sy), `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts)))'''
   replace = '''  rule [t423-condnf-inj-head]: splitTest(facts(_, _, _, At, Sy), Sg, `kore'App`(G:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
     => noSplit'''
+
+[[mutation]]
+id = "t312-binder-as-condition-taken"
+misunderstanding = "an \\exists over an element variable that its body does not hold is read as a condition that no witness meets, so it denotes the empty set (against kk:t312-eq-exists-unconfined [ruling] (3), settled: every sort has an element in every model, so \\exists Z. P denotes P's set where Z is not free in P, and the binder adds no condition). One edit, at the labelled rule t312-exists-unconfined (kore.k section 7, lane SINGLESA): ev answers no value for the \\exists instead of reading its body. native/controls/c3623-rename3-connective-eq-rhs kills it: f(X) = \\exists Z. X makes f(a) a, end {a()}; under the mutant f(a) has no value. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t312-exists-unconfined]: ev(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, T:KoreSort) , P:KorePattern ))
+    => ev(Cx, Sg, Stk, Th, P)'''
+  replace = '''rule [t312-exists-unconfined]: ev(_, _, _, _, \exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, T:KoreSort) , P:KorePattern ))
+    => vals(.List)'''
+
+[[mutation]]
+id = "t750-witness-equals-fails-taken"
+misunderstanding = "a premise's \\exists Y. (Y = X /\\ ..), Y bound by no \\in conjunct and X an element variable the valuation binds, is read as failing for want of a witness (against kk:t750-element-variable (2), (3): X denotes one element at the valuation, so \\equals(Y, X) holds at exactly that value of Y, which is the \\exists's witness). One edit, at the labelled rule t750-exists-witness-equals (kore.k section 7, bindIns, lane SINGLESA; its mirror t750-exists-witness-equals-r, the other operand order, is untouched, as no control writes that order). native/controls/c3622-rename3-exists-witness-premise kills it: the premise \\exists Y. Y = X holds at every x, so f(a) is c(), end {c()}; under the mutant the premise fails and no equation gives f(a) a value. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+               Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(Y, S) , `kore'ElemVar`(X, S) )), J)'''
+  replace = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th, Cs, Rest, jAnd(J, jFails))'''
+
+[[mutation]]
+id = "priority-escape-raw-taken"
+misunderstanding = "a priority attribute's string literal is read as its written text, escapes undecoded, so priority{}(\"\\x35\") states no numeral (badNum, kk:t409-priority-not-numeral's unstated), against KORE's string literal, which denotes the string its escapes write (\"\\x35\" is \"5\"). One edit, at the labelled rule priority-escape-decoded (kore.k section 2, lane SINGLESA). native/controls/c4451-priority-escape-orders-rules kills it by value (SINGLESA2, measured once: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect): a => b at priority{}(\"\\x35\") and a => c at priority{}(\"10\"), decoded 5 before 10, end {b}; the mutant answers refused(kk:t409-priority-not-numeral). c3624-rename3-attr-eq-escape does not tell them apart (f has one equation, so a number left unstated orders nothing there). [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [priority-escape-decoded]: priorityEsc(true, S) => priorityDec(decodeLit(S))'''
+  replace = '''rule [priority-escape-decoded]: priorityEsc(true, S) => priorityEsc(false, S)'''

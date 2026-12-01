@@ -252,14 +252,6 @@ cites = "kk:t191-eq-rhs-unbound-var"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "t191 (settled) and t750 (3): the equation f() = c(Y) holds at every element of S, so f() is both c(a) and c(b), two one-element sets that do not meet: the text has no model; kore.k evaluates f() by the equation and meets Y unbound in its right side, which it does not read, and answers the form ticket of an unbound variable"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3621-rename2-setvar-eq-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SETVAR\\\"\",\"String\"))" } }] }
-cites = "kk:t91-set-variable-lemmas"
-ticket = "KK-WAVE0-S2-SETVAR"
-reason = "t91 (settled): the equation f(@X) = c() holds at every set of S's elements, and at the empty set f(@X) denotes nothing while c() denotes one element, so the text has no model; kore.k evaluates f(a) by the equation, whose argument pattern @X it does not read, and answers the form ticket of a set variable"
-
 # SMALLI3: c94's alias binder is renamed (rule t480-binder-renamed), and the rule's right side is
 # then an \exists, a form kore.k does not read at a rule's side. `reaches` by krust krun of kore.k at
 # kdsmalli3 (mac-worker) plus answer.ts.
@@ -276,24 +268,11 @@ reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y wit
 # t840-and-not-axiom; kk:t840-axiom-denotes-empty-set), so they have no waiver.
 
 # KDRENAME3 (k-rust-a8's rulings of 2026-11-30): c3622 pins a premise's \exists-bound variable that no
-# \in binds (bound, unwitnessed: KK-WAVE0-S2-EXISTS-WITNESS, not -UNBOUND-VAR), and c3623 a right
-# side's \exists (KK-WAVE0-S2-CONNECTIVE in an equation). Both ends are values by settled entries.
-# `reaches` by krust krun of kore.k at kdrename2 plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3622-rename3-exists-witness-premise/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "the premise \\exists Y. Y = X holds at every element x of S (Y at x), so the equation states f(x) = c() at every x and f(a) is c(); kore.k judges the premise, meets Y bound by the \\exists and bound by no \\in conjunct, and lacks a witness for it"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3623-rename3-connective-eq-rhs/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t312-eq-exists-unconfined"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "t312 (3) (settled): a binder over a sort with elements that the body does not hold adds no condition, so f(x) = x at every x and f(a) is a; kore.k evaluates f(a) by the equation and meets the right side's \\exists, a connective ev does not read"
+# \in binds, and c3623 a right side's \exists. Both ends are values by settled entries. Since lane
+# SINGLESA (2026-12-02) both reach them, so they have no waiver: c3622 by rule
+# [t750-exists-witness-equals] (the \exists-bound Y equated with the bound X takes X's value, its one
+# witness), c3623 by rule [t312-exists-unconfined] (a binder over a variable the body does not hold
+# adds no condition, kk:t312-eq-exists-unconfined (3)).
 
 # KDTFROUNDFIX (2026-12-02; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): exp, sin, cos and
 # atan at a finite nonzero operand (kk:t725-float-exp-sin-cos-atan (4)) and atan2 at an irrational
@@ -321,15 +300,9 @@ cites = "kk:t532-float-atan2"
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
 reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 0.0) is pi/2 rounded to binary64, so the end is {c(1.5707963267948965579989817342720925807952880859375p53x11)}; kore.k routes the quarter turn to nearest-even (rule t532-irrational-angle-rounding-unread) and cannot compute the datum, so it answers the ticket"
 
-# KDRENAME3: c3624 pins an equation's unread mark (a priority string with an escape) at the rule
-# attribute's ticket, KK-WAVE0-S2-ATTR (KK-EQ-S1 before).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3624-rename3-attr-eq-escape/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t12-eq-priority-owise"
-ticket = "KK-WAVE0-S2-ATTR"
-reason = "f has one equation, so its priority orders it against none and f() = c() stands whatever number its attribute names; kore.k does not decode a priority string with an escape and answers the rule attribute's ticket"
+# KDRENAME3: c3624 pinned an equation's priority string with an escape at the rule attribute's
+# ticket, KK-WAVE0-S2-ATTR. Since lane SINGLESA kore.k decodes the literal once and reads its string
+# (rule priority-escape-decoded: "\x35" is "5"), so c3624 reaches its end {c()} and has no waiver.
 
 # A sentence no reader takes beside the split (SPLITGATE2, k-rust-a8's ruling (B) of 2026-11-30):
 # since rule t423-condnf-unread kore.k keeps the ticket where a stated sentence it does not read
@@ -607,14 +580,6 @@ cites = "kk:t411-rewrite-free-set-variable"
 ticket = "KK-SETVAR-RHS"
 reason = "under t411's decided default model-condition the closure admits a cross step a(z) to b(m) at {z, m} that the text does not fix, so two models alike in every pattern without \\next have different finals: undetermined by t423 (7) (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c403-setvar-rhs-only/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
-cites = "kk:t91-set-variable-lemmas"
-ticket = "KK-SETVAR-RHS"
-reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's range including the empty set (t91), where it asks a's element for a successor in no set: the text has no model under every reading (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
-
 # c2206-worseev-t12-default-nomodel-beside-ticket had an expectation waiver here (ticket
 # KK-EQ-TOTAL-ATTR at h(go), kept beside a t836 no model by rule worseev-other-id-not-text); since
 # T465 (2026-12-01) kore.k gives h(go) t465's one value and the control ends at its [default_end],
@@ -760,19 +725,6 @@ cites = "kk:t340-hook-eq-values"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "t340 (settled, no-model): at x = 3 the hooks give times(times(3, 2), times(4, 1)) = 24, an integer distinct from 0 (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k reads the Int variable at 0, 1, -1 and 2 only, finds no witness, and answers the interim hook-equation ticket at times(3, 4)"
 
-# KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
-# sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
-# so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
-# interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; iteStrict's eqTicket). The work that closes it
-# is the per-instance reading of such a sentence (TICKETS.toml, KK-ITE-SENTENCE-PER-INSTANCE).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c624-keqite-sentence-applies/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t336-ite-own-hook"
-ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
-reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
-
 # RANGEMAP.elementRng declared at (Range, N) : R, a signature K's text does not state (T469PSIG; a8's
 # ruling of 2026-11-30): under the registry's decided hook-carries (kk:t207-hook-result-sort (7)) elem
 # is the library operation at its declared sorts, so the default end is {g(m1, m2)}, the two range
@@ -814,19 +766,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-I
 cites = "kk:t831-inj-ctor-common-lower"
 ticket = "KK-WAVE0-S2-INJ"
 reason = "settled (kk:t831-inj-ctor-common-lower): Lbla{}() passes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s test and A is not below or equal to B, so t831 [ruling.kore] (1) states inj{A,T}(a) apart from every inj{B,T}(y); the start inj{B,T}(b) is outside r's left side and final, the end {inj{B,T}(b)}; kore.k section 16 (matchOther, injInjBy) does not read the sentence at a pair with a common lower sort and answers KK-WAVE0-S2-INJ"
-
-# An alias whose right side is \mu{}(@Z:SortS{}, X:SortS{}), applied by no pattern (e5, lane B2b):
-# kk:t832-alias-fixpoint-right-side rules the text valid, the fixpoint being of its variable's sort,
-# the declared one (kk:t690-mu-nu-meaning (1)), and the unapplied alias adds no sentence: a steps to
-# b, the end {b}. kore.k does not read a fixpoint's sort and answers that 4c is undecided. The work
-# that closes it is reading \mu and \nu's sort by the implicits' signature.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c95-alias-validity-undecided/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-VALIDITY-UNDECIDED-4C\\\"\",\"String\"))" } }] }
-cites = "kk:t832-alias-fixpoint-right-side"
-ticket = "KK-VALIDITY-UNDECIDED-4C"
-reason = "settled (kk:t832-alias-fixpoint-right-side): the right side \\mu{}(@Z:SortS{}, X:SortS{}) is a valid pattern of SortS{}, the declared result sort, so definition condition 4c holds and the text is valid; no pattern applies fix, so it adds no sentence, a => b steps a to b and b is final; kore.k does not read a fixpoint's sort and answers KK-VALIDITY-UNDECIDED-4C"
 
 # A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
 # every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
@@ -1202,18 +1141,6 @@ reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point)
 # kk:t838-string2json-valid-text-grammar's grammar, written in K (jsonValid, kore.k section 11; no host
 # hook): c1320 and c1321 equal their ends (krust 48414cea98 krun of kore.k at kdjsonk, answer.ts
 # --expect; main's kore.k answers KK-WAVE0-S2-HOOK at both), and their waivers are gone.
-
-# An alias whose right side is a string literal alone (ALIAS, 2026-11-30; e5's sentence of
-# kk:t751-string-literal-pattern (5) at dd24cf4fdb): whether it fails 4c is unstated, with no
-# reading, and the text has no theory under either answer. kore.k answers the literal's own ticket,
-# as at a literal operand (one construct, one ticket), not KK-VALIDITY-UNDECIDED-4C.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3507-alias-literal-body/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\"))" } }] }
-cites = "kk:t751-string-literal-pattern"
-ticket = "KK-WAVE0-S2-STRING"
-reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string literal alone leaves 4c unstated, and under either answer the text has no theory (t751 (3); t419 (2)), so the request of the module holding the alias is refused naming t751; kore.k does not decide 4c at a literal and answers the literal's ticket, as it does at a literal operand"
 
 # KDSIDE3 (2026-12-01): kore.k reads a left side's \exists of a predicate in which its variable is not
 # free (rule t234-lhs-pred-read; kk:t782-unification-world, every carrier non-empty): c1063 equals its

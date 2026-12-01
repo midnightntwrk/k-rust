@@ -20,10 +20,10 @@ each and apart; a => b steps a to b (kk:t02-step-successors [ruling.kore] (2) an
 from a, is no source of the rule, so it is final (kk:t06-final-configuration). The written no-junk
 and apart axioms already state what the constructor{}() attributes could add under any reading of
 kk:t396-ctor-attribute-alone, so no reading parts the end. The end: {b}.
-What kore.k computes. It does not read a fixpoint's sort, so it does not decide 4c here, and answers
-unsupported("KK-VALIDITY-UNDECIDED-4C"), held by the expectation waiver in native/FLOW.toml until it
-reads the sort of \mu and \nu by the implicits' signature. Before KK-ALIAS-2 it was the fixpoint's
-construct ticket, KK-WAVE0-S2-FIXPOINT.
+What kore.k computes. Since SINGLESA2 it reads a fixpoint's sort by the implicits' signature
+([t690-fixpoint-sort]) and an alias's fixpoint right side by its body ([t832-fixpoint-body]), so it
+decides 4c here and gives {b}. Before, it answered unsupported("KK-VALIDITY-UNDECIDED-4C"), and before
+KK-ALIAS-2 the fixpoint's construct ticket, KK-WAVE0-S2-FIXPOINT.
 '''
 
 [[end]]
