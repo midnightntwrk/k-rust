@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1130-kdcollq2-t451-lists-value-order.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lanes KDCOLLQ2 and KKCOLLQ2b: MAP.keys_list, MAP.values and SET.set2list where no order is reached
@@ -13,23 +14,42 @@
 #   (SortKItem{}). merge, bind, empty, cat, el, nil, lcat, li and lnil are the units, elements and
 #   concatenations of M, T and L by their hooks; kl at (M) : L (MAP.keys_list), vals at (M) : L
 #   (MAP.values) and s2l at (T) : L (SET.set2list), each declared as K's text declares its operation
-#   (domains.md:349, 365, 1069), so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k
-#   are constructors, so k(1), k(2) and k(5) are three elements, pairwise apart (t405 [ruling] (D);
-#   kk:t396-ctor-attribute-alone's decided default). The Map concatenation written joins maps with no key
-#   in common (kk:t36-map-concat not reached).
+#   (domains.md:349, 365, 1069), so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. r and k
+#   carry constructor{}() and the text writes no axiom: no apart axiom and no no-confusion axiom of k.
+#   1, 2 and 5 are three elements of N (t405 [ruling] (D)), so k(1), k(2) and k(5) are pairwise apart
+#   exactly where k is injective, which no sentence of the text states (below).
 #   The start is r(kl(bind(k(1), k(5))), kl(empty), vals(merge(bind(k(1), k(5)), bind(k(2), k(5)))),
 #   vals(empty), s2l(el(k(1))), s2l(nil)).
 #   What every reading states (kk:t451-collection-member-order (1), (3); kk:t206-collection-order-choice
 #   (2)). keys_list lists each key once, values the value of each binding once per key, so a value two
-#   keys share twice, and Set2List each member once, a list whose set is S, total. So the arguments are
-#   ListItem(k(1)), .List, ListItem(k(5)) ListItem(k(5)), .List, ListItem(k(1)), .List under every
-#   reading of t451 and under every interpretation of each: no order is reached at one member or none,
-#   and the two values of argument 3 are one element, so both orders of the keys give one list. No
-#   reading of an unsettled entry parts the end, which is settled at the KORE level (../SCHEMA.md 2.3,
-#   "Which end"; as c420-nd-choice-one at a set of one). r of those values is one value, final
-#   (kk:t06-final-configuration), its Lists in SCHEMA 2.3's normal form.
-#   It kills the mutant t451-values-refuses-when-one-value, which refuses at values whatever the values
-#   are: taken, refused("kk:t451-collection-member-order") at argument 3.
+#   keys share twice, and Set2List each member once, a list whose set is S, total. No order is reached at
+#   one member or none, and the two values of argument 3 are one element, so both orders of the keys give
+#   one list: t451 parts nothing here (as c420-nd-choice-one at a set of one).
+#   Where k(1) and k(2) are apart, then, the arguments are ListItem(k(1)), .List, ListItem(k(5))
+#   ListItem(k(5)), .List, ListItem(k(1)), .List, and r of those values is one value, final
+#   (kk:t06-final-configuration), its Lists in SCHEMA 2.3's normal form: the finals below.
+#   The apartness, in strict mode and in default mode. Arguments 1, 2, 4, 5 and 6 need no apartness; argument
+#   3 does. merge(bind(k(1), k(5)), bind(k(2), k(5))) is a map of two keys only where k(1) and k(2) are
+#   two elements; were they one, its two bindings would share their key, and merge would have no value
+#   there (kk:t36-map-concat, settled: no value where the maps have a key in common), nor would values of
+#   it or the start: the finals above, which denote a state, would not be the end. No sentence of the
+#   text states the two apart: they are apart by k's injectivity, which no sentence states and the
+#   attribute constructor{}() does (kk:t396-ctor-attribute-alone reason (4): k heads no equation and no
+#   sentence equates k-terms, so each of t396's four readings states it at k; the readings agree here and
+#   none states k(1) and k(2) one element). So the derivation of the finals uses what the unsettled
+#   t396 states of the attribute alone, and the end rests on t396 at the KORE level, which an end settled
+#   at that level does not (../SCHEMA.md 2.3, "Which end": its derivation uses no reading of an unsettled
+#   entry). Where the apartness of two constructors rests on constructor{}() alone the strict end is open
+#   on t396 (the settled kk:t836-written-facts-no-denotation (4a'), "Narrowed"; k-rust-a8's ruling
+#   T396UNIFY-3, 2026-12-01, on this control). So the strict end is open on t396, and in default mode,
+#   under t396's decided default constructors-unless-equated (k heads no equation, so its injectivity is
+#   stated), the end is the finals above, the [default_end] below. Before T396UNIFY-3 this argument read
+#   the apartness as t396's decided default and the end as settled in both modes; that was wrong in
+#   strict mode. k also carries injective{}() (kk:t493-injective-attribute-alone), whose readings
+#   injectivity-axiom and injectivity-unless-equated state k's injectivity too and attribute-only and
+#   unique-output do not; the end names t396 alone, the route T396UNIFY-3 rules.
+#   It kills, in default mode, the mutant t451-values-refuses-when-one-value, which refuses at values
+#   whatever the values are: taken, refused("kk:t451-collection-member-order") at argument 3.
 
 [inputs]
 DEF = { "$file" = "c1130-kdcollq2-t451-lists-value-order.kore" }
