@@ -362,8 +362,8 @@ strict = false
 "kk:t478-memset-empty-in-range#description" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t478-memset-empty-in-range#letter" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t478-memset-empty-in-range#rest" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
-"kk:t481-recursive-alias#least-fixpoint" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
-"kk:t481-recursive-alias#undefined" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
+"kk:t481-recursive-alias#least-fixpoint" = { status = "recorded-no-mutation" }
+"kk:t481-recursive-alias#undefined" = { status = "covered-with-recorded" }
 "kk:t491-anywhere-production-value#is-value" = { status = "equivalent" }
 "kk:t491-anywhere-production-value#may-denote-nothing" = { status = "equivalent" }
 "kk:t493-injective-attribute-alone#attribute-only" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
@@ -550,6 +550,13 @@ strict = false
 "kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
 "kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t825-float-exponent-subnormal#field" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
+# kk:t829-mint-literal-suffix-against-marks (2026-12-01): waits on its KCore row; kore.k answers
+# KK-WAVE0-S2-MINT-WIDTH there (controls c1582, c1583, c1584).
+"kk:t829-mint-literal-suffix-against-marks#literal-width" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
+"kk:t829-mint-literal-suffix-against-marks#marks-width" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "no-citing-rule"] }
+# kk:t834-json2string-object-non-entry (2026-12-01): waits on its KCore row; kore.k answers KK-WAVE0-S2-JSON-ARG there.
+"kk:t834-json2string-object-non-entry#converted" = { status = "uncovered", waits_on = "KDEFAULTS", gap = ["no-mutant", "no-citing-rule"] }
+"kk:t834-json2string-object-non-entry#syntax" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
 "kk:t90-float-literal-forms/literal-forms#productions" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/literal-forms#prose-form" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
