@@ -41,9 +41,9 @@ pub use crate::collection_role::{
     CollectionKind, CollectionRole, RoleDeclaration, misfit as collection_role_misfit,
 };
 pub(crate) use bytes::constant_marks_part;
-pub(crate) use string::stated_no_value_entry;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
+pub(crate) use string::stated_no_value_entry;
 
 pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
@@ -956,9 +956,10 @@ pub fn chosen_value(
                 _ => None,
             }
         }
-        "JSON.json2string" => {
-            fires(ChosenClass::JsonText, matches!(outcome, HookOutcome::Value(_)))
-        }
+        "JSON.json2string" => fires(
+            ChosenClass::JsonText,
+            matches!(outcome, HookOutcome::Value(_)),
+        ),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
             float::root_outside_domain(arguments),
@@ -3140,6 +3141,16 @@ pub(crate) enum Stated {
     /// under every interpretation and so under this reading: it is the reading's answer,
     /// recorded, with no gap, in every mode.
     Nothing,
+    /// The reading states that the application has a value at defined arguments and leaves
+    /// which one unnamed (kk:t809-float-rem-special-operands' `nan-operand-nan`, "a NaN of the
+    /// operands' format, which NaN datum not named"; kk:t143-float-special-operands' `abs-nan`
+    /// and `neg-nan`). Computing a datum there would state more than the reading: the
+    /// application left unevaluated is its answer, defined wherever its arguments are
+    /// ([`arguments_defined`]) whatever the symbol's declaration, since the reading, not the
+    /// declaration, gives it its value. Recorded, with no gap, in every mode. What the reading
+    /// does state of that value is kept beside the application by the hooks that read it as an
+    /// operand: at a Float NaN point, that it is a NaN of the operands' format (`float::SomeNan`).
+    Unnamed,
 }
 
 /// How a hook's evaluator answers at `point`, an open point of the application whose argument
@@ -3198,6 +3209,42 @@ fn at_open_point(
 ) -> HookResult<BuiltinResult> {
     let readings: Vec<_> = readings.iter().map(|reading| (point, *reading)).collect();
     at_open_points(point, &readings, at, outcome)
+}
+
+/// The declaration reading of a hook application at arguments where no sentence of K's text and
+/// no decided row states a value, so that only the applied symbol's declaration constrains it
+/// (kk:t405-hook-attribute (14)). `at` holds the application, `detail` says why no sentence
+/// reaches it.
+///
+/// - Declared `total` ([`declared_total`]): the declaration states exactly one value, which no
+///   sentence names (kk:t296-total-silent-hook (1), (3)). The application left unevaluated is
+///   that value, defined wherever every argument is ([`arguments_defined`]). Nothing is open, so
+///   no reading is taken or recorded and nothing stops, in every mode.
+/// - Otherwise the symbol is a function, so the application has at most one value, and whether
+///   it has one is kk:t468-rand-uuid-results's point, decided `rest`
+///   ([`crate::open_point::OpenPoint::RANDOM_AND_UUID_RESULTS`]), read as [`at_open_point`]
+///   says: a default-mode run records `rest` and leaves the application unevaluated, its
+///   definedness unknown; a strict run stops; work in no scope withholds.
+///
+/// A row that states a value at such arguments is no declaration reading: there the hook's
+/// evaluator owes that value, and an evaluator krust lacks is its ticket, never this.
+pub(crate) fn declaration_reading(at: &Term, detail: &str) -> HookResult<BuiltinResult> {
+    if declared_total() {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "{detail}: declared total, the application has exactly one value, which no \
+                     sentence names (kk:t296-total-silent-hook)"
+                ),
+                defined: arguments_defined(),
+                defined_at_defined_arguments: true,
+                point: None,
+            },
+        ));
+    }
+    let point = crate::open_point::OpenPoint::RANDOM_AND_UUID_RESULTS;
+    let reading = crate::open_point::chosen_reading(point, false);
+    at_open_point(point, &[reading], at, || None)
 }
 
 /// [`at_open_point`] where the outcome rests on the readings of several parameters: `readings`
@@ -3340,6 +3387,17 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
+            Some(Stated::Unnamed) => {
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    detail: format!(
+                        "the application is at the open point {point}, where the reading taken \
+                     gives it a value it does not name"
+                    ),
+                    defined: arguments_defined(),
+                    defined_at_defined_arguments: true,
+                    point: Some(point),
+                })
+            }
             // The reading taken computes nothing here. Under `rest` (a default's) the
             // application left unevaluated with its definedness unknown is the reading's answer:
             // `rest` holds of the application only what holds under every interpretation, which
@@ -3623,6 +3681,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_ARITH_NAN_OPERAND,
         OpenPoint::FLOAT_ARITH_MIXED_FORMATS,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
+        OpenPoint::RANDOM_AND_UUID_RESULTS,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
         OpenPoint::BYTES_NEGATIVE_START,
@@ -7143,7 +7202,8 @@ mod tests {
                 "-1.40129846e-45p24x8",
                 float_term("-0e+00p24x8"),
             ),
-            ("FLOAT.floor", "NaN", float_term("NaNp53x11")),
+            // Moved: floorFloat(NaN) was IEEE 754's NaN, which no sentence states; it is the
+            // declaration reading now (`float::unary`).
         ];
 
         for (hook, argument, expected) in cases {
@@ -7249,7 +7309,7 @@ mod tests {
             ("4.0f", 2, "2.00000000e+00p24x8"),
             ("2.0", 2, "1.4142135623730951e+00p53x11"),
             ("-4.0f", 2, "NaNp24x8"),
-            ("NaN", 2, "NaNp53x11"),
+            // Moved: rootFloat(NaN, 2) was rootn's NaN; the declaration reading now.
             ("Infinityf", 2, "Infinityp24x8"),
             ("-Infinity", 2, "NaNp53x11"),
             ("8.0f", 3, "2.00000000e+00p24x8"),
@@ -7299,8 +7359,8 @@ mod tests {
     #[test]
     fn float_min_max_and_comparisons_follow_k_ieee_contracts() {
         let float_cases = [
-            ("FLOAT.min", "NaNf", "2.0f", "2.00000000e+00p24x8"),
-            ("FLOAT.max", "2.0", "NaN", "2.0000000000000000e+00p53x11"),
+            // Moved: minFloat(NaNf, 2.0f) and maxFloat(2.0, NaN) were fp.min's and fp.max's
+            // other operand; the declaration reading now (`float::max_min_nan`).
         ];
         for (hook, left, right, expected) in float_cases {
             assert_eq!(
@@ -7361,7 +7421,7 @@ mod tests {
             ("FLOAT.max", "2.0", "0.1f", "2.0000000000000000e+00p53x11"),
             ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
             ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
-            ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
+            // Moved: maxFloat(NaNf, 2.0) gave 2.0; a NaN operand is the declaration reading now.
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
@@ -7421,7 +7481,7 @@ mod tests {
         let cases = [
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
             ("Infinity", 24, 8, "Infinityp24x8"),
-            ("NaN", 24, 8, "NaNp24x8"),
+            // Moved: roundFloat(NaN, 24, 8) was IEEE 754's NaN; the declaration reading now.
         ];
         for (value, precision, exponent_bits, expected) in cases {
             assert_eq!(
@@ -8501,7 +8561,7 @@ mod tests {
         }
         for (hook, left, right) in [
             ("FLOAT.min", "1.0", "-0.0"),
-            ("FLOAT.min", "NaN", "0.0"),
+            // Moved: minFloat(NaN, 0.0) left the rows; a NaN operand is the declaration reading.
             ("FLOAT.max", "0.0", "0.0"),
             ("FLOAT.max", "-0.0", "-0.0"),
         ] {
@@ -8773,10 +8833,7 @@ mod tests {
                 "FLOAT.round",
                 vec![float_term("-0.0"), Term::int(24), Term::int(8)],
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("NaN"), Term::int(24), Term::int(8)],
-            ),
+            // Moved: roundFloat(NaN, 24, 8) left the rows; the declaration reading now.
             (
                 "FLOAT.round",
                 vec![float_term("Infinity"), Term::int(24), Term::int(8)],
@@ -8823,7 +8880,6 @@ mod tests {
             ("FLOAT.root", vec![float_term("-0.0"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("-0.0f"), Term::int(4)]),
             ("FLOAT.root", vec![float_term("4.0"), Term::int(0)]),
-            ("FLOAT.root", vec![float_term("NaN"), Term::int(0)]),
             ("FLOAT.root", vec![float_term("4.0"), Term::int(-2)]),
             ("FLOAT.root", vec![float_term("-8.0"), Term::int(-3)]),
             ("FLOAT.root", vec![float_term("0.0"), Term::int(-3)]),
@@ -8891,10 +8947,9 @@ mod tests {
             ("FLOAT.floor", vec![float_term("0.5")]),
             ("FLOAT.ceil", vec![float_term("-0.5")]),
             ("FLOAT.trunc", vec![float_term("-0.7f")]),
-            ("FLOAT.floor", vec![float_term("NaN")]),
+            // Moved: floorFloat(NaN) and rootFloat(NaN, N) left the rows; the declaration
+            // reading now.
             ("FLOAT.ceil", vec![float_term("-Infinity")]),
-            ("FLOAT.root", vec![float_term("NaN"), Term::int(2)]),
-            ("FLOAT.root", vec![float_term("NaN"), Term::int(3)]),
             ("FLOAT.root", vec![float_term("0.0"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("0.0f"), Term::int(3)]),
             ("FLOAT.root", vec![float_term("-0.0"), Term::int(3)]),

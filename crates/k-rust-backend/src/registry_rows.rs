@@ -514,11 +514,16 @@ mod tests {
             readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
             Vec::<String>::new()
         );
-        // krust's own pick sign-kept at float-nan-sign-after-negation; a name that is neither a
-        // reading of the entry nor one of krust's own picks there is no recordable name.
+        // A name that is neither a reading of the entry nor one of krust's own picks there is no
+        // recordable name: sign-kept (moved: krust's own pick at float-nan-sign-after-negation
+        // until a8's ruling of 2026-12-01, which nothing takes now), and sign-flips.
         assert_eq!(
             readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-kept\n"),
-            Vec::<String>::new()
+            vec![
+                "line 1: sign-kept is no reading of float-nan-sign-after-negation \
+                 (kk:t143-float-special-operands)"
+                    .to_owned()
+            ]
         );
         assert_eq!(
             readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-flips\n"),

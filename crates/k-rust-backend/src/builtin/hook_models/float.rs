@@ -707,6 +707,27 @@ fn float_case(draw: &mut Draw<'_>) -> Case {
 
 fn float_model(hook: &str, arguments: &[Val]) -> Spec {
     use Val::{Bool, Float, Int};
+    // A NaN operand of a hook whose sentence names a number's image (the integral roundings,
+    // roundFloat, rootFloat, maxFloat, minFloat): no sentence states a value, so the evaluator
+    // gives the declaration reading, the application left unevaluated
+    // (`builtin::declaration_reading`).
+    let nan_operand = arguments
+        .iter()
+        .any(|argument| matches!(argument, Float(format, bits) if matches!(classify(*format, *bits), Exact::Nan)));
+    if nan_operand
+        && matches!(
+            hook,
+            "FLOAT.floor"
+                | "FLOAT.ceil"
+                | "FLOAT.trunc"
+                | "FLOAT.round"
+                | "FLOAT.root"
+                | "FLOAT.max"
+                | "FLOAT.min"
+        )
+    {
+        return Spec::unspecified();
+    }
     let unary = |operation: &dyn Fn(Format, u64) -> u64| match arguments {
         [Float(format, bits)] => Spec::value(float(*format, operation(*format, *bits))),
         _ => panic!("{hook} takes one Float: {arguments:?}"),

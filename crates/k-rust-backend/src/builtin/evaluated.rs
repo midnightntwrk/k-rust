@@ -28,7 +28,11 @@ use crate::{
 /// The hooks of the backend's own namespaces that the dispatch answers `NotImplemented` by name: no
 /// builtin step exists at them. (`FLOAT.atan2` reads its operands first: at two formats it is the
 /// open point float-arith-mixed-formats, which gives no value either, so no equation at its
-/// symbol is an axiom about a builtin's values; `float::arctangent`. `FLOAT.pow` is not listed:
+/// symbol is an axiom about a builtin's values; `float::arctangent`. It and the nine unary
+/// `FLOAT` hooks listed (exp, sin, cos, atan, log, tan, asin, acos, exponent) also read a NaN
+/// operand, where no sentence states a value, and answer the declaration
+/// reading there, the application left unevaluated, which gives no value either;
+/// `float::undescribed_unary`, `builtin::declaration_reading`. `FLOAT.pow` is not listed:
 /// at one format it takes the step kk:t535-float-pow-exact states, `float::power`.)
 /// Each is checked against the dispatch
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).

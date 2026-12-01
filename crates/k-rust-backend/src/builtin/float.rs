@@ -56,6 +56,175 @@ enum Operand<'a> {
     },
 }
 
+/// The NaN operand of `maxFloat` or `minFloat` (`hook`) where one is a NaN the evaluator reads
+/// and the other is a datum it reads ([`nan_operand`]; of any format, two included). The
+/// sentences name the larger and the smaller of two values (domains.md:1590-1591), and a NaN is
+/// no number (1541) and compares unequal to every value (1636-1638), so they have no referent
+/// there; kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7) and
+/// kk:t821-float-max-min-formats (7) leave a NaN unruled, and no decided row reads it. Only the
+/// declaration constrains the application ([`super::declaration_reading`]). `None` elsewhere,
+/// and at an arity other than 2, which [`binary`] answers.
+fn max_min_nan<'a>(hook: &str, arguments: &'a [Term]) -> HookResult<Option<&'a Term>> {
+    let [left, right] = arguments else {
+        return Ok(None);
+    };
+    let (Some(left_value), Some(right_value)) = (read_float(hook, left)?, read_float(hook, right)?)
+    else {
+        return Ok(None);
+    };
+    if matches!(left_value, Operand::Uncomputed { .. })
+        || matches!(right_value, Operand::Uncomputed { .. })
+    {
+        return Ok(None);
+    }
+    Ok(if nan_operand(&left_value) {
+        Some(left)
+    } else if nan_operand(&right_value) {
+        Some(right)
+    } else {
+        None
+    })
+}
+
+/// Whether `operand` is a NaN the evaluator reads (of binary32, binary64 or another format whose
+/// fields are both at least 2). A NaN literal of a format with a field of 1 is not read here:
+/// whether that literal names an element is kk:t141-float-thin-formats's question, and such an
+/// operand stays the unsupported-hook outcome naming its format.
+fn nan_operand(operand: &Operand<'_>) -> bool {
+    match operand {
+        Operand::Computed(value) => value.is_nan(),
+        Operand::Generic { value, .. } => value.is_nan(),
+        Operand::Uncomputed { .. } => false,
+    }
+}
+
+/// Whether `term` is a NaN datum the evaluator reads ([`nan_operand`]).
+fn nan_datum(term: &Term) -> bool {
+    matches!(read_float("", term), Ok(Some(operand)) if nan_operand(&operand))
+}
+
+/// "Some NaN of F": an application left unevaluated where the reading its point takes states
+/// that it is a NaN of its operands' format F and names no datum (`super::Stated::Unnamed`):
+/// `absFloat` and `--Float` of a NaN under abs-nan and neg-nan ("a NaN of binary64 ... which
+/// NaN datum is not said", kk:t143-float-special-operands; `--Float` with
+/// nan-sign-after-negation's one reading `rest`), and `%Float` at a point of
+/// kk:t809-float-rem-special-operands under a `nan` reading ("a NaN of the operands' format").
+/// The term stays the application; the facts the reading states are kept beside it: it is a NaN
+/// (so `isNaN` of it is true, and every comparison with it false, as with any NaN,
+/// kk:t144-float-comparisons (2), (3)), of format F (`evident_format`). Its sign and payload stay
+/// unnamed, so `signFloat` of it is not answered. Those facts hold only under the readings taken
+/// at the application's point, so a step that uses them reads `readings` at `point`
+/// (`super::at_open_points`): a default-mode run records them, work in no scope withholds.
+struct SomeNan {
+    point: OpenPoint,
+    readings: Vec<(OpenPoint, Option<&'static str>)>,
+}
+
+/// The [`SomeNan`] `term` is, if any: an application of `absFloat`, `--Float` or `%Float` at a
+/// NaN point of a datum the evaluator reads, where the reading the point's choice takes
+/// ([`crate::open_point::chosen_reading`]) states a NaN of the operands' format. `None` for every
+/// other term, a NaN datum included (a literal names its datum).
+fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
+    use crate::open_point::{ABS_NAN, NEG_NAN, REST, chosen_reading};
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return Ok(None);
+    };
+    let Some(hook) = symbol.attributes.hook.as_deref() else {
+        return Ok(None);
+    };
+    match (hook, arguments.as_slice()) {
+        ("FLOAT.abs" | "FLOAT.neg", [operand]) => {
+            if !read_float(hook, operand)?.is_some_and(|operand| nan_operand(&operand)) {
+                return Ok(None);
+            }
+            let (point, stated) = if hook == "FLOAT.abs" {
+                (OpenPoint::FLOAT_ABS_NAN, ABS_NAN)
+            } else {
+                (OpenPoint::FLOAT_NEG_NAN, NEG_NAN)
+            };
+            let reading = chosen_reading(point, false);
+            if reading != Some(stated) {
+                return Ok(None);
+            }
+            let mut readings = vec![(point, reading)];
+            if hook == "FLOAT.neg" {
+                // Which NaN it is: the one reading `rest` names none (`negation_or_absolute_value_of`).
+                let negated_point = OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION;
+                let negated = chosen_reading(negated_point, false);
+                if negated != Some(REST) {
+                    return Ok(None);
+                }
+                readings.push((negated_point, negated));
+            }
+            Ok(Some(SomeNan { point, readings }))
+        }
+        ("FLOAT.rem", [_, _]) => {
+            let Some((left, right)) = read_operands(hook, arguments)? else {
+                return Ok(None);
+            };
+            if left.format() != right.format() {
+                return Ok(None);
+            }
+            let (Some(dividend), Some(divisor)) = (left.exact(), right.exact()) else {
+                return Ok(None);
+            };
+            let Some(point) = remainder_special_point(&dividend, &divisor) else {
+                return Ok(None);
+            };
+            let reading = chosen_reading(point, false);
+            let nan = reading
+                .and_then(|reading| special_operand_value(reading, &dividend))
+                .flatten()
+                .is_some_and(|value| value.not_a_number());
+            Ok(nan.then(|| SomeNan {
+                point,
+                readings: vec![(point, reading)],
+            }))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// A comparison (`hook`) with a [`SomeNan`] operand, beside another or a Float datum the
+/// evaluator reads (of any format, as [`compare`] compares): false, as every comparison with a
+/// NaN is under every reading (kk:t144-float-comparisons (2), (3)), read at the readings the
+/// [`SomeNan`] operands rest on. `None` where neither operand is one, or the other is no operand
+/// the evaluator reads.
+fn compared_with_some_nan(hook: &str, arguments: &[Term]) -> HookResult<Option<BuiltinResult>> {
+    expect_arity(hook, arguments, 2)?;
+    let nans = [some_nan(&arguments[0])?, some_nan(&arguments[1])?];
+    let mut readings = Vec::new();
+    let mut at = None;
+    for (nan, argument) in nans.into_iter().zip(arguments) {
+        match nan {
+            Some(nan) => {
+                at.get_or_insert((nan.point, argument));
+                readings.extend(nan.readings);
+            }
+            None => {
+                if !matches!(
+                    read_float(hook, argument)?,
+                    Some(Operand::Computed(_) | Operand::Generic { .. })
+                ) {
+                    return Ok(None);
+                }
+            }
+        }
+    }
+    let Some((point, at)) = at else {
+        return Ok(None);
+    };
+    super::at_open_points(point, &readings, at, || {
+        Some(super::Stated::Answer(BuiltinResult::Value(bool_term(
+            false,
+        ))))
+    })
+    .map(Some)
+}
+
 impl Operand<'_> {
     fn format(&self) -> FloatFormat {
         match self {
@@ -488,7 +657,13 @@ pub(crate) fn evident_mixed_formats(
 /// a radicand value whose sign bit is clear ([`root_described`]). `None` for a variable, for
 /// every other application (a hook whose result format no text gives, such as `sinFloat`, and a
 /// root the form does not show to be described: there every `Float`, of any format, is a
-/// model's value), and for operands of two formats.
+/// model's value), and for operands of two formats. `None` too for `floorFloat`, `ceilFloat`,
+/// `truncFloat` and `rootFloat` at a NaN datum (a NaN literal the evaluator reads): no sentence
+/// states a value there, so only the declaration constrains the application
+/// (`super::declaration_reading`, kk:t405-hook-attribute (14)), and the Float it is, one no
+/// sentence names, may be of any format. `--Float`, `absFloat` and `%Float` at a NaN keep their
+/// operands' format: the readings taken there (abs-nan, neg-nan, kk:t809's `nan` readings) state
+/// a NaN of that format.
 pub(crate) fn evident_format(
     term: &Term,
     format: impl Fn(&Term) -> Option<FloatFormat>,
@@ -513,11 +688,17 @@ pub(crate) fn evident_format(
                     FormatArguments::NoFormat | FormatArguments::Symbolic => None,
                 }
             }
-            (
-                "FLOAT.neg" | "FLOAT.abs" | "FLOAT.floor" | "FLOAT.ceil" | "FLOAT.trunc",
-                [operand],
-            ) => format(operand),
+            ("FLOAT.neg" | "FLOAT.abs", [operand]) => format(operand),
+            ("FLOAT.floor" | "FLOAT.ceil" | "FLOAT.trunc", [operand]) => {
+                if nan_datum(operand) {
+                    return None;
+                }
+                format(operand)
+            }
             ("FLOAT.root", [radicand, degree]) => {
+                if nan_datum(radicand) {
+                    return None;
+                }
                 let degree = read_int(degree)?;
                 let described = match read_float("FLOAT.root", radicand) {
                     Ok(Some(Operand::Computed(value))) => root_described(value.as_f64(), &degree),
@@ -966,14 +1147,25 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.sign" => float_sign(hook, arguments),
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
-        // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
-        // to a NaN, an infinity to itself, a zero result with the argument's sign.
+        // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): an
+        // infinity to itself, a zero result with the argument's sign; a NaN, of which no sentence
+        // states a value, is the declaration reading (`unary`).
         "FLOAT.floor" => floor(hook, arguments),
         "FLOAT.ceil" => unary(hook, arguments, KFloat::ceil, generic::Integral::Ceil),
         "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc, generic::Integral::Trunc),
         // IEEE 754's `rootn` (`docs/amendments.md`, AM-4 and AM-11 in a positive degree).
         "FLOAT.root" => root(hook, arguments),
-        "FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div" | "FLOAT.min" | "FLOAT.max" => {
+        "FLOAT.min" | "FLOAT.max" => match max_min_nan(hook, arguments)? {
+            Some(at) => super::declaration_reading(
+                at,
+                "maxFloat or minFloat with a NaN operand, at which no sentence states a value",
+            ),
+            None => {
+                let operation = BinaryOperation::of(hook).expect("a binary Float operation");
+                binary(hook, arguments, operation)
+            }
+        },
+        "FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div" => {
             let operation = BinaryOperation::of(hook).expect("a binary Float operation");
             binary(hook, arguments, operation)
         }
@@ -981,6 +1173,8 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.pow" => power(hook, arguments),
         // kk:t145-float-arith-two-formats at two formats; not evaluated at one.
         "FLOAT.atan2" => arctangent(hook, arguments),
+        "FLOAT.exp" | "FLOAT.sin" | "FLOAT.cos" | "FLOAT.atan" | "FLOAT.log" | "FLOAT.tan"
+        | "FLOAT.asin" | "FLOAT.acos" | "FLOAT.exponent" => undescribed_unary(hook, arguments),
         "FLOAT.lt" => compare(hook, arguments, Comparison::Less),
         "FLOAT.le" => compare(hook, arguments, Comparison::LessEqual),
         "FLOAT.gt" => compare(hook, arguments, Comparison::Greater),
@@ -1104,6 +1298,17 @@ fn unary(
     let Some(value) = read_float(hook, &arguments[0])? else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At a NaN the three sentences (domains.md:1583-1588) name an integer next to the operand's
+    // value, and a NaN is no number (1541), so they have no referent; kk:t247-float-round-integral
+    // rules integral values and kk:t143-float-special-operands's floor-infinity an infinity. So
+    // only the declaration constrains the application (K declares the three total, 1610-1612, so
+    // there one Float no sentence names, kk:t296-total-silent-hook).
+    if nan_operand(&value) {
+        return super::declaration_reading(
+            &arguments[0],
+            "an integral rounding of a NaN, at which no sentence states a value",
+        );
+    }
     match value {
         Operand::Computed(value) => {
             at_zero_operand_signs(&[(value, &arguments[0])], operation(value), |operands| {
@@ -1217,9 +1422,10 @@ fn resting_zero<'t, V: Datum, W: Datum>(
 /// `abs-positive-zero` (`neg-flip-zero`) and records it; a strict run stops there. An infinity
 /// and a NaN are the points abs-infinity and abs-nan (neg-infinity and neg-nan), read alike:
 /// `abs-infinity` gives the positive infinity of the operand's format, `neg-infinity` the
-/// infinity of the other sign, and `abs-nan` and `neg-nan` the format's NaN. `--Float` of a NaN
-/// also reads nan-sign-after-negation, which NaN that is: krust's pick `sign-kept`, the format's
-/// one NaN, is taken and recorded only in default mode (`crate::open_point::chosen_or_picked`).
+/// infinity of the other sign, and `abs-nan` and `neg-nan` a NaN of the operand's format whose
+/// datum neither names: the application left unevaluated, defined (`super::Stated::Unnamed`).
+/// `--Float` of a NaN also reads nan-sign-after-negation, which NaN that is, whose one reading
+/// `rest` names none either.
 fn negation_or_absolute_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 1)?;
     match read_float(hook, &arguments[0])? {
@@ -1246,7 +1452,7 @@ fn negation_or_absolute_value_of<V: Datum>(
 ) -> HookResult<BuiltinResult> {
     use crate::open_point::{
         ABS_INFINITY, ABS_NAN, ABS_POSITIVE_ZERO, KEEPS_ZERO, NEG_FLIP_ZERO, NEG_INFINITY,
-        NEG_KEEPS_ZERO, NEG_NAN, OpenPoint, SIGN_KEPT, WRITTEN_SIGN,
+        NEG_KEEPS_ZERO, NEG_NAN, OpenPoint, WRITTEN_SIGN,
     };
     let absolute = hook == "FLOAT.abs";
     let operation = |value: &V| {
@@ -1270,14 +1476,14 @@ fn negation_or_absolute_value_of<V: Datum>(
     .then(|| crate::open_point::chosen_reading(sign_point, false));
     // neg-nan states only that `--Float` of a NaN is a NaN of the operand's format; which one,
     // its sign and whether it is the element the format's NaN literal names, is
-    // nan-sign-after-negation's point, read with it. krust computes one NaN per format, so the
-    // NaN it gives is that element: krust's own pick sign-kept at the row's `rest`, which a
-    // default-mode run takes and records. Under `rest` itself (a strict run's, an Explore
-    // assignment's) the result is a NaN the text does not name: the application is left
-    // unevaluated.
+    // nan-sign-after-negation's point, read with it, whose one reading is `rest`
+    // (kk:t143-float-special-operands (c)): one NaN datum of the format no sentence names. So
+    // is abs-nan's answer ("which NaN datum is not said"). The application left unevaluated,
+    // defined, is that answer ([`super::Stated::Unnamed`]); the format's NaN literal's element
+    // would name a datum neither reading names.
     let negated_nan_point = OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION;
     let negated_nan = (point == OpenPoint::FLOAT_NEG_NAN)
-        .then(|| crate::open_point::chosen_or_picked(negated_nan_point, false, SIGN_KEPT));
+        .then(|| crate::open_point::chosen_reading(negated_nan_point, false));
     let mut readings = vec![(point, reading)];
     readings.extend(sign.map(|sign| (sign_point, sign)));
     readings.extend(negated_nan.map(|negated| (negated_nan_point, negated)));
@@ -1288,17 +1494,17 @@ fn negation_or_absolute_value_of<V: Datum>(
             return Some(super::Stated::Nothing);
         }
         if let Some(negated) = negated_nan
-            && negated? != SIGN_KEPT
+            && negated? != crate::open_point::REST
         {
-            return Some(super::Stated::Nothing);
+            return None;
         }
         let answer = match reading? {
+            ABS_NAN | NEG_NAN => return Some(super::Stated::Unnamed),
             ABS_POSITIVE_ZERO => value.zero_of(false),
             NEG_FLIP_ZERO => value.flipped(),
             KEEPS_ZERO | NEG_KEEPS_ZERO => value.clone(),
             ABS_INFINITY => value.infinity_of(false),
             NEG_INFINITY => value.infinity_of(!value.sign_negative()),
-            ABS_NAN | NEG_NAN => value.nan_of(),
             _ => return None,
         };
         Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
@@ -1528,6 +1734,15 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(degree) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At a NaN "the Nth root" names nothing, a NaN being no number (domains.md:1541), and
+    // kk:t522-float-root (6) leaves a NaN operand unruled; no decided row reads rootFloat there. So
+    // only the declaration constrains the application, at every format and degree.
+    if nan_operand(&value) {
+        return super::declaration_reading(
+            &arguments[0],
+            "rootFloat of a NaN, at which no sentence states a value",
+        );
+    }
     let value = match value {
         Operand::Computed(value) => value,
         Operand::Generic { value, .. } => {
@@ -1614,6 +1829,18 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(format) = format else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At a NaN, "Round a floating-point number to a specified precision and exponent range"
+    // (domains.md:1579-1580) has no referent: a NaN is no number (1541), and the next sentence
+    // speaks of a result's format where there is a result. kk:t142-float-inexact-rounding rules
+    // numbers, kk:t143-float-special-operands's round-zero a zero; no decided row reads roundFloat
+    // at a NaN. So only the declaration constrains the application, at every positive-field
+    // target, one of a field of 1 included: no value is computed, so no format is read.
+    if nan_operand(&value) {
+        return super::declaration_reading(
+            &arguments[0],
+            "roundFloat of a NaN, at which no sentence states a value",
+        );
+    }
     // IEEE 754's convertFormat under roundTiesToEven, which is the input itself where the input is
     // a datum of the format and float-inexact-conversion's `nearest-even` elsewhere.
     if let Operand::Computed(value) = value
@@ -2401,6 +2628,43 @@ fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
 /// names the hook), read as [`mixed_formats`] says; no reading there gives a value the backend
 /// computes, so the builtin still gives no value at any argument and no equation becomes an
 /// axiom about one.
+/// A hook krust has no evaluator for (`expFloat`, `sinFloat`, `cosFloat`, `atanFloat`,
+/// `logFloat`, `tanFloat`, `asinFloat`, `acosFloat`, `exponentFloat`; `hook`) at an operand where
+/// no sentence and no decided row states a value, so that only the declaration constrains the
+/// application ([`super::declaration_reading`]); `NotImplemented` everywhere else, where a value
+/// is stated and krust computes none (its ticket), and at an arity other than 1.
+///
+/// That operand is a NaN, at all nine: a NaN is no number (domains.md:1541), so "the
+/// exponential", "the logarithm" and the rest name nothing there, and no decided row reads it
+/// (kk:t725-float-exp-sin-cos-atan (5), kk:t531-float-log-tan-asin-acos (6),
+/// kk:t824-float-log-tan-asin-acos-operands (9)); `exponentFloat`'s sentence retrieves an
+/// exponent no NaN has.
+///
+/// A finite operand is not: row float-transcendental-rounding decides the nearest datum, ties to
+/// even, at every finite operand in the eight's domains (a8's widening of 2026-12-01 adds
+/// `expFloat`, `sinFloat`, `cosFloat` and `atanFloat`, whose real value at a nonzero datum is
+/// irrational), and kk:t725-float-exp-sin-cos-atan (3) states the value at a zero. A value is
+/// stated there and krust lacks the evaluator: the ticket, never the declaration reading. An
+/// infinity stays the ticket too.
+fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    let not_implemented = || {
+        Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::NotImplemented,
+        ))
+    };
+    let [operand] = arguments else {
+        return not_implemented();
+    };
+    let Ok(Some(value)) = read_float(hook, operand) else {
+        return not_implemented();
+    };
+    if nan_operand(&value) {
+        super::declaration_reading(operand, &format!("{hook} of a NaN, which is no number"))
+    } else {
+        not_implemented()
+    }
+}
+
 fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
@@ -2414,9 +2678,32 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     else {
         return not_implemented();
     };
+    let read = |operand: &Operand<'_>| !matches!(operand, Operand::Uncomputed { .. });
+    // A NaN operand, beside another the evaluator reads, of its format or another: "the
+    // arctangent of two floats" (domains.md:1597) names no angle at what is no number (1541), and
+    // kk:t532-float-atan2 (6) leaves a NaN operand unruled. Only the declaration constrains the
+    // application. At two formats that is the one-format answer too: row
+    // float-arith-mixed-formats decides only the result's format where the operation has a
+    // value, and creates no value where none is stated, so it is not read here.
+    if read(&left) && read(&right) {
+        let nan = if nan_operand(&left) {
+            Some(&arguments[0])
+        } else if nan_operand(&right) {
+            Some(&arguments[1])
+        } else {
+            None
+        };
+        if let Some(at) = nan {
+            return super::declaration_reading(at, "atan2Float with a NaN operand");
+        }
+    }
     if MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format() {
         return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
     }
+    // Two finite operands of one format: row float-transcendental-rounding (a8's widening of
+    // 2026-12-01) gives an irrational angle, the quarter turn among them, the nearest datum under
+    // row atan2-argument-order's ordinate-first, a value krust lacks the evaluator for: the
+    // ticket, never the declaration reading.
     not_implemented()
 }
 
@@ -3118,6 +3405,11 @@ fn remainder_at_point(
             return Some(super::Stated::Nothing);
         }
         Some(super::Stated::Answer(match answer? {
+            // Every reading of kk:t809-float-rem-special-operands that gives a NaN
+            // (zero-divisor-nan, infinite-dividend-nan, nan-operand-nan) gives "a NaN of the
+            // operands' format, which NaN datum not named": the application left unevaluated,
+            // defined, not the format's NaN literal's element.
+            Some(datum) if datum.not_a_number() => return Some(super::Stated::Unnamed),
             Some(datum) => BuiltinResult::Value(datum_term(&datum)),
             None => BuiltinResult::Bottom(super::Undefinedness::Stated),
         }))
@@ -3126,8 +3418,9 @@ fn remainder_at_point(
 
 /// The answer `reading`, a reading of kk:t809-float-rem-special-operands other than
 /// zero-result-sign's, gives `%Float` of `dividend` at its point: no value (`Some(None)`) for
-/// each `no-value` reading ("denote nothing"), the NaN of the operands' format for each `nan`
-/// reading, and the dividend itself for `infinite-divisor-dividend`; `None` for a reading krust
+/// each `no-value` reading ("denote nothing"), a NaN of the operands' format for each `nan`
+/// reading (which datum the reading leaves unnamed, as [`remainder_at_point`] answers it), and
+/// the dividend itself for `infinite-divisor-dividend`; `None` for a reading krust
 /// does not compute.
 fn special_operand_value(reading: &str, dividend: &FloatValue) -> Option<Option<FloatValue>> {
     use crate::open_point::{
@@ -3190,6 +3483,9 @@ fn binary_value<V: Datum>(
 /// and the application is left unevaluated. `isInfinite`'s equation reaches the point through
 /// these comparisons alone.
 fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult<BuiltinResult> {
+    if let Some(answer) = compared_with_some_nan(hook, arguments)? {
+        return Ok(answer);
+    }
     let Some((left, right)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -3261,6 +3557,12 @@ fn compared<V: Datum>(
 fn is_nan(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{ENDS, OpenPoint};
     expect_arity(hook, arguments, 1)?;
+    // Some NaN of a format: the reading taken at its point states that it is a NaN.
+    if let Some(nan) = some_nan(&arguments[0])? {
+        return super::at_open_points(nan.point, &nan.readings, &arguments[0], || {
+            Some(super::Stated::Answer(BuiltinResult::Value(bool_term(true))))
+        });
+    }
     let infinite = match read_float(hook, &arguments[0])? {
         Some(Operand::Computed(value)) => value.as_f64().is_infinite(),
         Some(Operand::Generic { value, .. }) => value.is_infinite(),
@@ -3347,9 +3649,7 @@ fn from_token(
                  fields are at least 2"
         )),
         Operand::Generic { body, value } => BuiltinResult::Value(uncomputed(body, &value.format)),
-        Operand::Uncomputed { body, format, .. } => {
-            BuiltinResult::Value(uncomputed(body, &format))
-        }
+        Operand::Uncomputed { body, format, .. } => BuiltinResult::Value(uncomputed(body, &format)),
     })
 }
 
@@ -3392,14 +3692,14 @@ fn string_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> 
     Ok(match canonical_float_text(text) {
         Ok(canonical) => BuiltinResult::Value(canonical_float_term(canonical)),
         // The text names a value; only the build's memory guard declines to write it.
-        Err(FloatTextRefusal::BeyondBound { .. }) => BuiltinResult::Unsupported(
-            UnsupportedHookReason::ResultTooLarge {
+        Err(FloatTextRefusal::BeyondBound { .. }) => {
+            BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
                 detail: format!(
                     "String2Float at {text:?}: the value exists, and its canonical text is beyond \
                      the resource bound MAX_FLOAT_CANONICAL_BITS"
                 ),
-            },
-        ),
+            })
+        }
         Err(refusal) => out_of_range(format!(
             "this backend does not evaluate String2Float at {text:?}: {}",
             if refusal.names_no_element() {
@@ -3732,6 +4032,186 @@ mod tests {
             Ok(Some(Operand::Computed(value))) => value,
             other => panic!("a computed Float: {term:?}: {other:?}"),
         }
+    }
+
+    /// An application of a function symbol hooked `hook`, of result sort `SortFloat`.
+    fn float_application(hook: &str, arguments: Vec<Term>) -> Term {
+        use crate::term::{FunctionType, Symbol, SymbolAttributes, SymbolType};
+        let argument_sorts = arguments.iter().map(Term::sort).collect();
+        let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
+        attributes.hook = Some(hook.into());
+        Term::application(
+            std::sync::Arc::new(Symbol {
+                name: format!("hook-{hook}").into(),
+                sort_variables: Vec::new(),
+                argument_sorts,
+                result_sort: Sort::builtin(BuiltinSort::Float),
+                attributes,
+            }),
+            Vec::new(),
+            arguments,
+        )
+    }
+
+    /// The evident format of `term`, computed bottom-up as `ill_formed` computes it.
+    fn evident(term: &Term) -> Option<FloatFormat> {
+        evident_format(term, evident)
+    }
+
+    /// `floorFloat`, `ceilFloat`, `truncFloat` and `rootFloat` at a NaN datum have no evident
+    /// format: no sentence states a value there, so the declaration alone constrains the
+    /// application, a Float no sentence names, of any format (a8's ruling of 2026-12-01). The
+    /// contrast differs only in the operand: at a finite operand the amendments (AM-6, AM-4)
+    /// give the operand's format. `--Float`, `absFloat` and `%Float` at a NaN keep it: the
+    /// readings there (neg-nan, abs-nan, kk:t809's `nan` readings) state a NaN of the operands'
+    /// format.
+    #[test]
+    fn a_nan_operand_leaves_the_format_of_a_declaration_reading_unstated() {
+        let binary64 = Some(FloatFormat::of(53, 11));
+        let binary32 = Some(FloatFormat::of(24, 8));
+        let three = int_term(BigInt::from(3));
+        for hook in ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"] {
+            for (nan, finite, format) in [("NaN", "1.5", &binary64), ("NaNf", "1.5f", &binary32)] {
+                let at = |token: &str| evident(&float_application(hook, vec![float(token)]));
+                assert_eq!(at(nan), None, "{hook}({nan})");
+                assert_eq!(&at(finite), format, "{hook}({finite})");
+            }
+        }
+        let root = |radicand: &str| {
+            evident(&float_application(
+                "FLOAT.root",
+                vec![float(radicand), three.clone()],
+            ))
+        };
+        assert_eq!(root("NaN"), None);
+        assert_eq!(root("NaNf"), None);
+        assert_eq!(root("8.0"), binary64);
+        assert_eq!(root("8.0f"), binary32);
+        for hook in ["FLOAT.neg", "FLOAT.abs"] {
+            let at = |token: &str| evident(&float_application(hook, vec![float(token)]));
+            assert_eq!(at("NaN"), binary64, "{hook}(NaN)");
+            assert_eq!(at("NaNf"), binary32, "{hook}(NaNf)");
+        }
+        let rem = |left: &str, right: &str| {
+            evident(&float_application(
+                "FLOAT.rem",
+                vec![float(left), float(right)],
+            ))
+        };
+        assert_eq!(rem("NaN", "3.0"), binary64);
+        assert_eq!(rem("NaNf", "3.0f"), binary32);
+    }
+
+    /// Some NaN of a format (a8's ruling of 2026-12-01): `NaN %Float 3.0` under
+    /// kk:t809-float-rem-special-operands' `nan-operand-nan` ("a NaN of the operands' format,
+    /// which NaN datum not named"), `absFloat(NaN)` under abs-nan and `--Float NaN` under neg-nan
+    /// and nan-sign-after-negation's `rest` stay the application, and keep what the reading
+    /// states: `isNaN` of it is true and decided, and a comparison with it false (with a datum,
+    /// with a NaN literal, with another such NaN), each recording the readings it rests on. Its
+    /// sign is unnamed: `signFloat` of it is unanswered, where `signFloat(NaN)` of the literal is
+    /// answered at float-nan-literal-identity, the contrast differing only in the named datum.
+    /// The facts rest on the readings: a strict run stops at the point, and work in no scope
+    /// withholds, leaving `isNaN` undecided. A remainder at no point (`5.0 %Float 3.0`) is no
+    /// such NaN.
+    #[test]
+    fn some_nan_of_a_format_is_a_nan_whose_datum_stays_unnamed() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ABS_NAN, NAN_OPERAND_NAN, NEG_NAN, ONE_POSITIVE_NAN, ParameterReading, REST,
+            ReadingMode, chosen_reading,
+        };
+        let remainder = OpenPoint::FLOAT_REM_NAN_OPERAND;
+        assert_eq!(chosen_reading(remainder, false), Some(NAN_OPERAND_NAN));
+        let rem = |left: &str, right: &str| {
+            float_application("FLOAT.rem", vec![float(left), float(right)])
+        };
+        let at_remainder = vec![ParameterReading::of(remainder, NAN_OPERAND_NAN)];
+        let mut at_negation = vec![
+            ParameterReading::of(OpenPoint::FLOAT_NEG_NAN, NEG_NAN),
+            ParameterReading::of(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION, REST),
+        ];
+        at_negation.sort_by_key(|reading| reading.parameter);
+        let nans = [
+            (rem("NaN", "3.0"), remainder, at_remainder.clone()),
+            (rem("NaNf", "0.0f"), remainder, at_remainder.clone()),
+            (
+                float_application("FLOAT.abs", vec![float("NaN")]),
+                OpenPoint::FLOAT_ABS_NAN,
+                vec![ParameterReading::of(OpenPoint::FLOAT_ABS_NAN, ABS_NAN)],
+            ),
+            (
+                float_application("FLOAT.neg", vec![float("NaNf")]),
+                OpenPoint::FLOAT_NEG_NAN,
+                at_negation,
+            ),
+        ];
+        let truth = |value: bool| BuiltinResult::Value(bool_term(value));
+        for (nan, point, readings) in &nans {
+            let arguments = [nan.clone()];
+            let is_nan = || evaluate("FLOAT.isNaN", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, is_nan),
+                Ok((truth(true), readings.clone())),
+                "isNaN({nan:?})"
+            );
+            assert_eq!(in_mode(ReadingMode::Strict, is_nan), Err(*point), "{nan:?}");
+            // In no scope: withheld, the point left undecided.
+            assert!(
+                matches!(
+                    is_nan(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(at),
+                        ..
+                    })) if at == *point
+                ),
+                "isNaN({nan:?}) in no scope"
+            );
+            for other in ["1.0", "NaN", "Infinity", "1.0f"] {
+                for hook in ["FLOAT.eq", "FLOAT.lt", "FLOAT.le", "FLOAT.gt", "FLOAT.ge"] {
+                    for arguments in [[nan.clone(), float(other)], [float(other), nan.clone()]] {
+                        assert_eq!(
+                            in_mode(ReadingMode::Default, || evaluate(hook, &arguments)),
+                            Ok((truth(false), readings.clone())),
+                            "{hook}{arguments:?}"
+                        );
+                    }
+                }
+            }
+            let mut both = readings.clone();
+            both.sort_by_key(|reading| reading.parameter);
+            assert_eq!(
+                in_mode(ReadingMode::Default, || evaluate(
+                    "FLOAT.eq",
+                    &[nan.clone(), nan.clone()]
+                )),
+                Ok((truth(false), both)),
+                "{nan:?} ==Float itself"
+            );
+            // Its sign is unnamed: unanswered, nothing read.
+            let sign = in_mode(ReadingMode::Default, || evaluate("FLOAT.sign", &arguments));
+            assert!(
+                matches!(&sign, Ok((result, read)) if !matches!(result, BuiltinResult::Value(_)) && read.is_empty()),
+                "signFloat({nan:?}): {sign:?}"
+            );
+        }
+        // The contrast: the NaN literal names its datum, whose sign one-positive-nan gives.
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(
+                "FLOAT.sign",
+                &[float("NaN")]
+            )),
+            Ok((
+                truth(false),
+                vec![ParameterReading::of(
+                    OpenPoint::FLOAT_NAN_LITERAL_IDENTITY,
+                    ONE_POSITIVE_NAN
+                )]
+            ))
+        );
+        // No point, no NaN: the remainder of two finite operands is a datum.
+        assert!(some_nan(&rem("5.0", "3.0")).unwrap().is_none());
+        assert!(some_nan(&float("NaN")).unwrap().is_none());
     }
 
     /// kk:t804-float-inexact-arithmetic: `+Float`, `-Float`, `*Float` and `/Float` at two finite
@@ -4201,8 +4681,9 @@ mod tests {
     /// description holds: `NaN %Float ±0.0` and `±Infinity %Float NaN` are nan-operand's,
     /// `±Infinity %Float ±0.0` infinite-dividend's. A strict run stops at that point; a
     /// default-mode run takes its reading alone, records it, and gives the value it states:
-    /// `no-value` readings none, `nan` readings the NaN of the format,
-    /// `infinite-divisor-dividend` the dividend. Where that value is a zero-token dividend
+    /// `no-value` readings none, `nan` readings a NaN of the format whose datum they leave
+    /// unnamed (the application left unevaluated and defined; moved: it was the format's NaN
+    /// literal's element, a datum no reading names), `infinite-divisor-dividend` the dividend. Where that value is a zero-token dividend
     /// (`0.0 %Float Infinity`, `-0.0 %Float Infinity`) it rests on which zero the token names,
     /// and float-zero-literal-sign's reading is recorded beside it; a NaN, or a nonzero
     /// dividend, rests on no zero sign. Work in no scope withholds.
@@ -4258,16 +4739,19 @@ mod tests {
             ("Infinity", "NaN", nan, "NaN", false),
             ("-Infinity", "NaN", nan, "NaN", false),
         ];
-        let value = |reading: &str, dividend: &str, nan: &str| match reading {
+        // `None` for a NaN whose datum the reading leaves unnamed.
+        let value = |reading: &str, dividend: &str| match reading {
             ZERO_DIVISOR_NO_VALUE
             | INFINITE_DIVIDEND_NO_VALUE
             | INFINITE_DIVISOR_NO_VALUE
-            | NAN_OPERAND_NO_VALUE => BuiltinResult::Bottom(super::super::Undefinedness::Stated),
-            ZERO_DIVISOR_NAN | INFINITE_DIVIDEND_NAN | NAN_OPERAND_NAN => datum(nan),
-            INFINITE_DIVISOR_DIVIDEND => datum(dividend),
+            | NAN_OPERAND_NO_VALUE => {
+                Some(BuiltinResult::Bottom(super::super::Undefinedness::Stated))
+            }
+            ZERO_DIVISOR_NAN | INFINITE_DIVIDEND_NAN | NAN_OPERAND_NAN => None,
+            INFINITE_DIVISOR_DIVIDEND => Some(datum(dividend)),
             other => panic!("a reading of kk:t809 the test does not know: {other}"),
         };
-        for &(left, right, point, nan_token, zero_dividend) in cases {
+        for &(left, right, point, _, zero_dividend) in cases {
             let arguments = [float(left), float(right)];
             let evaluation = || evaluate("FLOAT.rem", &arguments);
             let reading = chosen_reading(point, false).expect("the row is decided");
@@ -4286,11 +4770,26 @@ mod tests {
             // The scope keeps its readings as a set, in its own order.
             recorded.sort();
             expected.sort();
-            assert_eq!(
-                (result, recorded),
-                (value(reading, left, nan_token), expected),
-                "{left} % {right} default"
-            );
+            assert_eq!(recorded, expected, "{left} % {right} default");
+            match value(reading, left) {
+                Some(value) => assert_eq!(result, value, "{left} % {right} default"),
+                // A NaN of the operands' format, which datum not named: the application stays,
+                // defined at defined arguments, at the point. (`defined` is `false` here: the
+                // evaluator is called outside an application under evaluation, so no argument
+                // is read as defined, `super::super::arguments_defined`.)
+                None => assert!(
+                    matches!(
+                        &result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            defined: false,
+                            defined_at_defined_arguments: true,
+                            point: Some(at),
+                            ..
+                        }) if *at == point
+                    ),
+                    "{left} % {right} default: {result:?}"
+                ),
+            }
             let result = evaluation().expect("work in no scope");
             assert!(
                 matches!(
@@ -4442,7 +4941,9 @@ mod tests {
                 ("1.0f", "1.0"),
                 ("1.0", "1.0f"),
                 ("0.1f", "0.0"),
-                ("NaNf", "Infinity"),
+                // Moved from ("NaNf", "Infinity"): atan2Float with a NaN operand is the
+                // declaration reading at two formats too (`arctangent`).
+                ("Infinityf", "Infinity"),
                 ("1.0p113x15", "1.0"),
                 ("1.0p2x2", "1.0p3x2"),
             ] {
@@ -5533,18 +6034,38 @@ mod tests {
                     crate::open_point::WRITTEN_SIGN,
                 ));
             }
-            // `--Float` of a NaN also reads which NaN it gives: krust's pick sign-kept at the
-            // rest row float-nan-sign-after-negation, recorded by name.
+            // `--Float` of a NaN also reads which NaN it gives: float-nan-sign-after-negation's
+            // one reading `rest`, which names none. Moved: krust's pick sign-kept, the format's
+            // NaN literal's element, was taken and recorded here.
             if point == OpenPoint::FLOAT_NEG_NAN {
                 expected_readings.push(ParameterReading::of(
                     OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION,
-                    crate::open_point::SIGN_KEPT,
+                    crate::open_point::REST,
                 ));
             }
             // A scope lists its readings by parameter.
             expected_readings.sort_by_key(|reading| reading.parameter);
             match in_mode(ReadingMode::Default, evaluation) {
-                Ok((BuiltinResult::Value(value), readings)) => {
+                // abs-nan and neg-nan: a NaN of the operand's format, which datum not said, the
+                // application left unevaluated and defined. `0.0f /Float -0.0f` under
+                // nan-and-negative-zero, whose statement writes the NaN literal, is that
+                // literal's element, a value. Defined at defined arguments; `defined` is `false`
+                // outside an application under evaluation, where no argument is read.
+                Ok((
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        defined_at_defined_arguments: true,
+                        point: Some(at),
+                        ..
+                    }),
+                    readings,
+                )) if reading == ABS_NAN || reading == NEG_NAN => {
+                    assert_eq!(at, point, "{hook}{operands:?}: default");
+                    assert_eq!(readings, expected_readings, "{hook}{operands:?}: default");
+                }
+                Ok((BuiltinResult::Value(value), readings))
+                    if reading != ABS_NAN && reading != NEG_NAN =>
+                {
                     assert_eq!(readings, expected_readings, "{hook}{operands:?}: default");
                     let value = computed(&value);
                     match expected {
@@ -6230,7 +6751,7 @@ mod tests {
     /// the conversion is inexact (AM-4 once, now the registry's; the run records it,
     /// `inexact_conversions_read_float_inexact_conversion`); an inexact root correctly
     /// rounded (AM-4); AM-5, `Int2Float` of 0 is `+0`; AM-6, `floorFloat`, `ceilFloat` and
-    /// `truncFloat` are roundToIntegral in their direction, a NaN to a NaN, an infinity to itself,
+    /// `truncFloat` are roundToIntegral in their direction (at a NaN, the declaration reading), an infinity to itself,
     /// a zero result with the argument's sign. Moved: `value` evaluated in no scope, which now
     /// withholds an inexact conversion; it evaluates in a default-mode run.
     #[test]
@@ -6317,7 +6838,9 @@ mod tests {
         // roundToIntegral.
         let unary = |hook: &str, token: &str| value(hook, &[float(token)]);
         for hook in ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"] {
-            assert!(unary(hook, "NaN").is_nan(), "{hook}");
+            // Moved: at a NaN the three gave a NaN, AM-6's IEEE value, which no sentence states;
+            // they take the declaration reading now (`unary`).
+            assert!(!unary(hook, "1.5").is_nan(), "{hook}");
             // A zero result with the argument's sign rests on which zero the token `-0.0`
             // names: a default-mode run takes `written-sign` and gives -0, and work in no
             // scope leaves the application unevaluated (float-zero-literal-sign).
@@ -6640,7 +7163,23 @@ mod tests {
             );
             let (result, readings) =
                 in_mode(ReadingMode::Default, evaluation).expect("a default-mode run");
-            assert!(matches!(result, BuiltinResult::Value(_)), "{arguments:?}");
+            // abs-nan gives a NaN of the format whose datum it does not name: the application
+            // left unevaluated at the point (moved: it was the format's NaN literal's element).
+            if nan_datum(&arguments[0]) {
+                assert!(
+                    matches!(
+                        &result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            defined_at_defined_arguments: true,
+                            point: Some(at),
+                            ..
+                        }) if *at == OpenPoint::FLOAT_ABS_NAN
+                    ),
+                    "{arguments:?}: {result:?}"
+                );
+            } else {
+                assert!(matches!(result, BuiltinResult::Value(_)), "{arguments:?}");
+            }
             assert!(!readings.is_empty(), "{arguments:?}");
         }
         let evaluation = || evaluate("FLOAT.lt", &[float("1.0p20x8"), float("Infinityp20x8")]);
@@ -6748,8 +7287,10 @@ mod tests {
             ("FLOAT.div", ["1.0p113x15", "4.0p113x15"], "0.25p113x15"),
             ("FLOAT.min", ["1.5p3x4", "-2.0p3x4"], "-2.0p3x4"),
             ("FLOAT.max", ["1.5p3x4", "-2.0p3x4"], "1.5p3x4"),
-            ("FLOAT.max", ["NaNp3x4", "1.5p3x4"], "1.5p3x4"),
-            ("FLOAT.min", ["1.0p11x5", "NaNp11x5"], "1.0p11x5"),
+            // Moved: a NaN operand of maxFloat and minFloat gave the other operand, IEEE 754's
+            // value, which no sentence states; it takes the declaration reading now
+            // (`max_min_nan`; backend test
+            // a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading).
         ];
         for (hook, [left, right], expected) in exact {
             let arguments = [float(left), float(right)];
@@ -6852,7 +7393,8 @@ mod tests {
             ("FLOAT.floor", "1000.5p11x5", "1000.0p11x5"),
             ("FLOAT.ceil", "1.0p11x5", "1.0p11x5"),
             ("FLOAT.ceil", "Infinityp3x4", "Infinityp3x4"),
-            ("FLOAT.trunc", "NaNp3x4", "NaNp3x4"),
+            // Moved: truncFloat(NaNp3x4) gave NaNp3x4, IEEE 754's value, which no sentence
+            // states; it takes the declaration reading now (`unary`).
             ("FLOAT.ceil", "2.5p11x2", "3.0p11x2"),
             ("FLOAT.trunc", "3.5p11x2", "3.0p11x2"),
             ("FLOAT.floor", "3.5p11x2", "3.0p11x2"),
@@ -6986,7 +7528,10 @@ mod tests {
     fn a_value_beyond_the_canonical_text_bound_is_a_resource_bound_hit() {
         let resource_bound = |result: HookResult<BuiltinResult>, what: &str| match result {
             Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { detail })) => {
-                assert!(detail.contains("MAX_FLOAT_CANONICAL_BITS"), "{what}: {detail}");
+                assert!(
+                    detail.contains("MAX_FLOAT_CANONICAL_BITS"),
+                    "{what}: {detail}"
+                );
             }
             other => panic!("{what}: a resource-bound outcome, got {other:?}"),
         };
@@ -7005,7 +7550,9 @@ mod tests {
         // A field of 1 stays the uncomputed format's outcome, not a resource bound.
         assert!(matches!(
             evaluate("STRING.string2float", &[string("1.0p1x8")]),
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. }))
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::ArgumentOutOfRange { .. }
+            ))
         ));
     }
 
