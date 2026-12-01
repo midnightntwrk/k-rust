@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4211-h2none-t200-shr-negative-written-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4210-h2none-t31-div-zero-written-one-value's, with shr declared function{}() and
+#   hook{}("INT.shr") from N, N to N in place of tdiv, shr's one-value sentence written, \exists Val.
+#   Val = shr(K0, K1) at every K0, K1 of N (introduction-to-matching-logic.tex:960-964), and go's one rewrite
+#   axiom go => c(shr(\dv{N}("1"), \dv{N}("-1"))). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   Two written facts about shr(1, -1). (1) The hook: shr is INT.shr (kk:t405-hook-attribute [ruling] (A)),
+#   and where K's text states the operation has no value the production has none (its (B)); K's text states
+#   that >>Int has no value at a negative shift (kk:t200-int-shift-log2, settled: domains.md:1239-1242, the
+#   #False at N < 0). So shr(1, -1) is the empty set. (2) The written one-value sentence: shr(1, -1) is
+#   exactly one element of N.
+#   No subset of N's carrier is both, so the text has no model (tex:704-713): kk:t836-written-facts-no-
+#   denotation's construct, its clause (c) as k-rust-a8's CHRREC ruling of 2026-12-01 widens it to a hook's
+#   stated no value beside a one-value sentence. The end names t836, not t200 or t405, which supply the
+#   premise. No reading of an unsettled entry is used, so the strict end is the no model. kore.k reads it at
+#   rule t200-shift-negative-stated-no-value (h2NoneStated) and rule t836-hook-no-value-no-model.
+#   What this control kills. t200-shift-negative-stated-unread: the site read as the unsorted no value,
+#   shr(1, -1) empty, go's rule applied with no successor (kk:t03-applied-rule-blocks's decided default
+#   applied-blocks), {}.
+
+[inputs]
+DEF = { "$file" = "c4211-h2none-t200-shr-negative-written-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4211-H2NONE-T200-SHR-NEGATIVE-WRITTEN-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
