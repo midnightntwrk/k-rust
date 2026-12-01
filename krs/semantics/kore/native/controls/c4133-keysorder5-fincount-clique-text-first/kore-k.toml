@@ -32,4 +32,4 @@ MODULE = "C4133-KEYSORDER5-FINCOUNT-CLIQUE-TEXT-FIRST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")))" } }]

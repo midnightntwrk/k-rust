@@ -35,4 +35,4 @@ x, y and z declared first.
 '''
 
 [[end]]
-nomodel = "kk:t405-hook-attribute"
+nomodel = ["kk:t405-hook-attribute"]

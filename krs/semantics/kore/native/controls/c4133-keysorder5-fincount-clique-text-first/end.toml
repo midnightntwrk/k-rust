@@ -29,4 +29,4 @@ heads, found by an exhaustive search over the heads in the text's order, the sam
 '''
 
 [[end]]
-nomodel = "kk:t405-hook-attribute"
+nomodel = ["kk:t405-hook-attribute"]
