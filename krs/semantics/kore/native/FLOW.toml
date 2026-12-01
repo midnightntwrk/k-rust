@@ -1070,6 +1070,17 @@ cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
 reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
 
+# e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answers the
+# unbound-variable ticket at the right-only variable (kink's probe at ce0083548d). The waiver goes when
+# kore.k reads a right-only element variable universally (KRS lane T839).
+[[waiver]]
+check = "expectation"
+program = "texts/t839-rewrite-right-only-variable/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t839-rewrite-right-only-variable"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "t839 (settled) reads a free element variable that only the right side holds universally, so a => Y steps a to every element and b is final: the end is {b}; kore.k answers the unbound-variable ticket there"
+
 # e5-floatformat (2026-12-01): c323's end by meaning, {c(1.5p20x8)}; `reaches` is the answer its
 # kore-k.toml stated before (the ticket kore.k's fFmtTk raises at p20x8). The waiver goes when kore.k
 # admits the format, which waits on krust's *Float and /Float at it (branch krust-float-format).
