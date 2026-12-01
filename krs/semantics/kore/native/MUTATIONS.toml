@@ -1022,8 +1022,8 @@ id = "worseev-t12-text-alone-taken"
 misunderstanding = "a no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so kk:t12-eq-priority-owise's no model dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; t12's is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) kills it: the mutant answers nomodel(kk:t12-eq-priority-owise) where the text has a model under t493's attribute-only"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [worseev-other-id-not-text]: noModelByText(Id) => false requires Id =/=String hookEqValues()"
-  replace = "rule [worseev-other-id-not-text]: noModelByText(Id) => Id ==String eqPriorityOwise() requires Id =/=String hookEqValues()"
+  find = "rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues())"
+  replace = "rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues()) SetItem(eqPriorityOwise())"
 
 # --- hooks: INT.add on two Int literals (H0) ------------------------------------------------------
 
@@ -1326,15 +1326,31 @@ misunderstanding = "Equivalent (k-rust-a8's ruling, graph v86), so expect = \"su
 
 [[mutation]]
 id = "nomodel-first-reading-id"
-misunderstanding = "where every reading of a fork ends in no model, the first reading's end is kept, its settled id or none, so readings that reach no model under different ids answer whichever runs first (against k-rust-a8's ruling (a), 2026-11-25: nomodel(Id) only where every reading reaches no model under the one settled id Id, else the interim KK-EQ-NO-MODEL, a function of the set of the readings' ends and not of their order). Restated for KD-FORKCTL: c72-nomodel-ids-differ, its killer before (t425's fork, t12's reading first, t210's second), no longer forks under t425's decided default. native/controls/c129-t409-nomodel-ids-differ kills it: t409's readings below 50 reach no model under kk:t12-eq-priority-owise, the one above under kk:t210-eq-several-owise, so the end is KK-EQ-NO-MODEL; the mutant keeps the first reading's (below 50), nomodel(kk:t12-eq-priority-owise)"
+misunderstanding = "where every reading of a fork ends in no model, the first reading's end is kept, its settled ids or none, so readings that reach no model under different ids answer whichever runs first (against k-rust-a8's ruling (a), 2026-11-25, and its ruling of 2026-12-01, NOMODELSET: where every class reaches a settled no model the end names the union of their ids, compared as a set, a function of the set of the classes' ends and not of their order). Restated for KD-FORKCTL: c72-nomodel-ids-differ, its killer before (t425's fork, t12's reading first, t210's second), no longer forks under t425's decided default. native/controls/c129-t409-nomodel-ids-differ kills it: t409's classes below and at 50 reach no model under kk:t12-eq-priority-owise, the one above under kk:t210-eq-several-owise, so the end is nomodel of both; the mutant keeps the first class's (below 50), nomodel(kk:t12-eq-priority-owise) alone (before NOMODELSET the end was KK-EQ-NO-MODEL)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule keptEnd(noModelEndAt(Id), L) => noModelKept(Id, L)"
-  replace = "rule keptEnd(noModelEndAt(Id), _) => noModelEndAt(Id)"
+  find = "rule keptEnd(noModelEndAt(Ids:Set), L) => noModelKept(Ids, L)"
+  replace = "rule keptEnd(noModelEndAt(Ids:Set), _) => noModelEndAt(Ids)"
+
+[[mutation]]
+id = "nomodel-union-drops-id"
+misunderstanding = "where t409's classes all reach a settled no model, an id a later class brings is dropped from the end, so the end names only the ids of the first class (against k-rust-a8's ruling of 2026-12-01, NOMODELSET: every class leaves the text without a model, the class decides which entry rules it, and the end names each of those entries, nomodel of their union, compared as a set). native/controls/c129-t409-nomodel-ids-differ kills it by value: its end is nomodel of kk:t12-eq-priority-owise (below and at 50) and kk:t210-eq-several-owise (above 50); the mutant answers nomodel of kk:t12-eq-priority-owise alone"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [nomodel-classes-union]: noModelKept(Ids:Set, ListItem(noModelEndAt(Ids2:Set)) L) => noModelKept(Ids |Set Ids2, L)"
+  replace = "rule [nomodel-classes-union]: noModelKept(Ids:Set, ListItem(noModelEndAt(_:Set)) L) => noModelKept(Ids, L)"
+
+[[mutation]]
+id = "t210-owise-tie-named-t836"
+misunderstanding = "a tie of owise equations alone whose one-element values are apart is named by the general written-facts entry kk:t836-written-facts-no-denotation (its clause (a), a tie of apart values of one priority) rather than by kk:t210-eq-several-owise, the settled entry that rules exactly that tie ([ruling]: \"a text whose [owise] equations disagree where both apply has no model there\"; k-rust-a8's ruling of 2026-12-01 names t210 as c129's reason above 50). native/controls/c129-t409-nomodel-ids-differ kills it by value: its end is nomodel of kk:t12-eq-priority-owise and kk:t210-eq-several-owise; the mutant answers nomodel of kk:t12-eq-priority-owise and kk:t836-written-facts-no-denotation"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()))"
+  replace = "rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(\"kk:t836-written-facts-no-denotation\"))"
 
 [[mutation]]
 id = "nomodel-some-settled-id-answers"
-misunderstanding = "where every reading of a fork ends in no model and some reading's is ruled by a settled id, that id answers whatever the other readings reach (against k-rust-a8's ruling (a), 2026-11-25: where the ids differ, or some reading's no model is named by no settled id, no one id is the text's, and the answer is the interim KK-EQ-NO-MODEL). Restated for KD-FORKCTL: c72-nomodel-ids-differ and c73-nomodel-ids-differ-swapped, its killers before (t425's fork), no longer fork under t425's decided default. native/controls/c129-t409-nomodel-ids-differ kills it: t409's readings reach no model under kk:t12-eq-priority-owise and kk:t210-eq-several-owise, so the end is KK-EQ-NO-MODEL; the mutant answers a settled id, nomodel(kk:t12-eq-priority-owise)"
+misunderstanding = "where every reading of a fork ends in no model and some reading's is ruled by a settled id, the settled ids answer whatever the other readings reach (against k-rust-a8's ruling (a), 2026-11-25, kept by NOMODELSET: where some class's no model is named by no settled id, that class's reason has no id to put in the set, and the answer is the interim KK-EQ-NO-MODEL). Restated for KD-FORKCTL: c72-nomodel-ids-differ and c73-nomodel-ids-differ-swapped, its killers before (t425's fork), no longer fork under t425's decided default; restated for NOMODELSET: c129-t409-nomodel-ids-differ, its killer before, now has a settled id in every class (t210 above 50). native/controls/c3990-nomodelset-t409-one-class-unnamed kills it: c129's text with g's two equations at priority 100 in place of owise, so the class above 50 reaches a no model kore.k names by no entry (a tie of apart values outside t210's form) and kore.k answers KK-EQ-NO-MODEL; the mutant answers the other classes' settled id, nomodel(kk:t12-eq-priority-owise), a value that drops the class above 50's reason (its end, by meaning, names kk:t836-written-facts-no-denotation beside t12)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule keptEnd(E, _) => E [owise]"
@@ -1349,7 +1365,7 @@ id = "nomodel-fork-drops-settled-id"
 misunderstanding = "a fork whose readings all end in no model answers the interim KK-EQ-NO-MODEL even where every reading reaches no model under the one settled id (against k-rust-a8's ruling (a), 2026-11-25, case 1, and kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: under every reading the text has no model there by that entry, so the end is nomodel of it). Restated for KD-FORKCTL: c71-nomodel-one-id, its killer before (t425's fork), no longer forks under t425's decided default. native/controls/c128-t409-nomodel-one-id kills it: every t409 reading reaches no model under kk:t12-eq-priority-owise, the end nomodel of it; the mutant answers KK-EQ-NO-MODEL"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule noModelKept(Id, .List) => noModelEndAt(Id)"
+  find = "rule noModelKept(Ids:Set, .List) => noModelEndAt(Ids)"
   replace = "rule noModelKept(_, .List) => noModelEnd"
 
 # --- readings (DD-S1) ----------------------------------------------------------------------

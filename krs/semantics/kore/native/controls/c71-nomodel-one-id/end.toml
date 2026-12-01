@@ -46,4 +46,4 @@ forks carry that now (native/controls/c128-t409-nomodel-one-id).
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t12-eq-priority-owise"]

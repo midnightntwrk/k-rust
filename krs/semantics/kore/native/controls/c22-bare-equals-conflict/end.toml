@@ -31,4 +31,4 @@ value c is in no answer (t12 [ruling] (4)). The no model stands.
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t12-eq-priority-owise"]

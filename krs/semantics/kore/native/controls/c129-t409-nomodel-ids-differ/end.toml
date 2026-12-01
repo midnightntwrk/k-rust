@@ -46,17 +46,22 @@ whose [owise] equations disagree where both apply has no model there" (kk:t210-e
 [ruling], settled). The run reaches g(a) at c: no model, ruled by kk:t210-eq-several-owise. f(a)
 has a model's value c here, so t12's bullet does not bear at the point this run reaches.
 The end. Every class ends in no model, so no interpretation of any number is a model, and the text
-has none there (rule t409-unstated-ends). The classes reach no model under two different ids,
-kk:t12-eq-priority-owise below 50 and kk:t210-eq-several-owise above it, whatever names the tie's,
-so no one id is the text's: by k-rust-a8's ruling (a), 2026-11-25, case 2 (the ids differ, or
-some reading's no model is named by no settled id), the answer is the interim ticket,
-unsupported("KK-EQ-NO-MODEL"), which waits on a no-model answer that carries a set of ids (the
-ruling's (b)). Nothing here reads the order of the readings.
-What this control tells. A fork whose readings reach no model under two ids answers the interim
-KK-EQ-NO-MODEL, neither the first reading's id nor any one settled id, and is no open point though
-its parameter forks.
+has none there (rule t409-unstated-ends). t409's fork is what makes the set below exhaustive: e1's
+number is fixed by each interpretation, and the three classes (below 50, at 50, above 50) cover
+every natural number it may be. The class decides which entry rules the no model: below and at 50,
+kk:t12-eq-priority-owise (its 3rd bullet, an equality against the equations' value at f(a)); above
+50, kk:t210-eq-several-owise (two owise equations disagreeing where both apply, at g(a)). Each is
+the reason the text has no model under the interpretations of its class. By k-rust-a8's ruling of
+2026-12-01 (NOMODELSET), an end may be nomodel with a set of entry ids, compared as a set: the end
+is nomodel of both, {kk:t12-eq-priority-owise, kk:t210-eq-several-owise}. Nothing here reads the
+order of the classes. (Before NOMODELSET the end was the interim KK-EQ-NO-MODEL, by the ruling (a)
+of 2026-11-25, case 2: the ids differ.)
+What this control tells. A fork whose classes reach no model under two ids answers nomodel of both,
+neither the first class's id alone (mutations nomodel-first-reading-id, nomodel-union-drops-id) nor
+another entry for the owise tie (t210-owise-tie-named-t836), and is no open point though its
+parameter forks.
 '''
 
 [[end]]
-unsupported = "KK-EQ-NO-MODEL"
+nomodel = ["kk:t12-eq-priority-owise", "kk:t210-eq-several-owise"]
 defaults = {priority-not-a-numeral = "unstated"}

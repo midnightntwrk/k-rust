@@ -48,4 +48,4 @@ open("kk:t409-priority-not-numeral") (KDROWS3's scratch run).
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t12-eq-priority-owise"]

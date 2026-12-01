@@ -38,4 +38,4 @@ model apart and refuse naming kk:t409-priority-not-numeral, as at c185-t409-rule
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t12-eq-priority-owise"]

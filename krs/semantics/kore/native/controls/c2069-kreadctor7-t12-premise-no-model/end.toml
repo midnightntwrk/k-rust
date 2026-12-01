@@ -38,4 +38,4 @@ mutant's own kcompiles and answer.ts --expect, READCTOR7).
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t12-eq-priority-owise"]

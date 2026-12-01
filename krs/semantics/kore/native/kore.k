@@ -14,7 +14,10 @@
 //   done(Fs)        the final configurations from the start, a Set of KorePattern;
 //   open(Ids)       a named silence: the Set of the catalogue entries whose readings give
 //                   different ends (../SCHEMA.md 2.3, `open`), one id or several;
-//   nomodel(Id)     the theory has no model at a point the run reaches, by the settled entry Id;
+//   nomodel(Ids)    the theory has no model at a point the run reaches, by the settled entries
+//                   Ids, a Set of one id or several: where t409's classes all reach no model, the
+//                   union of the ids each class's no model names (NOMODEL, k-rust-a8's ruling of
+//                   2026-12-01; ../SCHEMA.md 2.3, `nomodel`);
 //   refused(Id)    the text is not a valid KORE definition, by the catalogue entry Id;
 //   unsupported(T)  a construct this definition does not read yet, with its ticket T.
 // Every Id is a full catalogue id (`kk:<id>`), so answers compare by exact string.
@@ -45,7 +48,7 @@ module KORE-NATIVE
 
   syntax Answer ::= done(Set)           [symbol(done)]
                   | open(Set)           [symbol(open)]
-                  | nomodel(String)     [symbol(nomodel)]
+                  | nomodel(Set)        [symbol(nomodel)]
                   | refused(String)     [symbol(refused)]
                   | unsupported(String) [symbol(unsupported)]
   // unwritable(S, E): the run reaches a value of sort S that the entry E states, and S's signature
@@ -5025,16 +5028,16 @@ module KORE-NATIVE
 
   // A run's end, before it is an answer (endAnswer): the finals reached, as a Set and as a List in
   // the order they were reached (the List serves the end's canonical form, endInOrder, section 13,
-  // so that no rule matches the Set); no model, by no entry yet (noModelEnd) or by a settled entry
-  // (noModelEndAt); or another answer.
+  // so that no rule matches the Set); no model, by no entry yet (noModelEnd) or by settled entries,
+  // the Set of their full ids (noModelEndAt, the shape of the answer nomodel(Ids)); or another answer.
   syntax RunEnd ::= finalsEnd(Set, List)  [symbol(finalsEnd)]
                   | "noModelEnd"          [symbol(noModelEnd)]
-                  | noModelEndAt(String)  [symbol(noModelEndAt)]
+                  | noModelEndAt(Set)     [symbol(noModelEndAt)]
                   | stopEnd(Answer)       [symbol(stopEnd)]
   syntax RunEnd ::= endOfEv(EvRes) [function, total, symbol(endOfEv)]
   rule endOfEv(evStop(A:Answer)) => stopEnd(A)
   rule endOfEv(evNoModel) => noModelEnd
-  rule endOfEv(evNoModelAt(Id)) => noModelEndAt(Id)
+  rule endOfEv(evNoModelAt(Ids:Set)) => noModelEndAt(Ids)
   rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
   // Whether a run's finals name no datum (names-no-datum, answerNamesNoDatum, beside the declared
   // ends; an observation that decides no end and changes no answer): read where the run
@@ -5081,7 +5084,7 @@ module KORE-NATIVE
                   | outAnswer(Answer) [function, total, symbol(outAnswer)]
   rule endAnswer(finalsEnd(Fs, _)) => done(Fs)
   rule endAnswer(noModelEnd) => noModelAnswer()
-  rule endAnswer(noModelEndAt(Id)) => nomodel(Id)
+  rule endAnswer(noModelEndAt(Ids:Set)) => nomodel(Ids)
   rule endAnswer(stopEnd(A:Answer)) => outAnswer(A)
   // A named silence, met at a point without a fork, gives only a lower bound on the open set: its
   // readings were not run to their ends, and under one of them another entry could bear. So it is
@@ -5155,14 +5158,14 @@ module KORE-NATIVE
                  | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
   rule <k> modelBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(unitLawEntry()) </answer>
+       <answer> _ => nomodel(SetItem(unitLawEntry())) </answer>
   // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
   // IOString"), which reads the facts alone too: under t770's decided inclusive it leaves every
   // theory a model, and the run goes on.
   rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => ioResultBy(t770NoModel(cxFa(Cx)), Cx, S, P) </k>
   syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
   rule <k> ioResultBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(t770ClashEntry()) </answer>
+       <answer> _ => nomodel(SetItem(t770ClashEntry())) </answer>
   rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(hbFalseText(Cx), Cx, S, P) </k>
   // Then a BOOL hook's own sentence that hbKeep (section 9, "a BOOL hook's own sentences") decides
   // false of the hooks' values: the text states two values of one application, and has no model
@@ -5172,7 +5175,7 @@ module KORE-NATIVE
   // (hbKeep's hookEqFalse lists), and it reads no rule.
   syntax KItem ::= hookTextBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookTextBy)]
   rule <k> hookTextBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(hookEqValues()) </answer>
+       <answer> _ => nomodel(SetItem(hookEqValues())) </answer>
   rule <k> hookTextBy(false, Cx, S:KoreSort, P:KorePattern) => arrayMapsBy(t764NoModel(cxFa(Cx)), Cx, S, P) </k>
   // Then ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point"), which reads
   // the facts alone, as the unit law's and t770's checks do: under t764's decided rest it leaves every
@@ -5184,7 +5187,7 @@ module KORE-NATIVE
   // nomodel, not a ticket.
   syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
   rule <k> arrayMapsBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(t764MapsReading()) </answer>
+       <answer> _ => nomodel(SetItem(t764MapsReading())) </answer>
   rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => cellCollBy(t260NoModel(cxFa(Cx)), Cx, S, P) </k>
   // Then a cell below its collection (section 18, "a cell below its collection"), which reads the
   // facts alone, as the unit law's and t770's checks do: under t260's decided one-cell-collection it
@@ -5192,7 +5195,7 @@ module KORE-NATIVE
   // too comes before the two tickets.
   syntax KItem ::= cellCollBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cellCollBy)]
   rule <k> cellCollBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(t260ClashEntry()) </answer>
+       <answer> _ => nomodel(SetItem(t260ClashEntry())) </answer>
   rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => finResultBy(finNoModel(cxFa(Cx)), Cx, S, P) </k>
   // Then the facts against a finite hooked carrier (section 3, "no model at a finite hooked
   // carrier"), which read the facts alone too: nomodel(kk:t405-hook-attribute) where they meet it,
@@ -5200,7 +5203,7 @@ module KORE-NATIVE
   syntax KItem ::= finResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finResultBy)]
                  | finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
   rule <k> finResultBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(finCarrierEntry()) </answer>
+       <answer> _ => nomodel(SetItem(finCarrierEntry())) </answer>
   rule <k> finResultBy(false, Cx, S:KoreSort, P:KorePattern) => finBaseBy(finBaseAny(cxFa(Cx)), Cx, S, P) </k>
   // Then a sort with no hook and no domain values all of whose constructors take it (FINCOUNT,
   // FINFOLLOW, rule t710-generated-no-base): nomodel(kk:t710-ctor-terms-finite); then the count and
@@ -5210,10 +5213,10 @@ module KORE-NATIVE
   syntax KItem ::= finBaseBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finBaseBy)]
                  | finMintBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finMintBy)]
   rule <k> finBaseBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(finBaseEntry()) </answer>
+       <answer> _ => nomodel(SetItem(finBaseEntry())) </answer>
   rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
   rule <k> finMintBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(finMintEntry()) </answer>
+       <answer> _ => nomodel(SetItem(finMintEntry())) </answer>
   rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
@@ -6532,8 +6535,11 @@ module KORE-NATIVE
   // application's value, and no set is that value, so the theory has none (Q1 of the design note).
   // No settled entry states that end for these, so the answer is the interim ticket, produced here
   // alone. Where a settled entry rules the inconsistency (kk:t12-eq-priority-owise, an equality
-  // that is no equation axiom against a restricted equation), the end is nomodel(Id) instead
-  // (noModelEndAt).
+  // that is no equation axiom against a restricted equation; kk:t210-eq-several-owise, a tie of
+  // owise equations alone whose one-element values are apart, rule [t210-owise-tie-no-model],
+  // NOMODELSET), the end is nomodel(SetItem(Id)) instead (noModelEndAt). The written-facts
+  // entry kk:t836-written-facts-no-denotation rules the other shapes since e5's batch; kore.k
+  // does not name it yet (its controls carry FLOW expectation waivers).
   syntax Answer ::= noModelAnswer() [function, total, symbol(noModelAnswer)]
   rule noModelAnswer() => unsupported(ticketNoModel())
 
@@ -6960,14 +6966,16 @@ module KORE-NATIVE
   // unsupported of its form's ticket (formTicket, section 10: a connective, a set variable, an
   // unbound variable; KK-EQ-S1 before KDRENAME2).
 
-  //   evNoModelAt(Id): the same, ruled by the settled entry Id;
+  //   evNoModelAt(Ids): the same, ruled by the settled entries Ids, a Set of full ids (one where a
+  //     producer names its entry; several where t409's classes reach no model under different ids,
+  //     keptEnd, section 8);
   //   evNeeds(Pm, Rds): the value rests on the parameter Pm, which no reading of Sg fixes yet; Rds
   //     are its readings (section 8), and the run forks there;
   //   evNoMember: within apply only, no equation states a value (section 7, the walk).
   syntax EvRes ::= vals(List)             [symbol(vals)]
                  | evStop(Answer)         [symbol(evStop)]
                  | "evNoModel"            [symbol(evNoModel)]
-                 | evNoModelAt(String)    [symbol(evNoModelAt)]
+                 | evNoModelAt(Set)       [symbol(evNoModelAt)]
                  | evNeeds(Param, List)   [symbol(evNeeds)]
                  | "evNoMember"           [symbol(evNoMember)]
   syntax Bool ::= isValue(EvRes) [function, total, symbol(isValue)]
@@ -6999,9 +7007,12 @@ module KORE-NATIVE
   //     whether the text has a model may then depend on the point the ticket leaves unread;
   //   - no model beside an open is no model: each operand is evaluated under the same readings
   //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
-  //     theory has no model there under each of them; a settled no-model (nomodel(Id)) before the
+  //     theory has no model there under each of them; a settled no-model (nomodel(Ids)) before the
   //     interim, a no model on the text alone before one that is not, and two others of one rank
-  //     the lesser id;
+  //     the union of their ids (NOMODELSET: an end's no model is the Set of the settled entries
+  //     that rule it, and both operands' entries rule a no model the run reaches; before NOMODELSET
+  //     the lesser of two ids, a choice no ruling made; no run on main met two different ids of one
+  //     rank, so the change moved no answer);
   //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
   //     commutes.
   // The stops of t409's live classes combine by the same cases (stopsOfClasses, below). Every
@@ -7014,7 +7025,7 @@ module KORE-NATIVE
   rule evRank(evNeeds(_, _)) => 7
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
   rule evRank(evNoModel) => 4
-  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Id)) => #if noModelByText(Id) #then 6 #else 4 #fi
+  rule [worseev-text-nomodel-rank]: evRank(evNoModelAt(Ids:Set)) => #if noModelByText(Ids) #then 6 #else 4 #fi
   rule evRank(_) => 0 [owise]
   // Whether the no model a settled entry Id rules, as kore.k produces it, rests on the text alone
   // (WORSEEV): decided under every reading of every point, from the written sentences and settled
@@ -7036,16 +7047,22 @@ module KORE-NATIVE
   //     (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder) and on numbers a
   //     decided default may give (kk:t409-priority-not-numeral). kore.k cannot tell: the ticket
   //     stands (rule [worseev-other-id-not-text]).
-  //   - evOfEnd(noModelEndAt(Id)) (classesAt, section 7): a fork whose every class ended in the one
-  //     id Id; it is that id's case.
+  //   - kk:t210-eq-several-owise (rule [t210-owise-tie-no-model], section 6): two owise equations'
+  //     values judged apart over the facts, as t12's are: the ticket stands.
+  //   - evOfEnd(noModelEndAt(Ids)) (classesAt, section 7): a fork whose every class ended in a
+  //     settled no model, Ids the union of the classes' ids; each id is its own case.
+  // A Set of ids rests on the text alone where one of its ids does (textAloneIds): that id's no
+  // model holds of the whole theory, whatever the others' rest on. The ids that do are listed in
+  // textAloneIds, so that no rule takes an element out of the Set.
   // evNoModel, a no model by no settled id (noModelAnswer: twoValues, meetJd, agreed's unruled
   // case, settled), reads the facts as t12's does and has no id: kore.k cannot tell, and the ticket
   // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
   // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
   // modelOf and ioResultBy: unitNoModel, t770NoModel) and never meet worseEv.
-  syntax Bool ::= noModelByText(String) [function, total, symbol(noModelByText)]
-  rule [worseev-t340-text-alone]: noModelByText(Id) => true requires Id ==String hookEqValues()
-  rule [worseev-other-id-not-text]: noModelByText(Id) => false requires Id =/=String hookEqValues()
+  syntax Bool ::= noModelByText(Set) [function, total, symbol(noModelByText)]
+  syntax Set  ::= textAloneIds()     [function, total, symbol(textAloneIds)]
+  rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues())
+  rule [worseev-other-id-not-text]: noModelByText(Ids:Set) => intersectSet(Ids, textAloneIds()) =/=K .Set
   syntax Bool ::= isUnsupported(Answer) [function, total, symbol(isUnsupported)]
   rule isUnsupported(unsupported(_)) => true
   rule isUnsupported(_) => false [owise]
@@ -7061,12 +7078,11 @@ module KORE-NATIVE
     requires S1 <String S2 orBool (S1 ==String S2 andBool notBool E2 <String E1)
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
     requires S2 <String S1 orBool (S1 ==String S2 andBool E2 <String E1)
-  // Two settled no models of one rank (worseev-text-nomodel-rank), the lesser id; of two ranks the
-  // rank rules above decide, the one on the text alone.
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires noModelByText(T1) ==Bool noModelByText(T2) andBool notBool T2 <String T1
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires noModelByText(T1) ==Bool noModelByText(T2) andBool T2 <String T1
-  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires notBool noModelByText(T)
-  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires notBool noModelByText(T)
+  // Two settled no models of one rank (worseev-text-nomodel-rank), the union of their ids
+  // (NOMODELSET); of two ranks the rank rules above decide, the one on the text alone.
+  rule [nomodel-same-rank-union]: worseEv(evNoModelAt(T1:Set), evNoModelAt(T2:Set)) => evNoModelAt(T1 |Set T2) requires noModelByText(T1) ==Bool noModelByText(T2)
+  rule worseEv(evNoModelAt(T:Set), evNoModel) => evNoModelAt(T) requires notBool noModelByText(T)
+  rule worseEv(evNoModel, evNoModelAt(T:Set)) => evNoModelAt(T) requires notBool noModelByText(T)
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
@@ -7475,7 +7491,7 @@ module KORE-NATIVE
   rule classEnds(ListItem(cls(_, R:EvRes)) Rs) => ListItem(endOfEv(R)) classEnds(Rs)
   rule classEnds(ListItem(_) Rs) => classEnds(Rs) [owise]
   rule evOfEnd(noModelEnd) => evNoModel
-  rule evOfEnd(noModelEndAt(Id)) => evNoModelAt(Id)
+  rule evOfEnd(noModelEndAt(Ids:Set)) => evNoModelAt(Ids)
   rule evOfEnd(_) => evStop(unsupported(ticketEndsUndecided())) [owise]   // keptEnd of no-model ends is one
   rule anyStopClass(.List) => false
   rule anyStopClass(ListItem(cls(_, R:EvRes)) Rs) => notBool isValue(R) orBool anyStopClass(Rs)
@@ -7579,7 +7595,7 @@ module KORE-NATIVE
   rule against(_, R, U, _) => worseEv(R, U)
     requires R =/=K evNoMember andBool U =/=K evNoMember andBool (notBool isValue(R) orBool notBool isValue(U))
   rule agreed(jHolds, R, _) => R
-  rule agreed(jFails, _, true) => evNoModelAt(eqPriorityOwise())
+  rule agreed(jFails, _, true) => evNoModelAt(SetItem(eqPriorityOwise()))
   rule agreed(jFails, _, false) => evNoModel
   rule agreed(jStop(X), _, _) => X
 
@@ -7617,8 +7633,45 @@ module KORE-NATIVE
   rule walkAt(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, least(N))
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
-  rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds)) => levelValue(Cx, Sg, Stk, F, Vs, Es, N, memberVals(Cx, Sg, Stk, Ms))
+  rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
+    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, memberVals(Cx, Sg, Stk, Ms)))
     requires Ms =/=K .List
+  // An owise tie that disagrees (NOMODELSET, for k-rust-a8's ruling of 2026-12-01 at c129):
+  // kk:t210-eq-several-owise [ruling] (settled): "Two [owise] equations that both apply at an
+  // argument state both their right sides there, so a text whose [owise] equations disagree where
+  // both apply has no model there." Where every equation of f at the number is marked owise{}()
+  // and nothing else (allOwiseOnly: owise's 200, no priority attribute; a written priority 200
+  // beside an owise is kk:t248-owise-beside-prio200's form, not this one), two or more members
+  // apply, each states exactly one element (eachOneElement: no member's own right side is two
+  // values, kk:t244-eq-many-valued-no-functional's form, or none, kk:t128-eq-rhs-bottom's), and
+  // those elements are apart (oneOf gives evNoModel, as at any tie of apart values: twoValues),
+  // the no model is t210's: evNoModelAt(SetItem(kk:t210-eq-several-owise)). Every other tie keeps
+  // its value, and oneOf reads it after the walk as before; so does this one where its values
+  // agree or oneOf gives anything but evNoModel (a missing fact's answer), so no other answer moves.
+  syntax EvRes ::= owiseTie(Bool, Ctx, Map, List, List, EvRes) [function, total, symbol(owiseTie)]
+                 | owiseTieBy(Bool, EvRes, EvRes)              [function, total, symbol(owiseTieBy)]
+  syntax Bool ::= allOwiseOnly(List)                        [function, total, symbol(allOwiseOnly)]
+                | owiseOnly(EqAx)                           [function, total, symbol(owiseOnly)]
+                | eachOneElement(Ctx, Map, List, List)      [function, total, symbol(eachOneElement)]
+                | oneElement(EvRes)                         [function, total, symbol(oneElement)]
+  syntax String ::= severalOwise() [function, total, symbol(severalOwise)]
+  rule severalOwise() => "kk:t210-eq-several-owise"
+  rule owiseTie(true, Cx, Sg, Stk, Ms:List, vals(L:List)) => owiseTieBy(eachOneElement(Cx, Sg, Stk, Ms), oneOf(Cx, vals(L)), vals(L))
+    requires size(L:List) >=Int 2
+  rule owiseTie(_, _, _, _, _, E) => E [owise]
+  rule [t210-owise-tie-no-model]: owiseTieBy(true, evNoModel, _) => evNoModelAt(SetItem(severalOwise()))
+  rule owiseTieBy(_, _, E) => E [owise]
+  rule allOwiseOnly(.List) => true
+  rule allOwiseOnly(ListItem(E:EqAx) L) => owiseOnly(E) andBool allOwiseOnly(L)
+  rule allOwiseOnly(_) => false [owise]
+  rule owiseOnly(eqn(_, _, _, _, _, As)) => marksOf(As, marks(nums(.Set, 0, noSpan), false)) ==K marks(nums(.Set, 0, noSpan), true)
+  rule owiseOnly(_) => false [owise]
+  rule eachOneElement(_, _, _, .List) => true
+  rule eachOneElement(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms)
+    => oneElement(oneOf(Cx, memberVal(Cx, Sg, Stk, Th, Q))) andBool eachOneElement(Cx, Sg, Stk, Ms)
+  rule eachOneElement(_, _, _, _) => false [owise]
+  rule oneElement(vals(ListItem(_:KorePattern))) => true
+  rule oneElement(_) => false [owise]
   // The value the members of the least number state. A member applied, so the walk stops at its
   // number whatever its value, an empty one included: an equation whose ensures is false still
   // applies and blocks its larger siblings (kk:t15-eq-ensures (3)).
@@ -8110,8 +8163,8 @@ module KORE-NATIVE
   // once t409's fork was gone (KDROWS3c), and it was deleted; its Facts argument, which only that
   // comparison read, went with branch's rule for a second reading (KDRESID4). The classes of a t409
   // rule's number are compared by a comparison of their own, local to orderEnds (section 5).
-  // No model is an end (../SCHEMA.md 2.3, nomodel); the id a kept no model carries is the common
-  // one of every class, else none (NOMODEL).
+  // No model is an end (../SCHEMA.md 2.3, nomodel); the ids a kept no model carries are the union
+  // of every class's, where each class's is settled, else none (NOMODEL, NOMODELSET).
   syntax RunEnd ::= endsOf(Param, List)              [function, total, symbol(endsOf)]
   // A residual's mark (pResid, section 7, residual) is one reading, no open point: the run under
   // it is the run, and its end the end.
@@ -8138,16 +8191,23 @@ module KORE-NATIVE
   // ---------------------------------------------------------------- NOMODEL
   // k-rust-a8's ruling (a), 2026-11-25. Where every class of t409's number ends in no model (at
   // the application, classesAt, or the left-out classes beside the live ones', narrowEnd), the
-  // end kept is no model. Its id is a function of the set of the classes' ends, not of the order
-  // they ran in: nomodel(Id) where every class reaches no model under the one settled id Id
-  // (noModelEndAt(Id)); otherwise, the ids differing or some class's no model named by no settled
-  // entry (noModelEnd), the interim KK-EQ-NO-MODEL (noModelAnswer). keptEnd of another end is it.
+  // end kept is no model. Its ids are a function of the set of the classes' ends, not of the order
+  // they ran in: where every class reaches a settled no model, nomodel of the union of the classes'
+  // ids (noModelEndAt(Ids); k-rust-a8's ruling of 2026-12-01, NOMODELSET: each class is an
+  // interpretation, every one leaves the text without a model, and the class decides which entry
+  // rules it, so each of those entries is a reason and the end names them all, compared as a set;
+  // native/controls/c129-t409-nomodel-ids-differ: {t12, t210}); where some class's no model is
+  // named by no settled entry (noModelEnd), the interim KK-EQ-NO-MODEL (noModelAnswer), since that
+  // class's reason has no id to put in the set. Before NOMODELSET two different ids gave the
+  // interim too. keptEnd of another end is it. Where the classes are a rule's (orderEnds), L holds
+  // only the classes that reached no model, the others' finals being stated under the hypothesis
+  // of a model (section 5).
   syntax RunEnd ::= keptEnd(RunEnd, List)       [function, total, symbol(keptEnd)]
-                  | noModelKept(String, List)   [function, total, symbol(noModelKept)]
-  rule keptEnd(noModelEndAt(Id), L) => noModelKept(Id, L)
+                  | noModelKept(Set, List)      [function, total, symbol(noModelKept)]
+  rule keptEnd(noModelEndAt(Ids:Set), L) => noModelKept(Ids, L)
   rule keptEnd(E, _) => E [owise]
-  rule noModelKept(Id, .List) => noModelEndAt(Id)
-  rule noModelKept(Id, ListItem(noModelEndAt(Id2)) L) => noModelKept(Id, L) requires Id ==String Id2
+  rule noModelKept(Ids:Set, .List) => noModelEndAt(Ids)
+  rule [nomodel-classes-union]: noModelKept(Ids:Set, ListItem(noModelEndAt(Ids2:Set)) L) => noModelKept(Ids |Set Ids2, L)
   rule noModelKept(_, _) => noModelEnd [owise]
 
   // ================================================================ 9. hooks: the INT and BOOL hooks (H0, H1, H2)
@@ -8607,7 +8667,7 @@ module KORE-NATIVE
   rule hbFalseAny(_, .List) => false
   rule hbFalseAny(E, ListItem(F:KoreSymbolId) Ks) => hbFalseIn(eqsAt(E, F)) orBool hbFalseAny(E, Ks)
   rule hbFalseAny(E, ListItem(_) Ks) => hbFalseAny(E, Ks) [owise]
-  rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(hookEqValues())
+  rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(SetItem(hookEqValues()))
   rule hbFalseBy(false, E) => E
 
   // ---------------------------------------------------------------- a collection concatenation's own order sentences (HOOKEQC)

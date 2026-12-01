@@ -40,4 +40,4 @@ of ids, the strict end becomes open on t425's point or that answer.
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+nomodel = ["kk:t12-eq-priority-owise"]
