@@ -8347,6 +8347,30 @@ module KORE-NATIVE
   rule hookNoValueIn(_, E) => E [owise]
   rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => evNoModelAt(writtenFactsNoDenotation())
   rule hookNoValueBy(false) => vals(.List)
+  // A hook's no value that a registry row decides (hNoValueDecided, section 11: the text leaves the
+  // point open and the row picks a reading that gives F(Vs) no element), at F(Vs) (k-rust-a8's ruling
+  // for CHRTOTAL2, 2026-11-30, applied at the narrower key of kk:t495-bytes-foreign-enum-value's
+  // existence ruling, a8, 2026-11-30: the one value is stated by a sentence of the text, the same Bool
+  // as above, never by total{}() beside function{}() alone at a hooked symbol). Where nothing states
+  // F's one value, the decided no value is the answer: F(Vs) denotes nothing, vals(.List), as before.
+  // Where a sentence does, every interpretation of the text gives F(Vs) exactly one element, so the
+  // decided reading's interpretations, in which it has none, are no interpretations of this text, and
+  // its no value is not the text's. The text then states one element and names none of it (a hook's
+  // silence about which value is no statement that there is none, kk:t296-total-silent-hook (1), (3)
+  // and (4)), so the value is the unnamed application F(Vs) itself (evHookUnnamed, which hookApp,
+  // silentAt and mintParamAt each write as the application, kk:t14-total-no-equation's shape), not a
+  // no model: the decision is a default, and a default never takes every model from a text that has
+  // one. The case in point is chr(55296) with chr's one-value sentence written:
+  // kk:t802-string-surrogate-characters's row string-surrogate-code-points decides scalar-values-only
+  // (no String holds U+D800, so chrChar has no value there: rule t712-chrchar-surrogate-no-value).
+  // The marker evHookNoValueDecided never leaves hookApp, silentAt or mintParamAt.
+  // The alternative (mutation t802-decided-no-value-unnamed-unread): the decided reading's no value
+  // kept against the written one value, F(Vs) empty and the rule that holds it giving no successor.
+  syntax EvRes ::= "evHookNoValueDecided"     [symbol(evHookNoValueDecided)]
+                 | hookNoValueDecBy(Bool)     [function, total, symbol(hookNoValueDecBy)]
+  rule hookNoValueIn(B:Bool, evHookNoValueDecided) => hookNoValueDecBy(B)
+  rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => evHookUnnamed
+  rule hookNoValueDecBy(false) => vals(.List)
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
   // definedness, as [t13-rest] does at an uncovered function (section 7). The marker evHookRest never
@@ -9408,6 +9432,7 @@ module KORE-NATIVE
   syntax HDom ::= "h2In"         [symbol(h2In)]
                 | "h2None"       [symbol(h2None)]
                 | "h2NoneStated" [symbol(h2NoneStated)]   // no value, stated by the text (below)
+                | "h2NoneDecided" [symbol(h2NoneDecided)]   // no value, a registry row's decided reading's (below)
                 | h2Open(String) [symbol(h2Open)]
                 | h2Val(Int)     [symbol(h2Val)]
                 | "h2Rest"       [symbol(h2Rest)]   // a point whose decided default is rest: the application stays, a residual
@@ -9507,10 +9532,17 @@ module KORE-NATIVE
   // h2NoneStated is no value as h2None is, at a point where the text itself states the absence, a
   // settled entry's and no registry row's: kk:t174-chr-off-range's. hNoValueStated carries it to
   // hookApp, silentAt and mintParamAt, which alone know whether a sentence of the text states the
-  // symbol's one value there (hookNoValueIn, section 9). Every other h2None keeps hNoValue (CHRREC
-  // marks t174's two rules only; whether other h2None sites are stated or decided is not sorted here).
+  // symbol's one value there (hookNoValueIn, section 9). h2NoneDecided is no value at a point the text
+  // leaves open and a registry row decides by a reading that gives no value: kk:t802-string-surrogate-
+  // characters's row string-surrogate-code-points at chrChar (rule t712-chrchar-surrogate-no-value).
+  // hNoValueDecided carries it the same way; where a sentence of the text states the symbol's one
+  // value, the decided reading's interpretations are no interpretations of the text and the value is
+  // the unnamed application (rule t802-decided-no-value-unnamed, section 9). Every other h2None keeps
+  // hNoValue (CHRREC marks t174's two rules and t712's only; whether each other h2None site is stated
+  // by the text or decided by a row is not sorted here).
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | "hNoValueStated" [symbol(hNoValueStated)]
+                | "hNoValueDecided" [symbol(hNoValueDecided)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
   syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
@@ -9527,6 +9559,7 @@ module KORE-NATIVE
   rule h2Value(h2In, "INT.signExtendBitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(signExtendBitRangeInt(I, IDX, LEN))
   rule h2Value(h2None, _, _) => hNoValue
   rule h2Value(h2NoneStated, _, _) => hNoValueStated
+  rule h2Value(h2NoneDecided, _, _) => hNoValueDecided
   rule h2Value(h2Open(T), _, _) => hTicket(T)
   rule h2Value(h2Val(V), _, _) => hInt(V)
   rule h2Value(h2Rest, _, _) => hRest
@@ -9536,6 +9569,7 @@ module KORE-NATIVE
   // rest is hookApp's marker, which hookRestBy turns into the residual.
   rule encodeH(_, hNoValue) => vals(.List)
   rule encodeH(_, hNoValueStated) => evHookNoValueStated   // hookApp's marker, which hookNoValueIn reads (section 9)
+  rule encodeH(_, hNoValueDecided) => evHookNoValueDecided // the same
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
   rule encodeH(_, hRest) => evHookRest
 
@@ -11537,13 +11571,15 @@ module KORE-NATIVE
   // kk:t712-chrchar-surrogate, whose readings are aliases of kk:t802-string-surrogate-characters's
   // (a8, 2026-11-30): t712's point is t802's, decided by row string-surrogate-code-points,
   // scalar-values-only. No String then holds a surrogate, so no character has the number, and
-  // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2None, no host
-  // call). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
+  // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2NoneDecided, no
+  // host call). Where a sentence of the text states chr's one value (a written one-value sentence),
+  // that excludes the decided reading's interpretations, and hookApp answers the unnamed application
+  // chr(V) (rule t802-decided-no-value-unnamed, section 9; CHRREC, from CHRTOTAL2, a8). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
   // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
   // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
   // value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2NoneStated requires V <Int 0 orBool V >Int 1114111
-  rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V >=Int 55296 andBool V <=Int 57343
+  rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2NoneDecided requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
   rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1
   rule ordDom(_) => h2In [owise]
