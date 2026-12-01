@@ -6487,27 +6487,41 @@ mod tests {
         use query::TranslatedQuery;
         let symbol = Symbol::constructor("c", vec![], Sort::simple("SortS"));
         let owed = crate::term::ConstructorCountAsks::of_symbol(&symbol.attributes);
-        let query = || {
+        // What the operands owe, or what the applications named by identity owe
+        // (`Occurrences::Shared`): a model read off either naming reads `c()` as one element.
+        let query = |shared: bool| {
             let mut state = TranslationState::new();
-            state.owed_counts = owed;
+            if shared {
+                state.shared_owed = owed;
+            } else {
+                state.owed_counts = owed;
+            }
             TranslatedQuery::new(String::new(), SExpr::atom("true"), state)
         };
+        for shared in [false, true] {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            let built = query(shared);
+            assert_eq!(strict.opened(), None);
+            assert_eq!(built.model_mappings(), None);
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+            drop(strict);
 
+            let default = ReadingScope::enter(ReadingMode::Default);
+            let built = query(shared);
+            assert!(default.readings().is_empty());
+            assert!(built.model_mappings().is_some());
+            assert_eq!(default.readings(), [ONE_VALUE]);
+        }
+        // The contrast that owes nothing gives its model in a strict run, asking nothing.
         let strict = ReadingScope::enter(ReadingMode::Strict);
-        let built = query();
-        assert_eq!(strict.opened(), None);
-        assert_eq!(built.model_mappings(), None);
-        assert_eq!(
-            strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-        );
-        drop(strict);
-
-        let default = ReadingScope::enter(ReadingMode::Default);
-        let built = query();
-        assert!(default.readings().is_empty());
+        let built =
+            TranslatedQuery::new(String::new(), SExpr::atom("true"), TranslationState::new());
         assert!(built.model_mappings().is_some());
-        assert_eq!(default.readings(), [ONE_VALUE]);
+        assert_eq!(strict.opened(), None);
+        assert!(strict.readings().is_empty());
     }
 
     #[test]

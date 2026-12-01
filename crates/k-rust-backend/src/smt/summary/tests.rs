@@ -919,8 +919,9 @@ fn op_table_lemmas() -> String {
 /// value is not established, and the agreement rests on it. `a`, `b` and `wrap` are written
 /// `functional{}()` with no one-value sentence, so the entry that governs their count is
 /// kk:t397-functional-attribute-alone's `functional-axiom` (`open_point::value_count_reading`).
-/// A strict run stops at its point; a default-mode run reads it, records it, and keeps the
-/// agreement.
+/// A strict run stops at its point and leaves the agreement undecided: the query naming each
+/// occurrence apart finds it contingent, which `functional-axiom` refutes, so neither answer
+/// holds in every reading. A default-mode run reads it, records it, and keeps the agreement.
 #[cfg(feature = "z3")]
 #[test]
 fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
@@ -940,7 +941,7 @@ fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
         )
     };
     let strict = ReadingScope::enter(ReadingMode::Strict);
-    assert_eq!(validity(), Ok(Ok(Validity::Contingent)));
+    assert!(matches!(validity(), Ok(Ok(Validity::Unknown(_)))));
     assert_eq!(
         strict.opened(),
         Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
