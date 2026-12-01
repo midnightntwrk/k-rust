@@ -2033,7 +2033,7 @@ misunderstanding = "INT.powmod's no value at C = 0, which K's text states (kk:t2
 
 [[mutation]]
 id = "t202-decided-no-value-unsorted-taken"
-misunderstanding = "INT.pow's no value at B < 0 and |A| not 1, the registry's decided pick (parameter int-pow-negative, kk:t202-int-pow-negative#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives pow(2, -1) exactly one element in every interpretation of the text, so the decided reading's interpretations are none of it and the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4216-h2none-t202-pow-negative-written-one-value kills it: under the default {c(pow(2, -1))}; taken, {}"
+misunderstanding = "INT.pow's no value at B < 0 and |A| not 1, the registry's decided pick (parameter int-pow-negative, kk:t202-int-pow-negative#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives pow(2, -1) exactly one element in every interpretation of the text, so the decided reading's interpretations are none of it and the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4216-h2none-t202-pow-negative-written-one-value kills it: under the default {c(pow(2, -1))}; taken, {} (measured 2026-12-02: H2NONE4's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none-7 e6c7991745; answer.ts --expect: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1'''
@@ -2041,7 +2041,7 @@ misunderstanding = "INT.pow's no value at B < 0 and |A| not 1, the registry's de
 
 [[mutation]]
 id = "t208-decided-no-value-unsorted-taken"
-misunderstanding = "INT.powmod's no value at B < 0, C not 0 and |A| not 1, the registry's decided pick (parameter int-powmod-negative, kk:t208-int-powmod-negative#no-value, read from int-pow-negative's), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): the written sentence gives pm(2, -1, 5) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4217-h2none-t208-powmod-negative-written-one-value kills it: under the default {c(pm(2, -1, 5))}; taken, {}"
+misunderstanding = "INT.powmod's no value at B < 0, C not 0 and |A| not 1, the registry's decided pick (parameter int-powmod-negative, kk:t208-int-powmod-negative#no-value, read from int-pow-negative's), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): the written sentence gives pm(2, -1, 5) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4217-h2none-t208-powmod-negative-written-one-value kills it: under the default {c(pm(2, -1, 5))}; taken, {} (measured 2026-12-02: H2NONE4's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none-8 17417c1033; answer.ts --expect: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''powmodNeg(h2NoneDecided, _) => h2NoneDecided'''
@@ -2104,6 +2104,24 @@ misunderstanding = "atan2Float at the origin is read as no value, as if the text
   file = "kore.k"
   find = '''rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0'''
   replace = '''rule [t532-origin-declared]: fAtan2Pt(O, A) => hNoValue requires O ==Float 0.0 andBool A ==Float 0.0'''
+
+# --- H2NONE4: the remaining families, one control and one mutant each, as H2NONE3's (stated: no model
+# t836 beside a written one-value sentence; decided: open end with a [default_end]).
+[[mutation]]
+id = "t173-string2base-radix-stated-unread"
+misunderstanding = "STRING.string2base's no value at a radix outside 2 to 36, which K's text states (kk:t173-string2base-sign, settled: its (3) and its [ruling] point String2Base(\"1\", 1); kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with s2b's one-value sentence written, s2b(\"1\", 1) has no allowed denotation and the text has no model. native/controls/c4244-h2none4-t173-string2base-radix-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (to measure: branch m-h2none4-1)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneStated requires notBool radixIn(N)'''
+  replace = '''rule [t173-string2base-radix-no-value]: string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2None requires notBool radixIn(N)'''
+
+[[mutation]]
+id = "t541-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.decodeBytes's no value at ill-formed input, the registry's decided pick (parameter decodebytes-ill-formed-input, kk:t541-decodebytes-ill-formed#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives dec(\"UTF-16LE\", 00 D8 41 00) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4245-h2none4-t541-decode-ill-formed-written-one-value kills it: under the default {c(dec(\"UTF-16LE\", \"\\x00\\xd8A\\x00\"))}; taken, {} (to measure: branch m-h2none4-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2NoneDecided'''
+  replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None'''
 
 # t532-quarter-turn-unnamed-taken is retired (H2NONE4; k-rust-a8's FLOAT rounding ruling of 2026-12-02
 #   02:00, which supersedes the ground it was written on). It read atan2Float's quarter turn, pi/2, as
