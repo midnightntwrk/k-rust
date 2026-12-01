@@ -6,17 +6,22 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   Absence read (KSHAPE3): the one added axiom is SortS{}'s no-junk (a and b), which applies no alias,
-#   so fix is still applied by no pattern and its validity is still undecided.
+#   so fix is still applied by no pattern.
 #   The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
 #   \not(\and(a, b)), the rewrite axiom a => b, and the alias fix{}(X:SortS{}) := \mu{}(@Z:SortS{},
 #   X:SortS{}), which no pattern of the text applies. The start is a.
-#   Validity. A valid alias sentence's right side is a valid pattern of the declared result sort
-#   (kore-syntax.md:313, definition condition 4c; kk:t419-alias-sentence (3)). A fixpoint's sort (kk:t690-mu-nu-meaning (1)) and
-#   its operand's sort are what kore.k does not read, so it does not decide 4c here: the text may be
-#   invalid, and an invalid text has no theory (kk:t412-ill-sorted-application (2)). Validity is a
-#   condition on the whole text, whatever a run reads (k-rust-a8's ruling, KK-ALIAS-2), so the alias
-#   bears though no pattern applies it: the reader answers that validity is undecided.
-#   The end: unsupported("KK-VALIDITY-UNDECIDED-4C"). Before KK-ALIAS-2 it was the fixpoint's
+#   Validity. kk:t832-alias-fixpoint-right-side rules this alias: its right side is a valid pattern of
+#   SortS{}, the sort of its set variable (kk:t690-mu-nu-meaning (1)), which is the declared result
+#   sort, so definition condition 4c holds (kore-syntax.md:313) and the text is valid. Validity is a
+#   condition on the whole text (k-rust-a8's ruling, KK-ALIAS-2), and it is decided here.
+#   The theory. No pattern applies fix, so the alias adds no sentence (t832 (2)). a and b are one element
+#   each and apart; a => b steps a to b (kk:t02-step-successors [ruling.kore] (2) and (3)), and b, apart
+#   from a, is no source of the rule, so it is final (kk:t06-final-configuration). The written no-junk
+#   and apart axioms already state what the constructor{}() attributes could add under any reading of
+#   kk:t396-ctor-attribute-alone, so no reading parts the end. The end: {b}.
+#   What kore.k computes. It does not read a fixpoint's sort, so it does not decide 4c here, and answers
+#   unsupported("KK-VALIDITY-UNDECIDED-4C"), held by the expectation waiver in native/FLOW.toml until it
+#   reads the sort of \mu and \nu by the implicits' signature. Before KK-ALIAS-2 it was the fixpoint's
 #   construct ticket, KK-WAVE0-S2-FIXPOINT.
 
 [inputs]
@@ -26,4 +31,4 @@ MODULE = "C95-ALIAS-VALIDITY-UNDECIDED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-VALIDITY-UNDECIDED-4C\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

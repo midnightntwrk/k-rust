@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c522-mintslice-t473-mint2bytes-unnamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: as c521's, with a sort SixtyFour for Word and the one rewrite axiom
@@ -15,8 +16,24 @@
 #   KK-WAVE0-S2-BYTES-UNNAMED, decided before any host call, whatever the host computes.
 #   What this control tells. MInt2Bytes applied as the host's at width 64 would give some Bytes, a value
 #   no sentence states, and MInt2Bytes read as having no value there (the support remark read as
-#   stating an absence, which t473 (2) rejects) would give no final; this control ends at the ticket
-#   instead, and c521 the stated side at width 256.
+#   stating an absence, which t473 (2) rejects) would give no final; until L3-COND this control ended at
+#   the ticket instead, and c521 the stated side at width 256.
+#   The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+#   m2b carries function{}() and total{}(), and t473 (2) leaves its value at 1p64 one Bytes that no
+#   sentence names: a written one-value fact whose value is unnamed, kk:t14-total-no-equation's shape.
+#   So in every model go steps to c of that Bytes, one element by c's one-value axiom, final (apart
+#   from go), and nothing inspects the Bytes. The end holds the unnamed application itself
+#   (../SCHEMA.md 2.3, "A value the text names none of"), c(m2b(1p64)) as the rule's right side writes
+#   it: in each model it denotes the one final, so one list holds while the element it denotes varies
+#   (kk:t423-unstated-fact-conditional-end (5)). It writes no Bytes value, so the written form of a
+#   Bytes value in an end is not asked. kk:t03-applied-rule-blocks does not bear: the right side has a
+#   value.
+#   kk:t400-ctor-functional's point bears (as at c14-t14-silent): its test selects go and c, and under
+#   at-least-one c at the one Bytes may be two elements; two models alike in every symbol's
+#   interpretation, go stepping to one of them in one and to the other in the other, have different
+#   finals while every pattern without \next, \rewrites or \mu denotes one set in both: t423 (7)'s
+#   pair. So the strict end is open on kk:t400-ctor-functional, and its default gives the [default_end]
+#   below. kore.k answers KK-WAVE0-S2-BYTES-UNNAMED there today, under a FLOW.toml expectation waiver.
 
 [inputs]
 DEF = { "$file" = "c522-mintslice-t473-mint2bytes-unnamed.kore" }
@@ -25,4 +42,4 @@ MODULE = "C522-MINTSLICE-T473-MINT2BYTES-UNNAMED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-UNNAMED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblm2b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -60,6 +60,18 @@ pub enum DomainValueBound {
     FloatFormat,
 }
 
+impl DomainValueBound {
+    /// Whether the refusal is a resource bound of the build (ruling a8): the value exists and
+    /// its canonical text is larger than the build computes. A format with a field of 1
+    /// ([`Self::FloatFormat`]) is no such bound: k-rust does not read that format at any size.
+    pub fn is_resource_bound(&self) -> bool {
+        match self {
+            Self::MIntResidue { .. } | Self::FloatCanonicalText { .. } => true,
+            Self::FloatFormat => false,
+        }
+    }
+}
+
 /// Why a text is no domain value of a kind at a sort.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TextRejection {
