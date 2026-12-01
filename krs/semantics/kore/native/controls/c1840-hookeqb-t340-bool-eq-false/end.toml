@@ -33,4 +33,4 @@ which no one disputes; a final computed from a theory with no model is supported
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

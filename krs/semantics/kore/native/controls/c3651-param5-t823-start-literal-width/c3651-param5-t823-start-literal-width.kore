@@ -1,0 +1,23 @@
+[]
+module C3651-PARAM5-T823-START-LITERAL-WIDTH
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  // a sort whose name is no numeral after Sort and which carries no nat: no axiom writes a literal at M{Eight}
+  sort SortEight{} []
+  hooked-sort SortM{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // go and c are constructors
+  symbol Lblgo{}(SortM{SortEight{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // bitwidthMInt by its attribute, declared at its sort parameter as the library declares it, a function
+  hooked-symbol Lblbw{W}(SortM{W}) : SortInt{} [function{}(), hook{}("MINT.bitwidth")]
+  // go(X) steps to c(bw{Eight}(X))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortM{SortEight{}}), Lblc{}(Lblbw{SortEight{}}(X:SortM{SortEight{}}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}(K0:SortM{SortEight{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(X0:SortM{SortEight{}}), Lblc{}(Y0:SortInt{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblgo{}(X0:SortM{SortEight{}}), Lblgo{}(Y0:SortM{SortEight{}})), Lblgo{}(\and{SortM{SortEight{}}}(X0:SortM{SortEight{}}, Y0:SortM{SortEight{}}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortInt{}), Lblc{}(Y0:SortInt{})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortM{SortEight{}}, Lblgo{}(X0:SortM{SortEight{}})), \exists{SortS{}}(X0:SortInt{}, Lblc{}(X0:SortInt{})), \bottom{SortS{}}()) [constructor{}()]
+  // bw at Eight is a total function: its one-value sentence at that instance
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, Lblbw{SortEight{}}(K0:SortM{SortEight{}}))) []
+endmodule []

@@ -49,10 +49,9 @@
 #   as its \dv: \dv{SortBytes{}}("") denotes exactly that value (kk:t405-hook-attribute [ruling.kore]
 #   (3)), so the final is written with it in emp()'s place. emp() denotes the same value (its functional
 #   axiom and t720), so the earlier spelling with emp() was the same end (t835 (5)); the \dv is the form
-#   every end writer uses. kore.k carries the value as its internal carrier and stops where the end is
-#   written, KK-WAVE0-S2-BYTES-END (native/FLOW.toml's waiver of this control), until its end writer
-#   writes a Bytes value.
-#   What this control tells, once the end is written. t788-closure-none-taken gives go no successor, {}.
+#   every end writer uses. kore.k's carrier is that \dv, and since BYTESEND its end writer keeps it
+#   (rule t835-bytes-end-dv; it answered the retired KK-WAVE0-S2-BYTES-END before).
+#   What this control tells. t788-closure-none-taken gives go no successor, {}.
 #   The reading any-member has this end's pattern by meaning, so this control does not tell it; c1281
 #   does (t788-any-member-taken). A reading that gives #write #free's .K departs from this end
 #   too (t778 (9)).

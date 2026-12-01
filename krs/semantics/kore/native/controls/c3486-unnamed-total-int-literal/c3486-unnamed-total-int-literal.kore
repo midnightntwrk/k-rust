@@ -1,0 +1,26 @@
+[]
+module C3486-UNNAMED-TOTAL-INT-LITERAL
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lble{}() : SortS{} []
+  // f2i is FLOAT.float2int at the sorts K's text declares Float2Int (domains.md:1662), total
+  hooked-symbol Lblf2i{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.float2int")]
+  // the functional axiom kompile writes for a symbol declared total
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblf2i{}(K0:SortF{}))) []
+  // go, every c-term and e denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // go, c-terms and e are pairwise apart; c is one-way
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lble{}())) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}} (X0:SortN{}, Y0:SortN{}))) []
+  // go steps to c of Float2Int(NaN); c of the integer 0 steps to e
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblf2i{}(\dv{SortF{}}("NaN")))) []
+  axiom{} \rewrites{SortS{}} (Lblc{}(\dv{SortN{}}("0")), Lble{}()) []
+endmodule []

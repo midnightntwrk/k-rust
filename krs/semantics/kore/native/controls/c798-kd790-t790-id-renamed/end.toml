@@ -1,8 +1,9 @@
 # The end the native kore.k must give the control c798-kd790-t790-id-renamed (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file, from [default_end]. It kills t790-by-kywd-taken (MUTATIONS.toml);
-# t790-rest-taken and t495-rest-taken give its end's pattern (see the argument).
+# beside it from this file, from [default_end]. It kills t790-by-kywd-taken and
+# t495-one-treatment-taken by a Bytes value written as its \dv (kk:t835-bytes-end-written-form;
+# MUTATIONS.toml); t790-rest-taken and t495-rest-taken give its end's pattern (see the argument).
 module = "C798-KD790-T790-ID-RENAMED"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
@@ -47,10 +48,13 @@ The strict end. t790's readings part it (by-kywd {c(<02 01>)}, rest no stated va
 above), t495's under by-id (closed-sort refused, described the held application), and t400's under
 every reading that reaches a c-term: open on the three. Under the registry's defaults the end is
 {c(i2b(2, 258, le))}, the [default_end] below.
-kore.k answers KK-WAVE0-S2-BYTES-ENUM there today (no kore.k rule computes described), under a
-FLOW.toml expectation waiver. Before this end was derived it was that ticket; a ticket is never an
-end.
-What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value.
+kore.k computes it (rules t495-int2bytes-described and t495-described-part: the conversions at LE
+and BE part, the unnamed application). Before this end was derived kore.k answered
+KK-WAVE0-S2-BYTES-ENUM; a ticket is never an end.
+What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), and
+t495-one-treatment-taken gives the same: one Bytes value, written as its \dv
+(kk:t835-bytes-end-written-form), c(\dv{SortB{}}("\x02\x01")), a value against the unnamed
+application.
 t790-rest-taken leaves the application a residual of unknown definedness, the same pattern
 {c(i2b(2, 258, le))}, so against this end only its definedness, which the normal form does not
 write, would tell it (c796, c797 and c799 tell it apart). t495-rest-taken reads

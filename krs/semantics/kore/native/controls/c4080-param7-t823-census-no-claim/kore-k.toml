@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4080-param7-t823-census-no-claim.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   PARAM7: a sort whose only MInt literal is written inside a simplification axiom writes no width.
+#   The text: SortInt hooked INT.Int; SortEight declared with no attribute; Sort16 with none; SortM{W}
+#   hooked MINT.MInt; Lblround{W1, W2}(SortM{W2}) : SortM{W1} hooked MINT.round, function{}() only, as the
+#   library declares roundMInt (domains.md:3066); go and c (of SortM{SortEight}) constructors, K-shaped; the
+#   one-value sentence of round written at the instance {SortEight, Sort16}; the rewrite go =>
+#   c(round{SortEight, Sort16}(5p16)); and one axiom carrying simplification{}(), round{SortEight,
+#   Sort16}(1p16) = 1p8, the one place an MInt literal is written at SortM{SortEight}. The start is go.
+#   The widths. Sort16 writes 16 (its name, and 5p16 and 1p16 agree). SortEight's name is no numeral after
+#   Sort and it carries no nat. An axiom carrying simplification is a claim and states nothing
+#   (kk:t217-simp-ens; kk:t399-inj-coherence-convention (2); k-rust-a8's ruling of 2026-12-01 for PARAM7
+#   (2)), so the literal 1p8 inside it marks no width; no other literal is written at SortM{SortEight}, in
+#   the axioms or the start. So SortEight writes no width (kk:t823-mint-no-width (2)).
+#   The value. round{SortEight, Sort16} has a place the library holds MInt{Width} at, its result,
+#   SortM{SortEight}, of no width, so the instance fails the signature test and the hook states no value
+#   there and no absence of one (t823 (3), (4); kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
+#   The text writes the application's one value by its sentence at the instance, so round{SortEight,
+#   Sort16}(5p16) is one element of SortM{SortEight} no sentence names (t823 (5)).
+#   The step. go steps to the one element c of it and to no other (kk:t02-step-successors [ruling.kore]
+#   (2), (3)); it is apart from go and no left side holds it, so it is final (kk:t06-final-configuration):
+#   {c(round{SortEight, Sort16}(5p16))}, the unnamed application written with its sort arguments, settled
+#   with no default.
+#   What this control tells. The mutant t823-census-claim-read-taken reads the claim's literal as a mark,
+#   so SortEight is no longer of no width and the instance leaves this reading for MINTWIDTH's, which reads
+#   round's result width from the result sort's name (kk:t800-mint-kore-width, decided by-name); SortEight's
+#   name writes none, so kore.k answers KK-WAVE0-S2-MINT-WIDTH there (measured, PARAM8: desktop krust krun
+#   of the mutant), a ticket, not a kill. The control states the end; the mutant's killer by value is owed
+#   (MUTATIONS.toml).
+
+[inputs]
+DEF = { "$file" = "c4080-param7-t823-census-no-claim.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4080-PARAM7-T823-CENSUS-NO-CLAIM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblround\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

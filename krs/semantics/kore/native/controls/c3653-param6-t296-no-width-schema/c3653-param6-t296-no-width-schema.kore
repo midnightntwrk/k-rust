@@ -1,0 +1,33 @@
+[]
+module C3653-PARAM6-T296-NO-WIDTH-SCHEMA
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  // a sort with neither mark of a width: its name is no numeral after Sort, and it carries no nat
+  sort SortW{} []
+  // a sort whose two marks agree on the width 8
+  sort Sort8{} [nat{}("8")]
+  hooked-sort SortMInt{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // go, c and d are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInt{}, SortMInt{SortW{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // Int2MInt and uvalueMInt at the library's signatures; andMInt, a text's own declaration of MINT.and at two width parameters
+  hooked-symbol LblInt2MInt{W}(SortInt{}) : SortMInt{W} [function{}(), hook{}("MINT.integer")]
+  hooked-symbol LbluvalueMInt{W}(SortMInt{W}) : SortInt{} [function{}(), hook{}("MINT.uvalue")]
+  hooked-symbol LblandMInt{W1, W2}(SortMInt{W1}, SortMInt{W2}) : SortMInt{W1} [function{}(), hook{}("MINT.and")]
+  // go steps to c(uvalueMInt{W}(Int2MInt{W}(5)), andMInt{W, 8}(Int2MInt{W}(5), 5p8)); c of anything steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(LbluvalueMInt{SortW{}}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5"))), LblandMInt{SortW{}, Sort8{}}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")), \dv{SortMInt{Sort8{}}}("5p8")))) []
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortInt{}, Y:SortMInt{SortW{}}), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortInt{}, K1:SortMInt{SortW{}}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortInt{}, Y1:SortMInt{SortW{}}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbld{}(), Lblc{}(Y0:SortInt{}, Y1:SortMInt{SortW{}}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortInt{}, X1:SortMInt{SortW{}}), Lblc{}(Y0:SortInt{}, Y1:SortMInt{SortW{}})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortMInt{SortW{}}}(X1:SortMInt{SortW{}}, Y1:SortMInt{SortW{}}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \exists{SortS{}}(X0:SortInt{}, \exists{SortS{}}(X1:SortMInt{SortW{}}, Lblc{}(X0:SortInt{}, X1:SortMInt{SortW{}}))), \bottom{SortS{}}()) [constructor{}()]
+  // each hook a total function at every instance of its sort parameters: one schema each, no sentence at an instance
+  axiom{R, W} \exists{R} (Val:SortMInt{W}, \equals{SortMInt{W}, R} (Val:SortMInt{W}, LblInt2MInt{W}(K0:SortInt{}))) []
+  axiom{R, W} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LbluvalueMInt{W}(K0:SortMInt{W}))) []
+  axiom{R, W1, W2} \exists{R} (Val:SortMInt{W1}, \equals{SortMInt{W1}, R} (Val:SortMInt{W1}, LblandMInt{W1, W2}(K0:SortMInt{W1}, K1:SortMInt{W2}))) []
+endmodule []

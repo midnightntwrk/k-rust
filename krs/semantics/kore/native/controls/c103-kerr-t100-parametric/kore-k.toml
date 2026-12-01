@@ -17,12 +17,15 @@
 #   here also called the fact reading's end c98's {.E}; that was wrong: {.E} is the end of the text
 #   without this sentence, as when it is left out as an erratum, and the fact leaves no model to have
 #   an end in.
+#   The Set names t833 alone: the theory without the variant meets the unit law nowhere (c98's end is
+#   {.E}), so the no model is the one t833 (4) states; t100 (4) names the variant a point on which it
+#   is silent, and the unit law it rests on is a dependence of t833's steps, not a statement of t100's.
 #   What this control tells. A reader that leaves the variant out as t100's erratum gives c98's end
-#   {.E}, which this end tells from the no model.
-#   What kore.k computes. It answers unsupported("KK-ERRATUM-PARAMETRIC") (TICKETS.toml; a8's ruling of
-#   2026-11-27, KERR-3, which named the silence t833 now rules), held by the expectation waiver in
-#   native/FLOW.toml until it reads a parametric sentence whose pattern uses none of its sort variables
-#   as the sentence with an empty list.
+#   {.E} (mutation kerr-parametric-left-out), and one that names the no model by the unit law's entry
+#   gives nomodel({kk:t100-ctor-unit}) (kerr-parametric-read-as-fact); this end tells both from it.
+#   What kore.k computes. The end (KDKERRPARAM, 2026-12-01: rules t833-variant-b and
+#   t833-variant-states-no-model); before, the retired ticket KK-ERRATUM-PARAMETRIC (a8's ruling of
+#   2026-11-27, KERR-3, which named the silence t833 now rules).
 
 [inputs]
 DEF = { "$file" = "c103-kerr-t100-parametric.kore" }
@@ -31,4 +34,4 @@ MODULE = "C103-KERR-T100-PARAMETRIC"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")))" } }]

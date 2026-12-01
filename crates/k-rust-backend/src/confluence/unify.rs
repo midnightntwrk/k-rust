@@ -46,7 +46,9 @@
 //! no binding comes (as does an opaque rest of a side with no entry left). A returned unifier
 //! may have instances at which a map repeats a key; both sides are then `\bottom`, which is no
 //! instance. An empty answer proves that the two have no common defined instance, which
-//! `classify`, `Join::refuted_at` and `Join::split_on` all read. Sets are not decomposed.
+//! `classify`, `Join::refuted_at` and `Join::split_on` all read. Sets are not decomposed: the
+//! empty set clashes with a set holding an element (`Unifier::sets`), and every other pair of
+//! sets answers [`UnresolvedShape::Collection`].
 //!
 //! Every rule replaces an equation by equations with the same solutions over normal forms modulo
 //! `Th`, so each returned substitution is a unifier (soundness), and every common instance is an
@@ -78,9 +80,10 @@ pub(crate) const UNIFIER_BRANCHES: usize = 4096;
 pub enum UnresolvedShape {
     /// Two collections outside the shapes decided completely (a collection pattern against a
     /// collection variable, two lists with fixed elements at the same end and one rest each, and
-    /// two maps decided by their sizes, their keys written alike and their rests): two maps
-    /// with no key written alike and no size clash (or a side left with no entry and an opaque
-    /// rest), two sets, or lists with elements at both ends.
+    /// two maps decided by their sizes, their keys written alike and their rests, and the empty
+    /// set against a set holding an element): two maps with no key written alike and no size
+    /// clash (or a side left with no entry and an opaque rest), two sets other than the empty
+    /// set against a set holding an element, or lists with elements at both ends.
     Collection,
     /// A set variable.
     SetVariable,
@@ -104,7 +107,7 @@ impl std::fmt::Display for UnresolvedShape {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Collection => formatter.write_str(
-                "two collections the unifier does not decide (two maps with no key written alike and no size clash, two sets, or lists with elements at both ends)",
+                "two collections the unifier does not decide (two maps with no key written alike and no size clash, two sets other than the empty set against a set holding an element, or lists with elements at both ends)",
             ),
             Self::SetVariable => formatter.write_str("a set variable"),
             Self::Function(symbol) => write!(
@@ -504,7 +507,7 @@ impl Unifier<'_> {
                 )
             }
             (TermKind::Map { .. }, TermKind::Map { .. }) => self.maps(problem, &left, &right),
-            (TermKind::Set { .. }, TermKind::Set { .. }) => Err(UnresolvedShape::Collection),
+            (TermKind::Set { .. }, TermKind::Set { .. }) => Self::sets(&left, &right),
             (TermKind::Application { symbol, .. }, _)
             | (_, TermKind::Application { symbol, .. }) => {
                 if computed(symbol) {
@@ -1002,6 +1005,50 @@ impl Unifier<'_> {
         } else {
             Err(UnresolvedShape::Collection)
         }
+    }
+
+    /// Two sets: the empty set against a concatenation holding at least one element clashes;
+    /// every other pair of sets is [`UnresolvedShape::Collection`].
+    ///
+    /// The set unit `.Set` (a set term with no element and no rest) has no item, and a set term
+    /// with an element `SetItem(C)` and any rest `L` denotes, where it has a value, a set holding
+    /// that item (the concatenation's value where its two sides share no item,
+    /// kk:t35-set-concat-overlap [ruling]; where they share one it has no value and denotes
+    /// nothing). The two then have no element in common: kk:t34-collection-values [ruling.kore]
+    /// (2)(c), at a set of zero items against one of `m > 0` (every value of `L` being some `Tk`
+    /// by (2)(a), `SetItem(C) L` is a `T(k+1)`), states `\bottom`. This reads only that an
+    /// element is present, not what its constructor is, so it rests on no constructor reading
+    /// (kk:t396), and it needs neither the elements' distinctness nor the rest's shape. A pair
+    /// with no element on either side (`.Set` against a rest of two variables, which may both
+    /// be empty) is not decided here; neither are two sets with elements, whose items may meet
+    /// in several ways.
+    fn sets(left: &Term, right: &Term) -> Result<Outcome, UnresolvedShape> {
+        let (
+            TermKind::Set {
+                definition,
+                elements: left_elements,
+                rest: left_rest,
+            },
+            TermKind::Set {
+                definition: right_definition,
+                elements: right_elements,
+                rest: right_rest,
+            },
+        ) = (left.kind(), right.kind())
+        else {
+            unreachable!("two sets")
+        };
+        if definition != right_definition {
+            return Err(UnresolvedShape::Collection);
+        }
+        let empty =
+            |elements: &Items<Term>, rest: &Option<Term>| elements.is_empty() && rest.is_none();
+        if (empty(left_elements, left_rest) && !right_elements.is_empty())
+            || (empty(right_elements, right_rest) && !left_elements.is_empty())
+        {
+            return Ok(Outcome::Clash);
+        }
+        Err(UnresolvedShape::Collection)
     }
 
     /// Two lists of one definition: `heads`, then the optional `(middle, tails)`.

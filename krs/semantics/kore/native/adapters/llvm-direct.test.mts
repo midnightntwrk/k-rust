@@ -152,7 +152,9 @@ describe("step 0: the text's form", () => {
     const form = formRewrites(binding, c320.def, [c320.pgm]) as Form;
     expect(form.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "sort", "SortK"], [1, "sort", "SortKItem"], [2, "symbol", "inj"], [3, "axiom", null]]);
     // The hand-written facts (go and c one value each, go and c apart), then the K-shaping's: go and
-    // c apart again, c one-way, and one value of each total hook.
+    // c apart again, c one-way, and one value of each total hook. Every one of these symbols is
+    // declared without sort parameters, so each one-value sentence is at the symbol's one instance:
+    // one-value, not one-value-at (the binding's reader at main 72a75f0252, ONEVALUE).
     expect(form.skipped.map((s) => [s.sentence, s.fact.form, s.fact.symbols, s.already])).toEqual([
       [17, "one-value", ["Lblgo"], false], [18, "one-value", ["Lblc"], false], [19, "apart", ["Lblgo", "Lblc"], false],
       [21, "apart", ["Lblgo", "Lblc"], false], [22, "one-way", ["Lblc"], false],
@@ -172,6 +174,25 @@ describe("step 0: the text's form", () => {
     expect(formMetrics(again)["llvm-prelude-sentences-added"]).toBe(0);
     expect(formMetrics(again)["llvm-prelude-sentences-reused"]).toBe(4);
     expect(again.text).toBe(form.text);
+  });
+
+  test("c3440: a total hook's one-value sentence at each of four instances of a sort-parametric symbol is skipped as one-value-at, with its instance", () => {
+    // rr{W1, W2} is declared with hook, function and total; the text writes its one-value sentence
+    // at rr{Sort4, Sort8}, rr{Sort16, Sort8}, rr{Sort8, Sort64} and rr{Sort8, Sort8} only, so each
+    // states one value at that instance and nothing at the others (the binding's one-value-at). It
+    // is a stated fact as c320's isNaN, prec and expb sentences are, and is marked as they are.
+    const c3440 = control("c3440-param1-t454-round-instance");
+    const form = formRewrites(binding, c3440.def, [c3440.pgm]) as Form;
+    expect("end" in form).toBe(false);
+    expect(form.skipped.filter((s) => s.fact.form === "one-value-at").map((s) => [s.sentence, s.fact.symbols, s.fact.instance, s.already])).toEqual([
+      [18, ["Lblrr"], ["Sort4{}", "Sort8{}"], false], [19, ["Lblrr"], ["Sort16{}", "Sort8{}"], false],
+      [20, ["Lblrr"], ["Sort8{}", "Sort64{}"], false], [21, ["Lblrr"], ["Sort8{}", "Sort8{}"], false],
+    ]);
+    // go and c, K-shaped, are one-value at their one instance: no sort parameter.
+    expect(form.skipped.filter((s) => s.fact.form === "one-value").map((s) => s.fact.symbols)).toEqual([["Lblgo"], ["Lblc"]]);
+    const json = JSON.parse(binding.parseKoreDefinitionNative(form.text).toJson());
+    const sentences = json.definition.modules[0].sentences as { attributes: { name?: string }[] }[];
+    expect(sentences.flatMap((s, i) => (s.attributes.some((a) => a.name === SKIP_ATTRIBUTE) ? [i] : []))).toEqual([14, 15, 16, 17, 18, 19, 20, 21]);
   });
 
   test("c7: ten facts skipped; the two equations and S's no-junk axiom left for the backend", () => {

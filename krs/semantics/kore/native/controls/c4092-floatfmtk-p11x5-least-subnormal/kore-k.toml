@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4092-floatfmtk-p11x5-least-subnormal.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c760's (kompileShape's marks, no-confusion and no-junk axioms); the derivation
+#   below uses only the hand-written sentences, which the shaped text keeps.
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   L holds 6.0e-8p11x5, of both of kk:t90-float-literal-forms's readings' forms; its suffix names 11
+#   bits of precision and 5 of exponent (domains.md:1484-1490), IEEE 754's binary16 widths. Its rational
+#   is 6 / 10^8. On the binary representation at those widths (domains.md:1481-1483) emax = 2^4 - 1 =
+#   15, the least normal exponent 1 - emax = -14, and the subnormal data are k * 2^-24, k from 1 to
+#   2^10 - 1, below 2^-14. The rational lies between the data 2^-24 = 0.000000059604644775390625 and
+#   2 * 2^-24, nearer the first (6 * 10^-8 - 2^-24 is about 3.95 * 10^-10, 2^-23 - 6 * 10^-8 about
+#   5.9 * 10^-8): no tie and in range, so t90 (2) states the value, the nearest datum 2^-24, the least
+#   positive datum of the format. abs at a positive datum is that datum (domains.md:1608). The end is
+#   {c(0.000000059604644775390625p11x5)}, the datum's exact decimal and the suffix.
+#   What this control tells. p11x5's emax is 15: the datum 2^-24 lies 24 binary places below 1, past
+#   the format's largest power of two 2^15, so a reader or writer that scales by a fixed power such as
+#   2^64 (no datum of p11x5) does not build the datum or find its significand; scaling steps must be of
+#   the format's own size, 2^emax at most (FLOATFMT-K: fScale).
+#   kore.k's host computes no format but binary32 and binary64 yet, so the run answers the format's
+#   ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the format's arithmetic).
+
+[inputs]
+DEF = { "$file" = "c4092-floatfmtk-p11x5-least-subnormal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4092-FLOATFMTK-P11X5-LEAST-SUBNORMAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.000000059604644775390625p11x5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

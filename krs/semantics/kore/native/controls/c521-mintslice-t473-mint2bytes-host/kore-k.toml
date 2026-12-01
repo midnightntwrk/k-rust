@@ -21,8 +21,8 @@
 #   The written end. kk:t835-bytes-end-written-form (settled; gap G10) writes a Bytes value at B, declared
 #   with hook BYTES.Bytes, as its \dv, the string of the bytes' code points, which denotes exactly that
 #   value (kk:t405-hook-attribute [ruling.kore] (3)): thirty \x00 and then \x01\x02. The end is
-#   {c(that \dv)}. Until kore.k's end writer writes a Bytes value it answers KK-WAVE0-S2-BYTES-END here
-#   (native/FLOW.toml's waiver of this control). Before MINTHOST the end was the hook's host ticket,
+#   {c(that \dv)}, which kore.k writes since BYTESEND (rule t835-bytes-end-dv; it answered the retired
+#   KK-WAVE0-S2-BYTES-END before). Before MINTHOST the end was the hook's host ticket,
 #   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES, now retired; c2153 reads the same Bytes back through
 #   BYTES's length and get and reaches the text's values. c522 holds the other side, a width other than
 #   256.

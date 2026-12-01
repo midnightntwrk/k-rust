@@ -4212,30 +4212,33 @@ fn leaves_a_power_at_a_negative_exponent_unfolded() {
     }
 }
 
-/// `memsetBytes` (`BYTES.memset`) has no evaluator, and its partial symbol no equation, so its
-/// application on literals is a term whose value and definedness the backend does not compute:
-/// the fold, which writes only a value the backend computes, leaves it as written, and the
-/// `total` `lengthBytes` over it too, without an error, whatever reading scope the compile runs
-/// in. Leaving it picks nothing; a run that depends on it is where it is refused.
+/// `categoryChar` (`STRING.category`) has no evaluator, and its partial symbol no equation, so
+/// its application on a literal is a term whose value and definedness the backend does not
+/// compute: the fold, which writes only a value the backend computes, leaves it as written, and
+/// the `total` `lengthString` over it too, without an error, whatever reading scope the compile
+/// runs in. Leaving it picks nothing; a run that depends on it is where it is refused. K's text
+/// states no value of `categoryChar` at any argument (domains.md:1882,
+/// kk:t530-string-category-directionality), so no evaluator could fold it.
+///
+/// (Moved: the hook was `BYTES.memset`, which now has a value where its run lies inside `dest`.)
 #[test]
 fn leaves_an_unimplemented_partial_hook_unfolded() {
     let source = indoc! {r##"
         module MAIN
           syntax Int [hook(INT.Int), token]
-          syntax Bytes [hook(BYTES.Bytes), token]
+          syntax String [hook(STRING.String), token]
           syntax Int ::= "result" [function, symbol(result)]
-          syntax Bytes ::= memsetBytes(Bytes, Int, Int, Int)
-            [function, hook(BYTES.memset), symbol(memsetBytes)]
-          syntax Int ::= lengthBytes(Bytes) [function, total, hook(BYTES.length), symbol(lengthBytes)]
-          rule result => lengthBytes(memsetBytes(#token("b\"abc\"", "Bytes"),
-            #token("0", "Int"), #token("2", "Int"), #token("120", "Int")))
+          syntax String ::= categoryChar(String)
+            [function, hook(STRING.category), symbol(categoryChar)]
+          syntax Int ::= lengthString(String) [function, total, hook(STRING.length), symbol(lengthString)]
+          rule result => lengthString(categoryChar(#token("\"A\"", "String")))
         endmodule
     "##};
     for scope in [None, Some(k_rust_backend::open_point::ReadingMode::Default)] {
         let _scope = scope.map(k_rust_backend::open_point::ReadingScope::enter);
         assert_eq!(
             Printer::new().print_term(&constant_folded_right_hand_side(source)),
-            r#"lengthBytes(memsetBytes(#token("b\"abc\"","Bytes"),#token("0","Int"),#token("2","Int"),#token("120","Int")))"#,
+            r#"lengthString(categoryChar(#token("\"A\"","String")))"#,
             "{scope:?}"
         );
     }
@@ -4525,6 +4528,11 @@ fn folds_exact_float_operations_at_every_format() {
         ("String2Float(\"-0.0\")", Some("-0e+00p53x11")),
         ("String2Float(\"1.0e400\")", Some("1.e400p53x11")),
         ("Int2Float(0, 11, 5)", Some("0e0p11x5")),
+        // An exact sum at p113x15 folds; an inexact quotient there is the open point
+        // float-inexact-arithmetic-rounding, whose reading only a run records.
+        ("1.0p113x15 +Float 2.0p113x15", Some("3e0p113x15")),
+        ("1.0p113x15 /Float 3.0p113x15", None),
+        ("floorFloat(2.5p3x4)", Some("2e0p3x4")),
     ];
     let rules = applications
         .iter()
@@ -4591,6 +4599,11 @@ module MAIN
 /// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` fold now
 /// (`folds_exact_float_operations_at_every_format`); their places are taken by p24x1.
 ///
+/// Re-pinned (cause: `+Float`, `-Float`, `*Float` and `/Float` are computed at every format whose
+/// fields are at least 2): `1.0p113x15 +Float 2.0p113x15` is the exact 3 and folds now
+/// (`folds_exact_float_operations_at_every_format`); its place is taken by
+/// `rootFloat(2.0p113x15, 3)`, the one arithmetic hook not computed at such a format.
+///
 /// Re-pinned (cause: `%Float` has an evaluator): `5.0 %Float 3.0` is `-1.0` by
 /// kk:t536-float-rem-non-tie (settled), reading nothing, so it folds now; its place is taken by
 /// the tie `5.0 %Float 2.0` and the zero divisor `5.0 %Float 0.0`.
@@ -4616,7 +4629,7 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "exponentFloat(1.0)",
         "minValueFloat(24, 1)",
         "minValueFloat(1, 1)",
-        "1.0p113x15 +Float 2.0p113x15",
+        "rootFloat(2.0p113x15, 3)",
         "roundFloat(1.0, 24, 1)",
         "1.0f +Float 2.0",
         "signFloat(NaN)",

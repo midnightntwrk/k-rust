@@ -42,10 +42,9 @@
 #   finals list: the end is undetermined, naming kk:t423-unstated-fact-conditional-end (../SCHEMA.md
 #   2.3). t405 settles the \dv at Int, so no open point of kk:t815-dv-outside-domain bears, and the end
 #   is strict.
-#   kore.k answers KK-WAVE0-L3-UNSTATED there (rule t423-held-dv-one-value-unstated: whether a held \dv
-#   is unconstrained, whether the successor is final in every model and whether the context above the
-#   \dv depends on it are not seen where the one value is asked), under a FLOW.toml expectation waiver.
-#   (Before KDADDLIT kore.k answered INT.add's literal ticket here, KK-WAVE0-S2-ADD-LIT, now retired.)
+#   kore.k answers that end (rule t423-held-dv-undetermined, section 5a, L3COND: at the step's result
+#   it sees that the \dv is unconstrained, that the successor is final in every model and that the
+#   context above the \dv depends on it). (Before L3COND it answered KK-WAVE0-L3-UNSTATED; before KDADDLIT kore.k answered INT.add's literal ticket here, KK-WAVE0-S2-ADD-LIT, now retired.)
 
 [inputs]
 DEF = { "$file" = "c30-h0-int-not-literal.kore" }

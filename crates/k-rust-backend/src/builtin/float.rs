@@ -23,6 +23,7 @@ use crate::{
 };
 
 mod destination;
+mod generic;
 mod root;
 
 #[derive(Clone, Copy, Debug)]
@@ -38,8 +39,10 @@ enum Operand<'a> {
     Computed(KFloat),
     /// A value of another format whose fields are both at least 2, held exactly, beside the
     /// token's body in FLOAT-SYNTAX. The backend computes its exact operations (`absFloat`,
-    /// `--Float`, the comparisons, the conversions); its inexact arithmetic is refused under the
-    /// ticket `krust-float-arbitrary-format-arithmetic` ([`arbitrary_format_arithmetic`]).
+    /// `--Float`, the comparisons, the conversions, `minFloat`, `maxFloat` and the integral
+    /// roundings) and `+Float`, `-Float`, `*Float` and `/Float` at one format
+    /// ([`generic_binary`]); `rootFloat` is refused under the ticket
+    /// `krust-float-arbitrary-format-arithmetic` ([`arbitrary_format_arithmetic`]).
     Generic { body: &'a str, value: FloatValue },
     /// A value the backend does not read: of a format with a field of 1, or whose text is beyond
     /// `MAX_FLOAT_CANONICAL_BITS`. The token's body in FLOAT-SYNTAX (a sign and a magnitude, or
@@ -115,6 +118,17 @@ trait Datum: Clone {
     fn zero_of(&self, negative: bool) -> Self;
     fn infinity_of(&self, negative: bool) -> Self;
     fn nan_of(&self) -> Self;
+    /// Whether the value is a number: neither an infinity nor a NaN.
+    fn finite(&self) -> bool {
+        !self.infinite() && !self.not_a_number()
+    }
+    fn same_format(&self, other: &Self) -> bool;
+    /// Whether the two values are equal numbers (IEEE 754's equality: the zeros are equal, a NaN
+    /// equals nothing).
+    fn same_value(&self, other: &Self) -> bool;
+    /// `operation` over this value and `other`, two values of one format, outside the points
+    /// [`binary_point`] names; `None` where the backend computes no value.
+    fn operate(&self, other: &Self, operation: BinaryOperation) -> Option<Self>;
 }
 
 impl Datum for KFloat {
@@ -150,6 +164,15 @@ impl Datum for KFloat {
     }
     fn nan_of(&self) -> Self {
         self.nan()
+    }
+    fn same_format(&self, other: &Self) -> bool {
+        self.format() == other.format()
+    }
+    fn same_value(&self, other: &Self) -> bool {
+        self.as_f64() == other.as_f64()
+    }
+    fn operate(&self, other: &Self, operation: BinaryOperation) -> Option<Self> {
+        Some(self.binary(*other, operation))
     }
 }
 
@@ -187,6 +210,18 @@ impl Datum for FloatValue {
     fn nan_of(&self) -> Self {
         FloatValue::nan(self.format.clone())
     }
+    fn same_format(&self, other: &Self) -> bool {
+        self.format == other.format
+    }
+    fn same_value(&self, other: &Self) -> bool {
+        self.compare(other) == Some(Ordering::Equal)
+    }
+    fn operate(&self, other: &Self, operation: BinaryOperation) -> Option<Self> {
+        generic::arithmetic(operation, self, other)
+            .ok()
+            .flatten()
+            .map(|computed| computed.value)
+    }
 }
 
 /// The Float term of `value`, written as its canonical text.
@@ -210,7 +245,7 @@ fn arbitrary_format_arithmetic(
     };
     out_of_range(format!(
         "this backend does not evaluate the inexact operation {hook} on {named}; it evaluates \
-         inexact Float arithmetic on binary32 (p24x8) and binary64 (p53x11) only (ticket \
+         {hook} on binary32 (p24x8) and binary64 (p53x11) only (ticket \
          krust-float-arbitrary-format-arithmetic)"
     ))
 }
@@ -261,8 +296,9 @@ enum FormatArguments {
 }
 
 /// The detail of the unsupported-hook outcome of `hook` applied to Floats of `formats`, the
-/// formats the backend does not compute: the definition gives the application a value, which
-/// this backend does not evaluate.
+/// formats the backend does not compute there: a format with a field of 1, or, at `minFloat` and
+/// `maxFloat` over two formats, a format other than binary32 and binary64. The definition gives
+/// the application a value, which this backend does not evaluate.
 fn uncomputed_operands(hook: &str, formats: &[&FloatFormat]) -> BuiltinResult {
     let named = match formats {
         [format] => format!("a Float of the format {format}"),
@@ -275,18 +311,23 @@ fn uncomputed_operands(hook: &str, formats: &[&FloatFormat]) -> BuiltinResult {
                 .join(" and ")
         ),
     };
+    let evaluated = if formats.iter().all(|format| format.has_a_field_of_one()) {
+        "Floats of formats whose precision and exponent fields are both at least 2 only"
+    } else {
+        "binary32 (p24x8) and binary64 (p53x11) Floats, and on Floats of one other format whose \
+         fields are both at least 2"
+    };
     out_of_range(format!(
-        "this backend does not evaluate {hook} on {named}; it evaluates {hook} on binary32 \
-         (p24x8) and binary64 (p53x11) Floats only"
+        "this backend does not evaluate {hook} on {named}; it evaluates {hook} on {evaluated}"
     ))
 }
 
 /// The detail of the unsupported-hook outcome of `hook` rounding to `format`, a format the
-/// backend does not compute.
+/// backend does not compute (a format with a field of 1).
 fn uncomputed_destination(hook: &str, format: &FloatFormat) -> BuiltinResult {
     out_of_range(format!(
         "this backend does not evaluate {hook} to the format {format}; it evaluates {hook} to \
-         binary32 (p24x8) and binary64 (p53x11) only"
+         formats whose precision and exponent fields are both at least 2 only"
     ))
 }
 
@@ -928,8 +969,8 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): a NaN
         // to a NaN, an infinity to itself, a zero result with the argument's sign.
         "FLOAT.floor" => floor(hook, arguments),
-        "FLOAT.ceil" => unary(hook, arguments, KFloat::ceil),
-        "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc),
+        "FLOAT.ceil" => unary(hook, arguments, KFloat::ceil, generic::Integral::Ceil),
+        "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc, generic::Integral::Trunc),
         // IEEE 754's `rootn` (`docs/amendments.md`, AM-4 and AM-11 in a positive degree).
         "FLOAT.root" => root(hook, arguments),
         "FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div" | "FLOAT.min" | "FLOAT.max" => {
@@ -937,8 +978,9 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             binary(hook, arguments, operation)
         }
         "FLOAT.rem" => remainder(hook, arguments),
+        "FLOAT.pow" => power(hook, arguments),
         // kk:t145-float-arith-two-formats at two formats; not evaluated at one.
-        "FLOAT.pow" | "FLOAT.atan2" => power_or_arctangent(hook, arguments),
+        "FLOAT.atan2" => arctangent(hook, arguments),
         "FLOAT.lt" => compare(hook, arguments, Comparison::Less),
         "FLOAT.le" => compare(hook, arguments, Comparison::LessEqual),
         "FLOAT.gt" => compare(hook, arguments, Comparison::Greater),
@@ -946,6 +988,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.eq" => compare(hook, arguments, Comparison::Equal),
         "FLOAT.round" => round(hook, arguments),
         "FLOAT.int2float" => int_to_float(hook, arguments),
+        "FLOAT.rat2float" => rat_to_float(hook, arguments),
         "FLOAT.float2int" => float_to_int(hook, arguments),
         "FLOAT.maxValue" => maximum_value(hook, arguments),
         "FLOAT.minValue" => minimum_value(hook, arguments),
@@ -1046,13 +1089,16 @@ fn zero_token(term: &Term) -> bool {
         .is_ok_and(|token| zero_body(split_token(token).0))
 }
 
-/// A one-operand hook whose value `operation` computes from a binary32 or binary64 value; at an
-/// operand of another format the unsupported-hook outcome. At a zero operand the datum is read
-/// as [`at_zero_operand_signs`] says.
+/// An integral rounding (`direction`), whose value `operation` computes from a binary32 or
+/// binary64 value and [`generic::integral`] from a value of any other format whose fields are at
+/// least 2; at an operand of a format with a field of 1 the unsupported-hook outcome. At a zero
+/// operand the datum is read as [`at_zero_operand_signs`] says, and where the integer lies past
+/// the format's finite range as [`integer_past_range`] says.
 fn unary(
     hook: &str,
     arguments: &[Term],
     operation: impl Fn(KFloat) -> KFloat,
+    direction: generic::Integral,
 ) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 1)?;
     let Some(value) = read_float(hook, &arguments[0])? else {
@@ -1064,7 +1110,21 @@ fn unary(
                 Some(operation(operands[0]))
             })
         }
-        Operand::Generic { value, .. } => Ok(uncomputed_operands(hook, &[&value.format])),
+        Operand::Generic { value, .. } => {
+            let result = match generic::integral(&value, direction) {
+                Ok(generic::Integer::Value(result)) => result,
+                Ok(generic::Integer::PastRange { negative }) => {
+                    return integer_past_range(&value.format, negative, &arguments[0]);
+                }
+                Err(_) => return Ok(beyond_bound(hook, &value.format)),
+            };
+            at_zero_operand_signs(&[(value, &arguments[0])], result, |operands| {
+                match generic::integral(&operands[0], direction) {
+                    Ok(generic::Integer::Value(result)) => Some(result),
+                    Ok(generic::Integer::PastRange { .. }) | Err(_) => None,
+                }
+            })
+        }
         Operand::Uncomputed {
             format,
             oversized: true,
@@ -1277,22 +1337,28 @@ fn special_operand_point(hook: &str, value: &impl Datum) -> Option<OpenPoint> {
 fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
     expect_arity(hook, arguments, 1)?;
-    let Some((point, value)) = read_float(hook, &arguments[0])?.and_then(|operand| match operand {
-        Operand::Computed(value) => special_operand_point(hook, &value).map(|point| (point, value)),
-        Operand::Generic { .. } | Operand::Uncomputed { .. } => None,
-    }) else {
-        return unary(hook, arguments, KFloat::floor);
+    // At the point: the point, and the infinity itself and the format's NaN as terms.
+    fn at_point<V: Datum>(hook: &str, value: &V) -> Option<(OpenPoint, Term, Term)> {
+        special_operand_point(hook, value)
+            .map(|point| (point, datum_term(value), datum_term(&value.nan_of())))
+    }
+    let Some((point, itself, nan)) =
+        read_float(hook, &arguments[0])?.and_then(|operand| match operand {
+            Operand::Computed(value) => at_point(hook, &value),
+            Operand::Generic { value, .. } => at_point(hook, &value),
+            Operand::Uncomputed { .. } => None,
+        })
+    else {
+        return unary(hook, arguments, KFloat::floor, generic::Integral::Floor);
     };
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], &arguments[0], || {
         let answer = match reading? {
-            SIGNED_LIMITS => value,
-            NAN_AND_NEGATIVE_ZERO => value.nan(),
+            SIGNED_LIMITS => itself,
+            NAN_AND_NEGATIVE_ZERO => nan,
             _ => return None,
         };
-        Some(super::Stated::Answer(BuiltinResult::Value(float_term(
-            answer,
-        ))))
+        Some(super::Stated::Answer(BuiltinResult::Value(answer)))
     })
 }
 
@@ -1308,16 +1374,15 @@ fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 ///   0, which both zeros have (:1638), and the text gives no sign, but binary64's
 ///   `0.0 -Float 0.0`, whose positive zero :1553 states, which is no instance. A sum of two
 ///   negative zeros picks `nan-and-negative-zero`; every other such sum picks `signed-limits`.
-fn binary_point(hook: &str, left: KFloat, right: KFloat) -> Option<(OpenPoint, &'static str)> {
+fn binary_point<V: Datum>(hook: &str, left: &V, right: &V) -> Option<(OpenPoint, &'static str)> {
     use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
-    if left.format() != right.format() {
+    if !left.same_format(right) {
         return None;
     }
-    let (dividend, divisor) = (left.as_f64(), right.as_f64());
     match hook {
-        "FLOAT.div" if divisor == 0.0 => Some((
+        "FLOAT.div" if right.zero() => Some((
             OpenPoint::FLOAT_ZERO_DIVISOR,
-            if dividend == 0.0 || dividend.is_nan() {
+            if left.zero() || left.not_a_number() {
                 NAN_AND_NEGATIVE_ZERO
             } else {
                 SIGNED_LIMITS
@@ -1326,21 +1391,20 @@ fn binary_point(hook: &str, left: KFloat, right: KFloat) -> Option<(OpenPoint, &
         "FLOAT.add" | "FLOAT.sub" => {
             let subtract = hook == "FLOAT.sub";
             // The second addend's sign: the subtrahend's, flipped.
-            let right_negative = right.is_sign_negative() != subtract;
-            let (augend, addend) = (left.as_f64(), right.as_f64());
-            let cancels = augend.is_finite()
-                && addend.is_finite()
+            let right_negative = right.sign_negative() != subtract;
+            let cancels = left.finite()
+                && right.finite()
                 && if subtract {
-                    augend == addend
+                    left.same_value(right)
                 } else {
-                    augend == -addend
+                    left.same_value(&right.flipped())
                 };
             let stated = subtract
-                && matches!(left, KFloat::Binary64(_))
-                && augend == 0.0
-                && !left.is_sign_negative()
-                && !right.is_sign_negative();
-            let negative_zeros = augend == 0.0 && left.is_sign_negative() && right_negative;
+                && left.is_binary64()
+                && left.zero()
+                && !left.sign_negative()
+                && !right.sign_negative();
+            let negative_zeros = left.zero() && left.sign_negative() && right_negative;
             (cancels && !stated).then_some((
                 OpenPoint::FLOAT_ZERO_RESULT_SIGN,
                 if negative_zeros {
@@ -1362,22 +1426,23 @@ fn binary_point(hook: &str, left: KFloat, right: KFloat) -> Option<(OpenPoint, &
 /// application also reads float-zero-literal-sign, as [`at_zero_operand_signs`] does, and both
 /// readings are recorded, or stopped at, together: `written-sign` gives the value at the written
 /// signs, and `rest` names no zero, so the application is left as `rest` leaves it.
-fn binary_at_point(
+fn binary_at_point<V: Datum>(
     hook: &str,
     operation: BinaryOperation,
     point: OpenPoint,
     pick: &'static str,
-    operands: &[(KFloat, &Term); 2],
+    operands: &[(V, &Term); 2],
 ) -> HookResult<BuiltinResult> {
     use crate::open_point::WRITTEN_SIGN;
-    let [(left, _), (right, at)] = *operands;
+    let [(left, _), (right, at)] = operands;
     let reading = crate::open_point::per_case_reading(point, pick);
     let answer = reading.and_then(|reading| point_value(point, reading, left, right));
     let sign_point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
     let sign = answer
+        .as_ref()
         .and_then(|answer| {
-            resting_zero(operands, &answer, |operands| {
-                binary_value(hook, operation, operands[0], operands[1])
+            resting_zero(operands, answer, |operands| {
+                binary_value(hook, operation, &operands[0], &operands[1])
             })
         })
         .map(|_| crate::open_point::chosen_reading(sign_point, false));
@@ -1389,8 +1454,8 @@ fn binary_at_point(
         {
             return Some(super::Stated::Nothing);
         }
-        Some(super::Stated::Answer(BuiltinResult::Value(float_term(
-            answer?,
+        Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+            answer.as_ref()?,
         ))))
     })
 }
@@ -1400,19 +1465,19 @@ fn binary_at_point(
 /// dividend does not have (krust computes nothing of it there: `None`), and
 /// `nan-and-negative-zero` the format's NaN; at zero-result-sign `signed-limits` gives the
 /// positive zero and `nan-and-negative-zero` the negative zero of the format.
-fn point_value(point: OpenPoint, reading: &str, left: KFloat, right: KFloat) -> Option<KFloat> {
+fn point_value<V: Datum>(point: OpenPoint, reading: &str, left: &V, right: &V) -> Option<V> {
     use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
     let divides = point == OpenPoint::FLOAT_ZERO_DIVISOR;
     Some(match reading {
         SIGNED_LIMITS if divides => {
-            if left.as_f64() == 0.0 || left.is_nan() {
+            if left.zero() || left.not_a_number() {
                 return None;
             }
-            left.signed_infinity(left.is_sign_negative() != right.is_sign_negative())
+            left.infinity_of(left.sign_negative() != right.sign_negative())
         }
-        SIGNED_LIMITS => left.signed_zero(false),
-        NAN_AND_NEGATIVE_ZERO if divides => left.nan(),
-        NAN_AND_NEGATIVE_ZERO => left.signed_zero(true),
+        SIGNED_LIMITS => left.zero_of(false),
+        NAN_AND_NEGATIVE_ZERO if divides => left.nan_of(),
+        NAN_AND_NEGATIVE_ZERO => left.zero_of(true),
         _ => return None,
     })
 }
@@ -1619,6 +1684,101 @@ fn int_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     inexact_conversion(value, &arguments[0])
 }
 
+/// The registry row of `Rat2Float` above range: a rational at or past the overflow threshold of
+/// its format (rounded with an unbounded exponent, beyond the largest finite value, so `|r|` at
+/// or above max + ½ulp). The owner's ruling of kk:t537-rat2float-nearest (4) leaves it open with
+/// the decided default `overflow-to-infinity`, as float-literal-above-range at a literal: the
+/// infinity of the sign, or, by least distance over the finite values, the largest finite one.
+/// That is the row rat2float-above-range, whose readings are `overflow-to-infinity` and
+/// `nearest-finite`; [`rat_to_float`] computes both and takes the one it is given.
+const RAT2FLOAT_ABOVE_RANGE: OpenPoint = OpenPoint::at("rat2float-above-range");
+/// The two readings [`rat_to_float`] gives an answer of past the threshold, checked at compile
+/// time against the row and its entry.
+const _: [crate::open_point::ParameterReading; 2] = [
+    crate::open_point::ParameterReading::at(
+        RAT2FLOAT_ABOVE_RANGE,
+        crate::open_point::OVERFLOW_TO_INFINITY,
+    ),
+    crate::open_point::ParameterReading::at(
+        RAT2FLOAT_ABOVE_RANGE,
+        crate::open_point::NEAREST_FINITE,
+    ),
+];
+
+/// `#Rat2Float(Num, Dem, P, E)` (hook `FLOAT.rat2float`, rat.md:226), which `Rat2Float`'s two
+/// equations apply at an Int (`Dem` 1) and at `< Num, Dem >Rat` (rat.md:227-228): "the nearest
+/// floating point number that is representable in a `Float` of a specified number of precision
+/// and exponent bits" (rat.md:73-75) to the rational `Num / Dem`
+/// (kk:t537-rat2float-nearest). The format is one "represented like an IEEE754 floating-point
+/// type" (domains.md:1478-1483), where nearest is IEEE 754's rounding to nearest (the owner's
+/// ruling of t537 (4)): the exact rational rounded once, a tie to the even significand,
+/// subnormals and below them the zeros (half the least subnormal is a tie, to 0), and a zero of
+/// the exact value's sign (`Num` 0 is `+0`: a rational has no `-0`). That is
+/// [`round_to_format`], exact on big integers, at every format whose fields are at least 2.
+/// These are settled and read no open point. Above range the value is the point
+/// [`RAT2FLOAT_ABOVE_RANGE`], whose default gives the infinity of the sign.
+///
+/// The format arguments are read first, as `Int2Float`'s: a field that is not positive is the
+/// open point [`nonpositive_field`] whatever `Num` and `Dem` are. A pair stands for its
+/// quotient, "a quotient between two integers" (rat.md:8-9), whatever the denominator's sign and
+/// whether or not it is in lowest terms (kk:t827-rat2float-nonpositive-denominator, settled), so
+/// at any nonzero `Dem` the value is the float nearest `Num / Dem`: its sign is the quotient's,
+/// and `Num` 0 is the rational 0, `+0` at a negative `Dem` too. A zero denominator names no
+/// rational and no entry rules the hook there (t827 (7); no registry row names the point
+/// either), so the application is the unsupported-hook outcome, claiming no value and no
+/// undefinedness.
+fn rat_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity(hook, arguments, 4)?;
+    let format = match read_format(&arguments[2], &arguments[3]) {
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[2], &arguments[3]),
+        FormatArguments::Symbolic => return Ok(BuiltinResult::NotApplicable),
+        FormatArguments::Format(format) => format,
+    };
+    let (Some(numerator), Some(denominator)) = (read_int(&arguments[0]), read_int(&arguments[1]))
+    else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if denominator.is_zero() {
+        return Ok(out_of_range(format!(
+            "this backend does not evaluate {hook} at a zero denominator: no entry rules the \
+             hook there"
+        )));
+    }
+    if format.has_a_field_of_one() {
+        return Ok(uncomputed_destination(hook, &format));
+    }
+    // The quotient's sign; the rational 0 has none, so its float is `+0`.
+    let negative = !numerator.is_zero() && numerator.is_negative() != denominator.is_negative();
+    let rounding = round_to_format(
+        negative,
+        numerator.magnitude().clone(),
+        denominator.magnitude().clone(),
+        &format,
+    );
+    match rounding {
+        Ok(Rounding::Value(value)) => Ok(BuiltinResult::Value(datum_term(&value))),
+        Ok(Rounding::Overflow { negative }) => {
+            use crate::open_point::{NEAREST_FINITE, OVERFLOW_TO_INFINITY};
+            let point = RAT2FLOAT_ABOVE_RANGE;
+            let reading = crate::open_point::chosen_reading(point, false);
+            super::at_open_point(point, &[reading], &arguments[0], || {
+                let value = match reading? {
+                    OVERFLOW_TO_INFINITY => FloatValue::infinity(format, negative),
+                    NEAREST_FINITE => {
+                        let max = largest_finite(&format).ok()?;
+                        if negative { max.negated() } else { max }
+                    }
+                    _ => return None,
+                };
+                Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+                    &value,
+                ))))
+            })
+        }
+        Err(_) => Ok(beyond_bound(hook, &format)),
+    }
+}
+
 /// Whether `result`, `input` put into a format by `roundFloat`, is the number `input` is: a NaN
 /// gives the format's NaN and an infinity the infinity of its sign, data of every format, and a
 /// finite value is kept exactly where it is a datum of the format, a zero with its sign. Where it
@@ -1664,6 +1824,32 @@ fn inexact_conversion(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || match reading? {
         NEAREST_EVEN => Some(super::Stated::Answer(BuiltinResult::Value(rounded))),
+        _ => None,
+    })
+}
+
+/// `ceilFloat` of a positive float or `floorFloat` of a negative one, at `at`, whose integer
+/// (sign `negative`) lies past the finite range of `format`, the operand's format. The sentences
+/// name that integer (domains.md:1583-1586), and domains.md:1655-1658 says the two operations
+/// round twice where it is not representable in the format: the integer is put into the format
+/// as Rat2Float puts an exact value, so the value is kk:t537-rat2float-nearest's point
+/// `above-range` (row rat2float-above-range), read as `super::at_open_point` says. Its default
+/// `overflow-to-infinity` states the infinity of the integer's sign: a default-mode run takes it,
+/// records it and gives that infinity, a strict run stops at the application, and work that
+/// holds in every reading withholds. krust computes no other reading (`nearest-finite`), and the
+/// application is left unevaluated there.
+fn integer_past_range(
+    format: &FloatFormat,
+    negative: bool,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::OVERFLOW_TO_INFINITY;
+    let point = OpenPoint::RAT2FLOAT_ABOVE_RANGE;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        OVERFLOW_TO_INFINITY => Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+            &FloatValue::infinity(format.clone(), negative),
+        )))),
         _ => None,
     })
 }
@@ -1903,8 +2089,7 @@ fn uncomputed_pair(hook: &str, left: &FloatFormat, right: &FloatFormat) -> Built
     if left != right && !left.contains(right) && !right.contains(left) {
         return out_of_range(format!(
             "this backend does not evaluate {hook} on Floats of the formats {left} and {right}: \
-             neither format contains the other, so neither is the result's format; it evaluates \
-             {hook} on binary32 (p24x8) and binary64 (p53x11) Floats only"
+             neither format contains the other, so neither is the result's format"
         ));
     }
     uncomputed_operands_of(hook, left, right)
@@ -1928,15 +2113,12 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
         return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
     }
     let (Operand::Computed(left), Operand::Computed(right)) = (&left, &right) else {
-        // `+Float`, `-Float`, `*Float` and `/Float` round their exact result to the format;
-        // `minFloat` and `maxFloat` are exact, but not yet computed there either.
-        let inexact = !matches!(operation, BinaryOperation::Min | BinaryOperation::Max);
-        if inexact && left.exact().is_some() && right.exact().is_some() {
-            return Ok(arbitrary_format_arithmetic(
-                hook,
-                &left.format(),
-                &right.format(),
-            ));
+        // Two values of one format other than binary32 and binary64, held exactly.
+        if let (Operand::Generic { value: left, .. }, Operand::Generic { value: right, .. }) =
+            (&left, &right)
+            && left.format == right.format
+        {
+            return generic_binary(hook, arguments, operation, left, right);
         }
         let (left_format, right_format) = (left.format(), right.format());
         // Where neither format contains the other no build gives the result a format, so the
@@ -1951,7 +2133,7 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     };
     let (left, right) = (*left, *right);
     let operands = [(left, &arguments[0]), (right, &arguments[1])];
-    if let Some((point, pick)) = binary_point(hook, left, right) {
+    if let Some((point, pick)) = binary_point(hook, &left, &right) {
         return binary_at_point(hook, operation, point, pick, &operands);
     }
     let result = left.binary(right, operation);
@@ -1964,7 +2146,50 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
         return inexact_arithmetic(float_term(result), &arguments[1]);
     }
     at_zero_operand_signs(&operands, result, |operands| {
-        binary_value(hook, operation, operands[0], operands[1])
+        binary_value(hook, operation, &operands[0], &operands[1])
+    })
+}
+
+/// `hook` (`operation`) over `left` and `right`, two values of one format other than binary32 and
+/// binary64 whose fields are at least 2, read at the same points as at binary32 and binary64
+/// ([`binary`]): the sentences state these operations at the data of every format
+/// (kk:t141-float-thin-formats (3)). A zero divisor and an exact zero sum are [`binary_point`]'s;
+/// elsewhere the value is [`generic::arithmetic`]'s, the exact result where it is a datum, read
+/// at the zero tokens' signs, and else the exact result rounded once to nearest, ties to even,
+/// which float-inexact-arithmetic-rounding's `nearest-even` states ([`inexact_arithmetic`]).
+/// `minFloat` and `maxFloat` of the two zeros, where k-rust marks its pick only at binary32 and
+/// binary64, and a computation beyond `MAX_FLOAT_CANONICAL_BITS` are not evaluated.
+fn generic_binary(
+    hook: &str,
+    arguments: &[Term],
+    operation: BinaryOperation,
+    left: &FloatValue,
+    right: &FloatValue,
+) -> HookResult<BuiltinResult> {
+    let operands = [
+        (left.clone(), &arguments[0]),
+        (right.clone(), &arguments[1]),
+    ];
+    if let Some((point, pick)) = binary_point(hook, left, right) {
+        return binary_at_point(hook, operation, point, pick, &operands);
+    }
+    let computed = match generic::arithmetic(operation, left, right) {
+        Ok(Some(computed)) => computed,
+        Ok(None) => {
+            return Ok(out_of_range(format!(
+                "this backend does not evaluate {hook} of the two zeros of the format {}: its \
+                 smt-hook leaves which zero unspecified, and k-rust marks its pick (class \
+                 signed-zero) at binary32 (p24x8) and binary64 (p53x11) only",
+                left.format
+            )));
+        }
+        Err(_) => return Ok(beyond_bound(hook, &left.format)),
+    };
+    if !computed.exact {
+        return inexact_arithmetic(datum_term(&computed.value), &arguments[1]);
+    }
+    at_zero_operand_signs(&operands, computed.value, |operands| {
+        binary_value(hook, operation, &operands[0], &operands[1])
     })
 }
 
@@ -1972,7 +2197,7 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
 /// float-arith-mixed-formats ([`mixed_formats`]): exactly those kk:t145-float-arith-two-formats'
 /// ruling names (its `hook` list: `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float` and
 /// `atan2Float`). Every site that asks whether a hook is at that point reads this list: the
-/// evaluator ([`binary`], [`remainder`], [`power_or_arctangent`]), the class `float-destination`
+/// evaluator ([`binary`], [`remainder`], [`power`], [`arctangent`]), the class `float-destination`
 /// ([`mixed_destination`], which names the other binary hooks, `minFloat` and `maxFloat`), and
 /// the load's warning ([`evident_mixed_formats`]). A hook the entry adds is added here, and
 /// evaluated where its operands are read: one the evaluator already reads through [`binary`]
@@ -1987,15 +2212,160 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
     "FLOAT.atan2",
 ];
 
-/// `^Float` and `atan2Float` (`hook`) applied to `arguments`. The backend computes neither at
-/// any argument: at two operands of one format the application is left to the symbol's
-/// equations, its meaning in the theory the backend reads, so the dispatch answers
-/// `NotImplemented` there as for any hook it does not evaluate
-/// (`super::evaluated::NOT_EVALUATED`). At two operands of different formats the application is
-/// the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats names both hooks),
-/// read as [`mixed_formats`] says; no reading there gives a value the backend computes, so the
-/// builtin still gives no value at any argument and no equation becomes an axiom about one.
-fn power_or_arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// `F ^Float G` (`FLOAT.pow`) applied to `arguments`. "Compute the exponentation `^Float` of two
+/// floats" (`domains.md`, "Floating-point arithmetic"), declared `function` and not `total`, with
+/// no smt-hook: kk:t535-float-pow-exact (settled) reads it as the power with the left operand as
+/// the base, and states its value where both operands are of one format, their values f and g
+/// are both positive (so finite and nonzero), and the real power f^g is the value of a datum D
+/// of that format: the application is D ([`exact_power`]). So `2.0 ^Float 3.0` is `8.0` and
+/// `3.0 ^Float 2.0` is `9.0`, in every format the backend reads exactly.
+/// kk:t826-float-pow-negative-base (settled) states it, by the same reading, at a negative base
+/// and an exponent whose value is a positive integer, f^g the product of g factors f, where that
+/// is the value of a datum: `-2.0 ^Float 3.0` is `-8.0` and `-2.0 ^Float 2.0` is `4.0`.
+///
+/// Two operands of different formats are the open point float-arith-mixed-formats
+/// (kk:t145-float-arith-two-formats names `^Float`), read as [`mixed_formats`] says. Every other
+/// application is one t535 and t826 rule nothing of (their reasons (5)) and no registry parameter
+/// names: a zero operand, a negative exponent, a negative base at an exponent that is no integer
+/// (`-4.0 ^Float 0.5`), an infinite or NaN operand, and a power that is the value of no datum of the
+/// format (irrational, as `2.0 ^Float 0.5`; with more significant bits than the format holds, as
+/// `3.0 ^Float 40.0`; beyond the format's range, as `2.0 ^Float 2000.0`). The backend has no
+/// evaluator there and answers `NotImplemented`: the application is left unevaluated, its
+/// definedness unknown, and the symbol's equations still give it the value they state. An operand
+/// the backend does not read (a format with a field of 1, a text beyond its bound) is left so too.
+fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    let Some((base, exponent)) = read_operands(hook, arguments)? else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if base.format() != exponent.format() {
+        return mixed_formats(hook, &base.format(), &exponent.format(), &arguments[1]);
+    }
+    let power = match (base.exact(), exponent.exact()) {
+        (Some(base), Some(exponent)) => exact_power(&base, &exponent),
+        _ => None,
+    };
+    Ok(match power {
+        Some(power) => BuiltinResult::Value(datum_term(&power)),
+        None => BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
+    })
+}
+
+/// The datum of the operands' format whose value is the real power f^g of `base`'s value f to
+/// `exponent`'s value g, where both are of one format, g > 0, such a datum exists, and either
+/// f > 0 (kk:t535-float-pow-exact (3)) or f < 0 and g is an integer, f^g then the product of g
+/// factors f (kk:t826-float-pow-negative-base (2), (3)); `None` everywhere else, the cases those
+/// entries leave open (a zero operand, a negative exponent, a negative base at an exponent that
+/// is no integer, an infinite or NaN operand). Decided by exact
+/// arithmetic on the two values, never by a rounded power: a rounded power is a datum near f^g
+/// at every operand, and the text names a datum only where f^g is its value.
+///
+/// Write f = u * 2^a and g = m * 2^b, u and m odd (a datum's value is a dyadic rational). Where
+/// b >= 0, g is the integer n = m * 2^b, and f^g = u^n * 2^(a*n). Where b < 0, g = m / 2^k with
+/// k = -b, and a datum D = v * 2^d (v odd) has the value f^g only where D^(2^k) = f^m, that is
+/// v^(2^k) = u^m and d * 2^k = a * m; m is odd, so prime to 2^k, and this holds only where u is
+/// the 2^k-th power of an odd w and 2^k divides a, so that f^g = r^m with r = w * 2^(a / 2^k),
+/// the exact 2^k-th root of f. Elsewhere f^g is no dyadic rational, so the value of no datum.
+/// Either way f^g = w^n * 2^(c*n) for an odd w and an integer n >= 1, and it is a datum exactly
+/// where rounding it to the format keeps it. Before that number is built: w^n has at least
+/// n * (bits(w) - 1) + 1 significant bits, more than the format's precision holds once that
+/// bound exceeds it; and a scale 2^(c*n) beyond `MAX_FLOAT_CANONICAL_BITS` is no datum of a
+/// format the backend reads (binary32 and binary64 data lie within 2^-1074 and 2^1024), and is
+/// left as no value is computed there.
+fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
+    use k_rust_domain::float::{FloatMagnitude, MAX_FLOAT_CANONICAL_BITS};
+    use num_bigint::BigUint;
+    use num_traits::One;
+    let (
+        FloatMagnitude::Finite {
+            significand: u,
+            quantum: a,
+        },
+        FloatMagnitude::Finite {
+            significand: m,
+            quantum: b,
+        },
+    ) = (&base.magnitude, &exponent.magnitude)
+    else {
+        return None;
+    };
+    if exponent.negative || base.format != exponent.format {
+        return None;
+    }
+    // A negative base is ruled only at an integer exponent (kk:t826-float-pow-negative-base); at
+    // b < 0 the exponent is no integer, which t826 (5) leaves unruled.
+    if base.negative && b.is_negative() {
+        return None;
+    }
+    let (w, c, n) = if b.is_negative() {
+        let k = usize::try_from(b.magnitude().to_u64()?).ok()?;
+        // u is a 2^k-th power exactly where k exact square roots of it are taken; each halves
+        // its bits, so a u above 1 ends this within its bit length's logarithm.
+        let mut w = u.clone();
+        for _ in 0..k {
+            if w.is_one() {
+                break;
+            }
+            let root = w.sqrt();
+            if &root * &root != w {
+                return None;
+            }
+            w = root;
+        }
+        let c: BigInt = a >> k;
+        if &(&c << k) != a {
+            return None;
+        }
+        (w, c, m.clone())
+    } else {
+        let shift = usize::try_from(b.to_u64()?).ok()?;
+        (u.clone(), a.clone(), m << shift)
+    };
+    let precision = base.format.precision.to_u64()?;
+    let significand = if w.is_one() {
+        BigUint::one()
+    } else {
+        let n = n.to_u64()?;
+        if n.checked_mul(w.bits() - 1)?.checked_add(1)? > precision {
+            return None;
+        }
+        w.pow(u32::try_from(n).ok()?)
+    };
+    // The product of n factors f is negative exactly where f is and n is odd.
+    let negative = base.negative && n.bit(0);
+    let scale = (c * BigInt::from(n))
+        .to_i64()
+        .filter(|scale| scale.unsigned_abs() <= MAX_FLOAT_CANONICAL_BITS)?;
+    let one = BigUint::one();
+    let (numerator, denominator) = if scale >= 0 {
+        (&significand << scale.unsigned_abs(), one)
+    } else {
+        (significand.clone(), one << scale.unsigned_abs())
+    };
+    let Ok(Rounding::Value(datum)) =
+        round_to_format(negative, numerator, denominator, &base.format)
+    else {
+        return None;
+    };
+    let power = FloatValue {
+        format: base.format.clone(),
+        negative,
+        magnitude: FloatMagnitude::Finite {
+            significand,
+            quantum: BigInt::from(scale),
+        },
+    };
+    same_number(&power, &datum).then_some(datum)
+}
+
+/// `atan2Float` (`hook`) applied to `arguments`. The backend computes it at no argument: at two
+/// operands of one format the application is left to the symbol's equations, its meaning in the
+/// theory the backend reads, so the dispatch answers `NotImplemented` there as for any hook it
+/// does not evaluate (`super::evaluated::NOT_EVALUATED`). At two operands of different formats
+/// the application is the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats
+/// names the hook), read as [`mixed_formats`] says; no reading there gives a value the backend
+/// computes, so the builtin still gives no value at any argument and no equation becomes an
+/// axiom about one.
+fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -2158,7 +2528,10 @@ fn inexact_arithmetic(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
 /// Operands of two formats are the open point float-arith-mixed-formats
 /// (kk:t145-float-arith-two-formats names `%Float`), read as [`mixed_formats`] says. Left
 /// unevaluated ([`remainder_undecided`]): a remainder that is no datum of the format, which the
-/// argument above shows cannot be.
+/// argument above shows cannot be. An operand whose text is beyond `MAX_FLOAT_CANONICAL_BITS` is
+/// the resource stop ([`beyond_bound`]) where the other operand puts the application at none of
+/// kk:t809-float-rem-special-operands's points; an operand of a format with a field of 1 is not
+/// read at any size ([`uncomputed_operands`]).
 fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{DIVIDEND_SIGN, POSITIVE_ZERO};
     let Some((left, right)) = read_operands(hook, arguments)? else {
@@ -2169,6 +2542,23 @@ fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return mixed_formats(hook, &format, &right.format(), &arguments[1]);
     }
     let (Some(dividend), Some(divisor)) = (left.exact(), right.exact()) else {
+        // An operand whose text is beyond the bound is a value the build declines to read for
+        // its size, and the remainder needs its magnitude: the resource stop ([`beyond_bound`]),
+        // which states the application defined. kk:t809-float-rem-special-operands has readings
+        // of no value at a NaN operand, an infinite operand and a zero divisor, so the stop is
+        // taken only where the operand read is finite and, as the divisor, nonzero; at those
+        // points the application stays an operand the backend does not read.
+        let off_the_points = |operand: &Operand<'_>, divisor: bool| {
+            operand.exact().is_none_or(|value| {
+                !value.not_a_number() && !value.infinite() && !(divisor && value.zero())
+            })
+        };
+        if off_the_points(&left, false)
+            && off_the_points(&right, true)
+            && let Some(stop) = oversized_operand(hook, &[&left, &right])
+        {
+            return Ok(stop);
+        }
         return Ok(uncomputed_operands(hook, &[&format]));
     };
     let operands = [
@@ -2363,12 +2753,12 @@ fn remainder_undecided(detail: String) -> BuiltinResult {
 /// The value of `hook` (`operation`) over `left` and `right` that the readings the choices take
 /// give: at a point of [`binary_point`], the reading the case's pick names ([`point_value`]),
 /// and elsewhere the IEEE 754 operation.
-fn binary_value(
+fn binary_value<V: Datum>(
     hook: &str,
     operation: BinaryOperation,
-    left: KFloat,
-    right: KFloat,
-) -> Option<KFloat> {
+    left: &V,
+    right: &V,
+) -> Option<V> {
     match binary_point(hook, left, right) {
         Some((point, pick)) => point_value(
             point,
@@ -2376,7 +2766,7 @@ fn binary_value(
             left,
             right,
         ),
-        None => Some(left.binary(right, operation)),
+        None => left.operate(right, operation),
     }
 }
 
@@ -3519,6 +3909,49 @@ mod tests {
         ));
     }
 
+    /// `%Float` at an operand whose canonical text is beyond `MAX_FLOAT_CANONICAL_BITS`, in
+    /// either place, needs a magnitude the build declines to read for its size: the resource
+    /// stop, a result above a size bound, whose `\ceil` holds. The same pair at a dividend the
+    /// build reads (`1e3`) has its value, so the stop is the operand's size. Where the operand
+    /// read puts the application at a point of kk:t809-float-rem-special-operands with a reading
+    /// of no value (a zero divisor, a NaN, an infinite dividend), the stop, which states the
+    /// application defined, is not taken: the operand stays one the backend does not read.
+    #[test]
+    fn rem_at_an_operand_beyond_the_canonical_text_bound_is_the_resource_stop() {
+        let big = "1e1000000p53x32";
+        for pair in [[big, "3.0p53x32"], ["3.0p53x32", big], [big, big]] {
+            match evaluate("FLOAT.rem", &pair.map(float)) {
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
+                    detail,
+                })) => assert!(
+                    detail.contains("MAX_FLOAT_CANONICAL_BITS"),
+                    "{pair:?}: {detail}"
+                ),
+                other => panic!("{pair:?}: the resource stop, got {other:?}"),
+            }
+        }
+        assert_eq!(
+            evaluate("FLOAT.rem", &[float("1e3p53x32"), float("3.0p53x32")]),
+            Ok(BuiltinResult::Value(float("1e0p53x32")))
+        );
+        for pair in [
+            [big, "0.0p53x32"],
+            ["NaNp53x32", big],
+            ["Infinityp53x32", big],
+            [big, "NaNp53x32"],
+        ] {
+            assert!(
+                matches!(
+                    evaluate("FLOAT.rem", &pair.map(float)),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::ArgumentOutOfRange { .. }
+                    ))
+                ),
+                "{pair:?}"
+            );
+        }
+    }
+
     /// A hook of `MIXED_FORMAT_HOOKS` (the hooks kk:t145-float-arith-two-formats names) at
     /// operands of two different formats, of formats the backend computes or not, in either
     /// order, is the open point float-arith-mixed-formats. A default-mode run takes the
@@ -3698,17 +4131,205 @@ mod tests {
     }
 
     /// kk:t145-float-arith-two-formats names `^Float`: `1.0f ^Float 2.0` is the point (moved from
-    /// an application the dispatch declined by name); at one format the backend still computes
-    /// no power, and `2.0 ^Float 2.0` is declined, reading nothing.
+    /// an application the dispatch declined by name); at one format `2.0 ^Float 2.0` reads
+    /// nothing of it. Re-pinned (cause: kk:t535-float-pow-exact settled): `2.0 ^Float 2.0` is
+    /// `4.0`, no longer declined.
     #[test]
     fn power_at_two_formats_reads_float_arith_mixed_formats() {
         assert_mixed_formats_at_two_formats_only("FLOAT.pow", ["1.0f", "2.0"], ["2.0", "2.0"]);
         assert_eq!(
             evaluate("FLOAT.pow", &[float("2.0"), float("2.0")]),
+            Ok(datum("4.0"))
+        );
+    }
+
+    /// kk:t535-float-pow-exact's points: the left operand is the base, and where the real power
+    /// of two positive operands of one format is the value of a datum of that format, that datum
+    /// is the application's value. Each point in binary64 and in binary32, both operand orders
+    /// written, so the base is told from the exponent (`2.0 ^Float 3.0` is 8, `3.0 ^Float 2.0`
+    /// 9), and in a format the backend reads exactly but does not round in (p113x15). Reading no
+    /// open point.
+    #[test]
+    fn power_at_t535s_points_is_the_exact_datum() {
+        let points = [
+            ("2.0", "2.0", "4.0"),
+            ("3.0", "3.0", "27.0"),
+            ("2.0", "4.0", "16.0"),
+            ("4.0", "2.0", "16.0"),
+            ("2.0", "3.0", "8.0"),
+            ("3.0", "2.0", "9.0"),
+        ];
+        for suffix in ["", "f", "p113x15"] {
+            for (base, exponent, power) in points {
+                let (base, exponent, power) = (
+                    format!("{base}{suffix}"),
+                    format!("{exponent}{suffix}"),
+                    format!("{power}{suffix}"),
+                );
+                assert_eq!(
+                    evaluate("FLOAT.pow", &[float(&base), float(&exponent)]),
+                    Ok(datum(&power)),
+                    "{base} ^Float {exponent}"
+                );
+                assert_reads_no_mixed_formats("FLOAT.pow", &base, &exponent);
+            }
+        }
+    }
+
+    /// t535's statement beyond its listed points, each a positive base and exponent whose real
+    /// power is a datum's value: an exponent that is no integer where the base has the exact
+    /// root (`4.0 ^Float 0.5` is 2, `0.25 ^Float 0.5` is 0.5, `9.0 ^Float 1.5` is 27, `16.0
+    /// ^Float 0.25` is 2), a base of 1 at any exponent, powers reaching the format's least
+    /// subnormal and its largest power of two, a power of 53 significant bits (3^33), and a base
+    /// that is no integer.
+    #[test]
+    fn power_is_exact_wherever_the_real_power_is_a_datum() {
+        for (base, exponent, power) in [
+            ("4.0", "0.5", "2.0"),
+            ("0.25", "0.5", "0.5"),
+            ("9.0", "1.5", "27.0"),
+            ("16.0", "0.25", "2.0"),
+            ("9.0f", "0.5f", "3.0f"),
+            ("1.0", "1.0e300", "1.0"),
+            ("1.0", "0.1", "1.0"),
+            ("0.5", "1074.0", "4.9406564584124654e-324"),
+            ("2.0", "1023.0", "8.98846567431158e307"),
+            ("0.5f", "149.0f", "1.0e-45f"),
+            ("3.0", "33.0", "5559060566555523.0"),
+            ("1.5", "2.0", "2.25"),
+        ] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(datum(power)),
+                "{base} ^Float {exponent}"
+            );
+        }
+    }
+
+    /// kk:t826-float-pow-negative-base's points: at a negative base and an exponent whose value
+    /// is a positive integer, the power is the product of that many factors of the base, and
+    /// where it is a datum's value that datum is the application's value, negative at an odd
+    /// exponent (`-2.0 ^Float 3.0` is `-8.0`, the final `c(-8.0p53x11)` of control c1565) and
+    /// positive at an even one; in binary64, binary32 and p113x15, reading no open point. The
+    /// contrast pins the cause of t826's open case: `-4.0 ^Float 0.5` is left unevaluated while
+    /// `-4.0 ^Float 2.0` is `16.0` and `4.0 ^Float 0.5` is `2.0`, so only the negative base at an
+    /// exponent that is no integer is declined, not the base or the exponent alone.
+    #[test]
+    fn power_at_a_negative_base_and_integer_exponent_is_the_exact_datum() {
+        let points = [
+            ("-2.0", "3.0", "-8.0"),
+            ("-2.0", "2.0", "4.0"),
+            ("-3.0", "3.0", "-27.0"),
+            ("-0.5", "3.0", "-0.125"),
+            ("-1.0", "1.0e300", "1.0"),
+            ("-1.5", "1.0", "-1.5"),
+        ];
+        for suffix in ["", "f", "p113x15"] {
+            for (base, exponent, power) in points {
+                if suffix == "f" && exponent == "1.0e300" {
+                    continue;
+                }
+                let (base, exponent, power) = (
+                    format!("{base}{suffix}"),
+                    format!("{exponent}{suffix}"),
+                    format!("{power}{suffix}"),
+                );
+                assert_eq!(
+                    evaluate("FLOAT.pow", &[float(&base), float(&exponent)]),
+                    Ok(datum(&power)),
+                    "{base} ^Float {exponent}"
+                );
+                assert_reads_no_mixed_formats("FLOAT.pow", &base, &exponent);
+            }
+        }
+        for (base, exponent, power) in [("-4.0", "2.0", "16.0"), ("4.0", "0.5", "2.0")] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(datum(power)),
+                "{base} ^Float {exponent}"
+            );
+        }
+        assert_eq!(
+            evaluate("FLOAT.pow", &[float("-4.0"), float("0.5")]),
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::NotImplemented
             ))
         );
+    }
+
+    /// Every case kk:t535-float-pow-exact and kk:t826-float-pow-negative-base leave open (their
+    /// reasons (5)), which no registry parameter names: the backend has no evaluator there, and
+    /// leaves the application unevaluated, `NotImplemented`, reading nothing. A zero operand, a
+    /// negative exponent (at either sign of base), a negative base at an exponent that is no
+    /// integer, an infinite or NaN operand; a power that is the value of no datum, at either sign
+    /// of base: irrational (`2.0 ^Float 0.5`, `8.0 ^Float 0.25`),
+    /// of more significant bits than the format holds (3^34 needs 54, `1.5 ^Float 100.0`), beyond
+    /// the largest finite value (`2.0 ^Float 1024.0`, `2.0 ^Float 1.0e300`) or below the least
+    /// subnormal (`0.5 ^Float 1075.0`). A rounded power names a datum at every one of these; the
+    /// text names none.
+    #[test]
+    fn power_where_t535_states_nothing_is_not_evaluated() {
+        for (base, exponent) in [
+            ("0.0", "2.0"),
+            ("-0.0", "2.0"),
+            ("2.0", "0.0"),
+            ("2.0", "-0.0"),
+            ("-2.0", "0.0"),
+            ("2.0", "-1.0"),
+            ("-2.0", "-1.0"),
+            ("-8.0", "0.5"),
+            ("-4.0", "0.5"),
+            ("-3.0", "34.0"),
+            ("-2.0", "1024.0"),
+            ("Infinity", "2.0"),
+            ("-Infinity", "3.0"),
+            ("2.0", "Infinity"),
+            ("NaN", "1.0"),
+            ("1.0", "NaN"),
+            ("2.0", "0.5"),
+            ("8.0", "0.25"),
+            ("3.0", "34.0"),
+            ("1.5", "100.0"),
+            ("2.0", "1024.0"),
+            ("2.0", "1.0e300"),
+            ("0.5", "1075.0"),
+            ("2.0f", "128.0f"),
+            ("3.0f", "16.0f"),
+            ("2.0p113x15", "0.5p113x15"),
+        ] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::NotImplemented
+                )),
+                "{base} ^Float {exponent}"
+            );
+            assert_reads_no_mixed_formats("FLOAT.pow", base, exponent);
+        }
+    }
+
+    /// `^Float` reads its operands as the other binary hooks do: a symbolic operand is no
+    /// application the builtin decides yet, and a third argument is an arity error, so the
+    /// dispatch has an evaluator at the name (`evaluated::NOT_EVALUATED` does not list it).
+    #[test]
+    fn power_reads_its_operands_as_a_binary_hook() {
+        let variable = Term::variable(crate::term::Variable::new(
+            "X",
+            Sort::builtin(BuiltinSort::Float),
+        ));
+        assert_eq!(
+            evaluate("FLOAT.pow", &[float("2.0"), variable.clone()]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        assert_eq!(
+            evaluate("FLOAT.pow", &[variable, float("2.0")]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        assert!(matches!(
+            evaluate("FLOAT.pow", &[float("2.0"), float("2.0"), float("2.0")]),
+            Err(crate::stop::Unwind::Fail(error))
+                if matches!(*error, BuiltinError::WrongArity { .. })
+        ));
     }
 
     /// kk:t145-float-arith-two-formats names `atan2Float`: `atan2Float(1.0f, 1.0)` is the point
@@ -5079,35 +5700,332 @@ mod tests {
         ));
     }
 
-    /// The inexact operations at a format other than binary32 and binary64 are refused with the
-    /// ticket krust-float-arbitrary-format-arithmetic; at binary32 and binary64 they are computed
-    /// as before.
+    /// `rootFloat` at a format other than binary32 and binary64 is refused with the ticket
+    /// krust-float-arbitrary-format-arithmetic, the one inexact operation not computed there; at
+    /// binary64 it is computed, and so is `+Float` at that same format (re-pinned: `+Float`,
+    /// `*Float` and `/Float` were refused there too before they were computed at every format).
     #[test]
-    fn inexact_arithmetic_at_a_generic_format_names_the_ticket() {
-        for (hook, arguments) in [
-            ("FLOAT.add", vec![float("1.5p20x8"), float("1.5p20x8")]),
-            ("FLOAT.mul", vec![float("1.5p20x8"), float("2.0p20x8")]),
-            ("FLOAT.div", vec![float("1.0p113x15"), float("3.0p113x15")]),
-            (
-                "FLOAT.root",
-                vec![float("2.0p20x8"), int_term(BigInt::from(2))],
-            ),
-        ] {
-            match evaluate(hook, &arguments) {
-                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
-                    detail,
-                })) => assert!(
+    fn root_at_a_generic_format_names_the_ticket() {
+        let hook = "FLOAT.root";
+        match evaluate(hook, &[float("2.0p20x8"), int_term(BigInt::from(2))]) {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail,
+            })) => {
+                assert!(
                     detail.contains("krust-float-arbitrary-format-arithmetic")
                         && detail.contains(hook),
                     "{hook}: {detail}"
-                ),
-                other => panic!("{hook}: {other:?}"),
+                )
             }
+            other => panic!("{hook}: {other:?}"),
         }
         assert_eq!(
-            evaluate("FLOAT.add", &[float("1.5"), float("1.5")]),
-            Ok(BuiltinResult::Value(float_term(KFloat::Binary64(3.0))))
+            evaluate(hook, &[float("4.0"), int_term(BigInt::from(2))]),
+            Ok(BuiltinResult::Value(float_term(KFloat::Binary64(2.0))))
         );
+        assert_eq!(
+            evaluate("FLOAT.add", &[float("1.5p20x8"), float("1.5p20x8")]),
+            Ok(datum("3.0p20x8"))
+        );
+    }
+
+    /// `+Float`, `-Float`, `*Float` and `/Float` at one format other than binary32 and binary64:
+    /// the sentences name no format (kk:t141-float-thin-formats (3)), so each is the exact result
+    /// where that is a datum, read at the same points as at binary64, and else the exact result
+    /// rounded once, nearest, ties to even, which float-inexact-arithmetic-rounding's
+    /// `nearest-even` states. Every value is derived from IEEE 754's encoding of `pNxM`
+    /// (`emax = 2^(M-1) - 1`, `emin = 1 - emax`, `N` significant bits, subnormals below `2^emin`):
+    /// binary16 (`p11x5`: largest value 65504, ulp 32 there, least subnormal 2^-24) and `p3x4`
+    /// (values `1.xx` times `2^e`, largest value `1.11b * 2^7 = 224`, ulp 32 there).
+    #[test]
+    fn arithmetic_at_a_generic_format_is_the_exact_result_rounded_once() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{NEAREST_EVEN, ReadingMode};
+        let point = OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING;
+        let inexact = [
+            // 1 + 2^-11 is midway between 1 and 1 + 2^-10 (ulp 2^-10): the even 1.
+            ("FLOAT.add", ["1.0p11x5", "0.00048828125p11x5"], "1.0p11x5"),
+            // 1 + 3 * 2^-11 is midway between 1 + 2^-10 and the even 1 + 2^-9.
+            (
+                "FLOAT.add",
+                ["1.0p11x5", "0.00146484375p11x5"],
+                "1.001953125p11x5",
+            ),
+            // 1/3 in [1/4, 1/2) has ulp 2^-12: 4096/3 = 1365.33..., so 1365 * 2^-12.
+            ("FLOAT.div", ["1.0p11x5", "3.0p11x5"], "0.333251953125p11x5"),
+            // 65504 + 16 is MAX plus half its ulp: the tie's even neighbour 2^16 exceeds MAX, an
+            // overflow to the infinity.
+            ("FLOAT.add", ["65504.0p11x5", "16.0p11x5"], "Infinityp11x5"),
+            // 65504 + 15 is below that midpoint: MAX.
+            ("FLOAT.add", ["65504.0p11x5", "15.0p11x5"], "65504.0p11x5"),
+            // 2^-24 / 2 is midway between 0 and the least subnormal: the even zero, of the
+            // product's sign.
+            (
+                "FLOAT.mul",
+                ["0.000000059604644775390625p11x5", "0.5p11x5"],
+                "0.0p11x5",
+            ),
+            (
+                "FLOAT.mul",
+                ["-0.000000059604644775390625p11x5", "0.5p11x5"],
+                "-0.0p11x5",
+            ),
+            // p3x4: 2.25 is midway between 2.0 (1.00b * 2) and 2.5 (1.01b * 2): the even 2.0.
+            ("FLOAT.add", ["1.0p3x4", "1.25p3x4"], "2.0p3x4"),
+            // 1.5625 lies between 1.5 and 1.75 (ulp 1/4), nearer 1.5.
+            ("FLOAT.mul", ["1.25p3x4", "1.25p3x4"], "1.5p3x4"),
+            // 224 + 16 is MAX plus half its ulp: an overflow.
+            ("FLOAT.add", ["224.0p3x4", "16.0p3x4"], "Infinityp3x4"),
+            ("FLOAT.sub", ["-224.0p3x4", "16.0p3x4"], "-Infinityp3x4"),
+            // 1/3 in [1/4, 1/2) has ulp 1/16: 16/3 = 5.33..., so 5/16.
+            ("FLOAT.div", ["1.0p3x4", "3.0p3x4"], "0.3125p3x4"),
+        ];
+        for (hook, [left, right], expected) in inexact {
+            let arguments = [float(left), float(right)];
+            assert_reads(point, NEAREST_EVEN, &datum(expected), || {
+                evaluate(hook, &arguments)
+            });
+        }
+        // Exact: the datum itself, in every mode, reading nothing.
+        let exact = [
+            ("FLOAT.add", ["1.5p20x8", "1.5p20x8"], "3.0p20x8"),
+            ("FLOAT.mul", ["1.5p20x8", "2.0p20x8"], "3.0p20x8"),
+            ("FLOAT.mul", ["3.0p11x5", "0.5p11x5"], "1.5p11x5"),
+            ("FLOAT.div", ["7.0p3x4", "2.0p3x4"], "3.5p3x4"),
+            ("FLOAT.sub", ["1.0p3x4", "1.75p3x4"], "-0.75p3x4"),
+            ("FLOAT.add", ["Infinityp3x4", "1.0p3x4"], "Infinityp3x4"),
+            ("FLOAT.div", ["1.0p113x15", "4.0p113x15"], "0.25p113x15"),
+            ("FLOAT.min", ["1.5p3x4", "-2.0p3x4"], "-2.0p3x4"),
+            ("FLOAT.max", ["1.5p3x4", "-2.0p3x4"], "1.5p3x4"),
+            ("FLOAT.max", ["NaNp3x4", "1.5p3x4"], "1.5p3x4"),
+            ("FLOAT.min", ["1.0p11x5", "NaNp11x5"], "1.0p11x5"),
+        ];
+        for (hook, [left, right], expected) in exact {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((datum(expected), Vec::new())),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+        }
+        // An exact zero sum, a zero divisor and a zero factor read their own points, as at
+        // binary64; the default readings give the positive zero, the infinity of the quotient's
+        // sign and the zero of the product's sign at the written signs.
+        for (hook, [left, right], own, expected) in [
+            (
+                "FLOAT.sub",
+                ["1.0p3x4", "1.0p3x4"],
+                OpenPoint::FLOAT_ZERO_RESULT_SIGN,
+                "0.0p3x4",
+            ),
+            (
+                "FLOAT.div",
+                ["1.0p11x5", "0.0p11x5"],
+                OpenPoint::FLOAT_ZERO_DIVISOR,
+                "Infinityp11x5",
+            ),
+            (
+                "FLOAT.mul",
+                ["0.0p11x5", "-2.0p11x5"],
+                OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                "-0.0p11x5",
+            ),
+        ] {
+            let arguments = [float(left), float(right)];
+            let (result, readings) = in_mode(ReadingMode::Default, || evaluate(hook, &arguments))
+                .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
+            assert_eq!(result, datum(expected), "{hook}({left}, {right})");
+            assert!(
+                readings
+                    .iter()
+                    .all(|reading| reading.parameter != point.parameter_name())
+                    && readings
+                        .iter()
+                        .any(|reading| reading.parameter == own.parameter_name()),
+                "{hook}({left}, {right}): {readings:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)),
+                Err(own),
+                "{hook}({left}, {right}) strict"
+            );
+        }
+        // minFloat of the two zeros of a format: which zero its smt-hook leaves unspecified, and
+        // k-rust marks its pick at binary32 and binary64 only, so it is not evaluated; of two
+        // zeros of one sign it is that zero (read at the zero token's sign, as at binary64).
+        match evaluate("FLOAT.min", &[float("0.0p3x4"), float("-0.0p3x4")]) {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail,
+            })) => {
+                assert!(detail.contains("two zeros"), "{detail}")
+            }
+            other => panic!("min of the two zeros: {other:?}"),
+        }
+        let arguments = [float("-0.0p3x4"), float("-0.0p3x4")];
+        let (result, readings) =
+            in_mode(ReadingMode::Default, || evaluate("FLOAT.min", &arguments))
+                .expect("a default-mode run");
+        assert_eq!(result, datum("-0.0p3x4"));
+        assert!(
+            readings
+                .iter()
+                .any(|reading| reading.parameter
+                    == OpenPoint::FLOAT_ZERO_LITERAL_SIGN.parameter_name()),
+            "{readings:?}"
+        );
+    }
+
+    /// `floorFloat`, `ceilFloat` and `truncFloat` at a format other than binary32 and binary64:
+    /// IEEE 754's roundToIntegral in each direction (`docs/amendments.md`, AM-6), an integer
+    /// result of value 0 the zero of the operand's sign, read at the same points as at binary64.
+    /// Where the integer lies past the format's finite range (`ceilFloat(3.5p11x2)` names 4, above
+    /// `p11x2`'s largest value 2047/512, its `emax` being 1), the operations round it into the
+    /// format (domains.md:1655-1658), kk:t537-rat2float-nearest's point `above-range`: a strict
+    /// run stops, and a default-mode run takes `overflow-to-infinity`, records it, and gives the
+    /// infinity of the integer's sign. The contrasts differ only in the cause: at the same
+    /// operands `truncFloat`, `floorFloat` of 3.5 and `ceilFloat` of -3.5 name 3 and -3, within
+    /// the range, and `ceilFloat(2.5p11x2)` names 3; each reads nothing.
+    #[test]
+    fn integral_roundings_at_a_generic_format_have_values() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{OVERFLOW_TO_INFINITY, ReadingMode};
+        for (hook, operand, expected) in [
+            ("FLOAT.floor", "2.5p3x4", "2.0p3x4"),
+            ("FLOAT.ceil", "2.5p3x4", "3.0p3x4"),
+            ("FLOAT.trunc", "-2.5p3x4", "-2.0p3x4"),
+            ("FLOAT.floor", "-0.25p3x4", "-1.0p3x4"),
+            ("FLOAT.ceil", "-0.25p3x4", "-0.0p3x4"),
+            ("FLOAT.trunc", "0.75p11x5", "0.0p11x5"),
+            ("FLOAT.floor", "1000.5p11x5", "1000.0p11x5"),
+            ("FLOAT.ceil", "1.0p11x5", "1.0p11x5"),
+            ("FLOAT.ceil", "Infinityp3x4", "Infinityp3x4"),
+            ("FLOAT.trunc", "NaNp3x4", "NaNp3x4"),
+            ("FLOAT.ceil", "2.5p11x2", "3.0p11x2"),
+            ("FLOAT.trunc", "3.5p11x2", "3.0p11x2"),
+            ("FLOAT.floor", "3.5p11x2", "3.0p11x2"),
+            ("FLOAT.ceil", "-3.5p11x2", "-3.0p11x2"),
+            ("FLOAT.trunc", "-3.5p11x2", "-3.0p11x2"),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &[float(operand)])),
+                    Ok((datum(expected), Vec::new())),
+                    "{hook}({operand}) {mode:?}"
+                );
+            }
+        }
+        for (hook, operand, expected) in [
+            ("FLOAT.ceil", "3.5p11x2", "Infinityp11x2"),
+            ("FLOAT.floor", "-3.5p11x2", "-Infinityp11x2"),
+        ] {
+            assert_reads(
+                OpenPoint::RAT2FLOAT_ABOVE_RANGE,
+                OVERFLOW_TO_INFINITY,
+                &datum(expected),
+                || evaluate(hook, &[float(operand)]),
+            );
+        }
+        for (hook, operand, own) in [
+            (
+                "FLOAT.floor",
+                "Infinityp3x4",
+                OpenPoint::FLOAT_FLOOR_INFINITY,
+            ),
+            ("FLOAT.floor", "0.0p3x4", OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+        ] {
+            let arguments = [float(operand)];
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)),
+                Err(own),
+                "{hook}({operand})"
+            );
+            let (result, _) = in_mode(ReadingMode::Default, || evaluate(hook, &arguments))
+                .unwrap_or_else(|stop| panic!("{hook}({operand}) stopped at {stop}"));
+            assert_eq!(result, datum(operand), "{hook}({operand})");
+        }
+    }
+
+    /// The exact path computes IEEE 754's operations: at binary32 and binary64, where the
+    /// evaluator computes with Rust's `f32` and `f64` (IEEE 754 arithmetic under
+    /// roundTiesToEven), [`generic::arithmetic`] gives the same value at every pair of a sample
+    /// that covers ties, subnormals, underflow, overflow, signed zeros, infinities and NaN, and
+    /// calls a result exact exactly where [`keeps_the_exact_result`] does. `minFloat` and
+    /// `maxFloat` agree too, but at the two zeros, which it leaves to binary32 and binary64.
+    /// (The evaluator's binary32 and binary64 path is unchanged; this checks the generic one.)
+    #[test]
+    fn generic_arithmetic_agrees_with_binary32_and_binary64() {
+        use BinaryOperation::{Add, Div, Max, Min, Mul, Sub};
+        let epsilon = f64::EPSILON;
+        let doubles = [
+            0.0,
+            -0.0,
+            1.0,
+            -1.0,
+            0.5,
+            0.1,
+            0.2,
+            1.0 / 3.0,
+            3.0,
+            1.0 + epsilon,
+            epsilon / 2.0,
+            1.5 * epsilon,
+            f64::from_bits(1),
+            -f64::from_bits(1),
+            f64::from_bits(3),
+            f64::MIN_POSITIVE,
+            f64::MAX,
+            -f64::MAX,
+            1.0e300,
+            1.0e-300,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NAN,
+        ];
+        let floats = doubles.map(|value| value as f32);
+        let floats = floats
+            .into_iter()
+            .chain([
+                f32::from_bits(1),
+                f32::MAX,
+                1.0 + f32::EPSILON,
+                f32::EPSILON / 2.0,
+            ])
+            .collect::<Vec<_>>();
+        let check = |operation: BinaryOperation, left: KFloat, right: KFloat| {
+            let native = left.binary(right, operation);
+            let computed = generic::arithmetic(operation, &left.exact(), &right.exact())
+                .expect("within the bound");
+            let two_zeros = left.as_f64() == 0.0
+                && right.as_f64() == 0.0
+                && left.is_sign_negative() != right.is_sign_negative();
+            let what = format!("{:?} {left:?} {right:?}", operation as u8);
+            match computed {
+                None => assert!(two_zeros && matches!(operation, Min | Max), "{what}"),
+                Some(computed) => {
+                    assert!(!(two_zeros && matches!(operation, Min | Max)), "{what}");
+                    assert_eq!(computed.value, native.exact(), "{what}");
+                    assert_eq!(
+                        computed.exact,
+                        keeps_the_exact_result(operation, left, right, native),
+                        "{what}"
+                    );
+                }
+            }
+        };
+        for operation in [Add, Sub, Mul, Div, Min, Max] {
+            for &left in &doubles {
+                for &right in &doubles {
+                    check(operation, KFloat::Binary64(left), KFloat::Binary64(right));
+                }
+            }
+            for &left in &floats {
+                for &right in &floats {
+                    check(operation, KFloat::Binary32(left), KFloat::Binary32(right));
+                }
+            }
+        }
     }
 
     /// A value whose canonical text is beyond `MAX_FLOAT_CANONICAL_BITS` exists: the bound is the
@@ -5358,5 +6276,259 @@ endmodule []"#;
         )
         .expect("a comparison");
         assert_eq!(less, BuiltinResult::Value(bool_term(true)));
+    }
+
+    /// kk:t537-rat2float-nearest and the owner's ruling of its (4): `#Rat2Float(Num, Dem, P, E)`
+    /// is `Num / Dem` rounded once to nearest at P and E. The settled cases are values outside any
+    /// reading mode, so they read no point: the entry's four points; e5's worked values; a tie each
+    /// way; just below max + ½ulp, max; half the least subnormal, `+0`, and a subnormal tie, the
+    /// even one; a tiny negative, `-0`; 0, `+0`; a pair not in lowest terms; p11x5. At or above
+    /// max + ½ulp the value is the point [`RAT2FLOAT_ABOVE_RANGE`]. A field that is not positive
+    /// is float-format-nonpositive-field. A denominator that is not positive is
+    /// `rat2float_reads_the_pair_as_its_quotient`'s.
+    #[test]
+    fn rat2float_rounds_the_rational_to_nearest_even() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        let n = |value: i64| BigInt::from(value);
+        let pow2 = |exponent: usize| BigInt::from(1) << exponent;
+        let apply = |numerator: BigInt, denominator: BigInt, precision: i64, exponent_bits: i64| {
+            evaluate(
+                "FLOAT.rat2float",
+                &[
+                    int_term(numerator),
+                    int_term(denominator),
+                    int(precision),
+                    int(exponent_bits),
+                ],
+            )
+            .expect("an evaluation")
+        };
+        let r2f = |numerator: BigInt, denominator: BigInt, precision: i64, exponent_bits: i64| {
+            match apply(numerator, denominator, precision, exponent_bits) {
+                BuiltinResult::Value(value) => value,
+                other => panic!("a value: {other:?}"),
+            }
+        };
+        let b32 = |numerator: BigInt, denominator: BigInt| match computed(&r2f(
+            numerator,
+            denominator,
+            24,
+            8,
+        )) {
+            KFloat::Binary32(value) => value.to_bits(),
+            other => panic!("binary32: {other:?}"),
+        };
+        let b64 = |numerator: BigInt, denominator: BigInt| match computed(&r2f(
+            numerator,
+            denominator,
+            53,
+            11,
+        )) {
+            KFloat::Binary64(value) => value.to_bits(),
+            other => panic!("binary64: {other:?}"),
+        };
+
+        // t537's points.
+        assert_eq!(b64(n(1), n(2)), 0.5_f64.to_bits());
+        assert_eq!(b32(n(3), n(1)), 3.0_f32.to_bits());
+        assert_eq!(b32(n(7), n(4)), 1.75_f32.to_bits());
+        assert_eq!(b32(n(1), n(3)), 0.333_333_34_f32.to_bits());
+        assert_eq!(
+            b32(n(1), n(3)),
+            (11_184_811.0_f32 * 2.0_f32.powi(-25)).to_bits()
+        );
+
+        // (1) Ties to even: 1 + 2^-24 between 1 and 1 + 2^-23 (odd), 1 + 3 * 2^-24 between
+        // 1 + 2^-23 (odd) and 1 + 2^-22; likewise at binary64; e5's 16777217.
+        assert_eq!(b32(pow2(24) + 1, pow2(24)), 1.0_f32.to_bits());
+        assert_eq!(
+            b32(pow2(24) + 3, pow2(24)),
+            (1.0_f32 + 2.0_f32.powi(-22)).to_bits()
+        );
+        assert_eq!(b64(pow2(53) + 1, pow2(53)), 1.0_f64.to_bits());
+        assert_eq!(
+            b64(pow2(53) + 3, pow2(53)),
+            (1.0_f64 + 2.0_f64.powi(-51)).to_bits()
+        );
+        assert_eq!(b32(n(16_777_217), n(1)), 16_777_216.0_f32.to_bits());
+
+        // (2) Just below max + ½ulp, max: settled, every reading gives it.
+        let threshold32: BigInt = (pow2(25) - 1) * pow2(103);
+        let threshold64: BigInt = (pow2(54) - 1) * pow2(970);
+        assert_eq!(b32(threshold32.clone() - 1, n(1)), f32::MAX.to_bits());
+        assert_eq!(b64(threshold64.clone() - 1, n(1)), f64::MAX.to_bits());
+        // At and above it (max + ½ulp, -(max + ½ulp), e5's 2^128): the point
+        // rat2float-above-range. A strict run stops there; a default-mode run takes the decided
+        // default overflow-to-infinity, records it and gives the infinity of r's sign; a run
+        // granted nearest-finite takes it, records it and gives the largest finite float of r's
+        // sign, in either mode; work in no scope leaves the application unevaluated.
+        {
+            use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+            use crate::open_point::{
+                NEAREST_FINITE, NamedReadings, OVERFLOW_TO_INFINITY, ParameterReading, ReadingMode,
+                ReadingScope,
+            };
+            let point = RAT2FLOAT_ABOVE_RANGE;
+            let binary32 = |value: f32| BuiltinResult::Value(float_term(KFloat::Binary32(value)));
+            let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
+            // The entry has a point, so the id names it.
+            let id = point.parameter().reading_id(NEAREST_FINITE);
+            let granted = NamedReadings::from_ids(&[id.as_str()])
+                .unwrap_or_else(|error| panic!("{id}: {error}"));
+            for (numerator, precision, exponent_bits, infinity, max) in [
+                (
+                    threshold32.clone(),
+                    24,
+                    8,
+                    binary32(f32::INFINITY),
+                    binary32(f32::MAX),
+                ),
+                (
+                    -threshold32,
+                    24,
+                    8,
+                    binary32(f32::NEG_INFINITY),
+                    binary32(-f32::MAX),
+                ),
+                (
+                    pow2(128),
+                    24,
+                    8,
+                    binary32(f32::INFINITY),
+                    binary32(f32::MAX),
+                ),
+                (
+                    threshold64,
+                    53,
+                    11,
+                    binary64(f64::INFINITY),
+                    binary64(f64::MAX),
+                ),
+            ] {
+                let arguments = [
+                    int_term(numerator),
+                    int(1),
+                    int(precision),
+                    int(exponent_bits),
+                ];
+                let evaluation = || evaluate("FLOAT.rat2float", &arguments);
+                assert_reads(point, OVERFLOW_TO_INFINITY, &infinity, evaluation);
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let _run = ReadingScope::enter_named(mode, granted.clone());
+                    assert_eq!(
+                        in_mode(mode, evaluation),
+                        Ok((
+                            max.clone(),
+                            vec![ParameterReading::of(point, NEAREST_FINITE)]
+                        )),
+                        "{arguments:?} granted nearest-finite, {mode:?}"
+                    );
+                }
+                let result = evaluation().expect("work in no scope");
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                    ),
+                    "{arguments:?} in no scope: {result:?}"
+                );
+            }
+        }
+
+        // (3) Underflow: half the least subnormal is a tie, to 0 (e5's 1/2^150); 3/2 of it a tie
+        // between the least subnormal (odd) and twice it.
+        assert_eq!(b32(n(1), pow2(150)), 0.0_f32.to_bits());
+        assert_eq!(b64(n(1), pow2(1075)), 0.0_f64.to_bits());
+        assert_eq!(b32(n(3), pow2(150)), f32::from_bits(2).to_bits());
+        assert_eq!(b64(n(3), pow2(1075)), f64::from_bits(2).to_bits());
+
+        // (4) The sign of the exact value: a tiny negative is -0 (e5's -1/2^151); 0 is +0 (e5's
+        // Rat2Float(0, 53, 11)), whatever the denominator.
+        assert_eq!(b32(n(-1), pow2(150)), (-0.0_f32).to_bits());
+        assert_eq!(b32(n(-1), pow2(151)), (-0.0_f32).to_bits());
+        assert_eq!(b64(n(-1), pow2(1075)), (-0.0_f64).to_bits());
+        assert_eq!(b32(n(0), n(1)), 0.0_f32.to_bits());
+        assert_eq!(b64(n(0), n(1)), 0.0_f64.to_bits());
+        assert_eq!(b64(n(0), n(5)), 0.0_f64.to_bits());
+
+        // A pair not in lowest terms names the same rational.
+        assert_eq!(b64(n(2), n(4)), 0.5_f64.to_bits());
+
+        // p11x5: 1/3 lies 1365.33 spacings of 2^-12 above 0, so 1365 * 2^-12.
+        match read_float("test", &r2f(n(1), n(3), 11, 5)) {
+            Ok(Some(Operand::Generic { value, .. })) => {
+                assert_eq!(
+                    value.ratio(),
+                    Some((false, 1365_u32.into(), 4096_u32.into()))
+                );
+            }
+            other => panic!("a p11x5 value: {other:?}"),
+        }
+
+        // A field not positive: float-format-nonpositive-field, whatever the rational.
+        assert_eq!(
+            evaluate("FLOAT.rat2float", &[int(1), int(0), int(0), int(8)]).expect("an evaluation"),
+            nonpositive_field(&int(0), &int(8)).expect("an evaluation")
+        );
+    }
+
+    /// kk:t827-rat2float-nonpositive-denominator (settled): `#Rat2Float(Num, Dem, P, E)` at a
+    /// nonzero `Dem` is Rat2Float of the quotient `Num / Dem`, whatever `Dem`'s sign and whether
+    /// or not the pair is in lowest terms. Its points: (1, -2, 53, 11) is -0.5, (0, -2, 53, 11)
+    /// is 0.0 (the rational 0 has no sign), (-3, -1, 24, 8) is 3.0f and (2, 4, 53, 11) is 0.5;
+    /// also (1, -3, 24, 8) is -0.33333334f, t537's inexact point negated. A zero denominator
+    /// names no rational and t827 rules nothing there (its (7)): the unsupported-hook outcome,
+    /// with no value, at (1, 0) and (0, 0), against (1, -2) and (0, -2), which differ only in the
+    /// denominator and have values.
+    #[test]
+    fn rat2float_reads_the_pair_as_its_quotient() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        let apply = |numerator: i64, denominator: i64, precision: i64, exponent_bits: i64| {
+            evaluate(
+                "FLOAT.rat2float",
+                &[
+                    int(numerator),
+                    int(denominator),
+                    int(precision),
+                    int(exponent_bits),
+                ],
+            )
+            .expect("an evaluation")
+        };
+        let b64 = |numerator: i64, denominator: i64| match apply(numerator, denominator, 53, 11) {
+            BuiltinResult::Value(value) => match computed(&value) {
+                KFloat::Binary64(value) => value.to_bits(),
+                other => panic!("binary64: {other:?}"),
+            },
+            other => panic!("a value: {other:?}"),
+        };
+        let b32 = |numerator: i64, denominator: i64| match apply(numerator, denominator, 24, 8) {
+            BuiltinResult::Value(value) => match computed(&value) {
+                KFloat::Binary32(value) => value.to_bits(),
+                other => panic!("binary32: {other:?}"),
+            },
+            other => panic!("a value: {other:?}"),
+        };
+
+        // t827's points.
+        assert_eq!(b64(1, -2), (-0.5_f64).to_bits());
+        assert_eq!(b64(0, -2), 0.0_f64.to_bits());
+        assert_eq!(b32(-3, -1), 3.0_f32.to_bits());
+        assert_eq!(b64(2, 4), 0.5_f64.to_bits());
+        // The quotient's sign at an inexact rational, and a negative pair not in lowest terms.
+        assert_eq!(b32(1, -3), (-0.333_333_34_f32).to_bits());
+        assert_eq!(b64(-2, -4), 0.5_f64.to_bits());
+
+        // A zero denominator: no value, the cause being the zero alone (the contrast above).
+        for numerator in [1, 0] {
+            let result = apply(numerator, 0, 53, 11);
+            assert!(
+                matches!(
+                    &result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. })
+                ),
+                "({numerator}, 0): {result:?}"
+            );
+        }
     }
 }

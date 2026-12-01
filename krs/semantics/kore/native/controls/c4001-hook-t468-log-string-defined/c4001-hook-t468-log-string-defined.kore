@@ -1,0 +1,25 @@
+[]
+module C4001-HOOK-T468-LOG-STRING-DEFINED
+  sort SortS{} []
+  // K by that name; no constructor of it is declared
+  sort SortK{} []
+  // String is String's domain by its sort hook
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // lg is IO.logString at K's signature, declared a function and not total: no one-value fact is written
+  hooked-symbol Lbllg{}(SortString{}) : SortK{} [function{}(), hook{}("IO.logString")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortK{}), Lbld{}())) []
+  // go steps to c of lg at the string A
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllg{}(\dv{SortString{}}("A")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortK{}), Lbld{}()) []
+endmodule []

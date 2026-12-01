@@ -24,6 +24,23 @@ use crate::support::{
 
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
+/// kk:t400-ctor-functional's `one-value`: every constant of these fixtures is a kompile-shaped
+/// constructor, declared `constructor{}()` and `functional{}()` with its one-value sentence (form
+/// F1) written, so its at most one element is t400's point (`constructor-term-value-count`,
+/// ruling a8 (1)) where a sibling's match or `requires` decides at it.
+const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+
+/// What a scope in `mode` names so that deciding a sibling at a constant of these fixtures takes
+/// [`ONE_VALUE`]: the reading in a strict scope, nothing in a default-mode one, which takes it as
+/// the registry's default.
+fn one_value_named(mode: ReadingMode) -> NamedReadings {
+    match mode {
+        ReadingMode::Strict => NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
+            .expect("the reading is named"),
+        _ => NamedReadings::default(),
+    }
+}
+
 /// A definition of module `M` at the one sort `SortS{}`: the constructor constants `Lbla` to
 /// `Lbld`, `Lblone` and `Lbltwo`, each with its one-value sentence (form F1) as a kompiled text
 /// writes it, with kompile's no-confusion and injectivity sentences (forms F2 and F3,
@@ -114,7 +131,10 @@ fn simplified(
     source: &str,
     mode: ReadingMode,
 ) -> Result<(String, Vec<String>), SimplificationError> {
-    let _scope = ReadingScope::enter(mode);
+    // Deciding a sibling's match or `requires` at the argument reads a constant of these
+    // fixtures as at most one element ([`ONE_VALUE`]); the subject here is the owise premise, so
+    // a strict scope names it.
+    let _scope = ReadingScope::enter_named(mode, one_value_named(mode));
     simplify(
         definition,
         &internal_term(definition, source),
@@ -166,7 +186,17 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// step also takes `applied-blocks` of `rule-blocks-with-undefined-result` there
 /// (kk:t03-applied-rule-blocks): under it those instances are no final configuration, under
 /// `undefined-rhs-does-not-block` they would be, d having no rule of a larger priority number.
-fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: bool) {
+///
+/// `counted` says whether deciding that the sibling may apply rests on a constant's count
+/// ([`ONE_VALUE`]): where its `requires` holds at the constant it binds, the instance is used
+/// there, which reads the count (the instance carries `X ∈ a`, and `a` is its one element only
+/// under `one-value`).
+fn assert_reads_in_order(
+    definition: &BackendDefinition,
+    source: &str,
+    blocks: bool,
+    counted: bool,
+) {
     let subject = Pattern {
         term: internal_term(definition, source),
         constraints: Vec::new(),
@@ -199,6 +229,9 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: b
     if blocks {
         expected.insert(0, "kk:t03-applied-rule-blocks#applied-blocks");
     }
+    if counted {
+        expected.push("kk:t400-ctor-functional#one-value");
+    }
     assert_eq!(ids.into_iter().collect::<Vec<_>>(), expected, "{source}");
 }
 
@@ -207,6 +240,16 @@ fn run_from(
     definition: &BackendDefinition,
     source: &str,
     mode: ReadingMode,
+) -> Vec<(String, Option<OpenPoint>, String)> {
+    run_from_naming(definition, source, mode, NamedReadings::default())
+}
+
+/// [`run_from`] naming `named` (`ExecutionOptions::named_readings`).
+fn run_from_naming(
+    definition: &BackendDefinition,
+    source: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
 ) -> Vec<(String, Option<OpenPoint>, String)> {
     let subject = Pattern {
         term: internal_term(definition, source),
@@ -218,6 +261,7 @@ fn run_from(
         ExecutionOptions {
             max_depth: 2,
             reading_mode: mode,
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -609,7 +653,7 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         )],
         "strict"
     );
-    assert_reads_in_order(&at_one, "Lblc{}()", false);
+    assert_reads_in_order(&at_one, "Lblc{}()", false, false);
     for mode in MODES {
         assert_eq!(
             run_from(&at_two, "Lblc{}()", mode)
@@ -682,7 +726,7 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         )],
         "strict"
     );
-    assert_reads_in_order(&definition, "Lbld{}()", true);
+    assert_reads_in_order(&definition, "Lbld{}()", true, false);
 }
 
 /// At `source`, an application an owise equation applies to where a non-executable sibling may
@@ -710,10 +754,13 @@ fn assert_stops_strict_and_keeps_in_order(definition: &BackendDefinition, source
         "{source}"
     );
     assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
+    // Beside it, the sibling's match at a constant argument may read [`ONE_VALUE`]; the subject
+    // here is the owise point's reading.
     assert_eq!(
         scope
             .readings()
             .iter()
+            .filter(|reading| (reading.parameter, reading.reading) != ONE_VALUE)
             .map(|reading| point.parameter().reading_id(reading.reading))
             .collect::<Vec<_>>(),
         ["kk:t214-eq-nonexec-owise#in-order"],
@@ -776,15 +823,95 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         assert_stops_strict_and_keeps_in_order(&definition, source);
     }
     let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
+    // Deciding the sibling's `requires` X = a at `a` reads `a`'s at most one element, t400's
+    // point ([`ONE_VALUE`]): a strict run naming nothing stops there first, and one naming it
+    // stops at the owise point.
     assert_eq!(
         run(&at_a, ReadingMode::Strict),
         [(
             printed(&at_a, "Lbld{}()"),
-            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
         )],
         "strict"
     );
-    assert_reads_in_order(&at_a, "Lbld{}()", true);
+    assert_eq!(
+        run_from_naming(
+            &at_a,
+            "Lbld{}()",
+            ReadingMode::Strict,
+            one_value_named(ReadingMode::Strict)
+        )
+        .into_iter()
+        .map(|(term, point, _)| (term, point))
+        .collect::<Vec<_>>(),
+        [(
+            printed(&at_a, "Lbld{}()"),
+            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+        )],
+        "strict naming one-value"
+    );
+    // In default mode the sibling's `requires` a = a holds at `a`, so its instance at X ∈ a is
+    // used, which reads `a`'s count.
+    assert_reads_in_order(&at_a, "Lbld{}()", true, true);
+}
+
+/// [`beside_a_conditional_nonexecutable_sibling`] with the sibling's `requires` negated:
+/// f(X) = b requires `\not(X = a)`.
+fn beside_a_negated_nonexecutable_sibling(start: &str) -> BackendDefinition {
+    let sibling = r#"axiom{R} \implies{R}(\and{R}(\not{R}(\equals{SortS{}, R}(VarX:SortS{}, Lbla{}())), \and{R}(\in{SortS{}, R}(X0:SortS{}, VarX:SortS{}), \top{R}())), \equals{SortS{}, R}(Lblf{}(X0:SortS{}), \and{SortS{}}(Lblb{}(), \top{SortS{}}()))) [label{}("hidden"), non-executable{}()]"#;
+    definition(
+        1,
+        start,
+        &[
+            sibling.to_owned(),
+            equation(
+                Some(&negated_siblings(&[])),
+                &["VarO:SortS{}"],
+                "Lblc{}()",
+                r#"label{}("otherwise"), owise{}()"#,
+            ),
+        ],
+    )
+}
+
+/// The cause of the refutation at f(b) above taking no reading: X = a stands positively in the
+/// sibling's `requires`, and `b`'s apartness from `a` carries to every element of `b`, so the
+/// instance at X ∈ b is refuted whatever `b` counts. Negated, the sibling's `requires` at f(a) is
+/// refuted where `a` is one element, but under kk:t400-ctor-functional's `at-least-one` an
+/// element x of `a` need not equal `a` (`\equals(x, a)` states that `a` is x alone), so there the
+/// instance may apply: the refutation rests on `a`'s count. A strict run naming nothing stops at
+/// it; one naming `one-value`, and a default-mode run, refute the sibling and apply the owise
+/// equation.
+#[test]
+fn a_refutation_at_a_negative_position_rests_on_the_count() {
+    let at_a = beside_a_negated_nonexecutable_sibling("Lblf{}(Lbla{}())");
+    let c = printed(&at_a, "Lblc{}()");
+    assert_eq!(
+        run(&at_a, ReadingMode::Strict),
+        [(
+            printed(&at_a, "Lbld{}()"),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        )],
+        "strict"
+    );
+    assert_eq!(
+        run_from_naming(
+            &at_a,
+            "Lbld{}()",
+            ReadingMode::Strict,
+            one_value_named(ReadingMode::Strict)
+        )
+        .into_iter()
+        .map(|(term, point, _)| (term, point))
+        .collect::<Vec<_>>(),
+        [(c.clone(), None)],
+        "strict naming one-value"
+    );
+    assert_eq!(
+        run_with_readings(&at_a, ReadingMode::Default),
+        [(c, vec![ONE_VALUE], None)],
+        "default"
+    );
 }
 
 /// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its

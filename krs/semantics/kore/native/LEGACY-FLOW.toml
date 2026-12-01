@@ -44,12 +44,22 @@ incomplete = true
 #   while a run that hangs inside a step still ends as a cached unknown naming the bound.
 # - time_ms = 3600000: over twice c36's 1613 s solo, a margin for a loaded host, so that the
 #   clock, which is never cached, does not cut a run the poll bound would let finish.
+# Re-measured 2026-12-01 (kink; a8's ruling that slower but terminating programs are measured):
+# at main 5b599a35ad c20, c35 and c36 passed 8000000. KRS's DROPRES (2ea7fc2707, rule
+# t13-rest-dropped) made kore.k's steps about 49% dearer (FLOW.toml's [budget] comment has the
+# bisect). Run alone at a 24M bound, c20 ends comparable at 8,699,560 polls (8391 s at load ~150);
+# c35 and c36 reached that run's 3 h clock at load 150 to 190, so their counts are not measured
+# (c36's honest 6.3M of 2026-11-29 times 1.49 is about 9.4M).
+# - baseline_max_polls = 11750000: about 1.35 times c20's 8.7M (FLOW.toml's margin), above c36's
+#   estimate. Lower it again when DROPRESPERF lands and the cases are re-measured.
+# - time_ms = 7200000: c20 alone needs more than the hour above at any real load, so the clock
+#   would cut honest runs the poll bound lets finish.
 [budget]
 memory_mb = 2048
-time_ms = 3600000
+time_ms = 7200000
 max_depth = 100000
 baseline_max_work = 1000
-baseline_max_polls = 8000000
+baseline_max_polls = 11750000
 work_factor = 4
 
 [[projection]]

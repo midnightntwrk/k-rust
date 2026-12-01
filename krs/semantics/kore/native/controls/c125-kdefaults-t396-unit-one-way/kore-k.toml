@@ -131,4 +131,4 @@ MODULE = "C125-KDEFAULTS-T396-UNIT-ONE-WAY"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }]

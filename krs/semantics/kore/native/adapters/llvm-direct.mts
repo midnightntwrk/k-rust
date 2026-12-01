@@ -55,9 +55,15 @@
 //       stated-fact positions of 0c are read from the text after this step.
 //   0c. The skip attribute. Each axiom of the text that holds no \rewrites and that the binding's
 //       stated-fact reader recognises as a stated fact (statedFactAxiomsNative: `fact` not null,
-//       its form one-value, apart or one-way) gets non-executable{}() appended to its attribute
-//       list (replaceKoreAttributesNative over the list toJson gives; one fixed attribute, whatever
-//       the fact's form). The LLVM backend leaves an axiom with that attribute out of what it
+//       its form one-value, one-value-at, apart or one-way) gets non-executable{}() appended to its
+//       attribute list (replaceKoreAttributesNative over the list toJson gives; one fixed attribute,
+//       whatever the fact's form). one-value-at is the one-value sentence written at some instances
+//       of a sort-parametric symbol only (k-rust-kore's StatedFact::OneValueAt: an axiom is stated
+//       of every instance of the sort variables it binds, kk:t454-sort-parametric-hook-signature
+//       [ruling.kore] (3), and of no other instance): the same fact at fewer instances, which the
+//       hypothesis below implies wherever it implies one-value, and which gives a function no
+//       value the backend must compile, as one-value gives none (c3440's rr, kompile's subsort
+//       axioms of inj at each pair). The LLVM backend leaves an axiom with that attribute out of what it
 //       compiles (llvm-backend lib/ast/AST.cpp, kore_axiom_declaration::is_required), and it does
 //       not compile stated facts at all otherwise (kink's bisection: codegen aborts on them).
 //       An axiom with no recognised fact (a function's equation, an erratum, a named silence, a
@@ -330,7 +336,9 @@ export type IdentityApplied = { module: string; sentence: number; identity: stri
 export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
 export type DomainValuesAdded = { module: string; sentence: number; sort: string };
 export type SentenceAdded = { module: string; sentence: number; kind: string; name: string | null };
-export type Fact = { form: string; symbols: string[] };
+// `instance`: for form one-value-at only, the sort arguments the axiom applies the symbol at, as KORE
+// (the binding's KoreStatedFact).
+export type Fact = { form: string; symbols: string[]; instance?: string[] };
 export type FactAxiom = { module: string; sentence: number; fact: Fact | null; erratum: string | null; silence: { entry: string; point: string } | null };
 // An axiom given the skip attribute; `already`: it carried it as written.
 export type Skipped = { module: string; sentence: number; fact: Fact; already: boolean };

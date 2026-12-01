@@ -1,0 +1,26 @@
+[]
+module C3066-KDSIDE2-T234-INNER-CEIL-DEFINED
+  sort SortS{} []
+  sort SortT{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblw{}(SortS{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  // tdiv is INT.tdiv by its hook, declared function, not total
+  hooked-symbol Lbltdiv{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  // every go-term and w-term, b and c denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblw{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) [functional{}()]
+  // no element of T is two of a w-term, b and c
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblw{}(X0:SortS{}), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblw{}(X0:SortS{}), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  // r1: w of go(X) conjoined, at go's sort S under w, with the definedness of 1 /Int X, => b (50)
+  axiom{} \rewrites{SortT{}} (Lblw{}(\and{SortS{}} (Lblgo{}(X:SortN{}), \ceil{SortN{}, SortS{}} (Lbltdiv{}(\dv{SortN{}}("1"), X:SortN{})))), Lblb{}()) []
+  // r2: w(go(X)) => c, of priority 60
+  axiom{} \rewrites{SortT{}} (Lblw{}(Lblgo{}(X:SortN{})), Lblc{}()) [priority{}("60")]
+endmodule []

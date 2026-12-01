@@ -1,0 +1,24 @@
+[]
+module C3480-UNNAMED-NEG-NAN-MOVED
+  sort SortS{} []
+  // F is Float's domain by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lbld{}(SortF{}) : SortS{} []
+  // neg is FLOAT.neg at the sorts K's text declares --Float (domains.md:1562), total
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  // the functional axiom kompile writes for a symbol declared total
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblneg{}(K0:SortF{}))) []
+  // go, every c-term and every d-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) []
+  // go, c-terms and d-terms are pairwise apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}(Y0:SortF{}))) []
+  // go steps to c of --Float NaN; c of any Float steps to d of the same Float
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblneg{}(\dv{SortF{}}("NaN")))) []
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}(X:SortF{})) []
+endmodule []

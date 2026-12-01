@@ -28,6 +28,7 @@ implemented = [
   "BOOL.or",
   "BOOL.orElse",
   "BOOL.xor",
+  "BYTES.bytes2hex",
   "BYTES.bytes2int",
   "BYTES.bytes2string",
   "BYTES.concat",
@@ -39,6 +40,7 @@ implemented = [
   "BYTES.int2bytes",
   "BYTES.length",
   "BYTES.lengthMInt",
+  "BYTES.memset",
   "BYTES.padLeft",
   "BYTES.padLeftMInt",
   "BYTES.padRight",
@@ -71,6 +73,7 @@ implemented = [
   "FLOAT.minValue",
   "FLOAT.mul",
   "FLOAT.neg",
+  "FLOAT.pow",
   "FLOAT.precision",
   "FLOAT.rem",
   "FLOAT.round",
@@ -265,16 +268,10 @@ structural = [
 reason = "declared only in STRING-BUFFER-HOOKED, a [concrete] module that --backend rust excludes; STRING-BUFFER resolves to STRING-BUFFER-IN-K, whose equations define StringBuffer over String; no evaluator exists for KORE that keeps the hooked module (kcompile --backend llvm output) or for a user production that declares one of these hooks"
 hooks = ["BUFFER.concat", "BUFFER.empty", "BUFFER.toString"]
 
-[[unsupported]]
-reason = "utility byte operations are not implemented"
-hooks = [
-  "BYTES.bytes2hex",
-  "BYTES.memset",
-]
-
 # FLOAT.root evaluates IEEE 754 rootn of every integer degree for binary32 and
 # binary64, correctly rounded; FLOAT.rem evaluates f - n*g (n the integer nearest
-# f/g) exactly at one format.
+# f/g) exactly at one format; FLOAT.pow evaluates the exact power at one format
+# where it is a datum of that format (kk:t535-float-pow-exact).
 [[unsupported]]
 reason = "WASM-unused arbitrary-precision, transcendental, and exponent hooks are not implemented"
 hooks = [
@@ -286,7 +283,6 @@ hooks = [
   "FLOAT.exp",
   "FLOAT.exponent",
   "FLOAT.log",
-  "FLOAT.pow",
   "FLOAT.sin",
   "FLOAT.tan",
 ]

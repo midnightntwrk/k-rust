@@ -180,11 +180,7 @@ fn open_end_as_a_list_keeps_written_order() {
 }
 
 #[test]
-fn nomodel_refused_and_unsupported_ends_give_their_one_name() {
-    assert_eq!(
-        ends("[ruling.kore.end]\nnomodel = \"kk:t1-a\"\n"),
-        json!([strict("nomodel", &["kk:t1-a"], &[])])
-    );
+fn refused_and_unsupported_ends_give_their_one_name() {
     assert_eq!(
         ends("[ruling.kore.end]\nrefused = \"kk:t2-b\"\n"),
         json!([strict("refused", &["kk:t2-b"], &[])])
@@ -192,6 +188,54 @@ fn nomodel_refused_and_unsupported_ends_give_their_one_name() {
     assert_eq!(
         ends("[ruling.kore.end]\nunsupported = \"KK-12\"\n"),
         json!([strict("unsupported", &["KK-12"], &[])])
+    );
+}
+
+/// A nomodel end is a set of entry ids, a singleton included (a8's ruling NOMODELSET), written as
+/// an array: its ids are given sorted by code point, so two writings of one set in two orders
+/// read alike. The transitional plain string reads as the one-element set, the same record as the
+/// one-element array.
+#[test]
+fn a_nomodel_end_is_a_set_of_entry_ids() {
+    assert_eq!(
+        ends("[ruling.kore.end]\nnomodel = [\"kk:t1-a\"]\n"),
+        json!([strict("nomodel", &["kk:t1-a"], &[])])
+    );
+    assert_eq!(
+        ends("[ruling.kore.end]\nnomodel = \"kk:t1-a\"\n"),
+        json!([strict("nomodel", &["kk:t1-a"], &[])])
+    );
+    let union = json!([strict("nomodel", &["kk:t12-a", "kk:t9-b"], &[])]);
+    assert_eq!(
+        ends("[ruling.kore.end]\nnomodel = [\"kk:t9-b\", \"kk:t12-a\"]\n"),
+        union
+    );
+    assert_eq!(
+        ends("[ruling.kore.end]\nnomodel = [\"kk:t12-a\", \"kk:t9-b\"]\n"),
+        union
+    );
+}
+
+/// A nomodel end names at least one entry, each once: an empty array and a repeated id are
+/// refused, naming the cause. The contrasts, one id and two distinct ones, read
+/// (`a_nomodel_end_is_a_set_of_entry_ids`).
+#[test]
+fn a_nomodel_end_of_no_entry_or_a_repeated_one_is_refused() {
+    assert_error(
+        "[ruling.kore.end]\nnomodel = []\n",
+        &["nomodel", "empty array"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nnomodel = [\"kk:t1-a\", \"kk:t2-b\", \"kk:t1-a\"]\n",
+        &["nomodel", "\"kk:t1-a\" twice"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nnomodel = [\"kk:t1-a\", 2]\n",
+        &["nomodel[1]", "not a string"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nnomodel = 3\n",
+        &["nomodel", "not an array of entry ids"],
     );
 }
 
@@ -404,10 +448,6 @@ fn values_of_the_wrong_type_are_errors() {
     assert_error(
         "[ruling.kore.end]\nopen = [\"kk:t1-a\", 2]\n",
         &["open[1]", "not a string"],
-    );
-    assert_error(
-        "[ruling.kore.end]\nnomodel = [\"kk:t1-a\"]\n",
-        &["nomodel", "not a string"],
     );
     assert_error(
         "[ruling.kore.end]\nrefused = true\n",

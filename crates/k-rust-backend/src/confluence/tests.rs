@@ -441,6 +441,78 @@ fn maps_on_both_sides_are_not_decided() {
     );
 }
 
+/// A hooked set sort over `SortElement`, for the set tests.
+const SET_EXTRA: &str = r#"
+    hooked-sort SortSet{}
+        [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+    hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+    hooked-symbol setItem{}(SortElement{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+    hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+        [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}(), unit{}(setUnit{}())]
+"#;
+
+/// The empty collection against one holding an element has no common instance, whatever the
+/// rest: the unit has no item, and the concatenation, where it has a value, has at least the
+/// one written (kk:t34-collection-values [ruling.kore] (2)(c)). The contrasts differ only in
+/// the cause: with no element on the non-empty side's place (a rest alone) both may be empty,
+/// and with an element on both sides the items may meet, so neither is refuted.
+#[test]
+fn the_empty_collection_is_apart_from_one_holding_an_element() {
+    let definition = definition(SET_EXTRA);
+    let set_with_c = "setConcat{}(setItem{}(C:SortElement{}), L:SortSet{})";
+    for (left, right) in [
+        ("setUnit{}()", set_with_c),
+        (set_with_c, "setUnit{}()"),
+        ("setUnit{}()", "setItem{}(C:SortElement{})"),
+        (
+            "mapUnit{}()",
+            "mapConcat{}(mapItem{}(K:SortKey{}, V:SortValue{}), M:SortMap{})",
+        ),
+        (
+            "listUnit{}()",
+            "listConcat{}(listItem{}(X:SortElement{}), L:SortList{})",
+        ),
+        (
+            "listUnit{}()",
+            "listConcat{}(L:SortList{}, listItem{}(X:SortElement{}))",
+        ),
+    ] {
+        assert_eq!(
+            unify(&definition, false, left, right),
+            Ok(Vec::new()),
+            "{left} = {right}"
+        );
+    }
+    // The empty set against itself: one unifier, the empty one.
+    assert_eq!(
+        unify(&definition, false, "setUnit{}()", "setUnit{}()").map(|unifiers| unifiers.len()),
+        Ok(1)
+    );
+    // Contrast, elements on both sides: not decided.
+    assert_eq!(
+        unify(
+            &definition,
+            false,
+            set_with_c,
+            "setConcat{}(setItem{}(D:SortElement{}), N:SortSet{})",
+        ),
+        Err(UnresolvedShape::Collection)
+    );
+    // Contrast, a concatenation of two set variables, which is empty where both are: not
+    // refuted. It holds no element, so it is no set term but the concatenation's application,
+    // compared as a function's value.
+    let rests = unify(
+        &definition,
+        false,
+        "setUnit{}()",
+        "setConcat{}(L1:SortSet{}, L2:SortSet{})",
+    );
+    assert!(
+        matches!(&rests, Err(UnresolvedShape::Function(symbol)) if symbol.as_ref() == "setConcat"),
+        "{rests:?}"
+    );
+}
+
 /// Extra symbols for the map tests: a key bound after the map (`#removeZeros`' order), an
 /// injection branch beside a postponed map, and an opaque map rest.
 const MAP_EXTRA: &str = r"

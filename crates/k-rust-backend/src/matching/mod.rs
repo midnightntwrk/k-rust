@@ -367,25 +367,58 @@ impl MissingFact {
 /// given in both readings of kk:t400, its count only under `one-value`. So of a ceil-free term
 /// only those constructors are asked ([`Term::constructor_resting_on_one_value`]).
 fn missing_one_value(term: &Term) -> Option<MissingFact> {
-    if term.attributes().ceil_free() {
-        return term
-            .constructor_resting_on_one_value()
-            .filter(|symbol| !symbol.attributes.constructor_one_value_read())
-            .map(|symbol| MissingFact::OneValue(symbol.name.clone()));
+    match missing_one_value_owing(term) {
+        Err(fact) => Some(fact),
+        Ok(resting) => missing_constructor_one_value(&resting),
     }
+}
+
+/// [`missing_one_value`] asking no constructor reading: the fact missing whatever those
+/// readings say, else the constructors whose readings the term owes, one per reading, in
+/// pre-order. Such a constructor is asked only once every other application is known to have
+/// at most one value ([`missing_constructor_one_value`]): a fact missing elsewhere decides the
+/// answer whatever its reading says, and that answer relies on no reading, so it records none
+/// (ruling a8, which sites ask t400 (3)).
+fn missing_one_value_owing(
+    term: &Term,
+) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
+    let ceil_free = term.attributes().ceil_free();
+    let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
-        if let TermKind::Application { symbol, .. } = term.kind()
-            && !symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::AtMost)
-        {
-            return Some(MissingFact::OneValue(symbol.name.clone()));
+        if let TermKind::Application { symbol, .. } = term.kind() {
+            if symbol.attributes.one_value_rests_on_constructor_reading() {
+                let reading = symbol.attributes.value_count_reading();
+                if !resting
+                    .iter()
+                    .any(|seen| seen.attributes.value_count_reading() == reading)
+                {
+                    resting.push(std::sync::Arc::clone(symbol));
+                }
+            } else if !ceil_free
+                && !symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::AtMost)
+            {
+                return Err(MissingFact::OneValue(symbol.name.clone()));
+            }
         }
         let children = crate::term::immediate_children(term.kind());
         pending.extend(children.into_iter().rev());
     }
-    None
+    Ok(resting)
+}
+
+/// The first of `resting`, constructors a decision owes the readings of
+/// ([`missing_one_value_owing`]), whose reading the work does not take, asking each until one
+/// is not taken; asked only where the decision takes the answer that rests on one value.
+pub(crate) fn missing_constructor_one_value(
+    resting: &[std::sync::Arc<crate::term::Symbol>],
+) -> Option<MissingFact> {
+    resting
+        .iter()
+        .find(|symbol| !symbol.attributes.constructor_one_value_read())
+        .map(|symbol| MissingFact::OneValue(symbol.name.clone()))
 }
 
 /// The fact the instance of `rule` under `substitution`, a match of its left side, needs where
@@ -409,22 +442,153 @@ pub(crate) fn instance_missing_one_value(
     rule: &crate::rule::RewriteRule,
     substitution: &Substitution,
 ) -> Option<MissingFact> {
+    match instance_one_value_owing(rule, substitution) {
+        Err(fact) => Some(fact),
+        Ok(resting) => missing_constructor_one_value(&resting),
+    }
+}
+
+/// [`instance_missing_one_value`] asking no constructor reading: the fact some binding misses
+/// whatever those readings say, else the constructors every such binding owes, one per
+/// reading. A fact missing at one binding decides the answer whatever another binding's
+/// constructor reading says, so the readings are asked ([`missing_constructor_one_value`])
+/// only once no binding misses one otherwise (ruling a8, which sites ask t400 (3)).
+pub(crate) fn instance_one_value_owing(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
+    instance_one_value_owing_at(rule, substitution).map(|(resting, _)| resting)
+}
+
+/// What an instance of an equation owes of the constructor counts its bindings rest on
+/// ([`instance_one_value_owing`]), for an attempt that asks them only where its outcome rests on
+/// them (`simplify::apply_equation_instance`).
+pub(crate) struct OwedCounts {
+    /// The constructors whose readings the instance owes, one per reading.
+    pub(crate) resting: Vec<std::sync::Arc<crate::term::Symbol>>,
+    /// Whether a variable bound to a term owing one of them stands in a position of the
+    /// `requires` that is not positive ([`occurs_not_positive`]).
+    pub(crate) refutation_rests: bool,
+}
+
+impl OwedCounts {
+    /// Nothing owed.
+    pub(crate) fn none() -> Self {
+        Self {
+            resting: Vec::new(),
+            refutation_rests: false,
+        }
+    }
+}
+
+/// [`OwedCounts`] of the instance of `rule` under `substitution`, or the fact some binding misses
+/// whatever a constructor reading says ([`instance_one_value_owing`]).
+///
+/// The instance at a binding `X ↦ P` is the union over the elements `x` of `P` of the instance
+/// at `X = x`: it carries `X ∈ P` beside `X`, membership, not equality, where `P`'s one value is
+/// not established. Its `requires` is decided with `P` written in place of `X`, which is that
+/// instance where `P` denotes one element. Held, the instance is used, and that rests on `P`'s
+/// one value: the counts are asked there. Refuted, the refutation carries to every element of
+/// `P` where no such `X` stands in a position that is not positive: an atom at a positive
+/// position is false of `P` by the apartness or the emptiness of what it compares, which each
+/// element of `P` inherits, so the instance is refuted in every reading of the counts and asks
+/// none. An atom at a negative position is false where what it compares is the same pattern,
+/// `\equals(P, a)` true at `P = a`, which an element `x` of a `P` of several elements need not
+/// be (`\equals(x, a)` states `a` is `x` alone); there the refutation rests on the counts too.
+pub(crate) fn instance_counts_owed(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Result<OwedCounts, MissingFact> {
+    let (resting, owing) = instance_one_value_owing_at(rule, substitution)?;
+    let refutation_rests = !owing.is_empty()
+        && rule
+            .requires
+            .iter()
+            .any(|predicate| occurs_not_positive(predicate, true, &owing));
+    Ok(OwedCounts {
+        resting,
+        refutation_rests,
+    })
+}
+
+/// Whether one of `variables` occurs in `predicate`, read at a position of polarity `positive`,
+/// at a position that is not positive: under a `\not`, in an `\implies`' premise, under an
+/// `\iff`, or in a `\floor` or an absence (each the negation of a membership).
+fn occurs_not_positive(
+    predicate: &crate::rule::Predicate,
+    positive: bool,
+    variables: &[&Variable],
+) -> bool {
+    use crate::rule::Predicate;
+    let in_term = |term: &Term| {
+        variables
+            .iter()
+            .any(|variable| term.attributes().variables.contains(variable))
+    };
+    match predicate {
+        Predicate::True | Predicate::False => false,
+        Predicate::Term(term) | Predicate::Ceil(term) | Predicate::Defined(term) => {
+            !positive && in_term(term)
+        }
+        Predicate::Equals(left, right) | Predicate::In(left, right) => {
+            !positive && (in_term(left) || in_term(right))
+        }
+        Predicate::Floor(term) => in_term(term),
+        Predicate::Absent(absence) => in_term(absence.key()) || in_term(absence.rest()),
+        Predicate::Not(inner) => occurs_not_positive(inner, !positive, variables),
+        Predicate::Exists(_, inner) | Predicate::Forall(_, inner) => {
+            occurs_not_positive(inner, positive, variables)
+        }
+        Predicate::And(inner) | Predicate::Or(inner) => inner
+            .iter()
+            .any(|predicate| occurs_not_positive(predicate, positive, variables)),
+        Predicate::Implies(premise, conclusion) => {
+            occurs_not_positive(premise, !positive, variables)
+                || occurs_not_positive(conclusion, positive, variables)
+        }
+        Predicate::Iff(left, right) => [left, right].into_iter().any(|side| {
+            occurs_not_positive(side, true, variables)
+                || occurs_not_positive(side, false, variables)
+        }),
+    }
+}
+
+/// [`instance_one_value_owing`], with the variables whose bindings owe a reading.
+fn instance_one_value_owing_at<'s>(
+    rule: &crate::rule::RewriteRule,
+    substitution: &'s Substitution,
+) -> Result<(Vec<std::sync::Arc<crate::term::Symbol>>, Vec<&'s Variable>), MissingFact> {
     let mut in_predicates = None::<BTreeSet<Variable>>;
-    substitution
-        .iter()
-        .filter(|(variable, value)| {
-            variable.kind == crate::term::VariableKind::Element
-                && !matches!(value.kind(), TermKind::Variable(_))
-        })
-        .filter(|(variable, _)| {
-            rule.computed_attributes
+    let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
+    let mut owing = Vec::new();
+    for (variable, value) in substitution.iter() {
+        if variable.kind != crate::term::VariableKind::Element
+            || matches!(value.kind(), TermKind::Variable(_))
+            || !(rule
+                .computed_attributes
                 .hookless_repeated
-                .contains(*variable)
+                .contains(variable)
                 || in_predicates
                     .get_or_insert_with(|| predicate_variables(rule))
-                    .contains(*variable)
-        })
-        .find_map(|(_, value)| missing_one_value(value))
+                    .contains(variable))
+        {
+            continue;
+        }
+        let owed = missing_one_value_owing(value)?;
+        if !owed.is_empty() {
+            owing.push(variable);
+        }
+        for symbol in owed {
+            let reading = symbol.attributes.value_count_reading();
+            if !resting
+                .iter()
+                .any(|seen| seen.attributes.value_count_reading() == reading)
+            {
+                resting.push(symbol);
+            }
+        }
+    }
+    Ok((resting, owing))
 }
 
 /// The variables of `rule`'s predicates: its `requires`, its `ensures`, the `ensures` of each
@@ -764,13 +928,10 @@ impl SortGraph {
     /// the other operand.
     pub(crate) fn meets_cell_collection(&self, left: &Sort, right: &Sort) -> bool {
         let meets = |instance: &Sort, other: &Sort| {
-            self.cell_collections
-                .iter()
-                .any(|(cell, collection)| {
-                    cell == instance
-                        && (collection == other
-                            || self.known_overlap(collection, other) != Some(false))
-                })
+            self.cell_collections.iter().any(|(cell, collection)| {
+                cell == instance
+                    && (collection == other || self.known_overlap(collection, other) != Some(false))
+            })
         };
         !self.cell_collections.is_empty() && (meets(left, right) || meets(right, left))
     }
@@ -1843,11 +2004,11 @@ struct Matcher<'a> {
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
-    /// The first constructor whose at most one value rests on kk:t400-ctor-functional's
-    /// `one-value` in a term a variable was bound to twice
-    /// (`Term::constructor_resting_on_one_value`): both bindings name one element only where
-    /// that term denotes at most one, and the reading is asked once the match succeeds.
-    constructor_shared: Option<std::sync::Arc<crate::term::Symbol>>,
+    /// The constructors, one per reading, whose at most one value rests on a reading in a term
+    /// a variable was bound to twice ([`missing_one_value_owing`]): both bindings name one
+    /// element only where that term denotes at most one, and the readings are asked once the
+    /// match succeeds otherwise, never on a decline (ruling a8, which sites ask t400 (3)).
+    constructor_shared: Vec<std::sync::Arc<crate::term::Symbol>>,
     /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
     /// is compared by its arguments as an instance only, its bindings sufficient
     /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
@@ -2001,7 +2162,7 @@ impl<'a> Matcher<'a> {
             constructor_decomposed: None,
             split_writings: None,
             hookless_shared: false,
-            constructor_shared: None,
+            constructor_shared: Vec::new(),
             tentative_arguments: false,
             overload_lifts: Vec::new(),
             overloaded_decomposition: None,
@@ -2104,12 +2265,23 @@ impl<'a> Matcher<'a> {
         // every reading, and the decomposition goes with them to a caller that would read them
         // as the only ones, which asks ([`Matcher::conclude_noting_overloads`]). Nor is a refutation that holds with no such pair decomposed and no
         // overload reading taken, which is one in every reading.
+        // A refutation the run held back to ask its own reading here (a free constructor against
+        // an anywhere production's normal form, kk:t818-kore-anywhere-apart; a free
+        // constructor's no confusion that `constructor{}()` alone states,
+        // kk:t396-ctor-attribute-alone) is a refutation too: below the decomposition it rests on
+        // the family's injectivity and on that reading both. So it is treated as a returned
+        // refutation is: where the family's reading gives the injectivity, or the refutation
+        // holds without it (a nested run with no such pair decomposed holds one back too), the
+        // decomposition is no tentative one and the held-back refutation asks its own reading
+        // below; otherwise the problem is left open. Without this the decomposition would read
+        // as tentative and hand the refutation, decided by two decided defaults, to a solver.
         if let Some(meet_closed) = self.overloaded_decomposition
             && !self.tentative_arguments
         {
-            if let Err(reason) = result {
+            let held_back = self.anywhere_clash.is_some() || self.attribute_clash.is_some();
+            if result.is_err() || held_back {
                 let pairs = original();
-                if !self.refuted_without_overload_readings(pairs.clone())
+                if !self.refuted_without_overload_readings(pairs.clone(), result.is_ok())
                     && !crate::open_point::separates_overload_family(meet_closed)
                 {
                     return (
@@ -2120,10 +2292,24 @@ impl<'a> Matcher<'a> {
                         Bindings::Forced,
                     );
                 }
-                return (MatchResult::Failed(reason), Bindings::Forced);
+                if let Err(reason) = result {
+                    return (MatchResult::Failed(reason), Bindings::Forced);
+                }
+                return self.conclude_past_overloads(Ok(()), move || pairs);
             }
             self.tentative_arguments = true;
         }
+        self.conclude_past_overloads(result, original)
+    }
+
+    /// [`Matcher::conclude`] once the overloaded decompositions are answered: either none was
+    /// made, or the bindings stand as sufficient only (`tentative_arguments`), or the
+    /// family's reading was taken for a refutation the run held back.
+    fn conclude_past_overloads(
+        mut self,
+        result: Result<(), FailReason>,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> (MatchResult, Bindings) {
         let tentative = || {
             (
                 MatchResult::Indeterminate {
@@ -2223,21 +2409,6 @@ impl<'a> Matcher<'a> {
                 Bindings::Forced,
             );
         }
-        // So does a success that binds a variable twice to a term holding a constructor whose
-        // at most one value only kk:t400-ctor-functional's `one-value` gives: asked here, where
-        // the match rests on it; not read, the term may denote several elements and the two
-        // bindings need not name one.
-        if let Some(symbol) = self.constructor_shared.take()
-            && self.undecided.is_none()
-            && !symbol.attributes.constructor_one_value_read()
-        {
-            return (
-                MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::OneValue(
-                    symbol.name.clone(),
-                ))),
-                Bindings::Forced,
-            );
-        }
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
         }
@@ -2277,6 +2448,17 @@ impl<'a> Matcher<'a> {
         // kk:t330-ovl-fun-ctor): it stands only where their reading `overload-equal` is taken.
         if self.indeterminate.is_empty() && !self.takes_overload_equations(&self.overload_lifts) {
             return tentative();
+        }
+        // So does a match that binds a variable twice to a term holding a constructor whose at
+        // most one value only kk:t400-ctor-functional's `one-value` gives: asked last, where the
+        // match is otherwise settled and rests on it (ruling a8, which sites ask t400 (3)): a
+        // refutation or an undecided pair above relies on no reading. Not read, the term may
+        // denote several elements and the two bindings need not name one.
+        if let Some(fact) = missing_constructor_one_value(&self.constructor_shared) {
+            return (
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                Bindings::Forced,
+            );
         }
         if self.indeterminate.is_empty() {
             let bindings = if self.tentative_arguments {
@@ -2975,7 +3157,10 @@ impl<'a> Matcher<'a> {
             // under the registry row `cell-below-its-collection` the instance's injection is the
             // collection's injection of its one-instance collection, which may be the other
             // operand's value whatever its root ([`SortGraph::meets_cell_collection`]).
-            if self.sorts.meets_cell_collection(pattern_source, subject_source) {
+            if self
+                .sorts
+                .meets_cell_collection(pattern_source, subject_source)
+            {
                 return self.defer(pattern, subject);
             }
             // Neither source is below the other on any instance of their sort variables, so a
@@ -3460,8 +3645,11 @@ impl<'a> Matcher<'a> {
     /// of one overloaded production decomposed ([`Matcher::defers_overloaded_decomposition`]) and
     /// in a scope that takes no reading: a refutation in every reading of the family, which
     /// [`Matcher::conclude`] gives without asking the family's. It is run only where this
-    /// matcher decomposed such a pair and was refuted, with its mode and evidence.
-    fn refuted_without_overload_readings(&self, pairs: Vec<(Term, Term)>) -> bool {
+    /// matcher decomposed such a pair and was refuted, with its mode and evidence. With
+    /// `held_back`, a refutation the nested run holds back to ask its own reading
+    /// (`anywhere_clash`, `attribute_clash`) counts too: it rests on that reading, not on the
+    /// family's.
+    fn refuted_without_overload_readings(&self, pairs: Vec<(Term, Term)>, held_back: bool) -> bool {
         let _withheld = crate::open_point::ReadingScope::withholding();
         let mut nested = Matcher::new(self.mode, self.sorts, self.definition, pairs);
         nested.normal_forms.settled = self.normal_forms.settled;
@@ -3473,7 +3661,9 @@ impl<'a> Matcher<'a> {
         nested.unread_frames = self.unread_frames;
         nested.instance_arm = self.instance_arm;
         nested.defers_overloaded_decomposition = true;
-        nested.run().is_err() && !nested.tentative_arguments
+        let refuted = nested.run().is_err()
+            || (held_back && (nested.anywhere_clash.is_some() || nested.attribute_clash.is_some()));
+        refuted && !nested.tentative_arguments
     }
 
     /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
@@ -4300,15 +4490,24 @@ impl<'a> Matcher<'a> {
                 // The variable binds one element at both places only where the term denotes at
                 // most one: where its literals do ([`crate::hookless`]), and where each plain
                 // application in it has at most one value ([`MissingFact::OneValue`]).
+                // A constructor's reading is owed here and asked once the match succeeds
+                // otherwise (`finish`), so that a later pair that refutes it records nothing.
                 self.hookless_shared |= term.holds_hookless_literal();
-                if self.constructor_shared.is_none()
-                    && let Some(symbol) = term.constructor_resting_on_one_value()
-                {
-                    self.constructor_shared = Some(std::sync::Arc::clone(symbol));
-                }
-                return match missing_one_value(&term) {
-                    Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
-                    None => Ok(()),
+                return match missing_one_value_owing(&term) {
+                    Err(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
+                    Ok(resting) => {
+                        for symbol in resting {
+                            let reading = symbol.attributes.value_count_reading();
+                            if !self
+                                .constructor_shared
+                                .iter()
+                                .any(|seen| seen.attributes.value_count_reading() == reading)
+                            {
+                                self.constructor_shared.push(symbol);
+                            }
+                        }
+                        Ok(())
+                    }
                 };
             }
             let old = old.clone();

@@ -15,6 +15,7 @@ pub mod fuzz;
 mod kompiled_start;
 mod lexical_census;
 mod llvm_end;
+mod nomodel_term;
 pub mod pattern_reading;
 mod ruling_status;
 mod stated_facts;

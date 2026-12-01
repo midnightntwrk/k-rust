@@ -446,11 +446,12 @@ pub fn evaluate_declared(
     hook: &str,
     arguments: &[Term],
     result_sort: &Sort,
-    total: bool,
+    total: impl Into<Totality>,
     facts: &dyn DeclarationFacts<Sort = Sort>,
     mode: EvaluationMode,
     result_bound: Option<u64>,
 ) -> Stoppable<Result<BuiltinResult, BuiltinError>> {
+    let total = total.into();
     if !matches!(
         HookName::parse(hook).map(HookName::kind),
         Some(
@@ -679,8 +680,9 @@ impl ChosenClass {
     /// ([`ChosenValue::defined`]). Application is pointwise: at an argument that denotes nothing
     /// the application denotes nothing too, whatever the class and the declaration, so this
     /// decides the application's definedness only where every argument is defined.
-    pub(crate) fn defined_at_defined_arguments(self, total: bool) -> bool {
-        total || !self.may_be_undefined()
+    /// The declaration is read only where the class may give no value ([`Totality::read`]).
+    pub(crate) fn defined_at_defined_arguments(self, total: impl Into<Totality>) -> bool {
+        !self.may_be_undefined() || total.into().read()
     }
 }
 
@@ -719,7 +721,11 @@ impl ChosenValue {
 
     /// The value of class `class` of an application of `hook`, whose symbol is declared `total`
     /// exactly when `total` holds.
-    pub(crate) fn of_application(hook: Arc<str>, class: ChosenClass, total: bool) -> Self {
+    pub(crate) fn of_application(
+        hook: Arc<str>,
+        class: ChosenClass,
+        total: impl Into<Totality>,
+    ) -> Self {
         Self {
             hook,
             class,
@@ -880,8 +886,9 @@ pub fn chosen_value(
     hook: &str,
     arguments: &[Term],
     outcome: HookOutcome<'_>,
-    total: bool,
+    total: impl Into<Totality>,
 ) -> Option<ChosenValue> {
+    let total = total.into();
     if let HookOutcome::Served(class) = outcome {
         return class.map(|class| ChosenValue::of_application(hook.into(), class, total));
     }
@@ -1035,7 +1042,9 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
 /// `STRING.string2token` at its open point, `string::names_no_element`).
 pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return None;
@@ -1045,10 +1054,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -1073,7 +1079,9 @@ pub fn withheld_in_proof(
     definition: &BackendDefinition,
 ) -> Stoppable<Option<ChosenValue>> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(None);
@@ -1102,10 +1110,7 @@ pub fn withheld_in_proof(
         hook,
         arguments,
         outcome,
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof))
 }
@@ -1440,7 +1445,9 @@ fn evaluate_with_context(
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(BuiltinResult::NotApplicable);
@@ -1456,10 +1463,7 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,
@@ -1494,10 +1498,8 @@ fn evaluate_with_context(
     let unread_point = if crate::hookless::unread_since(unread) {
         Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
     } else {
-        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
-            crate::open_point::constructor_unread_since(constructor_unread)
-                .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-        })
+        crate::term::head::unread_pair_since(unread_pair)
+            .or_else(|| crate::open_point::constructor_unread_since(constructor_unread))
     };
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and
@@ -1544,7 +1546,7 @@ fn evaluate_composed(
     hook: &str,
     arguments: &[Term],
     result_sort: &Sort,
-    total: bool,
+    total: Totality,
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     loaded: Loaded<'_>,
     mode: Option<EvaluationMode>,
@@ -1562,8 +1564,14 @@ fn evaluate_composed(
         Some(definition) => definition.hook_host(),
         None => crate::hook_table::context_free(),
     };
-    let evaluation =
-        crate::provided_hooks::Evaluation::enter(hooks, hook, total && arguments_defined());
+    // Declared defined where every argument is defined and the symbol is total; the totality is
+    // read only at the exit whose recording depends on it (`Evaluation::exit`).
+    let declared_defined = if arguments_defined() {
+        total
+    } else {
+        Totality::Stated(false)
+    };
+    let evaluation = crate::provided_hooks::Evaluation::enter(hooks, hook, declared_defined);
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
     // of `SortInt` for an integer, one of `SortBool` for a Boolean, one of `SortFloat` for a
     // Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and `bitwidthMInt` takes 8 for any
@@ -1657,7 +1665,8 @@ fn evaluate_composed(
     // pointwise, so it is defined only where every argument is (`arguments_defined`): a
     // provider's evaluator may answer `Undescribed` over an argument it reads as opaque, a
     // residual partial application among them.
-    if total && result == BuiltinResult::Bottom(Undefinedness::Undescribed) {
+    // The declaration is read only here, at the outcome it decides ([`Totality::read`]).
+    if result == BuiltinResult::Bottom(Undefinedness::Undescribed) && declared_total() {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(
@@ -1693,7 +1702,8 @@ fn evaluate_composed(
                 hook,
                 arguments,
                 HookOutcome::Bottom(Undefinedness::Undescribed),
-                total
+                // The class does not depend on the declaration, which is not asked here.
+                false
             )
             .is_some_and(|chosen| chosen.class == ChosenClass::OutsideDomain),
         "{hook}: an undescribed \\bottom that chosen_value does not classify"
@@ -1701,7 +1711,9 @@ fn evaluate_composed(
     // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`],
     // `HookOutcome::Served`); every other hook's is `chosen_value`'s reading of its evaluator's
     // outcome.
-    let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
+    // The declaration as this application's sites left it: asked once, if any asked it.
+    let chosen =
+        outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, DECLARED_TOTAL.get()));
     if let Some(chosen) = chosen {
         // An execution leaves the member and the order of a collection of two or more items
         // unevaluated at the open point collection-member-order above, and answers the key `choice` gives of a range
@@ -2112,9 +2124,10 @@ fn evaluate_hook_with_context(
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     definition: Option<&BackendDefinition>,
     execution: Option<&mut ExecutionEvaluationContext>,
-    total: bool,
+    total: impl Into<Totality>,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
+    let total = total.into();
     let _application = Application::enter(total, arguments);
     crate::stop::check()?;
     // A name the hook table serves is its provider's, before any namespace of the dispatch.
@@ -2227,15 +2240,9 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
-                Some(HookNamespace::String) => string::evaluate(
-                    hook,
-                    arguments,
-                    string::Declaration {
-                        result_sort,
-                        facts,
-                        total,
-                    },
-                ),
+                Some(HookNamespace::String) => {
+                    string::evaluate(hook, arguments, string::Declaration { result_sort, facts })
+                }
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
@@ -2635,7 +2642,17 @@ fn int_compare(
     // where the term is not; the caller states that as the argument's definedness
     // (`simplify::hook_argument_definedness`), so `true = (t <=Int t)` reads `\ceil(t)`, and
     // `true = (t <Int t)` reads `\bottom`.
-    if arguments[0] == arguments[1] {
+    //
+    // The application compares each integer the term denotes with each, so that value is the
+    // comparison's only where the term denotes one integer: a variable does, and a term in
+    // which no count rests on a reading. Where the term holds a constructor no written sentence
+    // states one value of, or a hookless literal, it denotes one integer only under
+    // kk:t400-ctor-functional's `one-value`, or kk:t440-hookless-token-dv's sentence (b) (ruling
+    // a8, which sites ask t400 (3')): under `at-least-one`, `t <Int t` with `t` denoting 1 and 2
+    // compares 1 with 2 too. Each is asked here, where the value rests on it
+    // ([`Term::at_most_one_element_read`]); not read, the application is left unevaluated,
+    // which holds in every reading.
+    if arguments[0] == arguments[1] && arguments[0].at_most_one_element_read() {
         return Ok(Some(bool_term(holds(Ordering::Equal))));
     }
     Ok(None)
@@ -2922,10 +2939,68 @@ fn int_pow(arguments: &[Term]) -> HookResult<BuiltinResult> {
     int_pow_within(arguments, bounded_floor(MAX_INT_RESULT_BITS))
 }
 
+/// Whether a hook application's symbol is declared `total`, that is has exactly one value at
+/// every argument (`SymbolAttributes::exactly_one_value`), as the dispatch hands it to the
+/// evaluation: stated by the symbol's attributes or written sentences, or resting on
+/// `functional{}()` alone (`SymbolAttributes::one_value_rests_on_functional_axiom`), a reading
+/// of kk:t397-functional-attribute-alone.
+///
+/// The reading is not asked when the application is dispatched, since most outcomes of most hooks
+/// do not depend on the declaration: it is asked by [`Self::read`] at the site whose outcome the
+/// declaration decides ([`declared_total`], [`ChosenClass::defined_at_defined_arguments`], an
+/// undescribed `\bottom` in [`evaluate_composed`]), so that a default-mode run records it only on
+/// a result that rests on it, and a strict run stops only there and nowhere else.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Totality {
+    /// The attributes or a written sentence state it (`true`), or nothing does (`false`).
+    Stated(bool),
+    /// Only `functional{}()` states it, under kk:t397's reading `functional-axiom`.
+    RestsOnFunctionalAttribute,
+}
+
+impl Totality {
+    /// The totality of an application of a symbol with `attributes` at its instance
+    /// `sort_arguments`, read from them without asking anything: a computed symbol with exactly
+    /// one value at this instance is total (`SymbolAttributes::exactly_one_value_at`: a written
+    /// F1 sentence counts where it is written at this instance or at every one), and one whose
+    /// one value rests on `functional{}()` alone is total under kk:t397's reading.
+    #[must_use]
+    pub fn of(attributes: &crate::term::SymbolAttributes, sort_arguments: &[Sort]) -> Self {
+        if !attributes.is_computed() {
+            Self::Stated(false)
+        } else if attributes.exactly_one_value_at(sort_arguments) {
+            Self::Stated(true)
+        } else if attributes.one_value_rests_on_functional_axiom_at(sort_arguments) {
+            Self::RestsOnFunctionalAttribute
+        } else {
+            Self::Stated(false)
+        }
+    }
+
+    /// Whether the symbol is total, asking kk:t397's reading where only `functional{}()` states
+    /// it (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it,
+    /// a strict run stops here, and work that must hold in every reading answers no.
+    #[must_use]
+    pub fn read(self) -> bool {
+        match self {
+            Self::Stated(total) => total,
+            Self::RestsOnFunctionalAttribute => crate::open_point::rests_on_functional_axiom(),
+        }
+    }
+}
+
+impl From<bool> for Totality {
+    fn from(total: bool) -> Self {
+        Self::Stated(total)
+    }
+}
+
 thread_local! {
     /// Whether the symbol of the innermost hook application under evaluation on this thread is
-    /// declared `total` ([`Application`]).
-    static DECLARED_TOTAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// declared `total` ([`Application`]), its reading asked once where it is read
+    /// ([`declared_total`]).
+    static DECLARED_TOTAL: std::cell::Cell<Totality> =
+        const { std::cell::Cell::new(Totality::Stated(false)) };
     /// Whether every argument of the innermost hook application under evaluation on this thread
     /// is defined by its own construction ([`Application`]).
     static ARGUMENTS_DEFINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -2943,12 +3018,13 @@ thread_local! {
 /// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: (bool, bool),
+    enclosing: (Totality, bool),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
 impl Application {
-    pub(crate) fn enter(total: bool, arguments: &[Term]) -> Self {
+    pub(crate) fn enter(total: impl Into<Totality>, arguments: &[Term]) -> Self {
+        let total = total.into();
         // `ceil_free`: no node of the argument owes definedness (its constructors, total
         // functions, domain values and element variables each denote exactly one element), so
         // it has a value in every model, whatever the path condition. An argument defined only
@@ -3019,9 +3095,24 @@ impl Drop for HookSorts {
 }
 
 /// Whether the symbol of the hook application under evaluation on this thread is declared `total`
-/// ([`Application`]); `false` outside one, where no declaration is read.
+/// ([`Application`]); `false` outside one, where no declaration is read. A totality that rests on
+/// `functional{}()` alone is asked here ([`Totality::read`]), at the first site of the application
+/// that reads it, and its answer kept for the application's other sites.
 pub(crate) fn declared_total() -> bool {
-    DECLARED_TOTAL.get()
+    let total = DECLARED_TOTAL.get().read();
+    DECLARED_TOTAL.set(Totality::Stated(total));
+    total
+}
+
+/// [`declared_total`] without asking: `Some` where the declaration is stated or a site of this
+/// application asked kk:t397's reading already, `None` where it rests on `functional{}()` alone
+/// and no site asked. A nested application's scope keeps its own answer, so a site of the inner
+/// scope that asked leaves the outer one `None`.
+pub(crate) fn declared_total_as_asked() -> Option<bool> {
+    match DECLARED_TOTAL.get() {
+        Totality::Stated(total) => Some(total),
+        Totality::RestsOnFunctionalAttribute => None,
+    }
 }
 
 /// Whether every argument of the hook application under evaluation on this thread is defined by
@@ -3040,7 +3131,7 @@ pub(crate) fn arguments_defined() -> bool {
 /// partial application in particular, the application's definedness is that argument's, which
 /// the declaration does not decide.
 fn total_at_defined_arguments() -> bool {
-    declared_total() && arguments_defined()
+    arguments_defined() && declared_total()
 }
 
 /// What the reading an open point's choice takes states of the hook application at the
@@ -3145,7 +3236,7 @@ fn at_open_points(
             },
         ));
     }
-    if declared_total() && readings.iter().all(|(_, reading)| reading.is_some()) {
+    if readings.iter().all(|(_, reading)| reading.is_some()) && declared_total() {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
@@ -3206,7 +3297,7 @@ fn at_open_points(
 /// as at a step that reads the value.
 fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bool {
     let holds = crate::path_facts::suspended()
-        && (declared_total() || !crate::open_point::some_reading_gives_no_value(point));
+        && (!crate::open_point::some_reading_gives_no_value(point) || declared_total());
     if holds {
         crate::open_point::holds_in_every_reading();
     }
@@ -3219,14 +3310,19 @@ fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bo
 /// elsewhere its definedness is unknown. An argument holding a repeated set element (`set`'s
 /// repeat, `\bottom` under `hook-carries`) is not defined by its construction, so the
 /// declaration decides nothing there.
+///
+/// The declaration is read only where the application is left unevaluated, the one answer whose
+/// definedness it decides: a reading's value is the answer whatever the declaration, and a stop
+/// at `point` is one whatever it, so neither asks a totality that rests on `functional{}()` alone
+/// (kk:t397; kk:t400's rule, a reading is asked only where the answer changes with it).
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
     at: &Term,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
-    let defined = total_at_defined_arguments();
     let unknown = || {
+        let defined = total_at_defined_arguments();
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             detail: if defined {
                 format!(
@@ -3522,6 +3618,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
         OpenPoint::FLOAT_INEXACT_CONVERSION,
+        OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
         OpenPoint::FLOAT_REM_ZERO_DIVISOR,
@@ -4155,12 +4252,17 @@ pub(super) fn answer_reading_one_values<'a>(
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
     let equal = equality_by_shape(left, right, sort_graph)?;
-    // `true` reads the operands as one element each, which a term holding a constructor no
-    // written sentence states one value of is only under kk:t400-ctor-functional's `one-value`
-    // (`Term::constructor_resting_on_one_value`): asked here, where the answer rests on it;
-    // not read, the application is left unevaluated. A hookless literal's sentence (b) is
-    // asked where its pair is compared (`evaluate_hookless_equality`); the other reading pairs'
-    // values are one value each in every reading.
+    // `true` identifies the element each side denotes with the other's, which holds only where
+    // each side denotes one element. That holds of a variable, and of a term in which no
+    // constructor's count rests on a reading, whatever the reading. A term holding a
+    // constructor no written sentence states one value of denotes one element only under
+    // kk:t400-ctor-functional's `one-value` (`Term::constructor_resting_on_one_value`), and a
+    // term compared with itself is no exception (ruling a8, which sites ask t400 (3')): under
+    // `at-least-one`, `c ==K c` with `c` denoting two elements also compares them with each
+    // other. So it is asked here, where the answer rests on it; not read, the application is
+    // left unevaluated. A hookless literal's sentence (b) is asked where its pair is compared
+    // (`evaluate_hookless_equality`); the other reading pairs' values are one value each in
+    // every reading.
     let one_value = || {
         left.constructor_resting_on_one_value()
             .or_else(|| right.constructor_resting_on_one_value())
@@ -5110,33 +5212,40 @@ mod tests {
     }
 
     /// `KEQUAL`'s `true` on two copies of a term holding a constructor no written sentence
-    /// states one value of reads each copy as one element, which kk:t400-ctor-functional's
-    /// `one-value` states: a default-mode scope takes it and records it, a strict one stops
-    /// there, and work outside a run leaves the equality undecided. `false` on different
-    /// constructor terms rests on no confusion, not on the count, and asks nothing; a constructor
-    /// whose one-value sentence (F1) is written asks nothing either.
+    /// states one value of compares each element the term denotes with each, which is `true`
+    /// only where it denotes one: kk:t400-ctor-functional's `one-value` (ruling a8, which sites
+    /// ask t400 (3')). Outside a run it is withheld (no answer), a default-mode scope takes and
+    /// records it, and a strict one stops there. A variable compared with itself denotes one
+    /// element in every reading and asks nothing. `false` on different constructor terms rests
+    /// on no confusion, not on the count, and asks nothing; a constructor whose one-value
+    /// sentence (F1) is written asks nothing either.
     #[test]
-    fn equality_of_identical_constructor_terms_reads_one_value() {
-        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    fn equality_of_identical_constructor_terms_asks_the_count() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
         let k = Sort::simple("SortK");
         let dotk = Arc::new(Symbol::constructor("dotk", vec![], k));
         let other = Arc::new(Symbol::constructor("other", vec![], k));
         let term = |symbol: &Arc<Symbol>| Term::application(symbol.clone(), vec![], vec![]);
         let (left, right) = (term(&dotk), term(&other));
+        let variable = Term::variable(Variable::new("X", k));
         assert_eq!(evaluate_equality(&left, &left, None), None);
         assert_eq!(evaluate_equality(&left, &right, None), Some(false));
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_equality(&variable, &variable, None), Some(true));
+            assert!(scope.readings().is_empty());
             assert_eq!(evaluate_equality(&left, &left, None), Some(true));
             assert_eq!(scope.readings(), [ONE_VALUE]);
         }
         {
             let stops = crate::open_point::stops();
             let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(evaluate_equality(&variable, &variable, None), Some(true));
+            assert_eq!(crate::open_point::stopped_since(&stops), None);
             assert_eq!(evaluate_equality(&left, &left, None), None);
             assert_eq!(
                 crate::open_point::stopped_since(&stops),
-                Some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
@@ -5150,6 +5259,41 @@ mod tests {
                 ));
         let stated = term(&Arc::new(stated));
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
+    }
+
+    /// An `Int` term compared with itself takes the comparison's value at equal operands only
+    /// where it denotes one integer (ruling a8, which sites ask t400 (3')). A variable does in
+    /// every reading: no scope stops or records. A constructor application of sort `Int` whose
+    /// one value no written sentence states does only under kk:t400-ctor-functional's
+    /// `one-value`: a strict run stops at it and leaves the comparison unevaluated, a
+    /// default-mode run takes the value and records the reading. The contrast differs only in
+    /// the compared term.
+    #[test]
+    fn an_int_term_compared_with_itself_asks_the_count_unless_it_denotes_one_integer() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let int = Sort::builtin(BuiltinSort::Int);
+        let symbol = Arc::new(Symbol::constructor("c", vec![], int));
+        let constant = Term::application(symbol, vec![], vec![]);
+        let variable = Term::variable(Variable::new("I", int));
+        let le =
+            |term: &Term| int_compare("INT.le", &[term.clone(), term.clone()], Ordering::is_le);
+        let truth = Ok(Some(bool_term(true)));
+        {
+            let stops = crate::open_point::stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(le(&variable), truth);
+            assert_eq!(crate::open_point::stopped_since(&stops), None);
+            assert_eq!(le(&constant), Ok(None));
+            assert_eq!(
+                crate::open_point::stopped_since(&stops),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+        }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(le(&variable), truth);
+        assert!(scope.readings().is_empty());
+        assert_eq!(le(&constant), truth);
+        assert_eq!(scope.readings(), [ONE_VALUE]);
     }
 
     /// `KEQUAL` over operands 20,000 free-constructor applications deep, on a 256 KiB thread:
@@ -5869,8 +6013,9 @@ mod tests {
             (a.clone(), seq(a.clone(), dotk.clone()), None),
         ]);
         // `true` on equal operands holding `kseq` or `dotk`, which no written sentence gives one
-        // value, reads each as one element, kk:t400-ctor-functional's `one-value`: each hook
-        // runs in a default-mode scope, which takes it and records it there and nowhere else.
+        // value, reads each as one element, kk:t400-ctor-functional's `one-value`, an operand
+        // compared with itself included (ruling a8, which sites ask t400 (3')): each hook runs
+        // in a default-mode scope, which takes it and records it there and nowhere else.
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
@@ -6873,13 +7018,23 @@ mod tests {
             evaluate_hook("FLOAT.abs", &[float_term("-1.0p2x8")]),
             Ok(Ok(BuiltinResult::Value(float_term("1e0p2x8"))))
         );
-        assert_uncomputed_format(
+        // So is the quotient of two values of one such format (re-pinned: `/Float` there was the
+        // unsupported-hook outcome before the arithmetic was computed at every format), and
+        // `rootFloat`, not computed there, is the outcome naming the format.
+        assert_eq!(
             evaluate_hook(
                 "FLOAT.div",
                 &[float_term("1.0p113x15"), float_term("1.0p113x15")],
             ),
-            &["FLOAT.div", "p113x15"],
-            "div(1.0p113x15, 1.0p113x15)",
+            Ok(Ok(BuiltinResult::Value(float_term("1e0p113x15"))))
+        );
+        assert_uncomputed_format(
+            evaluate_hook(
+                "FLOAT.root",
+                &[float_term("2.0p113x15"), int_term(BigInt::from(2))],
+            ),
+            &["FLOAT.root", "p113x15"],
+            "root(2.0p113x15, 2)",
         );
         // A value the literal reader holds exactly at a huge precision is negated exactly.
         assert_eq!(
@@ -8296,8 +8451,10 @@ mod tests {
         for left in &terms {
             for right in &terms {
                 // `wrap` and the macro `m` are written `constructor{}()` with no one-value
-                // sentence (F1), so `true` on operands holding one reads each as one element,
-                // kk:t400-ctor-functional's `one-value`, which work outside a run withholds.
+                // sentence (F1), so `true` on operands holding one, an operand compared with
+                // itself included, reads each as one element, kk:t400-ctor-functional's
+                // `one-value`, which work outside a run withholds (ruling a8, which sites ask
+                // t400 (3')).
                 let expected = match role_equality(left, right) {
                     Some(true) if left.constructor_resting_on_one_value().is_some() => None,
                     expected => expected,

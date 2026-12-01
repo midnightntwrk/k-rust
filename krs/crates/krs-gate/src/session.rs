@@ -1319,54 +1319,37 @@ mod tests {
         assert!(kept.get("implementationChosenValues").is_none());
     }
 
-    /// One step from `initial` to `done` of `Set2List` of a two-item `Set` of `KItem`s: the
-    /// listing's order is the parameter collection-member-order, whose default reading,
-    /// `value-order`, the step takes.
+    /// One step from `initial` to `done` of `countAllOccurrences("aaa", "aa")`: the needle's
+    /// occurrences overlap (at index 0 and 1), so the count is the parameter
+    /// string-count-overlapping-occurrences, whose decided default, `left-to-right`, the step
+    /// takes (count 1). (This fixture was `Set2List` of a two-item `Set` until a8's T451RESID
+    /// ruling left collection-member-order open in every mode: such a step now takes no reading
+    /// and stops.)
     fn reading_backend() -> Backend {
         let definition = r#"[]
             module MAIN
-                sort SortKItem{} []
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-                symbol inj{From, To}(From) : To [sortInjection{}()]
-                axiom{R} \exists{R}(Value:SortKItem{},
-                    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
-                    [subsort{SortInt{}, SortKItem{}}()]
-                hooked-sort SortList{}
-                    [hook{}("LIST.List"), unit{}(Lbl'Stop'List{}()), element{}(LblListItem{}()),
-                     concat{}(Lbl'Unds'List'Unds'{}())]
-                hooked-symbol Lbl'Stop'List{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
-                hooked-symbol LblListItem{}(SortKItem{}) : SortList{}
-                    [function{}(), total{}(), hook{}("LIST.element")]
-                hooked-symbol Lbl'Unds'List'Unds'{}(SortList{}, SortList{}) : SortList{}
-                    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
-                hooked-sort SortSet{}
-                    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
-                hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
-                hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
-                hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
-                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
-                hooked-symbol setToList{}(SortSet{}) : SortList{}
-                    [function{}(), total{}(), hook{}("SET.set2list")]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-symbol countAll{}(SortString{}, SortString{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
                 sort SortState{} []
                 symbol initial{}() : SortState{} [constructor{}()]
-                symbol done{}(SortList{}) : SortState{} [constructor{}()]
+                symbol done{}(SortInt{}) : SortState{} [constructor{}()]
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(initial{}(), \top{SortState{}}()),
-                    done{}(setToList{}(setConcat{}(
-                        setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
-                        setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))
-                    )))
-                ) [label{}("list")]
+                    done{}(countAll{}(\dv{SortString{}}("aaa"), \dv{SortString{}}("aa")))
+                ) [label{}("count")]
             endmodule []"#;
         Backend::new(definition, "MAIN", BackendOptions::default()).unwrap()
     }
 
-    /// A gate session runs in default mode: a step at collection-member-order takes the reading
-    /// and records it, rather than stopping there, and every response, retaining or full, reports
-    /// the reading as the full response spells it: on each execute leaf, and on the search.
+    /// A gate session runs in default mode: a step at an open parameter with a decided default
+    /// takes the reading and records it, rather than stopping there, and every response,
+    /// retaining or full, reports the reading as the full response spells it: on each execute
+    /// leaf, and on the search.
     #[test]
     fn gate_runs_take_and_report_default_readings() {
-        let reading = json!([{"parameter": "collection-member-order", "reading": "value-order"}]);
+        let reading = json!([{"parameter": "string-count-overlapping-occurrences", "reading": "left-to-right"}]);
         let mut backend = reading_backend();
         let request = json!({"id": "run", "operation": "execute", "pattern": "initial{}()"});
         let (full, _) = execute(&mut backend, &request).unwrap();
@@ -1377,7 +1360,7 @@ mod tests {
         assert!(leaf.get("cause").is_none(), "{full:#}");
         assert_eq!(leaf["depth"], 1, "{full:#}");
         let mut keep = request.clone();
-        keep["keep"] = json!("list");
+        keep["keep"] = json!("count");
         let (kept, retained) = execute(&mut backend, &keep).unwrap();
         assert!(retained.is_some());
         assert_eq!(kept["leaves"][0]["readings"], reading, "{kept:#}");

@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c4021-smalli3-mu-identity-premise (README.md,
+# "Controls"; SMALLI3): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4021-SMALLI3-MU-IDENTITY-PREMISE"
+argument = '''
+The text: c4020-smalli3-nu-identity-premise's with \mu in place of \nu: sort S, constants a and b, f a
+function of one argument from S to S; written sentences state that a and b have one value each and
+share no element. Two
+equations of f: f(X) = a() under the premise \mu{}(@Z:R, @Z:R), and f(X) = b() under its negation. The
+start is f(a).
+The premise. kk:t690-mu-nu-meaning (1), settled: the pattern is of @Z's sort R, its body too. (2),
+settled at a body monotone in the variable: \mu{}(@Z:R, P) denotes the least fixed point of the
+function taking a subset A of R's carrier to P's denotation at @Z valued A. Here P is @Z, so that
+function is the identity, monotone, and every subset is a fixed point of it: the least is the empty
+set. So the premise denotes what \bottom{R}() does, at every instance of R and every valuation, and its
+negation the whole carrier.
+The equations. A free element variable of an axiom ranges over every element of its sort
+(kk:t750-element-variable (3)): the first equation states nothing (its premise denotes nothing), and
+the second states f(x) = b() at every element x of S. a denotes one element (its one-value sentence),
+so f(a) denotes what b() does, one element. No rewrite axiom stands, so f(a)'s value is final
+(kk:t06-final-configuration). No open point is met: the end is {b()}. Read as the greatest fixed
+point, \top{R}(), the end would be {a()} (mutation t690-mu-identity-greatest-taken).
+'''
+
+[[end]]
+finals = ['''Lblb{}()''']

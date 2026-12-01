@@ -1,6 +1,7 @@
 //! The hooks whose applications off their described arguments K's text leaves silent.
 //!
-//! A hook with no evaluator (`LIST.fill`, `STRING.replace`, `BYTES.memset`) is a partial
+//! A hook with no evaluator (`LIST.fill`, `STRING.replace`), or one whose evaluator refuses
+//! off its stated values (`BYTES.memset`, here at a run that leaves `dest`), is a partial
 //! function with no equation: a step whose result
 //! holds one of its applications on a symbolic operand takes its successor under `⌈f(a)⌉` and
 //! keeps a leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range
@@ -1193,8 +1194,9 @@ fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
 /// The refusal of a hook without an evaluator names the registry rows whose points are its
 /// applications off their described arguments (`registry_rows::refusal_rows`): `fillList` at a
 /// negative length alone (list-fill-negative-length, beside list-off-range), `replace` at a
-/// negative count, and `memsetBytes` (memset-bounds, memset-value-range,
-/// bytes-negative-start). Contrast: `L[i <- v]` in its range has an evaluator, steps, and names
+/// negative count, and `memsetBytes` off its stated values (memset-bounds, memset-value-range,
+/// bytes-negative-start, memset-negative-count, memset-empty-value-range,
+/// memset-empty-off-range). Contrast: `L[i <- v]` in its range has an evaluator, steps, and names
 /// no row, and no `RANGEMAP` refusal names one: the rows of its hooks are read by their
 /// evaluators (a hook without an evaluator and without rows is `registry_rows`' unit test's).
 #[test]
@@ -1214,7 +1216,8 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         (
             "doneB",
             memset(r#"\dv{SortBytes{}}("ab")"#),
-            "registry row memset-bounds, memset-value-range, bytes-negative-start",
+            "registry row memset-bounds, memset-value-range, bytes-negative-start, \
+             memset-negative-count, memset-empty-value-range, memset-empty-off-range",
         ),
     ] {
         let (depth, message) = halt_message(wrap, &application);
@@ -2075,12 +2078,9 @@ fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
     let applications = [1_114_112, -1]
         .map(|number| ("doneS", format!("{{}}({})", int(number))))
         .into_iter()
-        .chain(["ab", ""].map(|text| {
-            (
-                "doneI",
-                format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#),
-            )
-        }))
+        .chain(
+            ["ab", ""].map(|text| ("doneI", format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#))),
+        )
         .flat_map(|(wrap, arguments)| {
             let (partial, total) = if wrap == "doneS" {
                 ("chrChar", "totalChrChar")
@@ -6422,11 +6422,20 @@ mod cell_set_overlap {
 
     const HOOK_CARRIES: (&str, &str) = ("hook-at-declared-sort", "hook-carries");
     const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
+    /// kk:t400-ctor-functional's `one-value`. The join of `<x> 1 </x>` with itself has no value
+    /// under `hook-carries` only because its two occurrences are read as one element: that
+    /// identity between occurrences holds where `<x> 1 </x>` denotes at most one element, and
+    /// `<x>` is a constructor the reader's test selects, its one-value sentence (form F1) written,
+    /// so the concatenation's check of equal instances rests on t400's `one-value` (ruling a8:
+    /// a site asks the count where its answer turns on identity between occurrences). At
+    /// `two(1, 2)` the instances differ by their values, which reads no count.
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
 
     /// `fallback` at `join`'s priority. At `two(1, 1)` the join of `<x> 1 </x>` with itself has
     /// no value under `hook-carries`, so `join` gives no successor, and `fallback`, which
     /// applies beside it, gives `done`: a default-mode run ends at `done` with the collection
-    /// empty, recording the reading; a strict run stops at the step, at `two(1, 1)`, naming the
+    /// empty, recording the reading beside [`ONE_VALUE`]; a strict run stops at the step, at
+    /// `two(1, 1)`, naming the
     /// point. At `two(1, 2)` the instances differ and `join` steps in both modes beside
     /// `fallback`, taking no reading.
     #[test]
@@ -6435,7 +6444,7 @@ mod cell_set_overlap {
         let done = printed(&definition, &top("done{}()", &[]));
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Default),
-            [(done.clone(), vec![HOOK_CARRIES], Halt::Other)]
+            [(done.clone(), vec![ONE_VALUE, HOOK_CARRIES], Halt::Other)]
         );
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Strict),
@@ -6463,7 +6472,8 @@ mod cell_set_overlap {
     /// its right side has no value under `hook-carries`; under `applied-blocks`, the registry's
     /// default for rule-blocks-with-undefined-result, the applied `join` still blocks
     /// `fallback`, so the configuration has no successor: a default-mode run ends there, at
-    /// `join`'s step with no successor, recording both readings; a strict run stops at the step,
+    /// `join`'s step with no successor, recording both readings beside [`ONE_VALUE`]; a strict
+    /// run stops at the step,
     /// naming hook-at-declared-sort. At `two(1, 2)` `join` steps and blocks `fallback` in both
     /// modes, taking no reading.
     #[test]
@@ -6474,7 +6484,7 @@ mod cell_set_overlap {
             run(&definition, &two(1, 1), ReadingMode::Default),
             [(
                 start.clone(),
-                vec![HOOK_CARRIES, APPLIED_BLOCKS],
+                vec![ONE_VALUE, HOOK_CARRIES, APPLIED_BLOCKS],
                 Halt::Undefined(Some("join".to_owned()))
             )]
         );

@@ -192,7 +192,12 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// The hooks without an evaluator whose refusal on values names rows, and the rows: each row's
 /// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
 /// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
-/// the in-domain applications too, for want of an evaluator. A key ending in `.` names every hook
+/// the in-domain applications too, for want of an evaluator. `memsetBytes` has an evaluator only
+/// where its value is stated (`builtin::bytes`), and refuses at every point of each of its rows:
+/// a run that leaves `dest` (memset-bounds), a `v` off -128..127 (memset-value-range, and
+/// memset-empty-value-range at a count of 0), a negative start (bytes-negative-start), a negative
+/// count (memset-negative-count), and a count of 0 off the range (memset-empty-off-range). So its
+/// refusal names all six. A key ending in `.` names every hook
 /// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
 /// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
 /// `updateRng`) is read by an evaluator (`builtin::rangemap`), and the one hook still without one
@@ -211,6 +216,9 @@ const REFUSALS: &[(&str, &[&str])] = &[
             "memset-bounds",
             "memset-value-range",
             "bytes-negative-start",
+            "memset-negative-count",
+            "memset-empty-value-range",
+            "memset-empty-off-range",
         ],
     ),
 ];

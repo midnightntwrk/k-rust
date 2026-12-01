@@ -82,7 +82,8 @@ pub struct ExpectedEnd {
     /// `None` for the strict end; the parameters and readings of `default_end` otherwise.
     pub assignment: Option<BTreeMap<String, String>>,
     pub kind: EndKind,
-    /// An open end's ids in written order; the one id of `nomodel` and `refused`; the ticket of
+    /// An open end's ids in written order; the ids of `nomodel`, a set, sorted by code point; the
+    /// one id of `refused`; the ticket of
     /// `unsupported`; the `entry` of `unwritable` and `undetermined`; none for `finals`.
     pub ids: Vec<String>,
     /// The `sort` of an `unwritable` end, exactly as written (a KORE sort's text, which this
@@ -605,7 +606,8 @@ fn read_end(
     let (ids, patterns) = match kind {
         EndKind::Finals => (Vec::new(), read_finals(entry, name, value)?),
         EndKind::Open => (read_open(entry, name, value)?, Vec::new()),
-        EndKind::Nomodel | EndKind::Refused | EndKind::Unsupported => {
+        EndKind::Nomodel => (read_nomodel(entry, name, value)?, Vec::new()),
+        EndKind::Refused | EndKind::Unsupported => {
             (vec![string(entry, name, kind.key(), value)?], Vec::new())
         }
         EndKind::Unwritable => {
@@ -714,6 +716,41 @@ fn read_finals(entry: &str, name: &str, value: &toml::Value) -> Result<Vec<Patte
             })
         })
         .collect()
+}
+
+/// The ids of a `nomodel` end: the set of the full ids of the entries whose rulings the absence of
+/// a model follows from (a8's ruling NOMODELSET: every nomodel end is a set of entry ids, a
+/// singleton included), written `nomodel = ["kk:a", ..]`, a non-empty array of distinct strings.
+/// A set has no order, so the ids are given sorted by code point, and two ends that write one set
+/// in two orders read alike.
+///
+/// Transitional: the old form, one plain string (`nomodel = "kk:a"`), is also read, as the
+/// one-element set. It stays only until KRS's NOMODELSET re-records the ends written so (about
+/// 30); then this reader refuses it.
+fn read_nomodel(entry: &str, name: &str, value: &toml::Value) -> Result<Vec<String>, String> {
+    if let toml::Value::String(id) = value {
+        return Ok(vec![id.clone()]);
+    }
+    let values = array(entry, name, "nomodel", value).map_err(|_| {
+        format!(
+            "{entry}: {name} nomodel is a {}, not an array of entry ids",
+            value.type_str()
+        )
+    })?;
+    if values.is_empty() {
+        return Err(format!(
+            "{entry}: {name} nomodel is an empty array; a nomodel end names at least one entry"
+        ));
+    }
+    let mut ids = BTreeSet::new();
+    for (index, value) in values.iter().enumerate() {
+        let id = string(entry, name, &format!("nomodel[{index}]"), value)?;
+        if ids.contains(&id) {
+            return Err(format!("{entry}: {name} nomodel names {id:?} twice"));
+        }
+        ids.insert(id);
+    }
+    Ok(ids.into_iter().collect())
 }
 
 /// The ids of an `open` end, in written order: one string, or a non-empty list of distinct ones.

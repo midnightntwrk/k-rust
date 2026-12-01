@@ -60,11 +60,11 @@ settled by t497, t499 and t500: only their spelling as a \dv leans on t427's def
 The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 by the apart axiom, so it is final (kk:t06-final-configuration).
-What kore.k answers today. None of the eight hooks has a signature row in kore.k (hookSig), so the
-application answers the gate's KK-WAVE0-S2-HOOK (native/TICKETS.toml): open work, never coverage of a
-point. krust evaluates all eight, so a signature row each is the closing step. This end is the
-text's, which kore.k reaches then. Once reached, it kills a mutant that saturates instead of wrapping, swaps ashr and lshr (253p8 against 125p8), or
-reads ~MInt as the negation --MInt (251p8 against 250p8).
+What kore.k answers. Since HOOK (2026-12-01) each of the eight has a signature row in kore.k and is
+applied on the host, and kore.k reaches this end. It kills the probes t499-mint-rest-probe-taken (the
+residue only where the integer is in range: the unnamed applications at the second and third places),
+t500-ashr-logical-probe-taken (125p8 against 253p8) and t497-not-as-negation-probe-taken (251p8
+against 250p8).
 '''
 
 [[end]]

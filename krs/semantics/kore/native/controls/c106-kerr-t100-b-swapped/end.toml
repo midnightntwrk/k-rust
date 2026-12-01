@@ -36,4 +36,4 @@ with no model is supported by nothing (t100 [ruling] (4)). The no model stands.
 '''
 
 [[end]]
-nomodel = "kk:t100-ctor-unit"
+nomodel = ["kk:t100-ctor-unit"]

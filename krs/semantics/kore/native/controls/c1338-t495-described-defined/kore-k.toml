@@ -56,12 +56,12 @@
 #   le, carrying constructor{}() without function{}(), as at c797) c's written one-value axiom keeps its
 #   at-least part alone, and c of the value may denote two elements, t423 (7)'s pair (c797's argument):
 #   no list. Open on the three. Under the registry's defaults the end is {c(\dv{B}("\x01\x01"))}.
-#   kore.k answers KK-WAVE0-S2-BYTES-ENUM there today (no kore.k rule computes described, nor reads
-#   where its two treatments agree), under a FLOW.toml expectation waiver; once it computes this value
-#   its end writer still owes the Bytes \dv (KK-WAVE0-S2-BYTES-END, G10). A ticket is never an end.
+#   kore.k computes it (rules t495-int2bytes-described and t495-described-agree: the conversions at LE
+#   and BE agree, that value) and writes the Bytes as its \dv (rule t835-bytes-end-dv). Before SMALLI2
+#   and BYTESEND it answered KK-WAVE0-S2-BYTES-ENUM; a ticket is never an end.
 #   What this control tells. t495-rest-taken reads t495's rest at le: the application is its one
 #   unnamed value, held, {c(i2b(2, 257, le))}, against described's {c(<01 01>)}: it tells t495's rest
-#   from described, which c798 no longer does (at 258 the two orders give two Bytes, so described's
+#   from described (it kills t495-rest-taken by value, measured at BYTESEND2), which c798 no longer does (at 258 the two orders give two Bytes, so described's
 #   value there is unnamed too and its end is rest's held application). t790-rest-taken leaves the
 #   application a residual of unknown definedness, {c(i2b(2, 257, le))}, not {c(<01 01>)} either.
 #   t790-by-kywd-taken reads le as LE and gives {c(<01 01>)}, described's end by meaning: this control

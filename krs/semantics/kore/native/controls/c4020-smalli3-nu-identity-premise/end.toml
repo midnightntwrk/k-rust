@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c4020-smalli3-nu-identity-premise (README.md,
+# "Controls"; SMALLI3): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4020-SMALLI3-NU-IDENTITY-PREMISE"
+argument = '''
+The text: sort S, constants a and b, f a function of one argument from S to S; written sentences state
+that a and b have one value each and share no element. Two equations of f: f(X) = a() under the premise \nu{}(@Z:R, @Z:R),
+and f(X) = b() under its negation. The start is f(a).
+The premise. kk:t690-mu-nu-meaning (1), settled: the pattern is of @Z's sort R, its body too. (2),
+settled at a body monotone in the variable: \nu{}(@Z:R, P) denotes the greatest fixed point of the
+function taking a subset A of R's carrier to P's denotation at @Z valued A. Here P is @Z, so that
+function is the identity, monotone (A included in B gives A included in B), and every subset is a
+fixed point of it: the greatest is the whole carrier. So the premise denotes what \top{R}() does, at
+every instance of R and every valuation, and its negation nothing.
+The equations. A free element variable of an axiom ranges over every element of its sort
+(kk:t750-element-variable (3)), so the first equation states f(x) = a() at every element x of S, and
+the second states nothing (its premise denotes nothing, and \implies with a false premise holds). a
+denotes one element (its one-value sentence), so f(a) denotes what a() does, one element. No rewrite
+axiom stands, so f(a)'s value is final (kk:t06-final-configuration). No open point is met: the end is
+{a()}. Read as the least fixed point, \bottom{R}(), the premise would hold nowhere and the end be {b()}
+(mutation t690-nu-identity-least-taken).
+'''
+
+[[end]]
+finals = ['''Lbla{}()''']

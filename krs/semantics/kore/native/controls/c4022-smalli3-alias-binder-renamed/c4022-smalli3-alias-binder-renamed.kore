@@ -1,0 +1,19 @@
+[]
+module C4022-SMALLI3-ALIAS-BINDER-RENAMED
+  sort SortS{} []
+  // no symbol carries an attribute but f's function{}()
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]
+  // eqv{R}(W1, W2) stands for \exists Y. (W1 \in Y and Y = W2), that is W1 = W2; applied to the
+  // variable Y as W2, a replacement under the binder of Y would capture it
+  alias eqv{R}(SortS{}, SortS{}) : R where eqv{R}(W1:SortS{}, W2:SortS{}) := \exists{R} (Y:SortS{}, \and{R} (\in{SortS{}, R} (W1:SortS{}, Y:SortS{}), \equals{SortS{}, R} (Y:SortS{}, W2:SortS{}))) []
+  // a and b one value each, and apart
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // f(X, Y) = a() where X = Y
+  axiom{R} \implies{R} (eqv{R} (X:SortS{}, Y:SortS{}), \equals{SortS{}, R} (Lblf{}(X:SortS{}, Y:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}}()))) []
+  // f(X, Y) = b() where not
+  axiom{R} \implies{R} (\not{R} (eqv{R} (X:SortS{}, Y:SortS{})), \equals{SortS{}, R} (Lblf{}(X:SortS{}, Y:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}}()))) []
+endmodule []

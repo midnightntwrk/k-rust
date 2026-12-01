@@ -817,7 +817,7 @@ fn shape_syntax() -> k_rust_kore::kore::ast::Definition {
     .iter()
     .map(|(sub, sup)| subsort(sub, sup))
     .collect::<String>();
-    let syntax = parse_definition(
+    parse_definition(
         &(r#"[]
         module MAIN
           sort SortK{} []
@@ -885,8 +885,7 @@ fn shape_syntax() -> k_rust_kore::kore::ast::Definition {
             + &rules
             + "endmodule []"),
     )
-    .expect("shape definition should parse");
-    syntax
+    .expect("shape definition should parse")
 }
 
 /// The shape fixture as kompile writes it, with its F2/F3 sentences.
@@ -999,13 +998,13 @@ fn item_shape_drops(definition: &BackendDefinition) -> (usize, usize) {
             let head = head.replace("VAR", "SUBJECTHEAD");
             let next = next.replace("VAR", "SUBJECTNEXT");
             let subject = internal_term(
-                &definition,
+                definition,
                 &format!(
                     "top{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({head}, kseq{{}}({next}, dotk{{}}()))))"
                 ),
             );
-            let subject_index = subject_index(&definition, &subject);
-            for stored in old_candidates(&definition, &term_index(&subject)) {
+            let subject_index = subject_index(definition, &subject);
+            for stored in old_candidates(definition, &term_index(&subject)) {
                 let keys_cover = subject_index.cell_keys().iter().any(|cell| {
                     stored.index.cells().len() == cell.cells().len()
                         && stored
@@ -1022,7 +1021,7 @@ fn item_shape_drops(definition: &BackendDefinition) -> (usize, usize) {
                 dropped += 1;
                 let result = match_terms_in_definition(
                     MatchMode::Rewrite,
-                    &definition,
+                    definition,
                     &stored.lhs,
                     &subject,
                 );

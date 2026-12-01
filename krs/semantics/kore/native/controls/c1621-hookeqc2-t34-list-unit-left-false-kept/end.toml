@@ -37,4 +37,4 @@ b(1, elem(2)) where the text has no model.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

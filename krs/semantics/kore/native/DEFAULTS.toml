@@ -251,6 +251,19 @@ parameter = "hook-constant-recognition"
 reading = "kk:t790-hook-constant-recognition#by-id"
 labels = ["KORE-NATIVE.t790-marks-by-id", "KORE-NATIVE.t790-range-by-id", "KORE-NATIVE.t790-json-by-id"]
 
+# SMALLI2, described2 (KCore, described): an Endianness or Signedness constant of BYTES.int2bytes or
+# BYTES.bytes2int whose id names none of BYTES' constants (hEnum(""), under t790's by-id) is read at
+# both constants of its place; their one value where they agree, the unnamed application where they
+# part. Alternatives: rest, t495-rest-taken (the unnamed application at every such argument); one
+# treatment, t495-one-treatment-taken (the foreign value read as LE and as Signed). Controls:
+# c798-kd790-t790-id-renamed (part, {c(i2b(2, 258, le))}), c3970 to c3972 (agree at bytes2int's
+# order and signedness, agree at int2bytes).
+[[default]]
+entry = "kk:t495-bytes-foreign-enum-value"
+parameter = "bytes-conversion-added-enum-constructor"
+reading = "kk:t495-bytes-foreign-enum-value#described"
+labels = ["KORE-NATIVE.t495-int2bytes-described", "KORE-NATIVE.t495-bytes2int-described"]
+
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
 entry = "kk:t179-memset-bounds"
@@ -390,8 +403,9 @@ labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-
 # an axiom of $MODULE's scope that applies one leaves the module no theory, and a start that applies
 # one is no pattern; the request is refused naming kk:t481-recursive-alias (aliasVerdict), after
 # every construct ticket (the id sorts after every KK- ticket in &&C's order). Alternative:
-# least-fixpoint, t481-least-fixpoint-taken (killed by native/controls/c92-alias-recursive,
-# c96-alias-recursive-unread and c650-alias-recursive-start). Controls: c92, c96, c650, c651.
+# least-fixpoint, unmutated: its mutant t481-least-fixpoint-taken only turned the refusal into the
+# ticket KK-WAVE0-S2-ALIAS-REC and is retired by construction (AUDIT2, a8 2026-12-01; MUTATIONS.toml),
+# since kore.k computes no least fixpoint. Controls: c92, c96, c650, c651.
 [[default]]
 entry = "kk:t481-recursive-alias"
 parameter = "recursive-alias-application"
@@ -704,12 +718,16 @@ labels = ["KORE-NATIVE.t797-floatformat-hex-leading-digit-rest"]
 
 # FLOATZERO (kore.k, fAtan2): atan2Float(Y, X) is the angle of the point (X, Y), the ordinate first;
 # at (0.0, X), X positive, a zero of binary64 whose sign is unnamed, at (Y, 0.0) pi/2 and the
-# application a residual. Alternative: abscissa-first, t532-abscissa-first-taken, killed by
-# native/controls/c1003-float-atan2-order ({c(true)} against the residual's answer).
+# application a residual. Alternative: abscissa-first, t532-argument-order-abscissa-first-taken
+# (t532 has two points since TFROUND; this row is of argument-order). At its killer
+# native/controls/c1003-float-atan2-order it answers KK-WAVE0-S2-HOOK-ARG against {c(true)}
+# (KDTFROUNDFIX, krust krun of the mutant): no kill by meaning, so it is owed a value killer
+# (READINGS-BASELINE [code_mutant]), c1003 itself once FLOATROUND rounds the quarter turn ({c(false)}).
 [[default]]
 entry = "kk:t532-float-atan2"
 parameter = "atan2-argument-order"
-reading = "kk:t532-float-atan2#ordinate-first"
+point = "argument-order"
+reading = "kk:t532-float-atan2/argument-order#ordinate-first"
 labels = ["KORE-NATIVE.t532-ordinate-first"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the

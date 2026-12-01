@@ -1,0 +1,15 @@
+[]
+module T839-REWRITE-RIGHT-ONLY-VARIABLE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a and b each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // a and b share no element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // every element of SortS is in a or in b
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}()) []
+  // a => Y: Y is free, and occurs only on the right side
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Y:SortS{}) []
+endmodule []

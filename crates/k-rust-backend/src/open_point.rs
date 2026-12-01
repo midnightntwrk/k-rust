@@ -265,6 +265,15 @@ open_points! {
     /// conversion is the input itself under every reading and reads nothing.
     pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
 
+    /// kk:t537-rat2float-nearest, point `above-range`: an exact value put into a format where its
+    /// magnitude is at or above the format's largest finite value plus half a unit in its last
+    /// place. krust reads it at `ceilFloat` of a positive float and `floorFloat` of a negative
+    /// one whose integer lies past the operand's format's finite range (`ceilFloat(3.5p11x2)`
+    /// names 4, past `p11x2`'s largest value 3.998046875), which round that integer into the
+    /// format (domains.md:1655-1658) (`builtin::float`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]. `FLOAT.rat2float` itself is not evaluated.
+    pub const RAT2FLOAT_ABOVE_RANGE: Self = Self::at("rat2float-above-range");
+
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
     /// `E` with no precision written depend (`Float2String(F, format)`, `STRING.floatFormat`).
@@ -302,7 +311,8 @@ open_points! {
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
     /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
-    /// `memsetBytes` half has no evaluator and meets no point.
+    /// `memsetBytes` half meets no point: `memsetBytes` evaluates only where its value is stated
+    /// and refuses there.
     pub const BYTES_NEGATIVE_START: Self = Self::at("bytes-negative-start");
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
@@ -1323,6 +1333,11 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
 /// text, reads it so and records the reading. The row was decided `rest` before, when this was
 /// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// The reading `nearest-finite` of rat2float-above-range (kk:t537-rat2float-nearest, point
+/// `above-range`), the alternative to its decided default `overflow-to-infinity`: "nearest" read
+/// as least distance over the finite floats, so a rational at or past the overflow threshold
+/// converts to the largest finite float of its sign.
+pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 /// The reading `nearest-even`, the registry's default at two rows:
 /// - float-inexact-conversion (kk:t142-float-inexact-rounding): an inexact `Int2Float` or
 ///   `roundFloat` is the input rounded to nearest, ties to even, in the target format, IEEE
@@ -1892,8 +1907,14 @@ impl std::error::Error for NamedReadingError {}
 ///   zeros, each `nan` reading's NaN, `infinite-divisor-dividend`'s dividend, and each
 ///   `no-value` reading's `\bottom`, and takes that of the reading it is given. No other site
 ///   reads these rows: the SMT translation leaves every `FLOAT` hook opaque.
+/// - rat2float-above-range (kk:t537-rat2float-nearest, point `above-range`): `FLOAT.rat2float`'s
+///   one evaluator (`builtin::float`'s `rat_to_float`) gives the answer of both of the entry's
+///   readings past the overflow threshold, `overflow-to-infinity`'s infinity and
+///   `nearest-finite`'s largest finite float, each of the rational's sign, and takes that of the
+///   reading it is given. No other site reads the row.
 const ALTERNATIVE_READINGS: &[&str] = &[
     "bytes-mint-argument-signedness",
+    "rat2float-above-range",
     "float-rem-zero-result-sign",
     "float-rem-zero-divisor",
     "float-rem-infinite-dividend",
@@ -3019,17 +3040,132 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
     }
 }
 
-/// Whether work that uses the at most one value of a constructor no written sentence states
-/// one value of (`term::SymbolAttributes::one_value_rests_on_constructor_reading`) takes
-/// [`ONE_VALUE`], the default of kk:t400-ctor-functional, and so rests on it; at a constructor
-/// also declared `functional{}()` (`functional`) the use rests on [`FUNCTIONAL_AXIOM`] beside
-/// it, and both are recorded (ruling a8). The reading is recorded where it is used, never at
-/// load: a run's scope answers as at any other point ([`answer`]), so default mode records it
-/// on the path and strict mode stops there (the `open(constructor-term-value-count)` halt);
-/// work no run answers with (no scope, or a withholding one) withholds. Where the answer is no, the caller keeps the weaker statement, which holds
-/// in every reading: the term may denote several elements.
-pub(crate) fn rests_on_constructor_one_value(functional: bool) -> bool {
-    constructor_one_value_answer(functional) == Answer::Read
+/// The reading a decision that rests on how many elements an application of a symbol denotes
+/// records, where one does ([`value_count_reading`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ValueCountReading {
+    /// kk:t400-ctor-functional's [`ONE_VALUE`] (`constructor-term-value-count`).
+    ConstructorOneValue,
+    /// kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`]
+    /// (`functional-attribute-meaning`).
+    FunctionalAxiom,
+}
+
+impl ValueCountReading {
+    /// The point the reading answers.
+    #[must_use]
+    pub(crate) fn point(self) -> OpenPoint {
+        match self {
+            Self::ConstructorOneValue => OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            Self::FunctionalAxiom => OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+        }
+    }
+
+    /// The reading itself.
+    #[must_use]
+    pub(crate) fn reading(self) -> ParameterReading {
+        match self {
+            Self::ConstructorOneValue => ONE_VALUE,
+            Self::FunctionalAxiom => FUNCTIONAL_AXIOM,
+        }
+    }
+}
+
+/// The written facts of a symbol that decide which entry governs how many elements its
+/// application denotes ([`value_count_reading`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct WrittenCountFacts {
+    /// kk:t400-ctor-functional's reader's test selects the symbol
+    /// (`term::SymbolAttributes::t400_selected`).
+    pub(crate) selected: bool,
+    /// The symbol is a declared constructor (`constructor{}()`, a constructor's type).
+    pub(crate) constructor: bool,
+    /// A written sentence of form F1 states the symbol's one value
+    /// (`term::StatedSymbolFacts::one_value`).
+    pub(crate) one_value_written: bool,
+    /// The symbol's sentence writes `functional{}()`.
+    pub(crate) functional_written: bool,
+}
+
+/// Which reading a decision that uses an application's at most one value records, read from the
+/// symbol's written facts alone (ruling a8, which entry governs): the one choice every site
+/// that concludes from such a count makes, the rewrite step's successor count
+/// (`rewrite::step::with_successor_count`), the collection hooks, unification and matching
+/// (`term::SymbolAttributes::constructor_one_value_answer`), so that a strict run that names
+/// one reading passes or stops at each of them alike.
+///
+/// - A symbol the reader's test selects with a written F1 sentence: [`ONE_VALUE`]. Under
+///   `at-least-one` that sentence states its at-least part alone ([ruling.kore] (1), (4)), so
+///   the at most one value is t400's point, whatever `functional{}()` says: kk:t397 covers the
+///   attribute only on a symbol of which no sentence speaks.
+/// - A symbol in t400's reach (selected, or a declared constructor) written `functional{}()`
+///   with no F1 sentence: [`FUNCTIONAL_AXIOM`] alone. No sentence speaks of it, so the attribute
+///   is kk:t397's, which reads it as the sentence `∀x̄ ∃y. f(x̄) = y`, exactly one value.
+/// - A symbol in t400's reach written neither: [`ONE_VALUE`]. Nothing written states its count
+///   but t400's reading.
+/// - Otherwise `None` (reading-free): a written F1 sentence states the count of a constructor
+///   the test does not select, and t400 does not reach a symbol that is neither selected nor
+///   a constructor (a function's `functional{}()` alone is asked elsewhere,
+///   `term::SymbolAttributes::one_value_rests_on_functional_axiom`).
+///
+/// Known gap, ticket KK-KRUST-L3-SELECTED-WITHOUT-CONSTRUCTOR: a symbol the reader's test
+/// selects that is not written `constructor{}()` is asked through this chooser by the rewrite
+/// step's successor count only; the other sites (hooks, unification, matching, simplification)
+/// do not ask it for such a symbol.
+#[must_use]
+pub(crate) fn value_count_reading(facts: WrittenCountFacts) -> Option<ValueCountReading> {
+    let WrittenCountFacts {
+        selected,
+        constructor,
+        one_value_written,
+        functional_written,
+    } = facts;
+    if one_value_written {
+        return selected.then_some(ValueCountReading::ConstructorOneValue);
+    }
+    if !(selected || constructor) {
+        return None;
+    }
+    Some(if functional_written {
+        ValueCountReading::FunctionalAxiom
+    } else {
+        // Neither written, the symbol selected or a declared constructor (an unselected
+        // `constructor{}()` symbol included): kk:t396-ctor-attribute-alone (5) gives the lower
+        // bound itself and sends the upper bound to t400's point by its own words, so the at
+        // most one value is t400's one-value.
+        ValueCountReading::ConstructorOneValue
+    })
+}
+
+/// How a run answers `reading` where a decision uses an application's at most one value: a
+/// run's scope answers as at any other point ([`answer`]), so default mode records the reading
+/// on the path and strict mode stops at its point; work no run answers with (no scope, or a
+/// withholding one) withholds. The reading is recorded where it is used, never at load. Not
+/// through [`rests_on_functional_axiom`], whose dispatch serves the load's discharge of a
+/// rule's definedness.
+#[must_use]
+pub(crate) fn value_count_answer(reading: ValueCountReading) -> Answer {
+    answer(reading.point(), &[reading.reading()])
+}
+
+/// Whether a site whose weaker statement holds in every reading of the count takes `reading`
+/// for its stronger one ([`decides_symbolically`]): where an application is read as at most one
+/// element the site states the stronger fact (an equality `X = t`), and elsewhere the weaker
+/// one, which holds whatever the count (a membership `X ∈ t`). A default-mode scope takes the
+/// reading and records it; a strict scope, work no run answers with, and a scope whose named
+/// readings name another reading of the parameter (`at-least-one`) take none and stop nowhere,
+/// the site keeping the weaker statement.
+#[must_use]
+pub(crate) fn value_count_decides_symbolically(reading: ValueCountReading) -> bool {
+    let point = reading.point();
+    let reading = reading.reading().reading;
+    match named_reading(point) {
+        Some(named) if named != reading && named != REST => {
+            holds_in_every_reading();
+            false
+        }
+        _ => decides_symbolically(point, &[Some(reading)]),
+    }
 }
 
 /// Whether work that uses the one way of a symbol whose one way rests on `injective{}()` alone
@@ -3079,37 +3215,67 @@ pub(crate) fn rests_on_congruence_apart() -> bool {
     answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
 }
 
-/// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
-/// ([`Answer::Open`]) apart from a withheld decision ([`Answer::Withhold`]).
-pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
-    let readings: &[ParameterReading] = if functional {
-        &[ONE_VALUE, FUNCTIONAL_AXIOM]
-    } else {
-        &[ONE_VALUE]
-    };
-    let read = answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings);
+/// [`value_count_answer`] where a decision outside a rewrite step's successor count asks it (a
+/// collection hook, unification, matching, simplification), counting an answer that took no
+/// reading with its point, which a hook's evaluation reads as a withheld decision of its own
+/// ([`constructor_unread_since`]).
+pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer {
+    let read = value_count_answer(reading);
     if read != Answer::Read {
-        CONSTRUCTOR_UNREAD.set(CONSTRUCTOR_UNREAD.get().wrapping_add(1));
+        CONSTRUCTOR_UNREAD.set((
+            CONSTRUCTOR_UNREAD.get().0.wrapping_add(1),
+            Some(reading.point()),
+        ));
     }
     read
 }
 
+/// How a rewrite step whose right side as written applies symbols kk:t400-ctor-functional's
+/// reader's test selects answers the count of its successor, asked once the step's answer is
+/// settled (`rewrite::step::with_successor_count`): `None` where it takes the successor as
+/// built, the point it stops at where it does not. `count` holds the readings
+/// [`value_count_reading`] chooses at those applications' symbols
+/// (`term::WrittenSelectedCount`).
+///
+/// The successor built is the step's only where each application denotes exactly one element
+/// (a8's parting test, TEST.md item 3(a)), which each application's chosen reading states: t400's
+/// `one-value` of a selected symbol, or kk:t397's `functional-axiom` (the attribute read as the
+/// sentence ∀x̄ ∃y. f(x̄) = y) of one written `functional{}()` of which no sentence speaks. At a
+/// symbol declared with sort parameters this holds at each instance: under
+/// kk:t454-sort-parametric-hook-signature's (1) a production declared with sort parameters is
+/// one operation for each instance. Each chosen reading is asked, `functional-axiom` first, as
+/// [`value_count_answer`] asks it at every other site: a strict run stops at the first it does
+/// not name. Work no run answers with (no scope, or a withholding one) takes the step as built,
+/// the weaker statement holding in every reading. `injective{}()` states no value count
+/// (kk:t493's `injectivity-unless-equated`), so it fixes nothing here.
+pub(crate) fn written_successor_count_stop(
+    count: crate::term::WrittenSelectedCount,
+) -> Option<OpenPoint> {
+    count.readings().find_map(|reading| {
+        (value_count_answer(reading) == Answer::Open).then(|| reading.point())
+    })
+}
+
 thread_local! {
     /// How many times work on this thread took no reading where it asked
-    /// [`rests_on_constructor_one_value`]: it stopped there or withheld the decision.
-    static CONSTRUCTOR_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// [`constructor_one_value_answer`] (it stopped there or withheld the decision), and the
+    /// point of the latest such answer.
+    static CONSTRUCTOR_UNREAD: std::cell::Cell<(u64, Option<OpenPoint>)> =
+        const { std::cell::Cell::new((0, None)) };
 }
 
-/// A mark of the unread answers of [`rests_on_constructor_one_value`] on this thread so far
+/// A mark of the unread answers of [`constructor_one_value_answer`] on this thread so far
 /// ([`constructor_unread_since`]).
 pub(crate) fn constructor_unread_mark() -> u64 {
-    CONSTRUCTOR_UNREAD.get()
+    CONSTRUCTOR_UNREAD.get().0
 }
 
-/// Whether work on this thread took no reading of [`rests_on_constructor_one_value`] since
-/// `mark` ([`constructor_unread_mark`]): what it left undecided may be decided by that reading.
-pub(crate) fn constructor_unread_since(mark: u64) -> bool {
-    CONSTRUCTOR_UNREAD.get() != mark
+/// The point of the latest answer of [`constructor_one_value_answer`] on this thread that took
+/// no reading since `mark` ([`constructor_unread_mark`]), `None` where every one since took its
+/// reading: what the work left undecided may be decided by that reading.
+pub(crate) fn constructor_unread_since(mark: u64) -> Option<OpenPoint> {
+    let (count, point) = CONSTRUCTOR_UNREAD.get();
+    if count == mark { None } else { point }
 }
 
 /// A mark of the answers on this thread so far, and of how many of them rested on a reading of
@@ -3889,6 +4055,38 @@ pub(crate) fn default_run_taking_functional_axiom() -> TakesFunctionalAxiom {
 mod tests {
     use super::*;
 
+    /// [`value_count_reading`]'s cases (ruling a8, which entry governs): a selected symbol with
+    /// F1 written is t400's whatever `functional{}()` says; `functional{}()` with no sentence is
+    /// kk:t397's alone; neither written is t400's; F1 at an unselected constructor, and a symbol
+    /// t400 does not reach, rest on no reading.
+    #[test]
+    fn the_count_reading_is_chosen_from_the_written_facts() {
+        use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+        let facts = |selected, constructor, one_value_written, functional_written| {
+            value_count_reading(WrittenCountFacts {
+                selected,
+                constructor,
+                one_value_written,
+                functional_written,
+            })
+        };
+        for constructor in [true, false] {
+            for functional in [true, false] {
+                assert_eq!(
+                    facts(true, constructor, true, functional),
+                    Some(ConstructorOneValue)
+                );
+                assert_eq!(facts(false, true, true, functional), None);
+            }
+            assert_eq!(facts(true, constructor, false, true), Some(FunctionalAxiom));
+            assert_eq!(facts(true, constructor, false, false), Some(ConstructorOneValue));
+        }
+        assert_eq!(facts(false, true, false, true), Some(FunctionalAxiom));
+        assert_eq!(facts(false, true, false, false), Some(ConstructorOneValue));
+        assert_eq!(facts(false, false, false, true), None);
+        assert_eq!(facts(false, false, true, false), None);
+    }
+
     /// A parameter whose default `chosen` no reading names, of `kind`: the fixture of
     /// [`a_departure_records_rest_and_nothing_else_beyond_its_readings`].
     const fn alternative(kind: RowKind) -> Parameter {
@@ -3921,7 +4119,8 @@ mod tests {
     /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
     /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
     /// deliberate edit. Moved: memset-empty-off-range left the list, its choice now the default
-    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it);
+    /// `description` (cause: KCore's rel51; `memsetBytes` refuses off its stated values, so no
+    /// site reads it);
     /// list-mint-variants-off-range left it too, this build knowing its policy
     /// `unsigned-index-else-none` (`builtin::list`'s `MInt` index variants).
     #[test]
@@ -3999,6 +4198,7 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_FINITE,
             NEAREST_EVEN,
             POSITIVE_ZERO,
             DIVIDEND_SIGN,

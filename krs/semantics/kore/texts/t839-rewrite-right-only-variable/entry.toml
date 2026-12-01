@@ -1,0 +1,71 @@
+id = "t839-rewrite-right-only-variable"
+kind = "text"
+family = "connectives"
+subject = "A rewrite axiom whose right side holds a free element variable that its left side does not, \\rewrites{SortS{}}(Lbla{}(), Y:SortS{}): what it states of the step, what kk:t02-step-successors's closure adds there, and the end of a run from a. The text is hand-written KORE; after its alias is unfolded, native/controls/c94-alias-capture-read holds such an axiom, c => Y."
+rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t750-element-variable", "kk:t745-propositional-connectives-quantifiers"]
+holds_under = ["kk:t400-ctor-functional"]
+
+[text]
+files = ["t839-rewrite-right-only-variable.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) A rewrite axiom whose right side holds a free element variable Y that its left side does not hold states, of every element of its left side, a successor in the right side at every value of Y: an axiom holds at every valuation, so its free element variable ranges over every element of its sort (kk:t750-element-variable (3)). Where the right side is Y itself, every element of the left side steps to every element of the sort; where Y stands inside a right side R, the axiom enters with \ceil(R) on its left side (kk:t02-step-successors [ruling.kore] (3)), so it steps to an element of R at each value of Y at which R has a value; what a value of Y at which R has none does to the step is kk:t03-applied-rule-blocks's point, which does not arise where R is Y. The free variable is read universally, never as "some value": a right side read existentially is written with its binder, \exists (kk:t120-rule-rhs-exists), and then states one successor in the union, not one at every value.
+(2) The conventions of kk:t02-step-successors [ruling.kore] add no point here. The priority restriction (1) has no competitor at SortS (A_p is \bottom{SortS{}}()); the result restriction (3) conjoins \ceil{SortS{}, SortS{}}(Y:SortS{}), which denotes the whole carrier, since an element variable denotes one element at every valuation (t750 (2)); so kk:t03-applied-rule-blocks does not bear. The closure (2) binds the axiom's variables x_i by \exists, Y among them: Y is an element variable, which \exists binds, so the closure's disjunct has its stated form, \exists Y. \and(a, \ceil(Y), \in(Y', Y)), which denotes a's set at every value of Y'. The closure adds only that no state outside a's set steps, and allows every successor of a's elements, which the axiom already requires. Unlike a free set variable (kk:t411-rewrite-free-set-variable, whose closure has no stated form for want of an existential set binder), nothing stays open.
+(3) In the text (t839-rewrite-right-only-variable.kore), a's set has an element (:7), every element of SortS is in a's set or b's (:12), and the two share none (:10). Every element of a's set steps to every element of SortS (:14), so to itself, to a's other elements and to b's; no element of b's set steps, since no left side holds it (the closure). So from a (start.kore), at the module T839-REWRITE-RIGHT-ONLY-VARIABLE, the states reached are the whole carrier, and the final ones (kk:t06-final-configuration) are exactly b's elements: the end is finals = [Lblb{}()], the same list in every model ([ruling.kore].end). It holds under each reading of kk:t400-ctor-functional: it uses of :7 and :8 their at-least parts only, and the list [Lblb{}()] denotes b's set whatever its size.
+(4) Where the sort's carrier is one element, as at native/controls/c94-alias-capture-read's SortT{} (c's one value, its :20, and the no-junk axiom \or{SortT{}}(Lblc{}(), \bottom{SortT{}}()), its :22), c => Y steps c to c alone: the run never stops and reaches no final state, finals = [].'''
+reason = '''
+(1) The text. A bare line number is a line of t839-rewrite-right-only-variable.kore; "tex" is introduction-to-matching-logic.tex. One sort SortS; constants a and b with no attribute (:4-5); their one-value sentences (:7, :8, the pattern equation's form, tex:960-964); b and a apart (:10: \not is complement and \and intersection, so the axiom holds exactly where the two sets share no element); every element in a's set or b's (:12: \or at two operands is the union, kk:t745-propositional-connectives-quantifiers (2), and the axiom holds where the union is the carrier); and the one rewrite axiom \rewrites{SortS{}}(Lbla{}(), Y:SortS{}) (:14), with no sort parameter and no attribute. Y is free in :14 and occurs only on its right side. The text is valid: no condition of kore-syntax.md's validity forbids a free variable in an axiom (its definition conditions ask that of an alias's pattern only, 4d). The start is a.
+(2) What the axiom states. A model satisfies a pattern exactly where it denotes the carrier at every valuation (tex:767-768), so a free variable of an axiom is read at every value: kk:t750-element-variable (3). A rewrite axiom φ => φ' holds at a valuation ρ exactly where every element of φ's set at ρ has a successor in φ''s set at ρ (tex:1965-1970). At ρ with ρ(Y) = e, Y denotes {e} (t750 (2)), so every element of a's set steps to e. That holds for every e of the carrier: each element of a's set has every element of SortS as a successor. No other reading of the free variable comes from the text: the satisfaction relation reads every free variable universally, and K's text says the same of a rule whose variable occurs only on its right side: the intended semantics of rand() => I:Int is that it can rewrite to any integer in a single step, an instance of the rule for every integer (user_manual.md:2520-2521, 2534-2535, 2541-2542). An existential right side is a different sentence, written with \exists (kk:t120-rule-rhs-exists): \rewrites(a, \exists Y. Y) asks of a's elements one successor in the carrier, and would leave which ones to the model.
+(3) The conventions. kk:t02-step-successors [ruling.kore] completes the written rewrite axioms by three conventions; each was checked against :14.
+  - The priority restriction (1): :14 is the one rewrite axiom of SortS, so A_p is \bottom{SortS{}}() and the axiom is unchanged.
+  - The result restriction (3) conjoins \ceil{SortS{}, SortS{}}(Y:SortS{}) to the left side. Y denotes one element at every valuation, so the \ceil denotes the carrier and changes nothing; the right side has a value at every valuation, so kk:t03-applied-rule-blocks's point does not arise.
+  - The closure (2) adds \implies{SortS{}}(\next{SortS{}}(Y':SortS{}), D), D = \exists Y. \and(a, \not(\bottom), \ceil(Y), \in(Y', Y)), x_i being the axiom's variables, here Y alone; Y' is named apart. At each value of Y', the \exists over Y takes Y = Y' and gives a's set; so D is a's set, and the closure states that only elements of a's set step, to any element (\in(Y', Y) holds at Y = Y'). It is a positive axiom's complement and restricts nothing the axiom requires. The binder exists because Y is an element variable (kore-syntax.md:195), which is where this differs from kk:t411-rewrite-free-set-variable: there the closure's disjunct would bind a set variable existentially, which KORE cannot write, so its closure has no stated form and the point is open, decided by KCore's default model-condition (a step is an instance at some valuation). For an element variable that reading is the closure as t02 writes it, with no condition outside the sentences, and the positive axiom fixes the successors exactly: every element, not b(n) "and possibly others" as at t411, whose set valuations add cross steps.
+  - The text carries no attribute, no equation axiom and no set variable, so no other convention or point reaches it.
+(4) The run. a's set is non-empty (:7, its at-least part). By (2) and (3), the successors of each element of a's set are the whole carrier, and the elements of b's set have none: no left side holds them, since :14's left side is a's set and :10 makes the two disjoint, and :12 leaves no other element. So from a every element of the carrier is reached in one step, the elements of a's set are not final (a rule applies to each), and the elements of b's set are final (kk:t06-final-configuration: reachable, no rule applies). The final states are b's set, which the pattern Lblb{}() denotes in every model: finals = [Lblb{}()].
+(5) Under each reading of kk:t400-ctor-functional. Its reader's test selects a and b (no function{}() among their attributes). Under one-value :7 and :8 stand whole; under at-least-one their at-most part is set aside. (4) uses only their at-least part for a (the start reaches some state) and nothing of b's count: if b's set were empty the carrier would be a's set, every state would step and none be final, and Lblb{}() would denote that empty set of finals. So the end is [Lblb{}()] under both readings, which holds_under records; the entry does not rest on t400.
+(6) What a free variable read existentially would give, to show that the text tells the readings apart. Were :14 read as a's elements having some successor (the \exists form), a model where a steps only to itself would satisfy it, with no final state, and a model where a steps to b would have b's set final: no one list. The universal reading, the text's, fixes [Lblb{}()].
+(7) Relations. kk:t191-eq-rhs-unbound-var is the equation analogue: f() = c(Y) with Y free holds at every integer, and a function has at most one value, so that text has no model. A rewrite axiom asks no such bound: a state may have many successors, so the axiom here has models, and gives one successor per value. native/controls/c94-alias-capture-read writes c => cap(Y) with cap{}(X) := \exists{SortT{}}(Y:SortT{}, X); unfolded as kk:t224-all-path-alias reason (2) reads an alias application (its pattern with the argument in place of the declared variable), the bound Y renamed apart so that it does not capture the argument's Y, the right side is \exists Y'. Y, which denotes {ρ(Y)} (the body does not hold Y', and the carrier is non-empty), so the axiom states what c => Y states: c steps to every element of SortT{}. There the carrier is c's one element (statement (4)), so c steps to itself forever and the finals are []. That control's own end is the alias capture's ticket, which this entry does not change.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1970 (K 7.1.337)"
+quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule $\varphi \Rightarrow \varphi'$ in $M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:722-730 (K 7.1.337)"
+quote = '''Given a model $M$ and a map $\rho:\Var\rightarrow M$, called an \emph{$M$-valuation}, let its extension $\overline{\rho}:\Pattern\rightarrow{\cal P}(M)$ be inductively defined as follows:\vspace*{-2ex} \begin{itemize}\itemsep-1ex \item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$ \item $\overline{\rho}(\sigma(\varphi_{1},\ldots,\varphi_{n}))= \sigma_M(\overline{\rho}(\varphi_1),\ldots \overline{\rho}(\varphi_n))$'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2520-2521 (K 7.1.337)"
+quote = "The intended semantics of `rand()` is that it can rewrite to any integer in a single step."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2534-2535 (K 7.1.337)"
+quote = "Since we need an instance of the rule for __every__ integer, one could summarize the above infinitely many rules with the rule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2541-2542 (K 7.1.337)"
+quote = "Note that `I` occurs only in the RHS in the rule above, and thus the rule needs the `unboundVariables(I)` attribute to signal that this is intentionally."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:195-200 (K 7.1.337)"
+quote = '''| "\exists" "{" <sort> "}" "(" <element-variable> "," <pattern> ")" | "\forall" "{" <sort> "}" "(" <element-variable> "," <pattern> ")" // Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'''
+
+[ruling.kore.end]
+finals = ["Lblb{}()"]
+
+[rules]
+grammar = ['\rewrites']

@@ -1607,8 +1607,8 @@ fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) 
 ///   from that role (`term::SymbolAttributes::exactly_one_value`, and injections' embedding),
 ///   not from `functional{}()` alone; where no sentence states a constructor's one value, a
 ///   step that uses its at most one value records `one-value` of
-///   `constructor-term-value-count`, and `functional-axiom` beside it where the constructor is
-///   declared `functional{}()` (`term::SymbolAttributes::one_value_rests_on_constructor_reading`);
+///   `constructor-term-value-count`, or `functional-axiom` alone where the constructor is
+///   declared `functional{}()` (`term::SymbolAttributes::value_count_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
 fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
@@ -1616,6 +1616,20 @@ fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
     !attributes.stated_facts().one_value()
         && !attributes.is_constructed()
         && !(declared_total && attributes.declaration().declared_function)
+}
+
+/// The names of a definition's symbols that carry a hook ([`BackendDefinition::hooked_symbols`]):
+/// the symbols that may play a collection role, since a symbol plays a role only by the role's
+/// hook (kk:t794-collection-sort-keys). They decide which values have a writing in the text's
+/// symbols, so a holder of them marks a state as the definition does, without the definition.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HookedSymbols(Arc<BTreeSet<Name>>);
+
+impl HookedSymbols {
+    /// [`BackendDefinition::unwritable_value`] of the definition these were taken from.
+    pub fn unwritable_value(&self, pattern: &Pattern) -> Option<externalize::UnwritableValue> {
+        externalize::unwritable_value(pattern, &|name| self.0.contains(name))
+    }
 }
 
 /// A validated immutable semantic snapshot of a selected KORE module closure.
@@ -3949,6 +3963,21 @@ impl BackendDefinition {
                     .copied()
                     .unwrap_or_default();
                 let name = symbol.name.as_str();
+                // An F1 written at less than every instance, over its axiom's sort variables,
+                // which stand for any sort there (`StatedSymbolFacts::one_value_at`).
+                let one_value_instances = stated_facts
+                    .one_value_instances(name)
+                    .map(|instance| {
+                        let mut variables = BTreeSet::new();
+                        for sort in instance {
+                            kore_sort_variables(sort, &mut variables);
+                        }
+                        instance
+                            .iter()
+                            .map(|sort| internalize_sort(sort, &sorts, &variables))
+                            .collect::<Result<Vec<_>, _>>()
+                    })
+                    .collect::<Result<BTreeSet<_>, _>>()?;
                 let stated = StatedSymbolFacts::new(
                     stated_facts.one_value(name),
                     stated_facts.one_way(name),
@@ -3957,7 +3986,8 @@ impl BackendDefinition {
                         .into_iter()
                         .map(Name::from)
                         .collect(),
-                );
+                )
+                .with_one_value_instances(one_value_instances);
                 let attributes = symbol_attributes(name, attributes, facts, stated)?;
                 validate_binder_attribute(&attributes, &argument_sorts, &sorts)?;
                 let internal = Arc::new(Symbol {
@@ -4196,6 +4226,17 @@ impl BackendDefinition {
                 Arc::make_mut(symbol).attributes.apart_from_injections = Arc::new(sources);
             }
         }
+        // Before any term is built from these symbols, as above: each symbol
+        // kk:t400-ctor-functional's reader's test selects is marked, so that a step whose right
+        // side writes an application of one asks the reading its successor's count rests on
+        // (`SymbolAttributes::t400_selected`).
+        for (name, functional) in t400_scope(ordered, &symbols) {
+            if let Some(symbol) = symbols.get_mut(&name) {
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                attributes.t400_selected = true;
+                attributes.t400_functional = functional;
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
@@ -4219,9 +4260,9 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: a symbol whose one value rests
         // on `functional{}()` alone states no one value in its attributes, and the step that
         // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
-        // `functional{}()` too gives a step that uses its at most one value both rows' readings
-        // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). Whether a constructor
+        // declared `functional{}()` too has its at most one value from that reading or from
+        // kk:t400's is `SymbolAttributes::value_count_reading`'s one choice.
         // Before any term is built from these symbols, as above: an injective symbol of
         // kk:t493's scope that heads the left side of no equation of the theory is one way by
         // the row's default `injectivity-unless-equated`
@@ -4873,6 +4914,18 @@ impl BackendDefinition {
                 .get(name)
                 .is_some_and(|symbol| symbol.attributes.hook.is_some())
         })
+    }
+
+    /// The names of the symbols that carry a hook, all that [`Self::unwritable_value`] reads of
+    /// the definition, kept apart from it ([`HookedSymbols`]).
+    pub fn hooked_symbols(&self) -> HookedSymbols {
+        HookedSymbols(Arc::new(
+            self.symbols
+                .iter()
+                .filter(|(_, symbol)| symbol.attributes.hook.is_some())
+                .map(|(name, _)| name.clone())
+                .collect(),
+        ))
     }
 
     /// The symbols a range map of `sort` is written with, where `sort` is hooked
@@ -6393,6 +6446,20 @@ fn rule_sentence_indices(module: &kore::Module) -> Vec<usize> {
         .collect()
 }
 
+/// Adds the name of every sort variable of `sort` to `variables`.
+fn kore_sort_variables(sort: &kore::Sort, variables: &mut BTreeSet<Name>) {
+    match sort {
+        kore::Sort::Variable(name) => {
+            variables.insert(Name::from(name.as_str()));
+        }
+        kore::Sort::Application { arguments, .. } => {
+            for argument in arguments {
+                kore_sort_variables(argument, variables);
+            }
+        }
+    }
+}
+
 pub(crate) fn internalize_sort(
     sort: &kore::Sort,
     sorts: &BTreeMap<Name, SortInfo>,
@@ -7234,6 +7301,58 @@ fn t401_scope(
             if !sources.is_empty() {
                 scope.insert(Name::from(symbol.name.as_str()), sources);
             }
+        }
+    }
+    scope
+}
+
+/// The symbols kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3)), read from the
+/// written text alone: those declared by a symbol sentence, not a hooked-symbol sentence (nor an
+/// alias sentence, which declares no symbol), with a result sort other than `SortK`, whose
+/// attributes as written hold none of `function{}()`, `sortInjection{}()`, `anywhere{}()`,
+/// `macro{}()`, `macro-rec{}()`, `alias{}()` and `alias-rec{}()`. The test reads no
+/// `constructor{}()`, no `assoc`, `comm`, `idem` or `unit`, no sort parameter, and no written
+/// one-value sentence: under `at-least-one` such a sentence states its at-least part alone
+/// ([ruling.kore] (1), (4)), so it does not take the symbol out of the reading's reach. Each is
+/// paired with whether its sentence writes `functional{}()` (`SymbolAttributes::t400_functional`).
+fn t400_scope(
+    ordered: &[&kore::Module],
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Vec<(Name, bool)> {
+    const EXCLUDED: [KoreAttribute; 7] = [
+        KoreAttribute::Function,
+        KoreAttribute::SortInjection,
+        KoreAttribute::Anywhere,
+        KoreAttribute::Macro,
+        KoreAttribute::MacroRec,
+        KoreAttribute::Alias,
+        KoreAttribute::AliasRec,
+    ];
+    let mut scope = Vec::new();
+    for module in ordered {
+        for sentence in &module.sentences {
+            let kore::Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if EXCLUDED.into_iter().any(|key| attributes.has(key)) {
+                continue;
+            }
+            let Some(declared) = symbols.get(symbol.name.as_str()) else {
+                continue;
+            };
+            if declared.result_sort.is_builtin(BuiltinSort::K) {
+                continue;
+            }
+            scope.push((
+                Name::from(symbol.name.as_str()),
+                attributes.has(KoreAttribute::Functional),
+            ));
         }
     }
     scope

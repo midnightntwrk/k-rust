@@ -1182,6 +1182,7 @@ impl<K, S> ExecutionLeaf<K, S> {
             observations,
             stops,
             arrivals,
+            unwritable,
         } = self;
         (
             ExecutionLeaf {
@@ -1204,6 +1205,7 @@ impl<K, S> ExecutionLeaf<K, S> {
                 observations,
                 stops,
                 arrivals,
+                unwritable,
             },
             had,
         )
@@ -1587,6 +1589,15 @@ pub struct ChainStepMatchOutput<K = Value> {
     pub state: K,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bindings: Vec<BindingOutput<K>>,
+    /// As [`StateMatchOutput::unwritable`], of the step's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
+    /// The first collection value one of `bindings`' values holds that has no writing in the
+    /// text's symbols ([`UnwritableOutput`]); omitted when each has one. When present, that
+    /// binding's `value` is not the value's writing. A match may bind a value the state does
+    /// not hold as such (a list's rest), so the state's mark does not cover it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bindings_unwritable: Option<UnwritableOutput>,
 }
 
 /// The undecided matches of one part of a chain for one reason: how many, and the first, with
@@ -1603,6 +1614,10 @@ pub struct ChainUndecidedOutput<K = Value> {
     pub first: StateMatchOutput<K>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bindings: Vec<BindingOutput<K>>,
+    /// As [`ChainStepMatchOutput::bindings_unwritable`], of `bindings`, which `first`'s mark
+    /// does not cover: they are values earlier steps bound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bindings_unwritable: Option<UnwritableOutput>,
 }
 
 /// A part of a chain: a step, or a step's `unless`.
@@ -1634,6 +1649,11 @@ pub struct StateMatchOutput<K = Value> {
     /// The state's term holds a term-level `\and` (present only when true).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub term_conjunction: bool,
+    /// The first collection value the state holds that has no writing in the text's symbols
+    /// ([`UnwritableOutput`]); omitted when every value it holds has one. When present, `state`
+    /// is not the state's writing, as for [`ExecutionLeaf::unwritable`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 /// The readings each count of [`StateMatchesOutput`] rests on, keyed by the count's name, for
@@ -2658,6 +2678,13 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// condition held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrivals: Option<u64>,
+    /// The first collection value the leaf's state holds that has no writing in the text's
+    /// symbols ([`UnwritableOutput`]); omitted when every value it holds has one. When present,
+    /// `state` is not the state's writing: it writes the value with the plain symbol the sort's
+    /// key names for the missing role, which states another value. A mark converted by
+    /// [`ExecutionMark::of`] or [`ExecutionMark::held`] carries it as the result's marks do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2674,6 +2701,9 @@ pub struct ExecutionCandidateOutput<K = Value> {
     /// ([`wire::ReadingOutput`]); omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// As [`ExecutionLeaf::unwritable`], of the candidate's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2688,6 +2718,9 @@ pub struct ExecutionRemainderOutput<K = Value> {
     /// ([`wire::ReadingOutput`]); omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// As [`ExecutionLeaf::unwritable`], of the remainder's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -3691,6 +3724,10 @@ impl Backend {
     /// operation, which its holder clones, compares, drops and prints with explicit stacks.
     /// The result serialized with serde is the JSON text [`Self::execute_json`] writes.
     ///
+    /// A leaf, candidate or remainder state that holds a collection value with no writing in the
+    /// text's symbols carries [`ExecutionLeaf::unwritable`]: its KORE writes that value with a
+    /// plain symbol and so is not its writing. Every execute form marks its states so.
+    ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn execute_kore(
         &mut self,
@@ -4029,6 +4066,7 @@ impl Backend {
                 (false, None) => execute_with_solver(definition, initial, options, solver),
             };
             wire::execute_answer(
+                definition,
                 request.cancelled_result,
                 request.stop_count.is_some() || asked,
                 asked,
@@ -4045,6 +4083,10 @@ impl Backend {
     /// The response's KORE is held as patterns, as [`Self::execute_kore`]'s; serialized with
     /// serde, it is the JSON text [`Self::search_json`] writes.
     ///
+    /// A reported state that holds a collection value with no writing in the text's symbols
+    /// carries [`SearchStateOutput::unwritable`]: its KORE writes that value with a plain symbol
+    /// and so is not its writing. Every search form marks its states so.
+    ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn search_kore(
         &mut self,
@@ -4055,10 +4097,11 @@ impl Backend {
 
     /// [`Self::search_kore`], and beside the response, for each of its final states in order,
     /// the first collection value the state holds that has no writing in the text's symbols
-    /// (`k_rust_backend::definition::BackendDefinition::unwritable_value`), or `None`. The
-    /// response writes such a value with the name its sort's key gives the missing role, a
-    /// plain symbol that states another value; a reader of the response takes the state's end
-    /// as `unwritable` instead (`crate::direct_answer`).
+    /// (`k_rust_backend::definition::BackendDefinition::unwritable_value`), or `None`: the
+    /// typed form of the state's [`SearchStateOutput::unwritable`] mark, with the sort as a
+    /// backend sort. The response writes such a value with the name its sort's key gives the
+    /// missing role, a plain symbol that states another value; a reader of the response takes
+    /// the state's end as `unwritable` instead (`crate::direct_answer`).
     ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn search_kore_unwritable(
@@ -4137,7 +4180,7 @@ impl Backend {
                     .map(|state| definition.unwritable_value(&state.pattern))
                     .collect();
             }
-            wire::search_response(result, schema_version)
+            wire::search_response(definition, result, schema_version)
         })
     }
 
@@ -4218,7 +4261,7 @@ impl Backend {
                 }
                 None => search_paths_with_solver(definition, initial, options, solver),
             };
-            wire::path_search_response(result, schema_version)
+            wire::path_search_response(definition, result, schema_version)
         })
     }
 
@@ -4312,7 +4355,7 @@ impl Backend {
                 }
                 None => search_pattern_with_solver(definition, initial, &target, options, solver),
             };
-            wire::pattern_search_response(result, schema_version)
+            wire::pattern_search_response(definition, result, schema_version)
         })
     }
 
@@ -4403,7 +4446,7 @@ impl Backend {
                     search_pattern_paths_with_solver(definition, initial, &target, options, solver)
                 }
             };
-            wire::path_pattern_search_response(result, schema_version)
+            wire::path_pattern_search_response(definition, result, schema_version)
         })
     }
 
@@ -6871,6 +6914,11 @@ mod tests {
             trace: Vec::new(),
             branch: Vec::new(),
             observations: Vec::new(),
+            unwritable: Some(UnwritableOutput {
+                sort: "SortL{}".into(),
+                role: CollectionRoleOutput::Unit,
+                entry: UNWRITABLE_ENTRY.into(),
+            }),
         };
         let variants = vec![
             IncompleteSearchOutput::ResultBound,

@@ -21,14 +21,13 @@ application there, and has no model (kk:t340-hook-eq-values, settled, form no-mo
 kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user (3)), whatever the run applies.
 The end: nomodel("kk:t340-hook-eq-values"). The run applies minus and never plus, and the end does
 not turn on it. No unsettled entry bears.
-What kore.k answers, and what this control kills. kore.k holds the sentence as plus's equation axiom
-and, plus carrying a hook, also as an equality of minus (kore.k section 6, equalitiesOf, eqDefines),
-and decides no sentence over Int's values against the hooks (hbKeep reads Bool's alone), so minus's
-application answers INT.sub's interim ticket KK-WAVE0-S2-HOOK-EQ (FLOW.toml waives the
-expectation). equation-of-hook-read-as-definition (MUTATIONS.toml) reads the sentence as plus's
-alone, as at a function the equation defines, and the run computes minus(3, 1) = 2: the finals
-c(2), a value where the text has no model.
+What kore.k answers. kore.k holds the sentence as plus's equation axiom and, plus carrying a hook,
+also as an equality of minus (kore.k section 6, equalitiesOf, eqDefines). Since HOOKEQ2 it reads a
+total INT hook's own sentence over Int variables at a few integers (kore.k section 9, rule
+t340-hook-eq-int-witnesses): at X = 0, Y = 1 the hooks give 1 and -1, so the sentence is false
+there and the run answers nomodel("kk:t340-hook-eq-values") before the start is read. Before
+HOOKEQ2 minus's application answered INT.sub's interim ticket KK-WAVE0-S2-HOOK-EQ.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]
