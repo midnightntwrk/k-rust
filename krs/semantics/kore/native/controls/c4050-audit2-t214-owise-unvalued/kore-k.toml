@@ -43,6 +43,9 @@
 #   model (e(c) in one, e(b) in another), against e(b) in every model. So the control tells
 #   outside-order from in-order by a value, where c16 tells them only by the no model kore.k answers
 #   by a ticket (mutation t214-outside-order-taken, owed a value killer, AUDIT 2026-12-01). The
+#   mutation does not reach that value here (AUDIT3, krust krun of its own kcompile, answer.ts): it
+#   only changes how kore.k walks f's equations, and no run here evaluates f, so it answers the default
+#   end {e(g(a))} and this control does not kill it; it pins in-order's end. The
 #   alternatives of t13 and t03 move the in-order end as at c182 (closure-none: finals []; t03's
 #   undefined-rhs-does-not-block: d final where g(a) is none).
 #   The strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and
