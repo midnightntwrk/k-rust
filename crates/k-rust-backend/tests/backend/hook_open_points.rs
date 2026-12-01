@@ -4358,7 +4358,24 @@ fn float_bounds_off_the_point_name_no_row() {
             let [leaf] = result.leaves.as_slice() else {
                 panic!("{symbol} {mode:?}: {:#?}", result.leaves);
             };
-            assert!(leaf.readings().is_empty(), "{symbol} {mode:?}");
+            // A step taken ends at `doneF(..)`, which it wrote: that end asks its count,
+            // recorded in default mode, a strict run's stop at the end; a refusal before the
+            // step reads nothing (re-pinned, ruling a8).
+            let readings = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            match (leaf.depth, mode) {
+                (1, ReadingMode::Default) => {
+                    assert_eq!(readings, [END_COUNT], "{symbol} {mode:?}");
+                }
+                (1, ReadingMode::Strict) => {
+                    assert!(readings.is_empty(), "{symbol} {mode:?}");
+                    assert!(stopped_at_count(&leaf.halt_reason), "{symbol} {mode:?}");
+                }
+                _ => assert!(readings.is_empty(), "{symbol} {mode:?}"),
+            }
             let detail = match &leaf.halt_reason {
                 HaltReason::Simplification(SimplificationError::UnsupportedHook {
                     reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
@@ -4522,10 +4539,15 @@ fn float_to_int_of_a_non_finite_operand_is_krusts_pick_unspecified() {
             internal_term(&definition, &format!("doneI{{}}({application})"))
         );
         for mode in MODES {
+            // The end `go` wrote also records its count in default mode (re-pinned, ruling
+            // a8); a strict run stops at the hook's own point first.
             let (readings, stop) = if mode == ReadingMode::Strict {
                 (vec![], Some(point))
             } else {
-                (vec![("float-to-int-non-finite", "unspecified")], None)
+                (
+                    vec![END_COUNT, ("float-to-int-non-finite", "unspecified")],
+                    None,
+                )
             };
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
@@ -4646,15 +4668,16 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
         if reading == "neg-flip-zero" {
             readings.push(("float-zero-literal-sign", "written-sign"));
         }
+        // The end `go` wrote also records its count (re-pinned, ruling a8).
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&definition, &format!("doneF{{}}({})", float(value)))
                 ),
-                readings,
-                None
+                ReadingMode::Default,
+                &readings
             )],
             "{application}: default"
         );
@@ -4671,10 +4694,11 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
             "{:?}",
             internal_term(&definition, &format!("doneF{{}}({})", float(value)))
         );
+        // The end `go` wrote asks only its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(done.clone(), vec![], None)],
+                [ended_at(done.clone(), mode, &[])],
                 "{application}: {mode:?}"
             );
         }
@@ -4812,6 +4836,8 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
         if point == OpenPoint::FLOAT_NEG_NAN {
             readings.insert(0, ("float-nan-sign-after-negation", "sign-kept"));
         }
+        // The end `go` wrote also records its count (re-pinned, ruling a8).
+        readings.insert(0, END_COUNT);
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
             [(
@@ -4842,10 +4868,11 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
             "{:?}",
             internal_term(&definition, &format!("doneF{{}}({})", float(value)))
         );
+        // The end `go` wrote asks only its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(done.clone(), vec![], None)],
+                [ended_at(done.clone(), mode, &[])],
                 "{application}: {mode:?}"
             );
         }
@@ -4985,6 +5012,8 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             readings.clone(),
             Pick::Value(float(value)),
         );
+        // The execution's end, which `go` wrote, also records its count (re-pinned, ruling a8).
+        readings.insert(0, END_COUNT);
         assert_eq!(
             float_marks_and_readings(&application),
             (vec![], readings),
@@ -5008,10 +5037,11 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             "{:?}",
             internal_term(&definition, &format!("doneF{{}}({})", float(value)))
         );
+        // The end `go` wrote asks only its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(done.clone(), vec![], None)],
+                [ended_at(done.clone(), mode, &[])],
                 "{application}: {mode:?}"
             );
         }
@@ -5056,15 +5086,16 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
             leaf.halt_reason
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
+        // The end `go` wrote also records its count (re-pinned, ruling a8).
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&definition, &format!("doneI{{}}({})", int(0)))
                 ),
-                vec![(point.parameter_name(), "zero")],
-                None
+                ReadingMode::Default,
+                &[(point.parameter_name(), "zero")]
             )],
             "{application}: default"
         );
