@@ -723,7 +723,8 @@ labels = ["KORE-NATIVE.t797-floatformat-hex-leading-digit-rest"]
 [[default]]
 entry = "kk:t532-float-atan2"
 parameter = "atan2-argument-order"
-reading = "kk:t532-float-atan2#ordinate-first"
+point = "argument-order"
+reading = "kk:t532-float-atan2/argument-order#ordinate-first"
 labels = ["KORE-NATIVE.t532-ordinate-first"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
