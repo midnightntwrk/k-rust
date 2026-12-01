@@ -22,12 +22,15 @@
 #   entry whose carrier the written sentences meet, as at c2190.
 #   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel, read at
 #   modelOf before any step) finds the largest set of pairwise apart valued heads, {x, y, z}, three
-#   elements against two: nomodel("kk:t405-hook-attribute"). The text declares px, py and pz first, the
-#   order a greedy count meets: a set grown from each head in turn over px, py, pz, x, y, z in that order
-#   stops at two everywhere ({px, x}, {x, px}, {y, py}, ...), so kore.k before KEYSORDER5 (finBest,
-#   finPick) found no three and answered KK-NOMODEL-FINITE-APART (finApartOpen). Since KEYSORDER5 the
-#   count is an exhaustive search over the sets of pairwise apart heads up to the cap, the same for every
-#   order of the heads; c4133 is this text with x, y and z declared first.
+#   elements against two: nomodel("kk:t405-hook-attribute"). The text declares px, py and pz first: a
+#   set grown greedily from each head in turn over px, py, pz, x, y, z in that order stops at two
+#   everywhere ({px, x}, {x, px}, {y, py}, ...). Kore.k before KEYSORDER5 grew such sets (finBest,
+#   finPick) over keys_list's order of the symbol map, which no entry fixes
+#   (kk:t451-collection-member-order), found no three, and answered KK-NOMODEL-FINITE-APART
+#   (finApartOpen), here and at c4133 (measured by krust 48414cea98 krun of kore.k at a0f0827c7a and
+#   answer.ts --expect, KEYSORDER5). Since KEYSORDER5 the count is an exhaustive search over the sets of
+#   pairwise apart heads up to the cap, the same for every order of the heads; c4133 is this text with
+#   x, y and z declared first.
 
 [inputs]
 DEF = { "$file" = "c4132-keysorder5-fincount-exact-clique.kore" }

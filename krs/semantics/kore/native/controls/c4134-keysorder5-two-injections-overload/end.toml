@@ -34,7 +34,8 @@ leaves a text declaring several unruled, and no entry says which of several writ
 term. Here two are declared, so the overload match answers KK-WAVE0-S2-SEVERAL-INJECTIONS
 (ovlUpMatch at severalSyms), never a value, under FLOW.toml's expectation waiver until an entry rules
 the construct. Before KEYSORDER5 kore.k took the injection keys_list(At) met first, an order no entry
-fixes: with inj it wrote the start sumEE(a, inj(v)) and answered {c}; with inj2 it would write
+fixes: with inj it wrote the start sumEE(a, inj(v)) and answered {c} (kore.k at a0f0827c7a, krust
+48414cea98, measured: keys_list met inj first there); with inj2 it would write
 sumEE(a, inj2(v)), which r's inj(Y) does not match by any fact kore.k reads.
 '''
 

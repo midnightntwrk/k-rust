@@ -18,9 +18,12 @@
 #   so no open point bears. The end is nomodel("kk:t405-hook-attribute"), as at c2190 and c4132: a
 #   declaration order changes no sentence, so the two texts have one end.
 #   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel) finds {x, y,
-#   z}: nomodel("kk:t405-hook-attribute"). Kore.k before KEYSORDER5 reached it here too (a set grown from
-#   x over x, y, z, ... meets y and z), and not at c4132 (px, py, pz first); since KEYSORDER5 the count
-#   is the largest set of pairwise apart heads, found by an exhaustive search, the same at both orders.
+#   z}: nomodel("kk:t405-hook-attribute"). Kore.k before KEYSORDER5 grew a set from each head in turn
+#   over the heads in keys_list's order of the symbol map, an order no entry fixes
+#   (kk:t451-collection-member-order), not the text's: here it found no three and answered
+#   KK-NOMODEL-FINITE-APART, as at c4132 (measured by krust 48414cea98 krun of kore.k at a0f0827c7a and
+#   answer.ts --expect, KEYSORDER5). Since KEYSORDER5 the count is the largest set of pairwise apart
+#   heads, found by an exhaustive search over the heads in the text's order, the same for every order.
 
 [inputs]
 DEF = { "$file" = "c4133-keysorder5-fincount-clique-text-first.kore" }
