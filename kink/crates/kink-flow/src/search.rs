@@ -323,7 +323,7 @@ mod document;
 mod entries;
 mod grammar;
 mod kill;
-mod progress;
+pub(crate) mod progress;
 mod projections;
 mod session;
 mod waived;
