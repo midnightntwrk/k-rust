@@ -43,4 +43,4 @@ the end is no model.
 '''
 
 [[end]]
-nomodel = "kk:t192-sort-no-constructor"
+nomodel = ["kk:t192-sort-no-constructor"]

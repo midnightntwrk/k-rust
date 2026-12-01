@@ -41,4 +41,4 @@ under its \not, a value where the end is no model. The mutations that drop the g
 '''
 
 [[end]]
-nomodel = "kk:t192-sort-no-constructor"
+nomodel = ["kk:t192-sort-no-constructor"]

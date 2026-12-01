@@ -43,4 +43,4 @@ MODULE = "C3983-CONDNFGAPS-NG-NOJUNK-EXISTS-INST-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]

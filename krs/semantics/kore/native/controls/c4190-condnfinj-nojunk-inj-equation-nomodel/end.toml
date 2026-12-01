@@ -48,4 +48,4 @@ list, ys(z) cut by ys(w) and q under their meet, a value where the end is no mod
 '''
 
 [[end]]
-nomodel = "kk:t192-sort-no-constructor"
+nomodel = ["kk:t192-sort-no-constructor"]

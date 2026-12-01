@@ -35,4 +35,4 @@ c2093's list, found under W2's predicate and other under its \not, a value where
 '''
 
 [[end]]
-nomodel = "kk:t192-sort-no-constructor"
+nomodel = ["kk:t192-sort-no-constructor"]
