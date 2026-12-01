@@ -458,7 +458,7 @@ fn verify_binding(
                 );
             }
         }
-        rows.push(json!({"id":test.id,"initial_state":k_rust::kore::codec::to_value(&test.initial_state).map_err(|e| invalid(e.to_string()))?,"oracles":oracles}));
+        rows.push(kink_campaign::with_start_readings(json!({"id":test.id,"initial_state":k_rust::kore::codec::to_value(&test.initial_state).map_err(|e| invalid(e.to_string()))?,"oracles":oracles}), test));
     }
     let tests_digest = payload_digest(
         TEST_MANIFEST_DOMAIN,

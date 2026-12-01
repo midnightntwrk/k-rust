@@ -262,8 +262,9 @@ pub enum UnsupportedHookReason {
     /// where the application has a value in every model (`ChosenValue::defined`;
     /// `crate::evaluation`). In an execution `keys_list`, `values`, `Set2List` and `choice` of
     /// two or more items are the open point collection-member-order
-    /// (kk:t451-collection-member-order): this is also their outcome there wherever no reading is
-    /// taken, `defined` set where the collection is defined (`member_order`).
+    /// (kk:t451-collection-member-order): this is also their outcome there, in every mode, the
+    /// application itself being their value in every model, `defined` set where the collection
+    /// is defined (`member_order`).
     Unspecified {
         detail: String,
         /// The application is defined, so its `\ceil` holds although its value is not computed.
@@ -540,9 +541,9 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 #[non_exhaustive]
 pub enum ChosenClass {
     /// The order in which `keys_list`, `values` and `Set2List` list two or more items: the open
-    /// point collection-member-order (kk:t451-collection-member-order), which an execution
-    /// answers without a mark (`member_order`); the class says why an evaluation outside an
-    /// execution leaves the application unevaluated.
+    /// point collection-member-order (kk:t451-collection-member-order), where an execution
+    /// leaves the application unevaluated without a mark (`member_order`); the class says why an
+    /// evaluation outside an execution leaves it unevaluated.
     Order,
     /// The item `choice` gives of a map or set of two or more items: as for [`Self::Order`]. Also
     /// the key `choice` gives of a range map that binds two or more keys, the open point
@@ -814,9 +815,11 @@ pub enum HookOutcome<'a> {
 ///   answers it at the evaluator, recording krust's pick `least-first`, and notes no mark.
 ///
 ///   Both are the open point collection-member-order (kk:t451-collection-member-order,
-///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
-///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
-///   an execution the class leaves the application unevaluated as defined.
+///   kk:t206-collection-order-choice (3) and (5)): an execution leaves them unevaluated before
+///   this classification ([`evaluate_composed`], `member_order`) and notes no mark for them;
+///   outside an execution the class leaves the application unevaluated as defined. `values` of
+///   a map whose values are all one term is no class: every order lists that term once per
+///   binding (`map::values_are_one_term`).
 /// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
 ///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
 ///   rounded to some destination format, which no text names (`float::mixed_destination`, the
@@ -898,9 +901,11 @@ pub fn chosen_value(
         }
         // Every other `\bottom` is the application's value in every model.
         _ if matches!(outcome, HookOutcome::Bottom(_)) => None,
-        "MAP.keys_list" | "MAP.values" => {
-            fires(ChosenClass::Order, map::lists_several_items(arguments))
-        }
+        "MAP.keys_list" => fires(ChosenClass::Order, map::lists_several_items(arguments)),
+        "MAP.values" => fires(
+            ChosenClass::Order,
+            map::lists_several_items(arguments) && !map::values_are_one_term(arguments),
+        ),
         "SET.set2list" => fires(ChosenClass::Order, set::lists_several_items(arguments)),
         "MAP.choice" => fires(ChosenClass::Item, map::lists_several_items(arguments)),
         "SET.choice" => fires(ChosenClass::Item, set::lists_several_items(arguments)),
@@ -969,7 +974,7 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
     let several = |what: &str| {
         format!(
             "{hook} of two or more items {what} domains.md does not fix (the open point \
-             collection-member-order), which only an execution reads"
+             collection-member-order), so the application itself is its value in every model"
         )
     };
     match chosen.class {
@@ -1291,9 +1296,9 @@ pub(crate) enum HookDefinedness {
 /// implementation and its class gives it one ([`implementation_chosen`], `defined`); or the
 /// evaluator's verdict says so ([`evaluated_definedness`]). Also `Defined`: `choice`,
 /// `Set2List`, `keys_list` and `values` of a collection that stores two or more items, whatever
-/// they are ([`member_order_site`]): on a defined argument it has two or more members, so every
-/// reading of collection-member-order (kk:t451-collection-member-order) gives the application a
-/// member and a listing, although which one is open.
+/// they are ([`member_order_site`]): on a defined argument it has two or more members, so the
+/// application has a member and a listing in every model, although which one is open
+/// (kk:t451-collection-member-order).
 /// [`Undefined`](HookDefinedness::Undefined) and every other answer: the evaluator's verdict.
 /// The readings without an evaluation come first, since only the last evaluates the hook.
 /// A failure of the evaluator is returned: the simplifier reports it, the solver reads it as an
@@ -1309,7 +1314,7 @@ pub(crate) fn hook_definedness(
             .attributes
             .hook
             .as_deref()
-            .is_some_and(|hook| member_order_site(hook, arguments).is_some()),
+            .is_some_and(|hook| member_order_site(hook, arguments)),
         _ => false,
     };
     if defined_on_every_argument(definition, term)
@@ -1667,22 +1672,16 @@ fn evaluate_composed(
     }
     // The member `choice` gives of a collection of two or more items, and the order in which
     // `Set2List`, `keys_list` and `values` list two or more, are the open point
-    // collection-member-order, which an execution answers (`member_order`); every other
-    // evaluation leaves them as below.
+    // collection-member-order, where an execution leaves the application unevaluated
+    // (`member_order`); every other evaluation leaves them as below.
     if mode == Some(EvaluationMode::Execution)
-        && let Some(site) = member_order_site(hook, arguments)
-        && let [collection] = arguments
-        && match site {
-            MemberOrder::ValueOrder => matches!(result, BuiltinResult::Value(_)),
-            MemberOrder::Elsewhere => {
-                matches!(
-                    result,
-                    BuiltinResult::Value(_) | BuiltinResult::NotApplicable
-                )
-            }
-        }
+        && member_order_site(hook, arguments)
+        && matches!(
+            result,
+            BuiltinResult::Value(_) | BuiltinResult::NotApplicable
+        )
     {
-        return evaluation.exit(member_order(hook, collection, site, result));
+        return evaluation.exit(Ok(member_order(hook)));
     }
     let outcome = composed_outcome(&result, provided.as_ref());
     // Every scoped site's hook is named in `chosen_value`, so its `\bottom` is never taken as
@@ -1704,8 +1703,8 @@ fn evaluate_composed(
     // outcome.
     let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
     if let Some(chosen) = chosen {
-        // An execution answers the member and the order of a collection of two or more items as
-        // the open point collection-member-order above, and the key `choice` gives of a range
+        // An execution leaves the member and the order of a collection of two or more items
+        // unevaluated at the open point collection-member-order above, and answers the key `choice` gives of a range
         // map of two or more keys at the open point rangemap-choice-which-key, in its evaluator
         // (`rangemap::chosen_key`), which records the reading: none of them is marked.
         let answered_at_its_row = hook == "RANGEMAP.choice";
@@ -1723,7 +1722,7 @@ fn evaluate_composed(
         // described domain) is
         // computed only inside an execution, which runs a program and may take any outcome the
         // definition admits (the listing order and the item, collection-member-order, are
-        // answered above instead, kk:t451-collection-member-order). Elsewhere a verdict that read it would hold only in k-rust's
+        // left unevaluated above instead, kk:t451-collection-member-order). Elsewhere a verdict that read it would hold only in k-rust's
         // choice, not in every model of the definition, so the application stays unevaluated
         // (`crate::evaluation`): defined where every model gives it a value and every argument
         // is defined, of unknown definedness otherwise (`ChosenValue::defined`). The outcome is
@@ -3450,111 +3449,59 @@ pub(crate) fn gives_an_answer(result: &HookResult<BuiltinResult>) -> bool {
     }
 }
 
-/// What krust's evaluator gives of `SET.choice`, `MAP.choice`, `SET.set2list`, `MAP.keys_list`
-/// or `MAP.values` of a collection that stores two or more items, as the reading `value-order`
-/// of collection-member-order (kk:t451-collection-member-order) reads it ([`member_order`]).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum MemberOrder {
-    /// A closed collection of the library's `Set` (element sort `KItem`) or a map whose key
-    /// sort is `KItem`, every element (key) constructor-like: krust's stored order, `Term`'s
-    /// structural order (variant rank, then fields; a domain value by its sort, then its
-    /// canonical text's raw bytes), is a total order on those `KItem` values, one for every such
-    /// collection, so the evaluator's least member and increasing listing are value-order's.
-    ValueOrder,
-    /// Any other collection of two or more stored items: an element (key) that is not
-    /// constructor-like (a variable, an unevaluated function application), an opaque rest, or
-    /// an element (key) sort other than `KItem` (a cell collection, any other `SET.Set` sort).
-    /// The result exists, but krust's order there is no order on `KItem` values: a member held
-    /// at a sort `Zed` as a constructor application precedes every injected one, while their
-    /// `KItem` images compare by their source sorts.
-    Elsewhere,
-}
-
-/// Where `hook` applied to `arguments` depends on collection-member-order: one of the five hooks
-/// above, applied to a collection that stores two or more items. `None` elsewhere, and at a
+/// Whether `hook` applied to `arguments` depends on collection-member-order
+/// (kk:t451-collection-member-order): `SET.choice`, `MAP.choice`, `SET.set2list`,
+/// `MAP.keys_list` or `MAP.values` applied to a collection that stores two or more items,
+/// except `values` of a closed map whose values are all one term, whose listing is that term
+/// once per binding in every order ([`map::values_are_one_term`]). `false` elsewhere, and at a
 /// collection of fewer stored items (with an opaque rest it may hold one member, so the
 /// application waits for an instance).
-fn member_order_site(hook: &str, arguments: &[Term]) -> Option<MemberOrder> {
+fn member_order_site(hook: &str, arguments: &[Term]) -> bool {
     match hook {
         "SET.choice" | "SET.set2list" => set::member_order_site(arguments),
+        "MAP.values" if map::values_are_one_term(arguments) => false,
         "MAP.choice" | "MAP.keys_list" | "MAP.values" => map::member_order_site(arguments),
-        _ => None,
+        _ => false,
     }
 }
 
-/// An execution's answer at the open point collection-member-order
-/// (kk:t451-collection-member-order; kk:t206-collection-order-choice (3) and (5)): `hook` of the
-/// collection `at`, which stores two or more items, where the evaluator gave `result` (krust's
-/// least member or increasing listing, or no result at a collection it does not order).
+/// An execution's outcome at the open point collection-member-order
+/// (kk:t451-collection-member-order; kk:t206-collection-order-choice (3) and (5)): `hook` of a
+/// collection that stores two or more items ([`member_order_site`]).
 ///
-/// - Where krust's order is one ([`MemberOrder::ValueOrder`]) a default-mode run takes
-///   `value-order`, records it, and gives the evaluator's result, which rests on it: a strict
-///   run stops there, taking no reading.
-/// - Elsewhere ([`MemberOrder::Elsewhere`]) the application has a value in every reading where
-///   the collection has one (a collection of two or more members has a member and a listing),
-///   but no registered reading gives the one krust would compute, so it is left unevaluated.
-///   That answer rests on no reading: it holds in every one, so in every mode and scope nothing
-///   is recorded and nothing stops (ruling a8: a hook records or stops only where its answer
-///   rests on the reading).
-/// - Work that must hold in every reading (a withholding scope) and work in no scope, which is
-///   no default mode, leave it unevaluated at a [`MemberOrder::ValueOrder`] collection too.
+/// The text gives the application exactly one value, a member of the collection or a listing of
+/// it, the same for the same collection (the hooks are functions of the collection alone), and
+/// names none: which member, or which order, differs between the interpretations of every
+/// reading of the point, `value-order` included, whose one total order on `KItem` is one the
+/// interpretation fixes and the text does not name. So no value krust could compute holds in
+/// every model, while the application itself denotes the right element in each one. The outcome
+/// is the application left unevaluated, the end it gives in every model of every reading
+/// (ruling a8, 2026-11-30): it rests on no reading, so in every mode, scope and seed nothing is
+/// recorded and nothing stops, and an evaluation that reads only the application's definedness
+/// (`crate::path_facts::suspend`) reads this same outcome.
 ///
-/// An application left unevaluated is `defined` only where the collection is defined by its own
+/// The application left unevaluated is `defined` only where the collection is defined by its own
 /// construction (`arguments_defined`). Application is pointwise: a collection one of whose items
 /// denotes nothing denotes nothing, and so does its `choice` or listing, in every reading, so
 /// over a residual partial application among the items (or a map's values) the application's
-/// definedness is that item's, which the point does not decide.
-/// - Under a `choice_sampling` seed the evaluator gave another model's member or listing,
-///   chosen per application, which is no value-order: a default-mode run takes it, recording no
-///   reading (and no mark); a strict run still stops.
-/// - An evaluation that reads only the application's definedness (`crate::path_facts::suspend`)
-///   reads what holds in every reading, since every reading of the point gives the application
-///   a value ([`definedness_holds_in_every_reading`], the rule of every discarded operand): it
-///   neither stops nor records, and counts as answering the point so that no cache serves its
-///   result to a read of the value (`open_point::holds_in_every_reading`).
+/// definedness is that item's, which the point does not decide. At a defined collection of two
+/// or more members the application is defined, whatever its symbol's declaration says: the
+/// collection has a member and a listing.
 ///
-/// The marks `order` and `item` ([`ChosenClass::Order`], [`ChosenClass::Item`]) are no longer
-/// noted by an execution: a mark no registry row names would be a silent pick. Outside an
-/// execution those classes still say why the application is left unevaluated (`Proof`).
-fn member_order(
-    hook: &str,
-    at: &Term,
-    site: MemberOrder,
-    result: BuiltinResult,
-) -> HookResult<BuiltinResult> {
-    use crate::open_point::{Answer, OpenPoint, VALUE_ORDER, answer};
-    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
-    if definedness_holds_in_every_reading(point) {
-        return Ok(result);
-    }
-    let sampled = choice_sampling::seed().is_some();
-    let reading = (site == MemberOrder::ValueOrder && !sampled).then(|| {
-        crate::open_point::parameter_reading!(OpenPoint::COLLECTION_MEMBER_ORDER, VALUE_ORDER)
-    });
-    let unspecified = || {
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            detail: format!(
-                "{hook} of two or more items is at the open point {point}, whose reading \
-                 value-order krust computes only on a closed collection of constructor-like \
-                 KItem members"
-            ),
-            defined: arguments_defined(),
-            defined_at_defined_arguments: true,
-            point: Some(point),
-        })
-    };
-    if site == MemberOrder::Elsewhere {
-        return Ok(unspecified());
-    }
-    match answer(point, reading.as_slice()) {
-        Answer::Open => Err(BuiltinError::OpenPoint {
-            point,
-            term: at.clone(),
-        }
-        .into()),
-        Answer::Withhold => Ok(unspecified()),
-        Answer::Read => Ok(result),
-    }
+/// The marks `order` and `item` ([`ChosenClass::Order`], [`ChosenClass::Item`]) are not noted
+/// by an execution: no value is taken. Outside an execution those classes still say why the
+/// application is left unevaluated (`Proof`).
+fn member_order(hook: &str) -> BuiltinResult {
+    let point = crate::open_point::OpenPoint::COLLECTION_MEMBER_ORDER;
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail: format!(
+            "{hook} of two or more items is one member or listing that K's text names none of \
+             (the open point {point}), so the application itself is its value in every model"
+        ),
+        defined: arguments_defined(),
+        defined_at_defined_arguments: true,
+        point: Some(point),
+    })
 }
 
 /// Whether an evaluator's open point is answered at the application itself (every point a
@@ -4941,6 +4888,37 @@ fn reads_as_builtin(sort: &Sort, builtin: BuiltinSort, kind: DomainKind) -> bool
                 .as_ref()
                 .is_some_and(|sorts| crate::definition::has_domain_in(sorts, sort, kind))
         })
+}
+
+/// Whether a domain value of `sort` is known to be no Int, in the definition under evaluation
+/// ([`HookSorts`]): `sort` is a builtin domain by its hook other than `Int`, and shares no subsort
+/// with any sort of the definition that is `Int`'s (by its hook, or by `SortInt`'s name), so no
+/// injection of one of its values into a common supersort is an Int's (kk:t401-inj-ctor-distinct
+/// (2)). `false` outside such a scope, at a sort of no builtin domain, and wherever the order
+/// does not decide an overlap.
+pub(super) fn domain_apart_from_int(sort: &Sort, graph: &SortGraph) -> bool {
+    if sort.is_builtin(BuiltinSort::Int) {
+        return false;
+    }
+    HOOK_SORTS.with_borrow(|sorts| {
+        let Some(sorts) = sorts.as_ref() else {
+            return false;
+        };
+        if !crate::definition::domain_kind_in(sorts, sort)
+            .is_some_and(|kind| kind != DomainKind::Int)
+        {
+            return false;
+        }
+        sorts
+            .iter()
+            .filter(|(_, info)| info.parameters.is_empty())
+            .map(|(name, _)| Sort::simple(name.clone()))
+            .filter(|other| {
+                other.is_builtin(BuiltinSort::Int)
+                    || crate::definition::has_domain_in(sorts, other, DomainKind::Int)
+            })
+            .all(|int| graph.known_overlap(sort, &int) == Some(false))
+    })
 }
 
 pub(super) fn read_bool(term: &Term) -> Option<bool> {

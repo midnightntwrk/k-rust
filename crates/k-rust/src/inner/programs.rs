@@ -208,10 +208,12 @@ impl ParsedProgram {
         &self.0
     }
 
-    /// The typed parser term, handed to macro expansion by
-    /// [`crate::kompile::MacroExpansionDefinition::expand_program`].
-    pub(crate) fn into_typed_term(self) -> Term {
-        self.0
+    /// The typed parser term with the readings its parse rests on ([`Self::readings`]), handed
+    /// to macro expansion by [`crate::kompile::MacroExpansionDefinition::expand_program`]. The
+    /// term is the text's term only under those readings, so whatever takes the term takes them
+    /// with it: no accessor gives the term by value without them.
+    pub(crate) fn into_parts(self) -> (Term, Vec<ParameterReading>) {
+        (self.0, self.1)
     }
 }
 
