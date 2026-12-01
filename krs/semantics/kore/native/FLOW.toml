@@ -397,8 +397,9 @@ reason = "depends on c1221's waived expectation: taken, the unread axiom at S no
 # mutant, the set left unclosed (t423-condnf-unread-closure-dropped), measured once at c1222 under
 # UNSTG2's kore.k (UNSTG3): it splits and answers {\and(c, \ceil(\and(k(a), k(b)))), \and(k(b),
 # \not(k(a)))}, which in every model of the text, where k(a) = p(d1) = p(d2) = k(b), denotes {c}: a
-# difference of form only, no kill (k-rust-a8's CTORPREM), so CONDNFINJ's retirement of the mutant
-# as equivalent stands, and its entry is removed here as on main.
+# difference of form only, no kill (k-rust-a8's CTORPREM). Its entry is removed here as on main,
+# where CONDNFINJ retired it as equivalent (measured equal, a8's ruling of 2026-12-01); under
+# UNSTG2's closure that equivalence is argued at c1222 only (c1222 and c3572 run), not re-measured.
 
 # CONDNFNARROW (k-rust-a8's ruling of 2026-11-30): a no-junk sentence at a sort apart from the fact
 # is set aside only where it has a base (rule t423-condnf-nojunk-apart) and, since CONDNFNARROW2
@@ -439,7 +440,8 @@ reason = "the no-junk sentence \\or{D}(d1, \\bottom{D}()) makes d2 d1's element,
 # ruling G1b of 2026-12-02) kore.k derives what the equation decides: the ground congruence closure
 # of the equations meeting the fact's closed set puts the start and k(a) in one class, the start one
 # value, so k(a) matches it (rule t12-ctor-equation-closure-meets), and at c it leaves c meeting k(a)
-# open, so the gate takes the split there (rule t423-condnf-cc-open). Both reach their ends and are
+# open, so the gate takes the split there (rule t423-condnf-cc-open; argued from the rules, not
+# measured: unstg2-cc-open-dropped was run at c1660's family only). Both reach their ends and are
 # no longer waived (mac-worker krust krun of 0bc88b4a5f's kore.k plus answer.ts --expect, UNSTG2).
 
 # READCTOR6 (k-rust-a8's condition of 2026-11-30 on READCTOR5's stand for every way the verdict can
