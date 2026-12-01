@@ -5920,3 +5920,27 @@ misunderstanding = "UNSTATED: the rule t423-tok-at-most-held is removed: at STRI
   file = "kore.k"
   find = '''rule [t423-tok-at-most-held]: tokOff(tcAtMost) => hRest'''
   replace = '''rule [t423-tok-at-most-held]: tokOff(tcAtMost) => hTicket(ticketUnstated())'''
+
+[[mutation]]
+id = "unstg1-nojunk-generated-dropped"
+misunderstanding = "UNSTG1: the rule t423-condnf-nojunk-generated is removed: a no-junk sentence that meets the split's closed set is held as bearing on the split's fact even where it has a base, no over-count and its sort in the set, as if a sentence stating only that every element of S is a generator's value could decide whether one ground term meets another. By meaning it cannot: cutting S's carrier to the elements the generators build keeps every ground term's value and every other sentence, so the sentence adds no fact and removes no model (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)). Expected killer native/controls/c99-kerr-t100-unit-unruled: under the rule its conditioned list; removed, unsupported(\"KK-WAVE0-L3-UNSTATED\"). A ticket is no kill (a8's OVERASK): survivor, needs killer (UNSTG1, 2026-12-02)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
+  replace = '''    requires false andBool njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
+
+[[mutation]]
+id = "t192-nojunk-empty-dropped"
+misunderstanding = "UNSTG1: the rule t192-nojunk-empty is removed: a written no-junk sentence all of whose disjuncts are \\bottom is not read as leaving the text no model, as if a sentence at a sort no run term is written at could not bear on the run's end. By meaning the sentence denotes the empty set, an axiom holds only where it denotes the whole carrier, and every carrier is non-empty (kk:t192-sort-no-constructor (1), (3), settled): no model. Expected killer native/controls/c4485-unstg1-nojunk-empty-step-nomodel: under the rule nomodel(kk:t192-sort-no-constructor); removed, the run steps a to b and answers {b}, a value where the end is no model"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t192-nojunk-empty]: njEmptyAt(_, \or { _:KoreSort } ( Ds:KorePatterns )) => true'''
+  replace = '''  rule [t192-nojunk-empty]: njEmptyAt(_, \or { _:KoreSort } ( Ds:KorePatterns )) => false'''
+
+[[mutation]]
+id = "t192-nojunk-apart-term-dropped"
+misunderstanding = "UNSTG1: the rule t192-nojunk-apart-term is removed: a written no-junk sentence of nullary generators beside a valued term of its sort written apart from every generator is not read as leaving the text no model, as if the term could lie outside the generators' union. By meaning the sentence makes the carrier that union (kk:t192-sort-no-constructor (3)), the term is non-empty (its written one-value axiom's at-least part, kept by every reading of kk:t400-ctor-functional) and shares no element with any generator (written): no model. Expected killer native/controls/c4486-unstg1-nojunk-apart-term-step-nomodel: under the rule nomodel(kk:t192-sort-no-constructor); removed, the run steps a to b and answers {b}, a value where the end is no model"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))'''
+  replace = '''    => false'''

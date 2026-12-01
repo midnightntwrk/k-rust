@@ -889,3 +889,10 @@ t468-any-member-taken-logstring = ["defaults"]
 # UNSTATED: string2token's held application at a function{}() symbol with no one value written
 # replaced by the missing fact's ticket (kk:t423-unstated-fact-conditional-end (5); t244 (5)).
 unstated-tok-at-most-ticket = ["ends"]
+# UNSTG1: the split gate's set-aside of a no-junk sentence meeting the closed set, with a base and no
+# over-count, removed (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)).
+unstg1-nojunk-generated-dropped = ["ends"]
+# UNSTG1: the whole-text no model of a no-junk sentence of \bottom alone, and of one of nullary
+# generators beside a valued term apart from each, removed (kk:t192-sort-no-constructor (1), (3)).
+t192-nojunk-empty-dropped = ["ends"]
+t192-nojunk-apart-term-dropped = ["ends"]

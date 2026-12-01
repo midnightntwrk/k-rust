@@ -5675,7 +5675,69 @@ module KORE-NATIVE
   rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
   rule <k> finMintBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(SetItem(finMintEntry())) </answer>
-  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => njNoModelBy(njNoModelIn(cxFa(Cx), cxSens(Cx)), Cx, S, P) </k>
+  // Then a written no-junk sentence that empties its sort (UNSTG1). An \or{S}(D1, .., Dn) axiom holds
+  // in a model only where it denotes all of S's carrier, a disjunction denoting the union of its
+  // disjuncts (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled),
+  // and every carrier is non-empty (t192 (1), settled). Two forms leave no model, read from written
+  // sentences alone, so under every reading of every entry:
+  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty]): the sentence denotes the empty set,
+  //     so S's carrier would be empty (c3571);
+  //   - every disjunct but \bottom is a nullary application g{}() (no \exists prefix), and a nullary
+  //     symbol c of result sort S, no disjunct of the sentence, has a written one-value axiom and a
+  //     written apart sentence against each of those g (rule [t192-nojunk-apart-term]): c's term is
+  //     non-empty (the axiom's at-least part, which every reading of kk:t400-ctor-functional keeps),
+  //     lies within S's carrier, which is the union of the g's terms, and shares no element with any
+  //     of them (the apart sentences), so it is empty (c3573: c apart from a and b, \or{D}(a, b,
+  //     \bottom{D}())). Neither reads a count or the at-most part of a one-value axiom.
+  // Such a sentence leaves the text no model whatever the run applies (k-rust-a8's CTORPREM3 ruling:
+  // a no-junk sentence's effect is whole-text), so the check stands with the other whole-text no-model
+  // checks, before the tickets, and the answer is nomodel(kk:t192-sort-no-constructor), the entry
+  // whose settled clauses state it.
+  syntax KItem ::= njNoModelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(njNoModelBy)]
+  rule <k> njNoModelBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem("kk:t192-sort-no-constructor")) </answer>
+  rule <k> njNoModelBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  syntax Bool ::= njNoModelIn(Facts, List)                    [function, total, symbol(njNoModelIn)]
+                | njEmptyAt(Facts, KorePattern)               [function, total, symbol(njEmptyAt)]
+                | njAllBottom(KorePatterns)                   [function, total, symbol(njAllBottom)]
+                | njApartTermIn(Facts, KoreSort, List, List)  [function, total, symbol(njApartTermIn)]
+                | njApartTerm(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(njApartTerm)]
+                | njApartAll(Set, KoreSymbolId, List)         [function, total, symbol(njApartAll)]
+  syntax List ::= njNullaryGens(KorePatterns)                 [function, total, symbol(njNullaryGens)]
+  syntax KItem ::= njNotNullary() [symbol(njNotNullary)]
+  rule njNoModelIn(_, .List) => false
+  rule njNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njEmptyAt(Fa, P) orBool njNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njNoModelIn(Fa, ListItem(_) L) => njNoModelIn(Fa, L) [owise]
+  rule [t192-nojunk-empty]: njEmptyAt(_, \or { _:KoreSort } ( Ds:KorePatterns )) => true
+    requires njAllBottom(Ds)
+  rule [t192-nojunk-apart-term]: njEmptyAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))
+    requires notBool njAllBottom(Ds) andBool notBool njNotNullary() in listSet(njNullaryGens(Ds))
+  rule njEmptyAt(_, _) => false [owise]
+  rule njAllBottom(.KorePatterns) => true
+  rule njAllBottom(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njAllBottom(Ds)
+  rule njAllBottom(_) => false [owise]
+  // The nullary generators of the disjuncts, njNotNullary() where a disjunct is neither \bottom nor
+  // a nullary application with no sort argument.
+  rule njNullaryGens(.KorePatterns) => .List
+  rule njNullaryGens(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njNullaryGens(Ds)
+  rule njNullaryGens(`kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns), Ds:KorePatterns)) => ListItem(G) njNullaryGens(Ds)
+  rule njNullaryGens(`kore'Patterns`(_:KorePattern, Ds:KorePatterns)) => ListItem(njNotNullary()) njNullaryGens(Ds) [owise]
+  rule njApartTermIn(_, _, _, .List) => false
+  rule njApartTermIn(Fa, S:KoreSort, Gs, ListItem(C:KoreSymbolId) L) => njApartTerm(Fa, S, C, Gs) orBool njApartTermIn(Fa, S, Gs, L)
+  rule njApartTermIn(Fa, S:KoreSort, Gs, ListItem(_) L) => njApartTermIn(Fa, S, Gs, L) [owise]
+  rule njApartTerm(facts(Fu, Di, _, _, Sy), S:KoreSort, C:KoreSymbolId, Gs)
+    => njNullaryAt({Sy:Map [ C ]}:>SymDecl, S) andBool C in Fu andBool notBool C in listSet(Gs) andBool njApartAll(Di, C, Gs)
+    requires C in_keys(Sy)
+  rule njApartTerm(_, _, _, _) => false [owise]
+  syntax Bool ::= njNullaryAt(SymDecl, KoreSort) [function, total, symbol(njNullaryAt)]
+  rule njNullaryAt(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), S:KoreSort) => R ==K S
+  rule njNullaryAt(_, _) => false [owise]
+  rule njApartAll(_, _, .List) => true
+  rule njApartAll(Di, C:KoreSymbolId, ListItem(G:KoreSymbolId) L) => (dpair(C, G) in Di orBool dpair(G, C) in Di) andBool njApartAll(Di, C, L)
+  rule njApartAll(_, _, _) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
