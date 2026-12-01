@@ -33,9 +33,10 @@ use apply::{
 };
 use execute::execute_using;
 pub(crate) use execute::{
-    Sibling, UndefinedDecision, UndefinedGroup, UndefinedPart, decide_undefined_step,
-    entry_undefined_part, note_undefined_result, sibling_undefined_parts, simplify_leaf_pattern,
-    simplify_result_pattern, successor_undefinedness,
+    SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
+    UndefinedPart, decide_undefined_step, entry_undefined_part, note_undefined_result,
+    sibling_undefined_parts, simplify_leaf_pattern, simplify_result_pattern,
+    successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
@@ -57,8 +58,8 @@ use recover::{
     solve_collection_remainders_with_narrowing,
 };
 pub(crate) use recover::{
-    RecoveredMatch, collection_unification_definedness, functional_pattern_node,
-    is_functional_pattern, recover_indeterminate_match,
+    RecoveredMatch, collection_unification_definedness, functional_pattern_node_owing,
+    functional_pattern_owing, is_functional_pattern, recover_indeterminate_match,
 };
 use roles::{Applicability, Remainder};
 pub use state_match::{
@@ -231,7 +232,29 @@ pub struct AppliedRule {
     /// instances may match the same subject, so the step's successors through it are not shown
     /// complete (`step::with_instance_alternative`). `None` for a match whose bindings are forced.
     pub(crate) instance_head: Option<crate::term::Name>,
+    /// What fixes the count of the applications the rule's right side as written makes of
+    /// symbols kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`),
+    /// `None` where it makes none: the step asks it once its answer is settled
+    /// (`step::with_successor_count`). `Debug` leaves it out: it is read of the rule alone.
+    pub(crate) written_count: Option<crate::term::WrittenSelectedCount>,
+    /// The rule's right side as written, kept where `written_count` is `Some`: the step asks the
+    /// count only of the applications its successor holds that the match did not bind
+    /// (`Term::introduced_selected_count`), which needs the nodes the rule writes.
+    pub(crate) written_right_side: WrittenRightSide,
 }
+
+/// The right side a candidate's rule writes ([`AppliedRule::written_right_side`]). It is read
+/// of the rule alone: equality ignores it, as `Debug` does.
+#[derive(Clone, Default)]
+pub(crate) struct WrittenRightSide(pub(crate) Option<Term>);
+
+impl PartialEq for WrittenRightSide {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for WrittenRightSide {}
 
 impl AppliedRule {
     /// The rule, as a contradicted claim its successor's normalization observes names it.

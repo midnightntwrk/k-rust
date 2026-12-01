@@ -41,9 +41,13 @@ pub(crate) fn map_match(
         return Ok(None);
     }
     let mut purity = super::reading::Builder::new(definition);
-    if !purity.pure(subject)? || !purity.pure(pattern)? {
+    // Both sides' constructor readings are asked once the witness is built, where the match
+    // takes the answer that rests on them (ruling a8, which sites ask t400 (3)).
+    let (Some(subject_owed), Some(pattern_owed)) =
+        (purity.purity(subject)?, purity.purity(pattern)?)
+    else {
         return Ok(None);
-    }
+    };
     let mut remaining = 16_384usize;
     let mut values = Vec::with_capacity(entries.len());
     let mut rest = subject.clone();
@@ -92,7 +96,10 @@ pub(crate) fn map_match(
         Predicate::Ceil(witness.clone()),
         Predicate::Equals(witness.clone(), subject.clone()),
     ]);
-    Ok(Some((witness, guards)))
+    Ok(subject_owed
+        .join(pattern_owed)
+        .read()
+        .then_some((witness, guards)))
 }
 
 #[cfg(test)]

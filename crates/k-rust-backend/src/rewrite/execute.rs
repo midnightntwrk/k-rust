@@ -4776,6 +4776,64 @@ impl SuccessorNormalization {
             diagnostic::emit(diagnostic);
         }
     }
+
+    /// Whether this is the normalization of `successor`, a candidate's successor as its step
+    /// built it: a normalization of another pattern stands for nothing there.
+    pub(crate) fn is_of(&self, successor: &Pattern) -> bool {
+        self.built == *successor
+    }
+
+    /// The normalized successor's term; `None` when the constraints are `\bottom`.
+    pub(crate) fn term(&self) -> Option<&crate::term::Term> {
+        self.term.as_ref().map(|term| &term.simplified.term)
+    }
+
+    /// This normalization's phases as a search's own normalization of `successor`, the state it
+    /// dequeued, takes them instead of repeating them (`search`), with the diagnostics each
+    /// emitted: `None` unless the normalization is of `successor` and each phase ran on the
+    /// input the search's would. A search simplifies the constraints as they stand, then the term
+    /// under the simplified constraints, with no console. This normalization normalizes the
+    /// substitution among the constraints before each phase ([`normalize_pattern_substitution`])
+    /// and a search does not, so it stands for the search's phases only where neither the
+    /// successor's constraints nor the simplified ones hold a substitution: there both
+    /// normalizations of the substitution leave the pattern as it is. The term phase is `None`
+    /// where this normalization has none, or ran it with a console.
+    pub(crate) fn search_phases(
+        &self,
+        successor: &Pattern,
+        sorts: &crate::matching::SortGraph,
+    ) -> Option<SearchPhases> {
+        let unsubstituted = |constraints: &[Predicate]| {
+            crate::substitution::extract_substitution(constraints, sorts)
+                .0
+                .is_empty()
+        };
+        if !self.is_of(successor)
+            || !unsubstituted(&successor.constraints)
+            || !unsubstituted(&self.constraints)
+        {
+            return None;
+        }
+        Some(SearchPhases {
+            constraints: self.constraints.clone(),
+            constraint_diagnostics: self.constraint_diagnostics.clone(),
+            term: self
+                .term
+                .as_ref()
+                .filter(|term| term.io.is_none())
+                .map(|term| (term.simplified.clone(), term.diagnostics.clone())),
+        })
+    }
+}
+
+/// A step's normalization of a successor as a search's own normalization of the state takes it
+/// ([`SuccessorNormalization::search_phases`]).
+pub(crate) struct SearchPhases {
+    /// The simplified constraints.
+    pub(crate) constraints: Vec<Predicate>,
+    pub(crate) constraint_diagnostics: Vec<BackendDiagnostic>,
+    /// The term simplified under `constraints`, and its diagnostics.
+    pub(crate) term: Option<(Simplification, Vec<BackendDiagnostic>)>,
 }
 
 impl std::fmt::Debug for SuccessorNormalization {
@@ -4819,6 +4877,29 @@ pub(crate) fn normalize_successor(
         solver,
         io,
         ResultClaim::Note,
+    )
+    .map(|(check, _)| check)
+}
+
+/// [`normalize_successor`] noting nothing of a result term found `\bottom`: a check made before
+/// the successor's own normalization, which notes it where the check leaves the successor to
+/// normalize itself (`step::with_successor_count`).
+pub(crate) fn normalize_successor_unnoted(
+    definition: &BackendDefinition,
+    successor: &Pattern,
+    base: &[Predicate],
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    io: Option<&ExecutionIoState>,
+) -> Stoppable<SuccessorCheck> {
+    normalize_successor_with(
+        definition,
+        successor,
+        base,
+        options,
+        solver,
+        io,
+        ResultClaim::Report,
     )
     .map(|(check, _)| check)
 }

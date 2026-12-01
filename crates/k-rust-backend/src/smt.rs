@@ -478,7 +478,7 @@ pub struct TranslationState {
     /// The scope index of each `let` name and bound variable name of an open scope, which a
     /// text referring to it must lie inside (`text_level`).
     name_levels: FxHashMap<String, usize>,
-    eligible_operands: FxHashMap<Term, bool>,
+    eligible_operands: FxHashMap<Term, Option<crate::term::ConstructorCountAsks>>,
     word_predicates: BTreeMap<Predicate, SExpr>,
     word_demands: BTreeSet<Predicate>,
     #[cfg(any(feature = "z3", test))]
@@ -530,6 +530,10 @@ pub struct TranslationState {
     counter: usize,
     /// The exactness of everything translated so far; lowered by each site that approximates.
     exactness: Exactness,
+    /// The constructor readings the operands read as one value each owe
+    /// (`Self::eligible_operand`), asked only where the translation is otherwise exact
+    /// (`Self::exactness`).
+    owed_counts: crate::term::ConstructorCountAsks,
     /// Whether the translation has written text it did not author (`Self::write_foreign_text`).
     foreign_text: bool,
 }
@@ -598,13 +602,24 @@ impl TranslationState {
             bound_variables: Vec::new(),
             counter: 1,
             exactness: Exactness::Exact,
+            owed_counts: crate::term::ConstructorCountAsks::default(),
             foreign_text: false,
         }
     }
 
     /// The exactness of everything this state has translated and declared so far.
+    ///
+    /// An eligible operand is read as one SMT value (`Self::eligible_operand`), which takes each
+    /// constructor in it whose at most one value rests on a reading as one element. A model of
+    /// the translation is read as a K valuation only where it is `Exact`
+    /// (`TranslatedQuery::model_mappings`); an `Approximate` one serves refutation and takes
+    /// nothing from its model. So the readings owed are asked here, only where the translation
+    /// is otherwise `Exact` (ruling a8, which sites ask t400 (5)); not read, it is `Approximate`.
     pub fn exactness(&self) -> Exactness {
-        self.exactness
+        match self.exactness {
+            Exactness::Exact if !self.owed_counts.read() => Exactness::Approximate,
+            exactness @ (Exactness::Exact | Exactness::Approximate) => exactness,
+        }
     }
 
     fn approximate(&mut self, exactness: Exactness) {
@@ -1412,9 +1427,12 @@ impl TranslationState {
             if self.eligible_operands.contains_key(&term) {
                 continue;
             }
-            let local = (crate::rewrite::functional_pattern_node(&term)
-                || matches!(term.kind(), TermKind::And(..)))
-                && match term.kind() {
+            let local = crate::rewrite::functional_pattern_node_owing(&term)
+                .or_else(|| {
+                    matches!(term.kind(), TermKind::And(..))
+                        .then(crate::term::ConstructorCountAsks::default)
+                })
+                .filter(|_| match term.kind() {
                     TermKind::Application { symbol, .. } => {
                         !symbol.attributes.binder
                             && !symbol.attributes.macro_or_alias
@@ -1427,23 +1445,34 @@ impl TranslationState {
                     | TermKind::Map { .. }
                     | TermKind::List { .. }
                     | TermKind::Set { .. } => true,
-                };
-            if !local {
-                self.eligible_operands.insert(term, false);
+                });
+            let Some(local) = local else {
+                self.eligible_operands.insert(term, None);
                 continue;
-            }
+            };
             let children = crate::deferred::children(&term);
             if visited || children.is_empty() {
-                let eligible = children
-                    .iter()
-                    .all(|child| self.eligible_operands.get(*child) == Some(&true));
+                let eligible = children.iter().try_fold(local, |owed, child| {
+                    self.eligible_operands
+                        .get(*child)
+                        .copied()
+                        .flatten()
+                        .map(|of| owed.join(of))
+                });
                 self.eligible_operands.insert(term, eligible);
             } else {
                 pending.push((term.clone(), true));
                 pending.extend(children.into_iter().map(|child| (child.clone(), false)));
             }
         }
-        self.eligible_operands.get(term) == Some(&true)
+        // The memo holds structure alone. What an operand taken as eligible owes is kept and
+        // asked only where the translation is otherwise exact (`Self::exactness`; ruling a8,
+        // which sites ask t400 (5)); a decline relies on nothing.
+        let Some(owed) = self.eligible_operands.get(term).copied().flatten() else {
+            return false;
+        };
+        self.owed_counts = self.owed_counts.join(owed);
+        true
     }
 
     fn congruence_head(&mut self, term: &Term) -> Option<CongruenceHead> {
@@ -5905,6 +5934,48 @@ mod tests {
             "SMT-1"
         );
         assert_eq!(translation.predicate_mappings.len(), 1);
+    }
+
+    /// An operand read as one SMT value owes the `one-value` of a constructor in it whose count
+    /// no written sentence states; the translation asks it only where it is otherwise `Exact`
+    /// (ruling a8, which sites ask t400 (5)). Owed by an `Approximate` translation, nothing is
+    /// asked: a strict run does not stop and a default run records nothing. The contrast differs
+    /// only in the translation's exactness: owed by an `Exact` one, a strict run stops at the
+    /// point and the translation is `Approximate`, a default run records `one-value` and it
+    /// stays `Exact`.
+    #[test]
+    fn an_operands_constructor_count_is_asked_only_by_an_exact_translation() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let symbol = Symbol::constructor("c", vec![], Sort::simple("SortS"));
+        let owed = crate::term::ConstructorCountAsks::of_symbol(&symbol.attributes);
+        let state = |exactness| {
+            let mut state = TranslationState::new();
+            state.exactness = exactness;
+            state.owed_counts = owed;
+            state
+        };
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(
+            state(Exactness::Approximate).exactness(),
+            Exactness::Approximate
+        );
+        assert_eq!(strict.opened(), None);
+        assert_eq!(state(Exactness::Exact).exactness(), Exactness::Approximate);
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        );
+        drop(strict);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            state(Exactness::Approximate).exactness(),
+            Exactness::Approximate
+        );
+        assert!(default.readings().is_empty());
+        assert_eq!(state(Exactness::Exact).exactness(), Exactness::Exact);
+        assert_eq!(default.readings(), [ONE_VALUE]);
     }
 
     #[test]
