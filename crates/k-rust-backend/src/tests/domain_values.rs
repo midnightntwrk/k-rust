@@ -1064,6 +1064,10 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
         load(&scalar_definition(true)),
         load(&scalar_definition(false)),
     );
+    // `widthW` over a variable reads its sort's width by the sort's name, mint-kore-width's
+    // `by-name` (kk:t800-mint-kore-width (5)), which a default-mode scope takes.
+    let _default =
+        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let refused = |pattern: &str| {
         matches!(
             unhooked.internalize_term(&parse_pattern(pattern).expect("pattern should parse"), &[]),

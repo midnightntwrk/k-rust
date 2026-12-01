@@ -168,6 +168,21 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
+    /// kk:t800-mint-kore-width: the width a machine-integer sort `SortMInt{X}` has where no
+    /// literal reaches it, read from `X`'s name (`by-name`, the registry's default): `Int2MInt`,
+    /// `roundMInt`, `lengthMInt` and `size(L)` at their result sort, and `bitwidthMInt` over an
+    /// argument that is no literal (`builtin::mint::by_name`). The entry is not settled, so a
+    /// run records the reading in a default-mode scope and stops at it in a strict one.
+    pub const MINT_KORE_WIDTH: Self = Self::at("mint-kore-width");
+
+    /// kk:t468-rand-uuid-results: whether an application of a hooked symbol declared `function`
+    /// and not `total`, at which K's text states no value, has one (decided `rest`). Besides the
+    /// hooks the entry names, kk:t405-hook-attribute (14) routes here a hook K's text describes
+    /// nowhere at the instance's signature: krust reads it at `Int2MInt`, `roundMInt`,
+    /// `bitwidthMInt`, `lengthMInt` and `size(L)` at a sort that names no width
+    /// (`builtin::mint::undescribed_rest`, kk:t823-mint-no-width (9)).
+    pub const RANDOM_AND_UUID_RESULTS: Self = Self::at("random-and-uuid-results");
+
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
