@@ -126,7 +126,8 @@ use crate::{
     rewrite::{
         AppliedRule, IndeterminateReason, InitialDefinedness, Pattern, RemainderBranch,
         RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
-        UndecidedStep, initial_definedness, note_undefined_result, path_trace::PathTrace,
+        UndecidedStep, conjoins_bottom, initial_definedness, note_undefined_result,
+        path_trace::PathTrace, polled_phase,
         predicates_truth, rewrite_step_restricted, rewrite_step_with_options,
         simplify_result_pattern, stuck,
     },
@@ -1264,7 +1265,12 @@ fn search_graph_collecting(
         // One normalization in two phases: what a record the term phase observes rests on is
         // asked from the constraints' phase on (`crate::path_facts::observed_from`). Where the
         // step that produced the state normalized it already, the state takes those phases, as
-        // an execution's successor does, instead of doing the work twice ([`step_phases`]).
+        // an execution's successor does, instead of doing the work twice ([`step_phases`]); a
+        // step's normalization that stopped at a point holds nothing (`SuccessorCheck::opened`),
+        // so a taken one has no stop to poll.
+        // A point either phase of the state's own stopped at without raising it is polled
+        // (`polled_phase`): the state's normal form may differ between the readings, so the
+        // state stops there unless the phase refutes it, which holds in every reading.
         let mut phases = step_phases(step_normalization.as_deref(), &state.pattern, definition);
         let normalization = crate::path_facts::marker();
         let (simplified_constraints, emitted) = match phases.as_mut() {
@@ -1273,14 +1279,20 @@ fn search_graph_collecting(
                 crate::path_facts::observed_by(
                     || rule.clone(),
                     || {
-                        simplify_predicates_with_solver(
-                            definition,
-                            &state.pattern.constraints,
-                            &[],
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
+                        polled_phase(
+                            &state.pattern.term,
+                            || {
+                                simplify_predicates_with_solver(
+                                    definition,
+                                    &state.pattern.constraints,
+                                    &[],
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                )
+                            },
+                            |constraints| predicates_truth(constraints) == Truth::False,
                         )
                     },
                 )
@@ -1319,24 +1331,30 @@ fn search_graph_collecting(
                     normalization,
                     || rule.clone(),
                     || {
-                        let simplified = simplify_with_solver(
-                            definition,
+                        polled_phase(
                             &state.pattern.term,
-                            &state.pattern.constraints,
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
-                        );
-                        // A successor's term is the result term its step built.
-                        if let Ok(Ok(simplified)) = &simplified {
-                            note_undefined_result(
-                                &state.pattern.term,
-                                &state.pattern.constraints,
-                                simplified,
-                            );
-                        }
-                        simplified
+                            || {
+                                let simplified = simplify_with_solver(
+                                    definition,
+                                    &state.pattern.term,
+                                    &state.pattern.constraints,
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                );
+                                // A successor's term is the result term its step built.
+                                if let Ok(Ok(simplified)) = &simplified {
+                                    note_undefined_result(
+                                        &state.pattern.term,
+                                        &state.pattern.constraints,
+                                        simplified,
+                                    );
+                                }
+                                simplified
+                            },
+                            conjoins_bottom,
+                        )
                     },
                 )
             }),
@@ -2664,7 +2682,8 @@ fn search_paths_collecting(
         let rule = path.rule.clone();
         // One normalization in two phases: what a record the term phase observes rests on is
         // asked from the constraints' phase on (`crate::path_facts::observed_from`). The step's
-        // normalization of the state stands for it where it can, as in the state-set search.
+        // normalization of the state stands for it where it can, as in the state-set search;
+        // the phases the path runs itself have their stops polled, as there (`polled_phase`).
         let mut phases = step_phases(
             path.normalization.take().as_deref(),
             &path.state.pattern,
@@ -2677,14 +2696,20 @@ fn search_paths_collecting(
                 crate::path_facts::observed_by(
                     || rule.clone(),
                     || {
-                        simplify_predicates_with_solver(
-                            definition,
-                            &path.state.pattern.constraints,
-                            &[],
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
+                        polled_phase(
+                            &path.state.pattern.term,
+                            || {
+                                simplify_predicates_with_solver(
+                                    definition,
+                                    &path.state.pattern.constraints,
+                                    &[],
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                )
+                            },
+                            |constraints| predicates_truth(constraints) == Truth::False,
                         )
                     },
                 )
@@ -2710,24 +2735,30 @@ fn search_paths_collecting(
                     normalization,
                     || rule.clone(),
                     || {
-                        let simplified = simplify_with_solver(
-                            definition,
+                        polled_phase(
                             &path.state.pattern.term,
-                            &path.state.pattern.constraints,
-                            SimplificationOptions::keep_partial(
-                                options.max_simplification_iterations,
-                            ),
-                            solver,
-                        );
-                        // A successor's term is the result term its step built.
-                        if let Ok(Ok(simplified)) = &simplified {
-                            note_undefined_result(
-                                &path.state.pattern.term,
-                                &path.state.pattern.constraints,
-                                simplified,
-                            );
-                        }
-                        simplified
+                            || {
+                                let simplified = simplify_with_solver(
+                                    definition,
+                                    &path.state.pattern.term,
+                                    &path.state.pattern.constraints,
+                                    SimplificationOptions::keep_partial(
+                                        options.max_simplification_iterations,
+                                    ),
+                                    solver,
+                                );
+                                // A successor's term is the result term its step built.
+                                if let Ok(Ok(simplified)) = &simplified {
+                                    note_undefined_result(
+                                        &path.state.pattern.term,
+                                        &path.state.pattern.constraints,
+                                        simplified,
+                                    );
+                                }
+                                simplified
+                            },
+                            conjoins_bottom,
+                        )
                     },
                 )
             }),
@@ -3600,7 +3631,12 @@ fn match_search_result(
     // No way matching, reached all the same, holds in every reading.
     //
     // over-stop: a way decided apart from the stopped work is dropped with the rest, since which
-    // ways rest on it is not tracked.
+    // ways rest on it is not tracked. It is conservative: the state is left undecided, never
+    // a solution or a non-solution the readings may part on, at the cost of solutions that
+    // hold in every reading. No probe pins it yet: in the probes tried, the other way rested on
+    // a reading of its own (a constructor key's apartness, a solver's sort encoding).
+    // follow-up: poll each way's condition on its own (`match_condition`), dropping only the
+    // ways that rest on a stop.
     let ((found, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
         crate::open_point::polled(
             || {

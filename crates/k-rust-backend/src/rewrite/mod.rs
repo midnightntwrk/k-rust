@@ -34,10 +34,13 @@ use apply::{
 use execute::execute_using;
 pub(crate) use execute::{
     SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
-    UndefinedPart, decide_undefined_step, entry_undefined_part, note_undefined_result,
+    UndefinedPart, conjoins_bottom, decide_undefined_step, entry_undefined_part,
+    note_undefined_result, polled_phase,
     sibling_undefined_parts, simplify_leaf_pattern, simplify_result_pattern,
     successor_undefinedness,
 };
+#[cfg(test)]
+pub(crate) use execute::PHASE_RAISES;
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
     Refutation, UndecidedCause, alpha_normal, check_concreteness,
