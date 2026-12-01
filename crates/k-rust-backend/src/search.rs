@@ -2062,12 +2062,27 @@ fn initial_state_definedness(
         max_iterations: max_simplification_iterations,
         ..SimplificationOptions::default()
     };
-    let (verdict, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        UndecidedFacts::of_pattern(definition, &state.pattern).decide(definition, options, solver)
+    // A point the facts' decision stopped at without raising it is polled: whether a fact is
+    // refuted may differ between the readings, so the start stops there
+    // (`open_point::polled`). The definedness below polls its own.
+    let ((verdict, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
+        crate::open_point::polled(
+            || {
+                UndecidedFacts::of_pattern(definition, &state.pattern)
+                    .decide(definition, options, solver)
+            },
+            |verdict| matches!(verdict, Ok(FactsVerdict::Refuted)),
+        )
     });
     diagnostics.extend(&emitted);
     if let FactsVerdict::Refuted = verdict? {
         return Ok(Ok(None));
+    }
+    if let Some(point) = stopped {
+        return Ok(Err(SimplificationError::OpenPoint {
+            point,
+            term: state.pattern.term.clone(),
+        }));
     }
     let (definedness, emitted) = crate::path_facts::collect_with_diagnostics(|| {
         initial_definedness(definition, &state.pattern, options, solver)
@@ -3504,19 +3519,43 @@ fn match_search_result(
     options: &SearchOptions,
     solver: &dyn SmtSolver,
 ) -> (Stoppable<PatternMatches>, Vec<BackendDiagnostic>) {
-    let (found, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        match_pattern_with_variables(
-            definition,
-            target,
-            subject,
-            output_variables,
-            simplification_options(options),
-            solver,
-            false,
-            SubjectFacts::Reported,
-            Ways::Decided,
+    // The match runs in the search's own scope, so a point its work stopped at without raising
+    // it (`open_point::polled`) is polled here: which ways match may differ between the
+    // readings, so the state's match states no solution and is left undecided at the point.
+    // No way matching, reached all the same, holds in every reading.
+    //
+    // over-stop: a way decided apart from the stopped work is dropped with the rest, since which
+    // ways rest on it is not tracked.
+    let ((found, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
+        crate::open_point::polled(
+            || {
+                match_pattern_with_variables(
+                    definition,
+                    target,
+                    subject,
+                    output_variables,
+                    simplification_options(options),
+                    solver,
+                    false,
+                    SubjectFacts::Reported,
+                    Ways::Decided,
+                )
+            },
+            |found| matches!(found, Ok(PatternMatches { matches, undecided: None }) if matches.is_empty()),
         )
     });
+    let found = match (found, stopped) {
+        (Ok(_), Some(point)) => Ok(PatternMatches {
+            matches: Vec::new(),
+            undecided: Some(PatternMatchError::Simplification(
+                SimplificationError::OpenPoint {
+                    point,
+                    term: subject.term.clone(),
+                },
+            )),
+        }),
+        (found, _) => found,
+    };
     let mut diagnostics = Vec::new();
     extend_distinct(&mut diagnostics, &emitted);
     (found, diagnostics)

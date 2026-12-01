@@ -38,4 +38,5 @@ mod search_boundary;
 mod smt_boundary;
 mod sort_injections;
 mod stack_stop_sites;
+mod stop_poll;
 mod term_comparison;
