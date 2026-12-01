@@ -1,0 +1,20 @@
+[]
+module C4141-READAND-HOOK-EQ-RIGHT-AND-TOP
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // not is BOOL.not by its hook, at the library's signature; g is a function of the text's own, no hook
+  hooked-symbol Lblnot{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not"), functional{}()]
+  symbol Lblg{}(SortB{}) : SortB{} [function{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}))) []
+  // a sentence that applies not under the premise \top, its right side in kompile's form \and(g(B), \top): notBool B => g(B)
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblnot{}(VarB:SortB{}), \and{SortB{}} (Lblg{}(VarB:SortB{}), \top{SortB{}}()))) []
+  // go steps to c(g(true), true)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblg{}(\dv{SortB{}}("true")), \dv{SortB{}}("true"))) []
+endmodule []
