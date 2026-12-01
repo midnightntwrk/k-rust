@@ -1,0 +1,51 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4146-unreadeq2-left-and-top-premise.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4145-unreadeq2-forall-closure-premise's, its sentence q written with no
+#   prefix, under e's premise, and with its left side the conjunction \and(f(X0), \top). One sort S;
+#   constants a, b and c carrying constructor{}(), functional{}() and injective{}(), each stated to
+#   denote exactly one element and no two stated to share one (c22's facts); k from S to S, which
+#   carries no attribute; f from S to S, which carries function{}(); e, the equation axiom f(X0) = b
+#   where X0 is a; q, \implies(\and(\top, \and(\in(X0, a), \top)), \equals(\and(f(X0), \top), c)), which
+#   carries no attribute; and the axiom \implies(\equals(X0, f(a)), \equals(k(X0), k(a))), which carries
+#   no attribute. No rewrite axiom is written. The start is k(b).
+#   What q states. \top denotes the whole carrier of its sort, so \and(f(X0), \top) denotes what f(X0)
+#   does at every valuation (introduction-to-matching-logic.tex:732-736; k-rust-a8's principle of
+#   2026-12-01, READAND), and the premise holds exactly where X0 is a's element. So q states f(a) = c.
+#   q is no equation axiom. kk:t12-eq-priority-owise [ruling.kore] keys an equation axiom on its written
+#   form, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)), the application of f the first operand of
+#   \equals: "No other axiom is one, whatever it states" (2nd bullet). q's first operand is an \and, so
+#   q is neither restricted nor a competitor, and it is "a sentence of the theory as written" (3rd
+#   bullet).
+#   The text has no model. e has no sibling and its premise holds at a: f(a) = b. q states f(a) = c. b
+#   and c are two elements, so no model makes the two values equal (t12's 3rd bullet), as at c22. The
+#   clash is between e and q alone; the equation on k neither adds to it nor removes it. The facts used
+#   are written sentences, so no reading of an entry bears.
+#   The end. A theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+#   [ruling] (6)), so the end is no model, stated by kk:t836-written-facts-no-denotation (its clause (e):
+#   an applying equation against an applying written sentence that is no equation axiom, here the
+#   equality under a premise that holds at a, its left side denoting f(a)):
+#   nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`). No open point the text
+#   reaches parts it, so the end is strict.
+#   How kore.k reads it (UNREADEQ2): q's left side is read through andTop (leftAndTop, rule
+#   [unreadeq2-left-and-top]), and q, no equation axiom, is held as AUDIT4's form, an equality of f under
+#   its premise (rule [unreadeq2-left-and-top-equality], impEquality). At the start the constructor
+#   equation's premise asks for f(a)'s value: e states b, q's equality c, and the evaluation finds no
+#   model (rule [t836-equality-against-equations]), which kore.k answers (rule
+#   [t12-ctor-equation-no-model]).
+#   What this control kills: unreadeq2-left-and-top-unread (MUTATIONS.toml) reads the left side as
+#   written, so q is a sentence no reader takes (its right side c applies no function symbol); at f(a),
+#   which e covers, the premise's evaluation answers the ticket KK-EQ-OFF-FORM (rule
+#   [unreadeq-covered-ticket]), so k(b) stands (rule [t12-ctor-equation-undecided]) and the answer is the
+#   value {k(b)} where the text has none. kore.k before UNREADEQ2 answers the same.
+
+[inputs]
+DEF = { "$file" = "c4146-unreadeq2-left-and-top-premise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4146-UNREADEQ2-LEFT-AND-TOP-PREMISE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
