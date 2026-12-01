@@ -11246,12 +11246,18 @@ module KORE-NATIVE
   rule iteDiffer(hInt(A), hInt(B)) => A =/=Int B
   rule iteDiffer(_, _) => false [owise]
   // The whole-text check: some stated sentence, no simplification axiom (a claim), decided false.
+  // The sentence is read at every valuation, with no rank: t12 [ruling.kore] makes no equation axiom
+  // of a head with sort arguments. A sentence marked owise{}() or priority{}(..) is not decided false
+  // here all the same (a reading of such a mark as a restriction would make one valuation's failure
+  // no witness), and stays unread. One decided true (iteTrue, at most four valuations) has no
+  // witness, so the search over Int's witnesses is not made for it.
   rule iteFalseText(.List, _, _) => false
   rule iteFalseText(ListItem(stated(_, P:KorePattern, As)) L, At, Sy)
-    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool iteFalseSen(P, At, Sy)) orBool iteFalseText(L, At, Sy)
+    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
+        andBool notBool hasNamed(As, #token("priority", "KoreId")) andBool iteFalseSen(P, At, Sy)) orBool iteFalseText(L, At, Sy)
   rule iteFalseText(ListItem(_) L, At, Sy) => iteFalseText(L, At, Sy) [owise]
   rule iteFalseSen(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , Q:KorePattern ) ), At, Sy)
-    => iteFalse(At, Sy, P, A, Q)
+    => notBool iteTrue(At, Sy, P, A, Q) andBool iteFalse(At, Sy, P, A, Q)
   rule iteFalseSen(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
