@@ -302,7 +302,9 @@ fn implication_error(context: &'static str) -> impl FnOnce(ImplicationError) -> 
             "{context}: {cause} [{}]",
             crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS
         )),
-        cause => error(context)(cause),
+        cause @ (ImplicationError::Subsorting(_)
+        | ImplicationError::UndecidedMatch(_)
+        | ImplicationError::Simplification(_)) => error(context)(cause),
     }
 }
 

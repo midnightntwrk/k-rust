@@ -3063,10 +3063,33 @@ pub(crate) fn rests_on_injectivity_unless_equated() -> bool {
 /// with withholds. Where the answer is no, the caller leaves its decision open, which holds in
 /// every reading.
 pub(crate) fn rests_on_constructors_unless_equated() -> bool {
-    answer(
+    let read = answer(
         OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
         &[CONSTRUCTORS_UNLESS_EQUATED],
-    ) == Answer::Read
+    ) == Answer::Read;
+    if !read {
+        ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
+    }
+    read
+}
+
+thread_local! {
+    /// How many times work on this thread took no reading where it asked
+    /// [`rests_on_constructors_unless_equated`]: it stopped there or withheld the decision.
+    static ATTRIBUTE_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the unread answers of [`rests_on_constructors_unless_equated`] on this thread so
+/// far ([`attribute_unread_since`]).
+pub(crate) fn attribute_unread_mark() -> u64 {
+    ATTRIBUTE_UNREAD.get()
+}
+
+/// Whether work on this thread took no reading of [`rests_on_constructors_unless_equated`]
+/// since `mark` ([`attribute_unread_mark`]): what it left undecided may be decided by that
+/// reading, so a hook that reduced nothing for that cause left its value open, not uncomputed.
+pub(crate) fn attribute_unread_since(mark: u64) -> bool {
+    ATTRIBUTE_UNREAD.get() != mark
 }
 
 /// kk:t818-kore-anywhere-apart's reading `congruence-apart`, the registry's decided default of

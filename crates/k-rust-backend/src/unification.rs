@@ -184,7 +184,9 @@ pub enum UnificationFailure {
 /// problem is bottom, a strict run stops there, and work no run answers with withholds the
 /// problem, returned unsolved (`Unsupported`, with no step taken past the first decomposition
 /// at that ground). A clash a written sentence states, or one at `kseq` and `dotk`, asks
-/// nothing.
+/// nothing. A problem solved, or left partly unsolved, past a decomposition at that ground
+/// rests on the constructor's injectivity, so the reading is asked there too (ruling a8): read,
+/// the result stands; not read, the problem is withheld the same way.
 pub fn unify_term_pairs(
     definition: &BackendDefinition,
     initial: Substitution,
@@ -204,9 +206,15 @@ pub fn unify_term_pairs(
     if let Err(failure) = unifier.run() {
         return UnificationResult::Bottom(failure);
     }
-    if let Some(clash) = unifier.attribute_clash.take() {
+    // A solution reached past a decomposition at the attribute alone rests on that injectivity
+    // too: without it, `f(s̄) = f(t̄)` may hold where `s̄ = t̄` does not, so the solution would
+    // not be the problem's. The same reading is asked there (ruling a8).
+    if unifier.attribute_clash.is_some() || unifier.before_attribute_decomposition.is_some() {
         if crate::open_point::rests_on_constructors_unless_equated() {
-            return UnificationResult::Bottom(clash);
+            if let Some(clash) = unifier.attribute_clash.take() {
+                return UnificationResult::Bottom(clash);
+            }
+            unifier.before_attribute_decomposition = None;
         }
         // Withheld: the problem as it stood before the first decomposition that rests on the
         // attribute alone, every step up to it an equivalence in every reading. Without such a
@@ -963,6 +971,75 @@ mod tests {
         }
     }
 
+    /// `f(X) = f(a)` is solved by `X := a` only by `f`'s injectivity: where no written sentence
+    /// states `f` one way, only `constructor{}()`'s reading `constructors-unless-equated` gives
+    /// it (kk:t396-ctor-attribute-alone, ruling a8), so the solution is asked there as a
+    /// refutation would be: a default-mode run records it and keeps the solution, a strict run
+    /// stops there, and work no run answers with withholds the problem, returned unsolved. The
+    /// same problem over an `f` a written sentence states one way is solved reading nothing.
+    #[test]
+    fn a_solution_past_a_decomposition_on_the_attribute_alone_reads_constructors_unless_equated() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let definition = definition();
+        let a = || written_constructor("a", Vec::new(), &[]);
+        let solved = |result: &UnificationResult| {
+            matches!(
+                result,
+                UnificationResult::Unified(Unification { substitution, constraints })
+                    if constraints.is_empty()
+                        && substitution.get(&variable("X")) == Some(&a())
+            )
+        };
+        let left = constructor("f", vec![var("X")]);
+        let right = constructor("f", vec![a()]);
+        let unify = || {
+            unify_term_pairs(
+                &definition,
+                Substitution::new(),
+                [(left.clone(), right.clone())],
+            )
+        };
+        let UnificationResult::Unsupported {
+            substitution,
+            remainder,
+            ..
+        } = unify()
+        else {
+            panic!("withheld outside a run");
+        };
+        assert!(substitution.is_empty(), "{substitution:?}");
+        assert_eq!(remainder, [(left.clone(), right.clone())]);
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = unify();
+            assert!(!solved(&result), "{result:?}");
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+            );
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let result = unify();
+            assert!(solved(&result), "{result:?}");
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = unify_term_pairs(
+            &definition,
+            Substitution::new(),
+            [(
+                written_constructor("f", vec![var("X")], &[]),
+                written_constructor("f", vec![a()], &[]),
+            )],
+        );
+        assert!(solved(&result), "{result:?}");
+        assert!(scope.readings().is_empty());
+        assert_eq!(scope.opened(), None);
+    }
+
     /// `X = dotk`, `dotk` a constructor no written sentence states one value of: the binding
     /// `X := dotk` reads `dotk` as one element, kk:t400-ctor-functional's `one-value`, which a
     /// default-mode scope takes and records; outside a run the equation is kept.
@@ -1008,9 +1085,15 @@ mod tests {
 
     #[test]
     fn saturates_non_linear_first_order_bindings() {
+        // `f` is stated one way by a written sentence, as a kompiled text states it: the
+        // solution rests on its injectivity, which then reads nothing of kk:t396.
         let a = constructor("a", Vec::new());
-        let left = constructor("f", vec![constructor("g", vec![var("X")]), var("X")]);
-        let right = constructor("f", vec![var("Y"), a.clone()]);
+        let left = written_constructor(
+            "f",
+            vec![written_constructor("g", vec![var("X")], &[]), var("X")],
+            &[],
+        );
+        let right = written_constructor("f", vec![var("Y"), a.clone()], &[]);
 
         let UnificationResult::Unified(result) =
             unify_term_pairs(&definition(), Substitution::new(), [(left, right)])
@@ -1021,7 +1104,7 @@ mod tests {
         assert_eq!(result.substitution[&variable("X")], a.clone());
         assert_eq!(
             result.substitution[&variable("Y")],
-            constructor("g", vec![a])
+            written_constructor("g", vec![a], &[])
         );
         assert!(result.constraints.is_empty());
     }

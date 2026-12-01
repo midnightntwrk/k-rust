@@ -1446,6 +1446,7 @@ fn evaluate_with_context(
     let unread = crate::hookless::unread_mark();
     let unread_pair = crate::term::head::unread_pair_mark();
     let constructor_unread = crate::open_point::constructor_unread_mark();
+    let attribute_unread = crate::open_point::attribute_unread_mark();
     let stops = crate::open_point::stops();
     let outcome = evaluate_composed(
         hook,
@@ -1485,14 +1486,21 @@ fn evaluate_with_context(
     // `Term::at_most_one_element_read`). Where several are unread, every one of them is a true
     // reason the value is left open, and the answer names one: the first of that order,
     // whichever source's site asked first. The two readings of what a value denotes come
-    // before the count of a term's values, which counts the values of terms holding them.
+    // before the count of a term's values, which counts the values of terms holding them; the
+    // separation of two constructor-like values by `constructor{}()` alone
+    // (kk:t396-ctor-attribute-alone's `constructors-unless-equated`, ruling a8) comes last.
     let unread_point = if crate::hookless::unread_since(unread) {
         Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
     } else {
-        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
-            crate::open_point::constructor_unread_since(constructor_unread)
-                .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-        })
+        crate::term::head::unread_pair_since(unread_pair)
+            .or_else(|| {
+                crate::open_point::constructor_unread_since(constructor_unread)
+                    .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            })
+            .or_else(|| {
+                crate::open_point::attribute_unread_since(attribute_unread)
+                    .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+            })
     };
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and
@@ -4170,12 +4178,15 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
     // Two different constructor-like terms holding a value whose separation rests on a reading
     // (a hookless literal, a Float zero token or above-range literal: `head::ReadingPair`) may
     // differ only there: the apartness search decides them, reading the point where no other
-    // pair does.
+    // pair does. Two other different constructor-like terms differ where
+    // `Term::constructor_like_terms_separate` separates them, after every cheaper test: it reads
+    // kk:t396-ctor-attribute-alone where every route rests on `constructor{}()` alone (ruling a8).
     (left.attributes().constructor_like
         && right.attributes().constructor_like
         && left != right
         && !left.holds_reading_pair_value()
-        && !right.holds_reading_pair_value())
+        && !right.holds_reading_pair_value()
+        && left.constructor_like_terms_separate(right))
         || crate::definedness::terms_apart(sorts, left, right).is_some()
 }
 
@@ -4227,8 +4238,18 @@ fn equality_by_shape(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
     if left.holds_reading_pair_value() || right.holds_reading_pair_value() {
         return evaluate_hookless_equality(left, right, sort_graph);
     }
+    // Two equal constructor-like terms are one value; two different ones are different values
+    // where `Term::constructor_like_terms_separate` separates them, which asks
+    // kk:t396-ctor-attribute-alone's `constructors-unless-equated` where every route rests on
+    // `constructor{}()` alone and kk:t407-overload-uncovered's row where the difference passes
+    // through an overloaded production (ruling a8). Not separated, the pair is undecided: the
+    // separation is the only route a constructor-like pair has here.
     if left.attributes().constructor_like && right.attributes().constructor_like {
-        return Some(left == right);
+        return if left == right {
+            Some(true)
+        } else {
+            left.constructor_like_terms_separate(right).then_some(false)
+        };
     }
     // Strict hook operands have values. Separate every pair the predicate layer separates,
     // so `a ==K b` is never less decided than `\equals(a, b)`.
@@ -5135,18 +5156,28 @@ mod tests {
     /// states one value of reads each copy as one element, which kk:t400-ctor-functional's
     /// `one-value` states: a default-mode scope takes it and records it, a strict one stops
     /// there, and work outside a run leaves the equality undecided. `false` on different
-    /// constructor terms rests on no confusion, not on the count, and asks nothing; a constructor
-    /// whose one-value sentence (F1) is written asks nothing either.
+    /// constructor terms rests on no confusion, not on the count: on `dotk` against a
+    /// constructor no written sentence states apart from it, on kk:t396-ctor-attribute-alone's
+    /// `constructors-unless-equated` alone (ruling a8), which work outside a run withholds and
+    /// a default-mode scope records. A constructor whose one-value sentence (F1) is written asks
+    /// nothing at `true`.
     #[test]
     fn equality_of_identical_constructor_terms_reads_one_value() {
-        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, ONE_VALUE, ReadingMode, ReadingScope,
+        };
         let k = Sort::simple("SortK");
         let dotk = Arc::new(Symbol::constructor("dotk", vec![], k));
         let other = Arc::new(Symbol::constructor("other", vec![], k));
         let term = |symbol: &Arc<Symbol>| Term::application(symbol.clone(), vec![], vec![]);
         let (left, right) = (term(&dotk), term(&other));
         assert_eq!(evaluate_equality(&left, &left, None), None);
-        assert_eq!(evaluate_equality(&left, &right, None), Some(false));
+        assert_eq!(evaluate_equality(&left, &right, None), None);
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_equality(&left, &right, None), Some(false));
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
             assert_eq!(evaluate_equality(&left, &left, None), Some(true));
@@ -5803,10 +5834,30 @@ mod tests {
         let seq =
             |item: Term, tail: Term| Term::application(kseq.clone(), Vec::new(), vec![item, tail]);
         // `kseq` and `dotk` are the prelude's, which no sentence gives one value; the items and
-        // the user's constructors are ordinary ones, their one value stated (form F1).
+        // the user's constructors are ordinary ones whose sentences are written as a kompiled
+        // text writes them: one value (F1), one way (F3) and apart from the others of their sort
+        // (F2), so that no separation here rests on kk:t396-ctor-attribute-alone.
+        let written = |mut symbol: Symbol, apart: &[&str]| {
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        true,
+                        apart
+                            .iter()
+                            .map(|name| crate::term::Name::from(*name))
+                            .collect(),
+                    ));
+            symbol
+        };
         let item = |name: &str| {
+            let other = if name == "a" { "b" } else { "a" };
             Term::application(
-                Arc::new(stated(Symbol::constructor(name, Vec::new(), k_item))),
+                Arc::new(written(
+                    Symbol::constructor(name, Vec::new(), k_item),
+                    &[other],
+                )),
                 Vec::new(),
                 Vec::new(),
             )
@@ -5827,8 +5878,12 @@ mod tests {
         let foo = Sort::simple("SortFoo");
         let user = |name: &str, sort: &Sort, arguments: Vec<Term>| {
             let argument_sorts = arguments.iter().map(Term::sort).collect();
+            let other = if name == "x" { "y" } else { "x" };
             Term::application(
-                Arc::new(stated(Symbol::constructor(name, argument_sorts, *sort))),
+                Arc::new(written(
+                    Symbol::constructor(name, argument_sorts, *sort),
+                    &[other],
+                )),
                 Vec::new(),
                 arguments,
             )
@@ -8227,15 +8282,20 @@ mod tests {
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), Vec::new(), arguments)
         };
-        // The free constructors are ordinary ones, their one value stated (form F1).
+        // The free constructors are ordinary ones whose sentences are written as a kompiled text
+        // writes them: one value (F1), one way (F3) and apart from each other (F2), so that the
+        // role decisions rest on no reading of kk:t396-ctor-attribute-alone.
         let ordinary = |attributes: &mut SymbolAttributes| {
             *attributes =
                 attributes
                     .clone()
                     .with_stated_facts(crate::term::StatedSymbolFacts::new(
                         true,
-                        false,
-                        Default::default(),
+                        true,
+                        ["c", "d", "k"]
+                            .into_iter()
+                            .map(crate::term::Name::from)
+                            .collect(),
                     ));
         };
         let c = symbol("c", 1, &ordinary);
@@ -8315,15 +8375,18 @@ mod tests {
             .chain(base.iter().map(|term| apply(&c, vec![term.clone()])))
             .collect::<Vec<_>>();
         let mut answers = [0_usize; 3];
+        // The role decisions are those of a default-mode run, which takes the readings they rest
+        // on: `wrap` and the macro `m` are written `constructor{}()` with no one-value sentence
+        // (F1), so `true` on operands holding one reads each as one element,
+        // kk:t400-ctor-functional's `one-value`; and a free constructor against a domain value
+        // is apart only by `constructor{}()`, kk:t396-ctor-attribute-alone's
+        // `constructors-unless-equated` (ruling a8). Work outside a run withholds both
+        // (`equality_of_identical_constructor_terms_reads_one_value`).
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         for left in &terms {
             for right in &terms {
-                // `wrap` and the macro `m` are written `constructor{}()` with no one-value
-                // sentence (F1), so `true` on operands holding one reads each as one element,
-                // kk:t400-ctor-functional's `one-value`, which work outside a run withholds.
-                let expected = match role_equality(left, right) {
-                    Some(true) if left.constructor_resting_on_one_value().is_some() => None,
-                    expected => expected,
-                };
+                let expected = role_equality(left, right);
                 assert_eq!(
                     evaluate_equality(left, right, None),
                     expected,

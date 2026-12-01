@@ -3851,7 +3851,26 @@ fn decompose_free_application(
             };
             let left_defined = left_defined || (!unary && !right_defined && defined(left));
             let right_defined = right_defined || (!unary && !left_defined && defined(right));
-            if unary || left_defined || right_defined {
+            // Equal applications of a free constructor have equal arguments by its
+            // injectivity: where only `constructor{}()` states it, no written sentence, the
+            // step holds only under kk:t396-ctor-attribute-alone's `constructors-unless-equated`
+            // (ruling a8), asked once the step is otherwise taken. Not read, the pair is kept
+            // whole, which holds in every reading.
+            let injectivity_read = || match (pairs, left.kind()) {
+                (
+                    SamePairs::Arguments(_),
+                    TermKind::Application {
+                        symbol, arguments, ..
+                    },
+                ) if crate::term::head::ConstructorGround::decomposes_on_attribute_alone(
+                    symbol, arguments,
+                ) =>
+                {
+                    crate::open_point::rests_on_constructors_unless_equated()
+                }
+                _ => true,
+            };
+            if (unary || left_defined || right_defined) && injectivity_read() {
                 decomposed = true;
                 let start = pending.len();
                 let differing = |(left, right): &(&Term, &Term)| left != right;
@@ -15113,6 +15132,145 @@ mod tests {
                 term(&definition, "g{}(pA{}())"),
                 term(&definition, "g{}(pB{}())"),
             ))]
+        );
+    }
+
+    /// How `predicate_truth` decides `\equals(l, r)` of two constructor-like terms in each
+    /// reading mode: the truth outside a run, whether a strict run stops at
+    /// kk:t396-ctor-attribute-alone, and the readings a default-mode run records with its truth.
+    fn constructor_like_equality_in_each_mode(
+        left: &Term,
+        right: &Term,
+    ) -> (
+        crate::rewrite::Truth,
+        bool,
+        (
+            crate::rewrite::Truth,
+            Vec<crate::open_point::ParameterReading>,
+        ),
+    ) {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        use crate::rewrite::predicate_truth;
+        assert!(left.attributes().constructor_like, "{left:?}");
+        assert!(right.attributes().constructor_like, "{right:?}");
+        let equality = Predicate::Equals(left.clone(), right.clone());
+        let outside = predicate_truth(&equality);
+        let stops = {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let _ = predicate_truth(&equality);
+            scope.opened() == Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+        };
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let truth = predicate_truth(&equality);
+        (outside, stops, (truth, scope.readings().to_vec()))
+    }
+
+    /// Two written lists of different lengths are apart by LIST's theory alone: equal lists
+    /// have equal lengths (kk:t34-collection-values [ruling.kore] (2)(c)), so their equality is
+    /// `false` reading nothing of kk:t396-ctor-attribute-alone, though their items are
+    /// constructors no written sentence states apart (ruling a8). The contrast is the cause: two
+    /// lists of one length whose item pairs differ only by such a clash separate only under
+    /// `constructors-unless-equated`.
+    #[test]
+    fn written_lists_of_different_lengths_are_apart_reading_nothing_of_the_constructor_attribute() {
+        use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
+        use crate::rewrite::Truth;
+        let definition = library_lists_definition();
+        let list = |items: &[&str]| term(&definition, &written_list(items));
+        for (left, right) in [
+            (list(&[]), list(&["pA{}()"])),
+            (list(&["pA{}()", "pB{}()"]), list(&["pA{}()"])),
+        ] {
+            assert_eq!(
+                constructor_like_equality_in_each_mode(&left, &right),
+                (Truth::False, false, (Truth::False, Vec::new())),
+                "{left:?} = {right:?}"
+            );
+        }
+        assert_eq!(
+            constructor_like_equality_in_each_mode(
+                &list(&["pA{}()", "pB{}()"]),
+                &list(&["pB{}()", "pA{}()"])
+            ),
+            (
+                Truth::Unknown,
+                true,
+                (Truth::False, vec![CONSTRUCTORS_UNLESS_EQUATED])
+            )
+        );
+    }
+
+    /// Two maps of one sort and different key sets are apart reading nothing where their keys
+    /// are apart reading nothing (`kA` and `kB`, which a written sentence states apart),
+    /// whatever their values hold: the values `pA` and `pB`, which no sentence states apart,
+    /// are not compared. Where the keys themselves are apart only by `constructor{}()` (`pA`
+    /// and `pB`), the maps are apart only under kk:t396-ctor-attribute-alone's
+    /// `constructors-unless-equated` (ruling a8): not read outside a run, a stop in a strict
+    /// run, recorded in a default-mode run. One parametric constructor at two sort arguments
+    /// names two symbols, whose clash only `constructor{}()` states, so it is asked the same way.
+    #[test]
+    fn map_key_sets_are_apart_reading_nothing_only_where_their_keys_are() {
+        use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
+        use crate::rewrite::Truth;
+        let definition = BackendDefinition::internalize(
+            &parse_definition(
+                r#"[]
+                module MAIN
+                    sort SortP{} []
+                    sort SortQ{} []
+                    hooked-sort SortMap{}
+                        [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()),
+                         concat{}(mapConcat{}())]
+                    hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                    hooked-symbol mapItem{}(SortP{}, SortP{}) : SortMap{}
+                        [function{}(), total{}(), hook{}("MAP.element")]
+                    hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                        [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                    symbol pA{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol pB{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol kA{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol kB{}() : SortP{} [constructor{}(), functional{}()]
+                    symbol par{S}() : SortP{} [constructor{}(), functional{}()]
+                    axiom{} \not{SortP{}}(\and{SortP{}}(kA{}(), kB{}())) [constructor{}()]
+                endmodule []"#,
+            )
+            .expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let map = |entries: &[(&str, &str)]| {
+            let source = entries
+                .iter()
+                .map(|(key, value)| format!("mapItem{{}}({key}, {value})"))
+                .reduce(|map, entry| format!("mapConcat{{}}({map}, {entry})"))
+                .unwrap_or_else(|| "mapUnit{}()".to_owned());
+            term(&definition, &source)
+        };
+        assert_eq!(
+            constructor_like_equality_in_each_mode(
+                &map(&[("kA{}()", "pA{}()"), ("kB{}()", "pB{}()")]),
+                &map(&[("kA{}()", "pA{}()")])
+            ),
+            (Truth::False, false, (Truth::False, Vec::new()))
+        );
+        let asked = (
+            Truth::Unknown,
+            true,
+            (Truth::False, vec![CONSTRUCTORS_UNLESS_EQUATED]),
+        );
+        assert_eq!(
+            constructor_like_equality_in_each_mode(
+                &map(&[("pA{}()", "pA{}()"), ("pB{}()", "pB{}()")]),
+                &map(&[("pA{}()", "pA{}()")])
+            ),
+            asked
+        );
+        assert_eq!(
+            constructor_like_equality_in_each_mode(
+                &term(&definition, "par{SortP{}}()"),
+                &term(&definition, "par{SortQ{}}()")
+            ),
+            asked
         );
     }
 

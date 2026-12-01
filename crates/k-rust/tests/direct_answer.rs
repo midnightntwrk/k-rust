@@ -2146,23 +2146,33 @@ endmodule []
 /// `KEQUAL.ne` of two different sequences at `(K, K) : B`, `B` hooked `BOOL.Bool`. The values
 /// `false` and `true` are Booleans, elements of `B`, and stand at the declared sort
 /// (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1)): the final is
-/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments.
+/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments, in a
+/// default-mode run. `a` and `b` are apart only by `constructor{}()`, no written sentence, so the
+/// answer rests on kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8): the
+/// default-mode run records it, and a strict run stops at the point.
 #[test]
 fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode)
-            .unwrap()
-            .answer
-        {
-            DirectAnswer::Finals(finals) => assert_eq!(
-                printed(&finals),
-                [compact(
-                    r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
-                )],
-                "{mode:?}"
-            ),
-            other => panic!("{mode:?}: {other:?}"),
+    let record = |mode| direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode).unwrap();
+    let default = record(ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(finals),
+            [compact(
+                r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
+            )]
+        ),
+        other => panic!("Default: {other:?}"),
+    }
+    let t396 = k_rust_backend::open_point::Parameter::named("constructor-attribute-meaning")
+        .unwrap()
+        .reading_id("constructors-unless-equated");
+    assert!(default.readings.contains(&t396), "{:?}", default.readings);
+    match record(ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("constructor-attribute-meaning"), "{cause}");
         }
+        other => panic!("Strict: {other:?}"),
     }
 }
 

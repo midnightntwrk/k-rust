@@ -778,18 +778,28 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortKItem"), value)
     }
 
-    /// A constructor of one `SortInt` argument whose one value a written sentence states (form
-    /// F1), as a kompiled text states it, so that reading two of its terms as one element rests
-    /// on no reading of kk:t400-ctor-functional.
+    /// A constructor of one `SortInt` argument whose sentences are written as a kompiled text
+    /// writes them: one value (F1), so that reading two of its terms as one element rests on no
+    /// reading of kk:t400-ctor-functional, and one way (F3) and apart from the tests' other
+    /// constructors `a`, `b` and `c` (F2), so that no separation rests on
+    /// kk:t396-ctor-attribute-alone.
     fn stated_constructor(name: &str) -> Arc<crate::term::Symbol> {
         let mut symbol = crate::term::Symbol::constructor(
             name,
             vec![Sort::simple("SortInt")],
             Sort::simple("SortKItem"),
         );
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    true,
+                    ["a", "b", "c"]
+                        .into_iter()
+                        .map(crate::term::Name::from)
+                        .collect(),
+                ));
         Arc::new(symbol)
     }
 
@@ -1150,9 +1160,14 @@ mod tests {
     /// closed or with a rest, answers membership of each of those elements and of others exactly
     /// as comparing with each element does: present, absent, and undecided alike. The shortcut
     /// applies only to constructor-like elements of constructor-like sets; a symbolic element
-    /// either way leaves the comparison with each element to decide.
+    /// either way leaves the comparison with each element to decide. In a default-mode run: an
+    /// application of a constructor against a `SortKItem` domain value is apart only by
+    /// `constructor{}()`, kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling
+    /// a8), which such a run takes and work outside a run withholds.
     #[test]
     fn membership_of_symbolic_elements_and_sets_is_decided_as_by_comparing_with_each_element() {
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let int = Sort::simple("SortInt");
         let element_sort = Sort::simple("SortKItem");
         let application = |name, argument: Term| {

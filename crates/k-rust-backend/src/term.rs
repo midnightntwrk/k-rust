@@ -3742,11 +3742,14 @@ struct ConstructorLikeDifference {
 /// Each position's route carries the weakest ground of the free constructors' no confusion it
 /// rests on ([`head::ConstructorGround`]): the injectivity of every free constructor decomposed
 /// on the way down ([`head::ConstructorGround::of_decomposition`]) and, at the position, the
-/// clash of its two roots ([`head::ConstructorGround::of_differing_roots`]). A collection that
-/// differs is one position whose element comparisons the walk does not see: it is bounded by
-/// the no confusion of the free constructors the two collections hold
+/// clash of its two roots ([`head::ConstructorGround::of_differing_roots`]). Two written lists of
+/// one length, and two maps of one key set whose keys are apart reading nothing, differ where
+/// some item or value pair does. Any other collection that differs is one position whose
+/// ground its collection's theory gives ([`collection_ground`]): lists of different lengths rest
+/// on no constructor, sets and maps whose members are apart reading nothing on none either, and
+/// otherwise the bound of the no confusion of the free constructors the two collections hold
 /// ([`collection_constructor_ground`]), so that its separation is never taken without a reading
-/// it may rest on.
+/// it may rest on (ruling a8).
 #[deny(clippy::wildcard_enum_match_arm)]
 fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorLikeDifference> {
     use head::ConstructorGround;
@@ -3812,12 +3815,33 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             ) if left_source == right_source && left_target == right_target => {
                 pending.push((left_operand, right_operand, path));
             }
+            // Two written lists of one length are one list exactly where the items at each
+            // position are equal (kk:t34-collection-values [ruling.kore] (2)(c)): they differ
+            // where some item pair does, through LIST's theory, no constructor.
+            (TermKind::List { .. }, TermKind::List { .. })
+                if head::WrittenLists::of(left, right)
+                    .is_some_and(head::WrittenLists::same_length) =>
+            {
+                if let Some(lists) = head::WrittenLists::of(left, right) {
+                    pending.extend(lists.pairs().map(|(left, right)| (left, right, path)));
+                }
+            }
+            // Two maps of one key set whose keys are pairwise apart reading nothing
+            // ([`established_map_values`]) are one map exactly where the values at each key are
+            // equal: they differ where some value pair does.
+            (TermKind::Map { .. }, TermKind::Map { .. })
+                if established_map_values(left, right).is_some() =>
+            {
+                pending.extend(
+                    established_map_values(left, right)
+                        .into_iter()
+                        .flatten()
+                        .map(|(left, right)| (left, right, path)),
+                );
+            }
             (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
             | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
-                let through_attribute = route_on_attribute(
-                    ConstructorGround::of_differing_roots(left, right)
-                        .max(collection_constructor_ground(left, right)),
-                );
+                let through_attribute = route_on_attribute(collection_ground(left, right));
                 match [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
@@ -3847,31 +3871,35 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
 /// difference between them whose element comparisons [`constructor_like_difference`] does not
 /// see: the injectivity of each applied at one argument or more
 /// ([`head::ConstructorGround::of_decompositions_within`]) and the distinctness of each two of
-/// one sort and different names ([`head::ConstructorGround::of_differing_root_symbols`]); two
-/// applications of different sorts are never compared as one value's two spellings. `None`
-/// where they hold no free constructor.
+/// one sort and different names or sort arguments
+/// ([`head::ConstructorGround::of_differing_root_symbols`]: one parametric name at two sort
+/// arguments names two symbols, ruling a8); two applications of different sorts are never
+/// compared as one value's two spellings. `None` where they hold no free constructor.
 fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
     use head::ConstructorGround;
-    let mut applied: Vec<(&Arc<Symbol>, Sort)> = Vec::new();
+    let mut applied: Vec<(&Arc<Symbol>, &Sorts, Sort)> = Vec::new();
     let mut pending = vec![left, right];
     while let Some(term) = pending.pop() {
-        if let TermKind::Application { symbol, .. } = term.kind()
+        if let TermKind::Application {
+            symbol,
+            sort_arguments,
+            ..
+        } = term.kind()
             && symbol.attributes.head_role() == HeadRole::FreeConstructor
         {
             let sort = term.sort();
-            if !applied
-                .iter()
-                .any(|(known, known_sort)| known.name == symbol.name && *known_sort == sort)
-            {
-                applied.push((symbol, sort));
+            if !applied.iter().any(|(known, known_sorts, known_sort)| {
+                known.name == symbol.name && *known_sorts == sort_arguments && *known_sort == sort
+            }) {
+                applied.push((symbol, sort_arguments, sort));
             }
         }
         pending.extend(immediate_children(term.kind()));
     }
     let mut weakest = ConstructorGround::of_decompositions_within(left)
         .max(ConstructorGround::of_decompositions_within(right));
-    for (index, (first, first_sort)) in applied.iter().enumerate() {
-        for (second, second_sort) in &applied[index + 1..] {
+    for (index, (first, _, first_sort)) in applied.iter().enumerate() {
+        for (second, _, second_sort) in &applied[index + 1..] {
             if first_sort == second_sort {
                 weakest = weakest.max(ConstructorGround::of_differing_root_symbols(
                     Some(first),
@@ -3881,6 +3909,151 @@ fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::Cons
         }
     }
     weakest
+}
+
+/// The ground a difference between two different collections (or a collection and another
+/// root) rests on, read by each collection's own theory (ruling a8), for
+/// [`constructor_like_difference`]. The bound of the free constructors they hold
+/// ([`collection_constructor_ground`], with the clash of the roots where one is a constructor's
+/// application) is refined only where it is [`head::ConstructorGround::AttributeOnly`]:
+/// - two written lists of different lengths ([`head::WrittenLists`]) are apart by LIST's theory
+///   alone: equal lists have equal lengths (kk:t34-collection-values [ruling.kore] (2)(c)), so
+///   nothing of kk:t396 is read (`None`);
+/// - two sets, or two maps, of one collection sort and no rest are apart reading nothing where
+///   every two of their elements, or of their keys, that differ are apart reading nothing
+///   ([`members_apart_reading_nothing`]): the sets, or the maps' key sets, are then of different
+///   members or sizes on that ground alone.
+///
+/// Anywhere else the bound stands, so that a separation resting on an attribute-only clash
+/// asks kk:t396.
+fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
+    let bound = head::ConstructorGround::of_differing_roots(left, right)
+        .max(collection_constructor_ground(left, right));
+    if bound != Some(head::ConstructorGround::AttributeOnly) {
+        return bound;
+    }
+    if head::WrittenLists::of(left, right).is_some_and(|lists| !lists.same_length()) {
+        return None;
+    }
+    let members = |term: &Term| -> Option<Vec<Term>> {
+        match term.kind() {
+            TermKind::Set {
+                elements,
+                rest: None,
+                ..
+            } => Some(elements.iter().cloned().collect()),
+            TermKind::Map {
+                entries,
+                rest: None,
+                ..
+            } => Some(entries.iter().map(|(key, _)| key.clone()).collect()),
+            _ => None,
+        }
+    };
+    let same_sort = match (left.kind(), right.kind()) {
+        (
+            TermKind::Set {
+                definition: left_definition,
+                ..
+            },
+            TermKind::Set {
+                definition: right_definition,
+                ..
+            },
+        ) => left_definition == right_definition,
+        (
+            TermKind::Map {
+                definition: left_definition,
+                ..
+            },
+            TermKind::Map {
+                definition: right_definition,
+                ..
+            },
+        ) => left_definition == right_definition,
+        _ => false,
+    };
+    if same_sort
+        && let (Some(left_members), Some(right_members)) = (members(left), members(right))
+        && left_members != right_members
+        && members_apart_reading_nothing(left_members.iter().chain(&right_members))
+    {
+        return None;
+    }
+    bound
+}
+
+/// Whether every two different terms of `members` are apart reading nothing of
+/// kk:t396-ctor-attribute-alone or kk:t407-overload-uncovered: [`constructor_like_difference`]
+/// finds a position that separates them in every reading. A member holding a collection is not
+/// compared here, so that the walk does not recurse into itself: such members leave the answer
+/// `false`.
+fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'t Term>) -> bool {
+    let mut distinct: Vec<&Term> = Vec::new();
+    for member in members {
+        if !distinct.contains(&member) {
+            distinct.push(member);
+        }
+    }
+    let holds_collection = |term: &Term| {
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if matches!(
+                term.kind(),
+                TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
+            ) {
+                return true;
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        false
+    };
+    if distinct.iter().any(|member| holds_collection(member)) {
+        return false;
+    }
+    distinct.iter().enumerate().all(|(index, first)| {
+        distinct[index + 1..]
+            .iter()
+            .all(|second| constructor_like_difference(first, second).is_none())
+    })
+}
+
+/// The value pairs of two maps of one collection sort and no rest with one key set, whose keys
+/// are pairwise apart reading nothing ([`members_apart_reading_nothing`]), in key order: such
+/// maps are one map exactly where the values at each key are equal. `None` for every other pair.
+fn established_map_values<'t>(
+    left: &'t Term,
+    right: &'t Term,
+) -> Option<Vec<(&'t Term, &'t Term)>> {
+    let (
+        TermKind::Map {
+            definition: left_definition,
+            entries: left_entries,
+            rest: None,
+        },
+        TermKind::Map {
+            definition: right_definition,
+            entries: right_entries,
+            rest: None,
+        },
+    ) = (left.kind(), right.kind())
+    else {
+        return None;
+    };
+    (left_definition == right_definition
+        && left_entries.len() == right_entries.len()
+        && left_entries
+            .iter()
+            .zip(right_entries.iter())
+            .all(|((left_key, _), (right_key, _))| left_key == right_key)
+        && members_apart_reading_nothing(left_entries.iter().map(|(key, _)| key)))
+    .then(|| {
+        left_entries
+            .iter()
+            .zip(right_entries.iter())
+            .map(|((_, left_value), (_, right_value))| (left_value, right_value))
+            .collect()
+    })
 }
 
 /// Whether `term` holds an application of a production of a ruled overload family
