@@ -1542,6 +1542,31 @@ pub struct ChainStepMatch {
     pub depth: u64,
     pub state: Pattern,
     pub bindings: Vec<ChainBinding>,
+    /// k-rust's `unwritable` mark of the step's state (k-rust `ChainStepMatchOutput::unwritable`),
+    /// or `None`: where present, `state` is not the state ([`unwritable_reason`]).
+    pub unwritable: Option<UnwritableOutput>,
+    /// k-rust's mark of the first of `bindings`' values that has no writing (k-rust
+    /// `ChainStepMatchOutput::bindings_unwritable`), or `None`: where present, that binding's
+    /// `value` is not the value. A match may bind a value its state does not hold as such (a
+    /// list's rest), so the state's mark does not cover it.
+    pub bindings_unwritable: Option<UnwritableOutput>,
+}
+
+impl ChainStepMatch {
+    /// Why the step's state, or one of its bindings, is not its KORE ([`unwritable_reason`]),
+    /// naming which; `None` where k-rust marks neither.
+    #[must_use]
+    pub fn unwritable_step(&self) -> Option<String> {
+        let step = self.step;
+        self.unwritable
+            .as_ref()
+            .map(|mark| format!("the state of step {step}: {}", unwritable_reason(mark)))
+            .or_else(|| {
+                self.bindings_unwritable
+                    .as_ref()
+                    .map(|mark| format!("a binding of step {step}: {}", unwritable_reason(mark)))
+            })
+    }
 }
 
 /// A variable of a chain part and the value a match gave it.
@@ -1562,6 +1587,11 @@ pub struct ChainUndecided {
     pub count: u64,
     pub first: MatchedState,
     pub bindings: Vec<ChainBinding>,
+    /// k-rust's mark of the first of `bindings`' values that has no writing (k-rust
+    /// `ChainUndecidedOutput::bindings_unwritable`), or `None`: as
+    /// [`ChainStepMatch::bindings_unwritable`]. `first`'s own mark does not cover them: they are
+    /// values earlier steps bound.
+    pub bindings_unwritable: Option<UnwritableOutput>,
 }
 
 /// One matched state of a [`StateMatches`]: its depth, the state, the diagnostics of the path
@@ -1580,6 +1610,25 @@ pub struct MatchedState {
     /// here ([`admitted_start`]); its leaves list them.
     pub readings: Vec<ReadingOutput>,
     pub term_conjunction: bool,
+    /// k-rust's `unwritable` mark of the state (k-rust `StateMatchOutput::unwritable`), or
+    /// `None`: where present, `state` is not the state ([`unwritable_reason`]), so it is neither
+    /// printed nor matched again as the state ([`Self::unwritable_state`]).
+    pub unwritable: Option<UnwritableOutput>,
+}
+
+impl MatchedState {
+    /// Why the state's KORE is not the state ([`unwritable_reason`]), naming its depth; `None`
+    /// where k-rust does not mark it.
+    #[must_use]
+    pub fn unwritable_state(&self) -> Option<String> {
+        self.unwritable.as_ref().map(|mark| {
+            format!(
+                "the matched state at depth {}: {}",
+                self.depth,
+                unwritable_reason(mark)
+            )
+        })
+    }
 }
 
 /// The readings the counts of a [`StateMatches`] rest on beyond its entries (k-rust
@@ -1748,15 +1797,16 @@ impl ChainStepMatch {
             depth,
             state,
             bindings,
-            // k-rust's marks of a state or binding with no writing (kk:t794); not read yet.
-            unwritable: _,
-            bindings_unwritable: _,
+            unwritable,
+            bindings_unwritable,
         } = output;
         Self {
             step,
             depth,
             state,
             bindings: bindings.into_iter().map(ChainBinding::of).collect(),
+            unwritable,
+            bindings_unwritable,
         }
     }
 }
@@ -1777,8 +1827,7 @@ impl ChainUndecided {
             count,
             first,
             bindings,
-            // k-rust's mark of a binding with no writing (kk:t794); not read yet.
-            bindings_unwritable: _,
+            bindings_unwritable,
         } = output;
         Self {
             part,
@@ -1787,6 +1836,7 @@ impl ChainUndecided {
             count,
             first: MatchedState::of(first),
             bindings: bindings.into_iter().map(ChainBinding::of).collect(),
+            bindings_unwritable,
         }
     }
 }
@@ -1799,8 +1849,7 @@ impl MatchedState {
             diagnostics,
             readings,
             term_conjunction,
-            // k-rust's mark of a state with no writing (kk:t794); not read yet.
-            unwritable: _,
+            unwritable,
         } = output;
         Self {
             depth,
@@ -1808,6 +1857,7 @@ impl MatchedState {
             diagnostics,
             readings,
             term_conjunction,
+            unwritable,
         }
     }
 }
@@ -1852,6 +1902,24 @@ pub enum StepRunFailure {
 pub struct SteppedExecution {
     pub adapted: AdaptedExecution,
     pub states: Vec<Vec<Pattern>>,
+    /// k-rust's `unwritable` mark of each of `states`, in the same shape ([`step_states`]), or
+    /// `None` where it marks none: where present, that state's KORE is not the state
+    /// ([`unwritable_reason`]), so no step that state begins or ends is judged on it.
+    pub unwritable: Vec<Vec<Option<UnwritableOutput>>>,
+}
+
+impl SteppedExecution {
+    /// Why the `index`th state of the leaf `leaf`'s sequence is not its KORE
+    /// ([`unwritable_reason`]); `None` where k-rust does not mark it, or where `unwritable` holds
+    /// no entry for it.
+    #[must_use]
+    pub fn unwritable_state(&self, leaf: usize, index: usize) -> Option<String> {
+        self.unwritable
+            .get(leaf)?
+            .get(index)?
+            .as_ref()
+            .map(unwritable_reason)
+    }
 }
 
 /// The leaves of one run without observation rules ([`ExecutionAdapter::execute_unobserved`]).
@@ -3005,16 +3073,17 @@ impl ExecutionAdapter {
                     recorded,
                 )?,
                 states: Vec::new(),
+                unwritable: Vec::new(),
             }));
         }
         let mut result = result;
-        let states = match result
+        let (states, unwritable): (Vec<_>, Vec<_>) = match result
             .leaves
             .iter_mut()
             .map(step_states)
             .collect::<Result<Vec<_>, _>>()
         {
-            Ok(states) => states,
+            Ok(states) => states.into_iter().unzip(),
             Err(failure) => return Ok(Err(failure)),
         };
         let undecided = Cell::new(0);
@@ -3041,7 +3110,11 @@ impl ExecutionAdapter {
             recorded,
         )?;
         adapted.facts.decider_smt_unknowns = undecided.get();
-        Ok(Ok(SteppedExecution { adapted, states }))
+        Ok(Ok(SteppedExecution {
+            adapted,
+            states,
+            unwritable,
+        }))
     }
 
     /// Executes the stepped run's path-set request without observation rules.
@@ -3448,6 +3521,9 @@ fn adapt_marks(
                 HaltClass::from_output(last.reason) != HaltClass::ProbeMark
                     || last.depth != mark.leaf.depth
                     || last.state != mark.leaf.state
+                    // The last leaf listed is the mark's own, so it carries the same mark (two
+                    // values with no writing may share one KORE, so the state alone is no check).
+                    || last.unwritable != mark.leaf.unwritable
             })
         {
             return Err(violation());
@@ -4399,24 +4475,48 @@ fn rewrite_ids(
 
 /// The configuration sequence of `leaf`: the state before each committed rewrite, taken out of
 /// its observations (which only this sequence consumes), then the leaf's own state; every
-/// reported id must equal its branch entry.
-fn step_states(leaf: &mut KoreExecutionLeaf) -> Result<Vec<Pattern>, StepRunFailure> {
+/// reported id must equal its branch entry. Beside it, in the same shape, k-rust's `unwritable`
+/// mark of each state: a rewrite's `beforeUnwritable`, the leaf's own mark for the last. A
+/// rewrite's `afterUnwritable` marks the next state too: the sequence reads that state as the
+/// step's after, so a mark of the step's own after bears on it.
+///
+/// Nothing else of an event is read: a transition's `after` (the next state is the next
+/// rewrite's `before`, or the leaf's state), its `bindings` and `introducedPredicates`, and
+/// every evaluation event are dropped unread, so no value with no writing is read from them.
+fn step_states(
+    leaf: &mut KoreExecutionLeaf,
+) -> Result<(Vec<Pattern>, Vec<Option<UnwritableOutput>>), StepRunFailure> {
     let mut reported = Vec::new();
     let mut states = Vec::new();
+    let mut marks: Vec<Option<UnwritableOutput>> = Vec::new();
+    // The mark of the last rewrite's after, which the next state takes.
+    let mut after_mark = None;
     for event in std::mem::take(&mut leaf.observations) {
-        if let ObservationEventOutput::Transition {
-            id, class, before, ..
-        } = event
-        {
-            match class {
+        match event {
+            ObservationEventOutput::Transition {
+                id,
+                class,
+                rule_label: _,
+                bindings: _,
+                introduced_predicates: _,
+                before,
+                after: _,
+                effects: _,
+                before_unwritable,
+                after_unwritable,
+            } => match class {
                 TransitionClassOutput::Rewrite => {
                     reported.push(id);
                     states.push(before);
+                    marks.push(before_unwritable.or(after_mark.take()));
+                    after_mark = after_unwritable;
                 }
                 TransitionClassOutput::Remainder | TransitionClassOutput::Claim => {
                     return Err(StepRunFailure::Unobservable);
                 }
-            }
+            },
+            ObservationEventOutput::Evaluation { .. }
+            | ObservationEventOutput::Uncommitted { .. } => {}
         }
     }
     if leaf
@@ -4431,7 +4531,8 @@ fn step_states(leaf: &mut KoreExecutionLeaf) -> Result<Vec<Pattern>, StepRunFail
     }
     // The leaf keeps its state as its branch's end; the sequence's last configuration is a copy.
     states.push(leaf.state.clone());
-    Ok(states)
+    marks.push(leaf.unwritable.clone().or(after_mark));
+    Ok((states, marks))
 }
 
 /// Runs `operation` on the definition of `backend`'s default module.
@@ -4787,8 +4888,69 @@ mod tests {
         // taken out of the leaf.
         leaf.branch[0] = id.clone();
         leaf.observations = vec![event(TransitionClassOutput::Rewrite, before.clone())];
-        assert_eq!(step_states(&mut leaf), Ok(vec![before, state]));
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((vec![before.clone(), state.clone()], vec![None, None]))
+        );
         assert!(leaf.observations.is_empty());
+        // EXECUNWRIT-2: a rewrite's `beforeUnwritable` marks its before; its `afterUnwritable`
+        // the next state, the step's after as the sequence reads it; the leaf's own mark the
+        // last. The states are the same KORE either way.
+        let mark = UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        };
+        let marked = |before_mark: bool, after_mark: bool| {
+            let ObservationEventOutput::Transition {
+                id,
+                class,
+                rule_label,
+                bindings,
+                introduced_predicates,
+                before,
+                after,
+                effects,
+                ..
+            } = event(TransitionClassOutput::Rewrite, before.clone())
+            else {
+                unreachable!("a transition")
+            };
+            ObservationEventOutput::Transition {
+                id,
+                class,
+                rule_label,
+                bindings,
+                introduced_predicates,
+                before,
+                after,
+                effects,
+                before_unwritable: before_mark.then(|| mark.clone()),
+                after_unwritable: after_mark.then(|| mark.clone()),
+            }
+        };
+        leaf.observations = vec![marked(true, false)];
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((
+                vec![before.clone(), state.clone()],
+                vec![Some(mark.clone()), None]
+            ))
+        );
+        leaf.observations = vec![marked(false, true)];
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((
+                vec![before.clone(), state.clone()],
+                vec![None, Some(mark.clone())]
+            ))
+        );
+        leaf.observations = vec![marked(false, false)];
+        leaf.unwritable = Some(mark.clone());
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((vec![before, state], vec![None, Some(mark)]))
+        );
     }
 
     #[test]
