@@ -17135,15 +17135,15 @@ module KORE-NATIVE
   rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
   rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
     requires I <Int lengthString(S)
-  // The format (1484-1490). The host computes two formats, binary32 (p24x8) and binary64 (p53x11),
-  // and kore.k calls it at no other: a literal of another format answers ticketFloatFormat, a gap of
-  // the host's (krust), not a point of the text (a field of 1 is a format like any other,
+  // The format (1484-1490). kore.k calls the host's Float operations at two formats only, binary32
+  // (p24x8) and binary64 (p53x11): a literal of another format answers ticketFloatFormat, a limit of
+  // kore.k's reading, not a point of the text (a field of 1 is a format like any other,
   // kk:t141-float-thin-formats). A field of 0 is where t90's readings part (the productions admit
   // p0x0, the prose's N and M are positive): ticketFloatForm. t90's decided policy picks prose-form
   // there, no value; kore.k carries no \dv that denotes nothing (litWhy, dvValue and the match would
   // each need one), so the ticket stands at a field of 0 alone. (kk:t442-float-nonpositive-format-field
   // rules the Int fields of four operations, not a suffix: its "Not ruled here".)
-  syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format the host computes
+  syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format kore.k calls the host at
                   | fSuf(Int, Int)   [function, total, symbol(fSuf)]     // the suffix kore.k writes
   rule fFmtTk(N, M) => "" requires (N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11)
   rule fFmtTk(N, M) => ticketFloatForm() requires N ==Int 0 orBool M ==Int 0
@@ -17564,8 +17564,8 @@ module KORE-NATIVE
   // kk:t442-float-nonpositive-format-field's point, at each of the four (its (1)), decided no-value
   // (registry parameter float-format-nonpositive-field): the labelled rule below, no value, whatever
   // roundFloat's operand is (t442 (5): no format, so no datum). Its scope is a field of 0 or less: a
-  // field of 1 is a format like any other (kk:t141-float-thin-formats), which the host does not
-  // compute (ticketFloatFormat), as at any positive format but binary32's and binary64's; at p1x1
+  // field of 1 is a format like any other (kk:t141-float-thin-formats), at which kore.k does not call
+  // the host (ticketFloatFormat), as at any positive format but binary32's and binary64's; at p1x1
   // maxValueFloat and minValueFloat read past that ticket, their values needing no host
   // (kk:t525-float-bounds-no-positive-datum: fMaxTk, fMinTk).
   syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]

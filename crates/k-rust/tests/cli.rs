@@ -2641,7 +2641,9 @@ fn kprove_proves_nothing_through_two_spellings_of_one_wide_float_value() {
 const WIDE_FLOAT_KEYS: &str = r#"
 module WIDE-SYNTAX
   imports FLOAT-SYNTAX
-  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | fl(Float) | done() | bad()
+  imports INT-SYNTAX
+  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | fl(Float) | rt(Float, Int)
+               | done() | bad()
 endmodule
 module WIDE
   imports WIDE-SYNTAX
@@ -2654,6 +2656,7 @@ module WIDE
   rule <k> dv(X, Y) => r(X /Float Y) ... </k>
   rule <k> ab(X) => r(absFloat(X)) ... </k>
   rule <k> fl(X) => r(floorFloat(X)) ... </k>
+  rule <k> rt(X, N) => r(rootFloat(X, N)) ... </k>
 endmodule
 "#;
 
@@ -2671,7 +2674,7 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `floorFloat` of its argument into a cell no later rule
+/// A definition whose first step writes `ceilFloat` of its argument into a cell no later rule
 /// reads, and whose second step ends the program: the application stays in the final
 /// configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
@@ -2684,30 +2687,36 @@ module WIDEEND
   imports DOMAINS
   imports FLOAT
   configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
-  rule <k> go(X) => next() ... </k> <out> _ => floorFloat(X) </out>
+  rule <k> go(X) => next() ... </k> <out> _ => ceilFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
 
-/// A Float of a format the backend does not compute has a value the definition gives: `/Float`
-/// of two p113x15 values (inexact arithmetic there, under the ticket
+/// A Float of a format the backend does not compute has a value the definition gives:
+/// `rootFloat` of a p113x15 value (an inexact operation there, under the ticket
 /// krust-float-arbitrary-format-arithmetic) halts with the unsupported-hook error naming the hook
-/// and the format, not a builtin error, on the canonical text of its operands as on the written
-/// one, and so does `floorFloat` there. `floorFloat` is total, so its application is left
-/// unevaluated where it is computed and the run goes on (`next()` reaches `done()`); it is
-/// refused only at the end, where the final configuration holds it.
+/// and the format, not a builtin error.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2): the
 /// total hook was `absFloat`, which is now computed exactly at p113x15 (`ab(-1.0p113x15)` ends in
 /// `r(1e0p113x15)`). A format with a field of 1 cannot stand in, since a program's literal of one
-/// is refused at load. `floorFloat` at p113x15 is still refused, an exact operation not yet
-/// computed there; computing it moves this pin again.
+/// is refused at load.
+///
+/// Re-pinned (cause: `+Float`, `-Float`, `*Float`, `/Float` and the integral roundings are
+/// computed at every format whose fields are at least 2): `dv(1.0p113x15, 3.0p113x15)` and
+/// `fl(1.5p113x15)` halted here; the quotient is now 1/3 rounded once to nearest
+/// (float-inexact-arithmetic-rounding's default `nearest-even`), and `floorFloat(1.5p113x15)` is
+/// 1. Their places are taken by `rt(1.5p113x15, 3)` and, at the end, `ceilFloat(3.5p11x2)`.
+///
+/// Re-pinned (cause: an integral rounding whose integer lies past the format's range reads
+/// rat2float-above-range, kk:t537-rat2float-nearest (4)): `ceilFloat(3.5p11x2)`, whose integer 4
+/// is above `p11x2`'s largest value 2047/512, was refused at the end of the run; the default run
+/// now takes `overflow-to-infinity` and ends with `Infinityp11x2` in `<out>`. No total `FLOAT`
+/// hook is left that the backend computes at binary64 and refuses at a format whose fields are
+/// at least 2, so the refusal deferred to the end of the run has no instance here any more.
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for (program, hook) in [
-        ("dv(1.0p113x15, 3.0p113x15)", "FLOAT.div"),
-        ("fl(1.5p113x15)", "FLOAT.floor"),
-    ] {
+    for (program, hook) in [("rt(1.5p113x15, 3)", "FLOAT.root")] {
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -2720,27 +2729,33 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
             "{program}: {stderr}"
         );
     }
-    let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", "ab(-1.0p113x15)");
+    for (program, value) in [
+        ("ab(-1.0p113x15)", "1e0p113x15"),
+        ("fl(1.5p113x15)", "1e0p113x15"),
+        ("dv(1.0p113x15, 4.0p113x15)", "25e-2p113x15"),
+    ] {
+        let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
+        assert!(
+            output.status.success(),
+            "{program}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains(value),
+            "{program}: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+    }
+    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(3.5p11x2)");
+    let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
-        "{}",
+        "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        String::from_utf8_lossy(&output.stdout).contains("1e0p113x15"),
-        "{}",
-        String::from_utf8_lossy(&output.stdout)
-    );
-    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(1.5p113x15)");
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("unsupported hook 'FLOAT.floor'") && stderr.contains("p113x15"),
-        "{stderr}"
-    );
-    assert!(
-        stderr.contains("halted at depth 2"),
-        "the run is refused at its end, after next() steps to done(): {stderr}"
+        stdout.contains("Infinityp11x2") && stdout.contains("done"),
+        "{stdout}"
     );
 }
 
