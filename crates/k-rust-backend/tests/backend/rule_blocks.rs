@@ -239,7 +239,10 @@ const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "appl
 /// t03 at `a(0)`: strict mode stops at the step, at `a(0)`, naming the parameter and taking no
 /// reading; default mode takes `applied-blocks`, so `a(0)` has no successor (the first rule's
 /// undefined step), and the leaf records the reading. At `a(2)` the first rule's result has a
-/// value, both readings give `b(5)`, and neither mode takes a reading.
+/// value, both readings give `b(5)`, and neither mode takes a reading of the parameter. The
+/// depth-bound leaf `b(5)` is an end at the `functional{}()` constructor `b` the rule wrote, so
+/// it rests on `b`'s count: a default-mode run records the pair [`END_COUNT`] there, and a strict
+/// one keeps the leaf, carrying the count's open point on its depth bound ([`Halt::Other`]).
 #[test]
 fn an_undefined_result_beside_a_rule_that_may_apply_is_the_parameters_open_point() {
     let definition = load(&[DIVIDES, FALLBACK]);
@@ -261,14 +264,22 @@ fn an_undefined_result_beside_a_rule_that_may_apply_is_the_parameters_open_point
         )]
     );
     let five = printed(&definition, r#"b{}(\dv{SortInt{}}("5"))"#);
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            run(&definition, TWO, 1, mode),
-            [(five.clone(), vec![], Halt::Other)],
-            "{mode:?}"
-        );
-    }
+    assert_eq!(
+        run(&definition, TWO, 1, ReadingMode::Default),
+        [(five.clone(), END_COUNT.to_vec(), Halt::Other)]
+    );
+    assert_eq!(
+        run(&definition, TWO, 1, ReadingMode::Strict),
+        [(five, vec![], Halt::Other)]
+    );
 }
+
+/// kk:t400-ctor-functional's `one-value` and kk:t397's `functional-axiom`, which an end records
+/// where its path wrote a `functional{}()` constructor its term still holds (T400-END).
+const END_COUNT: [(&str, &str); 2] = [
+    ("constructor-term-value-count", "one-value"),
+    ("functional-attribute-meaning", "functional-axiom"),
+];
 
 /// Where no rule of a larger number applies at the undefined step's instances, the readings still
 /// differ: under `applied-blocks` `divides` applies at `a(0)`, which has no successor and is not
@@ -367,7 +378,11 @@ fn a_lone_rule_with_an_undefined_right_side_depends_on_the_parameter_by_finality
             let [leaf] = result.leaves.as_slice() else {
                 panic!("one leaf: {context}");
             };
-            assert_eq!(format!("{:?}", leaf.pattern.term), printed_start, "{context}");
+            assert_eq!(
+                format!("{:?}", leaf.pattern.term),
+                printed_start,
+                "{context}"
+            );
             let readings = leaf
                 .readings()
                 .iter()

@@ -7924,7 +7924,7 @@ mod tests {
                     // `m(X)` is visited but not expanded, as the merged second `m(X)` of the
                     // unstopped run is, and the second one, expanded instead, has the first
                     // one's unstopped subtree. So both counts are the unstopped run's.
-                    ("m", _) => {
+                    ("m", false) => {
                         stopped_in_the_step = true;
                         assert_eq!(
                             (result.work, result.expanded),
@@ -7932,10 +7932,25 @@ mod tests {
                             "query {nth}: {result:#?}"
                         );
                     }
+                    // With `m-to-t` terminal, the terminal rule ends the path only as `m(X)`'s
+                    // one successor, a decision that rests on the count of the `t` the rule
+                    // writes (T400-END, `step::successor_introduced_count`), so the terminal
+                    // successor is normalised there, after the step answered and before the
+                    // successor is taken: a stop in it is reported at `m(X)`. That `m(X)` is
+                    // expanded, and the second one is expanded instead of merged: one more
+                    // expanded state than the unstopped run, over as many visits.
+                    ("m", true) => {
+                        stopped_after_the_step = true;
+                        assert_eq!(
+                            (result.work, result.expanded),
+                            (unstopped.work, unstopped.expanded + 1),
+                            "query {nth}: {result:#?}"
+                        );
+                    }
                     // A terminal successor is normalised by the expansion of the `m(X)` it
-                    // succeeds. The stop came after the first `m(X)`'s step answered, so that
-                    // `m(X)` is expanded, and the second one is expanded instead of merged: one
-                    // more expanded state than the unstopped run, over as many visits.
+                    // succeeds, where the decision above has not already normalised it. The stop
+                    // came after the first `m(X)`'s step answered, so that `m(X)` is expanded,
+                    // and the second one is expanded instead of merged, as above.
                     ("t", true) => {
                         stopped_after_the_step = true;
                         assert_eq!(
@@ -7966,7 +7981,7 @@ mod tests {
                 );
             }
             // Without the terminal rule the first `m(X)`'s step asks the solver; with it, only
-            // the normalisation of its terminal successor does.
+            // the normalisation of its terminal successor does, after the step answered.
             assert_eq!(stopped_in_the_step, !terminal);
             assert_eq!(stopped_after_the_step, terminal);
         }
