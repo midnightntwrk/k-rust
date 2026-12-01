@@ -916,6 +916,14 @@ pub enum BackendDiagnosticOutput<K = Value> {
     UnsupportedHookUnevaluated {
         hook: String,
         reason: String,
+        /// Whether the application has a value beyond a resource bound of the build
+        /// (`UnsupportedHookReason::is_resource_bound`); omitted when false.
+        #[serde(
+            default,
+            rename = "resourceBound",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        resource_bound: bool,
     },
     /// The initial configuration, which the request did not assume defined, is defined only
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
@@ -1074,6 +1082,9 @@ pub enum SearchFailureOutput<K = Value> {
     UnsupportedHook {
         hook: String,
         reason: String,
+        /// As in `BackendDiagnosticOutput::UnsupportedHookUnevaluated`; omitted when false.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        resource_bound: bool,
         term: K,
     },
     /// Matching a rule left-hand side left an unsupported unification remainder.
@@ -2000,6 +2011,7 @@ fn diagnostic_output<K: WireKore>(
         BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason } => {
             BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                 reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
+                resource_bound: reason.is_resource_bound(),
                 hook,
             }
         }
@@ -2300,6 +2312,7 @@ fn simplification_failure_output<K: WireKore>(
         SimplificationError::UnsupportedHook { hook, reason, term } => {
             SearchFailureOutput::UnsupportedHook {
                 reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
+                resource_bound: reason.is_resource_bound(),
                 hook,
                 term: encode_term(&term)?,
             }
@@ -3654,6 +3667,7 @@ mod tests {
                 SearchFailureOutput::UnsupportedHook {
                     hook: "h".into(),
                     reason: "unsupported".into(),
+                    resource_bound: false,
                     term: Value::Null,
                 },
                 false,
