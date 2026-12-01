@@ -5711,17 +5711,15 @@ mod tests {
         }
         // Nothing claimed, nothing read: a zero beside a positive operand, whose token's sign
         // this evaluator does not read.
-        for (hook, left, right) in [("FLOAT.atan2", "0.0f", "1.0")] {
-            let arguments = [float(left), float(right)];
-            assert_eq!(
-                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)),
-                Ok((
-                    BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
-                    vec![]
-                )),
-                "{hook}({left}, {right})"
-            );
-        }
+        let arguments = [float("0.0f"), float("1.0")];
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate("FLOAT.atan2", &arguments)),
+            Ok((
+                BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
+                vec![]
+            )),
+            "atan2Float(0.0f, 1.0)"
+        );
     }
 
     /// At two formats a zero token's sign is a fact about the operand, read as at one format
