@@ -596,7 +596,9 @@ pub(crate) enum UndecidedCause {
     /// literal (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it
     /// denotes at most one element), in work that withholds the point or in a strict run that
     /// stops at it. The readings with (b) may refute the constraints, so the caller ends
-    /// undecided at the point.
+    /// undecided at the point. Likewise a strict query the solver left `Unknown` where its
+    /// translation stopped at a constructor term's value count (`constructor-term-value-count`,
+    /// a8's T400-SMT (7)).
     Point(crate::open_point::OpenPoint),
     /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
     /// per-query timeout or resource limit among them), there is no solver, or it refused the
@@ -632,16 +634,30 @@ pub(crate) fn solver_refutation(
         Truth::True => Refutation::NotRefuted,
         Truth::Unknown => {
             let unread = crate::hookless::unread_mark();
-            let error = match solver.is_sat(constraints, &Substitution::new())? {
+            let stops = crate::open_point::stops();
+            let unknown = |reason| {
+                // a8, T400-SMT (7): a strict query whose translation left a constructor term's
+                // value count unread (kk:t400-ctor-functional) is undecided at that point, not
+                // by the solver: a reading of the count may refute the constraints.
+                crate::open_point::stopped_since(&stops)
+                    .filter(|point| {
+                        *point == crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+                    })
+                    .map_or(
+                        UndecidedCause::Solver(SmtError::Unknown(reason)),
+                        UndecidedCause::Point,
+                    )
+            };
+            let cause = match solver.is_sat(constraints, &Substitution::new())? {
                 Ok(Satisfiability::Unsat) => return Ok(Refutation::Refuted),
                 Ok(Satisfiability::Sat) => return Ok(Refutation::NotRefuted),
-                Ok(Satisfiability::Unknown(reason)) => SmtError::Unknown(reason),
-                Err(error) => error,
+                Ok(Satisfiability::Unknown(reason)) => unknown(reason),
+                Err(error) => UndecidedCause::Solver(error),
             };
             Refutation::Undecided(if crate::hookless::unread_since(unread) {
                 UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
             } else {
-                UndecidedCause::Solver(error)
+                cause
             })
         }
     })
