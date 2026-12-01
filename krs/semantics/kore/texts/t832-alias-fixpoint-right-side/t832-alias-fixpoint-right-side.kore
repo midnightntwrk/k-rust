@@ -1,0 +1,12 @@
+[]
+module T832-ALIAS-FIXPOINT-RIGHT-SIDE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // fix{}(X) stands for \mu @Z. X; no pattern of the text applies fix
+  alias fix{}(SortS{}) : SortS{} where fix{}(X:SortS{}) := \mu{} (@Z:SortS{}, X:SortS{}) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []

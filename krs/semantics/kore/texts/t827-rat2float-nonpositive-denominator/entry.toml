@@ -1,0 +1,73 @@
+id = "t827-rat2float-nonpositive-denominator"
+kind = "text"
+family = "float"
+subject = '''#Rat2Float(Num, Dem, Prec, Exp) (hook FLOAT.rat2float, the function the two Rat2Float equations rewrite to) at a pair (Num, Dem) that is not RAT's canonical form, the denominator negative or the pair not in lowest terms: here #Rat2Float(1, -2, 53, 11), #Rat2Float(0, -2, 53, 11), #Rat2Float(-3, -1, 24, 8) and #Rat2Float(2, 4, 53, 11). kk:t537-rat2float-nearest reads the hook at the pairs the equations pass, whose denominator is positive. A zero denominator is not ruled here.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t141-float-thin-formats"]
+holds_under = ["kk:t537-rat2float-nearest"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/rat.md:226 (K 7.1.337)", quote = "syntax Float ::= #Rat2Float(Int, Int, Int, Int) [function, hook(FLOAT.rat2float)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.rat2float"]
+statement = '''For integers Num and Dem with Dem not 0, and a format of Prec bits of precision and Exp bits of exponent, #Rat2Float(Num, Dem, Prec, Exp) is what K's text states of Rat2Float(r, Prec, Exp) at the rational r = Num / Dem, the quotient of the two integers, whatever the sign of Dem and whether or not the pair is in lowest terms: the float of the format nearest r, as kk:t537-rat2float-nearest states it under every reading of its one open point (above-range, which no point here meets). So #Rat2Float(1, -2, 53, 11) is -0.5, #Rat2Float(0, -2, 53, 11) is 0.0 (the rational 0, which has no sign: its positive zero), #Rat2Float(-3, -1, 24, 8) is 3.0f and #Rat2Float(2, 4, 53, 11) is 0.5. At Dem = 0 no rational is the quotient, and the entry rules nothing there.'''
+points = [
+  { at = "#Rat2Float(1, -2, 53, 11), #Rat2Float(0, -2, 53, 11)", value = "-0.5, 0.0" },
+  { at = "#Rat2Float(-3, -1, 24, 8), #Rat2Float(2, 4, 53, 11)", value = "3.0f, 0.5" },
+]
+reason = '''
+A bare line number is a line of rat.md; "domains" is domains.md.
+(1) The hook and its sentence. #Rat2Float(Int, Int, Int, Int) is declared function and not total with the hook FLOAT.rat2float (226), in module RAT, which is private (130), so no K text outside RAT applies it; a KORE text may apply a symbol with that hook at any four integers, and the hook gives the production what K's text states of it (kk:t405-hook-attribute A). Its two equations rewrite Rat2Float(Num:Int, Prec, Exp) to #Rat2Float(Num, 1, Prec, Exp) and Rat2Float(< Num, Dem >Rat, Prec, Exp) to #Rat2Float(Num, Dem, Prec, Exp) (227-228), and kk:t537-rat2float-nearest (1) reads the hook so: at (Num, Dem, Prec, Exp) its value is Rat2Float's at the rational the pair stands for, the sentence of 73-75, "the nearest floating point number that is representable in a `Float` of a specified number of precision and exponent bits".
+(2) Which rational a pair stands for. RAT's text says how two integers stand for a rational: "arbitrary-precision rational numbers represented as a quotient between two integers" (8-9). The pair < I , J >Rat is written I /Rat J (100, its format attribute), the quotient of its two integers, and an Int N is the pair (N, 1) at the hook (227), N / 1 = N. So the first two arguments of the hook are a numerator and a denominator, and the rational they stand for is their quotient. The canonical form, "either an `Int`, or a pair of integers `I /Rat J` such that `I =/=Int 0 andBool J >=Int 2 andBool gcdInt(I, J) ==Int 1`" (89-93), is the form RAT's own operations normalize their results to, "as a point of reference for users"; it says which pairs RAT produces, not that another pair stands for no rational or for another one. The quotient of two integers with a nonzero denominator is one rational whatever their signs and common factors: 1 / -2 = -1/2, 0 / -2 = 0, -3 / -1 = 3, 2 / 4 = 1/2. So at such a pair the hook is Rat2Float of that quotient.
+(3) No second meaning. No sentence of RAT or FLOAT gives a pair whose denominator is negative, or that is not in lowest terms, any other rational, and none says the hook has no value there; the equations reach only canonical pairs, which tells where RAT applies the hook, not what the hook is at the others. A reading on which the hook is stated at canonical pairs only would state nothing at (1, -2): a silence, and a silence grounds no reading against a sentence that speaks ((2)).
+(4) The values. By (2) and kk:t537-rat2float-nearest, stated there under both readings of its one open point, above-range, which no rational here reaches (each is far below binary32's and binary64's largest finite float): -1/2 is the value of the binary64 float -0.5, which is therefore the nearest (t537 (3)); 3 is the value of 3.0f in binary32 (p24x8); 1/2 is the value of 0.5 in binary64 (p53x11). The rational 0 = 0 / -2 has no sign, and t537 (4) gives the positive zero at 0, so #Rat2Float(0, -2, 53, 11) is 0.0, not -0.0: the denominator's sign is no sign of the rational's. The formats' fields are positive, so kk:t141-float-thin-formats' and kk:t442-float-nonpositive-format-field's points are not met.
+(5) holds_under. kk:t537-rat2float-nearest is unsettled at above-range only; this entry's statement reduces the hook at a pair to Rat2Float at the pair's quotient, which holds under each of its readings, and every value it names is below the threshold where they part. So it does not rest on t537's open point and cites it in holds_under.
+(6) The step most open to reversal is (2): that the pair's quotient, stated of RAT's representation (8-9, 100), is what the hook's first two arguments stand for at every nonzero denominator, and not only at the canonical pairs the equations produce. Next is (4)'s zero: that 0 / -2 is the rational 0, with no sign to carry.
+(7) Not ruled here: a zero denominator, where no rational is the quotient and the text states neither a value nor that there is none (#Rat2Float is not total); a non-positive precision or exponent field (kk:t442-float-nonpositive-format-field); a rational at or above the format's above-range threshold (kk:t537-rat2float-nearest's open point). A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: rat.md 1-100 and 195-231; domains.md 1461-1490 (FLOAT's opening and literals).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:8-9 (K 7.1.337)"
+quote = '''K provides support for arbitrary-precision rational numbers represented as a
+quotient between two integers.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:73-75 (K 7.1.337)"
+quote = '''You can convert a rational number to the nearest floating point number that
+is representable in a `Float` of a specified number of precision and exponent
+bits:'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:89-93 (K 7.1.337)"
+quote = '''As a point of reference for users, it is worth noting that rational numbers
+are normalized to a canonical form by this module,. with the canonical form
+bearing the property that it is either an `Int`, or a pair of integers
+`I /Rat J` such that
+`I =/=Int 0 andBool J >=Int 2 andBool gcdInt(I, J) ==Int 1` is always true.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:100 (K 7.1.337)"
+quote = '''syntax Rat ::= "<" Int "," Int ">Rat" [format(%2 /Rat %4)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:226-228 (K 7.1.337)"
+quote = '''syntax Float ::= #Rat2Float(Int, Int, Int, Int) [function, hook(FLOAT.rat2float)]
+  rule Rat2Float(Num:Int, Prec:Int, Exp:Int) => #Rat2Float(Num, 1, Prec, Exp)
+  rule Rat2Float(< Num, Dem >Rat, Prec, Exp) => #Rat2Float(Num, Dem, Prec, Exp)'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:130 (K 7.1.337)"
+quote = "module RAT [private]"
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured: hook_FLOAT_rat2float in llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:466-492 (K 7.1.337's checkout) sets an mpq_t's numerator and denominator from the first two arguments, calls mpq_canonicalize, and converts with mpfr_set_q at MPFR_RNDN: at (1, -2) the rational -1/2, so -0.5, the quotient at any nonzero denominator. At a zero denominator mpq_canonicalize divides by zero. Evidence only."
