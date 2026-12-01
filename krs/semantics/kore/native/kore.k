@@ -4021,7 +4021,7 @@ module KORE-NATIVE
   // gives go(\and(z(), _Gen4))) and of #as: T is in it at a valuation exactly where T is in both
   // operands there (kk:t234-lhs-and-pred (2), (3)), each operand matched against T itself and the two
   // valuations merged on their shared variables (andDone, below). Another arity is not read (the
-  // gate's walk, ticketSide).
+  // gate's walk: formTicket, section 10, KK-WAVE0-S2-CONNECTIVE).
   // An unnamed value (section 7, unnamedValue): an application f(Vs) of a function symbol that a
   // value holds where no equation names its one element (kk:t14-total-no-equation's shape). A match
   // is where a verdict reads which element a term is, so this is the one place that decides whether
@@ -8740,8 +8740,6 @@ module KORE-NATIVE
                   | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
                   | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol no row of the table reads (H1, H2, H3), no C1 hook
                   | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
-                  | ticketSide()      [function, total, symbol(ticketSide)]       // retired by KDRENAME2: no rule produces it (formTicket)
-                  | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // retired by KDRENAME2: no rule produces it (ticketUnboundVar)
                   | ticketConnective() [function, total, symbol(ticketConnective)] // a connective or quantifier no reader reads where it stands (formTicket)
                   | ticketSetVar()    [function, total, symbol(ticketSetVar)]     // a set variable no reader reads (formTicket)
                   | ticketUnboundVar() [function, total, symbol(ticketUnboundVar)] // an element variable nothing binds (formTicket, varsGate, reqVarsGate)
@@ -8777,8 +8775,6 @@ module KORE-NATIVE
                   | hookTicket(Map, KoreSymbolId) [function, total, symbol(hookTicket)]
   rule ticketFreeSig() => "KK-T207-FFI-FREE-SIG"
   rule hookTicket(At, F:KoreSymbolId) => #if hookIs(At, F, "FFI.free") #then ticketFreeSig() #else ticketHook() #fi
-  rule ticketSide()      => "KK-WAVE0-S2-SIDE"
-  rule ticketRhsVar()    => "KK-WAVE0-S2-RHS-VAR"
   rule ticketConnective() => "KK-WAVE0-S2-CONNECTIVE"
   rule ticketSetVar()    => "KK-WAVE0-S2-SETVAR"
   rule ticketUnboundVar() => "KK-WAVE0-S2-UNBOUND-VAR"
@@ -18343,8 +18339,11 @@ module KORE-NATIVE
   rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
   rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
   rule fPowSel(false, false, _, _, _, _, _) => false
-  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which main's krust does
-  // not evaluate (krust evaluates FLOAT.rem from FLOATREM on). Inside the domain their entries rule the value is the
+  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226). Main's krust, the host,
+  // does not evaluate ^Float or #Rat2Float; it evaluates %Float (since FLOATBATCH), but no rule here
+  // applies FLOAT.rem yet: that rule, with t146's tie test and a zero result kept off the host
+  // (kk:t809-float-rem-special-operands's zero-result-sign), is kore.k's own open work, and until it
+  // stands fGapBy answers the ticket without asking the host. Inside the domain their entries rule the value is the
   // host's: ^Float at two data of one format of positive values (kk:t535-float-pow-exact), %Float at two
   // finite data of one format, the divisor nonzero (kk:t536-float-rem-non-tie; at a tie the even
   // quotient, kk:t146-float-rem-tie, settled, a tie not told apart here yet, its answer the host ticket
