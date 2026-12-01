@@ -32,8 +32,10 @@
 #   The end: the finals b(1, elem(2)) and b(2, elem(1)), each one-item set written as its elem term
 #   (../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
 #   bears.
-#   What this control kills. hook-eq-coll-order-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQC, decides
-#   no such sentence (rule t34-hook-eq-order-sifted), and the run answers concat's KK-WAVE0-S2-HOOK-EQ.
+#   What this control tells. kore.k before HOOKEQC decided no such sentence (rule t34-hook-eq-order-sifted),
+#   and the run answered concat's KK-WAVE0-S2-HOOK-EQ: a ticket, no kill. Its mutation
+#   hook-eq-coll-order-ticket-kept is retired by construction (AUDIT3; MUTATIONS.toml): it could only
+#   answer that ticket where kore.k computes a value. The control pins the sift's end.
 
 [inputs]
 DEF = { "$file" = "c1618-hookeqc-t34-set-order-eqs.kore" }

@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3651-param5-t823-start-literal-width.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   PARAM5: a width written by a literal of the start alone.
+#   The text: SortInt hooked INT.Int; SortEight declared with no attribute; SortM{W} hooked MINT.MInt; go
+#   of SortM{SortEight} and c of SortInt are constructors, K-shaped (one value each, injective, apart, no
+#   junk); bw{W}(SortM{W}) : SortInt hooked MINT.bitwidth, function{}() at its sort parameter, as the
+#   library declares bitwidthMInt (domains.md:2906), with a one-value sentence at the instance bw{SortEight};
+#   one rewrite axiom, go(X) => c(bw{SortEight}(X)). No axiom writes an MInt literal. The start is
+#   go(5p8), 5p8 a \dv of SortM{SortEight}. No name is read.
+#   The width. SortEight's name is no numeral after Sort and it carries no nat, but the start writes the
+#   literal 5p8 at SortM{SortEight}: a sort's width is written by an MInt literal at SortMInt{X}
+#   (kk:t454-sort-parametric-hook-signature reason (6); kk:t427-mint-literal-width (4), under every reading
+#   of its point), and the start is a pattern of the text. So SortEight writes 8 (kk:t800-mint-kore-width
+#   (3a): a sort whose name is no numeral is marked by its literals alone), and kk:t823-mint-no-width's
+#   "writes no width" is not met (t823 (2) asks the absence of all three marks).
+#   The instance. bw{SortEight} is bitwidthMInt's signature at Width = SortEight, its one MInt place
+#   SortM{SortEight} (t454 [ruling.kore] (2), (4)); it passes, and K's text states bitwidthMInt there.
+#   The value. 5p8 has 0 <= 5 < 2^7 (t427 (2)): under every reading one machine integer of MInt{8}.
+#   bitwidthMInt at it is its width, 8 (kk:t496-mint-bitwidth).
+#   The step. go(5p8) is an instance of go(X), X := 5p8; c(8) is one element, so go(5p8) steps to it and
+#   to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is a go-term by the apart
+#   axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+#   What this control tells. A census of the literals that does not read the start (or reads no literal)
+#   takes SortEight to write no width, and gives c of the unnamed application bw{SortEight}(5p8) in place
+#   of c(8) (mutant t823-literal-width-unread-taken).
+
+[inputs]
+DEF = { "$file" = "c3651-param5-t823-start-literal-width.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3651-PARAM5-T823-START-LITERAL-WIDTH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

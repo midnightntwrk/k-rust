@@ -8,7 +8,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use k_rust::{
-    backend::{PickOutput, ReadingModeArg, SearchResponse},
+    backend::{
+        Backend, BackendOptions, CollectionRoleOutput, KoreSearchResponse, PickOutput,
+        ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse, UnwritableOutput,
+    },
     builtin::embedded,
     direct_answer::{
         Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
@@ -408,6 +411,166 @@ fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
     match answer(&hooked(BUILDS_NO_LIST, &[]), "M", "Lbla{}()") {
         DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lblb{}()")]),
         other => panic!("{other:?}"),
+    }
+}
+
+/// The unit is played by no symbol: the empty list the run ends at has no writing.
+const UNIT_UNPLAYED: &[&str] = &["element", "concat"];
+/// Every role is played: the same empty list is written with the unit.
+const EVERY_ROLE: &[&str] = &["unit", "element", "concat"];
+
+/// A backend of the text whose run from `a` ends at `wrap(make(0, 1))`, the empty list, with
+/// `roles` hooked.
+fn empty_list_backend(roles: &[&str]) -> Backend {
+    Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap()
+}
+
+fn start() -> Pattern {
+    parse_pattern("Lbla{}()").unwrap()
+}
+
+/// The reported state of each search form's JSON, from `a`, of the text with `roles` hooked:
+/// `search`, `searchPaths`, `searchPattern` and `searchPatternPaths`.
+fn every_search_form(roles: &[&str]) -> Vec<(&'static str, Value)> {
+    let target = parse_pattern("X:SortS{}").unwrap();
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let mut forms = Vec::new();
+    let mut backend = empty_list_backend(roles);
+    let json = parse(backend.search_json(SearchRequest::new(start())).unwrap());
+    forms.push(("search", json["states"][0].clone()));
+    let json = parse(
+        backend
+            .search_paths_json(SearchRequest::new(start()))
+            .unwrap(),
+    );
+    forms.push(("searchPaths", json["witnesses"][0].clone()));
+    let json = parse(
+        backend
+            .search_pattern_json(SearchPatternRequest::new(start(), target.clone()))
+            .unwrap(),
+    );
+    forms.push(("searchPattern", json["matches"][0]["state"].clone()));
+    let json = parse(
+        backend
+            .search_pattern_paths_json(SearchPatternRequest::new(start(), target))
+            .unwrap(),
+    );
+    forms.push(("searchPatternPaths", json["matches"][0]["witness"].clone()));
+    forms
+}
+
+/// A final of `search_kore` that holds the empty list where no symbol plays the unit carries the
+/// mark `unwritable` (kk:t794-collection-sort-keys): its KORE is the text the same final has
+/// where the unit is played, `wrap(dot())`, which there states the empty list and here applies
+/// the plain symbol `Lbldot`, so the text alone states another value. Where the unit is played,
+/// the same final carries no mark: the cause of the mark is the unplayed role alone.
+#[test]
+fn a_searchs_final_holding_an_unwritable_list_is_marked() {
+    let search = |roles: &[&str]| -> KoreSearchResponse {
+        empty_list_backend(roles)
+            .search_kore(SearchRequest::new(start()))
+            .unwrap()
+    };
+    let unwritable = search(UNIT_UNPLAYED);
+    let written = search(EVERY_ROLE);
+    assert_eq!(unwritable.states.len(), 1, "{unwritable:?}");
+    assert_eq!(written.states.len(), 1, "{written:?}");
+    assert_eq!(
+        unwritable.states[0].unwritable,
+        Some(UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        })
+    );
+    assert_eq!(written.states[0].unwritable, None);
+    assert_eq!(
+        printed(&[unwritable.states[0].state.clone()]),
+        printed(&[written.states[0].state.clone()])
+    );
+}
+
+/// Every search form's JSON marks the reported state that holds the unwritable empty list with
+/// `unwritable: {sort, role, entry}`, and writes no `unwritable` key for the same state where
+/// the unit is played; the state's KORE is the same in both.
+#[test]
+fn every_search_forms_json_marks_a_state_holding_an_unwritable_list() {
+    let mark = json!({
+        "sort": "SortL{}",
+        "role": "unit",
+        "entry": "kk:t794-collection-sort-keys",
+    });
+    let unwritable = every_search_form(UNIT_UNPLAYED);
+    let written = every_search_form(EVERY_ROLE);
+    assert_eq!(unwritable.len(), written.len());
+    for ((form, marked), (_, plain)) in unwritable.iter().zip(&written) {
+        assert_eq!(marked["unwritable"], mark, "{form}: {marked}");
+        assert!(plain.get("unwritable").is_none(), "{form}: {plain}");
+        assert!(!plain["state"].is_null(), "{form}: {plain}");
+        assert_eq!(marked["state"], plain["state"], "{form}");
+    }
+}
+
+/// `krun`'s and `kore-exec`'s search (`Backend::run_cli`) prints one pattern, which has no place
+/// for the mark, so a search whose match holds the unwritable empty list is refused, naming the
+/// sort, the role and the entry; where the unit is played, the same search prints its result.
+#[test]
+fn the_run_drivers_search_refuses_a_match_holding_an_unwritable_list() {
+    use k_rust::backend::execution::{BackendRunOptions, SearchRunOptions};
+    use k_rust_backend::{
+        rewrite::ExecutionMode, search::SearchType, simplify::DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
+    };
+    let run = |roles: &[&str]| {
+        let mut backend = empty_list_backend(roles);
+        let (initial, request_literals) = backend.internalize_executable(None, &start()).unwrap();
+        let function_symbols = backend
+            .select_definition(None)
+            .unwrap()
+            .function_symbol_names();
+        backend.run_cli(
+            None,
+            initial,
+            BackendRunOptions {
+                depth: u64::MAX,
+                max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
+                breadth_limit: None,
+                execute_to_branch: false,
+                cut_point_rules: Default::default(),
+                terminal_rules: Default::default(),
+                strategy: ExecutionMode::Any,
+                search: Some(SearchRunOptions {
+                    search_type: SearchType::Final,
+                    pattern: None,
+                    bound: None,
+                }),
+                match_target: None,
+                function_symbols,
+                stop_leaves: None,
+                step_timeout: None,
+                moving_average_timeout: false,
+                capture_stdout: false,
+                execution_input: None,
+                request_literals,
+                start_readings: Vec::new(),
+                reading_mode: Default::default(),
+                named_readings: Default::default(),
+            },
+        )
+    };
+    let Err(error) = run(UNIT_UNPLAYED) else {
+        panic!("the search of the unwritable list printed its result");
+    };
+    let error = error.to_string();
+    for part in ["SortL{}", "unit", "kk:t794-collection-sort-keys"] {
+        assert!(error.contains(part), "{error}");
+    }
+    if let Err(error) = run(EVERY_ROLE) {
+        panic!("the search of the written list is refused: {error}");
     }
 }
 
@@ -2530,6 +2693,35 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
     }
 }
 
+/// c323-floatslice-host-format: `go => c(abs(1.5p20x8))`, a Float of the format p20x8, 20 bits
+/// of precision and 8 of exponent (domains.md:1484-1490). 3/2 is `1.1` in binary, a datum of
+/// every format of precision at least 2, so the literal's value is 3/2 and `absFloat` of it is
+/// 3/2 (domains.md:1578), a number, which reads no Float open point: both modes end in the one
+/// final `c` of 3/2 in p20x8, written in kore.k's one spelling. krust computes the exact
+/// operations at every format whose fields are at least 2, so this is the end end.toml's argument
+/// names for a host that computes the format; end.toml still states the ticket kore.k's run
+/// answers, since kore.k calls its host at binary32 and binary64 alone (`ticketFloatFormat`).
+#[test]
+fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
+    let control = "c323-floatslice-host-format";
+    let expected = vec![compact(r#"Lblc{}(\dv{SortF{}}("1.5p20x8"))"#)];
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = control_record(control, mode);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), expected, "{control} {mode:?}");
+            }
+            other => panic!("{control} {mode:?}: {other:?}"),
+        }
+        // absFloat's points (abs-zero, abs-infinity, abs-nan) are kk:t143-float-special-operands'.
+        assert!(
+            !record.readings.iter().any(|taken| taken.contains("t143")),
+            "{control} {mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
 /// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal
 /// (`llvm_wrap::normalize_llvm_end`), which keys an above-range literal by its format and exact
 /// rational, the element it names under both readings of kk:t90-float-literal-forms's
@@ -2590,7 +2782,7 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
             match control_record(control, mode).answer {
                 DirectAnswer::Finals(finals) => {
                     let finals = printed(&finals);
-                    assert_eq!(finals, [expected.clone()], "{control} {mode:?}");
+                    assert_eq!(finals, std::slice::from_ref(expected), "{control} {mode:?}");
                     assert_eq!(
                         control_finals_by_value(control, &finals),
                         control_finals_by_value(control, &stated),

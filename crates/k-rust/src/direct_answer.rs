@@ -345,7 +345,8 @@ pub enum DirectAnswer<K = Pattern> {
 /// The entry an `unwritable` answer names: kk:t794-collection-sort-keys rules that a
 /// collection's unit, element and concatenation are the symbols at its sort hooked with the
 /// role's hook, so a sort with no such symbol has no writing for the values that need the role.
-pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
+/// The search's per-state mark names the same entry ([`crate::backend::UnwritableOutput`]).
+pub const UNWRITABLE_ENTRY: &str = crate::backend::UNWRITABLE_ENTRY;
 
 /// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
 /// took a reading), or a malformed list of named readings. The text says which.

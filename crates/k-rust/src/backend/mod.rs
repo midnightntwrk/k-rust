@@ -4045,6 +4045,10 @@ impl Backend {
     /// The response's KORE is held as patterns, as [`Self::execute_kore`]'s; serialized with
     /// serde, it is the JSON text [`Self::search_json`] writes.
     ///
+    /// A reported state that holds a collection value with no writing in the text's symbols
+    /// carries [`SearchStateOutput::unwritable`]: its KORE writes that value with a plain symbol
+    /// and so is not its writing. Every search form marks its states so.
+    ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn search_kore(
         &mut self,
@@ -4055,10 +4059,11 @@ impl Backend {
 
     /// [`Self::search_kore`], and beside the response, for each of its final states in order,
     /// the first collection value the state holds that has no writing in the text's symbols
-    /// (`k_rust_backend::definition::BackendDefinition::unwritable_value`), or `None`. The
-    /// response writes such a value with the name its sort's key gives the missing role, a
-    /// plain symbol that states another value; a reader of the response takes the state's end
-    /// as `unwritable` instead (`crate::direct_answer`).
+    /// (`k_rust_backend::definition::BackendDefinition::unwritable_value`), or `None`: the
+    /// typed form of the state's [`SearchStateOutput::unwritable`] mark, with the sort as a
+    /// backend sort. The response writes such a value with the name its sort's key gives the
+    /// missing role, a plain symbol that states another value; a reader of the response takes
+    /// the state's end as `unwritable` instead (`crate::direct_answer`).
     ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn search_kore_unwritable(
@@ -4137,7 +4142,7 @@ impl Backend {
                     .map(|state| definition.unwritable_value(&state.pattern))
                     .collect();
             }
-            wire::search_response(result, schema_version)
+            wire::search_response(definition, result, schema_version)
         })
     }
 
@@ -4218,7 +4223,7 @@ impl Backend {
                 }
                 None => search_paths_with_solver(definition, initial, options, solver),
             };
-            wire::path_search_response(result, schema_version)
+            wire::path_search_response(definition, result, schema_version)
         })
     }
 
@@ -4312,7 +4317,7 @@ impl Backend {
                 }
                 None => search_pattern_with_solver(definition, initial, &target, options, solver),
             };
-            wire::pattern_search_response(result, schema_version)
+            wire::pattern_search_response(definition, result, schema_version)
         })
     }
 
@@ -4403,7 +4408,7 @@ impl Backend {
                     search_pattern_paths_with_solver(definition, initial, &target, options, solver)
                 }
             };
-            wire::path_pattern_search_response(result, schema_version)
+            wire::path_pattern_search_response(definition, result, schema_version)
         })
     }
 
@@ -6871,6 +6876,11 @@ mod tests {
             trace: Vec::new(),
             branch: Vec::new(),
             observations: Vec::new(),
+            unwritable: Some(UnwritableOutput {
+                sort: "SortL{}".into(),
+                role: CollectionRoleOutput::Unit,
+                entry: UNWRITABLE_ENTRY.into(),
+            }),
         };
         let variants = vec![
             IncompleteSearchOutput::ResultBound,

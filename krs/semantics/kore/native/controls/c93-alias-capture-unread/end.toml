@@ -17,9 +17,9 @@ replacement that keeps the argument's Y free renames the binder. Whatever that p
 axiom stays a rewrite axiom at SortT{}: the expansion replaces only what is under \rewrites{SortT{}}.
 The step. Every term the run reaches is of the start's sort SortS{}, and a rewrite axiom of
 another sort is no rule and no competitor there (kk:t02-step-successors [ruling.kore] (2)), so the
-axiom c => cap(Y) bears on no step of this run. kore.k does not rename binders
-(KK-WAVE0-S2-ALIAS-CAPTURE), a limit of its own, which bears only in an axiom the run reads
-(k-rust-a8's ruling, KK-ALIAS-2): not here. The element of a (one, stated) is in the rule's left
+axiom c => cap(Y) bears on no step of this run. Since SMALLI3 kore.k renames the binder (rule
+t480-binder-renamed); before, it answered the limit's ticket KK-WAVE0-S2-ALIAS-CAPTURE, which bore
+only in an axiom the run reads (k-rust-a8's ruling, KK-ALIAS-2): not here. The element of a (one, stated) is in the rule's left
 side, and its successors are the element of b alone, which exists (one, stated), so the result
 restriction keeps the instance (t02 [ruling.kore] (2) and (3)). The element of b is not in the
 left side (a and b share no element, stated), so it has no successor and is final

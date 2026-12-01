@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c3931-floatnan3-round-nan-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3931-FLOATNAN3-ROUND-NAN-REST"
+argument = '''
+The text: c3683-floatnan2-log-nan-rest's, with I a sort hooked INT.Int and rnd declared with
+hook{}("FLOAT.round") at (F, I, I) : F, function{}() and no total{}(), as K's text declares roundFloat
+(domains.md:1609), with no one-value axiom; go => c(rnd(NaN, 24, 8)) and c(X) => d. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of rnd.
+The value of rnd(NaN, 24, 8). "Round a floating-point number to a specified precision and exponent
+range" (1579-1580) has no referent at a NaN, which is no number (1541); "The resulting Float will
+yield the specified values when calling precisionFloat and exponentBitsFloat" (1580-1582) speaks of a
+result where there is one and states none. kk:t142-float-inexact-rounding rules numbers and
+kk:t143-float-special-operands's round-zero a zero; no decided row reads roundFloat at a NaN. So only
+the declaration's attributes constrain the application (k-rust-a8's ruling (a) of 2026-12-01; t405
+reason (14)): rnd is a function and not total, so rnd(NaN, 24, 8) is one Float or nothing, and whether
+it has a value is kk:t468-rand-uuid-results's point.
+The steps and the end: as at c3683. Under any-member {d}; under closure-none {}, or {go}. Under the
+registry's decided defaults the one conditioned final below, d not holding the application (../SCHEMA.md
+2.3, CONDNF); t400 joins the open set for the count of d, decided one-value.
+What this control tells. Before lane FLOATNAN3 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
+t468-any-member-taken-round the run gives {d}.
+'''
+
+[[end]]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblrnd{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("24"), \dv{SortI{}}("8"))))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

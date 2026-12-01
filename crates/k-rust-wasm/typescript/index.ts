@@ -1333,6 +1333,24 @@ export interface SearchState {
   trace: BackendTraceEntry[]
   branch?: TransitionId[]
   observations?: ObservationEvent[]
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
+}
+
+/**
+ * A reported state holds a value of the collection sort `sort` whose writing needs `role`,
+ * which no symbol of the signature plays (a symbol plays a role only by the role's hook,
+ * `entry` = `kk:t794-collection-sort-keys`). The state's KORE writes the value with the plain
+ * symbol the sort's key names for the role, which states another value.
+ */
+export interface UnwritableMark {
+  /** The collection sort, as KORE text. */
+  sort: string
+  role: 'unit' | 'element' | 'concat'
+  entry: string
 }
 
 export interface PathWitness {
@@ -1345,6 +1363,8 @@ export interface PathWitness {
   depth: number
   trace: BackendTraceEntry[]
   observations?: ObservationEvent[]
+  /** As `SearchState.unwritable`. */
+  unwritable?: UnwritableMark
 }
 
 export type BuiltinFailure =

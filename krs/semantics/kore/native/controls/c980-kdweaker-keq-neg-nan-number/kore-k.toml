@@ -30,11 +30,13 @@
 #   Floats are two elements, so the sequences are two elements and eqk is false there, under every choice
 #   nan-sign-after-negation's rest leaves. So the end is {c(false)}.
 #   What this control tells. It is the input a8 named (2026-11-29): the text settles the value of ==K
-#   over an unnamed value through which data that value can be. kore.k does not read that: its matcher
-#   leaves neg(NaN) against the \dv 1.0 undecided, and rule t296-keq-unnamed writes the unnamed application
-#   c(eqk(kseq(k(neg(NaN)), dotk), kseq(k(1.0p53x11), dotk))), true as a denotation and weaker than the
-#   text's end. That answer is an expectation waiver in FLOW.toml under the ticket KK-UNNAMED-DATA
-#   (TICKETS.toml), never the decided end. Under the probe mutant sign-kept
+#   over an unnamed value through which data that value can be. Since lane UNNAMEDDATA kore.k reads it:
+#   its matcher reads neg(NaN)'s class, a NaN of binary64, against the \dv 1.0 and finds them apart (rule
+#   t143-unnamed-nan-class-apart), so ==K is false and the run ends at {c(false)}. Before it the matcher
+#   left the pair undecided and rule t296-keq-unnamed wrote the unnamed application, true as a denotation
+#   and weaker than the text's end, under an expectation waiver (KK-UNNAMED-DATA), now gone. With the class
+#   unread (mutation t143-unnamed-nan-class-unread) the run gives that unnamed application again, which
+#   kills the mutant. Under the probe mutant sign-kept
 #   (t143-nan-sign-after-negation-sign-kept-taken) neg(NaN) is the literal NaN's element, still a NaN, so
 #   the text's end is unchanged there.
 #   The strict end. The end rests on neg-nan's decided reading: under that point's rest, --Float NaN is
