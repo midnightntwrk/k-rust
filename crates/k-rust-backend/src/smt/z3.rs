@@ -1131,9 +1131,23 @@ fn normalize_integer(rendered: &str) -> Option<String> {
 /// consumers rest on exactness). Undecided, every such caller leaves the decision open, which
 /// holds in every reading. A verdict of the one-name translation that is no refutation rests
 /// on no name: that translation has fewer models than the other, so it is that one's too.
+///
+/// A scope whose named readings name kk:t400's `at-least-one`
+/// ([`crate::open_point::names_constructor_at_least_one`]) reads the count by the reading
+/// `fresh` poses: a constructor term may denote several elements, and a name per occurrence
+/// lets each occurrence be any one of them, apart from the head and injectivity facts kk:t396
+/// (4) gives under every reading. Where `one-value` alone is owed, `fresh`'s verdict is that
+/// reading's own answer and is kept, without asking `one-value`, which the scope's reading
+/// contradicts: a `Sat` or `Contingent` (`decides`, and refutes nothing) rests on
+/// `at-least-one`, which the scope records (ruling a8 (6)); a refutation holds in every
+/// reading and an undecided verdict rests on none, so neither records anything. Where
+/// kk:t397's `functional-axiom` is owed as well, `fresh` names those applications apart too,
+/// by a reading the scope does not name, and the run answers as above. No run can name
+/// `at-least-one` yet ([`crate::open_point::AT_LEAST_ONE`]); the branch is ready for one.
 fn by_occurrence<T: PartialEq>(
     shared: Result<(T, crate::term::ConstructorCountAsks), SmtError>,
     refutes: impl Fn(&T) -> bool,
+    decides: impl Fn(&T) -> bool,
     unread: impl FnOnce(String) -> T,
     fresh: impl FnOnce() -> Stoppable<Result<(T, crate::term::ConstructorCountAsks), SmtError>>,
 ) -> Stoppable<Result<T, SmtError>> {
@@ -1142,7 +1156,26 @@ fn by_occurrence<T: PartialEq>(
         shared => return Ok(shared.map(|(verdict, _)| verdict)),
     };
     let weaker = fresh()?;
-    if weaker.as_ref().is_ok_and(|(weaker, _)| *weaker == verdict) || owed.read() {
+    if weaker.as_ref().is_ok_and(|(weaker, _)| *weaker == verdict) {
+        return Ok(Ok(verdict));
+    }
+    let at_least_one =
+        owed.owes_one_value_alone() && crate::open_point::names_constructor_at_least_one();
+    let weaker = match weaker {
+        Ok((weaker, _)) if at_least_one => {
+            if refutes(&weaker) || !decides(&weaker) {
+                // Rests on no reading; still an answered point, so that no cache serves it to
+                // a scope that reads `one-value` (`crate::open_point::answered`).
+                crate::open_point::holds_in_every_reading();
+            } else {
+                let read = crate::open_point::reads_constructor_at_least_one();
+                debug_assert!(read, "a scope that names `at-least-one` takes it");
+            }
+            return Ok(Ok(weaker));
+        }
+        weaker => weaker,
+    };
+    if owed.read() {
         return Ok(Ok(verdict));
     }
     Ok(Ok(match weaker {
@@ -1367,6 +1400,7 @@ impl Z3Solver {
                     Validity::Valid | Validity::Refuted | Validity::InconsistentGroundTruth
                 )
             },
+            |answer| !matches!(answer, Validity::Unknown(_)),
             Validity::Unknown,
             || validity(Occurrences::Fresh),
         )?;
@@ -1515,6 +1549,7 @@ impl Z3Solver {
                 by_occurrence(
                     sat(Occurrences::Shared)?,
                     |answer| *answer == Satisfiability::Unsat,
+                    |answer| !matches!(answer, Satisfiability::Unknown(_)),
                     Satisfiability::Unknown,
                     || sat(Occurrences::Fresh),
                 )
@@ -1565,6 +1600,7 @@ impl Z3Solver {
         by_occurrence(
             model(Occurrences::Shared)?,
             |answer| *answer == ModelResult::Unsat,
+            |answer| !matches!(answer, ModelResult::Unknown(_)),
             ModelResult::Unknown,
             || model(Occurrences::Fresh),
         )
@@ -1909,6 +1945,89 @@ mod tests {
             Ok(Ok(Validity::Valid))
         );
         assert_eq!(strict.opened(), None);
+    }
+
+    /// ruling a8 (6): a scope whose named readings name kk:t400's `at-least-one` reads the count
+    /// by the query naming each occurrence apart, that reading's own query. The refutation of
+    /// `¬(p(c) = true) ∧ ¬(p(c) = false)` rests on `one-value`, which the scope contradicts;
+    /// under `at-least-one` `c()` may denote two elements `p` takes apart, and the query is
+    /// satisfiable. In a strict and a default run alike it is `Sat`, its validity form under
+    /// `¬(p(c) = true)` is `Contingent`, the run records `at-least-one` and stops nowhere. The
+    /// contrasts differ only in the reading the scope takes: work that withholds the point,
+    /// inside such a run, takes none and leaves both undecided; a strict run naming nothing
+    /// stops at the count, undecided too; a default run naming nothing refutes the query and
+    /// records `one-value`, the named runs' answers not served to it on the same solver.
+    #[test]
+    fn a_scope_naming_at_least_one_keeps_the_answer_of_the_query_naming_occurrences_apart() {
+        use crate::open_point::{
+            AT_LEAST_ONE, NamedReadings, ONE_VALUE, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let constructor = neither(&definition, "c{}()");
+        let mut known = constructor.clone();
+        let Predicate::Not(not_false) = known.pop().unwrap() else {
+            unreachable!()
+        };
+        let checked = vec![(*not_false).clone()];
+        // No run can name the reading yet (`NamedReadings::from_ids` refuses it: krust's other
+        // sites at the point compute by `one-value`), so the scope is built past that check. A
+        // change that lets a run name it moves this pin, and the test should then name it so.
+        let id = "kk:t400-ctor-functional#at-least-one";
+        assert!(matches!(
+            NamedReadings::from_ids(&[id]),
+            Err(crate::open_point::NamedReadingError::NoCodePath { .. })
+        ));
+        let undecided = |solver: &Z3Solver| {
+            assert!(matches!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unknown(_)))
+            ));
+            assert!(matches!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Unknown(_)))
+            ));
+        };
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let run = ReadingScope::enter_named(mode, NamedReadings::unchecked(&[AT_LEAST_ONE]));
+            {
+                let withheld = ReadingScope::withholding();
+                undecided(&solver);
+                assert_eq!(withheld.opened(), None);
+                assert!(withheld.readings().is_empty());
+            }
+            assert_eq!(solver.is_sat(&constructor, &s), Ok(Ok(Satisfiability::Sat)));
+            assert_eq!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Contingent))
+            );
+            assert_eq!(run.opened(), None, "{mode:?}");
+            assert_eq!(run.readings(), [AT_LEAST_ONE], "{mode:?}");
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            undecided(&solver);
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+            assert!(strict.readings().is_empty());
+        }
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(
+            solver.is_sat(&constructor, &s),
+            Ok(Ok(Satisfiability::Unsat))
+        );
+        assert_eq!(
+            solver.check_predicates(&known, &s, &checked),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(default.readings(), [ONE_VALUE]);
     }
 
     /// `\equals(φ, φ)` is `\top` whatever φ denotes, so `\equals(c(), c())` and
