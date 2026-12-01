@@ -9,4 +9,4 @@ MODULE = "T840-AXIOM-DENOTES-EMPTY-SET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }]

@@ -88,10 +88,10 @@ use k_rust::kore::ast::Pattern;
 use kink_native::bridge::diagnosed;
 use kink_native::exclusion::{DefinitionExclusions, Exclusion, allowance_refusal};
 use kink_native::execution::{
-    AdaptedExecution, ChainCompletion, ChainPartOutput, ChainRequest, DefinitionTables,
-    ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass, MatchedState,
-    ReadingOutput, ResultRun, RunStart, StateMatchRequest, UndecidedMatchReasonOutput,
-    undecided_reading,
+    AdaptedExecution, ChainCompletion, ChainPartOutput, ChainRequest, ChainStepMatch,
+    DefinitionTables, ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass,
+    MatchedState, ReadingOutput, ResultRun, RunStart, StateMatchRequest, StopProposal,
+    UndecidedMatchReasonOutput, undecided_reading, unwritable_reason,
 };
 
 use crate::runner::Stop;
@@ -229,6 +229,14 @@ pub enum MatchUnknown<R = MatchedState> {
     /// The matcher (a chain's, for a chain) stopped for lack of native stack, which leaves its
     /// match undecided and puts the summary outside k-rust's determinism contract.
     MatcherStackStop(usize),
+    /// A state the answer would be read from is one k-rust marks `unwritable` (kink-native
+    /// `unwritable_reason`, which this carries, naming the state): its KORE writes a collection
+    /// value with a plain symbol that states another value, so it is not the state. Either the
+    /// reach a hit would be (a reached state, or a completion's step state or step binding; a
+    /// witness prints it and the stopped route matches it again), with no later reach a hit; or,
+    /// where no reach answers, a leaf of the run or a cut point's proposed successor, on which a
+    /// `No` would rest though no KORE states it.
+    Unwritable(String),
     /// Some decision the exploration rests on may rest on an undecided solver answer: the run's
     /// own (`run`), the adapter's about the leaves' feasibility (`feasibility`), the matcher's
     /// (`matcher`; a chain's, for a chain).
@@ -265,6 +273,7 @@ impl<R> MatchUnknown<R> {
             Self::Exclusion(exclusion) => exclusion.name(),
             Self::DiagnosedLeaf { .. } => "diagnosed-leaf",
             Self::MatcherStackStop(_) => "matcher-stack-stop",
+            Self::Unwritable(_) => "unwritable",
             Self::UndecidedAnswers { .. } => "undecided-answers",
             Self::Unmatched => "unmatched",
             Self::ExecutionModeRefutation => "execution-mode-refutation",
@@ -439,6 +448,12 @@ trait Reached: Clone {
     fn term_conjunction(&self) -> bool;
     /// The readings the reach, or the completion, rests on.
     fn readings(&self) -> &[ReadingOutput];
+    /// Why a state or value the hit would be read from is not its KORE (kink-native
+    /// `unwritable_reason`): the reach's state, or a step state or a step's binding of the
+    /// completion, which a witness prints and the stopped route matches again as a search's
+    /// start. `None` where k-rust marks none of them. A leaf of the run is no part of a hit, so
+    /// its mark is not read here.
+    fn unwritable(&self) -> Option<String>;
 }
 
 impl Reached for MatchedState {
@@ -452,6 +467,10 @@ impl Reached for MatchedState {
 
     fn term_conjunction(&self) -> bool {
         self.term_conjunction
+    }
+
+    fn unwritable(&self) -> Option<String> {
+        self.unwritable_state()
     }
 }
 
@@ -467,6 +486,10 @@ impl Reached for ChainCompletion {
     fn term_conjunction(&self) -> bool {
         self.term_conjunction
     }
+
+    fn unwritable(&self) -> Option<String> {
+        self.steps.iter().find_map(ChainStepMatch::unwritable_step)
+    }
 }
 
 /// The answer the reaches give, where they give one: the first clean reach, else the first
@@ -479,21 +502,34 @@ impl Reached for ChainCompletion {
 /// of them holds a term-level `\and`, the first is [`MatchUnknown::TermConjunction`]; any other
 /// dirty reach is [`MatchUnknown::DirtyReach`]. `None` when there is no reach. Where every
 /// reading of the reaches is decided, the reach read is the one the order gives without them.
+///
+/// A reach k-rust marks `unwritable` ([`Reached::unwritable`]) is never a hit: its witness would
+/// print, and the stopped route would match again, a KORE that states another value. It is
+/// passed over as a reach on an undecided reading is, and where it is the first reach passed
+/// over and no later one is a hit, the answer is [`MatchUnknown::Unwritable`] naming it.
 fn reached<R: Reached>(
     clean: Option<&R>,
     dirty: Option<&R>,
     unevaluated: bool,
 ) -> Option<MatchAnswer<R>> {
     let open = dirty.filter(|reach| reach.diagnostics().iter().all(open_value));
-    let mut undecided = None;
+    // The first reach passed over, as its cause: no hit is read from it.
+    let mut passed = None;
     for reach in clean
         .into_iter()
         .chain(open)
         .filter(|reach| !reach.term_conjunction())
     {
+        if let Some(why) = reach.unwritable() {
+            passed.get_or_insert(MatchUnknown::Unwritable(why));
+            continue;
+        }
         match undecided_reading(reach.readings()) {
             Some(reading) => {
-                undecided.get_or_insert((reach, reading));
+                passed.get_or_insert_with(|| MatchUnknown::UndecidedReading {
+                    reach: reach.clone(),
+                    reading: reading.clone(),
+                });
             }
             None => {
                 return Some(if unevaluated {
@@ -504,11 +540,8 @@ fn reached<R: Reached>(
             }
         }
     }
-    if let Some((reach, reading)) = undecided {
-        return Some(MatchAnswer::Unknown(MatchUnknown::UndecidedReading {
-            reach: reach.clone(),
-            reading: reading.clone(),
-        }));
+    if let Some(cause) = passed {
+        return Some(MatchAnswer::Unknown(cause));
     }
     if let Some(reach) = clean.or(open) {
         return Some(MatchAnswer::Unknown(MatchUnknown::TermConjunction(
@@ -516,6 +549,26 @@ fn reached<R: Reached>(
         )));
     }
     dirty.map(|reach| MatchAnswer::Unknown(MatchUnknown::DirtyReach(reach.clone())))
+}
+
+/// Why the first leaf of `execution` k-rust marks `unwritable`, or the proposed successor of a
+/// cut-point leaf it marks, is not its KORE (kink-native `unwritable_reason`), naming which, or
+/// `None`.
+fn unwritable_leaf(execution: &AdaptedExecution) -> Option<String> {
+    execution.leaves().iter().find_map(|leaf| {
+        let depth = leaf.branch.depth;
+        leaf.unwritable
+            .as_ref()
+            .map(|mark| format!("the leaf at depth {depth}: {}", unwritable_reason(mark)))
+            .or_else(|| {
+                leaf.proposal
+                    .as_ref()
+                    .and_then(StopProposal::unwritable_successor)
+                    .map(|why| {
+                        format!("the proposed successor of the leaf at depth {depth}: {why}")
+                    })
+            })
+    })
 }
 
 /// Whether the run left an application unevaluated, as an unsupported hook or a result its
@@ -585,12 +638,17 @@ pub fn judge_matches(
     let Some(matches) = execution.state_matches() else {
         return unknown(MatchUnknown::Unmatched);
     };
+    // A hit reads its reach alone, which carries its own mark ([`reached`]); a leaf's mark
+    // bears on what rests on the leaves, every answer below.
     if let Some(answer) = reached(
         matches.first_clean_reach.as_ref(),
         matches.first_dirty_reach.as_ref(),
         unevaluated(execution),
     ) {
         return answer;
+    }
+    if let Some(why) = unwritable_leaf(execution) {
+        return unknown(MatchUnknown::Unwritable(why));
     }
     if !matches.undecided.is_empty() || !matches.all_refuted() {
         return unknown(MatchUnknown::UndecidedMatch(
@@ -665,12 +723,17 @@ pub fn judge_chain_matches(
     else {
         return unknown(MatchUnknown::Unmatched);
     };
+    // As for a pattern: a hit reads its completion alone, whose step states and bindings carry
+    // their own marks ([`reached`]).
     if let Some(answer) = reached(
         chain.first_clean_completion.as_ref(),
         chain.first_dirty_completion.as_ref(),
         unevaluated(execution),
     ) {
         return answer;
+    }
+    if let Some(why) = unwritable_leaf(execution) {
+        return unknown(MatchUnknown::Unwritable(why));
     }
     if !chain.undecided.is_empty() || chain.dirty_completions > 0 {
         return unknown(MatchUnknown::UndecidedMatch(
@@ -770,6 +833,7 @@ mod tests {
             diagnostics,
             readings: Vec::new(),
             term_conjunction: false,
+            unwritable: None,
         }
     }
 
@@ -798,6 +862,7 @@ mod tests {
                 observations: Vec::new(),
                 stops: None,
                 arrivals: None,
+                unwritable: None,
             }],
             effects: Vec::new(),
             discarded: Vec::new(),
@@ -933,6 +998,7 @@ mod tests {
                 diagnostics: vec![chosen()],
                 readings: Vec::new(),
                 term_conjunction: false,
+                unwritable: None,
             })
         );
         let mut result = refuted();
@@ -942,6 +1008,165 @@ mod tests {
             judge(result),
             MatchAnswer::Unknown(MatchUnknown::DirtyReach(reach))
                 if reach.diagnostics == [chosen(), unsimplified()]
+        ));
+    }
+
+    /// The t794 mark of a list value with no writing.
+    fn t794_mark() -> k_rust::backend::UnwritableOutput {
+        k_rust::backend::UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: k_rust::backend::CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        }
+    }
+
+    /// Whether `why` names `unwritable`, the entry and the mark's sort.
+    fn names_t794(why: &str) -> bool {
+        why.contains("unwritable: kk:t794-collection-sort-keys") && why.contains("SortL{}")
+    }
+
+    /// EXECUNWRIT: a run whose final leaf k-rust marks `unwritable` (its KORE writes a list value
+    /// with a plain symbol, kk:t794-collection-sort-keys) gives no `No`, for a pattern or a
+    /// chain: its answer is `Unknown` naming `unwritable`, the leaf and the entry. The same runs
+    /// unmarked are `No`.
+    ///
+    /// EXECUNWRIT-2 re-pin: a clean unmarked reach in such a run is a hit. k-rust marks a reach
+    /// itself now (`StateMatchOutput::unwritable`), and a hit reads its reach alone (its witness
+    /// prints the reach's state, the stopped route matches that state again), never a leaf; so
+    /// the leaf's mark bears only on the answers that rest on the leaves. Before reaches were
+    /// marked, a reach at the marked state could not be told from another, and the run was
+    /// refused whole.
+    #[test]
+    fn a_marked_leaf_is_no_refutation() {
+        let mark = |result: &mut KoreExecutionResult| {
+            result.leaves[0].unwritable = Some(t794_mark());
+        };
+        let leaf_named = |why: &str| names_t794(why) && why.starts_with("the leaf at depth ");
+        let hit = || {
+            let mut result = refuted();
+            matches(&mut result).first_clean_reach = Some(reach(1, Vec::new()));
+            result
+        };
+        assert!(matches!(judge(hit()), MatchAnswer::Hit(_)));
+        assert_eq!(judge(refuted()), MatchAnswer::No);
+        assert_eq!(judge_chain(chain_refuted()), MatchAnswer::No);
+        let mut result = hit();
+        mark(&mut result);
+        assert!(matches!(judge(result), MatchAnswer::Hit(reach) if reach.depth == 1));
+        let mut result = refuted();
+        mark(&mut result);
+        assert!(matches!(
+            judge(result),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why)) if leaf_named(&why)
+        ));
+        let mut result = chain_refuted();
+        mark(&mut result);
+        assert!(matches!(
+            judge_chain(result),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why)) if leaf_named(&why)
+        ));
+    }
+
+    /// EXECUNWRIT-2: a reach k-rust marks `unwritable` is never a hit, clean or dirty: the
+    /// answer is `Unknown` naming `unwritable`, the reach and the entry. Where a later reach is
+    /// unmarked and decided it is the hit (a marked clean reach is passed over as one on an
+    /// undecided reading is). The same reach unmarked is a hit.
+    #[test]
+    fn a_marked_reach_is_no_hit() {
+        let marked = || StateMatchOutput {
+            unwritable: Some(t794_mark()),
+            ..reach(1, Vec::new())
+        };
+        let reach_named =
+            |why: &str| names_t794(why) && why.starts_with("the matched state at depth 1: ");
+        let mut result = refuted();
+        matches(&mut result).first_clean_reach = Some(reach(1, Vec::new()));
+        assert!(matches!(judge(result), MatchAnswer::Hit(reach) if reach.unwritable.is_none()));
+        let mut result = refuted();
+        matches(&mut result).first_clean_reach = Some(marked());
+        assert!(matches!(
+            judge(result),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why)) if reach_named(&why)
+        ));
+        let mut result = refuted();
+        matches(&mut result).first_dirty_reach = Some(StateMatchOutput {
+            diagnostics: vec![chosen()],
+            ..marked()
+        });
+        matches(&mut result).dirty_reaches = 1;
+        assert!(matches!(
+            judge(result),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why)) if reach_named(&why)
+        ));
+        // A marked clean reach, then an unmarked dirty reach on open values only: the latter.
+        let mut result = refuted();
+        matches(&mut result).first_clean_reach = Some(marked());
+        matches(&mut result).first_dirty_reach = Some(reach(2, vec![chosen()]));
+        matches(&mut result).dirty_reaches = 1;
+        assert!(matches!(
+            judge(result),
+            MatchAnswer::Hit(reach) if reach.depth == 2 && reach.unwritable.is_none()
+        ));
+    }
+
+    /// EXECUNWRIT-2: a completion with a step state, or a step's binding, k-rust marks
+    /// `unwritable` is never a hit: the answer is `Unknown` naming `unwritable`, the step and
+    /// the entry. The same completion unmarked is a hit.
+    #[test]
+    fn a_marked_completion_is_no_hit() {
+        let completed_with = |edit: &dyn Fn(&mut ChainStepMatchOutput<Pattern>)| {
+            let mut result = chain_refuted();
+            let mut completion = completion([1, 2], Vec::new());
+            edit(&mut completion.steps[1]);
+            matches(&mut result)
+                .chain
+                .as_mut()
+                .expect("chain")
+                .first_clean_completion = Some(completion);
+            judge_chain(result)
+        };
+        assert!(matches!(completed_with(&|_| {}), MatchAnswer::Hit(_)));
+        assert!(matches!(
+            completed_with(&|step| step.unwritable = Some(t794_mark())),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why))
+                if names_t794(&why) && why.starts_with("the state of step 2: ")
+        ));
+        assert!(matches!(
+            completed_with(&|step| step.bindings_unwritable = Some(t794_mark())),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why))
+                if names_t794(&why) && why.starts_with("a binding of step 2: ")
+        ));
+    }
+
+    /// EXECUNWRIT-2: the marks of an undecided chain part's first state and bindings are
+    /// carried (kink-native `MatchedState::unwritable`, `ChainUndecided::bindings_unwritable`);
+    /// nothing reads them as values, and the answer is the undecided match it was.
+    #[test]
+    fn undecided_marks_are_carried() {
+        let mut result = chain_refuted();
+        matches(&mut result)
+            .chain
+            .as_mut()
+            .expect("chain")
+            .undecided = vec![ChainUndecidedOutput {
+            bindings_unwritable: Some(t794_mark()),
+            first: StateMatchOutput {
+                unwritable: Some(t794_mark()),
+                ..reach(1, Vec::new())
+            },
+            ..undecided_part(ChainPartOutput::Step, 1, 1)
+        }];
+        let execution = adapt_chain(result, RunBounds::NONE, true);
+        let undecided = &execution
+            .state_matches()
+            .and_then(|matches| matches.chain.as_ref())
+            .expect("chain")
+            .undecided[0];
+        assert_eq!(undecided.bindings_unwritable, Some(t794_mark()));
+        assert_eq!(undecided.first.unwritable, Some(t794_mark()));
+        assert!(matches!(
+            judge_chain_matches(&execution, &DefinitionExclusions::default(), None),
+            MatchAnswer::Unknown(MatchUnknown::UndecidedMatch(_))
         ));
     }
 
@@ -1038,6 +1263,7 @@ mod tests {
                 diagnostics: Vec::new(),
                 readings: vec![decided()],
                 term_conjunction: false,
+                unwritable: None,
             })
         );
         let on_open = || {
@@ -1238,6 +1464,8 @@ mod tests {
                         variable: Pattern::Variable(variable_p()),
                         value: int(i64::try_from(depth).unwrap()),
                     }],
+                    unwritable: None,
+                    bindings_unwritable: None,
                 })
                 .collect(),
             diagnostics,
@@ -1262,6 +1490,8 @@ mod tests {
                         variable: Pattern::Variable(variable_p()),
                         value: int(i64::try_from(depth).unwrap()),
                     }],
+                    unwritable: None,
+                    bindings_unwritable: None,
                 })
                 .collect(),
             diagnostics,
@@ -1584,6 +1814,7 @@ mod tests {
             count,
             first: reach(1, Vec::new()),
             bindings: Vec::new(),
+            bindings_unwritable: None,
         }
     }
 

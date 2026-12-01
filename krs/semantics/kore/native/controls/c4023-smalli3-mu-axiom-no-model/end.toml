@@ -22,4 +22,4 @@ the sentence, stepped a to b, and answered done({b}) (measured at 962682e019).
 '''
 
 [[end]]
-nomodel = "kk:t840-axiom-denotes-empty-set"
+nomodel = ["kk:t840-axiom-denotes-empty-set"]

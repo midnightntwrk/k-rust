@@ -46,4 +46,4 @@ took before KDROWS3, f(a) would be b's element and d would step to b, the end {b
 '''
 
 [[end]]
-nomodel = "kk:t836-written-facts-no-denotation"
+nomodel = ["kk:t836-written-facts-no-denotation"]

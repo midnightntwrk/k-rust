@@ -565,6 +565,13 @@ export interface ChainStepMatch {
   depth: number
   state: Kore
   bindings?: BackendBinding[]
+  /** As `StateMatch.unwritable`, of the step's state. */
+  unwritable?: UnwritableMark
+  /**
+   * The first collection value one of `bindings`' values holds that has no writing in the text's
+   * symbols; absent when each has one. When present, that binding's `value` is not its writing.
+   */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export interface ChainUndecided {
@@ -576,6 +583,8 @@ export interface ChainUndecided {
   first: StateMatch
   /** The values of the imported variables the part was matched with. */
   bindings?: BackendBinding[]
+  /** As `ChainStepMatch.bindingsUnwritable`, of `bindings`. */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export type ChainPart = 'step' | 'unless'
@@ -593,6 +602,11 @@ export interface StateMatch {
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface UndecidedStateMatches {
@@ -714,6 +728,11 @@ export interface ExecutionLeaf {
   stops?: number
   /** Every arrival at a stop this leaf's path passed, present only for an in-process execution with a stop condition, which these bindings do not offer; 'stop-undecided' likewise. */
   arrivals?: number
+  /**
+   * The first collection value the leaf's state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionCandidate {
@@ -722,6 +741,8 @@ export interface ExecutionCandidate {
   label?: string
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the candidate's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionRemainder {
@@ -729,6 +750,8 @@ export interface ExecutionRemainder {
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the remainder's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionResult {
@@ -1247,6 +1270,13 @@ export interface TransitionObservation {
   after: Kore
   /** Attributes committed branch effects to this observed transition. */
   effects: BackendEffect[]
+  /**
+   * The first collection value `before` holds that has no writing in the text's symbols; absent
+   * when every value it holds has one. When present, `before` is not the state's writing.
+   */
+  beforeUnwritable?: UnwritableMark
+  /** As `beforeUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 /**
@@ -1264,6 +1294,10 @@ export interface EvaluationObservation {
   before: Kore
   after: Kore
   effects: BackendEffect[]
+  /** As `TransitionObservation.beforeUnwritable`, of `before`. */
+  beforeUnwritable?: UnwritableMark
+  /** As `TransitionObservation.afterUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 export interface UncommittedObservation {

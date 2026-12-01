@@ -70,7 +70,7 @@ def case_entry(first_alias, end=None):
 
 
 def nomodel(eid):
-    return {'kore': {'end': {'nomodel': f'kk:{eid}'}}}
+    return {'kore': {'end': {'nomodel': [f'kk:{eid}']}}}
 
 
 class Package:
@@ -184,7 +184,7 @@ class AliasEnd(unittest.TestCase):
         self.fails(e, 'reading[0]: an alias holds name and same_as only, not kore')
 
     def test_a_strict_end_naming_an_unsettled_entry_is_still_refused(self):
-        self.fails(case_entry({'finals': [FINAL]}, end={'nomodel': f'kk:{CASE}'}),
+        self.fails(case_entry({'finals': [FINAL]}, end={'nomodel': [f'kk:{CASE}']}),
                    f'ruling.kore.end.nomodel: kk:{CASE} is not settled')
 
     def test_an_ordinary_reading_end_keeps_the_settled_rule(self):
@@ -192,7 +192,7 @@ class AliasEnd(unittest.TestCase):
         # still names a settled entry only
         e = text_entry(TARGET)
         e['ruling']['kore'] = {'end': {'open': f'kk:{TARGET}'}}
-        e['reading'][0]['kore'] = {'end': {'nomodel': f'kk:{TARGET}'}}
+        e['reading'][0]['kore'] = {'end': {'nomodel': [f'kk:{TARGET}']}}
         faults = check.reading_end_faults(e, '/nonexistent/texts/' + TARGET, {TARGET: 'unsettled'})
         self.assertIn(f'reading[0].kore.end.nomodel: kk:{TARGET} is not settled', faults)
 
