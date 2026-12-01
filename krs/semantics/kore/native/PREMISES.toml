@@ -1042,3 +1042,9 @@ t841-inj-ctor-apart-any-injection-taken = ["conventions"]
 t841-inj-inj-apart-any-injection-taken = ["conventions"]
 t841-range-key-non-int-any-injection-taken = ["conventions"]
 t841-range-key-int-any-injection-taken = ["conventions"]
+# HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
+# registry's decided default converted (json2string-object-non-entry); killed by c1532.
+t834-syntax-taken = ["defaults"]
+# HOOKSUP3 (kore.k section 18): STRING.token2string at a sort hooked INT.Int read as naming the
+# integer's text, where kk:t527-token2string (4) states nothing; killed by c1262.
+t527-hooked-text-named = ["hooks"]

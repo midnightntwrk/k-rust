@@ -14120,11 +14120,22 @@ module KORE-NATIVE
   // A text whose JSON sort has constructors of its own (t475 (7), json.md:35-36's assumption set aside:
   // jsonExtSyms) states no value at any term: t468's rest unless the one-value fact is written (jExt,
   // [t475-json2string-extended-declared], lane COLLRESID3). Not ruled, so the ticket
-  // KK-WAVE0-S2-JSON-ARG (jOut): a text extended by a subsort t803 does not rule (jsonExtSubs); { 1 }, an object holding a value
-  // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
-  // them), an entry as an entry's value among them; a Float literal kore.k does not compute (fSome,
+  // KK-WAVE0-S2-JSON-ARG (jOut): a text extended by a subsort t803 does not rule (jsonExtSubs);
+  // [ "k" : true ], an entry where a value stands (t795 (6); kk:t834-json2string-object-non-entry (5)
+  // names it and does not rule it), an entry as an entry's value among them; a Float literal kore.k does not compute (fSome,
   // fMaybe); and any value that is no term of JSON-SYNTAX's constructors over literals (an unnamed
   // value, a residual).
+  //   An object one of whose items is no entry, { 1 } (kk:t834-json2string-object-non-entry): a term of
+  // the unextended sort (t834 (1)) that no JSON object of RFC 8259 is (t834 (2)), where json.md:35-37
+  // and json.md:8-12 contest each other (t834 (3)). The registry decides t834 (parameter
+  // json2string-object-non-entry, default converted): JSON2String has a value there, one string no
+  // sentence names, the unnamed application (jObjNon, rule [t834-json2string-object-non-entry-converted]).
+  // Its existence basis is that decided reading (basis (c), k-rust-a8's ruling of 2026-12-01 23:50), so
+  // a strict end there is open on t834. t834 (5) puts every object holding an item that is no entry in
+  // the class ({ 1, "k" : 2 }, { [ ] }); the item itself is read as a value is (jsonVal), so an item
+  // kore.k does not read keeps the ticket. Its alternative syntax, the mutation
+  // t834-syntax-taken, gives no value there (hNoValueDecided). An array holding an entry, which t834 (5)
+  // names and does not rule, keeps the ticket (jsonValAt's owise).
   //   The symbol: hooked JSON.json2string, function{}(), at (SortJSON{}) : S with no sort parameter,
   // SortJSON{} declared with no hook attribute and read by its whole name
   // (kk:t798-hookless-library-sort-recognition [ruling.kore] (2), (4)), S declared with STRING.String's
@@ -14287,7 +14298,9 @@ module KORE-NATIVE
        orBool jsonOwnSubs(Sy, At, Fu, L)
   rule jsonOwnSubs(Sy, At, Fu, ListItem(_) L) => jsonOwnSubs(Sy, At, Fu, L) [owise]
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
-  // not ruled. jsonJoin is commutative: jOut over jNoVal over jNon over jIn. jRest, the argument of a
+  // not ruled; jObjNon, t834's class. jsonJoin is commutative: jOut over jNoVal over jNon over jObjNon
+  // over jIn (jNon and jObjNon each give the unnamed application under their decided readings, so which
+  // one a whole holding both is named by changes no value). jRest, the argument of a
   // text where no sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k
   // as written produces it, and jsonJoin never meets it (jsonSubRead reads the joined class). jNoVal, a
   // place JSON2String has no value at (t795's syntax at an injected term of t803's sort, the mutant
@@ -14296,6 +14309,7 @@ module KORE-NATIVE
   syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
                 | "jNoVal" [symbol(jNoVal)]
                 | "jExt" [symbol(jExt)]   // an argument in a text that declares a constructor of its own at JSON's sorts (jsonExtCls); jsonJoin never meets it
+                | "jObjNon" [symbol(jObjNon)]   // t834's class: an object holding an item that is no entry
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -14310,6 +14324,7 @@ module KORE-NATIVE
   rule jsonJoin(jIn, C) => C
   rule jsonJoin(jNon, C) => #if C ==K jOut orBool C ==K jNoVal #then C #else jNon #fi
   rule jsonJoin(jNoVal, C) => #if C ==K jOut #then jOut #else jNoVal #fi
+  rule jsonJoin(jObjNon, C) => #if C ==K jOut orBool C ==K jNoVal orBool C ==K jNon #then C #else jObjNon #fi
   rule jsonTop(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
     => jsonJoin(jNon, jsonJoin(jsonKey(facts(Fu, Di, In, At, Sy), K), jsonVal(facts(Fu, Di, In, At, Sy), V)))   // an entry standing alone: t795's
     requires jsonCtor(Sy, At, G) ==K jcEntry
@@ -14343,7 +14358,8 @@ module KORE-NATIVE
   rule jsonMember(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
     => jsonJoin(jsonKey(facts(Fu, Di, In, At, Sy), K), jsonVal(facts(Fu, Di, In, At, Sy), V))
     requires jsonCtor(Sy, At, G) ==K jcEntry
-  rule jsonMember(_, _) => jOut [owise]   // { 1 }: an object holding a value that is no entry
+  // { 1 }: an object's item that is no entry, t834's class, joined with the item's own class as a value
+  rule [t834-json2string-object-non-entry-class]: jsonMember(Fa, X:KorePattern) => jsonJoin(jObjNon, jsonVal(Fa, X)) [owise]
   rule jsonKey(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { D:KoreSort } ( L:KoreString ), .KorePatterns)))
     => jsonKeyLit(litOf(At, A, L))
     requires injSym(Sy, At, G) andBool B ==K jsonSort(jsJk) andBool D ==K A andBool subBelow(A, B) in Fu andBool domainSort(At, A, "STRING.String")
@@ -14396,6 +14412,7 @@ module KORE-NATIVE
   syntax HVal ::= jsonValue(JCls) [function, total, symbol(jsonValue)]
   rule [t475-json2string-unnamed]: jsonValue(jIn) => hUnnamed
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
+  rule [t834-json2string-object-non-entry-converted]: jsonValue(jObjNon) => hUnnamed   // t834's decided converted (basis (c))
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
   rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
   rule [t468-json2string-extended-rest]: jsonValue(jExt) => hDeclSilent   // t468's rest unless the one-value fact is written (jsonExtCls, above)
@@ -23790,9 +23807,18 @@ module KORE-NATIVE
   // (sigPasses), each argument and result sort by its domain, the token side being a token sort
   // with no hook (tokenDomain in place of a sort hook, sigSort): at a sort with a hook two texts can
   // write one element (Int's 7 and 07), and a token's text is not a function of its element there
-  // (t19 (6), second bullet), so token2string is read at hookless sorts alone (at a sort with a hook
-  // which String it gives is kk:t527-token2string (4)'s point, which kk:t529-string2token-hooked-sort
-  // (5) leaves unruled; it keeps the gate's ticket, control c1262). The
+  // (t19 (6), second bullet), so token2string's String is read at hookless sorts alone. At a sort
+  // hooked INT.Int, a token sort of K's (Int's literal production is a token production) whose \dv are
+  // read (section 11), the hook's test passes (the manual states it at any token sort, t527 (3)) and
+  // K's text states no value there (kk:t527-token2string (4); kk:t529-string2token-hooked-sort (5)
+  // leaves it unruled): a hook's point no sentence describes, hDeclSilent (rule
+  // t527-token2string-hooked-silent; tokenOrInt), decided by the text's own existence basis as every
+  // such point is (declSilentEv): a written one-value axiom or function{}() with total{}() (basis (a)
+  // or (e), k-rust-a8's rulings of 2026-12-01 23:50 and 2026-12-02 05:00) gives the unnamed
+  // application, one String no sentence names; with none, t468's rest (control c1262). Other sorts
+  // with a hook (Bool, KVar, String, ...) keep the gate's ticket: KVar's \dv is read as a token
+  // (hTok), and t527 states nothing at a sort with a hook, so its hookless reading must not reach
+  // there. The
   // token of a text is written as the \dv of that text, which denotes it where the one-element fact
   // holds; under a reading without that fact a \dv argument has no literal (litArg) and the hook
   // answers its literal ticket. Which texts a K sort has tokens of beyond those its productions parse
@@ -23837,13 +23863,19 @@ module KORE-NATIVE
   syntax String ::= tokenOrHooked()           [function, total, symbol(tokenOrHooked)]
                   | tokHookOf(Map, KoreSort)  [function, total, symbol(tokHookOf)]   // the sort's domain where it is one string2token reads, else ""
   rule tokenOrHooked() => "hasDomainValues or a token hook"
+  // token2string's argument side: a hookless token sort, or a sort hooked INT.Int (TOKENSLICE above;
+  // kk:t527-token2string (4), HOOKSUP3).
+  syntax String ::= tokenOrInt() [function, total, symbol(tokenOrInt)]
+  rule tokenOrInt() => "hasDomainValues or INT.Int"
   rule tokHookOf(At, S:KoreSort)
     => #if domainSort(At, S, "INT.Int") #then "INT.Int"
        #else #if domainSort(At, S, "BOOL.Bool") #then "BOOL.Bool"
        #else #if domainSort(At, S, "KVAR.KVar") #then "KVAR.KVar" #else "" #fi #fi #fi
   rule sigSort(At, S:KoreSort, D) => tokenSort(At, S) requires D ==String tokenDomain()
   rule sigSort(At, S:KoreSort, D)
-    => #if D ==String tokenOrHooked() #then tokenSort(At, S) orBool tokHookOf(At, S) =/=String "" #else domainSort(At, S, D) #fi
+    => #if D ==String tokenOrHooked() #then tokenSort(At, S) orBool tokHookOf(At, S) =/=String ""
+       #else #if D ==String tokenOrInt() #then tokenSort(At, S) orBool domainSort(At, S, "INT.Int")
+       #else domainSort(At, S, D) #fi #fi
     requires D =/=String tokenDomain()
 
   // The \dv read (dvRead, litOf: these are tried before H1's rules, as STRSLICE's are).
@@ -23885,9 +23917,12 @@ module KORE-NATIVE
   // The token hooks (hookSig, hookValue, encodeH): a token's value is its text (hTok).
   syntax HVal ::= hTok(String) [symbol(hTok)]
   rule litArg(dvLitTok(true, _, T), hargs(L)) => hargs(ListItem(hTok(T)) L)
-  rule hookSig("STRING.token2string") => hsig(ListItem(tokenDomain()), "STRING.String")
+  rule hookSig("STRING.token2string") => hsig(ListItem(tokenOrInt()), "STRING.String")
   rule hookSig("STRING.string2token") => hsig(ListItem("STRING.String"), tokenOrHooked())
   rule hookValue("STRING.token2string", ListItem(hTok(T))) => hStr(T)
+  // At an integer, an element of a sort hooked INT.Int: no sentence of K's text states the String
+  // (kk:t527-token2string (4)), the point decided by the text's existence basis (declSilentEv).
+  rule [t527-token2string-hooked-silent]: hookValue("STRING.token2string", ListItem(hInt(_))) => hDeclSilent
   rule hookValue("STRING.string2token", ListItem(hStr(T))) => hTok(T)
   rule encodeH(R:KoreSort, hTok(T)) => vals(ListItem(strDv(R, T)))
 

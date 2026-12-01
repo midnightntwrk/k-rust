@@ -6925,3 +6925,23 @@ misunderstanding = "A RANGEMAP key or bound inj{I,T}(\\dv{I}(\"n\")), I a sort o
   file = "kore.k"
   find = '''rule [t841-range-key-int-unstated]: rmKeyIntAt(severalSyms, _:DvLit) => rkStop(evRangeRest)'''
   replace = '''rule [t841-range-key-int-unstated]: rmKeyIntAt(severalSyms, D:DvLit) => rmKeyLit(D)'''
+
+# --- HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
+# registry's decided default converted (parameter json2string-object-non-entry).
+[[mutation]]
+id = "t834-syntax-taken"
+misunderstanding = "kk:t834-json2string-object-non-entry's reading syntax is taken: json.md:8-12 holds at an object of the unextended JSON sort holding an item that is no entry ({ 1 }), so JSON2String has no value there, json.md:35-37 notwithstanding (against the registry's decided default converted, kcore/open-points.toml json2string-object-non-entry: one string no sentence names, the unnamed application; kore.k section 11, jObjNon, rule t834-json2string-object-non-entry-converted, HOOKSUP3). A reading swap at the one rule. Expected killer native/controls/c1532-jsonk-object-value-ticket: go => c(j2s({ 1 })), default end the finals c(j2s({ 1 })); taken, the right side has no value, so under t03's decided applied-blocks go has no successor and is not final, the finals {} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t834-json2string-object-non-entry-converted]: jsonValue(jObjNon) => hUnnamed'''
+  replace = '''rule [t834-json2string-object-non-entry-converted]: jsonValue(jObjNon) => hNoValueDecided'''
+
+# --- HOOKSUP3 (kore.k section 18, TOKENSLICE): STRING.token2string at a sort hooked INT.Int, where
+# kk:t527-token2string (4) states nothing, read as naming the integer's text.
+[[mutation]]
+id = "t527-hooked-text-named"
+misunderstanding = "STRING.token2string at an element of a sort hooked INT.Int is read as the String of the integer's text, as at a token of a sort with no hook (kk:t527-token2string (2)), though t527 (4) states nothing at a sort with a hook: two texts write one integer (7 and 07, kk:t405-hook-attribute D), so 'a String containing its name' names no String there, and the application is a hook's point no sentence describes, decided by the text's existence basis (kore.k section 18, rule t527-token2string-hooked-silent, HOOKSUP3: the unnamed application where n2s's one-value axiom or function{}() with total{}() is written). One-site edit at that rule: the integer's canonical text. Expected killer native/controls/c1262-str2tok-t527-token2string-hooked-ticket: go => c(n2s(07)), default end the finals c(n2s(7)); taken, the finals c(\"7\"), a String no sentence names [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t527-token2string-hooked-silent]: hookValue("STRING.token2string", ListItem(hInt(_))) => hDeclSilent'''
+  replace = '''rule [t527-token2string-hooked-silent]: hookValue("STRING.token2string", ListItem(hInt(I))) => hStr(Int2String(I))'''
