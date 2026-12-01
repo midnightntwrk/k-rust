@@ -281,15 +281,9 @@ pub(super) fn no_width_conversion(
     total: super::Totality,
     at: &Term,
 ) -> HookResult<BuiltinResult> {
-    let stops = open_point::stops();
-    if !declared(total) {
-        if let Some(point) = open_point::stopped_since(&stops) {
-            return Err(super::BuiltinError::OpenPoint {
-                point,
-                term: at.clone(),
-            }
-            .into());
-        }
+    // The existence bases of the declaration (`super::existence_basis`), the stop at t397 among
+    // them, as every declaration reading asks them.
+    if !super::existence_basis(total, at)? {
         return undescribed_rest(at);
     }
     Ok(unnamed(
