@@ -5294,11 +5294,13 @@ mod tests {
     /// states one value of reads each copy as one element, which kk:t400-ctor-functional's
     /// `one-value` states: a default-mode scope takes it and records it, a strict one stops
     /// there, and work outside a run leaves the equality undecided. `false` on different
-    /// constructor terms rests on no confusion, not on the count: on `dotk` against a
-    /// constructor no written sentence states apart from it, on kk:t396-ctor-attribute-alone's
-    /// `constructors-unless-equated` alone (ruling a8), which work outside a run withholds and
-    /// a default-mode scope records. A constructor whose one-value sentence (F1) is written asks
-    /// nothing at `true`.
+    /// constructor terms rests on no confusion, not on the count: on `dotk` against a free
+    /// constructor no sentence equates, on kk:t396-ctor-attribute-alone (4)'s distinctness,
+    /// which holds in every reading, so it is `false` outside a run too and reads nothing.
+    /// Against a constructor a written equation equates with a variable, the readings of
+    /// kk:t396 part, and `false` rests on `constructors-unless-equated` alone, which work
+    /// outside a run withholds and a default-mode scope records. A constructor whose
+    /// one-value sentence (F1) is written asks nothing at `true`.
     #[test]
     fn equality_of_identical_constructor_terms_reads_one_value() {
         use crate::open_point::{
@@ -5308,12 +5310,21 @@ mod tests {
         let dotk = Arc::new(Symbol::constructor("dotk", vec![], k));
         let other = Arc::new(Symbol::constructor("other", vec![], k));
         let term = |symbol: &Arc<Symbol>| Term::application(symbol.clone(), vec![], vec![]);
+        let mut equated = Symbol::constructor("equated", vec![], k);
+        equated.attributes.equated_with_variable = true;
+        let equated = term(&Arc::new(equated));
         let (left, right) = (term(&dotk), term(&other));
         assert_eq!(evaluate_equality(&left, &left, None), None);
-        assert_eq!(evaluate_equality(&left, &right, None), None);
+        assert_eq!(evaluate_equality(&left, &right, None), Some(false));
+        assert_eq!(evaluate_equality(&left, &equated, None), None);
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
             assert_eq!(evaluate_equality(&left, &right, None), Some(false));
+            assert_eq!(scope.readings(), []);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_equality(&left, &equated, None), Some(false));
             assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
         }
         {

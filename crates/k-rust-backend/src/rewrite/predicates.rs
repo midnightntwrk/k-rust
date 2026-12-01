@@ -935,21 +935,23 @@ mod tests {
     }
 
     /// `\equals(l, r)` of two different constructor-like terms whose difference rests on a free
-    /// constructor's no confusion that only `constructor{}()` states, at a clash (`a` against
-    /// `b`) or at a decomposition (`f(a)` against `f(b)`, `f` stated one way by no sentence), is
-    /// `false` only under kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling
-    /// a8): a default-mode run records it, a strict run stops there, and work no run answers
-    /// with leaves the equality undecided. The same pairs over constructors whose written
-    /// sentences state them apart and one way are `false` reading nothing: the cause of the
-    /// undecided answer is the missing sentence.
+    /// constructor's no confusion with no written sentence, at a clash (`a` against `b`) or at
+    /// a decomposition (`f(a)` against `f(b)`, `f` stated one way by no sentence), is `false`
+    /// in every reading where no sentence equates the constructors (kk:t396-ctor-attribute-alone
+    /// (4)): reading nothing, in every mode and outside a run. Where a written equation equates
+    /// one of them with a variable of its sort, the readings of kk:t396 part, and the same
+    /// pairs are `false` only under `constructors-unless-equated` (ruling a8): a default-mode
+    /// run records it, a strict run stops there, and work no run answers with leaves the
+    /// equality undecided. Over constructors whose written sentences state them apart and one
+    /// way the pairs are `false` reading nothing, the equation or not.
     #[test]
-    fn constructor_like_equality_reads_constructors_unless_equated_on_the_attribute_alone() {
+    fn constructor_like_equality_reads_constructors_unless_equated_only_where_a_sentence_equates() {
         use crate::open_point::{
             CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
         };
         let a = || constructor("a", Vec::new(), None);
         let b = || constructor("b", Vec::new(), None);
-        let attribute_only = [
+        let reading_free = [
             (a(), b()),
             (
                 constructor("f", vec![constructor("a", Vec::new(), Some(&["b"]))], None),
@@ -958,6 +960,31 @@ mod tests {
             (
                 constructor("f", vec![a()], Some(&[])),
                 constructor("f", vec![b()], Some(&[])),
+            ),
+        ];
+        for (left, right) in reading_free {
+            let equality = Predicate::Equals(left, right);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+                assert!(scope.readings().is_empty());
+                assert_eq!(scope.opened(), None);
+            }
+        }
+        // A free constructor a written equation `X = c(...)` equates with a variable of its sort.
+        let equated = |name: &str, arguments: Vec<Term>| {
+            let sort = Sort::simple("SortS");
+            let mut symbol =
+                crate::term::Symbol::constructor(name, vec![sort; arguments.len()], sort);
+            symbol.attributes.equated_with_variable = true;
+            Term::application(std::sync::Arc::new(symbol), Vec::new(), arguments)
+        };
+        let attribute_only = [
+            (equated("a", Vec::new()), b()),
+            (
+                equated("f", vec![constructor("a", Vec::new(), Some(&["b"]))]),
+                equated("f", vec![constructor("b", Vec::new(), Some(&["a"]))]),
             ),
         ];
         for (left, right) in attribute_only {
