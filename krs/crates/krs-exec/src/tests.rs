@@ -1650,6 +1650,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
         trace: Vec::new(),
         branch: Vec::new(),
         observations: Vec::new(),
+        unwritable: None,
     };
     let open = |parameter: &str| SearchFailureOutput::OpenPoint {
         parameter: parameter.to_owned(),

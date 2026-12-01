@@ -2066,6 +2066,25 @@ fn run_backend_in_execution(
         if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
             return Err(no_model.into());
         }
+        // The output is one pattern, which has no place for the wire's per-state mark
+        // (`wire::UnwritableOutput`): a matched state holding a collection value with no writing
+        // in the text's symbols would be written with a plain symbol that states another value,
+        // so the search refuses rather than print it.
+        if let Some(value) = result
+            .matches
+            .iter()
+            .find_map(|matched| backend.unwritable_value(&matched.state.pattern))
+        {
+            return Err(io::Error::other(format!(
+                "a search result holds a value of the collection sort {}, whose writing needs its \
+                 {}, which no symbol of the signature plays: a symbol plays a role only by the \
+                 role's hook ({}), so the result has no writing to print",
+                externalize::sort(&value.sort),
+                value.role,
+                super::UNWRITABLE_ENTRY,
+            ))
+            .into());
+        }
         return Ok(BackendRunOutput {
             pattern: RunPattern::Matches(search_output(
                 &result,
