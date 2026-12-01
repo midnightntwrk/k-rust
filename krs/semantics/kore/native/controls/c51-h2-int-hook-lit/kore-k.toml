@@ -54,11 +54,13 @@
 #   constrains such a \dv, so D may denote two elements). This differs from
 #   c4139-injapart-two-injections-range-key's held residual, whose text has no rewrite axiom: there the
 #   finals are what the start denotes, with no choice of successor.
-#   kore.k answers that end (rules t423-held-head-at-witnesses and t423-held-dv-undetermined, section
-#   5a: tdiv's one value is asked at two witnesses of D, where INT.tdiv's sentences at the non-zero
-#   divisor 2 give it, kk:t31-int-division; UNSTATED2). (Before UNSTATED2 it answered
-#   KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver; before KDADDLIT the hook's ticket,
-#   KK-WAVE0-S2-HOOK-LIT, now narrowed.)
+#   kore.k answers that end (rule t423-held-dv-undetermined, section 5a). Its test (2) holds at tdiv's
+#   head on two grounds, each enough alone: INT.tdiv's sentences state one value at every dividend when
+#   the divisor is a nonzero Int literal, a hook-domain one-value fact (rule
+#   t31-tdiv-one-value-nonzero-divisor, RULINGS2; kk:t31-int-division, HOOK-PLAN 6.2 (a)), and a head's
+#   one value is asked at two witnesses of D rather than at D (rule t423-held-head-at-witnesses,
+#   UNSTATED2). (Before them it answered KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver;
+#   before KDADDLIT the hook's ticket, KK-WAVE0-S2-HOOK-LIT, now narrowed.)
 
 [inputs]
 DEF = { "$file" = "c51-h2-int-hook-lit.kore" }
