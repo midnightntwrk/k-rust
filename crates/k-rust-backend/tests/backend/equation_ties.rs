@@ -349,10 +349,17 @@ fn equation_asking(asked: &str) -> String {
 /// f(a) = b, and f(a) = c where f(a) = b: the tie's probe of the second equation decides its
 /// `requires` through f(a) itself. That evaluation of f(a) applies the first equation and
 /// probes the second again, whose `requires` at f(a) is then already being decided and is left
-/// undecided, so the probes end at one nesting; the outer `requires` holds (b = b) and the tie is
-/// recorded. Contrast, differing only in the `requires` (f(a) = c): every model gives f(a) the
-/// value b, so the second equation's `requires` fails there, the sibling does not apply, and the
-/// run ends at b with no tie.
+/// undecided, so the probes end at one nesting; the outer `requires` holds (b = b). That verdict
+/// uses the instance X0 := a of an equation whose X0 occurs twice (its left side and its
+/// `requires`), which is the equation's instance only where a denotes at most one element: a's
+/// at-most-one part rests on kk:t400-ctor-functional's reading (a's written F1 states its
+/// at-least part alone, ruling a8 of the equation-instance site), asked where the verdict rests on
+/// it. So a default-mode run takes `one-value`, records it, and records the tie, not ground: it
+/// holds under that reading only. A strict run stops there, at
+/// `open(constructor-term-value-count)`, and records no tie. Contrast, differing only in the
+/// `requires` (f(a) = c): every model gives f(a) the value b, so the second equation's `requires`
+/// fails there, a refutation that holds in every reading of a's count, the sibling does not
+/// apply, and the run ends at b with no tie and no reading in either mode.
 #[test]
 fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
     let holds = text(
@@ -363,9 +370,30 @@ fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
         true,
         &(equation("a", "Lblb{}()", "") + &equation_asking("c")),
     );
+    let result = run(&holds, ReadingMode::Default);
+    let resting = the_tie(&holds, false)
+        .into_iter()
+        .map(|(application, values, owise, _)| (application, values, owise, false))
+        .collect::<Vec<_>>();
+    assert_eq!(ties(&result), resting, "default");
+    assert_eq!(
+        readings(&result),
+        ["constructor-term-value-count#one-value"],
+        "default"
+    );
+    let result = run(&holds, ReadingMode::Strict);
+    assert_eq!(ties(&result), [], "strict");
+    assert_eq!(
+        halts(&result)
+            .into_iter()
+            .map(|(_, point)| point)
+            .collect::<Vec<_>>(),
+        [Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)],
+        "strict"
+    );
     for mode in MODES {
-        assert_eq!(ties(&run(&holds, mode)), the_tie(&holds, false), "{mode:?}");
         let result = run(&fails, mode);
+        assert_eq!(readings(&result), Vec::<String>::new(), "{mode:?}");
         assert_eq!(ties(&result), [], "{mode:?}");
         assert_eq!(
             halts(&result),
