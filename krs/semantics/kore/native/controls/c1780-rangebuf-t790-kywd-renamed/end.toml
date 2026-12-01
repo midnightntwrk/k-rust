@@ -22,8 +22,10 @@ and every value is c1400's (kk:t735-rangemap-unit-in-keys-or-default, points 2, 
 argument): false and 9 at the unit; false, true, true, false; 1, 1, 2, 2, and 9 at -1, 2 and 7. The end
 is c1400's one final.
 What this control tells. t790-by-kywd-taken-range reads the symbol as no constructor of Range, an
-element kore.k does not read: KK-WAVE0-S2-RANGE-ARG. t790-rest-taken-range answers its rest ticket,
-KK-WAVE0-S2-RANGE-MARKS. Neither is the final.
+element kore.k does not read: KK-WAVE0-S2-RANGE-ARG. t790-rest-taken-range holds each application
+that reads a range written with the parted constructor, a residual of unknown definedness, so its
+final differs from this one by value at ink(4, M2) (lane COLLRESID2; before it,
+KK-WAVE0-S2-RANGE-MARKS). Neither is the final.
 '''
 
 [[end]]
