@@ -11262,6 +11262,25 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         &[&["1.0p113x15"], &["1.0p2x2"], &["1.0f"]],
     ),
     (
+        "FLOAT.rem",
+        &["Float", "Float"],
+        "Float",
+        // kk:t536-float-rem-non-tie (settled): `f - n*g`, `n` the one integer nearest `f/g`,
+        // exact. 5/3 is nearest 2 (-1.0), -5/3 nearest -2 (1.0), 7.5/2 = 3.75 nearest 4
+        // (-0.5f), and 1/3 nearest 0 (1.0 in a format other than binary32 and binary64). No
+        // quotient is a tie (kk:t146-float-rem-tie) and no operand is a zero, an infinity or a
+        // NaN (kk:t809-float-rem-special-operands). `6.0 %Float 3.0`, an exact quotient whose
+        // remainder is zero, is t809's point zero-result-sign, a reading only a run records, so
+        // the fold leaves it as written ([`FOLD_LEAVES`]).
+        &[
+            &["5.0", "3.0"],
+            &["-5.0", "3.0"],
+            &["7.5f", "2.0f"],
+            &["1.0p113x15", "3.0p113x15"],
+            &["6.0", "3.0"],
+        ],
+    ),
+    (
         "FLOAT.root",
         &["Float", "Int"],
         "Float",
@@ -11569,6 +11588,10 @@ fn folded_and_evaluated_applications_agree() {
 ///   `4.9406564584124654e-324 *Float 0.5` (half the least subnormal, to +0); a run takes
 ///   nearest-even. Moved: the fold computed them to that value while arithmetic rounding was
 ///   no open point (cause: FLOATARITH made an inexact result the registry's row).
+/// - float-rem-zero-result-sign (kk:t809-float-rem-special-operands, decided `dividend-sign`),
+///   which zero a zero remainder is: `6.0 %Float 3.0`, whose quotient is exactly 2, so
+///   `f - n*g` is 0; a run takes dividend-sign, the dividend's positive zero, which the other
+///   reading, positive-zero, also gives.
 ///
 /// Beside them, the cases whose value is of a class no registry row reads, with no reading:
 /// `Float2String(1.5)` and `Float2String(1.5p20x8)`, one string each that reads back as the Float,
@@ -11614,6 +11637,12 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         "FLOAT.mul",
         &["4.9406564584124654e-324", "0.5"],
         Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("0e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.rem",
+        &["6.0", "3.0"],
+        Some("float-rem-zero-result-sign=dividend-sign"),
         r#"\dv{SortFloat{}}("0e+00p53x11")"#,
     ),
     (
