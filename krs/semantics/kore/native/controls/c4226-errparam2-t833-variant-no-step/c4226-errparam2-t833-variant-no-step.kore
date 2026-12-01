@@ -1,0 +1,29 @@
+[]
+module C4226-ERRPARAM2-T833-VARIANT-NO-STEP
+  // c106-kerr-t100-b-swapped's text, with a second sort whose symbol times carries unit{}(one())
+  // and t100 (4)(b)'s sentence at times written axiom{R}: a parametric variant no meeting reads
+  sort SortExp{} []
+  symbol Lbl'Stop'E{}() : SortExp{} []
+  symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [unit{}(Lbl'Stop'E{}())]
+  symbol Lblx{}() : SortExp{} []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbl'Stop'E{}())) [functional{}()]
+  // t100 [ruling.kore] (4)(a), the conjuncts exchanged: an erratum
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblplus{}(Y0:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  // neither .E nor x carries unit{}(): a fact
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblplus{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  // t100 (4)(b) with both inner pairs exchanged: not of the form, it stays
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblplus{}(Y0:SortExp{}, Y1:SortExp{})), Lblplus{}(\and{SortExp{}} (Y0:SortExp{}, X0:SortExp{}), \and{SortExp{}} (Y1:SortExp{}, X1:SortExp{}))) [constructor{}()]
+  // t100 (4)(a): an erratum
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblx{}())) [functional{}()]
+  axiom{} \or{SortExp{}} (Lbl'Stop'E{}(), \exists{SortExp{}} (X0:SortExp{}, \exists{SortExp{}} (X1:SortExp{}, Lblplus{}(X0:SortExp{}, X1:SortExp{}))), Lblx{}(), \bottom{SortExp{}}()) [constructor{}()]
+  // a second sort: times with unit one, and t100 (4)(b) at times but for the sort parameter R,
+  // the parametric variant (t833); no other sentence speaks of SortT
+  sort SortT{} []
+  symbol Lblone{}() : SortT{} []
+  symbol Lbltimes{}(SortT{}, SortT{}) : SortT{} [unit{}(Lblone{}())]
+  axiom{R}\implies{SortT{}} (\and{SortT{}} (Lbltimes{}(X0:SortT{}, X1:SortT{}), Lbltimes{}(Y0:SortT{}, Y1:SortT{})), Lbltimes{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}), \and{SortT{}} (X1:SortT{}, Y1:SortT{}))) [constructor{}()]
+  // one rewrite axiom, x => .E; the start is plus(x, x)
+  axiom{} \rewrites{SortExp{}} (Lblx{}(), Lbl'Stop'E{}()) []
+endmodule []
