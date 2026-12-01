@@ -3999,6 +3999,34 @@ misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at a
   find = '''rule hookUnnamedBy(_, _) => false [owise]'''
   replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
 
+# BYTES1: a hook's silent point (hSilent: MInt2Bytes off width 256, Int2Bytes at a negative length,
+# String2Bytes above 255, Bytes2Hex at a letter digit), whose value exists by the object text's own
+# written one-value axiom (k-rust-a8's existence ruling, t495, 2026-11-30): the unnamed application
+# there (kk:t296-total-silent-hook), else t468's point, decided rest.
+[[mutation]]
+id = "t296-silent-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at a hook's silent point where the object text writes the symbol's one-value axiom: a hook has no value where no sentence states one, so MInt2Bytes off width 256, Int2Bytes at a negative length or String2Bytes above 255, declared total with its one-value axiom written, has no value there (against t296's settled statement: exactly one value, none named, the unnamed application). The edit is at the labelled rule t296-silent-exists (kore.k section 12, existBy, BYTES1), at every caller of hookBy alike. native/controls/c3940-bytes1-t473-mint2bytes-total-unnamed (go => c(m2b(1p64)), c(X) => d, m2b's one-value axiom written) kills it: {d}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c3942-bytes1-t180-int2bytes-negative-unnamed, c3943-bytes1-t461-string2bytes-above-unnamed, c3944-bytes1-t473-mint2bytes-instance-unnamed (at an instance, mintParamAt) and c3521-kdhours1-t477-bytes2hex-letter-read kill it the same way [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-silent-exists]: existBy(true, evHookSilent) => evHookUnnamed'''
+  replace = '''rule [t296-silent-exists]: existBy(true, evHookSilent) => vals(.List)'''
+
+[[mutation]]
+id = "t468-closure-none-taken-silent"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook's silent point where the object text writes no one-value axiom of the symbol (total{}() alone writes none; k-rust-a8's existence ruling, t495): the application has no value there; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-silent-rest (kore.k section 12, existBy, BYTES1); the id is t468's reading's mutant name with the site word silent. native/controls/c522-mintslice-t473-mint2bytes-unnamed kills it: under rest go's one final is c(m2b(1p64)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}. c3941-bytes1-t473-mint2bytes-rest-defined too: the conditioned final d against {} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-silent-rest]: existBy(false, evHookSilent) => evHookRest'''
+  replace = '''rule [t468-silent-rest]: existBy(false, evHookSilent) => vals(.List)'''
+
+[[mutation]]
+id = "t468-any-member-taken-silent"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at a hook's silent point where the object text writes no one-value axiom of the symbol, which is total{}() read as that axiom: the application has one element, the same at every occurrence, none named, so it is the unnamed application (as rule t296-silent-exists gives where the axiom is written); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results): a residual of unknown definedness (k-rust-a8's existence ruling, t495). One edit, at the labelled rule t468-silent-rest (kore.k section 12, existBy, BYTES1), which hookUnnamedAt's silentUnn reads too, so the head's one value follows. native/controls/c3941-bytes1-t473-mint2bytes-rest-defined kills it: go => c(m2b(1p64)), c(X) => d ends in the conditioned final d where m2b(1p64) is defined under rest; taken, {d}. c522 and c309 do not: there the application stands in the end as the same term under both [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-silent-rest]: existBy(false, evHookSilent) => evHookRest'''
+  replace = '''rule [t468-silent-rest]: existBy(false, evHookSilent) => evHookUnnamed'''
+
 [[mutation]]
 id = "t468-closure-none-taken-world"
 misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at t468's own world-dependent hooks that are not total and have no stated value, those the registry row random-and-uuid-results decides at the rule t468-world-rest: INT.rand, INT.srand and STRING.uuid (wRand), and IO.remove where a text declares it without its one-value fact (wRemove; kk:t771-io-world-hooks (13); kk:t787-io-world-results's class wIo is every IO hook but remove): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The IO, KREFLECTION, TIMER and FFI hooks the same rule answers have rows of their own (io-world-results, kreflection-world-results, timer-results, ffi-world-results; rel32), whose closure-none is t787-, t775-, t781- and t788-closure-none-taken, so this edit leaves their classes at rest. The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the classes wRand and wRemove alone; the id is t468's reading's mutant name with the site word world (it was t468-world-closure-none-taken, a name off the rule). native/controls/c1126-world-t468-rand-srand-uuid-rest kills it: under rest go's one final is c(rand(5), srand(1), uuid()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {} (krust krun of the mutant's own kcompile, kdrel32, 2026-11-29). The family controls c995, c1120, c1122, c1124, c1125 and c1430 hold no hook of these classes, and their ends are unchanged by it"

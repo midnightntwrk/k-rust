@@ -545,6 +545,12 @@ t468-closure-none-taken-undescribed = ["defaults"]
 # libraryHook; a function not total takes t468's point, decided rest (t468's other two readings).
 t468-closure-none-taken-foreign = ["defaults"]
 t468-any-member-taken-foreign = ["defaults"]
+# BYTES1: a hook's silent point, its value existing by the text's written one-value axiom (a8's
+# existence ruling, t495): the unnamed application there (t296-silent-none-unread, a probe of the
+# reading t296 rejects), else t468's point, decided rest (t468's other two readings).
+t296-silent-none-unread = ["hooks"]
+t468-closure-none-taken-silent = ["defaults"]
+t468-any-member-taken-silent = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
 # readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
