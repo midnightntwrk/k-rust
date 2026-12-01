@@ -18487,20 +18487,25 @@ module KORE-NATIVE
   rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
   rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
     requires I <Int lengthString(S)
-  // The format (1484-1490). kore.k calls the host's Float operations at two formats only, binary32
-  // (p24x8) and binary64 (p53x11): a literal of another format answers ticketFloatFormat, a limit of
-  // kore.k's reading, not a point of the text (a field of 1 is a format like any other,
-  // kk:t141-float-thin-formats). A field of 0 is where t90's readings part (the productions admit
-  // p0x0, the prose's N and M are positive): ticketFloatForm. t90's decided policy picks prose-form
-  // there, no value; kore.k carries no \dv that denotes nothing (litWhy, dvValue and the match would
-  // each need one), so the ticket stands at a field of 0 alone. (kk:t442-float-nonpositive-format-field
-  // rules the Int fields of four operations, not a suffix: its "Not ruled here".)
+  // The format (1484-1490). kore.k calls the host's Float operations at every format whose two
+  // fields are at least 2 (FLOATHOSTK, 2026-12-01: its host krust computes FLOAT's exact operations
+  // and +Float, -Float, *Float, /Float, minFloat, maxFloat, floorFloat, ceilFloat and truncFloat there,
+  // and kore.k's reader and writer are stated from the format's own emax, minE and precision since
+  // FLOATFMT-K: fOverT, fClassL, fScale, fDatum, fSigOf). A field of 1 is a format like any other
+  // (kk:t141-float-thin-formats), at which krust computes nothing: ticketFloatFormat there, a limit of
+  // kore.k's host, not a point of the text. rootFloat, which krust computes at binary32 and binary64
+  // alone, keeps that ticket at every other format (fRootHost). A field of 0 is where t90's readings
+  // part (the productions admit p0x0, the prose's N and M are positive): ticketFloatForm. t90's
+  // decided policy picks prose-form there, no value; kore.k carries no \dv that denotes nothing
+  // (litWhy, dvValue and the match would each need one), so the ticket stands at a field of 0 alone.
+  // (kk:t442-float-nonpositive-format-field rules the Int fields of four operations, not a suffix: its
+  // "Not ruled here".) The three cases are apart: both fields >= 2, a field 0, and the rest.
   syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format kore.k calls the host at
                   | fSuf(Int, Int)   [function, total, symbol(fSuf)]     // the suffix kore.k writes
-  rule fFmtTk(N, M) => "" requires (N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11)
+  rule fFmtTk(N, M) => "" requires N >=Int 2 andBool M >=Int 2
   rule fFmtTk(N, M) => ticketFloatForm() requires N ==Int 0 orBool M ==Int 0
   rule fFmtTk(N, M) => ticketFloatFormat()
-    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool ((N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11))
+    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool (N >=Int 2 andBool M >=Int 2)
   rule fSuf(N, M) => "p" +String Int2String(N) +String "x" +String Int2String(M)
   syntax FDat ::= fTkDat(String)                 [function, total, symbol(fTkDat)]
                 | fInfAt(String, Bool, Int, Int) [function, total, symbol(fInfAt)]   // the format's ticket, negative, N, M
@@ -18987,7 +18992,7 @@ module KORE-NATIVE
   // (registry parameter float-format-nonpositive-field): the labelled rule below, no value, whatever
   // roundFloat's operand is (t442 (5): no format, so no datum). Its scope is a field of 0 or less: a
   // field of 1 is a format like any other (kk:t141-float-thin-formats), at which kore.k does not call
-  // the host (ticketFloatFormat), as at any positive format but binary32's and binary64's; at p1x1
+  // the host (ticketFloatFormat; fFmtTk calls it at every format of fields >= 2); at p1x1
   // maxValueFloat and minValueFloat read past that ticket, their values needing no host
   // (kk:t525-float-bounds-no-positive-datum: fMaxTk, fMinTk).
   syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
@@ -20051,7 +20056,15 @@ module KORE-NATIVE
   rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
   rule fRootBy(true, F, N) => fRootFar(fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), F, N)
   rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)
-  rule fRootFarBy(false, _, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule fRootFarBy(false, _, F, N) => fRootHost(fBinFmt(F), F, N)
+  // The host's root is asked at binary32 and binary64 alone, the formats its host krust computes
+  // rootFloat at; at any other format kore.k admits (fFmtTk), ticketFloatFormat, a limit of the host.
+  syntax HVal ::= fRootHost(Bool, Float, Int) [function, total, symbol(fRootHost)]   // F of binary32 or binary64, F, N
+  syntax Bool ::= fBinFmt(Float) [function, total, symbol(fBinFmt)]
+  rule fBinFmt(F) => (precisionFloat(F) ==Int 24 andBool exponentBitsFloat(F) ==Int 8)
+                     orBool (precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11)
+  rule fRootHost(true, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule fRootHost(false, _, _) => hTicket(ticketFloatFormat())
   rule [t522-root-far-one]: fRootFarBy(true, true, F, _) => hFloat(F)
   rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest
   rule fRootChk(R, F, N) => fRootCmp(fOneFmt(R, F) andBool R >Float 0.0 andBool notBool fBeyond(R), R, F, N)
@@ -20067,26 +20080,29 @@ module KORE-NATIVE
   rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
   rule fPowSel(false, false, _, _, _, _, _) => false
   // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226). Main's krust, the host,
-  // does not evaluate ^Float or #Rat2Float; it evaluates %Float (since FLOATBATCH), but no rule here
+  // evaluates ^Float since FLOATPOW, where t535 and t826 state its value, which kore.k applies inside
+  // that domain (fPowAt, below; FLOATHOSTK). It
+  // does not evaluate #Rat2Float; it evaluates %Float (since FLOATBATCH), but no rule here
   // applies FLOAT.rem yet: that rule, with t146's tie test and a zero result kept off the host
   // (kk:t809-float-rem-special-operands's zero-result-sign), is kore.k's own open work, and until it
   // stands fGapBy answers the ticket without asking the host. Inside the domain their entries rule the value is the
-  // host's: ^Float at two data of one format of positive values (kk:t535-float-pow-exact), %Float at two
+  // host's: ^Float at two data of one format, the exponent positive, the base positive
+  // (kk:t535-float-pow-exact) or negative at an integer exponent (kk:t826-float-pow-negative-base),
+  // where the power is a datum (fPowAt), %Float at two
   // finite data of one format, the divisor nonzero (kk:t536-float-rem-non-tie; at a tie the even
   // quotient, kk:t146-float-rem-tie, settled, a tie not told apart here yet, its answer the host ticket
   // too), #Rat2Float at a positive denominator and a format the host computes
-  // (kk:t537-rat2float-nearest): the hook's host ticket there. Elsewhere ticketFloatPointUnread (two
+  // (kk:t537-rat2float-nearest): the hook's host ticket there (%Float's and #Rat2Float's). Elsewhere ticketFloatPointUnread (two
   // formats, which kk:t145-float-arith-two-formats's decided some-value rules at ^Float and %Float, not
   // read here yet; a value outside the domain, %Float's points there kk:t809-float-rem-special-operands's,
   // unsettled; a nonpositive field, which t442 rules at its four Int-field operations and not at
   // #Rat2Float), a format the host does not compute its ticket, a literal kore.k does not compute its own.
   syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
   syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
-                | fGapBy(Bool, FGap)         [function, total, symbol(fGapBy)]   // inside the ruled domain
+                | fGapBy(Bool, FGap, Float, Float) [function, total, symbol(fGapBy)]   // inside the ruled domain, the operands
                 | fR2f(FField, Int)          [function, total, symbol(fR2f)]     // the format, the denominator
   syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
-  syntax String ::= fGapTk(FGap) [function, total, symbol(fGapTk)]
-  rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G)
+  rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G, X, Y)
   rule fGap(G, A, B) => fGapNan(G, fNaNOne(A, B), A, B) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), by
   // the operation. Each value below is a decided reading whose words name "the operands' format", so
@@ -20121,20 +20137,83 @@ module KORE-NATIVE
   rule [t837-pow-unit-pair-nan-propagates]: fPowNan(true, A) => hNaNAny(fDatP(A), fDatE(A))
   rule fPowNan(false, A) => hNaNAny(fDatP(A), fDatE(A))
   rule fGapNan(_, false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
-  rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0
+  rule fGapDom(fgPow, X, Y) => Y >Float 0.0 andBool (X >Float 0.0 orBool (X <Float 0.0 andBool floorFloat(Y) ==Float Y))
   rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
-  rule fGapBy(true, G) => hTicket(fGapTk(G))
-  rule fGapBy(false, _) => hTicket(ticketFloatPointUnread())
-  rule fGapTk(fgPow) => ticketFloatUnevaluatedPow()
-  rule fGapTk(fgRem) => ticketFloatUnevaluatedRem()
+  rule fGapBy(true, fgPow, X, Y) => fPowAt(fPowDatum(X, Y), X, Y)
+  rule fGapBy(true, fgRem, _, _) => hTicket(ticketFloatUnevaluatedRem())
+  rule fGapBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  // ^Float inside its ruled domain (FLOATHOSTK, 2026-12-01), two data X and Y of one format, of values
+  // f and g, g > 0: kk:t535-float-pow-exact (settled) at f > 0 and kk:t826-float-pow-negative-base
+  // (settled) at f < 0 with g an integer state F ^Float G, the left operand the base, where the real
+  // power f^g (at f < 0 the product of g factors f) is the value of a datum D of the format: D, the
+  // host's value, which its host krust computes exactly there (rule t535-pow-datum-host). Where f^g is
+  // the value of no datum (irrational, as 2.0 ^Float 0.5; more significant bits than the format holds,
+  // as 3.0 ^Float 40.0; past its range), both entries' reasons (5) leave it unruled:
+  // ticketFloatPointUnread, and the host is not asked (krust leaves it unevaluated there).
+  //   Whether f^g is a datum is decided in K, in integers, before the host is asked (fPowDatum). With
+  // |f| = I * 2^U and g = J * 2^V, I and J odd (fOddQ over the significands, fSigAt and fUlpOf), the
+  // magnitude |f|^g is:
+  //   - at V >= 0, g the integer n = J * 2^V: I^n * 2^(U*n);
+  //   - at V < 0 (f > 0 here, the domain admitting no other), g = J / 2^K with K = -V: a dyadic rational,
+  //     so possibly a datum, exactly where |f| has an exact 2^K-th root w * 2^c (w odd), that is where I
+  //     is the 2^K-th power of an odd w and 2^K divides U, f^g then being w^J * 2^(c*J); elsewhere f^g
+  //     is irrational, or of an odd I that is no square, and the value of no datum. The root is taken by
+  //     K integer square roots (fPowRt, fIsqrt), each halving I's bits, so the steps end within log2 of
+  //     I's bit length, or within the bits of U where I = 1.
+  // Either way the magnitude is S * 2^E with S = w^n odd (w odd, n >= 1), so E is its least bit, and it is
+  // a datum of (P, M) exactly where S has at most P bits, E >= minE (fMinE: the least bit of a
+  // subnormal) and E + bits(S) - 1 <= emax (fEmax): a datum's significand has at most P bits, its least
+  // bit at or above minE, its greatest at or below emax, and every such S * 2^E is one (fPowFits). S is
+  // built only where it can fit: w^n has at least n * log2Int(w) + 1 bits, so past P no power is built
+  // (fPowBig), as fPowSel does for the root. The sign is not tested: the data of a format are
+  // symmetric, and the host gives the power its sign (negative at f < 0 and n odd, t826 (2)).
+  // Alternative: the right operand read as the base, the reversal t535 (4) names
+  // (t535-right-operand-base-taken; c4094).
+  syntax HVal ::= fPowAt(Bool, Float, Float) [function, total, symbol(fPowAt)]   // f^g a datum, X, Y
+  syntax Bool ::= fPowDatum(Float, Float)                  [function, total, symbol(fPowDatum)]
+                | fPowQ(FQ, FQ, Int, Int)                  [function, total, symbol(fPowQ)]     // |X|'s odd form, Y's, P, M
+                | fPowRt(Int, Int, Int, Int, Int, Int)     [function, total, symbol(fPowRt)]    // I, U, K, J, P, M: (I * 2^U)^(J / 2^K)
+                | fPowSq(Bool, Int, Int, Int, Int, Int, Int) [function, total, symbol(fPowSq)]  // I a square and U even, I, U, K, J, P, M
+                | fPowN(Int, Int, Int, Int, Int)           [function, total, symbol(fPowN)]     // w, c, n, P, M: (w * 2^c)^n, w odd
+                | fPowW(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowW)]   // w = 1, w > 1, w, E, n, P, M
+                | fPowBig(Bool, Int, Int, Int, Int, Int)   [function, total, symbol(fPowBig)]  // w^n past P bits, w, E, n, P, M
+                | fPowFits(Int, Int, Int, Int)             [function, total, symbol(fPowFits)] // S >= 1 odd, E, P, M: S * 2^E a datum
+  syntax Int ::= fIsqrt(Int)        [function, total, symbol(fIsqrt)]       // floor(sqrt(I)), I >= 1
+               | fIsqrtN(Int, Int)  [function, total, symbol(fIsqrtN)]      // I, X >= floor(sqrt(I)): Newton's step from X
+  rule [t535-pow-datum-host]: fPowAt(true, X, Y) => hFloat(X ^Float Y)
+  rule fPowAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule fPowDatum(X, Y) => fPowQ(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(Y, fUlpOf(Y)), fUlpOf(Y)),
+                                precisionFloat(X), exponentBitsFloat(X))
+  rule fPowQ(fq(I, _, U), fq(J, _, V), P, M) => fPowN(I, U, J *Int (2 ^Int V), P, M) requires V >=Int 0
+  rule fPowQ(fq(I, _, U), fq(J, _, V), P, M) => fPowRt(I, U, 0 -Int V, J, P, M) requires V <Int 0
+  rule fPowRt(I, U, K, J, P, M) => fPowN(I, U, J, P, M) requires K <=Int 0
+  rule fPowRt(I, U, K, J, P, M) => fPowN(1, 0, J, P, M) requires K >Int 0 andBool I ==Int 1 andBool U ==Int 0
+  rule fPowRt(I, U, K, J, P, M) => fPowSq(I >=Int 1 andBool fIsqrt(I) *Int fIsqrt(I) ==Int I andBool U %Int 2 ==Int 0, I, U, K, J, P, M)
+    requires K >Int 0 andBool notBool (I ==Int 1 andBool U ==Int 0)
+  rule fPowSq(true, I, U, K, J, P, M) => fPowRt(fIsqrt(I), U /Int 2, K -Int 1, J, P, M)
+  rule fPowSq(false, _, _, _, _, _, _) => false
+  rule fPowN(W, C, N, P, M) => fPowW(W ==Int 1, W >Int 1, W, C *Int N, N, P, M)
+  rule fPowW(true, _, _, E, _, P, M) => fPowFits(1, E, P, M)
+  rule fPowW(false, true, W, E, N, P, M) => fPowBig(N *Int log2Int(W) +Int 1 >Int P, W, E, N, P, M)
+  rule fPowW(false, false, _, _, _, _, _) => false
+  rule fPowBig(true, _, _, _, _, _) => false
+  rule fPowBig(false, W, E, N, P, M) => fPowFits(W ^Int N, E, P, M)
+  rule fPowFits(S, E, P, M) => log2Int(S) +Int 1 <=Int P andBool E >=Int fMinE(P, M) andBool E +Int log2Int(S) <=Int fEmax(M)
+  // Newton's iteration for the integer square root, from 2^(floor(log2 I) / 2 + 1) > sqrt(I): each step
+  // (X + I / X) / 2 is at least floor(sqrt(I)) and below X until X is floor(sqrt(I)), where it stops.
+  // At I <= 0 (no caller: I is an odd significand, at least 1) 0.
+  rule fIsqrt(I) => fIsqrtN(I, 2 ^Int (log2Int(I) /Int 2 +Int 1)) requires I >=Int 1
+  rule fIsqrt(I) => 0 requires I <Int 1
+  rule fIsqrtN(I, X) => fIsqrtN(I, (X +Int I /Int X) /Int 2) requires (X +Int I /Int X) /Int 2 <Int X
+  rule fIsqrtN(I, X) => X requires notBool ((X +Int I /Int X) /Int 2 <Int X)
   rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0
   rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0
   rule fR2f(fldTk(T), _) => hTicket(T)
   rule fR2f(fldNone, _) => hTicket(ticketFloatPointUnread())
-  syntax String ::= ticketFloatUnevaluatedPow()       [function, total, symbol(ticketFloatUnevaluatedPow)]        // ^Float
-                  | ticketFloatUnevaluatedRem()       [function, total, symbol(ticketFloatUnevaluatedRem)]        // %Float
+  // (^Float's host ticket, KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, is retired by FLOATHOSTK: its host
+  // krust evaluates FLOAT.pow where t535 and t826 state the value, and kore.k applies it there.)
+  syntax String ::= ticketFloatUnevaluatedRem()       [function, total, symbol(ticketFloatUnevaluatedRem)]        // %Float
                   | ticketFloatUnevaluatedRat2float() [function, total, symbol(ticketFloatUnevaluatedRat2float)]  // #Rat2Float
-  rule ticketFloatUnevaluatedPow()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
   rule ticketFloatUnevaluatedRem()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
   rule ticketFloatUnevaluatedRat2float() => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
 

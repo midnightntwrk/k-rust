@@ -385,6 +385,10 @@ t797-digit-8-taken = ["defaults"]
 float-literal-tie-host-read = ["hooks"]
 float-literal-range-above-max-taken = ["hooks"]
 float-literal-range-threshold-excluded = ["hooks"]
+# FLOATHOSTK (kore.k, FLOATFMT-K's reader at a generic format): fClassL's cut, fScale's step, fNarrow's read-back.
+float-literal-digit-cut-four-bits = ["hooks"]
+float-literal-scale-step-64 = ["hooks"]
+float-literal-datum-kept-wide = ["hooks"]
 t144-rest-taken = ["defaults"]
 t142-rest-taken = ["defaults"]
 t142-down-taken = ["defaults"]
@@ -700,9 +704,11 @@ t522-far-bound-precision-only = ["hooks"]
 t522-far-degree-rounded-one = ["hooks"]
 t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
-t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t537-denominator-sign-unchecked = ["hooks"]
+# FLOATHOSTK (kore.k, fPowAt): ^Float applied on the host where t535 and t826 state the power; the
+# reversal of t535's step (2) that t535 (4) names (the right operand the base).
+t535-right-operand-base-taken = ["hooks"]
 # MINTWIDTH (kore.k section 16): t454's per-instance test at the MINT hooks' {Width} declarations,
 # a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
 t454-mint-instance-unread = ["hooks"]

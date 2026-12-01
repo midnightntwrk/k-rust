@@ -2853,6 +2853,30 @@ misunderstanding = "A Float literal whose rational is exactly its format's round
   replace = '''rule fOverTBy(true, A, B, N, M) => A *Int (2 ^Int maxInt(0, N -Int fEmax(M))) >Int (2 ^Int (N +Int 1) -Int 1) *Int (2 ^Int maxInt(0, fEmax(M) -Int N)) *Int B'''
 
 [[mutation]]
+id = "float-literal-digit-cut-four-bits"
+misunderstanding = "fClassL's digit-count shortcut (kore.k, FLOATFMT-K) is taken with 10^K >= 2^(4K), so a literal of L digits before its point is held past the range where 4(L-1) > emax, against kk:t90-float-literal-forms (2), (3): 10 < 2^4, so 10^(L-1) need not reach 2^(emax+1) there, and such a literal can be a finite datum of its format; the cut is sound only from 10^K >= 2^(3K). The edit is at fClass, the rule that sets fClassL's first test. native/controls/c4090-floatfmtk-p20x4-below-threshold is its killer by value: 255.9998p20x4 has L = 3, 4(L-1) = 8 > emax = 7, so the mutant reads it as fcRange, Infinityp20x4 (abs of it, t143's decided abs-infinity), where t90 (3) gives p20x4's largest value 255.999755859375p20x4 (FLOATHOSTK; the kill is by the end's meaning, to be measured by krust krun of the mutant once a krust that runs main's kore.k is pinned)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fClass(D, X, N, M) => fClassL(3 *Int (X +Int lengthString(Int2String(D)) -Int 1) >Int fEmax(M),'''
+  replace = '''rule fClass(D, X, N, M) => fClassL(4 *Int (X +Int lengthString(Int2String(D)) -Int 1) >Int fEmax(M),'''
+
+[[mutation]]
+id = "float-literal-scale-step-64"
+misunderstanding = "fScale (kore.k, FLOATFMT-K) steps by 2^min(|U|, 64), the step it took before FLOATFMT-K, whose Int2Float is a datum only where 64 <= emax (M >= 8); at a narrower format 2^64 rounds past the range to the format's infinity (kk:t142-float-inexact-rounding's decided nearest-even), and the scaled datum is no longer F * 2^U, against kk:t90-float-literal-forms (2), which gives the literal the nearest datum of its own format. The edit is at fScale's rule for U < 0. native/controls/c4092-floatfmtk-p11x5-least-subnormal is its killer by value: 6.0e-8p11x5 is p11x5's least subnormal 2^-24 (S = 1, U = -24), whose step divides by Int2Float(2^24, 11, 5), past p11x5's largest value 65504, so the mutant builds 1 / Infinity, the zero 0.0p11x5, where the end is 0.000000059604644775390625p11x5 (FLOATHOSTK; by the end's meaning, to be measured once a krust that runs main's kore.k is pinned)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, fEmax(M)), N, M), U +Int minInt(0 -Int U, fEmax(M)), N, M)'''
+  replace = '''rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M)'''
+
+[[mutation]]
+id = "float-literal-datum-kept-wide"
+misunderstanding = "fDatum (kore.k, FLOATFMT-K) builds a literal's datum in the wider format (N, W), W = max(M, log2Int(N) + 2), and keeps it there, never read back into the literal's own format (N, M), against kk:t90-float-literal-forms (2): the literal's value is a datum of the format its suffix names, and a datum's format is part of it (kk:t141-float-thin-formats; two formats' data are apart). The edit is at fNarrow's rule for W =/= M, which reads the datum back by roundFloat. native/controls/c4090-floatfmtk-p20x4-below-threshold is its killer by value: p20x4 has N = 20 > emax = 7, so W = 6, and the mutant gives abs(255.9998p20x4) as 255.999755859375p20x6, where the end is 255.999755859375p20x4 (FLOATHOSTK; by the end's meaning, to be measured once a krust that runs main's kore.k is pinned)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M'''
+  replace = '''rule fNarrow(F, _, M, W) => F requires W =/=Int M'''
+
+[[mutation]]
 id = "t144-rest-taken"
 misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY. So does native/controls/c1783-kdfollowc-t147-isinfinite-infinity, at isInfinite's equation: c(true, true) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
   [[mutation.edit]]
@@ -4925,12 +4949,12 @@ misunderstanding = "maxFloat and minFloat at a zero operand are given the host's
   replace = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y), Max, X, Y)'''
 
 [[mutation]]
-id = "t535-base-sign-unchecked"
-misunderstanding = "^Float's ruled domain is read without the base's sign, as if an integral exponent made a negative base's power stated ((-2)^3 = -8), though kk:t535-float-pow-exact (5) rules no negative or zero base. The edit is at fGapDom's ^Float rule (kore.k, FLOATHOST). native/controls/c1565-float-pow-negative-base kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW at pow(-2.0, 3.0) (krust krun of the mutant's own kcompile)"
+id = "t535-right-operand-base-taken"
+misunderstanding = "^Float is read with the right operand as the base, X ^Float Y the value of Y to the power of X, the reversal kk:t535-float-pow-exact (4) names as its step most open to reversal, against t535 (2): the sign carries the order, the base on the left, as K's text writes e^x (domains.md:1589) and A ^%Int B C (1229-1231). The edit is at the rule t535-pow-datum-host (kore.k, FLOATHOSTK, fPowAt): the host is asked for Y ^Float X. native/controls/c4094-floathostk-pow-left-base kills it by value: go => c(pow(2.0, 3.0), pow(3.0, 2.0), pow(4.0, 0.5)) ends {c(8.0, 9.0, 2.0)}; taken, c(9.0, 8.0, 0.0625), each power still a datum, so the host gives it (FLOATHOSTK; by the end's meaning, to be measured by krust krun of the mutant once a krust that runs main's kore.k is pinned)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0'''
-  replace = '''rule fGapDom(fgPow, _, Y) => Y >Float 0.0'''
+  find = '''rule [t535-pow-datum-host]: fPowAt(true, X, Y) => hFloat(X ^Float Y)'''
+  replace = '''rule [t535-pow-datum-host]: fPowAt(true, X, Y) => hFloat(Y ^Float X)'''
 
 [[mutation]]
 id = "t536-zero-divisor-unchecked"

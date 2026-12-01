@@ -1087,10 +1087,10 @@ reason = "every reading of t451 and t206 states keys_list a list of each key onc
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
-cites = "kk:t535-float-pow-exact"
-ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); krust, kore.k's host, evaluates neither FLOAT.pow nor FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each application inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, -REM, -RAT2FLOAT), and the run answers the first, pow's. The waiver goes when krust evaluates FLOAT.pow and FLOAT.rat2float and kore.k applies each of the three hooks inside its ruled domain (for FLOAT.rem, kore.k's own rule with t146's tie test)"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM\\\"\",\"String\"))" } }] }
+cites = "kk:t536-float-rem-non-tie"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k applies FLOAT.pow on the host where t535 states the power (FLOATHOSTK), but krust, kore.k's host, does not evaluate FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each of those applications inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM, -RAT2FLOAT), and the run answers one of them (FLOATHOSTK re-pointed this waiver from pow's retired ticket to rem's, the first application reached; not measured, the krust pin ab32be57b4 halting on main's kore.k: if the run answers -RAT2FLOAT's, re-point it there). The waiver goes when krust evaluates FLOAT.rat2float and kore.k applies it and FLOAT.rem inside their ruled domains (for FLOAT.rem, kore.k's own rule with t146's tie test)"
 
 # FLOATHOST2 (2026-11-29): %Float and #Rat2Float each in a control of its own, on the MINT host-gap
 # shape (c1101-c1104), so that each host ticket is reached and named by a run: `reaches` is kore.k's
