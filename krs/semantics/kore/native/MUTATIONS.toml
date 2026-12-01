@@ -673,8 +673,18 @@ id = "t411-outside-step-taken-negative"
 misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is taken at a left side whose every free set variable occurrence is the operand of a \\not reached through \\and alone: such a rewrite axiom is no rule of K's step and gives no step (against the registry's decided default model-condition, parameter rewrite-free-set-variable: the axiom is a rule of the step, a step an instance of it at some valuation; such a left side shrinks as the set grows, so its union over the valuations is its set at the empty valuation, each \\not(@X) as \\top; SINGLESA4, kore.k section 2a). The edit is rule [t411-model-condition-negative], which drops the axiom. native/controls/c652-setvar-lhs-negative kills it (r = \\and(a, \\not(@X)) => b alone, start a: the default ends {b}; taken, a has no rule and ends {a})"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => ListItem(nrule(N, negTop(L), R))'''
-  replace = '''    => .List'''
+  find = '''rule [t411-model-condition-negative]: setVarRule(nrule(N:Num, L:KorePattern, R:KorePattern))
+    => ListItem(nrule(N, negTop(L), R))'''
+  replace = '''rule [t411-model-condition-negative]: setVarRule(nrule(_:Num, L:KorePattern, R:KorePattern))
+    => .List'''
+
+[[mutation]]
+id = "t411-outside-step-taken-rhs"
+misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is taken at t411's own form f(@X) => g(@X): the rewrite axiom is no rule of K's step, gives no step, and the start f(c) is final (against the registry's decided default model-condition, parameter rewrite-free-set-variable: the axiom is a rule of the step, every element of f(V) has a successor in g(V) at every valuation V, and the closure admits a cross step f(c) to g(m) at {c, m}, so two models alike in every symbol have the finals {g(c)} and {g(c), g(m)}: undetermined by kk:t423-unstated-fact-conditional-end (7); SINGLESA4, kore.k section 2a). The edit is rule [t411-rhs-undetermined], which answers the start as the one final. native/controls/c402-setvar-rhs-both-sides kills it (start a(z): the default end is undetermined; taken, done({a(z)}))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t411-rhs-undetermined]: setVarEnd(So, Sy, At, St, Hs, Rs, P) => undetermined(heldEntry())'''
+  replace = '''rule [t411-rhs-undetermined]: setVarEnd(So, Sy, At, St, Hs, Rs, P) => done(SetItem(P))'''
 
 [[mutation]]
 id = "t411-set-variable-occurrences-linked"

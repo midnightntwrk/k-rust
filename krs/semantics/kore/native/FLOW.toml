@@ -706,13 +706,10 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-EQ-SILENT"
 reason = "under t400's decided default one-value the end is four conditioned finals, T = g(f(c)) and a each cut by g(b) and by the bound h(X), split on whether T meets g(b) and whether it meets h's instances (end.toml's argument, c26's shape); kore.k splits on a left side with a variable only where it is the one open verdict, so it splits on neither and answers the lesser ticket KK-EQ-SILENT"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c402-setvar-rhs-both-sides/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
-cites = "kk:t411-rewrite-free-set-variable"
-ticket = "KK-SETVAR-RHS"
-reason = "under t411's decided default model-condition the closure admits a cross step a(z) to b(m) at {z, m} that the text does not fix, so two models alike in every pattern without \\next have different finals: undetermined by t423 (7) (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
+# c402-setvar-rhs-both-sides (a(@X) => b(@X), t411's own form) had an expectation waiver here
+# (ticket KK-SETVAR-RHS). Since SINGLESA4 kore.k section 2a shows t423 (7)'s pair at this form where
+# nothing else in the text bears (rule [t411-rhs-undetermined], svPair) and the control ends at its
+# [default_end], undetermined naming kk:t423-unstated-fact-conditional-end (7).
 
 # c2206-worseev-t12-default-nomodel-beside-ticket had an expectation waiver here (ticket
 # KK-EQ-TOTAL-ATTR at h(go), kept beside a t836 no model by rule worseev-other-id-not-text); since

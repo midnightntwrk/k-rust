@@ -2329,6 +2329,64 @@ module KORE-NATIVE
   rule setVarTicket(Rs) => ticketSetVarRhs() requires anySetVarRhs(Rs)
   rule setVarTicket(Rs) => ticketSetVarLhs() requires notBool anySetVarRhs(Rs)
 
+  // t411's own form, where kk:t423-unstated-fact-conditional-end (7)'s pair is shown (lane
+  // SINGLESA4; native/controls/c402-setvar-rhs-both-sides). Under the decided model-condition
+  // (parameter rewrite-free-set-variable) the axiom r = f(@X) => g(@X) holds at every valuation V
+  // (every element of f(V) has a successor in g(V)), and every step is an instance of it at some V.
+  // svPair reads that form where nothing else in the text can bear: r is the text's one rewrite
+  // axiom; f and g are distinct unary symbols of one sort S, the argument's sort too, with no
+  // attribute and no hook; S is a declared sort with no parameter and no hook; every stated sentence
+  // is the one-value axiom \exists(V, \equals(V, c)) of a constant; and the start is f(c) for a
+  // constant c of S with such an axiom, no attribute and no hook. Then two models alike in every
+  // symbol differ in the finals: a carrier of S holding c's element z, an element y apart from it,
+  // and p1, p2, q1, q2 apart from each other and from those; f(z) = p1, f(x) = p2 elsewhere,
+  // g(z) = q1, g(x) = q2 elsewhere, the other symbols each one element (every one-value axiom holds,
+  // under either reading of kk:t400-ctor-functional, since every symbol denotes one element). r
+  // requires p1 -> q1 (V holding z) and p2 -> q2 (V holding another element) and admits p1 -> q2 (at
+  // {z, y}); one model takes the two required steps alone, the other adds p1 -> q2; no other step is
+  // an instance of r, so q1 and q2 are final in both. The start denotes {p1}, and the finals are
+  // {q1} in the one and {q1, q2} in the other, while every pattern without \next, \rewrites or \mu
+  // denotes one set in both: no held term and no conditioned list denotes both (the end-form order,
+  // k-rust-a8 on c51/c30/c32), and the end is undetermined (../SCHEMA.md 2.3). Every other free set
+  // variable left in place keeps its ticket.
+  syntax Prep ::= setVarStop(List) [symbol(setVarStop)]   // nrule items
+  syntax Answer ::= setVarEnd(Map, Map, Map, List, List, List, KorePattern) [function, total, symbol(setVarEnd)]   // sorts, symbols, attributes, stated, rewrite axioms, rules at S, start
+  rule [t411-rhs-undetermined]: setVarEnd(So, Sy, At, St, Hs, Rs, P) => undetermined(heldEntry())
+    requires svPair(So, Sy, At, St, Hs, Rs, P)
+  rule setVarEnd(So, Sy, At, St, Hs, Rs, P) => unsupported(setVarTicket(Rs))
+    requires notBool svPair(So, Sy, At, St, Hs, Rs, P)
+  syntax Bool ::= svPair(Map, Map, Map, List, List, List, KorePattern) [function, total, symbol(svPair)]
+                | svSym(Map, Map, Map, KoreSymbolId, KoreSorts, KoreSort) [function, total, symbol(svSym)]   // sorts, symbols, attributes, the name, its arguments, its result
+                | svSortFree(Map, KoreSort)                [function, total, symbol(svSortFree)]
+                | svDeclIs(Map, KoreSymbolId, SymDecl)     [function, total, symbol(svDeclIs)]
+                | svOneValues(List)                        [function, total, symbol(svOneValues)]
+                | svOneValueOf(List, KoreSymbolId)         [function, total, symbol(svOneValueOf)]
+  rule svPair(So, Sy, At, St, ListItem(heldRule(_, _, _, _, _)),
+              ListItem(nrule(_, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'SetVar`(X:KoreSetVarId, S:KoreSort), .KorePatterns)),
+                                `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'SetVar`(Y:KoreSetVarId, S2:KoreSort), .KorePatterns)))),
+              `kore'App`(F2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))
+    => X ==K Y andBool S ==K S2 andBool F ==K F2 andBool F =/=K G
+       andBool svSym(So, Sy, At, F, `kore'Sorts`(S, .KoreSorts), S) andBool svSym(So, Sy, At, G, `kore'Sorts`(S, .KoreSorts), S)
+       andBool svSym(So, Sy, At, C, .KoreSorts, S)
+       andBool svOneValues(St) andBool svOneValueOf(St, C)
+  rule svPair(_, _, _, _, _, _, _) => false [owise]
+  rule svSym(So, Sy, At, F:KoreSymbolId, Ss:KoreSorts, S:KoreSort)
+    => svSortFree(So, S) andBool svDeclIs(Sy, F, sym(.KoreSortVars, Ss, S, false))
+       andBool {At:Map [ F ] orDefault .List}:>List ==K .List
+  rule svSortFree(So, `kore'Sort'App`(N:KoreId, .KoreSorts)) => {So:Map [ N ]}:>SortDecl ==K srt(.KoreSortVars, false)
+    requires N in_keys(So)
+  rule svSortFree(_, _) => false [owise]
+  rule svDeclIs(Sy, F:KoreSymbolId, D:SymDecl) => {Sy:Map [ F ]}:>SymDecl ==K D requires F in_keys(Sy)
+  rule svDeclIs(_, _, _) => false [owise]
+  rule svOneValues(.List) => true
+  rule svOneValues(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, _:KoreSort) , `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns) ) ), _)) L)
+    => V ==K V2 andBool svOneValues(L)
+  rule svOneValues(_) => false [owise]
+  rule svOneValueOf(.List, _) => false
+  rule svOneValueOf(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, _:KoreSort) , `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns) ) ), _)) L, C:KoreSymbolId)
+    => (V ==K V2 andBool D ==K C) orBool svOneValueOf(L, C)
+  rule svOneValueOf(ListItem(_) L, C:KoreSymbolId) => svOneValueOf(L, C) [owise]
+
   // A side as slice 1 reads it: a term built by symbols the step reads, with element variables on
   // a rule's sides; P and \and{S}(P, \top{S}()) are the same pattern. A left side (and an equation's
   // argument pattern) may also hold \and{S}(P1, P2) of two such terms, the intersection of what
@@ -2705,7 +2763,7 @@ module KORE-NATIVE
   rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, setVarRules(rulesAt(Hs, S))) requires notBool instStopIn(Hs, S)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
-  rule prepareAt(_, _, Rs) => stopWith(unsupported(setVarTicket(Rs)))
+  rule prepareAt(_, _, Rs) => setVarStop(Rs)
     requires notBool anyNum(Rs, unreadNum) andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs)
@@ -5811,6 +5869,15 @@ module KORE-NATIVE
 
   rule <k> prepared(stopWith(A:Answer), _, _) => .K </k>
        <answer> _ => A </answer>
+  // A free set variable section 2a leaves in place: its ticket, or t423 (7)'s undetermined where
+  // setVarEnd shows the pair (section 2a, rule [t411-rhs-undetermined]); the start is read here.
+  rule <k> prepared(setVarStop(Rs), _, P:KorePattern) => .K </k>
+       <answer> _ => setVarEnd(So, Sy, At, St, Hs, Rs, P) </answer>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+       <attrs> At </attrs>
+       <stated> St </stated>
+       <rules> Hs </rules>
   rule <k> prepared(ready(Rs), Cx, P:KorePattern) => begin(Cx, Rs, readingsMap(H), P) ... </k>
        <readings> H:KorePattern </readings>
   // t409 at a rule site (prepareAt, ruleOrders): the whole run once per class of the t409 rule's
