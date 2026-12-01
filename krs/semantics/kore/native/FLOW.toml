@@ -784,17 +784,9 @@ reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's r
 # pattern at every split (kore.k section 12, "matching a collection pattern"), so c278 ends at its
 # four finals.
 
-# t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
-# stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the
-# interim ticket of a collection hook a sentence applies at the start's application of cat
-# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; a8's ruling of 2026-11-27 on KERR-2's question).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c102-kerr-t35-implies-kept/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t35-set-concat-overlap"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
+# t35's idempotency axiom under \implies{R}(\top{R}(), ..) (c102-kerr-t35-implies-kept, KERR) had an
+# expectation waiver here at KK-WAVE0-S2-HOOK-EQ: dropped by HOOKEQSET, which reads the sentence by
+# witness at K = SetItem(x) (kore.k section 9, hlKeep) and answers nomodel(kk:t35-set-concat-overlap).
 
 # Written value facts that leave an application with no allowed denotation (k-rust-a8's ruling Q1,
 # 2026-12-01): kk:t836-written-facts-no-denotation rules the no model and names it. Its text had an
