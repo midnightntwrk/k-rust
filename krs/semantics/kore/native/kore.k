@@ -17493,23 +17493,47 @@ module KORE-NATIVE
   // The datum, built on the host from integers (kink admits no token-creating hook into a hooked
   // sort, so STRING.string2token at Float is not called): q * 2^-U rounded to the nearest integer S
   // (q is no tie here, so the nearest is one integer: floor(q * 2^-U + 1/2)), S * 2^U being the
-  // nearest datum (S <= 2^N; at most the largest value, q being in range). Int2Float(S) is exact (S
-  // is a datum: at most N bits), and each scaling by a power of two below is exact, every
-  // intermediate lying between the datum and S, inside the range.
+  // nearest datum (S <= 2^N; at most the largest value, q being in range), built by fDatum.
+  // fDatum(S, U, N, M), S * 2^U a datum of (N, M) and |S| <= 2^N: Int2Float(S) is exact where S is a
+  // datum, at most N bits and at most the largest value, which holds at every S where 2^N <= 2^emax,
+  // that is where N <= emax; and the scaling by 2^U is exact (fScale). Where N > emax (as p20x4, emax
+  // 7), S may lie past the format's range though S * 2^U does not (1.5p20x4 is 3 * 2^19 times 2^-20),
+  // so S is converted and scaled in (N, W), W = max(M, log2Int(N) + 2), whose emax 2^(W-1) - 1 >= N
+  // holds every such S, and whose data hold every datum of (N, M) (the same precision, a wider
+  // exponent); the datum is read back by roundFloat, which at a datum of its format is that datum.
+  // Where N <= emax and M >= 2, W is M itself (log2Int(N) + 2 <= M), and nothing is read back.
   syntax Float ::= fBuild(Bool, Int, Int, Int, Int)  [function, total, symbol(fBuild)]   // negative, D, X, N, M
                  | fBuildQ(Bool, Int, Int, Int, Int) [function, total, symbol(fBuildQ)]  // negative, A, B, N, M
                  | fBuildU(Bool, Int, Int, Int, Int, Int) [function, total, symbol(fBuildU)]   // negative, A, B, U, N, M
                  | fScale(Float, Int, Int, Int)      [function, total, symbol(fScale)]   // F * 2^U, N, M
+                 | fDatum(Int, Int, Int, Int)        [function, total, symbol(fDatum)]   // S * 2^U, a datum of (N, M): S, U, N, M
+                 | fNarrow(Float, Int, Int, Int)     [function, total, symbol(fNarrow)]  // a datum of (N, M) held in (N, W): F, N, M, W
+  syntax Int ::= fWideM(Int, Int) [function, total, symbol(fWideM)]   // N, M: W
+  rule fWideM(N, M) => maxInt(M, log2Int(N) +Int 2)
+  rule fDatum(S, U, N, M) => fNarrow(fScale(Int2Float(S, N, fWideM(N, M)), U, N, fWideM(N, M)), N, M, fWideM(N, M))
+  rule fNarrow(F, _, M, W) => F requires W ==Int M
+  rule fNarrow(F, N, M, W) => roundFloat(F, N, M) requires W =/=Int M
   rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
   rule fBuild(Neg, D, X, N, M) => fBuildQ(Neg, D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
   rule fBuildQ(Neg, A, B, N, M) => fBuildU(Neg, A, B, maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M)), N, M)
-  rule fBuildU(Neg, A, B, U, N, M) => fScale(Int2Float(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, N, M), U, N, M)
+  rule fBuildU(Neg, A, B, U, N, M) => fDatum(#if Neg #then 0 -Int fRound(A, B, U) #else fRound(A, B, U) #fi, U, N, M)
   syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
   rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
   rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
+  // fScale(F, U, N, M): F * 2^U, F and F * 2^U data of (N, M), so every intermediate, between them in
+  // magnitude and in its least bit, is one too and each step is exact. A step multiplies or divides
+  // by 2^K, K at most emax = 2^(M-1) - 1, the format's largest power of two (a datum of one bit), so
+  // its Int2Float is exact at every format with M >= 2 (emax >= 1, so each step moves U). At M = 1
+  // (emax = 0) no power of two but 1 is a datum, so no step can be taken in the format: F is read in
+  // (N, 2), whose data hold every datum of (N, 1) (each below 2, a multiple of 2^(2-N); (N, 2)'s minE
+  // is 1 - N and its largest value 4 - 2^(2-N) >= 2), scaled there, and the result, a datum of (N, 1), read back by roundFloat, which at a datum of
+  // its format is that datum.
   rule fScale(F, U, _, _) => F requires U ==Int 0
-  rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
-  rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
+  rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, fEmax(M)), N, M), U -Int minInt(U, fEmax(M)), N, M)
+    requires U >Int 0 andBool M >=Int 2
+  rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, fEmax(M)), N, M), U +Int minInt(0 -Int U, fEmax(M)), N, M)
+    requires U <Int 0 andBool M >=Int 2
+  rule fScale(F, U, N, M) => roundFloat(fScale(roundFloat(F, N, 2), U, N, 2), N, M) requires U =/=Int 0 andBool M <Int 2
   // Midway between two data (fcTie): kk:t90-float-literal-forms (3), settled (a8, 2026-11-30, read
   // with kk:t537-rat2float-nearest (4)): "rounded to the nearest possible value in a floating-point
   // type represented like an IEEE754 floating-point type" (1481-1483) is rounding to nearest with ties
@@ -17534,7 +17558,7 @@ module KORE-NATIVE
   rule fTieU(Neg, A, B, U, N, M) => fTieBy(fEven(fRound(A, B, U)) ==Int 0, Neg, fEven(fRound(A, B, U)), U, N, M)
   rule fEven(S) => S -Int (S %Int 2)
   rule fTieBy(true, Neg, _, _, N, M) => fZeroLit(Neg, N, M)
-  rule fTieBy(false, Neg, S, U, N, M) => fVal(fScale(Int2Float(#if Neg #then 0 -Int S #else S #fi, N, M), U, N, M))
+  rule fTieBy(false, Neg, S, U, N, M) => fVal(fDatum(#if Neg #then 0 -Int S #else S #fi, U, N, M))
   // At or above the rounding threshold T (fcRange): kk:t90-float-literal-forms's point
   // out-of-range-literal, ruled overflow-to-infinity (a8, KDT90): the literal sentence's "rounded to
   // the nearest possible value in a floating-point type represented like an IEEE754 floating-point
@@ -17560,11 +17584,12 @@ module KORE-NATIVE
   rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi)
 
   // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
-  // 754's binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, the largest value
-  // (2^N - 1) * 2^(emax - N + 1), the least bit's exponent minE = 2 - emax - N (the subnormals
-  // included). At or above the rounding threshold T, the largest value plus half its unit in the
-  // last place, fcRange (t90 (3)'s point out-of-range-literal, T included); between the largest
-  // value and T, q is nearer the largest value than any datum, fcInexact (by the test below).
+  // 754's binary formats, kk:t140-float-ieee-references), at every format of positive fields
+  // (kk:t141-float-thin-formats): emax = 2^(M-1) - 1, the least bit's exponent minE = 2 - emax - N
+  // (the subnormals included). Where q overflows (fOverT, below: at or above the rounding threshold T,
+  // the largest value plus half its unit in the last place, where the largest value is normal),
+  // fcRange (t90 (3)'s point out-of-range-literal); between the largest value and T, q is nearer the
+  // largest value than any datum, fcInexact (by the test below).
   // Below half the least datum 2^minE, fcZero: q is
   // nearer 0 than any datum, so t90 (2) states 0, the literal's sign choosing the zero (t290's
   // decided written-sign, registry parameter float-zero-literal-sign; t90's row
@@ -17574,9 +17599,14 @@ module KORE-NATIVE
   // q's magnitude, max(floor(log2 q) - N + 1, minE), q is a datum (fcExact) where q * 2^-U is an
   // integer, midway between two (fcTie) where q * 2^(1-U) is one and q * 2^-U is not, and else
   // nearer one datum than any other (fcInexact). fClass reads a literal's D * 10^X, first by its
-  // digits' count: at 10^400 or more q is above both host formats' ranges, and below 10^-400 below
-  // half their least data (fClass is reached at those two alone, fFmtTk), and no larger power is
-  // built.
+  // digits' count L = X + (D's digits), so 10^(L-1) <= q < 10^L, against the format's own range, so
+  // that no power of ten past it is built (fClassL): since 2^3 < 10, 10^K >= 2^(3K) at K >= 0. Where
+  // 3(L-1) > emax, q >= 2^(emax+1), above T at every format (T < 2^(emax+1); at M = 1, T < 2), so
+  // fcRange. Where 3L < minE (so L <= 0, minE <= 1), q < 2^(3L) <= 2^(minE-1), below half the least
+  // datum, where fClassQ's class is one at every q (fcZero where the format has a positive datum, and
+  // fcRange at p1x1, whose every positive q overflows; that one class lies below T at every other
+  // format, T > 2^(minE-1)); so fClassQ is read at 2^(minE-2), a rational of that band whose powers
+  // are of the format's size. Else q is read exactly.
   syntax FCls ::= "fcExact" [symbol(fcExact)] | "fcInexact" [symbol(fcInexact)] | "fcTie" [symbol(fcTie)] | "fcRange" [symbol(fcRange)]
                 | "fcZero" [symbol(fcZero)]   // nearer 0 than any other datum
   syntax FCls ::= fClass(Int, Int, Int, Int)     [function, total, symbol(fClass)]    // D > 0, X, N, M
@@ -17584,32 +17614,53 @@ module KORE-NATIVE
                 | fUlpBy(Bool, Bool)             [function, total, symbol(fUlpBy)]    // q * 2^-U an integer, q * 2^(1-U) one
                 | fClassAbove(Bool, Int, Int, Int, Int) [function, total, symbol(fClassAbove)]   // q above the largest value, A, B, N, M
                 | fClassBelow(Bool, Int, Int, Int, Int) [function, total, symbol(fClassBelow)]   // q below 2^(minE-1), A, B, N, M
-  syntax Int ::= fMaxV(Int, Int)                 [function, total, symbol(fMaxV)]
-               | fUlpMax(Int, Int)               [function, total, symbol(fUlpMax)]   // the unit in the last place of fMaxV
+                | fClassL(Bool, Bool, Int, Int, Int, Int) [function, total, symbol(fClassL)]   // 3(L-1) > emax, 3L < minE, D, X, N, M
+  syntax Int ::= fEmax(Int)                      [function, total, symbol(fEmax)]     // M: the largest exponent of a normal datum, 2^(M-1) - 1
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
                | fLog2By(Int, Int, Int)          [function, total, symbol(fLog2By)]
                | fLog2At(Int, Bool)              [function, total, symbol(fLog2At)]   // E, whether A / B >= 2^E
   syntax Bool ::= fIntQ(Int, Int, Int)           [function, total, symbol(fIntQ)]     // A / B * 2^K an integer
                 | fGeQ2(Int, Int, Int)           [function, total, symbol(fGeQ2)]     // A / B >= 2^E, B > 0
-  rule fClass(D, X, _, _) => fcRange requires X +Int lengthString(Int2String(D)) >Int 400
-  rule fClass(D, X, _, _) => fcZero requires X +Int lengthString(Int2String(D)) <Int 0 -Int 400
-  rule fClass(D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M)
-    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X >=Int 0
-  rule fClass(D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M)
-    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
-  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int fUlpMax(N, M)
-  rule fUlpMax(N, M) => 2 ^Int (2 ^Int (M -Int 1) -Int N)
+                | fOverT(Int, Int, Int, Int)     [function, total, symbol(fOverT)]    // A / B overflows (N, M): A, B, N, M
+                | fOverTBy(Bool, Int, Int, Int, Int) [function, total, symbol(fOverTBy)]   // the format has a normal datum (M >= 2), A, B, N, M
+                | fGeQC(Int, Int, Int, Int)      [function, total, symbol(fGeQC)]     // A / B >= C * 2^K, B > 0: A, B, C, K
+  rule fClass(D, X, N, M) => fClassL(3 *Int (X +Int lengthString(Int2String(D)) -Int 1) >Int fEmax(M),
+                                     3 *Int (X +Int lengthString(Int2String(D))) <Int fMinE(N, M), D, X, N, M)
+  rule fClassL(true, _, _, _, _, _) => fcRange
+  rule fClassL(false, true, _, _, N, M) => fClassQ(1, 2 ^Int (2 -Int fMinE(N, M)), N, M)
+  rule fClassL(false, false, D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fClassL(false, false, D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
+  rule fEmax(M) => 2 ^Int (M -Int 1) -Int 1
   rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
-  // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^-minE
-  // which ^Int leaves undefined where minE > 0 (a format the host does not compute, never reached:
-  // fClass and fI2fAt read fClassQ at binary32 and binary64 alone), is read only where q is not
-  // at or above T, so no andBool holds it after the test that decides.
-  // The test (t90 (3)): q >= T, the largest value MAX plus half its unit in the last place, stated in
-  // integers as 2A >= (2 MAX + ulp(MAX)) B. q in (MAX, T) is nearer MAX than any other datum (the next
-  // multiple of ulp(MAX) above it, 2^(emax+1), is no datum, and an infinity is at no finite distance),
-  // so it is fcInexact below and read as MAX, as every sense of t90's value sentence gives it.
-  rule fClassQ(A, B, N, M) => fClassAbove(2 *Int A >=Int (2 *Int fMaxV(N, M) +Int fUlpMax(N, M)) *Int B, A, B, N, M)
+  // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^(1-minE)
+  // (minE <= 1 at every format of positive fields, so the power is defined), is read only where q
+  // does not overflow, so no andBool holds it after the test that decides.
+  // The overflow test (t90's out-of-range-literal, decided overflow-to-infinity; registry row
+  // float-literal-above-range): q overflows where its rounding to nearest, ties to even, at the
+  // format's precision N with the exponent unbounded exceeds the largest finite datum MAX (IEEE 754's
+  // overflow). It is stated from the format's own emax = 2^(M-1) - 1 and N, in integers, with no power
+  // of a negative exponent (fGeQC), at every format of positive fields:
+  //   - M >= 2 (emin = 1 - emax <= emax, so MAX is normal): MAX = (2^N - 1) * 2^(emax-N+1), the next
+  //     value of precision N above it 2^(emax+1), and T = MAX + 2^(emax-N) = (2^(N+1) - 1) * 2^(emax-N)
+  //     their midpoint. MAX's significand 2^N - 1 is odd, so a tie at T goes to 2^(emax+1), past MAX:
+  //     q >= T, T included (t90 (3)). q in (MAX, T) is nearer MAX than any other datum and rounds to
+  //     MAX at the precision too, so it is fcInexact below and read as MAX.
+  //   - M = 1 (emax = 0 < emin = 1: no normal datum; kk:t141-float-thin-formats, a format like any
+  //     other): the finite data are the subnormal k * 2^minE, k < 2^(N-1), minE = 2 - N. At N >= 2 MAX
+  //     = 2 - 2^(2-N) lies in [1, 2), where the grid of precision N is 2^(1-N): its significand there
+  //     2^N - 2 is even, so the tie at T = MAX + 2^-N = (2^(N+1) - 3) * 2^-N goes to MAX, and q
+  //     overflows where q > T, T excluded (the row's p2x1: above 1.25, 1.25 itself MAX). At N = 1
+  //     (p1x1) MAX is a zero (kk:t525-float-bounds-no-positive-datum (5)), and every positive q rounds
+  //     at precision 1 to a power of two above it: every positive q overflows (the row's every
+  //     positive literal of p1x1).
+  rule fClassQ(A, B, N, M) => fClassAbove(fOverT(A, B, N, M), A, B, N, M)
+  rule fOverT(A, B, N, M) => fOverTBy(M >=Int 2, A, B, N, M)
+  rule fOverTBy(true, A, B, N, M) => fGeQC(A, B, 2 ^Int (N +Int 1) -Int 1, fEmax(M) -Int N)
+  rule fOverTBy(false, A, B, N, _) => A *Int (2 ^Int N) >Int (2 ^Int (N +Int 1) -Int 3) *Int B requires N >=Int 2
+  rule fOverTBy(false, _, _, N, _) => true requires N <Int 2
+  rule fGeQC(A, B, C, K) => A >=Int C *Int (2 ^Int K) *Int B requires K >=Int 0
+  rule fGeQC(A, B, C, K) => A *Int (2 ^Int (0 -Int K)) >=Int C *Int B requires K <Int 0
   rule fClassAbove(true, _, _, _, _) => fcRange
   rule fClassAbove(false, A, B, N, M) => fClassBelow(A *Int (2 ^Int (1 -Int fMinE(N, M))) <Int B, A, B, N, M)
   rule fClassBelow(true, _, _, _, _) => fcZero
@@ -17669,8 +17720,19 @@ module KORE-NATIVE
   rule fE2(F, Lo, Hi, N, M) => fE2At(fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F, F, Lo, Hi, N, M) requires Lo <Int Hi
   rule fE2At(true, F, Lo, Hi, N, M) => fE2(F, (Lo +Int Hi +Int 1) divInt 2, Hi, N, M)
   rule fE2At(false, F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M)
-  rule fDatText(F, N, M) => fOdd(Float2Int(fScale(F, 0 -Int maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M)),
+  rule fDatText(F, N, M) => fOdd(fSigOf(F, maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M),
                                  maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
+  // fSigOf(F, U, N, M): the integer F * 2^-U, below 2^N, of a datum F >= 0 of (N, M) whose least bit
+  // is at U or above, by Float2Int of an exact scaling. Where N > emax that integer may lie past the
+  // format's range (1.5p20x4's significand 3 * 2^19 above p20x4's largest value), so F is read in
+  // (N, W) (fWideM, as fDatum builds a datum), whose data hold F and every integer below 2^N, by
+  // roundFloat, which at a datum of its format is that datum; where N <= emax W is M and F is read
+  // as it is.
+  syntax Int ::= fSigOf(Float, Int, Int, Int) [function, total, symbol(fSigOf)]   // F, U, N, M
+  syntax Float ::= fWiden(Float, Int, Int, Int) [function, total, symbol(fWiden)]   // a datum of (N, M) read in (N, W): F, N, M, W
+  rule fSigOf(F, U, N, M) => Float2Int(fScale(fWiden(F, N, M, fWideM(N, M)), 0 -Int U, N, fWideM(N, M)))
+  rule fWiden(F, _, M, W) => F requires W ==Int M
+  rule fWiden(F, N, M, W) => roundFloat(F, N, W) requires W =/=Int M
   rule fOdd(I, J) => fOdd(I /Int 2, J +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
   rule fOdd(I, J) => fDecText(I, J) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
   rule fZeroDv(R:KoreSort, N, M) => fTextDv(R, "0.0" +String fSuf(N, M))
@@ -18192,8 +18254,8 @@ module KORE-NATIVE
   rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
                                precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
                            fMinE(precisionFloat(F), exponentBitsFloat(F)))
-  rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int Float2Int(fScale(absFloat(F), 0 -Int U, precisionFloat(F), exponentBitsFloat(F)))
-                       #else Float2Int(fScale(absFloat(F), 0 -Int U, precisionFloat(F), exponentBitsFloat(F))) #fi
+  rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F))
+                       #else fSigOf(absFloat(F), U, precisionFloat(F), exponentBitsFloat(F)) #fi
   rule fExactOf(Op, X, Y) => fExactAt(Op, X, fUlpOf(X), Y, fUlpOf(Y))
   rule fExactAt(Op, X, UX, Y, UY) => fExactBy(Op, fSigAt(X, UX), UX, fSigAt(Y, UY), UY)
   rule fExactBy(fAdd, A, UA, B, UB) => fq(A *Int (2 ^Int (UA -Int minInt(UA, UB))) +Int B *Int (2 ^Int (UB -Int minInt(UA, UB))), 1, minInt(UA, UB))
