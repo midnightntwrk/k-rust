@@ -369,6 +369,63 @@ fn min_max_two_formats(
     BuiltinResult::Value(arguments[index].clone())
 }
 
+/// `minFloat` (`minimum`) or `maxFloat` over `left` and `right`, the computed values of
+/// `arguments`, of one format, where kk:t814-float-max-min-zero (settled) states the result
+/// whichever zero a zero literal names (its (5): the entry holds under each reading of
+/// kk:t290-float-literal-neg-zero), so no zero token's sign is read here:
+///
+/// - Two finite values that differ: the operand of smaller (larger) value, that operand itself,
+///   returned as written (kk:t523-float-max-min (2); t814 (3): `minFloat(0.0, 1.0)` is the
+///   datum the literal `0.0` names, `maxFloat(-1.0, -0.0)` the datum `-0.0` names).
+/// - The format's two zeros, as the operands are read (`0.0` beside `-0.0`, in either order):
+///   a zero of the format whose sign the text does not state (t814 (4)), one datum of the two,
+///   no open point. No value to compute, so the application is left unevaluated, defined, in
+///   every mode, as [`min_max_two_formats`] leaves two operands of one value. (Was class
+///   `signed-zero`, k-rust's `-0.0` for `minFloat` and `+0.0` for `maxFloat` in an execution.)
+///
+/// `None` for every other pair (a NaN or an infinite operand, which t523 (5) and t814 (7) leave
+/// unruled, or two operands of one value that are one datum as read), which [`binary`] reads as
+/// before.
+fn min_max_one_format(
+    hook: &str,
+    minimum: bool,
+    (left, right): (KFloat, KFloat),
+    arguments: &[Term],
+) -> Option<BuiltinResult> {
+    if opposite_zeros(left, right) {
+        return Some(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "{hook} of the two zeros of a Float format of precision {} with {} exponent \
+                     bits is a zero whose sign the text does not state \
+                     (kk:t814-float-max-min-zero (4))",
+                    left.precision(),
+                    left.exponent_bits(),
+                ),
+                defined: true,
+                defined_at_defined_arguments: true,
+                point: None,
+            },
+        ));
+    }
+    let (low, high) = (left.as_f64(), right.as_f64());
+    if !low.is_finite() || !high.is_finite() || low == high {
+        return None;
+    }
+    let index = usize::from((low < high) != minimum);
+    Some(BuiltinResult::Value(arguments[index].clone()))
+}
+
+/// Whether `left` and `right` are the two zeros of one format, as read: both of value 0, of
+/// different signs. `minFloat` and `maxFloat` name neither there (kk:t814-float-max-min-zero
+/// (4)), so no computation of them reaches such a pair ([`binary`], [`binary_value`]).
+fn opposite_zeros(left: KFloat, right: KFloat) -> bool {
+    left.format() == right.format()
+        && left.as_f64() == 0.0
+        && right.as_f64() == 0.0
+        && left.is_sign_negative() != right.is_sign_negative()
+}
+
 /// The two formats of `hook` applied to `arguments` when `hook` is one of [`MIXED_FORMAT_HOOKS`]
 /// (`+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) and the load reads
 /// two different formats from its operands' form ([`evident_format`]; `format` gives an
@@ -448,32 +505,6 @@ pub(crate) fn evident_format(
         },
         _ => None,
     }
-}
-
-/// Whether `minFloat` or `maxFloat` (`hook`) is applied to `+0.0` and `-0.0`, in either order,
-/// of one format the backend computes. Their `smt-hook`s `fp.min` and `fp.max` leave the result
-/// on the two zeros unspecified, so the value is one the definition leaves open
-/// (`super::chosen_value`, `SignedZero`); the evaluator's `-0.0` for `minFloat` and `+0.0` for
-/// `maxFloat` are k-rust's. Two zeros of one sign, and a zero beside a NaN (the other operand),
-/// are determined, and two zeros of two formats are one of the two data, which the text does
-/// not name ([`min_max_two_formats`]).
-pub(crate) fn signed_zeros(hook: &str, arguments: &[Term]) -> bool {
-    if !matches!(hook, "FLOAT.min" | "FLOAT.max") {
-        return false;
-    }
-    let Ok(Some((Operand::Computed(left), Operand::Computed(right)))) =
-        read_operands(hook, arguments)
-    else {
-        return false;
-    };
-    let zero = |value: KFloat| match value {
-        KFloat::Binary32(value) => value == 0.0,
-        KFloat::Binary64(value) => value == 0.0,
-    };
-    left.format() == right.format()
-        && zero(left)
-        && zero(right)
-        && left.is_sign_negative() != right.is_sign_negative()
 }
 
 /// Whether `Float2Int` applied to `arguments`, read as the evaluator reads them, has a value
@@ -1866,6 +1897,12 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
         let minimum = matches!(operation, BinaryOperation::Min);
         return Ok(min_max_two_formats(hook, minimum, (left, right), arguments));
     }
+    if matches!(operation, BinaryOperation::Min | BinaryOperation::Max) {
+        let minimum = matches!(operation, BinaryOperation::Min);
+        if let Some(result) = min_max_one_format(hook, minimum, (left, right), arguments) {
+            return Ok(result);
+        }
+    }
     let operands = [(left, &arguments[0]), (right, &arguments[1])];
     if let Some((point, pick)) = binary_point(hook, left, right) {
         return binary_at_point(hook, operation, point, pick, &operands);
@@ -2277,13 +2314,20 @@ fn remainder_undecided(detail: String) -> BuiltinResult {
 
 /// The value of `hook` (`operation`) over `left` and `right` that the readings the choices take
 /// give: at a point of [`binary_point`], the reading the case's pick names ([`point_value`]),
-/// and elsewhere the IEEE 754 operation.
+/// and elsewhere the IEEE 754 operation. `None` for `minFloat` and `maxFloat` of the format's
+/// two zeros, of which the text names neither (kk:t814-float-max-min-zero (4),
+/// [`opposite_zeros`]): a zero token read as the other zero can bring the operands there.
 fn binary_value(
     hook: &str,
     operation: BinaryOperation,
     left: KFloat,
     right: KFloat,
 ) -> Option<KFloat> {
+    if matches!(operation, BinaryOperation::Min | BinaryOperation::Max)
+        && opposite_zeros(left, right)
+    {
+        return None;
+    }
     match binary_point(hook, left, right) {
         Some((point, pick)) => point_value(
             point,
@@ -2711,101 +2755,40 @@ fn invalid_token(hook: &str, token: &str) -> BuiltinError {
     }
 }
 
+/// `minFloat` over two values of binary32: the operand of smaller value, or the other operand
+/// beside a NaN, or `left` where the two are one value. Never reached at the format's two zeros
+/// ([`opposite_zeros`]), of which the text names neither (kk:t814-float-max-min-zero (4)); at
+/// any other pair of one value the two operands are one datum.
 fn minimum_f32(left: f32, right: f32) -> f32 {
-    if left.is_nan() {
+    if left.is_nan() || right < left {
         right
-    } else if right.is_nan() || left < right {
-        left
-    } else if right < left {
-        right
-    } else if left == 0.0 && (left.is_sign_negative() || right.is_sign_negative()) {
-        if let Some(seed) = choice_sampling::seed()
-            && left.is_sign_negative() != right.is_sign_negative()
-        {
-            choice_sampling::taken(super::ChosenClass::SignedZero);
-            if choice_sampling::bit(seed) {
-                0.0
-            } else {
-                -0.0
-            }
-        } else {
-            -0.0
-        }
     } else {
         left
     }
 }
 
+/// `maxFloat` over two values of binary32, as [`minimum_f32`].
 fn maximum_f32(left: f32, right: f32) -> f32 {
-    if left.is_nan() {
+    if left.is_nan() || right > left {
         right
-    } else if right.is_nan() || left > right {
-        left
-    } else if right > left {
-        right
-    } else if left == 0.0 && (!left.is_sign_negative() || !right.is_sign_negative()) {
-        if let Some(seed) = choice_sampling::seed()
-            && left.is_sign_negative() != right.is_sign_negative()
-        {
-            choice_sampling::taken(super::ChosenClass::SignedZero);
-            if choice_sampling::bit(seed) {
-                -0.0
-            } else {
-                0.0
-            }
-        } else {
-            0.0
-        }
     } else {
         left
     }
 }
 
+/// `minFloat` over two values of binary64, as [`minimum_f32`].
 fn minimum_f64(left: f64, right: f64) -> f64 {
-    if left.is_nan() {
+    if left.is_nan() || right < left {
         right
-    } else if right.is_nan() || left < right {
-        left
-    } else if right < left {
-        right
-    } else if left == 0.0 && (left.is_sign_negative() || right.is_sign_negative()) {
-        if let Some(seed) = choice_sampling::seed()
-            && left.is_sign_negative() != right.is_sign_negative()
-        {
-            choice_sampling::taken(super::ChosenClass::SignedZero);
-            if choice_sampling::bit(seed) {
-                0.0
-            } else {
-                -0.0
-            }
-        } else {
-            -0.0
-        }
     } else {
         left
     }
 }
 
+/// `maxFloat` over two values of binary64, as [`minimum_f32`].
 fn maximum_f64(left: f64, right: f64) -> f64 {
-    if left.is_nan() {
+    if left.is_nan() || right > left {
         right
-    } else if right.is_nan() || left > right {
-        left
-    } else if right > left {
-        right
-    } else if left == 0.0 && (!left.is_sign_negative() || !right.is_sign_negative()) {
-        if let Some(seed) = choice_sampling::seed()
-            && left.is_sign_negative() != right.is_sign_negative()
-        {
-            choice_sampling::taken(super::ChosenClass::SignedZero);
-            if choice_sampling::bit(seed) {
-                -0.0
-            } else {
-                0.0
-            }
-        } else {
-            0.0
-        }
     } else {
         left
     }
@@ -2920,7 +2903,12 @@ mod tests {
             ("FLOAT.mul", ["1.0e308", "1.0"], binary64(1.0e308)),
             // An infinite operand: no rounding of a finite exact result.
             ("FLOAT.add", ["Infinity", "1.0"], binary64(f64::INFINITY)),
-            ("FLOAT.min", ["0.1", "0.2"], binary64(0.1)),
+            // The selected operand itself, as written (kk:t523-float-max-min (2)).
+            (
+                "FLOAT.min",
+                ["0.1", "0.2"],
+                BuiltinResult::Value(float("0.1")),
+            ),
         ];
         for (hook, [left, right], expected) in &exact {
             let arguments = [float(left), float(right)];
@@ -4119,7 +4107,10 @@ mod tests {
             ("FLOAT.sign", &["-0.0p113x15"], sign(true)),
             ("FLOAT.mul", &["0.0", "2.0"], canonical("0.0")),
             ("FLOAT.floor", &["-0.0"], canonical("-0.0")),
-            ("FLOAT.max", &["0.0", "-0.0"], canonical("0.0")),
+            // `1.0e-400` is no zero token and names the positive zero (AM-8); `0.0` beside it
+            // is one datum under `written-sign`, and under `rest` may be the other zero, of
+            // which pair kk:t814-float-max-min-zero (4) names neither.
+            ("FLOAT.max", &["0.0", "1.0e-400"], canonical("0.0")),
         ];
         for (hook, operands, expected) in reads {
             let arguments: Vec<Term> = operands.iter().map(|token| float(token)).collect();
@@ -4186,7 +4177,19 @@ mod tests {
         );
         // `-1.0e-400` is no zero token: its decimal is nonzero and rounds to the negative zero
         // (AM-8), whatever a zero token names.
-        let controls: [(&str, &[&str], BuiltinResult); 7] = [
+        // `minFloat` at a zero beside a nonzero value is the zero operand itself, whichever
+        // datum it names (kk:t814-float-max-min-zero (3), (5)).
+        let controls: [(&str, &[&str], BuiltinResult); 9] = [
+            (
+                "FLOAT.min",
+                &["0.0", "1.0"],
+                BuiltinResult::Value(float("0.0")),
+            ),
+            (
+                "FLOAT.max",
+                &["-1.0", "-0.0"],
+                BuiltinResult::Value(float("-0.0")),
+            ),
             ("FLOAT.eq", &["0.0", "-0.0"], sign(true)),
             ("FLOAT.add", &["0.0", "1.0"], canonical("1.0")),
             ("FLOAT.sub", &["0.0", "0.0"], canonical("0.0")),
@@ -4410,7 +4413,6 @@ mod tests {
         // The side classifiers read no value of it.
         let above = [float("1.0e400"), float("-1.0e400")];
         assert!(!float2int_tie(&above[..1]));
-        assert!(!signed_zeros("FLOAT.min", &above));
         // MAX, and a spelling between MAX and the threshold, are values.
         for token in ["1.7976931348623157e308", "1.7976931348623158e308"] {
             assert_eq!(computed(&float(token)).as_f64(), f64::MAX, "{token}");
@@ -4951,6 +4953,65 @@ mod tests {
             result("FLOAT.min", "NaN", "1.0"),
             BuiltinResult::Value(float_term(KFloat::Binary64(1.0)))
         );
+    }
+
+    /// kk:t814-float-max-min-zero (4): `minFloat` and `maxFloat` of a format's two zeros, in
+    /// either order, are a zero whose sign the text does not state, one datum of the two and no
+    /// open point. The application is left unevaluated, defined, in every mode, reading nothing
+    /// and choosing nothing (was class `signed-zero`, k-rust's `-0.0` for `minFloat` and `+0.0`
+    /// for `maxFloat`). The contrast differs only in the operands being one datum (one token
+    /// twice) or of different values: there the value is that datum, or the operand of smaller
+    /// (larger) value as written (t814 (3)), again reading nothing.
+    #[test]
+    fn min_and_max_of_the_two_zeros_are_unevaluated_and_defined() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        for hook in ["FLOAT.min", "FLOAT.max"] {
+            for (left, right) in [
+                ("0.0", "-0.0"),
+                ("-0.0", "0.0"),
+                ("0.0f", "-0.0f"),
+                ("-0.0f", "0.0f"),
+            ] {
+                let arguments = [float(left), float(right)];
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let outcome = in_mode(mode, || evaluate(hook, &arguments));
+                    let Ok((
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            defined: true,
+                            defined_at_defined_arguments: true,
+                            point: None,
+                            ..
+                        }),
+                        readings,
+                    )) = &outcome
+                    else {
+                        panic!("{hook}({left}, {right}) {mode:?}: {outcome:?}");
+                    };
+                    assert!(readings.is_empty(), "{hook}({left}, {right}) {mode:?}");
+                }
+            }
+        }
+        for (hook, left, right, expected) in [
+            ("FLOAT.min", "0.0", "0.0", "0.0"),
+            ("FLOAT.max", "-0.0", "-0.0", "-0.0"),
+            ("FLOAT.min", "-0.0", "1.0", "-0.0"),
+            ("FLOAT.max", "-1.0", "0.0", "0.0"),
+        ] {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let outcome = in_mode(mode, || evaluate(hook, &arguments));
+                let Ok((BuiltinResult::Value(value), readings)) = &outcome else {
+                    panic!("{hook}({left}, {right}) {mode:?}: {outcome:?}");
+                };
+                assert_eq!(
+                    computed(value).token(),
+                    computed(&float(expected)).token(),
+                    "{hook}({left}, {right}) {mode:?}"
+                );
+                assert!(readings.is_empty(), "{hook}({left}, {right}) {mode:?}");
+            }
+        }
     }
 
     fn string(text: &str) -> Term {

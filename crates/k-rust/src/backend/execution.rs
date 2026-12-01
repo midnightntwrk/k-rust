@@ -44,8 +44,7 @@ use k_rust_backend::{
     },
     simplify::{
         BudgetSubject, ConditionIndeterminacy, ContradictedTotal, ContradictingAxiom,
-        SimplificationError,
-        SimplificationOptions, simplify_pattern_with_solver,
+        SimplificationError, SimplificationOptions, simplify_pattern_with_solver,
     },
     smt::SmtSolver,
     stop::StopCause,
@@ -1361,7 +1360,6 @@ fn chosen_value_met(
         ),
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
-        | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
         | k_rust_backend::builtin::ChosenClass::FloatRounding
         | _ => format!(
@@ -3505,8 +3503,8 @@ mod chosen_row_naming_tests {
             "order; registry row collection-member-order"
         );
         assert_eq!(
-            chosen_class_and_row("FLOAT.min", ChosenClass::SignedZero),
-            "signed-zero"
+            chosen_class_and_row("FLOAT.float2int", ChosenClass::FloatRounding),
+            "float-rounding"
         );
         assert_eq!(
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),

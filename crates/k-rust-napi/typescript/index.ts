@@ -1214,7 +1214,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'

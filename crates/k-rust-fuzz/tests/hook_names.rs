@@ -350,10 +350,12 @@ fn the_pattern_body_warning_counts_only_cases_whose_ends_were_judged() {
     );
 }
 
-/// HOOKNAME's `which(N)` reads the rounding of `Float2Int`'s tie for N > 0 and which zero
-/// `minFloat` gives of the two zeros otherwise: the five cases of N in -2..2 are all
+/// HOOKNAME's `which(N)` reads the rounding of `Float2Int`'s tie for N > 0 and an even root of a
+/// negative value (`rootFloat`, `outside-domain`) otherwise: the five cases of N in -2..2 are all
 /// `implementation-chosen-value`, and the reason names the union of the hooks its cases named,
-/// with how many named one. (Moved: the N <= 0 half read a NaN's sign (`FLOAT.sign`, `nan-sign`),
+/// with how many named one. (Moved: the N <= 0 half read which zero `minFloat` gives of the two
+/// zeros (`FLOAT.min`, `signed-zero`), now no class, kk:t814-float-max-min-zero (4): a zero whose
+/// sign the text does not state, left unevaluated. Before that it read a NaN's sign (`FLOAT.sign`, `nan-sign`),
 /// now the decided row float-nan-literal-identity (point nan-literal-sign), a recorded reading
 /// that marks nothing; before that they read `Base2String`'s letter case and `substrString` over
 /// an empty inner range, now the open points base2string-letter-case and
@@ -382,7 +384,7 @@ fn a_reason_names_every_hook_its_cases_named() {
         json!({"implementation-chosen-value": {
             "hooks": [
                 {"hook": "FLOAT.float2int", "class": "float-rounding"},
-                {"hook": "FLOAT.min", "class": "signed-zero"}
+                {"hook": "FLOAT.root", "class": "outside-domain"}
             ],
             "cases": 5
         }})
@@ -391,7 +393,7 @@ fn a_reason_names_every_hook_its_cases_named() {
     assert!(
         statement.contains(
             "5 implementation-chosen-value (hooks FLOAT.float2int [float-rounding], \
-             FLOAT.min [signed-zero] named in 5 of them)"
+             FLOAT.root [outside-domain] named in 5 of them)"
         ),
         "{statement}"
     );

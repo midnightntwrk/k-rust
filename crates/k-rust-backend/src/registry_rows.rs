@@ -62,8 +62,6 @@ pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
 pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 /// A `MINT` hook at a sort `MInt{..}` that names no width.
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
-/// The chosen class `signed-zero`.
-pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
 pub const FRESH_NAME: &str = "fresh-name";
 /// The chosen class `effect-order`.
@@ -106,10 +104,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: MINT_SORT_WITHOUT_WIDTH,
         point: "a MINT hook at a sort MInt{..} that names no width",
-    },
-    PendingRow {
-        name: SIGNED_ZERO,
-        point: "minFloat and maxFloat of +0.0 and -0.0",
     },
     PendingRow {
         name: FRESH_NAME,
@@ -161,7 +155,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
         | ChosenClass::JsonText => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
-        ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
         ChosenClass::FreshAssociation => FRESH_ASSOCIATION,
@@ -299,7 +292,6 @@ mod tests {
         for class in [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
             ChosenClass::FreshAssociation,
@@ -392,7 +384,7 @@ mod tests {
             );
         }
         // The points of kk:t143-float-special-operands are registry readings, no class: no
-        // site classifies these hooks outside-domain, and signed-zero names its own row at
+        // site classifies these hooks outside-domain, and float-rounding names its own row at
         // every hook. (`signFloat` of a NaN is no class either: the registry reading
         // float-nan-literal-identity.)
         for hook in [
@@ -405,8 +397,8 @@ mod tests {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
         }
         assert_eq!(
-            chosen_row("FLOAT.sub", ChosenClass::SignedZero),
-            Some(SIGNED_ZERO)
+            chosen_row("FLOAT.sub", ChosenClass::FloatRounding),
+            Some(FLOAT_ROUNDING)
         );
         assert_eq!(
             chosen_row("STRING.length", ChosenClass::OutsideDomain),
@@ -524,8 +516,8 @@ mod tests {
             vec!["line 1: no-such-row names no registry row".to_owned()]
         );
         assert_eq!(
-            readings_tsv_problems("x\tsigned-zero\tsome-value\n"),
-            vec!["line 1: signed-zero is a pending row, which no run reads".to_owned()]
+            readings_tsv_problems("x\tfloat-rounding\tsome-value\n"),
+            vec!["line 1: float-rounding is a pending row, which no run reads".to_owned()]
         );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tresidue\n"),

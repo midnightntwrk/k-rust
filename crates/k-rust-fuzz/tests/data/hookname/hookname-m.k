@@ -16,10 +16,13 @@
 // halts `unsupported-hook` with the hook in its cause. One path follows `calm`.
 //
 // `which(N)` reads an implementation-chosen value of a different hook by the sign of N: the
-// rounding of the tie `Float2Int(2.5)` (`FLOAT.float2int`, class `float-rounding`) for N > 0, the
-// zero `minFloat(0.0, --Float 0.0)` gives of the two zeros (`FLOAT.min`, class `signed-zero`)
-// otherwise, read by `Float2Int`, which is 0 at either zero. Both end with 2 in <out> whichever
-// value the model gives, marked. (Moved: the N <= 0 half read the sign of the NaN
+// rounding of the tie `Float2Int(2.5)` (`FLOAT.float2int`, class `float-rounding`) for N > 0, and
+// otherwise `rootFloat(-4.0, 2)`, an even root of a negative value (`FLOAT.root`, class
+// `outside-domain`), read by `minFloat(2.0, _)`, which is 2.0 at k-rust's NaN. The first ends with
+// 2 in <out> whichever value the model gives, the second with 2 at k-rust's value, both marked.
+// (Moved: the N <= 0 half read the zero `minFloat(0.0, --Float 0.0)` gives of the two zeros, class
+// `signed-zero`, now no class: a zero whose sign the text does not state, left unevaluated,
+// kk:t814-float-max-min-zero (4). Before that it read the sign of the NaN
 // `signFloat(NaN)`, now the decided point float-nan-literal-identity, a recorded reading that
 // marks nothing; before that they read the letter case of `Base2String`, now the open point
 // base2string-letter-case, and `substrString` over an empty range strictly inside its string, now
@@ -59,6 +62,6 @@ module HOOKNAME
                       <out> _ => Float2Int(2.5) /Int 2 +Int 1 </out>
     requires N >Int 0
   rule [which-range]: <k> which(N) => .K ... </k>
-                      <out> _ => Float2Int(minFloat(0.0, --Float 0.0)) +Int 2 </out>
+                      <out> _ => Float2Int(minFloat(2.0, rootFloat(-4.0, 2))) </out>
     requires N <=Int 0
 endmodule

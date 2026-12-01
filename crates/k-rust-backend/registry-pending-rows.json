@@ -24,10 +24,6 @@
     "point": "a MINT hook at a sort MInt{..} that names no width"
   },
   {
-    "name": "signed-zero",
-    "point": "minFloat and maxFloat of +0.0 and -0.0"
-  },
-  {
     "name": "fresh-name",
     "point": "the names of the binders substOne traverses"
   },
