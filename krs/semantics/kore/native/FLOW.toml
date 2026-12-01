@@ -1092,7 +1092,7 @@ cites = "kk:t690-mu-nu-meaning"
 ticket = "KK-WAVE0-S2-FIXPOINT"
 reason = "the axiom \\nu{}(@X:SortS{}, @X:SortS{}) is valid and its body is the identity, monotone, so by t690 (1) and (2) it denotes the whole carrier of SortS{}: the axiom is \\top and the text means c92-alias-recursive's, whose end under t481's decided default undefined is refused naming kk:t481-recursive-alias; kore.k reads no sort of a fixpoint pattern and answers the construct's ticket before the refusal"
 
-# e5-ends3 (2026-12-01): c35's end by meaning, open on t207 and t815, nomodel(t207) in default mode;
+# e5-ends3 (2026-12-01): c35's end by meaning, open on t207 and t815, nomodel(t465) in default mode;
 # `reaches` is the answer its kore-k.toml stated before (the gate's lesser ticket of ADD-SIG and DV).
 # The waiver goes when kore.k reads INT.add at a failing signature and a \dv at a parametric sort.
 [[waiver]]
@@ -1101,7 +1101,7 @@ program = "native/controls/c35-h0b-int-add-sort/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-SIG\\\"\",\"String\"))" } }] }
 cites = "kk:t207-hook-result-sort"
 ticket = "KK-WAVE0-S2-ADD-SIG"
-reason = "plus carries function and total, so t465 gives it exactly one value at every argument; under t207's decided hook-carries it is INT.add's graph at (L{N}, N) : N, and an element of L{N}, no integer, is no argument of INT.add, so the graph gives it no value there (registry row hook-at-declared-sort, scope at (7)); L{N}'s carrier is not empty, so the theory has no model: under t815's decided no-sentence the default end is nomodel naming t207 (end.toml's argument); kore.k's gate answers the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV"
+reason = "plus carries function and total, so t465 gives it exactly one value at every argument; under t207's decided hook-carries it is INT.add's graph at (L{N}, N) : N, and an element of L{N}, no integer, is no argument of INT.add, so the graph gives it no value there (registry row hook-at-declared-sort, scope at (7)); L{N}'s carrier is not empty, so the theory has no model: under t815's decided no-sentence the default end is nomodel naming t465, the settled entry that rules the clash (end.toml's argument); kore.k's gate answers the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV"
 
 [[waiver]]
 check = "expectation"

@@ -49,12 +49,17 @@
 #   the theory has no model under either of its readings, and under rest the end is undetermined under
 #   either, as at c30.
 #   In default mode (hook-at-declared-sort = hook-carries, dv-outside-domain = no-sentence) the text is
-#   valid and its theory has no model. The end names the entry whose reading's statement meets the
-#   settled facts, as c173-nomodel-unit-c-unvalued names kk:t710-ctor-terms-finite: the no value at
-#   L{N}'s elements is t207's hook-carries, which meets t465's one value and the non-empty carrier.
-#   kk:t836-written-facts-no-denotation does not name it: its clauses read written facts (an equation
-#   that applies, a written one-value sentence), and here neither fact is written; one is an attribute's
-#   and the other a hook reading's. The [default_end]: nomodel("kk:t207-hook-result-sort").
+#   valid and its theory has no model. The end names the settled entry that rules the clash (../SCHEMA.md
+#   2.3, the nomodel row), as c2206-worseev-t12-default-nomodel-beside-ticket names
+#   kk:t12-eq-priority-owise where a decided default supplies one of the clashing facts:
+#   kk:t465-total-with-function states that a fact giving its symbol no value at some argument leaves
+#   the text no model ([ruling] statement; reason (5)), and hook-carries' graph is such a fact at every
+#   element of L{N}. It is not c173-nomodel-unit-c-unvalued's case, which names the unsettled
+#   kk:t710-ctor-terms-finite because no settled entry rules its clash, only the definition of a model.
+#   kk:t836-written-facts-no-denotation is not named: its clauses read written facts (an equation that
+#   applies, a written one-value sentence), and neither fact is written here, and a no model that holds
+#   under one reading only is never its (its reason (8)). The [default_end]:
+#   nomodel("kk:t465-total-with-function").
 #   What kore.k answers. The gate's walk meets plus at the failing signature (addGate) and the \dv at a
 #   sort with sort parameters (dvGate), and keeps the lesser ticket by String order (native/README.md,
 #   "Where tickets meet"): KK-WAVE0-S2-ADD-SIG, under a FLOW.toml expectation waiver. Were the ADD-SIG
@@ -69,4 +74,4 @@ MODULE = "C35-H0B-INT-ADD-SORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t207-hook-result-sort\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\"))" } }]
