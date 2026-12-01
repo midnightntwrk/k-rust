@@ -5542,7 +5542,8 @@ module KORE-NATIVE
   //       states nothing, kk:t217-simp-ens), whose disjuncts are \bottom{D}() and one application
   //       c{}() of a nullary symbol: a disjunction denotes the union of its disjuncts
   //       (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3)) and an axiom
-  //       holds where it denotes the whole carrier, so c's set is all of D. Where c has exactly one
+  //       holds where it denotes the whole carrier, so c's set is all of D (kk:t192's (3) reads
+  //       the same clause). Where c has exactly one
   //       value (oneValueWhy gives noWhy: a written one-value sentence whose at-most part stands,
   //       which at a symbol kk:t400-ctor-functional's reader's test selects is its default
   //       one-value only, k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2; or t397's default at
@@ -5562,8 +5563,15 @@ module KORE-NATIVE
   //       carriers are not empty, so g and h each give an element, and the two share none, so E
   //       has two elements at least.
   // (2) and (3) contradict: the theory has no model whatever the start (a theory has a model or
-  // not whatever the start, as at the unit law, NOMODEL), and the answer is
-  // nomodel(kk:t192-sort-no-constructor) (njOneEntry), the id the controls' ends name. Readings: (1)
+  // not whatever the start, as at the unit law, NOMODEL). The entry that states this no model is
+  // kk:t836-written-facts-no-denotation (njOneEntry; k-rust-a8's question of 2026-12-02 on the id,
+  // NOMODELSET: the id is the entry that states the no model): written facts demand, at one
+  // application f(d), the subsets {x1} and {x2}, which no subset is (its reason (3), the construct;
+  // (4a'): the clauses are instances, not its boundary; the apartness written, the elements given
+  // by written one-value sentences' at-least parts, and where the end needs a written one-value
+  // sentence's at-most part at a symbol t400's test selects, here a's, the no model stands under
+  // one-value only). kk:t192-sort-no-constructor states that a carrier is not empty and supplies
+  // no more than the step from the disjunction to D's one element; it states no no model. Readings: (1)
   // is c's at-most part, so under t400's at-least-one at a symbol its test selects the text may
   // have a model (D two elements, c both of them), and the strict end is open on t400 there; the
   // mutation t400-at-least-one-taken edits oneValueStated, so it reaches (1) through oneValueWhy.
@@ -5577,7 +5585,7 @@ module KORE-NATIVE
        <answer> _ => nomodel(SetItem(njOneEntry())) </answer>
   rule <k> njOneBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
   syntax String ::= njOneEntry() [function, total, symbol(njOneEntry)]
-  rule njOneEntry() => "kk:t192-sort-no-constructor"
+  rule njOneEntry() => writtenFactsNoDen()
   syntax Bool ::= njOneNoModel(Facts, List)                    [function, total, symbol(njOneNoModel)]   // the facts, the stated sentences
                 | njOneScan(Facts, List, List)                 [function, total, symbol(njOneScan)]      // the facts, all stated, those to scan
                 | njOneSort(Facts, List, KoreSort, List)       [function, total, symbol(njOneSort)]      // .., D, the generators
