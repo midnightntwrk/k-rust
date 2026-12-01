@@ -16166,11 +16166,28 @@ module KORE-NATIVE
                 | rmKeyIn(Ctx, KorePattern, KorePattern)   [function, total, symbol(rmKeyIn)]
                 | rmKeyOther(Ctx, KorePattern, KoreSort)   [function, total, symbol(rmKeyOther)]
                 | rmKeyLit(DvLit)                          [function, total, symbol(rmKeyLit)]
+                | rmKeyIntAt(MaybeSym, DvLit)              [function, total, symbol(rmKeyIntAt)]
   rule rmKey(Cx, P:KorePattern) => rmKeyIn(Cx, P, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
   rule rmKey(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmKeyIn(Cx, P:KorePattern, \dv { S:KoreSort } ( L:KoreString ))
-    => #if domainSort(cxAt(Cx), S, "INT.Int") #then rmKeyLit(litOf(cxAt(Cx), S, L)) #else rmKeyOther(Cx, P, S) #fi
+    => #if domainSort(cxAt(Cx), S, "INT.Int") #then rmKeyIntAt(rmInjSym(Cx), litOf(cxAt(Cx), S, L)) #else rmKeyOther(Cx, P, S) #fi
   rule rmKeyIn(_, _, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  // An Int literal under an injection, inj{I,T}(\dv{I}("n")) with I a sort of INT.Int's, is the hook's
+  // Int key n only through the injection the hook's keys are injected by: K's account of subsorts
+  // speaks of one injection, the one kk:t399-inj-coherence-convention's coherence is about, and a
+  // RANGEMAP key or bound is that injection's value at an Int. Where the text declares exactly one
+  // sortInjection{}() symbol, the application is of it, and the key is n (rmKeyLit). Where it
+  // declares two or more, which of them that account is about is unstated (kk:t841-several-sort-
+  // injections [ruling] (4)): no sentence of the text says that inj{I,T}(\dv{I}("n")) shares its
+  // element with the hook's key n, nor that it does not, so the reading is the unstated fact's, and
+  // the key answers KK-WAVE0-L3-UNSTATED (t841 [ruling] (8), [ruling.kore] (2); a8 2026-12-02,
+  // INJAPART3), as t806's non-Int test does there (rule t841-range-key-non-int-unstated, below). The
+  // count is rmInjSym's (injSymIn, section 3b), order-free. Every reader of a key or bound goes
+  // through rmKey (rmBounds, rmRng, the key hooks, rmChSideBy), so this one site gates them all.
+  // Reading n at every sortInjection{}() symbol is the mutation t841-range-key-int-any-injection-taken.
+  rule rmKeyIntAt(someSym(_:KoreSymbolId), D:DvLit) => rmKeyLit(D)
+  rule [t841-range-key-int-unstated]: rmKeyIntAt(severalSyms, _:DvLit) => rkStop(evStop(unsupported(ticketUnstated())))
+  rule rmKeyIntAt(noSym, _:DvLit) => rkStop(evStop(unsupported(ticketRangeArg())))   // not reached: rmKey reads an application of a symbol injSym holds of
   rule rmKeyLit(dvLitInt(I)) => rk(I)
   rule rmKeyLit(_) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
   // A value that is no Int (kk:t806-rangemap-non-int-arguments, settled): inj{S,T}(\dv{S}(L)), S no sort
@@ -16191,7 +16208,9 @@ module KORE-NATIVE
   // sort, the value is no Int whatever the injections (rmApartInt over no sort), and t401 is not
   // read. The count is rmInjSym's (injSymIn, section 3b), order-free, read only where rmApartInt
   // holds at one Int sort or more. Taking the test at every sortInjection{}() symbol is the
-  // mutation t841-range-key-non-int-any-injection-taken.
+  // mutation t841-range-key-non-int-any-injection-taken. Under several injections an Int literal
+  // bound is the unstated fact's too (rule t841-range-key-int-unstated, above), so a map whose
+  // entries this test meets beside such a bound answers there first.
   syntax RKey ::= rmKeyAt(Ctx, KoreSymbolId, KoreSort, KoreSort, List)   [function, total, symbol(rmKeyAt)]    // .., F, S, T, the Int sorts
                 | rmKeyApart(Ctx, List, Bool)                            [function, total, symbol(rmKeyApart)] // .., the Int sorts, rmApartInt
                 | rmKeyInjSym(MaybeSym)                                  [function, total, symbol(rmKeyInjSym)]

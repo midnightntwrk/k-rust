@@ -5962,3 +5962,11 @@ misunderstanding = "kk:t806-rangemap-non-int-arguments's non-Int test reads kk:t
   file = "kore.k"
   find = '''rule [t841-range-key-non-int-unstated]: rmKeyInjSym(severalSyms) => rkStop(evStop(unsupported(ticketUnstated())))'''
   replace = '''rule [t841-range-key-non-int-unstated]: rmKeyInjSym(severalSyms) => rkNonInt'''
+
+[[mutation]]
+id = "t841-range-key-int-any-injection-taken"
+misunderstanding = "A RANGEMAP key or bound inj{I,T}(\\dv{I}(\"n\")), I a sort of INT.Int's, is read as the hook's Int key n at every symbol that carries sortInjection{}(), whatever the text declares beside it (kore.k before INJAPART3's rule): even where the text declares two or more such symbols, the application is taken to be of the injection kk:t399-inj-coherence-convention's coherence, and the hook's keys, are about. Against kk:t841-several-sort-injections [ruling] (4): which of several sortInjection{}() symbols K's account of subsorts is about is unstated, so no sentence says that inj{I,T}(\\dv{I}(\"n\")) shares its element with the hook's key n, and a value read from it rests on the unstated point (a8 2026-12-02, INJAPART3). The edit makes rule [t841-range-key-int-unstated] read the literal (rmKeyLit). Its kill demonstrates that an end resting on the reading is not taken as one decided by it: the killer is c4139's text with the key 0 for \"m\", ink(0, [0, 1) r|-> 1); taken, every key and bound is an Int and the end is {true}; by meaning the bounds and the key may be the hook's Ints 0 and 1 or not (when they are not, the element has no value, kk:t806-rangemap-non-int-arguments), so {true} holds in some models only. Killer control id owed (INJAPART3 had no id block); measured by value on a scratch kcompile (lane log)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t841-range-key-int-unstated]: rmKeyIntAt(severalSyms, _:DvLit) => rkStop(evStop(unsupported(ticketUnstated())))'''
+  replace = '''rule [t841-range-key-int-unstated]: rmKeyIntAt(severalSyms, D:DvLit) => rmKeyLit(D)'''
