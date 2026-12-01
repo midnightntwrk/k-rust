@@ -889,3 +889,8 @@ t468-any-member-taken-logstring = ["defaults"]
 # UNSTATED: string2token's held application at a function{}() symbol with no one value written
 # replaced by the missing fact's ticket (kk:t423-unstated-fact-conditional-end (5); t244 (5)).
 unstated-tok-at-most-ticket = ["ends"]
+# UNSTATED2: section 5a' (a held application no sentence bounds) removed, the missing fact's ticket
+# kept; section 5a's head at a held \dv asked at D instead of at the witnesses
+# (kk:t423-unstated-fact-conditional-end (7)).
+t423-held-app-ticket = ["ends"]
+t423-held-head-at-d-asked = ["ends"]
