@@ -18000,20 +18000,25 @@ module KORE-NATIVE
   rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
   rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
     requires I <Int lengthString(S)
-  // The format (1484-1490). kore.k calls the host's Float operations at two formats only, binary32
-  // (p24x8) and binary64 (p53x11): a literal of another format answers ticketFloatFormat, a limit of
-  // kore.k's reading, not a point of the text (a field of 1 is a format like any other,
-  // kk:t141-float-thin-formats). A field of 0 is where t90's readings part (the productions admit
-  // p0x0, the prose's N and M are positive): ticketFloatForm. t90's decided policy picks prose-form
-  // there, no value; kore.k carries no \dv that denotes nothing (litWhy, dvValue and the match would
-  // each need one), so the ticket stands at a field of 0 alone. (kk:t442-float-nonpositive-format-field
-  // rules the Int fields of four operations, not a suffix: its "Not ruled here".)
+  // The format (1484-1490). kore.k calls the host's Float operations at every format whose two
+  // fields are at least 2 (FLOATHOSTK, 2026-12-01: its host krust computes FLOAT's exact operations
+  // and +Float, -Float, *Float, /Float, minFloat, maxFloat, floorFloat, ceilFloat and truncFloat there,
+  // and kore.k's reader and writer are stated from the format's own emax, minE and precision since
+  // FLOATFMT-K: fOverT, fClassL, fScale, fDatum, fSigOf). A field of 1 is a format like any other
+  // (kk:t141-float-thin-formats), at which krust computes nothing: ticketFloatFormat there, a limit of
+  // kore.k's host, not a point of the text. rootFloat, which krust computes at binary32 and binary64
+  // alone, keeps that ticket at every other format (fRootHost). A field of 0 is where t90's readings
+  // part (the productions admit p0x0, the prose's N and M are positive): ticketFloatForm. t90's
+  // decided policy picks prose-form there, no value; kore.k carries no \dv that denotes nothing
+  // (litWhy, dvValue and the match would each need one), so the ticket stands at a field of 0 alone.
+  // (kk:t442-float-nonpositive-format-field rules the Int fields of four operations, not a suffix: its
+  // "Not ruled here".) The three cases are apart: both fields >= 2, a field 0, and the rest.
   syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format kore.k calls the host at
                   | fSuf(Int, Int)   [function, total, symbol(fSuf)]     // the suffix kore.k writes
-  rule fFmtTk(N, M) => "" requires (N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11)
+  rule fFmtTk(N, M) => "" requires N >=Int 2 andBool M >=Int 2
   rule fFmtTk(N, M) => ticketFloatForm() requires N ==Int 0 orBool M ==Int 0
   rule fFmtTk(N, M) => ticketFloatFormat()
-    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool ((N ==Int 24 andBool M ==Int 8) orBool (N ==Int 53 andBool M ==Int 11))
+    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool (N >=Int 2 andBool M >=Int 2)
   rule fSuf(N, M) => "p" +String Int2String(N) +String "x" +String Int2String(M)
   syntax FDat ::= fTkDat(String)                 [function, total, symbol(fTkDat)]
                 | fInfAt(String, Bool, Int, Int) [function, total, symbol(fInfAt)]   // the format's ticket, negative, N, M
@@ -18500,7 +18505,7 @@ module KORE-NATIVE
   // (registry parameter float-format-nonpositive-field): the labelled rule below, no value, whatever
   // roundFloat's operand is (t442 (5): no format, so no datum). Its scope is a field of 0 or less: a
   // field of 1 is a format like any other (kk:t141-float-thin-formats), at which kore.k does not call
-  // the host (ticketFloatFormat), as at any positive format but binary32's and binary64's; at p1x1
+  // the host (ticketFloatFormat; fFmtTk calls it at every format of fields >= 2); at p1x1
   // maxValueFloat and minValueFloat read past that ticket, their values needing no host
   // (kk:t525-float-bounds-no-positive-datum: fMaxTk, fMinTk).
   syntax FField ::= "fldHost" [symbol(fldHost)] | "fldNone" [symbol(fldNone)] | fldTk(String) [symbol(fldTk)]
@@ -19564,7 +19569,15 @@ module KORE-NATIVE
   rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
   rule fRootBy(true, F, N) => fRootFar(fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), F, N)
   rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)
-  rule fRootFarBy(false, _, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule fRootFarBy(false, _, F, N) => fRootHost(fBinFmt(F), F, N)
+  // The host's root is asked at binary32 and binary64 alone, the formats its host krust computes
+  // rootFloat at; at any other format kore.k admits (fFmtTk), ticketFloatFormat, a limit of the host.
+  syntax HVal ::= fRootHost(Bool, Float, Int) [function, total, symbol(fRootHost)]   // F of binary32 or binary64, F, N
+  syntax Bool ::= fBinFmt(Float) [function, total, symbol(fBinFmt)]
+  rule fBinFmt(F) => (precisionFloat(F) ==Int 24 andBool exponentBitsFloat(F) ==Int 8)
+                     orBool (precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11)
+  rule fRootHost(true, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule fRootHost(false, _, _) => hTicket(ticketFloatFormat())
   rule [t522-root-far-one]: fRootFarBy(true, true, F, _) => hFloat(F)
   rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest
   rule fRootChk(R, F, N) => fRootCmp(fOneFmt(R, F) andBool R >Float 0.0 andBool notBool fBeyond(R), R, F, N)
