@@ -50,7 +50,8 @@ impl Failure {
     /// question unasked ([`EXIT_UNASKED`]: fix the implementation or its declaration).
     #[must_use]
     pub fn status(&self) -> u8 {
-        if self.kind == "timeout" || self.kind == EXHAUSTED {
+        // A staged run with no record (`super::staged`) is no answer yet: a fill gives one.
+        if self.kind == "timeout" || self.kind == EXHAUSTED || self.kind == super::UNRECORDED {
             EXIT_UNANSWERED
         } else {
             EXIT_UNASKED
@@ -976,6 +977,28 @@ pub fn identity_of(
         .transpose()
 }
 
+/// The digest of a staged `implementation`'s run stage's `identity` under `root`
+/// ([`identity_digest`]), `None` where it is not staged: a run record's key names it
+/// (`super::staged`).
+///
+/// # Errors
+///
+/// As [`identity_of`], the detail naming `run.identity`.
+pub fn run_identity_of(
+    root: &Path,
+    implementation: &ImplementationSection,
+) -> Result<Option<String>, String> {
+    implementation
+        .run
+        .as_ref()
+        .map(|run| {
+            identity_digest(root, &run.identity).map_err(|detail| {
+                format!("implementation `{}`: run.{detail}", implementation.name)
+            })
+        })
+        .transpose()
+}
+
 /// What refuses `compare` of every implementation of `manifest` with the front end's
 /// `vocabulary` and reads no more than the declarations' own files, so that a caller asks it
 /// before any program runs (`admit --compare`, [`crate::candidates`]): a front end that cannot
@@ -1003,7 +1026,11 @@ pub(crate) fn declared_refusal(
     manifest
         .implementations
         .iter()
-        .find_map(|implementation| identity_of(&root, implementation).err())
+        .find_map(|implementation| {
+            identity_of(&root, implementation)
+                .and_then(|_| run_identity_of(&root, implementation))
+                .err()
+        })
         .map(|detail| ("identity", detail))
 }
 

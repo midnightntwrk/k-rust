@@ -557,6 +557,11 @@ fn compared_selected(
             Ok(None) => {}
             Err(detail) => return refused(manifest, "identity", detail),
         }
+        match run_identity_of(&root, implementation) {
+            Ok(Some(sha256)) => value["run"]["identity"]["sha256"] = json!(sha256),
+            Ok(None) => {}
+            Err(detail) => return refused(manifest, "identity", detail),
+        }
         declared.push(value);
     }
     // The committed answer records of the implementations that declare `answers`, read before
@@ -579,6 +584,14 @@ fn compared_selected(
             .filter(|_| corpus)
             .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
     );
+    for (implementation, value) in selected.iter().zip(&declared) {
+        if let (Some(run), Some(identity)) = (
+            &implementation.run,
+            value["run"]["identity"]["sha256"].as_str(),
+        ) {
+            records.staged(&implementation.name, identity, json!(run.command));
+        }
+    }
     let (mut record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
         return head(&record, None);
@@ -938,10 +951,35 @@ fn compared_selected(
                 // Where the implementation names its build, the answer of an earlier run of the same
                 // build on the same request (module documentation); never for an implementation
                 // measured under a host-dependent metric, whose value is each run's alone.
+                // A staged implementation (`super::staged`): its answer is converted from its
+                // recorded run, never cached, and no reference runs under compare.
+                let staged = implementation
+                    .run
+                    .as_ref()
+                    .zip(declaration["run"]["identity"]["sha256"].as_str());
                 let key = declaration["identity"]["sha256"]
                     .as_str()
+                    .filter(|_| staged.is_none())
                     .filter(|_| !measures_host(manifest, declared_implementation))
                     .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
+                let staged_answer = staged.filter(|_| pass == Pass::Judge).map(|(run, identity)| {
+                    super::staged::answer(
+                        &super::staged::Stage {
+                            implementation,
+                            run,
+                            identity,
+                            root: &root,
+                            limit,
+                            fill: false,
+                        },
+                        &mut records,
+                        &program.id,
+                        &request,
+                        &mut |_| {
+                            Err(Failure::new("spawn", "compare runs no staged reference"))
+                        },
+                    )
+                });
                 // Its committed record first, then the cache, then a run.
                 let stored = key.as_ref().and_then(|key| {
                     records
@@ -952,15 +990,23 @@ fn compared_selected(
                                 .map(|stdout| (AnswerSource::Cache, stdout))
                         })
                 });
-                let source = stored
-                    .as_ref()
-                    .map_or(AnswerSource::Run, |(source, _)| *source);
+                let source = staged_answer.as_ref().map_or_else(
+                    || {
+                        stored
+                            .as_ref()
+                            .map_or(AnswerSource::Run, |(source, _)| *source)
+                    },
+                    |(source, _)| *source,
+                );
                 out["answer_source"] = json!(source.as_str());
-                out["cached"] = json!(source != AnswerSource::Run);
+                out["cached"] = json!(matches!(
+                    source,
+                    AnswerSource::Record | AnswerSource::Cache
+                ));
                 if pass == Pass::Queue {
                     // The first pass asks for the run and judges nothing: the row is the judging
                     // pass's.
-                    if stored.is_none() {
+                    if stored.is_none() && staged.is_none() {
                         runs.queue(
                             (index, position),
                             &request_sha256,
@@ -975,9 +1021,10 @@ fn compared_selected(
                     rows.push(out);
                     continue;
                 }
-                let stdout = match stored {
-                    Some((_, stdout)) => Ok(stdout),
-                    None => runs
+                let stdout = match (staged_answer, stored) {
+                    (Some((_, stdout)), _) => stdout,
+                    (None, Some((_, stdout))) => Ok(stdout),
+                    (None, None) => runs
                         .run(
                             (index, position),
                             &request_sha256,
