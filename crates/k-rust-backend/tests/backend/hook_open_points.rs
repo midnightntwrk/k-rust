@@ -4387,10 +4387,10 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             // its definedness, which `rest` leaves to each interpretation, is the leaf's
             // condition: where it is defined the step is taken and the application kept; where
             // it is not, the step's right side has no value and the rule blocks, the leaf
-            // keeping no application. Since main's merge a run keeps that blocked branch as a
-            // leaf of its own, `\not \ceil` of the application its condition; that leaf rests on
-            // `rest` too, so it must record it (asserted above; open at the FLOATMERGE lane's
-            // hand-back: the blocked leaf records no reading).
+            // keeping no application. Open at the FLOATMERGE lane's hand-back (merge of main): the
+            // stepped leaf `doneF(partialFloor(NaN))` carries no `\ceil` of the application (its
+            // constraints are empty, its readings rest and applied-blocks), beside a blocked leaf
+            // under `\not \ceil`; the acceptance of that blocked leaf here is provisional.
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{application} default: {:?}",
@@ -4410,7 +4410,8 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
                 .visit_symbols(&mut |symbol| kept |= symbol.name.as_ref() == *hooked);
             assert!(
                 (defined && kept) || (undefined && !kept),
-                "{application} default: {:?}",
+                "{application} default: {:?} under {:?}, reading {readings:?}",
+                leaf.pattern.term,
                 leaf.pattern.constraints
             );
             holds |= defined && kept;
