@@ -214,6 +214,31 @@ pub(super) fn retain_state_result(
     (retention, Some(index))
 }
 
+/// The entry of `state`, reached at the depth bound, which `owed` its path owes
+/// (`rewrite::OwedCount`). The entry reports the term the state reached, so it claims what a
+/// final result claims, that after its depth's steps the configuration is that term's elements
+/// (as `krun --depth N` reports it), which rests on the count (ruling a8, 2026-12-02: a
+/// depth-bounded entry reporting its term asks as a result does). A default-mode search records
+/// the reading on the entry; a strict one with no named reading reports the state as an
+/// [`IncompleteSearch::Indeterminate`] entry at the open point instead of a depth-bound one;
+/// work no search answers with keeps the depth-bound entry as it is. Where the state's own
+/// result already stopped at that point (`open_at_result`, the same ask of the same path), its
+/// `Indeterminate` entry already reports the state, and no second entry is listed.
+pub(super) fn depth_bound_entry(
+    mut state: SearchState,
+    owed: Option<&OwedCount>,
+    open_at_result: bool,
+) -> Option<IncompleteSearch> {
+    if let Some(owed) = owed {
+        let (stopped, facts) = ask_owed_count(owed);
+        extend_distinct(&mut state.diagnostics, &facts);
+        if let Some(reason) = stopped {
+            return (!open_at_result).then_some(IncompleteSearch::Indeterminate { state, reason });
+        }
+    }
+    Some(IncompleteSearch::DepthBound(state))
+}
+
 /// Add the path facts among `diagnostics` (`BackendDiagnostic::is_path_fact`), those
 /// of a result or a match dropped as a duplicate, to `kept`, the diagnostics of the one retained
 /// for its key, so that the kept one names every value the definition leaves open that a path
@@ -238,6 +263,10 @@ pub(super) enum WitnessRetention {
     Further(FurtherResult),
     /// The caller's collector reached its own bound on this witness.
     PatternBound,
+    /// The witness's claim rests on a count its path owes and stopped at the open point: no
+    /// witness was retained, and the path's state is reported as an
+    /// [`IncompleteSearch::Indeterminate`] entry at the point.
+    Open,
     /// The witness's externalisation stopped with this cause, published as the path's `Stopped`
     /// entry; no witness was retained.
     Stopped(StopCause),
@@ -301,7 +330,7 @@ pub(super) fn retain_witness(
             extend_distinct(&mut state.diagnostics, &facts);
             if let Some(reason) = stopped {
                 incomplete.push(IncompleteSearch::Indeterminate { state, reason });
-                return WitnessRetention::Continue;
+                return WitnessRetention::Open;
             }
         }
         let witness = PathWitness {

@@ -145,8 +145,9 @@ mod retention;
 
 pub use retention::{BreadthExceeded, Exhausted, FurtherResult, Truncation, UnexploredWork};
 use retention::{
-    Remaining, StateRetention, WitnessRetention, breadth_exceeded, pop_or_exhausted, remaining,
-    retain_pattern_match, retain_state_result, retain_witness, union_path_facts,
+    Remaining, StateRetention, WitnessRetention, breadth_exceeded, depth_bound_entry,
+    pop_or_exhausted, remaining, retain_pattern_match, retain_state_result, retain_witness,
+    union_path_facts,
 };
 
 pub use crate::transition::{PatternDigest, TransitionId};
@@ -162,7 +163,9 @@ pub enum SearchType {
     /// A depth bound `N` is part of that system: a configuration reached at depth `N` takes no
     /// step, so it is a normal form of the bounded search and is reported as a result, without
     /// a rewrite attempt. It is also reported as an [`IncompleteSearch::DepthBound`] entry,
-    /// since it may still have successors without the bound, so the result is not complete.
+    /// since it may still have successors without the bound, so the result is not complete
+    /// (where the count its path owes stops a strict search, as an `Indeterminate` entry alone,
+    /// `retention::depth_bound_entry`).
     Final,
     /// Every reachable configuration, including the initial configuration.
     Star,
@@ -1470,6 +1473,9 @@ fn search_graph_collecting(
         let at_depth_bound = state.depth >= options.max_depth;
         let is_result = selects_reachable_state(options.search_type, state.depth)
             || (options.search_type == SearchType::Final && at_depth_bound);
+        // Whether the state's result stopped at the open point of the count its path owes, its
+        // `Indeterminate` entry reporting the state (`retain_state_result` retains none then).
+        let mut open_at_result = false;
         let retention = if is_result {
             match externalise_result(
                 definition,
@@ -1496,6 +1502,7 @@ fn search_graph_collecting(
                         options.max_results,
                         &mut pattern_bound_reached,
                     );
+                    open_at_result = held_by.is_none();
                     kept.results.borrow_mut().extend(held_by);
                     retention
                 }
@@ -1540,12 +1547,16 @@ fn search_graph_collecting(
             continue;
         }
         if at_depth_bound {
-            incomplete.push(IncompleteSearch::DepthBound(materialize_search_state(
-                with_trace(state, trace),
-                observation_head,
-                &diagnostics,
-                &observation_log,
-            )));
+            incomplete.extend(depth_bound_entry(
+                materialize_search_state(
+                    with_trace(state, trace),
+                    observation_head,
+                    &diagnostics,
+                    &observation_log,
+                ),
+                owed.as_ref(),
+                open_at_result,
+            ));
             continue;
         }
 
@@ -2057,7 +2068,8 @@ enum QueuedStateKind {
 /// that match are its pattern's elements, `=>*`, `=>+` and `=>1` results as much as `=>!` ones,
 /// and its result bound counts them as states: those claims rest on the count, and it is asked
 /// there (`retention::retain_state_result`, `retention::retain_witness`; ruling a8, which sites
-/// ask t400).
+/// ask t400). A depth-bound entry reports the term its state reached, the claim a result makes,
+/// and asks too (`retention::depth_bound_entry`).
 #[derive(Clone, Default)]
 struct OwedState {
     owed: Option<crate::rewrite::OwedCount>,
@@ -2897,6 +2909,7 @@ fn search_paths_collecting(
                 &mut pattern_bound_reached,
             )
         });
+        let open_at_result = retention == Some(WitnessRetention::Open);
         match retention {
             Some(WitnessRetention::Further(further)) => {
                 break SearchEnd::ResultBound(Truncation::FurtherResult(further));
@@ -2929,14 +2942,18 @@ fn search_paths_collecting(
                     Remaining::Exhausted(_) => {}
                 }
             }
-            Some(WitnessRetention::Continue) | None => {}
+            // The witness's open claim is reported; the path's extensions can still be explored.
+            Some(WitnessRetention::Continue | WitnessRetention::Open) | None => {}
         }
         if options.search_type == SearchType::One && path.state.depth == 1 {
             continue;
         }
         if at_depth_bound {
-            incomplete.push(IncompleteSearch::DepthBound(
+            let owed = path.owed.owed.clone();
+            incomplete.extend(depth_bound_entry(
                 path.materialize_state(&observation_log),
+                owed.as_ref(),
+                open_at_result,
             ));
             continue;
         }
@@ -2994,7 +3011,7 @@ fn search_paths_collecting(
                         }
                         Remaining::Exhausted(_) => {}
                     },
-                    Some(WitnessRetention::Continue) | None => {}
+                    Some(WitnessRetention::Continue | WitnessRetention::Open) | None => {}
                 }
             }
             RewriteResult::Trivial(_, _) | RewriteResult::Vacuous(_) => {}
