@@ -1,7 +1,7 @@
 id = "t790-hook-constant-recognition"
 kind = "text"
 family = "attributes"
-subject = "Which mark of a written KORE text makes a symbol one of the constants a hook reads: BYTES' LE, BE, Signed and Unsigned at Bytes2Int (BYTES.bytes2int) and Int2Bytes with a length (BYTES.int2bytes). kompile writes each constant's symbol with two marks, its name (LbllittleEndianBytes) and symbol'Kywd'{}(\"littleEndianBytes\"), both from the production's symbol(_) argument. At a text whose two marks name one constant, and at one whose marks part: BE's and LE's keywords exchanged, their names exchanged, either mark renamed."
+subject = "Which mark of a written KORE text makes a symbol one of the productions a hook reads: BYTES' LE, BE, Signed and Unsigned at Bytes2Int (BYTES.bytes2int) and Int2Bytes with a length (BYTES.int2bytes); RANGEMAP's Range constructor [ _ , _ ) (symbol(RangeMap:Range)) at r|->, the range update and removal hooks and removeAll; FFIType's constants and #struct at FFI.call and FFI.call_variadic; and JSON's null and constructors at JSON.json2string. kompile writes each such production's symbol with two marks, its name (LbllittleEndianBytes) and symbol'Kywd'{}(\"littleEndianBytes\"), both from the production's symbol(_) argument. At a text whose two marks name one production, and at one whose marks part: BE's and LE's keywords exchanged, their names exchanged, either mark renamed."
 rests_on = ["kk:t405-hook-attribute", "kk:t756-symbol-label-names", "kk:t721-bytes2int-nonempty", "kk:t180-int2bytes-length"]
 
 [text]
