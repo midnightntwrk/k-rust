@@ -726,11 +726,23 @@ mod tests {
             );
         }
         assert_eq!(
-            evaluate("MINT.eq", &[literal("01p8"), literal("1p8")], None, true).unwrap(),
+            evaluate(
+                "MINT.eq",
+                &[literal("01p8"), literal("1p8")],
+                None,
+                crate::builtin::Totality::Stated(true)
+            )
+            .unwrap(),
             BuiltinResult::NotApplicable
         );
         assert_eq!(
-            evaluate("MINT.uvalue", &[literal("01p8")], None, true).unwrap(),
+            evaluate(
+                "MINT.uvalue",
+                &[literal("01p8")],
+                None,
+                crate::builtin::Totality::Stated(true)
+            )
+            .unwrap(),
             BuiltinResult::NotApplicable
         );
     }
@@ -753,7 +765,14 @@ mod tests {
                     point,
                     NO_VALUE,
                     &BuiltinResult::Bottom(Undefinedness::Stated),
-                    || evaluate(hook, &operands, None, false),
+                    || {
+                        evaluate(
+                            hook,
+                            &operands,
+                            None,
+                            crate::builtin::Totality::Stated(false),
+                        )
+                    },
                 );
             }
         }

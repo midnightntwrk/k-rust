@@ -1237,7 +1237,12 @@ mod tests {
     /// The dispatch at an application with no declared result sort, of a symbol not declared
     /// `total`.
     fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
-        super::evaluate(hook, arguments, None, false)
+        super::evaluate(
+            hook,
+            arguments,
+            None,
+            crate::builtin::Totality::Stated(false),
+        )
     }
 
     fn mint_sort(width: u32) -> Sort {
@@ -1363,7 +1368,12 @@ mod tests {
                 Ok((BuiltinResult::Value(m(98)), vec![]))
             );
             assert_eq!(
-                super::evaluate("BYTES.lengthMInt", &[abc()], Some(&mint_sort(width)), true),
+                super::evaluate(
+                    "BYTES.lengthMInt",
+                    &[abc()],
+                    Some(&mint_sort(width)),
+                    crate::builtin::Totality::Stated(true)
+                ),
                 Ok(BuiltinResult::Value(m(3)))
             );
         }
@@ -1606,7 +1616,12 @@ mod tests {
             )) if readings.is_empty()
         ));
         assert!(matches!(
-            super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
+            super::evaluate(
+                "BYTES.lengthMInt",
+                &[zeros(300)],
+                Some(&mint_sort(8)),
+                crate::builtin::Totality::Stated(true)
+            ),
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
