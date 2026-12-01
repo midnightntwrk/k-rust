@@ -31,15 +31,15 @@
 #   application standing as itself, as at c1121 and c996 (kk:t14-total-no-equation's shape: one value stated, none named). (2)
 #   gives go the successor d, final too (kk:t02-step-successors, kk:t06-final-configuration). (1) and (2)
 #   are of one priority, so kk:t03-applied-rule-blocks's question does not arise. The end is
-#   {c(mx(1, 1)), d}, the same under every reading of the points the run meets but the format's data and
-#   the count below.
-#   The format's data (t525's point thin-format-finite-data, made a point of its own on 2026-12-02). Under
-#   t525's rest, (7)'s reading, the text does not state which finite data p1x1 has; in an interpretation
-#   where it has no largest finite datum, mx(1, 1) has no value, (1)'s right side has none, and go has no
-#   successor by (1) (kk:t05-rule-ensures-result): the finals are {d} alone. Which datum mx(1, 1) is, where
-#   it has one, changes nothing, since c(mx(1, 1)) stands for it unnamed. So t525's readings part the end,
-#   and the strict end is open on kk:t525-float-bounds-no-positive-datum too; its default is
-#   ieee-encoding, under which the end above holds.
+#   {c(mx(1, 1)), d}, the same under every reading of the points the run meets but the count below.
+#   The format's data (t525's point thin-format-finite-data, made a point of its own on 2026-12-02) does
+#   not part it. Under t525's rest, (7)'s reading, the text does not state which finite data p1x1 has. In
+#   an interpretation where p1x1 has a largest finite datum, mx(1, 1) is it, and c(mx(1, 1)) stands for it
+#   unnamed, whichever it is. In one where it has none, mx(1, 1) has no value, (1)'s right side has none, go
+#   has no successor by (1) (kk:t05-rule-ensures-result), and the finals are {d}; c(mx(1, 1)) then denotes
+#   nothing, so the list {c(mx(1, 1)), d} still denotes exactly the finals (a final holding an application
+#   carries its definedness pointwise, k-rust-a8's EXISTLOSS correction). So the one list is right under
+#   both readings of the point, and t525 is not in the open set.
 #   The count of the c-term and of d (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
 #   constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore]
 #   (3)) selects c and d, symbol sentences at a sort other than SortK with none of the attributes it
@@ -54,8 +54,8 @@
 #   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
 #   gives the finals in every model. The two points part the end only together, so the strict end is open
 #   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
-#   {t397, t400}). The count is asked at the end, where both are final (C1); mx(1, 1)'s one value is t525
-#   (5)'s under ieee-encoding and needs none. No other unsettled entry bears.
+#   {t397, t400}). The count is asked at the end, where both are final (C1); mx(1, 1)'s value is t525's and
+#   needs none. No other unsettled entry bears.
 #   What this control tells. A kore.k that answers fField's format ticket at p1x1 (the mutant restoring
 #   it) gives unsupported("KK-WAVE0-S2-FLOAT-FORMAT"), not this end. Its reference legs record what the
 #   Haskell and LLVM backends give at maxValueFloat(1, 1); a backend that names a zero names a datum the
