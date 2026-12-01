@@ -607,6 +607,24 @@ fn k_rust_backend() -> PathBuf {
 /// third dropped row, string-to-bytes-wide-char (`e4ed843e52`), moves no list: `String2Bytes`
 /// above code point 255 is left as before (unevaluated, no reading, a strict run does not stop),
 /// now cited to kk:t461-bytes-string-char-map (3), one `Bytes` no sentence names.
+///
+/// Re-pin for k-rust's ONEVALUE (2026-12-01; branch `krust-one-value` `5ce35d24df`, a8's ruling:
+/// a written F1 axiom gives one value per instance, kk:t296 and kk:t454 (3), kk:t397 asked
+/// lazily; 2ff80593 -> a0fd1509): the text of `chosen_value` differs in its signature alone,
+/// `total: bool` becoming `total: impl Into<Totality>` with `let total = total.into();` before
+/// the first arm; no arm is added, removed or changed, and the hook list derived from the arms
+/// ([`arm_hooks`]) is the one it was. `total` is read nowhere in the arms: it reaches only
+/// `ChosenValue::of_application`, which sets `defined`, a field outside the value's identity
+/// (hook, class, `withheld_in_proof`) and read by no list of kink's. One effect of `total` moves:
+/// `defined_at_defined_arguments` now reads it with `Totality::read` only where the class may
+/// give no value, so where the symbol's one value rests on `functional{}()` alone it is there,
+/// inside `chosen_value`, that kk:t397's `functional-axiom` is asked (a default-mode run records
+/// it, a strict run stops), where the callers asked it before the call, at every dispatch; and a
+/// partial function with a written F1 at the instance is now total there (kk:t296). Neither
+/// touches the class: what a run's mark names is the hook and its class, which `chosen_value`
+/// decides from the hook, the arguments and the outcome as before. So the classifier's set,
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and the census are unchanged, and no definition-level
+/// status moves.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -651,8 +669,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // class; -> b65915e6 at PENDROWS (from be2cd109), the scoped arm narrowed to
     // `BYTES.decodeBytes`, the three integer conversions off their stated domains no value in
     // every model (`K_RUST_STATED_DOMAIN_HOOKS`, `K_RUST_RADIX_STRING_HOOKS`); -> 2ff80593 where
-    // both land (INTEG6 merge of main), each arm as its own re-pin above says and no other; as
-    // the doc above says), and
+    // both land (INTEG6 merge of main), each arm as its own re-pin above says and no other;
+    // -> a0fd1509 at ONEVALUE, the signature's `total` an `impl Into<Totality>`, no arm
+    // changed; as the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
@@ -671,7 +690,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "2ff80593089480db2f3704638a43675e55318f80bc0b95d63fe6b91e73a429ee".to_owned()
+                "a0fd15098f5eb686767245c523f9b3c034faac5cea547cbed749c61cce238ce3".to_owned()
             ),
             (
                 "float::mixed_destination",

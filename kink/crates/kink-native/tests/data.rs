@@ -27,7 +27,21 @@ use kink_native::data::{DataEnds, DataFacts, FindingVerdict, data_ends};
 
 /// The name of `kbf/listrow.k`'s precondition row (k-rust-fuzz's `tests/kink_names.rs` pins it
 /// too): an unlabelled rule, so `id:` and its `UNIQUE_ID`.
-const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#506f6d3f46a3f384519a0a16f1f8522c";
+///
+/// Moved at ONEVALUE (k-rust `krust-one-value` `5ce35d24df`; #506f6d3f -> #eb9d4df1): the name
+/// digest (`data_term/names/digest.rs`) now hashes, under its own tag `I`, the instances at which
+/// an F1 sentence written at less than every instance states one value of each symbol the
+/// finding applies. kompile writes such an F1 for `inj` at each subsort pair it emits, and
+/// ONEVALUE's reader now reads those sentences (16 instances in `listrow.k`), so every finding
+/// that applies `inj` is renamed. The finding, its rule and its verdict are the ones they were:
+/// `inj` is a sort injection, one value by its class whatever the sentences, so no judgement of
+/// the row changes, only the name's hashed facts. The rename applies to baseline and mutants
+/// alike, so a comparison within one run is unaffected where both write the same subsorts; names
+/// recorded before it do not carry over. Open (raised with k-rust, not decided here): a mutant
+/// whose compiled text adds or drops a subsort changes `inj`'s written instances, and so the name
+/// of every finding on its side that applies `inj`, although no judgement of those findings
+/// reads them. The `UNIQUE_ID` part is unchanged.
+const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#eb9d4df1f37b8ad80b8937788028694d";
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
@@ -786,6 +800,61 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// keeps the axiom out of its catalogs, so `canonical_role_domains` and the selector forward
 /// check decline and fields and inverses lose only positive facts. A definition with no such
 /// axiom is judged as before. The four digests are change triggers, replaced, not evidence.
+///
+/// Re-pin for ONEVALUE (2026-12-01; k-rust branch `krust-one-value` `5ce35d24df`, a8's ruling: a
+/// written F1 axiom gives one value per instance, kk:t296 and kk:t454 (3), kk:t397 asked lazily;
+/// re-derived here as the standing decision above directs). What changed: the class table of
+/// `exactly_one_value` moved into `exactly_one_value_stated(stated)`, where a partial function
+/// answers `stated` (it answered `false`) and a total one `stated || !functional_axiom_alone`
+/// (it answered `!functional_axiom_alone`); constructors and plain symbols answer as before. The
+/// bare form passes `StatedSymbolFacts::one_value` (F1 written at every instance, which the
+/// reader now also takes at a sort-parametric symbol applied at pairwise different sort
+/// variables of the axiom), and the new `exactly_one_value_at(sort_arguments)` passes
+/// `StatedSymbolFacts::one_value_at`, which also counts F1 written at an instance that gives
+/// these sort arguments with some sort for each of the axiom's variables (`instance_of`,
+/// one-sided: a sort variable of the application is a sort not known, covered only by a
+/// variable of the axiom). `application_owes_nothing` (79de5eeb -> f55e3058) and
+/// `ceil_term_node` (113be859 -> 2de73d3f) now ask `owes_definedness_at(sort_arguments)`, the
+/// negation of that, in place of `owes_definedness()`; the rest of each body is byte-identical.
+/// Re-derived: F1, `\exists V. V = f(X1, ..., Xn)`, is an axiom of the loaded definition, and an
+/// axiom holds at every instance of its own sort variables, so in every model of the definition
+/// each application of `f` at an instance the axiom covers has exactly one value, at any
+/// arguments. The walk's new `\top` there is that sentence, true in every model, so
+/// `ground_defined` stays one-sided; where no F1 covers the instance, every answer is the one it
+/// was. Every change widens, each on a written sentence, and none narrows: (a) a `function`
+/// without `total` whose F1 is written (kk:t296) is now a total function that owes nothing;
+/// (b) a sort-parametric symbol with F1 at its axiom's own variables now has one value at every
+/// instance, in the bare form too, so kink's plain withhold (`plain.rs`) and the bridge's
+/// negated-position and partial-equality checks (`bridge.rs`) also admit it, on the same
+/// sentence; (c) F1 at a narrower instance reaches only the instance form: the walk,
+/// `application_owes_nothing`, and `ceil_free` and `Term::defined`, which ask the same
+/// `owes_definedness_at` in lockstep. The bare form still answers no there, so the plain withhold
+/// and the bridge refuse what they refused. Kink's data facts, definedness premises and terminal
+/// values (`ground_defined`, kink-flow's `pattern.rs`) read the same walk, so each new decision
+/// is one the definition states. Mutant consistency: the stated facts are read per loaded
+/// definition, and in a kink-compiled text an F1 is kompile's emission for a `total` or
+/// `functional` production, so a mutant that removes the attribute (kink-patch's claim removal)
+/// loses the sentence, and its widening, on its own side; finding names hash the written
+/// instances under their own tag (`data_term/names/digest.rs`), absent where none is written, so
+/// every other finding keeps its name. In a kompiled text, (a) does not arise (kompile writes F1
+/// only for a `total` or `functional` production), and (b) and (c) decide a symbol only where it
+/// already had one value by its attributes or under kk:t397's `functional-axiom` (a
+/// sort-parametric `functional` symbol, whose one value the emitted F1 now states, so a
+/// default-mode run no longer records that reading for it: the answer is the same, resting on
+/// fewer readings), or is plain with the sentence written. No
+/// light test of this file or of `exclusion.rs` moved on the merge head: the class probe's
+/// earlier twelve rows answer as before. Pins: the
+/// `exactly_one_value` entry (0afe7409, now a delegation) is dropped, and so is the unmoved
+/// `owes_definedness` (4c5f1ced, `!self.exactly_one_value()`), by one rule: a digest of a body
+/// that only delegates protects nothing, and the answers of both delegations and of their
+/// instance forms (`exactly_one_value_at`, `owes_definedness_at`) are probed, per class in
+/// [`the_symbol_classes_kink_reads_are_decided_by_the_declaration`] (with the new
+/// `clsPartialStated` row and its control `clsPartialFn`) and per instance, through
+/// `application_owes_nothing` and `ground_defined`, in
+/// [`a_written_one_value_sentence_gives_one_value_at_its_instances`]. Where the meaning lives is
+/// pinned as a change trigger: `exactly_one_value_stated` (the class table), and
+/// `StatedSymbolFacts::one_value_at` and term.rs `instance_of` (the instance match), where a wrong
+/// `true` would be a wrong `\top`. Every other entry is unchanged.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -986,10 +1055,14 @@ fn the_data_judgement_kink_reads_is_pinned() {
             "repeat_reading_stated",
         ),
         (
-            method(TERM, "pub ", "exactly_one_value"),
-            "exactly_one_value",
+            method(TERM, "", "exactly_one_value_stated"),
+            "exactly_one_value_stated",
         ),
-        (method(TERM, "pub ", "owes_definedness"), "owes_definedness"),
+        (method(TERM, "pub ", "one_value_at"), "one_value_at"),
+        (
+            between(TERM, "\nfn instance_of(", "\n}\n"),
+            "term_instance_of",
+        ),
         (
             method(TERM, "pub ", "at_most_one_value"),
             "at_most_one_value",
@@ -1064,7 +1137,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "application_owes_nothing",
-                "79de5eeb2c720e8a9f5bb9c65cfa5a5f0f8dc86fadac47c2d0cc517c50437b8f"
+                "f55e305892913440881b894225e6c9a72517caa0fa500362524f6d778d3edffb"
             ),
             (
                 "ceil_term",
@@ -1076,7 +1149,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "113be859ad3f2953aff974ca0bf214eaf418f00c681e8f8eaefc854443a2417f"
+                "2de73d3f7c229808178c40a1afbef35745f64c4746df13608a558cbcbf85cea5"
             ),
             (
                 "apply_ceil_equation",
@@ -1183,12 +1256,16 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "439fdfc2061f4634c62dd088120cce89ea4d12468b8de8de8eb95cbb170bde08"
             ),
             (
-                "exactly_one_value",
-                "0afe740988e96b8f9844d2a5830524e4f8690077600b3ef1c9e2c4d4dbe9f571"
+                "exactly_one_value_stated",
+                "889ef443864d073ce1c22d9ecf7b11fc67c176d36b9ee578040fa09bf104d803"
             ),
             (
-                "owes_definedness",
-                "4c5f1cedf4b5f29711a68102809bd2a489b05452af3f5fad2147ae21492316e5"
+                "one_value_at",
+                "53ecd509854e6f9b9d925546f66bb2cca0f937ba5991b14b5312564b45f411b3"
+            ),
+            (
+                "term_instance_of",
+                "92783fc4e00dd02ae0e3b399193e98bc23312b941f76a360ebea731b2309e427"
             ),
             (
                 "at_most_one_value",
@@ -1491,6 +1568,14 @@ fn relate_concludes_nothing_through_the_injectivity_reading() {
 /// exactly one value, and nothing else). The soundness kink's walks rest on is in these answers:
 /// a symbol owes no definedness only where a declaration or a written sentence states exactly
 /// one value, and a plain symbol is never read as free.
+///
+/// ONEVALUE (k-rust `krust-one-value` `5ce35d24df`; kk:t296, a8's ruling): F1 gives exactly one
+/// value whatever the attributes, so `function` alone with a written F1 (`clsPartialStated`) is
+/// read as a total function and owes no definedness, as `clsBareStated` and
+/// `clsAnywhereStated` do; the sentence is in the theory, so that holds in every model of the
+/// definition. Its control is `clsPartialFn`, the same declaration without the sentence, which
+/// still owes. The instances of a sort-parametric symbol are probed in
+/// [`a_written_one_value_sentence_gives_one_value_at_its_instances`].
 #[test]
 fn the_symbol_classes_kink_reads_are_decided_by_the_declaration() {
     use k_rust_backend::term::HeadRole;
@@ -1514,8 +1599,10 @@ fn the_symbol_classes_kink_reads_are_decided_by_the_declaration() {
     symbol clsInjective{{}}(SortVal{{}}) : SortVal{{}} [injective{{}}()]
     symbol clsBareStated{{}}(SortVal{{}}) : SortVal{{}} []
     symbol clsMacroTotal{{}}(SortVal{{}}) : SortVal{{}} [macro{{}}(), total{{}}()]
+    symbol clsPartialStated{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsAnywhereStated{{}}(X:SortVal{{}}))) []
     axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsBareStated{{}}(X:SortVal{{}}))) []
+    axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsPartialStated{{}}(X:SortVal{{}}))) []
 endmodule{tail}"#
     );
     let definition = BackendDefinition::internalize(
@@ -1593,6 +1680,12 @@ endmodule{tail}"#
             (false, true, false, true, false, true, false),
             HeadRole::Residual,
         ),
+        // ONEVALUE (kk:t296): `clsPartialFn` with its F1 written, total by the sentence.
+        (
+            "clsPartialStated",
+            (false, true, true, true, true, false, false),
+            function,
+        ),
     ];
     for (name, properties, role) in expected {
         let attributes = &definition
@@ -1627,6 +1720,111 @@ endmodule{tail}"#
         assert!(
             !attributes.has_rigid_normal_forms(),
             "{name}: rigid normal forms"
+        );
+    }
+}
+
+/// What kink reads of a written F1 sentence at the instances of a sort-parametric symbol
+/// (k-rust ONEVALUE, `krust-one-value` `5ce35d24df`; kk:t454 (3), a8's ruling): an axiom holds at
+/// every instance of its own sort variables, so F1 written at `f{S}` with `S` the axiom's
+/// variable states one value at every instance of `f`, and F1 written at `f{SortVal{}}` states
+/// it at that instance and nothing at another. kink reads this on two surfaces:
+///
+/// - the walk kink's data judgement runs (`ground_defined`, through `ceil_term_node`) and the
+///   node check `application_owes_nothing`, which ask the instance form
+///   (`owes_definedness_at`, `exactly_one_value_at`, `StatedSymbolFacts::one_value_at` and its
+///   one-sided `instance_of`): an application at a stated instance owes nothing of its own, at
+///   any other it owes what it owed;
+/// - the bare form `exactly_one_value`, read by kink's plain withhold (`plain.rs`) and the
+///   bridge's negated-position and partial-equality checks (`bridge.rs`): it answers for every
+///   instance at once, so an F1 at one instance does not reach it, and every-instance F1 does.
+///
+/// A wrong `true` here would be a wrong `\top` in the walk, so each answer is probed with its
+/// control: `clsParNone`, the same declaration with no sentence, owes at every instance, and a
+/// sort variable of the application (a sort not known) is covered only by the axiom's variable.
+#[test]
+fn a_written_one_value_sentence_gives_one_value_at_its_instances() {
+    use k_rust_backend::definedness::application_owes_nothing;
+    use k_rust_backend::term::{Sort, Term};
+    fn fixture() -> &'static str {
+        kink_patch::repo::repo_text(
+            "crates/k-rust-backend/tests/fixtures/overloaded-list-owise.kore",
+        )
+    }
+    let (head, tail) = fixture().rsplit_once("endmodule").expect("one module");
+    let source = format!(
+        r#"{head}
+    sort SortOther{{}} []
+    symbol clsVal{{}}() : SortVal{{}} [constructor{{}}()]
+    symbol clsOther{{}}() : SortOther{{}} [constructor{{}}()]
+    symbol clsParAt{{S}}(S) : S [function{{}}()]
+    symbol clsParEvery{{S}}(S) : S [function{{}}()]
+    symbol clsParNone{{S}}(S) : S [function{{}}()]
+    axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, clsParAt{{SortVal{{}}}}(X:SortVal{{}}))) []
+    axiom{{R, S}} \exists{{R}}(V:S, \equals{{S, R}}(V:S, clsParEvery{{S}}(X:S))) []
+endmodule{tail}"#
+    );
+    let definition = BackendDefinition::internalize(
+        &parse_definition(&source).unwrap(),
+        "OVERLOADED-LIST-OWISE",
+    )
+    .unwrap();
+    let symbol = |name: &str| {
+        definition
+            .symbols()
+            .get(name)
+            .unwrap_or_else(|| panic!("{name} is declared"))
+            .clone()
+    };
+    let (val, other) = (Sort::simple("SortVal"), Sort::simple("SortOther"));
+    let constant = |name: &str| Term::application(symbol(name), Vec::new(), Vec::new());
+    // (bare form; at SortVal, SortOther, a sort variable; the node and the walk at SortVal, then
+    // at SortOther)
+    let expected = [
+        (
+            "clsParAt",
+            (false, [true, false, false], [true, true], [false, false]),
+        ),
+        (
+            "clsParEvery",
+            (true, [true, true, true], [true, true], [true, true]),
+        ),
+        (
+            "clsParNone",
+            (false, [false, false, false], [false, false], [false, false]),
+        ),
+    ];
+    for (name, properties) in expected {
+        let head = symbol(name);
+        let attributes = &head.attributes;
+        let at = |sort: Sort| {
+            Term::application(
+                head.clone(),
+                vec![sort],
+                vec![constant(if sort == val { "clsVal" } else { "clsOther" })],
+            )
+        };
+        let judged = |term: Term| {
+            [
+                application_owes_nothing(&definition, &term),
+                definition.ground_defined(&term),
+            ]
+        };
+        assert_eq!(
+            (
+                attributes.exactly_one_value(),
+                [val, other, Sort::variable("Q")]
+                    .map(|sort| attributes.exactly_one_value_at(&[sort])),
+                judged(at(val)),
+                judged(at(other)),
+            ),
+            properties,
+            "{name}"
+        );
+        assert_eq!(
+            attributes.owes_definedness(),
+            !properties.0,
+            "{name}: owes definedness"
         );
     }
 }
