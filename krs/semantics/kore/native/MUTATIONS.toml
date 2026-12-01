@@ -2375,7 +2375,8 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 #   (listAt), pushBy, updAllAt (LIST.updateAll's source), sizeMIntBy, inBy, decsOf -> decsJoin/decsStep
 #   -> queryBy (queryAt), rmRemAll's Set place (RANGEMAP.removeAll), choiceDec/choiceBy and
 #   listingDec/listingBy; keptOf and decResids wrap lookupDec, queryDecs, choiceDec and listingDec.
-#   The other readers of a Dec never receive it, read from their rules: rmStand and rmBy (rmAt passes
+#   The other readers of a Dec never receive it: each of dec's call sites above was read, and none
+#   passes its Dec to any of them: rmStand and rmBy (rmAt passes
 #   them rmDec's Dec); rmCat, rmElem, rmRange, rmBounds, rmRemD, rmTwo, rmRemAll's map place, rmMerge,
 #   rmListBy, rmChoiceBy, rmSizeBy, rmDiff, rmDiffNext, rmDiffCons, rmDiffOut, rmInclBy, rmDecEnd,
 #   rmChAppOf and rmChDiffSide (rmDec's, or rmDiff's over rmDec's items; rmDec reads a value through
