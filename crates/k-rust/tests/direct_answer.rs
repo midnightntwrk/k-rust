@@ -4,6 +4,7 @@
 //! the runs are of hand-written KORE texts whose symbols carry the attributes the backend
 //! executes, which no catalogue text has, and of a compiled K definition for a strict stop.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,8 +12,9 @@ use k_rust::{
     backend::{PickOutput, ReadingModeArg, SearchResponse},
     builtin::embedded,
     direct_answer::{
-        Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        direct_record_under, normal_end, search_answer, tickets,
+        Budget, DirectAnswer, DirectFailure, DirectRecord, RecordDocument, direct_answer,
+        direct_record, direct_record_under, nomodel_term, normal_end, reason_term, search_answer,
+        tickets,
     },
     kast::Sort,
     kompile::{
@@ -217,8 +219,12 @@ endmodule []
 #[test]
 fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     match answer(TOTAL_CHR_OFF_RANGE, "M", "Lblgo{}()") {
-        DirectAnswer::NoModel { entry, cause } => {
-            assert_eq!(entry, k_rust::direct_answer::TOTAL_CONTRADICTED, "{cause}");
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(
+                entries,
+                BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                "{cause}"
+            );
             assert!(cause.contains("contradicted claim"), "{cause}");
         }
         other => panic!("{other:?}"),
@@ -593,17 +599,12 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
          Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \
          \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []\nendmodule []\n";
     let default = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Default).unwrap();
-    assert!(
-        matches!(
-            default.answer,
-            DirectAnswer::NoModel {
-                entry: "kk:t100-ctor-unit",
-                ..
-            }
-        ),
-        "{:?}",
-        default.answer
-    );
+    match &default.answer {
+        DirectAnswer::NoModel { entries, .. } => {
+            assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]));
+        }
+        other => panic!("{other:?}"),
+    }
     assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
     let strict = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Strict).unwrap();
     match &strict.answer {
@@ -646,8 +647,12 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let record =
                     direct_record_under(&text, &module, &start, BUDGET, mode, readings).unwrap();
                 match &record.answer {
-                    DirectAnswer::NoModel { entry, cause } => {
-                        assert_eq!(*entry, "kk:t100-ctor-unit", "{control} {mode:?}: {cause}");
+                    DirectAnswer::NoModel { entries, cause } => {
+                        assert_eq!(
+                            entries,
+                            &BTreeSet::from(["kk:t100-ctor-unit"]),
+                            "{control} {mode:?}: {cause}"
+                        );
                         assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
                     }
                     other => panic!("{control} {mode:?}: {other:?}"),
@@ -656,10 +661,19 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let document = record.document().unwrap();
                 let json = serde_json::to_value(&document).unwrap();
                 assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
+                // The set's one entry, in `reasons`; `reason` is for refused, unsupported and
+                // unwritable only.
                 assert_eq!(
-                    json["reason"]["value"], "kk:t100-ctor-unit",
+                    json["reasons"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|reason| reason["value"].as_str().unwrap())
+                        .collect::<Vec<_>>(),
+                    ["kk:t100-ctor-unit"],
                     "{control} {mode:?}"
                 );
+                assert!(json.get("reason").is_none(), "{control} {mode:?}");
                 assert_eq!(
                     RecordDocument::from_json(&json.to_string()).unwrap(),
                     document,
@@ -2453,4 +2467,124 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
         }
         other => panic!("c833 strict: {other:?}"),
     }
+}
+
+/// The K text of a KAST term, by k-rust's KAST printer.
+fn kast_text(term: &k_rust::kast::Term) -> String {
+    k_rust::kast::printer::Printer::new()
+        .try_print_term(term)
+        .unwrap()
+}
+
+/// The ids a `nomodel(S)` answer term holds, read back through its structure: `S` is `SetItem`
+/// of one K `String`, or `_Set_` of two sets; each id is decoded by k-rust's `String` reader.
+fn nomodel_ids(term: &k_rust::kast::Term) -> Vec<String> {
+    fn items(term: &k_rust::kast::Term, ids: &mut Vec<String>) {
+        let k_rust::kast::Term::Apply { label, arguments } = term else {
+            panic!("{term:?} is no Set");
+        };
+        match (label.name.as_str(), arguments.as_slice()) {
+            ("SetItem", [id]) => ids.push(k_rust::kast::string_value(id).unwrap()),
+            ("_Set_", [left, right]) => {
+                items(left, ids);
+                items(right, ids);
+            }
+            other => panic!("{other:?} is no Set"),
+        }
+    }
+    let k_rust::kast::Term::Apply { label, arguments } = term else {
+        panic!("{term:?} is no answer");
+    };
+    assert_eq!(label.name, "nomodel");
+    let [set] = arguments.as_slice() else {
+        panic!("nomodel of {} arguments", arguments.len());
+    };
+    let mut ids = Vec::new();
+    items(set, &mut ids);
+    ids
+}
+
+/// kore.k's nomodel answer cell holds a K `Set` of entry ids, a singleton included (a8's ruling
+/// NOMODELSET): one id is `nomodel(SetItem(I))`, two are their `SetItem`s joined by `_Set_`. The
+/// set's denotation is free of order and repetition, so the term is a function of the set: the
+/// same ids in another order, or one twice, give the same term. An empty set is no nomodel
+/// answer; its contrast, one id, is one.
+#[test]
+fn a_nomodel_answer_cell_is_the_set_of_its_entries() {
+    let one = nomodel_term(["kk:t100-ctor-unit"]).unwrap();
+    assert_eq!(nomodel_ids(&one), ["kk:t100-ctor-unit"]);
+    assert_eq!(
+        kast_text(&one),
+        r#"nomodel(SetItem(#token("\"kk:t100-ctor-unit\"","String")))"#
+    );
+    let two = nomodel_term(["kk:t9-b", "kk:t12-a"]).unwrap();
+    assert_eq!(nomodel_ids(&two), ["kk:t12-a", "kk:t9-b"]);
+    assert_eq!(
+        kast_text(&two),
+        r#"nomodel(_Set_(SetItem(#token("\"kk:t12-a\"","String")),SetItem(#token("\"kk:t9-b\"","String"))))"#
+    );
+    for same in [
+        ["kk:t12-a", "kk:t9-b", "kk:t12-a"].as_slice(),
+        ["kk:t9-b", "kk:t9-b", "kk:t12-a"].as_slice(),
+    ] {
+        assert_eq!(nomodel_term(same.iter().copied()), Ok(two.clone()));
+    }
+    assert!(nomodel_term(std::iter::empty()).is_err());
+}
+
+/// A nomodel record names its entries in `reasons`, each `{value, kast, text}` as a refusal's
+/// `reason` is (the K `String` of the id), sorted by value whatever order the set was built in,
+/// and no `reason`; the document reads back as written. The contrast, a refused record, names
+/// its one entry in `reason` and has no `reasons`. A nomodel record of no entry is a defect.
+#[test]
+fn a_nomodel_record_names_its_entries_in_sorted_reasons() {
+    let record = |entries: &[&'static str]| DirectRecord {
+        answer: DirectAnswer::NoModel {
+            entries: entries.iter().copied().collect(),
+            cause: "c".to_owned(),
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    };
+    let document = record(&["kk:t9-b", "kk:t12-a"]).document().unwrap();
+    assert_eq!(
+        document,
+        record(&["kk:t12-a", "kk:t9-b"]).document().unwrap()
+    );
+    let json = serde_json::to_value(&document).unwrap();
+    assert_eq!(json["answer"], "nomodel", "{json}");
+    assert!(json.get("reason").is_none(), "{json}");
+    let reasons = json["reasons"].as_array().unwrap();
+    let values: Vec<&str> = reasons
+        .iter()
+        .map(|reason| reason["value"].as_str().unwrap())
+        .collect();
+    assert_eq!(values, ["kk:t12-a", "kk:t9-b"], "{json}");
+    for (reason, value) in reasons.iter().zip(values) {
+        let term = reason_term(value);
+        assert_eq!(
+            reason["kast"].as_str().unwrap(),
+            k_rust::kast::json::to_string(&term).unwrap()
+        );
+        assert_eq!(reason["text"].as_str().unwrap(), kast_text(&term));
+    }
+    assert_eq!(
+        RecordDocument::from_json(&json.to_string()).unwrap(),
+        document
+    );
+    assert!(record(&[]).document().is_err());
+
+    let refused = DirectRecord {
+        answer: DirectAnswer::Refused {
+            entry: "kk:t12-a",
+            cause: "c".to_owned(),
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    }
+    .document()
+    .unwrap();
+    let refused = serde_json::to_value(&refused).unwrap();
+    assert_eq!(refused["reason"]["value"], "kk:t12-a", "{refused}");
+    assert!(refused.get("reasons").is_none(), "{refused}");
 }

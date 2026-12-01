@@ -12,14 +12,17 @@ use napi_derive::napi;
 /// and the start pattern `startKore`, by a `final` search bounded at `maxDepth` steps and at
 /// `maxBreadth` states of its frontier, in reading mode `readingMode` (`"strict"`, the default,
 /// or `"default"`), as the JSON of
-/// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings,
-/// parameter?, sort?, picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`,
-/// `nomodel`, `could-not-apply` (below), `unwritable` (`sort` the collection sort as KORE text,
-/// `reason` the entry, the two members `EndKind::Unwritable` reads); each final a KORE
-/// JSON v1 document (a string); `reason` (of `refused`, `unsupported` and `nomodel`) the
-/// entry's full id or the ticket as
-/// `{value, kast, text}` (the K `String` token kore.k's answer holds, as KAST JSON v4 and as K
-/// text); `readings` the full ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>`
+/// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, reasons?, cause?,
+/// readings, parameter?, sort?, picks}`, `answer` one of `finals`, `refused`, `unsupported`,
+/// `exhausted`, `nomodel`, `could-not-apply` (below), `unwritable` (`sort` the collection sort as
+/// KORE text, `reason` the entry, the two members `EndKind::Unwritable` reads); each final a KORE
+/// JSON v1 document (a string); `reason` (of `refused`, `unsupported` and `unwritable`) the
+/// entry's full id or the ticket as `{value, kast, text}` (the K `String` token kore.k's answer
+/// holds, as KAST JSON v4 and as K text); `reasons` (of `nomodel` only, in place of `reason`) the
+/// set of the entries' full ids, never empty, each once, sorted by `value` in code-point order,
+/// each `{value, kast, text}` as `reason` is: the elements of the K `Set` kore.k's `nomodel(_)`
+/// holds, a singleton included (`k_rust::direct_answer::nomodel_term` writes the whole answer
+/// term from them); `readings` the full ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>`
 /// for a parameter with a point) of the readings the run used, sorted, each once; `picks` the
 /// distinct ones among them that are krust's own picks at a registry row whose choice gives
 /// `rest`, each `{row, pick}` (the row's registry name, the pick's name), sorted, `[]` when none

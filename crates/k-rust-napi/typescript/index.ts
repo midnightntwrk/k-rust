@@ -3518,7 +3518,8 @@ export interface ExpectedEnd {
   assignment: Record<string, string> | null
   kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
-   * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
+   * An open end's ids in written order (a single string is one id); the ids of `nomodel`, a set
+   * of entry ids (a singleton included), sorted by code point, each once; the one id of
    * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
    * none for `finals`.
    */

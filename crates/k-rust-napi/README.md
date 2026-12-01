@@ -305,8 +305,10 @@ states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
 end's `kind` (`finals`, `nomodel`, `open`, `refused`, `unsupported`, `unwritable` or
-`undetermined`), its `ids` (an open end's ids in written order, the one id of `nomodel` or
-`refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
+`undetermined`), its `ids` (an open end's ids in written order; the ids of `nomodel`, a set of
+entry ids written `nomodel = ["kk:a", ..]`, a non-empty array of distinct ids, a singleton
+included, given sorted by code point, the old plain string read as the one-element set until
+KRS re-records those ends; the one id of `refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
 `finals`), on an `unwritable` end only its `sort`, exactly as written (`unwritable = { sort,
 entry }`, a table of exactly those two strings; the sort is checked as a string only;
 `undetermined = { entry }`, for a text whose models disagree on the finals, is a table of exactly
@@ -353,8 +355,11 @@ registry departure decides a point the text settles; which row it names is check
 
 `krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
 readingMode?, readings?)` gives krust's own record of a native case as the JSON of
-`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, cause?, readings,
-parameter?, picks}`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, reasons?, cause?, readings,
+parameter?, sort?, picks}`). A `nomodel` answer names its entries in `reasons`, in place of
+`reason`: the set of their full ids, never empty, sorted by value in code-point order, each
+`{value, kast, text}` (the K `String` element of the `Set` that kore.k's `nomodel(_)` holds, a
+singleton included). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
 `kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
 readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
 lists them whole beside the readings the run took. Where krust cannot apply one (its code has no
