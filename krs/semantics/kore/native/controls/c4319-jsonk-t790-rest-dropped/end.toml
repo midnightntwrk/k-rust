@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c4319-jsonk-t790-rest-dropped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. It kills t790-by-kywd-taken-json and t790-rest-taken-json (MUTATIONS.toml).
+module = "C4319-JSONK-T790-REST-DROPPED"
+argument = '''
+The text: c1781-jsonk-t790-kywd-renamed's, with one more constant d at SortS{} (constructor{}(),
+functional{}(), injective{}(), its one-value axiom, apart from go and from every c-term, and a member
+of SortS's no-junk axiom) and one more rewrite axiom, c(X0, X1, X2) => d, whose right side holds none of
+its variables. LblJSONnull, at SortJSON{} with no argument, has the id kompile writes for JSON-SYNTAX's
+null and the symbol'Kywd' "JSONvoid", which names no production of JSON-SYNTAX; every other JSON-SYNTAX
+symbol carries both its marks. go => c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true })), null
+written with LblJSONnull. The start is go.
+The symbol LblJSONnull. Its two marks part: that is kk:t790-hook-constant-recognition's point (5) at
+JSON.json2string (t790 (9)), unsettled, its readings by-kywd, by-id and rest, as at c1781.
+The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
+parameter hook-constant-recognition). LblJSONnull is null, the text's JSON is the unextended sort, and
+each of the three applications is one string no sentence names (kk:t475-json-string-conversions,
+point 1, settled; its existence is t475 (3)'s), one element in every model, as at c1530 and c1781. So
+go has the one successor c(v1, v2, v3), one element by c's one-value axiom; c(X0, X1, X2) => d matches
+it at Xi := vi, with no requires, and gives d; no left side holds d (d is apart from go and from every
+c-term), so d is final (kk:t06-final-configuration). In every model the finals are {d}: the end is the
+one final d, unconditioned.
+The strict end. The text does not choose, and the readings give different ends (below): the end is open
+on kk:t790-hook-constant-recognition.
+What this control tells, and why c1781 does not. Under by-kywd and rest no sentence states j2s's value
+at a term written with LblJSONnull (the extended sort kk:t475-json-string-conversions (7) sets aside;
+kk:t761-library-constructor-sorts (5); kk:t405-hook-attribute A), and j2s, declared function{}() alone
+with no one-value fact written and no total{}() (t475 (1)), has no existence basis there: whether such
+an application has a value is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided
+rest, no value or one. At c1781 the final c(..) holds the applications, and a symbol applied to the
+empty set denotes the empty set (introduction-to-matching-logic.tex:704-715), so c(..) denotes nothing
+exactly where some application has none: the same final is right under every reading there, by
+denotation, and c1781 tells none of them apart. Here the step c(X0, X1, X2) => d drops them. Where an
+application R that rests on t468's rest has no value, c(..) denotes nothing, no state c(..) is reached,
+and under kk:t03-applied-rule-blocks's decided applied-blocks go's rule applies and gives no successor,
+so no state is final; where every such R has a value the finals are {d}. d does not hold R, so in every
+model the finals are what d conjoined with \ceil(R), for each such R, denotes
+(kk:t423-unstated-fact-conditional-end (5); introduction-to-matching-logic.tex:836-845; the conditioned
+final of c2080 and c4001), not the unconditioned d: the end is d only in the models where every such
+application has a value, and by-id's d claims a final in every model. Each mutant's final differs from
+this one by value.
+'''
+
+[[end]]
+open = "kk:t790-hook-constant-recognition"
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { hook-constant-recognition = "by-id" }

@@ -1,0 +1,24 @@
+[]
+module C3941-BYTES1-T473-MINT2BYTES-REST-DEFINED
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; B is Bytes by its sort hook; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  sort SortSixtyFour{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // m2b declared total by its attribute alone: no one-value axiom of m2b is written
+  hooked-symbol Lblm2b{}(SortM{SortSixtyFour{}}) : SortB{} [function{}(), total{}(), hook{}("MINT.MInt2bytes")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortB{}), Lbld{}())) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortB{}, Lblc{}(X0:SortB{})), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+  // MInt2Bytes at width 64, where no sentence names its value
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64")))) []
+  // any c-term steps to d: the step reads that c's argument has a value, not which
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortB{}), Lbld{}()) []
+endmodule []

@@ -21,9 +21,20 @@
 #   and every value is c1400's (kk:t735-rangemap-unit-in-keys-or-default, points 2, 4, 5, 6; c1400's
 #   argument): false and 9 at the unit; false, true, true, false; 1, 1, 2, 2, and 9 at -1, 2 and 7. The end
 #   is c1400's one final.
-#   What this control tells. t790-by-kywd-taken-range reads the symbol as no constructor of Range, an
-#   element kore.k does not read: KK-WAVE0-S2-RANGE-ARG. t790-rest-taken-range answers its rest ticket,
-#   KK-WAVE0-S2-RANGE-MARKS. Neither is the final.
+#   What this control tells. t790-by-kywd-taken-range reads the symbol as no constructor of Range: the
+#   text's own constructor at Range, so each range written with it is an element no production of K's
+#   text builds, which is unstated (kk:t761-library-constructor-sorts (5)). K's text states r|->'s value
+#   only at ranges [ a , b ) (kk:t565-rangemap-lookup-update; kk:t405-hook-attribute A), so elem's value
+#   there is unstated, and elem, declared function{}() alone with no one-value fact written and no
+#   total{}(), has no existence basis: whether it has a value is kk:t468-rand-uuid-results's point
+#   (kk:t405-hook-attribute (14)), decided rest. The hooks are strict, so each application that reads
+#   M2 has a value only where elem has; it is held, a residual of unknown definedness, and the mutant's
+#   final differs from this one by value at ink(4, M2) (lane COLLRESID3; before it,
+#   KK-WAVE0-S2-RANGE-ARG). t790-rest-taken-range reads the parted constructor as rest's statement does
+#   (t790 (9) names elementRng among the hooks that read Range's [ _ , _ )): the hooks' applications at a
+#   range written with it have no stated value, so each application that reads such a range is held, a
+#   residual of unknown definedness, and its final differs from this one by value at ink(4, M2) (lanes
+#   COLLRESID2, COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS). Neither is the final.
 
 [inputs]
 DEF = { "$file" = "c1780-rangebuf-t790-kywd-renamed.kore" }

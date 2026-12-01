@@ -16,9 +16,10 @@ is 0 in every model.
 The end: r(nil, k(0), 0) is one value, k(0) one element (kk:t397-functional-attribute-alone's
 decided default functional-axiom, as at c242), and no rewrite axiom applies to it: one final
 (kk:t06-final-configuration), 0 written \dv{SortN{}}("0") (domains.md:1822-1823).
-kore.k does not read a hook a sentence applies: it answers the interim ticket KK-WAVE0-S2-HOOK-EQ
-(eqTicket, at listAt), as at every hook of the table (native/TICKETS.toml), under an expectation
-waiver in native/FLOW.toml citing kk:t405-hook-attribute (native/HOOK-PLAN.md section 4 (a)).
+kore.k reads it so since HOOKEQ4 (hbKeep, section 9: LIST's unit and size at the library's signature
+read by their hooks, hbList): the sentence is true of the hooks and dropped (kk:t193-hook-eq-user
+(3)), and listAt applies the hook. Before, it answered the interim ticket KK-WAVE0-S2-HOOK-EQ under an
+expectation waiver in native/FLOW.toml.
 '''
 
 [[end]]

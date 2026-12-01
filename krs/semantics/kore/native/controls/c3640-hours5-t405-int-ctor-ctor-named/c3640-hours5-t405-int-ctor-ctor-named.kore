@@ -1,0 +1,24 @@
+[]
+module C3640-HOURS5-T405-INT-CTOR-CTOR-NAMED
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblk{}(SortN{}) : SortS{} []
+  // c and h are constructors of the Int-hooked sort N; no axiom applies c
+  symbol Lblc{}() : SortN{} [constructor{}()]
+  symbol Lblh{}(SortN{}) : SortN{} [constructor{}()]
+  // plus is INT.add by its hook, at (N, N) : N
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  // the functional axiom kompile writes for a symbol declared total: every plus-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblplus{}(K0:SortN{}, K1:SortN{}))) []
+  // go and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortN{}))) []
+  // no element is both go and a k-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblk{}(X0:SortN{}))) []
+  // every element of N is 5 or an h-term (a no-junk sentence in kompile's form; it applies h, not c)
+  axiom{} \or{SortN{}} (\dv{SortN{}}("5"), \exists{SortN{}} (X0:SortN{}, Lblh{}(X0:SortN{})), \bottom{SortN{}}()) []
+  // go steps to k(plus(c(), 1))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblk{}(Lblplus{}(Lblc{}(), \dv{SortN{}}("1")))) []
+endmodule []

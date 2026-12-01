@@ -1,0 +1,17 @@
+[]
+module C4341-CTORPREM-UNSTATED-PREMISE-CONDITIONED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // a denotes another element than b and than d; no sentence speaks of b and d together
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  // k(X0) is a where X0 is d; no rewrite axiom; the start is k(b)
+  axiom{R} \implies{R} (\equals{SortS{}, R} (X0:SortS{}, Lbld{}()), \equals{SortS{}, R} (Lblk{}(X0:SortS{}), Lbla{}())) []
+endmodule []
