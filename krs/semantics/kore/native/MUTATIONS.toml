@@ -4834,12 +4834,12 @@ misunderstanding = "maxFloat and minFloat at a zero operand are given the host's
   replace = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y), Max, X, Y)'''
 
 [[mutation]]
-id = "t535-base-sign-unchecked"
-misunderstanding = "^Float's ruled domain is read without the base's sign, as if an integral exponent made a negative base's power stated ((-2)^3 = -8), though kk:t535-float-pow-exact (5) rules no negative or zero base. The edit is at fGapDom's ^Float rule (kore.k, FLOATHOST). native/controls/c1565-float-pow-negative-base kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW at pow(-2.0, 3.0) (krust krun of the mutant's own kcompile)"
+id = "t535-right-operand-base-taken"
+misunderstanding = "^Float is read with the right operand as the base, X ^Float Y the value of Y to the power of X, the reversal kk:t535-float-pow-exact (4) names as its step most open to reversal, against t535 (2): the sign carries the order, the base on the left, as K's text writes e^x (domains.md:1589) and A ^%Int B C (1229-1231). The edit is at the rule t535-pow-datum-host (kore.k, FLOATHOSTK, fPowAt): the host is asked for Y ^Float X. native/controls/c4094-floathostk-pow-left-base kills it by value: go => c(pow(2.0, 3.0), pow(3.0, 2.0), pow(4.0, 0.5)) ends {c(8.0, 9.0, 2.0)}; taken, c(9.0, 8.0, 0.0625), each power still a datum, so the host gives it (FLOATHOSTK; by the end's meaning, to be measured by krust krun of the mutant once a krust that runs main's kore.k is pinned)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0'''
-  replace = '''rule fGapDom(fgPow, _, Y) => Y >Float 0.0'''
+  find = '''rule [t535-pow-datum-host]: fPowAt(true, X, Y) => hFloat(X ^Float Y)'''
+  replace = '''rule [t535-pow-datum-host]: fPowAt(true, X, Y) => hFloat(Y ^Float X)'''
 
 [[mutation]]
 id = "t536-zero-divisor-unchecked"

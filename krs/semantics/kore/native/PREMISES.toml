@@ -690,9 +690,11 @@ t522-far-bound-precision-only = ["hooks"]
 t522-far-degree-rounded-one = ["hooks"]
 t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
-t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t537-denominator-sign-unchecked = ["hooks"]
+# FLOATHOSTK (kore.k, fPowAt): ^Float applied on the host where t535 and t826 state the power; the
+# reversal of t535's step (2) that t535 (4) names (the right operand the base).
+t535-right-operand-base-taken = ["hooks"]
 # MINTWIDTH (kore.k section 16): t454's per-instance test at the MINT hooks' {Width} declarations,
 # a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
 t454-mint-instance-unread = ["hooks"]
