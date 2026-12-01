@@ -7236,7 +7236,9 @@ module KORE-NATIVE
   //   KK-EQ-OFF-FORM: an uncovered application of f where the text holds a sentence applying f
   //     that is no equation axiom, no fact and no equality this definition reads (section 6): it
   //     may constrain f there, and open would claim that the readings alone decide the end
-  //     (../SCHEMA.md 2.3).
+  //     (../SCHEMA.md 2.3). Since UNREADEQ also a covered one, where the equations or equalities
+  //     give a value and a sentence no reader takes applies f (coveredBy, section 7, rule
+  //     [unreadeq-covered-ticket]): the same construct, so the same ticket.
   //   KK-EQ-SILENT: an unnamed value inspected. At an uncovered application of f whose one-value
   //     fact is written a value exists and the text names none (kk:t14-total-no-equation); the value
   //     is the application itself (unnamedValue), and where nothing inspects it the end holds it.
@@ -8485,8 +8487,57 @@ module KORE-NATIVE
   // states no value at any argument (section 3, "the decided defaults"; unique-output, an
   // alternative, would give no model there).
   rule settled(Cx, F:KoreSymbolId, _, vals(.List))
-    => #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else vals(.List) #fi
-  rule settled(_, _, _, E) => E [owise]
+    => coveredBy(Cx, F, cxUnread(Cx, F), #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else vals(.List) #fi)
+  rule settled(Cx, F:KoreSymbolId, _, E) => coveredBy(Cx, F, cxUnread(Cx, F), E) [owise]
+
+  // A covered application beside a sentence no reader takes (UNREADEQ, k-rust-a8's order of
+  // 2026-12-02). An equation axiom or an equality states f's value at Vs, and a stated sentence
+  // that no reader of kore.k takes applies f. kk:t12-eq-priority-owise [ruling.kore] (3rd bullet)
+  // makes such a sentence, no equation axiom, "a sentence of the theory as written", neither
+  // restricted nor a competitor, and where it and a restricted equation axiom state values of one
+  // application that no model makes equal the text has no model there;
+  // kk:t836-written-facts-no-denotation (e) is that no model's entry. The sentence's form is one
+  // no reader holds, so kore.k cannot tell what it states at f(Vs): it may agree with the value,
+  // state another, apart one (no model, t836 (e)), or state nothing there. The equations' value is
+  // therefore not the end, and open would claim that the readings alone decide it (../SCHEMA.md
+  // 2.3): the answer is the ticket of the construct, the sentence kore.k does not read,
+  // KK-EQ-OFF-FORM, as at an uncovered application (uncoveredBy's first rule; one construct, one
+  // ticket wherever it stands, k-rust-a8's ruling of 2026-11-30, KDONETICKET). Before UNREADEQ the
+  // sentence was consulted only where no equation covers f(Vs) (cxUnread at uncovered), so beside
+  // a covering equation it was ignored and kore.k gave the equation's value where the text may
+  // have no model (READAND3's finding at c4142 and c4143, mutation
+  // unreadeq-unread-beside-equation-ignored). Where a sentence's form is read (the equation axioms,
+  // the equalities in each form section 6 holds, AUDIT4's \implies(P, \and(\equals, \top)) among
+  // them, the facts, the overload axioms and the sentences ovlInvRecord reads), its reader
+  // decides the value or the no model, and this test does not count it.
+  //   - The test is Bool-dispatched: cxUnread (the symbols of the sentences readAxiom does not take)
+  //     first, then, only where it holds, the sentences no reader takes (offSyms over the unread
+  //     part of cxSens: no simplification axiom, no readAxiom or ovlAxiom sentence, none ovlInvRecord
+  //     reads), less the constructor equations, which ctorEquality reads (gateRead counts them
+  //     unread for the split gate only, rule [t423-condnf-ctor-combined]).
+  //   - It fires only at a value the equations and equalities give, the empty value included
+  //     (coveredVal: vals, or the residual pResid of t409's classes). A no model stands: a
+  //     sentence added to a theory with no model leaves it none (every model of the larger theory
+  //     is one of the smaller). A fork is evaluated again under each reading and meets this test
+  //     there; any other stop is already no value of kore.k's.
+  syntax EvRes ::= coveredBy(Ctx, KoreSymbolId, Bool, EvRes) [function, total, symbol(coveredBy)]
+                 | offCovered(Bool, Bool, EvRes)              [function, total, symbol(offCovered)]
+  syntax Bool  ::= coveredVal(EvRes)                          [function, total, symbol(coveredVal)]
+  syntax Set   ::= offSyms(List, Map, Map)                    [function, total, symbol(offSyms)]   // cxSens, attributes, symbols
+  rule coveredBy(_, _, false, E) => E
+  rule coveredBy(Cx, F:KoreSymbolId, true, E) => offCovered(F in offSyms(cxSens(Cx), cxAt(Cx), cxSy(Cx)), coveredVal(E), E)
+  rule [unreadeq-covered-ticket]: offCovered(true, true, _) => evStop(unsupported(ticketOffForm()))
+  rule offCovered(true, false, E) => E
+  rule offCovered(false, _, E) => E
+  rule coveredVal(vals(_)) => true
+  rule coveredVal(evNeeds(pResid(_), _)) => true
+  rule coveredVal(_) => false [owise]
+  rule offSyms(.List, _, _) => .Set
+  rule offSyms(ListItem(stated(_, P:KorePattern, As)) L, At, Sy) => offSyms(L, At, Sy)
+    requires ctorEqAx(P, As, At, Sy)
+  rule offSyms(ListItem(stated(_, P:KorePattern, As)) L, At, Sy) => symsIn(P) |Set offSyms(L, At, Sy)
+    requires notBool ctorEqAx(P, As, At, Sy)
+  rule offSyms(ListItem(_) L, At, Sy) => offSyms(L, At, Sy) [owise]
 
   // The equalities of f at Vs (section 6), each judged as an equation is (jdgEq), against the
   // value R the equations give. An equality that applies states that its right side's value set
@@ -8748,7 +8799,7 @@ module KORE-NATIVE
   // An application at which no equation states a value and no equality applies, in this order:
   //   - a sentence this definition does not read applies f (unreadSyms): it may state something
   //     here, and open would claim that the readings alone decide the end, so unsupported
-  //     (KK-EQ-OFF-FORM);
+  //     (KK-EQ-OFF-FORM; at a covered application the same, coveredBy above, since UNREADEQ);
   //   - f's one-value fact is written: a value exists and the text names none
   //     (kk:t14-total-no-equation). The value is the unnamed application itself (unnamedValue),
   //     which the run carries; a match that reads which element it is answers silentAnswer

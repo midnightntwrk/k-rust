@@ -1549,6 +1549,14 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "depends on c4141's waived expectation: taken, g has no equality and c4141 answers the residual c(g(true), true) (READAND, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect), against its end c(false, true); once kore.k answers g's value there and the waiver goes, c4141 kills it again"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4144-unreadeq-forall-mirror-beside-equation/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-OFF-FORM"
+reason = "the end is nomodel(kk:t836-written-facts-no-denotation) (end.toml's argument: q, \\forall X. \\implies(\\equals(X, a), \\equals(c, f(X))), states f(a) = c beside e's f(a) = b, b and c apart, t836 (e)); no reader of kore.k takes q's form (a \\forall is read only as a constructor equation), so at f(a), which e covers, kore.k answers the construct's ticket (rule unreadeq-covered-ticket, UNREADEQ); before UNREADEQ it answered e's value, the finals b. The waiver goes once a reader takes q's form and decides the no model by value"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

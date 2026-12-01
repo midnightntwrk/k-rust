@@ -26,8 +26,10 @@
 #   f(a))) is read as the equality (rule [audit4-implies-and-top], through andTop's \top-first rule),
 #   and q is held as an equality of f, its right operand's head, under the premise \top (rule
 #   [audit4-equality-implies-and-top]); against e's value it is the no model of rule
-#   [t836-equality-against-equations]. What this control kills: audit4-implies-and-top-unread
-#   (MUTATIONS.toml) reads q as no equality; f(a) is then e's b, the finals b, against the no model.
+#   [t836-equality-against-equations]. What this control kills: unreadeq-unread-beside-equation-ignored
+#   (MUTATIONS.toml) reads q as no equality and, beside e's covering value, ignores it; f(a) is then e's
+#   b, the finals b, against the no model. audit4-implies-and-top-unread (q no equality alone) killed
+#   here before UNREADEQ; since, it answers KK-EQ-OFF-FORM (rule [unreadeq-covered-ticket]), no kill.
 
 [inputs]
 DEF = { "$file" = "c4143-readand-audit4-implies-and-top-mirrored.kore" }

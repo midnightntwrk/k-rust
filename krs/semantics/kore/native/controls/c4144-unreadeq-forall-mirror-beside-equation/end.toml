@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c4144-unreadeq-forall-mirror-beside-equation
+# (README.md, "Controls"; UNREADEQ): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4144-UNREADEQ-FORALL-MIRROR-BESIDE-EQUATION"
+argument = '''
+The text: native/controls/c4142-readand-audit4-implies-and-top's, with its sentence q written as
+the mirror under a premise behind a \forall prefix. At the one sort SortS{}, f a function symbol;
+e, the equation axiom f(X0) = b where X0 is a; q, \forall X. \implies(\equals(X, a), \equals(c,
+f(X))), which carries no attribute; the rewrite axiom d => f(a). Each constant denotes one element,
+and no two share one. The start is d.
+q is no equation axiom. kk:t12-eq-priority-owise [ruling.kore] keys an equation axiom on its
+written form, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)): "No other axiom is one, whatever it
+states" (2nd bullet). q is written as a \forall, so q is neither restricted nor a competitor, and it
+is "a sentence of the theory as written" (3rd bullet). What it states: an axiom holds in a model
+exactly where its pattern denotes the whole carrier at every valuation, and \forall X. P denotes
+the whole carrier exactly where P does at every value of X (\forall is the meet over X's values), so
+q holds exactly where \implies(\equals(X, a), \equals(c, f(X))) holds at every valuation: the
+universal closure every axiom carries, written out. At X = a's element the premise \equals(X, a)
+holds, so q states c = f(a), the mirror of c22's bare q under a premise that holds there.
+At a. e has no sibling and is unchanged: f(a) = b. q states f(a) = c. b and c are two elements, so
+no model makes the two values equal: "where it and an equation axiom of f, restricted, state values
+of one application that no model makes equal, the text has no model there" (t12's 3rd bullet). The
+text has no model; no reading of an entry bears on that, the facts used being written sentences
+(each constant's one value and the apartness of b and c).
+The end. The run reaches f(a) at d, so the end is no model. The entry that states it is
+kk:t836-written-facts-no-denotation: written value facts at one application, an applying equation
+against an applying written sentence that is no equation axiom, that no set satisfies (its clause
+(e), whose written sentence may be "a bare \equals of the application and a pattern, its mirror
+..., or either under a premise that holds there", reason (6e); the \forall prefix is the closure
+of the axiom's own variable, so q is the mirror under the premise \equals(X, a), which holds at
+a): nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`).
+How kore.k reads q (UNREADEQ): no reader takes q's form. eqsOf takes no \forall; equalitiesOf and
+readAxiom read the \forall form only as a constructor equation (ctorEqForm), and f is no
+constructor; factOf reads no \forall. So q is a sentence kore.k does not read that applies f, and
+f(a) is covered by e. kore.k answers the construct's ticket there, KK-EQ-OFF-FORM (rule
+[unreadeq-covered-ticket]), under FLOW.toml's expectation waiver; before UNREADEQ it answered e's
+value, the finals b, against the no model (the soundness hole READAND3 found: an unread sentence
+was consulted only at an application no equation covers). The ticket path is pinned here; no
+mutant is killed here, a ticket being no kill.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
