@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c1290-kdeqoff-hook-eq-false-unapplied (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1290-KDEQOFF-HOOK-EQ-FALSE-UNAPPLIED"
+argument = '''
+The text: B declared with hook{}("BOOL.Bool"); not at (B) : B declared with hook{}("BOOL.not") and
+and at (B, B) : B declared with hook{}("BOOL.and"), function, total and functional, as K's text
+declares notBool_ and _andBool_; constructors go and c of one argument at B, with their one-value
+and apart axioms written by hand; one sentence of the text's own, \implies(\top, not(X) =
+and(X, X)); and the rewrite axiom go => c(true), true a \dv of B. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. The hooks give not the negation and and the conjunction at every argument
+(kk:t405-hook-attribute A; domains.md's notBool_ and _andBool_ carry hook(BOOL.not) and
+hook(BOOL.and)), and B's elements are true and false, distinct, and no other
+(kk:t405-hook-attribute (D)).
+The sentence. Its premise holds everywhere, so it states not(b) = and(b, b) at every b of B. At
+b = true the hooks give false and true, distinct: the text states two values of one application
+there, and has no model (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4);
+kk:t193-hook-eq-user (3)), whatever the run applies.
+The end: nomodel("kk:t340-hook-eq-values"). The run applies neither not nor and; a theory with no
+model has no end in a model whatever its rules and its start. No unsettled entry bears.
+What this control kills. hook-eq-false-at-application-only (MUTATIONS.toml) answers the no model
+only where the run applies a symbol whose sentence is false (kore.k before KDEQOFF): go steps to
+c(true), final, the finals c(true), a value where the text has no model.
+'''
+
+[[end]]
+nomodel = "kk:t340-hook-eq-values"

@@ -14,18 +14,22 @@
 #   The values. For finite floats of one format, the divisor nonzero and the quotient no tie, F %Float G
 #   is f - n*g, n the integer nearest f/g, where that is a datum: 5.0 %Float 3.0 is -1.0 (5/3 nearest
 #   2) and -5.0 %Float 3.0 is 1.0 (-5/3 nearest -2) (kk:t536-float-rem-non-tie, settled, points 1 and
-#   3). Neither quotient is halfway between two integers, so the tie of kk:t146-float-rem-tie is not
-#   reached, and neither result is a zero.
+#   3). Neither quotient is halfway between two integers, so no tie is reached: the tie is
+#   kk:t146-float-rem-tie's, settled (2026-11-30) at the even integer, quotient-2, and does not bear on
+#   this end. Neither result is a zero, so kk:t809-float-rem-special-operands's zero-result-sign is not
+#   reached either, nor are its other points (no operand is a zero, an infinity or a NaN).
 #   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
-#   final (kk:t06-final-configuration). The end is {c(-1.0p53x11, 1.0p53x11)}, settled.
-#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rem
-#   (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), and such a gap is a kore.k ticket
-#   at that hook, never a reason to compute the hook in K: inside the ruled domain (one format, the
-#   divisor nonzero) kore.k answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM (fGap), the waiver of this
-#   control in native/FLOW.toml. That is open work; this end is the text's, which kore.k reaches when
-#   krust evaluates FLOAT.rem and the rule applying it tests t146's tie first. Once reached it tells the
-#   nearest integer from truncation (5.0 %Float 3.0 is 2.0 under fmod's truncated quotient) and the
-#   operand order.
+#   final (kk:t06-final-configuration). The end is {c(-1.0p53x11, 1.0p53x11)}, settled: the value the
+#   host gives at these operands, wherever a host evaluates FLOAT.rem as t536 states it.
+#   What kore.k answers today. Main's krust backend, kore.k's host, evaluates FLOAT.rem since
+#   FLOATBATCH (main d8946b7fab; crates/k-rust-backend/src/builtin/float.rs, remainder), but no rule of
+#   kore.k applies the hook yet, and a missing rule is never a reason to compute the hook in K: inside
+#   the ruled domain (one format, the divisor nonzero) kore.k answers
+#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM (fGap, fGapBy, which never asks the host), the waiver of this
+#   control in native/FLOW.toml. That is kore.k's open work; this end is the text's. The waiver goes once
+#   kore.k's rule applying FLOAT.rem inside the ruled domain, with t146's tie test, stands. Once
+#   reached the end tells the nearest integer from truncation (5.0 %Float 3.0 is 2.0 under fmod's
+#   truncated quotient) and the operand order.
 
 [inputs]
 DEF = { "$file" = "c1568-float-rem-host-unevaluated.kore" }

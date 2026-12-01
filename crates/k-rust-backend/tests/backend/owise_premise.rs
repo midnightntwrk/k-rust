@@ -19,6 +19,7 @@ use k_rust_kore::kore::parser::parse_definition;
 use crate::support::{
     internal_term,
     unstopped::{simplify, simplify_predicate_with_solver},
+    with_constructor_axioms,
 };
 
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
@@ -42,8 +43,9 @@ fn one_value_named(mode: ReadingMode) -> NamedReadings {
 
 /// A definition of module `M` at the one sort `SortS{}`: the constructor constants `Lbla` to
 /// `Lbld`, `Lblone` and `Lbltwo`, each with its one-value sentence (form F1) as a kompiled text
-/// writes it, the function `Lblf` of `arity` arguments, the rewrite axiom d => `start`, and
-/// `axioms`.
+/// writes it, with kompile's no-confusion and injectivity sentences (forms F2 and F3,
+/// [`with_constructor_axioms`]), the function `Lblf` of `arity` arguments, the rewrite axiom
+/// d => `start`, and `axioms`.
 fn definition(arity: usize, start: &str, axioms: &[String]) -> BackendDefinition {
     let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
     for constant in ["Lbla", "Lblb", "Lblc", "Lbld", "Lblone", "Lbltwo"] {
@@ -67,8 +69,11 @@ fn definition(arity: usize, start: &str, axioms: &[String]) -> BackendDefinition
         text.push('\n');
     }
     text.push_str("endmodule []\n");
-    BackendDefinition::internalize(&parse_definition(&text).expect("the text parses"), "M")
-        .expect("the text loads")
+    BackendDefinition::internalize(
+        &with_constructor_axioms(parse_definition(&text).expect("the text parses")),
+        "M",
+    )
+    .expect("the text loads")
 }
 
 /// The binders `X0 ∈ patterns[0]`, ... of an equation, ending in `\top`.

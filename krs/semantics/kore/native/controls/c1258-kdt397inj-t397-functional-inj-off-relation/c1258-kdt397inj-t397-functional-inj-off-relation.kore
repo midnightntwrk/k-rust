@@ -1,0 +1,17 @@
+[]
+module C1258-KDT397INJ-T397-FUNCTIONAL-INJ-OFF-RELATION
+  sort SortS{} []
+  sort SortT{} []
+  sort SortU{} []
+  // the text's one injection symbol, carrying functional{}() besides sortInjection{}()
+  symbol inj{From, To}(From) : To [functional{}(), sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblgo{}() : SortU{} []
+  symbol Lblc{}(SortT{}) : SortU{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblc{}(K0:SortT{}))) []
+  axiom{} \not{SortU{}} (\and{SortU{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // no subsort sentence of S < T, or of any pair, is written
+  axiom{} \rewrites{SortU{}} (Lblgo{}(), Lblc{}(inj{SortS{}, SortT{}} (Lbla{}()))) []
+endmodule []

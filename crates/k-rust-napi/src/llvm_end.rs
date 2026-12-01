@@ -43,11 +43,12 @@ pub fn normalize_llvm_end(
 
 /// [`normalize_llvm_end`] with each Float domain value in kore.k's spelling
 /// (`k_rust::llvm_wrap::FloatSpelling::KoreK`): `floats` gives `{sort, written, canonical}` with
-/// `canonical` that spelling, and a NaN or an infinity is kept as written.
+/// `canonical` that spelling (for an above-range literal, its own rational's exact decimal and
+/// `pNxM`), and a NaN or an infinity is kept as written.
 ///
 /// # Errors
 ///
-/// As [`normalize_llvm_end`], and a Float `\dv` above range or with no canonical text.
+/// As [`normalize_llvm_end`], and a Float `\dv` with no canonical text.
 pub fn normalize_llvm_end_kore_spelling(
     definition_text: &str,
     end_text: &str,
@@ -72,8 +73,9 @@ fn normalize_llvm_end_spelled(
     Ok(json!({ "finals": finals, "floats": floats_json(&end.floats) }).to_string())
 }
 
-/// The end `finals_json` (each a KORE JSON v1 pattern) at the end's sort `sort_json` (a KORE JSON
-/// v1 sort) of a case whose definition is `definition`, as JSON `{finals, floats}`:
+/// The end `finals_json` (each a KORE JSON v1 pattern) of the start `start_json` (a KORE JSON v1
+/// pattern) at the end's sort `sort_json` (a KORE JSON v1 sort) of a case whose definition is
+/// `definition`, as JSON `{finals, floats}`:
 ///
 /// 1. in each final, every `\dv` at a sort `definition` declares with `hook{}("FLOAT.Float")` is
 ///    written in kore.k's spelling of its value (`k_rust::llvm_wrap::respell_float_dvs` with
@@ -82,27 +84,36 @@ fn normalize_llvm_end_spelled(
 ///    respelled, `{sort, written, canonical}`, once per sort and text, as
 ///    [`normalize_llvm_end_kore_spelling`]'s `floats` does;
 /// 2. the respelled finals are put in the normal form of a conditioned end under `definition`'s
-///    collection laws (`kore::end_form::normalize_end`), so finals told apart only by two
-///    spellings of one Float value are merged. `finals` holds them as KORE JSON v1 documents
-///    (strings).
+///    collection laws (`kore::end_form::normalize_end`, the start's free variables kept as
+///    written), so finals told apart only by two spellings of one Float value are merged.
+///    `finals` holds them as KORE JSON v1 documents (strings).
 ///
 /// # Errors
 ///
 /// A document that is no pattern, `sort_json` no sort; a `\dv` at a sort `definition` does not
-/// declare or at a sort variable; and a Float `\dv` above range or unreadable, naming it and why.
+/// declare or at a sort variable; a Float `\dv` that is unreadable, naming it and why; and a
+/// final with a free variable that is not the start's, an unbound name.
 pub fn normalize_end_kore_spelling(
     definition: &Definition,
     sort_json: &str,
     finals_json: &[String],
+    start_json: &str,
 ) -> Result<String, String> {
     let sort = validity::read_sort_json(sort_json).map_err(|error| error.to_string())?;
+    let start = kore_json::from_str(start_json).map_err(|error| error.to_string())?;
     let written = finals_json
         .iter()
         .map(|document| kore_json::from_str(document).map_err(|error| error.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
     let (respelled, floats) = respell_float_dvs(definition, &written, FloatSpelling::KoreK)
         .map_err(|refusal| refusal.0)?;
-    let normal = end_form::normalize_end(&sort, &respelled, &CollectionLaws::of(definition));
+    let normal = end_form::normalize_end(
+        &sort,
+        &respelled,
+        &start,
+        &CollectionLaws::of(definition),
+    )
+    .map_err(|unbound| unbound.to_string())?;
     let finals = documents(&normal)?;
     Ok(json!({ "finals": finals, "floats": floats_json(&floats) }).to_string())
 }

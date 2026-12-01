@@ -19,6 +19,10 @@
 //! [[cost]]
 //! mode = "refusal or remote/special literal"
 //! bound = "lexical and suffix/magnitude analysis and Other::plan before expensive exact conversion; zero format fields name no element, fields of one are uncomputed, and a plan beyond MAX_FLOAT_CANONICAL_BITS is refused. The estimator does not perform Plan::text's rounding or decimal expansion"
+//!
+//! [[cost]]
+//! mode = "kore_k_float_text of an above-range literal"
+//! bound = "the classification above, then O(O) text work writing the literal's exact rational D * 10^Q in full: O is about |D| + max(Q, 0) bytes, exponential in the exponent field's length, with no bound of its own; a huge exponent meets the run's memory or time bound"
 //! ```
 //!
 //! The canonical text of a `Float` domain value: one text per value, in every format.
@@ -36,13 +40,14 @@
 //! A literal is above range when its exact value, rounded to the format's precision with an
 //! unbounded exponent under roundTiesToEven, exceeds the format's largest finite value `MAX` in
 //! magnitude: IEEE 754's overflow condition ([`exceeds_largest_finite`]; at every format k-rust
-//! computes, `|x| >= T = MAX + 1/2 ulp(MAX)`, inclusive). Such a literal names no value of the
-//! format: the registry row `float-literal-above-range` (kk:t90-float-literal-forms,
-//! `out-of-range-literal`) is decided `rest`, under which a consumer computes no value for it.
+//! computes, `|x| >= T = MAX + 1/2 ulp(MAX)`, inclusive). Which value such a literal names is
+//! the registry row `float-literal-above-range` (kk:t90-float-literal-forms,
+//! `out-of-range-literal`), whose decided default `overflow-to-infinity` reads it as the infinity
+//! of its sign; the text names none, and a consumer reads the row where it computes with one.
 //! It is classified when it is read, on its exact rational, never on a canonical decimal, and is
 //! kept as a term of its own, keyed by its format and its exact rational: its above-range text
-//! (below). It is never read as an infinity. Every other literal rounds to nearest, so one
-//! between `MAX` and `T` reads as `MAX`.
+//! (below). This module never reads it as an infinity; the backend's hooks do so, recording the
+//! reading. Every other literal rounds to nearest, so one between `MAX` and `T` reads as `MAX`.
 //!
 //! The canonical text of a value is:
 //! - binary32 and binary64: the text the Float hooks write (`canonical_f32`, `canonical_f64`:
@@ -144,21 +149,17 @@ pub enum KoreKFloatRefusal {
     /// The literal names an infinity: which value an infinity token names is open in kore.k
     /// (its writer, `floatDv`, answers a ticket there), so a final holding one is left raw.
     Infinity,
-    /// The literal is above range (the row `float-literal-above-range`, the module
-    /// documentation): it names no value of its format, so there is no value to write.
-    AboveRange,
     /// The literal has no canonical text ([`canonical_float_text`]): it is outside FLOAT-SYNTAX,
     /// its suffix names no format, or k-rust declines its format or its size.
     Unreadable(FloatTextRefusal),
 }
 
 impl KoreKFloatRefusal {
-    /// The refusal's kind, one word: `nan`, `infinity`, `above-range` or `unreadable`.
+    /// The refusal's kind, one word: `nan`, `infinity` or `unreadable`.
     pub fn kind(self) -> &'static str {
         match self {
             Self::NaN => "nan",
             Self::Infinity => "infinity",
-            Self::AboveRange => "above-range",
             Self::Unreadable(_) => "unreadable",
         }
     }
@@ -174,10 +175,6 @@ impl std::fmt::Display for KoreKFloatRefusal {
             Self::Infinity => write!(
                 formatter,
                 "the literal names an infinity, which kore.k's writer leaves open"
-            ),
-            Self::AboveRange => write!(
-                formatter,
-                "the literal is above range and names no value of its format (float-literal-above-range)"
             ),
             Self::Unreadable(refusal) => {
                 write!(
@@ -210,6 +207,17 @@ impl std::error::Error for KoreKFloatRefusal {}
 /// gives `0.100000001490116119384765625p24x8`. This is the form kore.k's writer (`floatDv`)
 /// writes.
 ///
+/// An above-range literal (the module documentation) is written the same way from its own
+/// rational, with no rounding: `-` when it is negative (a written `+` is dropped), then its exact
+/// decimal `D * 10^Q` (`D` without leading or trailing zeros), the integer written in full and
+/// `.0` when `Q >= 0`, else its integer part, `.` and its `-Q` fractional digits, the last one
+/// nonzero; then `pNxM`. Every reading of kk:t90-float-literal-forms's `out-of-range-literal` is a
+/// function of the literal's rational and format, which this text keeps, so it is faithful under
+/// each of them, and it is one text per rational and format: `1.0e39f`, `10.0e38f` and
+/// `1.e39p24x8` all give `1` and 39 zeros, then `.0p24x8`. kore.k's writer (rule
+/// `t90-out-of-range-canonical-spelling`) writes the same text. It is not a value's spelling and
+/// says nothing of what the literal names.
+///
 /// It is meant for normalising a backend's Float finals, which are texts of values in binary32
 /// or binary64, into kore.k's spelling so that two ends compare by value. It is not a decision of
 /// what a literal names. The value is read as [`canonical_float_text`] reads it, which is not
@@ -219,8 +227,9 @@ impl std::error::Error for KoreKFloatRefusal {}
 /// - a signed mantissa with no integer part, `+.5` and `-.5`: outside FLOAT-SYNTAX here, so
 ///   refused as unreadable; kore.k's reader reads them by t90's prose form;
 /// - a format other than binary32 and binary64: computed here; kore.k's reader tickets it;
-/// - a literal beyond [`MAX_FLOAT_CANONICAL_BITS`]: refused here as unreadable, where kore.k's
-///   reader has no such limit.
+/// - a literal beyond [`MAX_FLOAT_CANONICAL_BITS`]: it names a value, which k-rust declines to
+///   write because its text is beyond that resource bound of the build (ruling a8); the refusal
+///   keeps the kind `Unreadable` and names the bound, and kore.k's reader has no such limit.
 ///
 /// A backend's finals avoid the last three by construction (standard formats, at most 17
 /// significant digits). The first does not arise either: a final is the value's decimal rounded to
@@ -230,22 +239,31 @@ impl std::error::Error for KoreKFloatRefusal {}
 /// # Errors
 ///
 /// A NaN and an infinity, which are written by no spelling here ([`KoreKFloatRefusal::NaN`] and
-/// [`KoreKFloatRefusal::Infinity`] say why); an above-range literal, which names no value; and a
-/// literal [`canonical_float_text`] refuses.
+/// [`KoreKFloatRefusal::Infinity`] say why), and a literal [`canonical_float_text`] refuses.
 pub fn kore_k_float_text(token: &str) -> Result<String, KoreKFloatRefusal> {
     use KoreKFloatRefusal as Refused;
     let unreadable = Refused::Unreadable;
+    // An above-range literal's own rational, written in full. The writing adds no size bound: K's
+    // text bounds no literal's exponent, so a huge one meets the run's memory or time bound, not a
+    // refusal. (The reading before it, `Other::plan` and `Other::remote`, still declines digits
+    // beyond MAX_FLOAT_CANONICAL_BITS and a decimal exponent of more than 20 digits.)
+    let above_range = |other: &Other<'_>| {
+        let Magnitude::Finite { digits, exponent } = &other.magnitude else {
+            unreachable!("an above-range literal is finite")
+        };
+        kore_k_text(other.negative, Some((digits, exponent)), &other.suffix())
+    };
     let binary = |value: Option<(bool, bool, bool, BigUint, i64)>,
                   body: &str,
                   precision: u32,
                   exponent_bits: u32| {
         let Some((nan, infinite, negative, significand, quantum)) = value else {
-            return Err(
-                match binary_above_range_text(body, precision, exponent_bits).map_err(unreadable)? {
-                    Some(_) => Refused::AboveRange,
-                    None => unreadable(FloatTextRefusal::NotALiteral),
-                },
-            );
+            return match binary_above_range_text(body, precision, exponent_bits)
+                .map_err(unreadable)?
+            {
+                Some(_) => Ok(above_range(&binary_other(body, precision, exponent_bits))),
+                None => Err(unreadable(FloatTextRefusal::NotALiteral)),
+            };
         };
         if nan {
             return Err(Refused::NaN);
@@ -268,7 +286,7 @@ pub fn kore_k_float_text(token: &str) -> Result<String, KoreKFloatRefusal> {
             match other.plan().map_err(unreadable)?.named() {
                 Named::NaN => Err(Refused::NaN),
                 Named::Infinity => Err(Refused::Infinity),
-                Named::AboveRange => Err(Refused::AboveRange),
+                Named::AboveRange => Ok(above_range(&other)),
                 Named::Zero => Ok(kore_k_text(other.negative, None, &suffix)),
                 Named::Decimal { digits, exponent } => Ok(kore_k_text(
                     other.negative,
@@ -323,17 +341,20 @@ fn binary64_parts(value: f64) -> (bool, bool, bool, BigUint, i64) {
 
 /// kore.k's spelling ([`kore_k_float_text`]) of the value of sign `negative` whose magnitude is
 /// `digits * 10^exponent` (`digits` without leading or trailing zeros), or zero for `None`,
-/// followed by `suffix`.
+/// followed by `suffix`. A value's exponent is within [`MAX_FLOAT_CANONICAL_BITS`]; an
+/// above-range literal's is bounded by nothing, and a text longer than the address space holds is
+/// a stop of the host's memory, not a refusal.
 fn kore_k_text(negative: bool, decimal: Option<(&str, &BigInt)>, suffix: &str) -> String {
     let sign = if negative { "-" } else { "" };
     let Some((digits, exponent)) = decimal else {
         return format!("{sign}0.0{suffix}");
     };
+    let length = "a text of that length exceeds the address space";
     if !exponent.is_negative() {
-        let zeros = exponent.to_usize().expect("within the bound");
+        let zeros = exponent.to_usize().expect(length);
         return format!("{sign}{digits}{}.0{suffix}", "0".repeat(zeros));
     }
-    let places = exponent.magnitude().to_usize().expect("within the bound");
+    let places = exponent.magnitude().to_usize().expect(length);
     let padded = format!("{digits:0>width$}", width = places + 1);
     let (whole, fraction) = padded.split_at(padded.len() - places);
     format!("{sign}{whole}.{fraction}{suffix}")

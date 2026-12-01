@@ -1798,17 +1798,43 @@ mod tests {
         assert!(registry_is_empty());
     }
 
+    /// The stack of the threads the tests below the red zone start: enough for the descent of
+    /// [`below_the_red_zone`] and the work under it.
+    const BELOW_THE_RED_ZONE_THREAD: usize = 1 << 20;
+
+    /// Run `work` with less than `STACK_RED_ZONE` bytes of this thread's stack left, descending
+    /// in frames of 4 KiB until it is so. A thread's requested stack size does not place it there:
+    /// the system raises a request to its own minimum, which is the zone itself on aarch64 Linux
+    /// (glibc's `PTHREAD_STACK_MIN` is 128 KiB there, 16 KiB on x86_64), with a page and the static
+    /// TLS on top, so a thread asked for 64 KiB starts above the zone and runs its work inline.
+    fn below_the_red_zone<R>(work: impl FnOnce() -> R) -> R {
+        fn descend<R, F: FnOnce() -> R>(work: F) -> R {
+            if stack_exhausted() {
+                return work();
+            }
+            let frame = std::hint::black_box([0_u8; 4096]);
+            let result = descend(work);
+            std::hint::black_box(&frame);
+            result
+        }
+        assert!(
+            remaining_stack().is_some(),
+            "the bounds of this thread's stack are known"
+        );
+        descend(work)
+    }
+
     /// A stack stop minted inside a budget's scope is recorded there, even when a site dismisses
     /// it before it reaches the scope's caller.
     #[cfg(not(target_family = "wasm"))]
     #[test]
     fn a_poll_budget_records_a_dismissed_stack_stop() {
         let record = std::thread::Builder::new()
-            .stack_size(64 * 1024)
+            .stack_size(BELOW_THE_RED_ZONE_THREAD)
             .spawn(|| {
                 with_poll_budget(u64::MAX, MANUAL, || {
                     with_segment_budget(0, || {
-                        with_stack_headroom(|| Ok::<_, Stop>(()))
+                        below_the_red_zone(|| with_stack_headroom(|| Ok::<_, Stop>(())))
                             .expect_err("the thread's budget refuses a segment")
                             .forgo_refinement();
                     });
@@ -1883,8 +1909,8 @@ mod tests {
                 .map(Stop::into_cause)
         };
         let exhausted = std::thread::Builder::new()
-            .stack_size(64 * 1024)
-            .spawn(move || with_segment_budget(0, headroom))
+            .stack_size(BELOW_THE_RED_ZONE_THREAD)
+            .spawn(move || with_segment_budget(0, || below_the_red_zone(headroom)))
             .unwrap()
             .join()
             .unwrap();

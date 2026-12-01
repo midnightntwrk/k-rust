@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2137-t332fix-odd-rest-splits.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1940-kdv2-t332-odd-terms-only's, without Pgm's no-junk sentence (below). So: Exp with Int
+#   below it, the constructor production dblExp at (Exp) : Exp and its more specific overload, the total
+#   function dblInt at (Int) : Int, their overload axiom dblExp(inj{Int, Exp}(K0)) =
+#   inj{Int, Exp}(dblInt(K0)), dblInt's equation dblInt(I) = 2 *Int I (_*Int_ by its hook attribute
+#   INT.mul), Exp's no-junk axiom (kk:t332-ovl-fun-lhs-int kore.txt:106), dblExp's same-constructor
+#   axiom, run and done at Pgm with their one-value, same-constructor and apart axioms, and the two
+#   rewrite axioms at Pgm: (1) run(dblExp(V)) => done(0), and (2) run(W) => done(1) with owise{}(). The
+#   start is run(inj{Int, Exp}(3)), c1940's.
+#   The strict end, as c1940's argues it. (2) is tried at run(inj(3)) only where (1) does not apply
+#   (kk:t04-rule-priority-owise), so the end turns on whether some element v of Exp has dblExp(v) =
+#   inj(3) (t332 (2)). No injected integer does: dblExp(inj(i)) = inj(dblInt(i)) = inj(2 *Int i) (t332
+#   (1); kk:t11-eq-applies; domains.md:1232), and 2 *Int i is never 3. Whether an element of Exp outside
+#   the injected integers does, the text does not state (t332 (3): the model whose Exp holds v1, v2, ...
+#   with dblExp(v1) = inj(3) and dblExp(v(k+1)) = vk keeps dblExp injective and satisfies Exp's no-junk
+#   axiom; Pgm's, left out here, says nothing of Exp). That is t332's open point, and its readings part
+#   the end: terms-only gives {done(1)}; rest gives, per interpretation, done(1) where no element of Exp
+#   is taken to inj(3) and done(0) where one is, which one list writes (kk:t423-unstated-fact-
+#   conditional-end (6)(ii), (7); ../SCHEMA.md 2.3's W1 and W2; k-rust-a8's rulings of 2026-11-30,
+#   CONDEND2 and CUTVAR): \and(done(0), \ceil(\and(run(inj(3)), \exists V. run(dblExp(V))))) and
+#   \and(done(1), \not(\ceil(\and(run(inj(3)), \exists V. run(dblExp(V)))))). So the strict end is open
+#   on kk:t332-ovl-fun-lhs-int (../SCHEMA.md 2.3); no other entry's point is met (t331, t11, t02, t04
+#   and t06 are settled).
+#   The default end. The registry decides overloading-constructor-in-left-side = terms-only (rel51,
+#   kcore/open-points.toml): under constructor-terms-finite's generated (kk:t710-ctor-terms-finite) an
+#   element of Exp is built finitely from inj and dblExp, and dblExp(inj(i)) = inj(2 *Int i), so by
+#   induction every element of Exp is an injected integer and none is taken by dblExp to inj(3). So (1)
+#   does not apply at run(inj(3)), (2) does, and run(inj(3)) steps to done(1) alone
+#   (kk:t02-step-successors); done(1) is apart from every run-term (the written \not of done and run), so
+#   no left side holds it, and it is final (kk:t06-final-configuration). The [default_end] is {done(1)},
+#   c1940's.
+#   Why Pgm's no-junk sentence is left out. It is what this control is for. kore.k counts that sentence
+#   one no reader takes, and it applies run, which the left side and the state apply, so section 5b
+#   keeps any ticket at run(inj(3)) on its account (rule [t423-condnf-unread]; k-rust-a8's ruling of
+#   2026-11-30, SPLITGATE2). At c1940, which holds it, a kore.k that reads t332 as rest (mutation
+#   t332-rest-taken: rule [t332-terms-only] answering the unstated fact's ticket) therefore answers
+#   KK-WAVE0-L3-UNSTATED, a ticket and no kill (a8's OVERASK ruling). Here nothing unread bears (since
+#   T332READ step 4b the overload axiom and Exp's no-junk sentence are counted read, kore.k section 3b,
+#   ovlInvSens), so the mutant's ticket is split on and it answers rest's conditioned list above, a
+#   value that differs from the default end by meaning: this control kills t332-rest-taken (krust krun
+#   of the mutant's kore.k plus answer.ts, 2026-11-30). Leaving the sentence out removes no fact either
+#   end reads: it states that every element of Pgm is a done-term or a run-term, and the finals are
+#   done-terms in every model either way.
+#   kore.k gives {done(1)} (krust krun of the T332FIX branch's kore.k plus answer.ts, 2026-11-30), by
+#   [t332-terms-only] as at c1940.
+
+[inputs]
+DEF = { "$file" = "c2137-t332fix-odd-rest-splits.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2137-T332FIX-ODD-REST-SPLITS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

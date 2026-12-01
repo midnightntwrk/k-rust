@@ -141,11 +141,11 @@ gen_invariants() {
   return 0
 }
 
-# libs_gen_ill_typed DIR: KRS IMP with an ill-typed `assign` (krs-imp-ill-typed.py beside libs.sh), with
+# libs_gen_ill_typed DIR: KRS IMP with an ill-typed `assign` (krs-imp-ill-typed.ts beside libs.sh), with
 # the sidecar, into DIR (namespace KrsImp, so its Terms.lean equals krsimp's): the generated proof of the
 # declared cell type must fail at `KRS-IMP.assign` (the gate's negative check).
 libs_gen_ill_typed() {
-  python3 -I "$LIBS_DIR/krs-imp-ill-typed.py" "$KRS/definition.kore" "$1/definition.kore" &&
+  bun "$LIBS_DIR/krs-imp-ill-typed.ts" "$KRS/definition.kore" "$1/definition.kore" &&
   "$G" gen --kore "$1/definition.kore" --out "$1" --name KrsImp --prelude ../../lean \
     --open-obligations "$1/open-obligations.txt" --sidecar "$KRS/k2lean-sidecar.json"
 }
@@ -286,7 +286,7 @@ inv_lib() { # DIR NAME [keep]: a library built only as far as its invariant need
 
 negative_ill_typed() {
   phase "negative"
-  # KRS IMP with an ill-typed `assign` (tests/krs-imp-ill-typed.py): the sidecar's `Preserved` proof
+  # KRS IMP with an ill-typed `assign` (tests/krs-imp-ill-typed.ts): the sidecar's `Preserved` proof
   # must fail, and name the rule (as the open case and in the build error); measured/negative.toml
   # records what happened
   local NEG=$T/negative/krsimp-ill-typed neg_built=false k last

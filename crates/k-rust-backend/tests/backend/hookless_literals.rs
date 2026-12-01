@@ -17,7 +17,7 @@ use k_rust_backend::rewrite::{
 use k_rust_backend::simplify::SimplificationError;
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::internal_term;
+use crate::support::{internal_term, with_constructor_axioms};
 
 const POINT: OpenPoint = OpenPoint::HOOKLESS_TOKEN_LITERAL;
 const DISTINCT: (&str, &str) = ("hookless-token-literal", "distinct-elements");
@@ -82,7 +82,10 @@ const RULES: &str = r#"
 
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{PRELUDE}\n{RULES}\n{axioms}\nendmodule []\n");
-    let syntax = parse_definition(&source).expect("the definition parses");
+    // kompile's no-confusion and injectivity sentences for the constructors, so a match or a
+    // definedness question that fails only at hookless literals reads that point alone, not
+    // kk:t396-ctor-attribute-alone as well.
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 

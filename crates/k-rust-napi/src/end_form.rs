@@ -18,22 +18,27 @@ fn read_finals(finals_json: &[String]) -> Result<Vec<k_rust::kore::ast::Pattern>
 
 #[napi]
 impl NativeKoreDefinition {
-    /// The normal form of the end `finals_json` (each a KORE JSON v1 pattern) at the end's sort
-    /// `sort_json` (a KORE JSON v1 sort), under this definition's collection laws
-    /// (`kore::end_form::normalize_end`): each final's normal form, then the list stage (an
-    /// `\or` at the end's sort split into finals, `\bottom` at it dropped, each final's variables
-    /// renamed in order of first occurrence, duplicates merged, the list in one order). The finals are returned as KORE JSON v1 documents. Throws where a
-    /// document is no pattern, or `sort_json` no sort.
+    /// The normal form of the end `finals_json` (each a KORE JSON v1 pattern) of the start
+    /// `start_json` (a KORE JSON v1 pattern) at the end's sort `sort_json` (a KORE JSON v1 sort),
+    /// under this definition's collection laws (`kore::end_form::normalize_end`): each final's
+    /// normal form, then the list stage (an `\or` at the end's sort split into finals, `\bottom`
+    /// at it dropped, each final's bound variables renamed `VarAlpha<n>` and the start's free
+    /// variables kept as written, duplicates merged, the list in one order). The finals are
+    /// returned as KORE JSON v1 documents. Throws where a document is no pattern, `sort_json` no
+    /// sort, or a final has a free variable that is not the start's (an unbound name).
     #[napi(js_name = "normalizeEnd")]
     pub fn normalize_end(
         &self,
         sort_json: String,
         finals_json: Vec<String>,
+        start_json: String,
     ) -> Result<Vec<String>> {
         let sort = validity::read_sort_json(&sort_json).map_err(napi_error)?;
         let finals = read_finals(&finals_json)?;
+        let start = kore_json::from_str(&start_json).map_err(napi_error)?;
         let laws = CollectionLaws::of(&self.definition);
-        end_form::normalize_end(&sort, &finals, &laws)
+        end_form::normalize_end(&sort, &finals, &start, &laws)
+            .map_err(napi_error)?
             .iter()
             .map(|pattern| kore_json::to_string(pattern).map_err(napi_error))
             .collect()
@@ -45,27 +50,42 @@ impl NativeKoreDefinition {
     /// `finals` KORE JSON v1 documents (strings), `floats` each value respelled, `{sort, written,
     /// canonical}`, as `normalizeLlvmEndKoreSpelling` gives them. Throws where a document is no
     /// pattern, `sort_json` no sort, a `\dv` is at an undeclared sort or a sort variable, or a
-    /// Float `\dv` is above range or unreadable.
+    /// Float `\dv` is unreadable, or a final has a free variable that is not the start's. An
+    /// above-range Float is written as its own rational's exact decimal and `pNxM`.
     #[napi(js_name = "normalizeEndKoreSpelling")]
     pub fn normalize_end_kore_spelling(
         &self,
         sort_json: String,
         finals_json: Vec<String>,
+        start_json: String,
     ) -> Result<String> {
-        crate::llvm_end::normalize_end_kore_spelling(&self.definition, &sort_json, &finals_json)
-            .map_err(napi_error)
+        crate::llvm_end::normalize_end_kore_spelling(
+            &self.definition,
+            &sort_json,
+            &finals_json,
+            &start_json,
+        )
+        .map_err(napi_error)
     }
 
-    /// Whether the written end `finals_json` at the end's sort `sort_json` is in normal form up
-    /// to the names of its variables (`kore::end_form::is_normal_end`): its normal form is the
-    /// written finals each with its variables renamed on its own and no law applied, the list's
-    /// order not counted. Throws where a document is no pattern, or `sort_json` no sort.
+    /// Whether the written end `finals_json` of the start `start_json` at the end's sort
+    /// `sort_json` is in normal form up to the names of its bound variables
+    /// (`kore::end_form::is_normal_end`): its normal form is the written finals each with its
+    /// bound variables renamed, the start's free variables kept, and no law applied, the list's
+    /// order not counted. Throws where a document is no pattern, `sort_json` no sort, or a final
+    /// has a free variable that is not the start's.
     #[napi(js_name = "isNormalEnd")]
-    pub fn is_normal_end(&self, sort_json: String, finals_json: Vec<String>) -> Result<bool> {
+    pub fn is_normal_end(
+        &self,
+        sort_json: String,
+        finals_json: Vec<String>,
+        start_json: String,
+    ) -> Result<bool> {
         let sort = validity::read_sort_json(&sort_json).map_err(napi_error)?;
         let finals = read_finals(&finals_json)?;
+        let start = kore_json::from_str(&start_json).map_err(napi_error)?;
         let laws = CollectionLaws::of(&self.definition);
-        Ok(end_form::is_normal_end(&sort, &finals, &laws))
+        end_form::is_normal_end(&sort, &finals, &start, &laws).map_err(napi_error)
     }
 }
 

@@ -6918,9 +6918,13 @@ mod tests {
         assert!(matches.iter().all(|found| found.constraints.is_empty()));
     }
 
+    /// `initial` is apart from `final1` and `final2` by `constructor{}()` alone (no sentence of
+    /// [`definition`] states it), so the alternatives are refuted in a default scope, which
+    /// records kk:t396's `constructors-unless-equated`.
     #[test]
     fn disjunction_matching_returns_top_only_for_an_exact_alternative() {
         let definition = definition();
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let target = initial(&definition);
         let absent = [
             pattern(&definition, "final1{}()"),
@@ -6942,6 +6946,10 @@ mod tests {
                 substitution: Substitution::new(),
                 constraints: Vec::new(),
             }]
+        );
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED]
         );
     }
 

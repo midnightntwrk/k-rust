@@ -1,0 +1,16 @@
+[]
+module C2092-NONGROUND-START-STEPS
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} []
+  symbol Lblwrap{}(SortT{}) : SortP{} []
+  symbol Lbldone{}() : SortP{} []
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblwrap{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lbldone{}())) []
+  // no element is both a wrap-term and done
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblwrap{}(X0:SortT{}), Lbldone{}())) []
+  // r: wrap(X) => done
+  axiom{} \rewrites{SortP{}} (Lblwrap{}(X:SortT{}), Lbldone{}()) []
+endmodule []

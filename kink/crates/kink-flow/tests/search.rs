@@ -26,8 +26,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -1827,7 +1827,11 @@ note = "right-hand side"
     #[ignore = "kink"]
     fn a_pattern_narrowing_is_unkillable_and_a_rewrite_narrowing_is_killed() {
         let dir = scratch("narrowing");
-        fs::write(dir.join("narrow.k"), include_str!("narrowing/narrow.k")).unwrap();
+        fs::write(
+            dir.join("narrow.k"),
+            kink_patch::repo::repo_text("kink/crates/kink-flow/tests/narrowing/narrow.k"),
+        )
+        .unwrap();
         let manifest = dir.join("FLOW.toml");
         fs::write(
             &manifest,

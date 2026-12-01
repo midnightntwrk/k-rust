@@ -1,0 +1,18 @@
+[]
+module C2202-FNARGS-BARE-BESIDE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // h carries function{}() and, beside it, a function attribute written with an argument
+  symbol Lblh{}(SortS{}) : SortS{} [function{}(), function{}("x"), total{}()]
+  symbol Lblk{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lbla{}()), Lblh{}(Lbla{}())) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblk{}(Lbla{}())) []
+endmodule []

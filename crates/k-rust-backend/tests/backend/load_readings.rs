@@ -51,7 +51,7 @@ use k_rust_backend::{
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
-use crate::support::internal_term;
+use crate::support::{internal_term, with_constructor_axioms};
 
 /// The attributes of the plain value production `vp`: `anywhere` without `function` or
 /// `functional`, whose definedness no sentence states.
@@ -125,7 +125,10 @@ module MAIN
   ) [label{{}}("go-claim")]
 endmodule []"#
     );
-    let syntax = parse_definition(&source).expect("the fixture parses");
+    // A frontend's emission states its constructors' no-confusion and injectivity sentences
+    // (`support::with_constructor_axioms`): the runs separate and decompose `z`, `s`, `m`,
+    // `start`, `begin` and `hold` by a written sentence, not by kk:t396-ctor-attribute-alone.
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the fixture parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
 }
 
@@ -940,7 +943,8 @@ module MAIN
   ) [label{{}}("allow"), owise{{}}()]
 endmodule []"#
     );
-    let syntax = parse_definition(&source).expect("the fixture parses");
+    // Kompile's constructor sentences, as in [`definition`].
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the fixture parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
 }
 

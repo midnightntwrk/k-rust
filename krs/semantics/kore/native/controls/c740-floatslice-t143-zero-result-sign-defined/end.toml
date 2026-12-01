@@ -11,19 +11,23 @@ and c of one argument; the one-value axioms of go, of every c-term and of d; the
 and the two rewrite axioms go => c(mul(0.0f, -2.0f)) and c(X) => d, each literal a \dv of F. No name
 is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The value of mul(0.0f, -2.0f). The exact product of 0.0f and -2.0f (binary32) is 0: the sentences
-state the value 0 (1556-1559), which both zeros of the format have (1638), and no sentence names
-which. That is no case of kk:t143-float-special-operands's point zero-result-sign as the registry
-decides it (parameter float-zero-result-sign; q-floatm, measured): the row is the sign of a zero
-result of +Float and -Float, and its picks speak of sums and differences alone. No other row names
-the sign of an exact zero product, so the point is undecided, and kore.k answers its ticket
-(HOOK-PLAN rule 2; KK-WAVE0-S2-FLOAT-UNNAMED, a datum no sentence names) at go's right side, under
-each block alike. Until KCore's registry decides the sign of an exact zero product or quotient,
-this control records that ticket.
+state the value 0 (1556-1559), which both zeros of the format have (1638), so the product has a
+value, a zero of binary32, under every reading. Which zero is kk:t143-float-special-operands's point
+zero-product-sign, which KCore's registry decides operand-signs (parameter float-zero-product-sign):
+the product of the operands' signs, here the negative zero; under its reading exact-value-sign it is
+the positive zero; and under kk:t290-float-literal-neg-zero's rest 0.0f names some zero. Each reading
+gives mul(0.0f, -2.0f) one value, so c of it is one element, go steps to it, and it steps to d by the
+second axiom, whatever its argument. d is a constant no rule rewrites, so it is final
+(kk:t06-final-configuration). The end is {d} under each block alike, the strict one and t03's
+undefined-rhs-does-not-block, which does not arise where the right side is defined. Before
+KDFLOATZERO, with no row naming the zero product's sign, this control recorded KK-WAVE0-S2-FLOAT-UNNAMED.
+What this control tells. That kore.k gives an exact zero product a value, so the step through c is
+taken; which zero it is, c(X) => d hides: c2522 pins the sign.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-UNNAMED"
+finals = ['Lbld{}()']
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
-unsupported = "KK-WAVE0-S2-FLOAT-UNNAMED"
+finals = ['Lbld{}()']

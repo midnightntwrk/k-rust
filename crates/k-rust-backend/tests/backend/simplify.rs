@@ -932,9 +932,10 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
 /// (Moved: the source was `substrString("hello", 3, 1)`, now the open point
 /// substr-start-after-end, whose remaining readings all give a value at a `total` symbol, so it
 /// is left unevaluated by design and warned of no more. Moved again: `chrChar` of a surrogate is
-/// now the open point chrchar-surrogate-number, where outside a run's scope the application at a
-/// `total` symbol is left unevaluated, defined at defined arguments and naming the point, so it
-/// is warned of no more either.)
+/// now the open point string-surrogate-code-points (kk:t802, whose readings kk:t712's are;
+/// before CHRROWS t712's own row), where outside a run's scope the application at a `total`
+/// symbol is left unevaluated, defined at defined arguments and naming the point, so it is
+/// warned of no more either.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(

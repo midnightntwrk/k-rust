@@ -23,17 +23,10 @@ pub struct PendingRow {
     pub point: &'static str,
 }
 
-/// `STRING.string2int` of a text off `INT`'s syntax.
-pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
-/// `STRING.string2base` and `STRING.base2string` at a radix outside 2..36, or of a text off the
-/// radix's digit syntax.
-pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
-/// `BYTES.string2bytes` of a string holding a code point above 255.
-pub const STRING_TO_BYTES_WIDE_CHAR: &str = "string-to-bytes-wide-char";
 /// `BYTES.int2bytes` at a negative length.
 pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
 /// `FLOAT.root` at a degree of 0 or below, or an even degree of a negative value or `-0.0`.
@@ -59,8 +52,6 @@ pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
 pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 /// `FLOAT.floor` of an infinity (kk:t143-float-special-operands, point floor-infinity).
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
-/// `FLOAT.rem` where the text gives no value.
-pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
 /// `no-value`: the length counts the elements replaced, and no run holds a negative number of
 /// them). `LIST.fill` has no evaluator yet; when it has one, a negative length gives no value.
@@ -95,20 +86,8 @@ pub const FLOAT_ROUNDING: &str = "float-rounding";
 /// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
-        name: STRING_TO_INT_OFF_SYNTAX,
-        point: "String2Int of a text off INT's syntax",
-    },
-    PendingRow {
-        name: RADIX_CONVERSION_OFF_DOMAIN,
-        point: "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax",
-    },
-    PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
         point: "decodeBytes of a byte sequence its encoding does not decode",
-    },
-    PendingRow {
-        name: STRING_TO_BYTES_WIDE_CHAR,
-        point: "String2Bytes of a string holding a code point above 255",
     },
     PendingRow {
         name: INT_TO_BYTES_NEGATIVE_LENGTH,
@@ -117,10 +96,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_ROOT_OFF_DOMAIN,
         point: "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0",
-    },
-    PendingRow {
-        name: FLOAT_REM_OFF_DOMAIN,
-        point: "%Float where the text gives no value",
     },
     PendingRow {
         name: ECDSA_OFF_DOMAIN,
@@ -206,8 +181,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
 /// default table's entries that declare the class).
 fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
-        "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
-        "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
         "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
@@ -240,7 +213,6 @@ const REFUSALS: &[(&str, &[&str])] = &[
             "bytes-negative-start",
         ],
     ),
-    ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -280,8 +252,9 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 /// report (`--report-readings`) lists.
 /// Each line must have three fields, its parameter must be a registry row
 /// ([`crate::open_point::PARAMETERS`]; a pending row is none, since it has no readings yet) and
-/// its reading one that row records ([`Parameter::records`]: one of its entry's readings, or
-/// `rest` on a departure row), or one krust picks for itself at a row decided `rest`
+/// its reading one that row records ([`Parameter::records`]: one of its entry's readings, `rest`
+/// only where the entry has it, or a departure's column mutant at a row decided `rest`), or one
+/// krust picks for itself at a row decided `rest`
 /// ([`Parameter::krust_pick`], `unspecified` included). Empty lines are allowed; nothing else.
 pub fn readings_tsv_problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();
@@ -401,10 +374,22 @@ mod tests {
             None
         );
         assert!(is_known_row(STRING_TO_TOKEN_NO_ELEMENT));
+        // Moved: STRING.string2int named the pending row string-to-int-off-syntax, and
+        // STRING.string2base and STRING.base2string the pending row radix-conversion-off-domain;
+        // both rows are gone (kk:t466-string-int-conversions-off-syntax and
+        // kk:t173-string2base-sign settle their points: no value off the stated domains, no
+        // class), so the three hooks name none.
+        for hook in [
+            "STRING.string2int",
+            "STRING.string2base",
+            "STRING.base2string",
+        ] {
+            assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
+        }
+        for name in ["string-to-int-off-syntax", "radix-conversion-off-domain"] {
+            assert!(!is_known_row(name), "{name}");
+        }
         for (hook, expected) in [
-            ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
-            ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),
-            ("STRING.base2string", RADIX_CONVERSION_OFF_DOMAIN),
             ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
             ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
         ] {
@@ -475,7 +460,9 @@ mod tests {
             detail: "a detail".to_owned(),
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
-        assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
+        // `%Float` has an evaluator, which reads its special operands at the five rows of
+        // kk:t809-float-rem-special-operands without refusing: no refusal names a row.
+        assert!(refusal_rows("FLOAT.rem").is_empty());
         // `minValueFloat` has an evaluator: its refusal at a format the backend does not compute
         // names no row, and `p1x1` is the open point float-min-value-off-domain, read there.
         assert!(refusal_rows("FLOAT.minValue").is_empty());

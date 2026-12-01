@@ -916,6 +916,14 @@ pub enum BackendDiagnosticOutput<K = Value> {
     UnsupportedHookUnevaluated {
         hook: String,
         reason: String,
+        /// Whether the application has a value beyond a resource bound of the build
+        /// (`UnsupportedHookReason::is_resource_bound`); omitted when false.
+        #[serde(
+            default,
+            rename = "resourceBound",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        resource_bound: bool,
     },
     /// The initial configuration, which the request did not assume defined, is defined only
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
@@ -1074,6 +1082,9 @@ pub enum SearchFailureOutput<K = Value> {
     UnsupportedHook {
         hook: String,
         reason: String,
+        /// As in `BackendDiagnosticOutput::UnsupportedHookUnevaluated`; omitted when false.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        resource_bound: bool,
         term: K,
     },
     /// Matching a rule left-hand side left an unsupported unification remainder.
@@ -1082,6 +1093,17 @@ pub enum SearchFailureOutput<K = Value> {
         rule: String,
         bindings: Vec<BindingOutput<K>>,
         remainder: Vec<TermPairOutput<K>>,
+    },
+    /// Matching a rule's left-hand side met a free constructor `constructor` against an
+    /// application of `head`, a function or an `anywhere{}()` symbol at which no equation
+    /// applies, which no sentence states apart from it (ruling a8 on rigid heads,
+    /// `matching::MissingFact::Apartness`); `entry` names what governs the head's value there
+    /// (`term::head::UnvaluedHead::entry`).
+    UnstatedApartness {
+        rule: String,
+        head: String,
+        constructor: String,
+        entry: String,
     },
     /// A rule's right-hand side needs variables that matching did not bind.
     /// This does not report a missing solver.
@@ -1989,6 +2011,7 @@ fn diagnostic_output<K: WireKore>(
         BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason } => {
             BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                 reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
+                resource_bound: reason.is_resource_bound(),
                 hook,
             }
         }
@@ -2289,6 +2312,7 @@ fn simplification_failure_output<K: WireKore>(
         SimplificationError::UnsupportedHook { hook, reason, term } => {
             SearchFailureOutput::UnsupportedHook {
                 reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
+                resource_bound: reason.is_resource_bound(),
                 hook,
                 term: encode_term(&term)?,
             }
@@ -2357,6 +2381,22 @@ fn indeterminate_failure_output<K: WireKore>(
             parameter: point.parameter_name().to_owned(),
             rule: Some(rule_id),
             term: None,
+        },
+        // A constructor against an unvalued head: the entry that governs the head's value names
+        // the answer (`direct_answer::failure_reason`).
+        IndeterminateReason::UnstatedFact {
+            rule_id,
+            fact:
+                k_rust_backend::matching::MissingFact::Apartness {
+                    head,
+                    ground,
+                    constructor,
+                },
+        } => SearchFailureOutput::UnstatedApartness {
+            rule: rule_id,
+            head: head.to_string(),
+            constructor: constructor.to_string(),
+            entry: ground.entry().to_owned(),
         },
         // The match of the rule's left side was left undecided, as `Match` reports: the
         // silence it names is the leaf's detail (`describe`), and the output adds no field.
@@ -3627,6 +3667,7 @@ mod tests {
                 SearchFailureOutput::UnsupportedHook {
                     hook: "h".into(),
                     reason: "unsupported".into(),
+                    resource_bound: false,
                     term: Value::Null,
                 },
                 false,

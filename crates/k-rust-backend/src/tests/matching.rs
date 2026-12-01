@@ -142,6 +142,8 @@ fn taking_hook_carries<T>(work: impl FnOnce() -> T) -> T {
     result
 }
 
+/// `p` and `q` carry kompile's written no-confusion sentences (F2 apart, F3 each injective), so
+/// pairing their elements reads no `constructor{}()` meaning (kk:t396), only `hook-carries`.
 #[test]
 fn a_collection_solution_states_an_element_equation_under_a_later_element_binding() {
     let syntax = parse_definition(
@@ -157,6 +159,9 @@ fn a_collection_solution_states_an_element_equation_under_a_later_element_bindin
             symbol p{}(SortElement{}) : SortWrapped{} [constructor{}(), injective{}()]
             symbol q{}(SortElement{}) : SortWrapped{} [constructor{}(), injective{}()]
             symbol g{}(SortElement{}) : SortElement{} [function{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(p{}(X0:SortElement{}), q{}(Y0:SortElement{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(p{}(X0:SortElement{}), p{}(Y0:SortElement{})), p{}(\and{SortElement{}}(X0:SortElement{}, Y0:SortElement{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(q{}(X0:SortElement{}), q{}(Y0:SortElement{})), q{}(\and{SortElement{}}(X0:SortElement{}, Y0:SortElement{}))) [constructor{}()]
         endmodule []"#,
     )
     .expect("collection definition should parse");
@@ -2339,7 +2344,9 @@ fn each_candidate_frame_of_a_symbolic_element_is_one_removal_from_the_subject() 
 /// A set of the constructor terms `wrap(K)`, whose elements a pattern can alias, a constructor
 /// pairing one with such a set, and a map between such terms, keyed like a `multiplicity="*"`
 /// cell's instances by a part of their values, with a constructor pairing a key with such a map.
-/// Keys hooked `STRING.String`, as in [`collection_definition`].
+/// Keys hooked `STRING.String`, as in [`collection_definition`]. Its constructors carry
+/// kompile's written no-confusion sentences (F2 pairwise apart, F3 each injective), so telling
+/// `wrap(2)` from `wrap(4)` reads no `constructor{}()` meaning (kk:t396).
 fn wrapped_collections_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
@@ -2359,6 +2366,12 @@ fn wrapped_collections_definition() -> BackendDefinition {
             hooked-symbol wrappedMapItem{}(SortWrapped{}, SortWrapped{}) : SortWrappedMap{} [function{}(), total{}(), hook{}("MAP.element")]
             hooked-symbol wrappedMapConcat{}(SortWrappedMap{}, SortWrappedMap{}) : SortWrappedMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
             symbol keyedMap{}(SortKey{}, SortWrappedMap{}) : SortWrapped{} [constructor{}(), functional{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(wrap{}(X0:SortKey{}), pairOf{}(Y0:SortWrapped{}, Y1:SortWrappedSet{}))) [constructor{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(wrap{}(X0:SortKey{}), keyedMap{}(Y0:SortKey{}, Y1:SortWrappedMap{}))) [constructor{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(pairOf{}(X0:SortWrapped{}, X1:SortWrappedSet{}), keyedMap{}(Y0:SortKey{}, Y1:SortWrappedMap{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(wrap{}(X0:SortKey{}), wrap{}(Y0:SortKey{})), wrap{}(\and{SortKey{}}(X0:SortKey{}, Y0:SortKey{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(pairOf{}(X0:SortWrapped{}, X1:SortWrappedSet{}), pairOf{}(Y0:SortWrapped{}, Y1:SortWrappedSet{})), pairOf{}(\and{SortWrapped{}}(X0:SortWrapped{}, Y0:SortWrapped{}), \and{SortWrappedSet{}}(X1:SortWrappedSet{}, Y1:SortWrappedSet{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(keyedMap{}(X0:SortKey{}, X1:SortWrappedMap{}), keyedMap{}(Y0:SortKey{}, Y1:SortWrappedMap{})), keyedMap{}(\and{SortKey{}}(X0:SortKey{}, Y0:SortKey{}), \and{SortWrappedMap{}}(X1:SortWrappedMap{}, Y1:SortWrappedMap{}))) [constructor{}()]
         endmodule []"#,
     )
     .expect("wrapped collections definition should parse");
@@ -3273,7 +3286,10 @@ fn rule_application_does_not_scan_lists() {
 /// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
 /// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
 /// free constructor (kk:t396 constructors-unless-equated, kk:t400 one-value) and a sort injection
-/// (injection injectivity) are still compared by their arguments.
+/// (injection injectivity) are still compared by their arguments. No sentence of this text
+/// states `c`'s injectivity or `a` apart from `b`, so refuting `c(a)` against `c(b)` rests on
+/// `constructor{}()` alone: it holds in a default scope, which records
+/// `constructors-unless-equated`.
 #[test]
 fn a_declared_injective_function_is_not_matched_by_its_arguments() {
     let syntax = parse_definition(
@@ -3335,7 +3351,14 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
                 internal_term(&definition, "b{}()")
             )]))
         );
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert!(run(mode, "c{}(a{}())", "c{}(b{}())").refutation().is_some());
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED],
+            "{mode:?}"
+        );
+        drop(scope);
         let y = variable("Y", Sort::simple("SortSub"));
         assert_eq!(
             run(

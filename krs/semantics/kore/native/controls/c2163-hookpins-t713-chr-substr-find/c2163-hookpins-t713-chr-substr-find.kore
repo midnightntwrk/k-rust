@@ -1,0 +1,27 @@
+[]
+module C2163-HOOKPINS-T713-CHR-SUBSTR-FIND
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}, SortT{}, SortT{}, SortT{}, SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // chr is STRING.chr, a function and not total (domains.md:1742); sub is STRING.substr, function and
+  // total (domains.md:1758); fnd is STRING.find, a function and not total (domains.md:1768); by their hooks
+  hooked-symbol Lblchr{}(SortN{}) : SortT{} [function{}(), hook{}("STRING.chr")]
+  hooked-symbol Lblsub{}(SortT{}, SortN{}, SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.substr"), functional{}()]
+  hooked-symbol Lblfnd{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.find")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortT{}, K2:SortT{}, K3:SortT{}, K4:SortN{}, K5:SortN{}, K6:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}, X4:SortN{}, X5:SortN{}, X6:SortN{}))) []
+  // go steps to c of chr(97), chr(256), sub("abc", 1, 2), sub("abc", 0, 3), fnd of "b" in the string
+  // "a", U+0100 (its eight-digit escape), "b" from 0, fnd("abc", "c", 0) and fnd("abc", "d", 0): every
+  // argument inside the hook's described domain
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblchr{}(\dv{SortN{}}("97")), Lblchr{}(\dv{SortN{}}("256")), Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("0"), \dv{SortN{}}("3")), Lblfnd{}(\dv{SortT{}}("a\U00000100b"), \dv{SortT{}}("b"), \dv{SortN{}}("0")), Lblfnd{}(\dv{SortT{}}("abc"), \dv{SortT{}}("c"), \dv{SortN{}}("0")), Lblfnd{}(\dv{SortT{}}("abc"), \dv{SortT{}}("d"), \dv{SortN{}}("0")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}, Y1:SortT{}, Y2:SortT{}, Y3:SortT{}, Y4:SortN{}, Y5:SortN{}, Y6:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}, X4:SortN{}, X5:SortN{}, X6:SortN{}), Lblc{}(Y0:SortT{}, Y1:SortT{}, Y2:SortT{}, Y3:SortT{}, Y4:SortN{}, Y5:SortN{}, Y6:SortN{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}), \and{SortT{}}(X2:SortT{}, Y2:SortT{}), \and{SortT{}}(X3:SortT{}, Y3:SortT{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}), \and{SortN{}}(X5:SortN{}, Y5:SortN{}), \and{SortN{}}(X6:SortN{}, Y6:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblsub{}(K0:SortT{}, K1:SortN{}, K2:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortT{}, \exists{SortS{}}(X2:SortT{}, \exists{SortS{}}(X3:SortT{}, \exists{SortS{}}(X4:SortN{}, \exists{SortS{}}(X5:SortN{}, \exists{SortS{}}(X6:SortN{}, Lblc{}(X0:SortT{}, X1:SortT{}, X2:SortT{}, X3:SortT{}, X4:SortN{}, X5:SortN{}, X6:SortN{})))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

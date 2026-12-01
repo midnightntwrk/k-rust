@@ -48,6 +48,7 @@ use crate::support::{
     ScriptedQuery, ScriptedSolver, ceil_div_definition, condition_exhausted, first_origin,
     ground_cell_set_definition, ground_overload_definition, internal_term, rule, search_definition,
     unstopped::{rewrite_step, rewrite_step_sequential_with_solver, rewrite_step_with_solver},
+    with_constructor_axioms,
 };
 
 /// The pins hash a result's `Debug` rendering without the lines of fields added after they were
@@ -71,6 +72,11 @@ use crate::support::{
 /// A term node's hookless-literal mark (`hookless_literal` in its attributes, one line) was added
 /// after that. Its unmarked line is left out: no term these fixtures build holds a domain value
 /// of a sort without a hook, so it is `false` on every node; a marked node still moves the pin.
+/// A contradicted `total` record's equation attributes (`ContradictedTotal::attributes`) became
+/// `ContradictedTotal::axiom`, `Equation(..)` around the same attributes, when a hook's stated
+/// no value became a second way to contradict the claim (`ContradictingAxiom::Hook`). The pins
+/// T8, T9, T13 and T16, whose records are all `dead`'s equation, were re-taken with it: their
+/// renderings, with that one field mapped back to the old shape, give the old digests.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     let rendered = format!("{value:#?}");
     // The facts written sentences state of a symbol (`SymbolAttributes::stated_facts`) were
@@ -168,6 +174,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // a8, so no t400 reading is on their branches or leaves).
                         | "t400_selected: false,"
                         | "t400_functional: false,"
+                        // `SymbolAttributes::anywhere_equated`, added later (kk:t818's
+                        // `kore-anywhere-apart`): the symbol heads an equation that carries the
+                        // axiom attribute `anywhere{}()`, none with a requires clause. Its unset
+                        // line is left out: no axiom of these pins' definitions carries
+                        // `anywhere{}()`; a set line still moves the pin.
+                        | "anywhere_equated: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -211,7 +223,10 @@ impl SmtSolver for FixedSolver {
 /// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
 /// different texts as different values and each as one element, which a hookless sort's literals
 /// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
-/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant. The text
+/// states kompile's no-confusion and injectivity sentences for `wrap` and `done`
+/// (`support::with_constructor_axioms`), so they are apart and decompose by written sentences,
+/// not by kk:t396-ctor-attribute-alone.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
@@ -229,7 +244,8 @@ fn definition(axioms: &str) -> BackendDefinition {
                 {axioms}
             endmodule []"#
     );
-    let syntax = parse_definition(&source).expect("definition should parse");
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
@@ -859,9 +875,17 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
     }
 }
 
+/// The coverage fixtures (`rewrite-coverage.kore`, `cell-map-coverage.kore`,
+/// `cell-set-coverage.kore`) model kompiled heating and lookup texts, so their builders here add
+/// kompile's no-confusion and injectivity sentences for the constructors
+/// (`support::with_constructor_axioms`): the tests' subject is the anywhere heads' rigidity, and
+/// a constructor root they meet is apart from another, or decomposed, by a written sentence,
+/// not by kk:t396-ctor-attribute-alone. The fixture files stay bare; other modules read them.
 fn rewrite_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/rewrite-coverage.kore"))
-        .expect("coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/rewrite-coverage.kore"))
+            .expect("coverage fixture should parse"),
+    );
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("coverage fixture should internalize")
 }
@@ -903,7 +927,9 @@ fn rigid_coverage_definition(source: &str, module: &str, heads: &[&str]) -> Back
         "[anywhere{}(), injective{}()]",
         "[functional{}(), anywhere{}(), injective{}()]",
     );
-    let syntax = parse_definition(&source).expect("rigid coverage definition should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(&source).expect("rigid coverage definition should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, module)
         .expect("rigid coverage definition should internalize");
     assert_rigid_heads(&definition, heads, true);
@@ -936,8 +962,10 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
 }
 
 fn cell_map_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
-        .expect("cell-map coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
+            .expect("cell-map coverage fixture should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
         .expect("cell-map coverage fixture should internalize");
     assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
@@ -984,8 +1012,10 @@ fn cell_map_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
 }
 
 fn cell_set_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
-        .expect("cell-set coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
+            .expect("cell-set coverage fixture should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
         .expect("cell-set coverage fixture should internalize");
     assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
@@ -1122,12 +1152,18 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 }
 
 /// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
-/// statement heads are refuted (the fallback applies) and the literal head selects its element.
+/// statement heads are refuted (the fallback applies). The literal head does not select its
+/// element alone: the other element `expA()` is a constructor against the rigid
+/// `heat(HOLE, K1)`, an `anywhere{}()` symbol that heads no equation carrying the axiom
+/// attribute `anywhere{}()` (outside kk:t818-kore-anywhere-apart's scope, its (7)), at which no
+/// equation applies: ruling a8's case (d), KK-KRUST-L3-UNSTATED-APARTNESS, so the step is
+/// withheld at the heating rule (re-expected from the literal
+/// head's selection, which read `expA()` apart from every `heat` value without a sentence).
 /// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
 /// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
 /// state stays open at the heating rule.
 #[test]
-fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() {
+fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_literal_head() {
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
     let impossible = |definition: &BackendDefinition| {
@@ -1167,26 +1203,24 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert_eq!(applied.unique_id, "fallback");
         assert!(applied.pattern.constraints.is_empty());
     }
-    let (subject, other) = literal(&definition);
+    // The Set match keeps the element pair `expA()` / `heat(HOLE, K1)` as its remainder, so the
+    // step is withheld at `heat` as an undecided match: the collection solver drops the element
+    // match's undecided reason (`PairSolution::Indeterminate` carries none), so it does not yet
+    // carry the case (d) fact `MissingFact::Apartness` through (TODO: carry it, then pin
+    // `IndeterminateReason::UnstatedFact` here).
+    let (subject, _) = literal(&definition);
     let result =
         taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
-    let RewriteResult::Finished(applied) = result else {
-        panic!("the literal heating head should select exactly one Set element: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "heat");
-    assert_eq!(
-        applied.pattern.term,
-        Term::application(
-            definition.symbols()["heated"].clone(),
-            Vec::new(),
-            vec![
-                internal_term(&definition, "expA{}()"),
-                internal_term(&definition, "expB{}()"),
-                other,
-            ],
-        )
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
+        "{result:?}"
     );
-    assert!(applied.pattern.constraints.is_empty());
 
     let definition = cell_set_coverage_definition();
     for subject in impossible(&definition) {
@@ -1313,8 +1347,10 @@ endmodule []"#,
 }
 
 fn ground_anywhere_defense_definition() -> BackendDefinition {
-    let syntax = parse_definition(&ground_anywhere_defense_source())
-        .expect("ground defense definition should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(&ground_anywhere_defense_source())
+            .expect("ground defense definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("ground defense definition should internalize")
 }
@@ -1327,13 +1363,19 @@ fn rigid_rewrite_coverage_definition() -> BackendDefinition {
     )
 }
 
-/// The constructor `id()` under `state` against the heating rule's `state(box(E))`: with the
-/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, so the heating rule
-/// does not block the lookup. Re-expected for the fixture's plain `box` under the never-rigid
-/// ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted against `id()`,
-/// so the step stays open at the heating rule.
+/// The constructor `id()` under `state` against the heating rule's `state(box(E))`. With the
+/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, and `box` heads the
+/// fixture's one anywhere equation, which has no requires clause (its premise holds only `\top`
+/// and the argument's membership): a production kk:t818-kore-anywhere-apart's row
+/// `kore-anywhere-apart` speaks of (its (7)), at which no equation applies. Under the row's
+/// default `congruence-apart` that normal form shares no element with `id()`, so a default run
+/// refutes the heating rule, records the reading, and the lookup applies. Outside a run the row
+/// is open: under `written-only` the two may share an element, so the heating rule stays open
+/// as an undecided match and blocks the lookup. Re-expected for the fixture's plain `box` under
+/// the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted
+/// against `id()`, so the step stays open at the heating rule.
 #[test]
-fn concrete_anywhere_head_rejects_a_different_rigid_head() {
+fn a_constructor_against_a_concrete_anywhere_production_reads_the_anywhere_row() {
     let subject = |definition: &BackendDefinition| Pattern {
         term: internal_term(definition, "state{}(id{}())"),
         constraints: Vec::new(),
@@ -1342,12 +1384,33 @@ fn concrete_anywhere_head_rejects_a_different_rigid_head() {
     let definition = rigid_rewrite_coverage_definition();
     let rigid_subject = subject(&definition);
     assert!(rigid_subject.term.attributes().constructor_like);
+    {
+        let scope = crate::support::default_run();
+        let mut fresh = FreshCounter::default();
+        let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
+        let RewriteResult::Finished(applied) = result else {
+            panic!("congruence-apart refutes the heating rule, so the lookup applies: {result:?}");
+        };
+        assert_eq!(applied.unique_id, "lookup");
+        assert!(
+            scope.readings().contains(&crate::support::CONGRUENCE_APART),
+            "{:?}",
+            scope.readings()
+        );
+        assert_eq!(fresh.next_index(), 0);
+    }
     let mut fresh = FreshCounter::default();
     let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
-    let RewriteResult::Finished(applied) = result else {
-        panic!("a different anywhere head must not block the applicable lookup: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "lookup");
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
+        "outside a run the row is open: {result:?}"
+    );
     assert_eq!(fresh.next_index(), 0);
 
     let definition = rewrite_coverage_definition();
@@ -4511,7 +4574,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "8fc756cade33ff27ac9a9af28db2b042f5a1d3ee5c746e77b2bf74723a5d2b72",
+        "804cea92004f17fde91267715afe8205fa840f803dca91793bdef31b2ad1f8ed",
     );
 }
 
@@ -4581,7 +4644,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "81136d015a8ffe8f6ac3384bedce5cf1931191be1dc91e1b360271c14856735c",
+        "60c26f7fa566588943a4ea2ea28fa7e62c4dcc110dfeb4867258d80712cd7ffe",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4795,7 +4858,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "bd3722aa1b1b07d22bed1080b13901cf7dd76428d431aac3c3e801b4db44f534",
+        "6f9a082bb755c284e0fcd9ffae0134234687b2ac762ad4663821e538f3a2ba03",
     );
 }
 
@@ -4920,7 +4983,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "831ab2d9db4e5f2cf9b73994fdf71cbe8736b85c22a69117dba2a0565ac5ec2a",
+        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -6060,7 +6123,11 @@ fn ite_rewrite_definition(lhs: &str) -> BackendDefinition {
                 ) [label{}("choose")]
             endmodule []"#
         .replace("$LHS", lhs);
-    let syntax = parse_definition(&source).expect("ITE definition should parse");
+    // Kompile's constructor sentences (`support::with_constructor_axioms`): `chosen` and
+    // `rejected` are apart, and `state` decomposes, by written sentences, so each branch's match
+    // rests on the `ite` split alone, not on kk:t396-ctor-attribute-alone.
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("ITE definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("ITE definition should internalize")
 }
 

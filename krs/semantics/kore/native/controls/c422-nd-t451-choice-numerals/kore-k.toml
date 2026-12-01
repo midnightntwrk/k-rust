@@ -1,32 +1,34 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c422-nd-t451-choice-numerals.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Node NDHOOKS, increment 1: SET.choice at a set of two members, kk:t451-collection-member-order (2),
-#   at the registry's decided default value-order (parameter collection-member-order;
-#   native/DEFAULTS.toml). Re-argued in lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29, option (a)).
+#   Node NDHOOKS, increment 1: SET.choice at a set of two members, kk:t451-collection-member-order (2).
+#   Re-argued in lane CHOICERES (k-rust-a8's re-ruling of 2026-11-30, reversing its KKCOLLQ2b ruling of
+#   2026-11-29; ../SCHEMA.md 2.3, "A value the text names none of").
 #   The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is
 #   r(ch(cat(it(k(9)), it(k(10))))).
-#   The values. "9" and "10" are Int literals of 9 and 10, apart (t405 [ruling] (D)), so k(9) and k(10)
-#   are two elements (constructor, one way: kk:t396-ctor-attribute-alone's decided default). cat of
-#   it(k(9)) and it(k(10)) is the set of both, with no item in common (kk:t35-set-concat-overlap).
-#   The point. choice of the set gives one of its members, the same for the same set (799-801); the
-#   text names neither (t451 (2)). value-order, the decided default, takes one total order on KItem that
-#   the interpretation fixes for every collection, and choice gives the least member. The reading names
-#   no order, so its interpretations are the total orders on KItem: one puts k(9) first (the integers'
-#   order, least-first's instance) and the end is {r(k(9))}; another puts k(10) first (the order of the
-#   numerals' one spellings, "10" before "9") and the end is {r(k(10))}. k(9) and k(10) are apart, so the
-#   two finals are two elements and no list of patterns denotes the finals in every model of the
-#   default. The strict end is open on kk:t451-collection-member-order (rest leaves the member to each
-#   interpretation too); the default-mode end is refused, naming the entry (../SCHEMA.md 2.3, the
-#   refused row's last case; as at kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). Before
-#   the ruling kore.k chose by ../SCHEMA.md 2.3's order of patterns, {r(k(10))}: one interpretation's end,
-#   given as the default's.
-#   It kills the mutants that choose where the default refuses: t451-rest-taken
-#   (unsupported(KK-WAVE0-S2-HOOK)), nd-choice-least-in-kore-order ({r(k(10))}) and
-#   nd-choice-first-written ({r(k(9))}).
+#   The point. choice of a set gives one of its members, the same for the same set (domains.md:799-801),
+#   and the text names neither of two (t451 (2)). Every reading of t451 states that ch of a set with a
+#   member is exactly one member of it: value-order, the registry's decided default, the least under one
+#   total order on KItem that it names none of; rest, "one of its members, the same at every
+#   occurrence"; least-first and greatest-first, the least or the greatest integer, and k(9) and k(10)
+#   are no integers, so here as rest. So the text states that exactly one value exists and names none,
+#   and the end holds the unnamed application itself, ch(..), a pattern of the text's own symbols that
+#   denotes the chosen member in every model (SCHEMA 2.3). No rule inspects it, and r is a constructor
+#   with no axiom, so the state is final (kk:t06-final-configuration).
+#   The end in every model. Where cat(it(k(9)), it(k(10))) has a value, a set of one or two members, ch
+#   of it is one member and r of that one state, final, and the pattern denotes it; where it has none
+#   (were k(9) and k(10) one element, cat is nilpotent: kk:t35-set-concat-overlap), the start, ch(..)
+#   and r(..) denote nothing, as the end is then. So the one pattern r(ch(cat(..))) denotes the finals in
+#   every model under every reading of t451 and of the points k's facts rest on (kk:t396, t397, t400,
+#   t493), and none of them bears: the end is settled, strict and default alike. It is written in the
+#   normal form, the set's operands ordered (k(10) before k(9), the order of the spelling "10" before
+#   "9", which changes no meaning).
+#   The refusal before (KKCOLLQ2b) argued that k(9) and k(10) are two elements, so no list of patterns
+#   denotes the finals under every total order; it forgot the patterns that apply ch itself.
+#   It kills the mutants that name a member: nd-choice-least-in-kore-order ({r(k(10))}) and
+#   nd-choice-first-written ({r(k(9))}), and t451-rest-taken (unsupported(KK-WAVE0-S2-HOOK)).
 
 [inputs]
 DEF = { "$file" = "c422-nd-t451-choice-numerals.kore" }
@@ -35,4 +37,4 @@ MODULE = "C422-ND-T451-CHOICE-NUMERALS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

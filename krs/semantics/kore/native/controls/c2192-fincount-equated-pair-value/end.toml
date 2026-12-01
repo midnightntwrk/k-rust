@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c2192-fincount-equated-pair-value (README.md,
+# "Controls"; FINCOUNT): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C2192-FINCOUNT-EQUATED-PAIR-VALUE"
+argument = '''
+The text: c2190-fincount-three-nullary-nomodel's with one more sentence, the equation a = b
+(axiom{R} \equals{SortT{}, R}(Lbla{}(), Lblb{}()), no claim, no attribute). The start is c.
+The carrier. kk:t405-hook-attribute's D (settled): T is the two values true and false, distinct, and
+no other.
+The facts, and where the readings of kk:t396-ctor-attribute-alone part. The equation is a sentence
+that equates an a-term with a b-term (reason (4)), and it holds as written: a and b denote the same
+elements.
+  - constructors-unless-equated (the registry's default): a heads the left side of a no-claim
+    equation, so the attribute states neither a's injectivity nor its distinctness from b or c; b
+    and c head none, so they are apart; no junk is kept. Each of a, b, c has at least one element
+    (reason (5)). A model: a and b are true, c is false. No junk holds (true is a's and b's, false
+    c's), and so does every fact.
+  - stated-laws-only: the sentence speaks of the pair a, b only; a and c, b and c stay apart. The
+    same model.
+  - no-confusion and constructors-for-sort: a and b are apart whatever sentences stand, and the
+    equation says they denote the same elements, with a value each: the text has no model (reason
+    (7)). (So would three pairwise apart elements at two.)
+So the readings part: under two the theory has no model, under two it has the model above. The
+point bears (../SCHEMA.md 2.3, "Where a point bears"), and the end is open("kk:t396-ctor-attribute-
+alone"). Under the decided default the end is {c}: no rewrite axiom is written, so the start c is
+final in every model.
+What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel) finds a apart
+from neither b nor c (a heads an equation, rule t396-apart), b and c apart: two elements, below
+three. No constructor of T takes an argument. The run reads the start, and answers {c}, as before it
+(kore.k at 35c0a90213, measured). Under t396-constructors-for-sort-taken a, b and c are pairwise
+apart and the count gives nomodel("kk:t405-hook-attribute"), that reading's no model (by argument,
+not measured).
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+finals = ["Lblc{}()"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

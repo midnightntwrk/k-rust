@@ -1144,8 +1144,9 @@ mod kink_tier {
     /// The uniform rule at the sites `a_run_its_own_expectation_refutes_counts_for_nothing` does not
     /// reach: `check --mutations` reads no witness from a refuted run's record (`add`'s mutation is
     /// `unmatched-rule` with only that run matching it), `query` asks it no pattern (an obligation
-    /// only it would hit is `open`), `run --full`'s kill matrix has no entry for it, and `prune`
-    /// keeps its case. With the expectation met, each counts the run.
+    /// only it would hit is `open`), `run --full`'s kill matrix has no entry for it (but for a
+    /// waived run at its waiver's `reaches`, which kills, and has its entry marked `waived`), and
+    /// `prune` keeps its case. With the expectation met, each counts the run.
     #[test]
     #[ignore = "kink"]
     fn every_site_of_the_uniform_rule_leaves_a_refuted_run_out() {
@@ -1226,7 +1227,15 @@ mod kink_tier {
                 .unwrap_or_else(|| panic!("{name}: {full:#}"))
                 .iter()
                 .any(|entry| entry["id"] == sum);
-            assert_eq!(in_matrix, !refuted, "{name}: {:#}", full["matrix"]);
+            // A waived program at its waiver's `reaches` kills outside O (`search::waived`), so
+            // its entry is there, marked `waived`, as `killed_by` names it.
+            let waived = !extra.is_empty();
+            assert_eq!(
+                in_matrix,
+                !refuted || waived,
+                "{name}: {:#}",
+                full["matrix"]
+            );
             let pruned = command(FlowCommand::Prune {
                 mutations: Some(dir.join("MUTATIONS.toml")),
                 patterns: Some(dir.join("PATTERNS.toml")),
@@ -1245,10 +1254,14 @@ mod kink_tier {
         }
     }
 
-    /// A program whose run refutes its own expectation, unmet or waived, counts towards no kill and
-    /// no obligation (`kink_flow::results::counts`): `add`'s mutant differs from the baseline on it,
-    /// and is not killed by it; `add` is fired by it, and the program is listed as uncounted. With
-    /// the expectation met, the same program kills the mutant and covers `add`.
+    /// A program whose run refutes its own expectation, unmet or waived, counts towards no
+    /// obligation (`kink_flow::results::counts`): `add` is fired by it, and the program is listed
+    /// as uncounted. An unmet one counts towards no kill either: `add`'s mutant differs from the
+    /// baseline on it, and is not killed by it. A waived one whose baseline reaches what the
+    /// waiver states kills the mutant (`kink_flow::expect::waived_at_reaches`): the waiver says
+    /// what the baseline is, and the mutant's `<k> 2 </k>` misses the ruling's `<k> 4 </k>` too,
+    /// so the corpus tells it from the specification. With the expectation met, the same program
+    /// kills the mutant and covers `add`.
     #[test]
     #[ignore = "kink"]
     fn a_run_its_own_expectation_refutes_counts_for_nothing() {
@@ -1299,12 +1312,18 @@ mod kink_tier {
             "{add:#}"
         );
         assert_eq!(mutation["killer"], sum, "{document:#}");
-        for (name, expect, extra) in [
-            ("counts-unmet", "ends = [\"<k> 4 </k>\"]", String::new()),
+        for (name, expect, extra, kills) in [
+            (
+                "counts-unmet",
+                "ends = [\"<k> 4 </k>\"]",
+                String::new(),
+                false,
+            ),
             (
                 "counts-waived",
                 "ends = [\"<k> 4 </k>\"]",
                 gap("sum.toml", "<k> 3 </k>"),
+                true,
             ),
         ] {
             let (add, mutation, document) = run(name, expect, &extra);
@@ -1319,8 +1338,441 @@ mod kink_tier {
                     .contains(&sum),
                 "{name}: {add:#}"
             );
-            assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
-            assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
+            if kills {
+                assert_eq!(
+                    (&mutation["status"], &mutation["killer"]),
+                    (&serde_json::json!("killed"), &sum),
+                    "{name}: {document:#}"
+                );
+                assert!(
+                    mutation.get("waiver_fixes").is_none(),
+                    "{name}: {mutation:#}"
+                );
+            } else {
+                assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
+                assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
+            }
+        }
+    }
+
+    /// `run` over the flow in `dir` with the mutation list `mutations`: the document and status.
+    fn run_list(dir: &Path, mutations: &str) -> (Value, u8) {
+        write(&dir.join("MUTATIONS.toml"), mutations);
+        let manifest = manifest(dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        on_stack(move || {
+            run_command(
+                &manifest,
+                &FlowCommand::Run {
+                    mutations,
+                    options: kink_flow::search::RunOptions::default(),
+                    mode: kink_flow::search::RunMode::Search,
+                    output: OutputFormat::Json,
+                    progress: false,
+                },
+                &FrontEnd::default(),
+            )
+        })
+    }
+
+    /// `sum` (`1 + 2`, expected `<k> 4 </k>`) waived at `reaches`, beside `choice`, which `add`
+    /// does not reach.
+    fn waived_flow(name: &str, reaches: &str, extra: &str) -> PathBuf {
+        flow(
+            name,
+            "",
+            &format!("{}{extra}", gap("sum.toml", reaches)),
+            &[
+                ("sum.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+                (
+                    "choice.toml",
+                    &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
+                ),
+            ],
+        )
+    }
+
+    /// A mutant of `add` that adds one more: `1 + 2` ends in `<k> 4 </k>`, the ruling's end.
+    const ONE_MORE: &str = "[[mutation]]\nid = \"one-more\"\nnote = \"add adds one more\"\n\n  \
+         [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 +Int I2 +Int 1\"\n";
+
+    /// A waived program at its `reaches` whose mutant ends differ from the baseline's and meet the
+    /// ruling is a candidate fix (`waiver_fixes`): never a kill, reported on the row, in the
+    /// document and on stderr's line. A waived program whose baseline is off its `reaches` (the
+    /// waiver is `not-waived`) kills nothing, whatever the mutant's ends.
+    #[test]
+    #[ignore = "kink"]
+    fn a_waived_program_kills_only_off_the_ruling_and_at_its_reaches() {
+        let sum = serde_json::json!("cases/sum.toml");
+        // (b) the mutant meets the ruling: a candidate fix, the row survives, on a warm run as on
+        // a cold one (the counting programs' records decide no kill; the waived one runs live).
+        let dir = waived_flow("waived-fix", "<k> 3 </k>", "");
+        let (cold, _) = run_list(&dir, ONE_MORE);
+        let (document, _) = run_list(&dir, ONE_MORE);
+        assert_eq!(
+            (
+                &cold["mutations"][0]["status"],
+                &cold["mutations"][0]["waiver_fixes"]
+            ),
+            (
+                &document["mutations"][0]["status"],
+                &document["mutations"][0]["waiver_fixes"]
+            ),
+            "{cold:#}"
+        );
+        let row = &document["mutations"][0];
+        assert_eq!(row["status"], "survived", "{document:#}");
+        assert_eq!(row["waiver_fixes"], serde_json::json!([sum]), "{row:#}");
+        assert_eq!(
+            document["waiver_fixes"],
+            serde_json::json!([{"mutation": "one-more", "program": sum}]),
+            "{document:#}"
+        );
+        assert!(
+            kink_flow::report::expectation_lines(&document).iter().any(
+                |line| line.starts_with("mutation one-more: a candidate fix of cases/sum.toml")
+            ),
+            "{document:#}"
+        );
+        // (c) the baseline is off the waiver's `reaches`: no kill, no fix.
+        for (mutations, id) in [(MULTIPLIED, "multiplied"), (ONE_MORE, "one-more")] {
+            let dir = waived_flow(&format!("waived-off-{id}"), "<k> 5 </k>", "");
+            let (document, _) = run_list(&dir, mutations);
+            let row = &document["mutations"][0];
+            assert_eq!(row["status"], "survived", "{id}: {document:#}");
+            assert!(row.get("waiver_fixes").is_none(), "{id}: {row:#}");
+            assert!(document.get("waiver_fixes").is_none(), "{id}: {document:#}");
+        }
+    }
+
+    /// A mutation waiver whose `while_waived` names the waived program its survival rested on
+    /// lapses once that program kills the mutant, as for any kill: the row is killed, and its
+    /// waiver accepts nothing.
+    #[test]
+    #[ignore = "kink"]
+    fn a_mutation_waiver_resting_on_a_waived_program_lapses_once_it_kills() {
+        let dir = waived_flow(
+            "waived-while",
+            "<k> 3 </k>",
+            "\n[[waiver]]\ncheck = \"mutation\"\nmutation = \"multiplied\"\n\
+             cites = \"kk:t1-the-text\"\nreason = \"the case that kills it misses its own \
+             expectation\"\nwhile_waived = [\"cases/sum.toml\"]\n",
+        );
+        // Cold, then warm: the counting program's agreement is a record, the waived kill is live.
+        let (cold, _) = run_list(&dir, MULTIPLIED);
+        let (document, status) = run_list(&dir, MULTIPLIED);
+        assert_eq!(
+            (
+                &cold["mutations"][0]["status"],
+                &cold["mutations"][0]["killer"]
+            ),
+            (
+                &document["mutations"][0]["status"],
+                &document["mutations"][0]["killer"]
+            ),
+            "{cold:#}"
+        );
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (
+                &serde_json::json!("killed"),
+                &serde_json::json!("cases/sum.toml")
+            ),
+            "{document:#}"
+        );
+        assert_eq!(row["expectation"]["waiver"]["outcome"], "lapsed", "{row:#}");
+        assert_eq!(status, EXIT_NO, "{document:#}");
+    }
+
+    /// `run` over the flow in `dir` with the mutation list `mutations` and `options`.
+    fn run_with(
+        dir: &Path,
+        mutations: &str,
+        options: kink_flow::search::RunOptions,
+    ) -> (Value, u8) {
+        run_mode(dir, mutations, options, kink_flow::search::RunMode::Search)
+    }
+
+    /// [`run_with`] in `mode` (`run --verify`, say).
+    fn run_mode(
+        dir: &Path,
+        mutations: &str,
+        options: kink_flow::search::RunOptions,
+        mode: kink_flow::search::RunMode,
+    ) -> (Value, u8) {
+        write(&dir.join("MUTATIONS.toml"), mutations);
+        let manifest = manifest(dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        on_stack(move || {
+            run_command(
+                &manifest,
+                &FlowCommand::Run {
+                    mutations,
+                    options,
+                    mode,
+                    output: OutputFormat::Json,
+                    progress: false,
+                },
+                &FrontEnd::default(),
+            )
+        })
+    }
+
+    /// The row's status, killer and candidate fixes, and whether it made a campaign call.
+    fn verdict(document: &Value) -> (Value, Value, Value, bool) {
+        let row = &document["mutations"][0];
+        (
+            row["status"].clone(),
+            row["killer"].clone(),
+            row.get("waiver_fixes").cloned().unwrap_or(Value::Null),
+            row["calls"]
+                .as_array()
+                .is_some_and(|calls| !calls.is_empty()),
+        )
+    }
+
+    /// A waived program's kill is the same under `run`, a warm `run`, `run --full` and `run
+    /// --jobs`, and is cached: the waived program's outcome and mutant ends are records under
+    /// their own keys, so a warm run makes no campaign call, and the expectation is judged on
+    /// read: once it is edited so that the mutant's ends meet it, the warm row is a candidate
+    /// fix with no call, and `--full` agrees.
+    #[test]
+    #[ignore = "kink"]
+    fn a_waived_kill_is_cached_and_the_same_in_every_mode() {
+        use kink_campaign::ScheduleMode;
+        use kink_flow::search::RunOptions;
+        let sum = serde_json::json!("cases/sum.toml");
+        let killed = serde_json::json!("killed");
+        let full = || RunOptions {
+            schedule: ScheduleMode::Full,
+            ..RunOptions::default()
+        };
+        let dir = waived_flow("waived-modes", "<k> 3 </k>", "");
+        let (cold, _) = run_with(&dir, MULTIPLIED, RunOptions::default());
+        assert_eq!(
+            verdict(&cold),
+            (killed.clone(), sum.clone(), Value::Null, true),
+            "{cold:#}"
+        );
+        let (warm, _) = run_with(&dir, MULTIPLIED, RunOptions::default());
+        assert_eq!(
+            verdict(&warm),
+            (killed.clone(), sum.clone(), Value::Null, false),
+            "{warm:#}"
+        );
+        let (whole, _) = run_with(&dir, MULTIPLIED, full());
+        let row = &whole["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"], &row["killed_by"]),
+            (&killed, &sum, &serde_json::json!([sum])),
+            "{whole:#}"
+        );
+        // `--verify` and `--full --verify` agree with them: the waived program runs live, its
+        // records (the outcome and the mutant's ends) are re-proved with no mismatch, and its kill
+        // is folded as `run` folds it.
+        let verify = kink_flow::search::RunMode::Verify;
+        let (verified, _) = run_mode(&dir, MULTIPLIED, RunOptions::default(), verify);
+        assert_eq!(
+            verified["mismatches"],
+            serde_json::json!([]),
+            "{verified:#}"
+        );
+        assert_eq!(
+            verdict(&verified),
+            (killed.clone(), sum.clone(), Value::Null, true),
+            "{verified:#}"
+        );
+        let (verified, _) = run_mode(&dir, MULTIPLIED, full(), verify);
+        assert_eq!(
+            verified["mismatches"],
+            serde_json::json!([]),
+            "{verified:#}"
+        );
+        let row = &verified["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"], &row["killed_by"]),
+            (&killed, &sum, &serde_json::json!([sum])),
+            "{verified:#}"
+        );
+        // Cold under `--jobs`, in a cache of its own, with a second waived program so that the
+        // waived phase's call is a pooled one; its killer is the first in `FLOW.toml`'s order.
+        let jobs = waived_flow(
+            "waived-modes-jobs",
+            "<k> 3 </k>",
+            &gap("twin.toml", "<k> 3 </k>"),
+        );
+        write(
+            &jobs.join("cases").join("twin.toml"),
+            &case("2 + 1", "ends = [\"<k> 4 </k>\"]"),
+        );
+        let (parallel, _) = run_with(
+            &jobs,
+            MULTIPLIED,
+            RunOptions {
+                jobs: std::num::NonZeroUsize::new(2),
+                ..RunOptions::default()
+            },
+        );
+        assert_eq!(
+            verdict(&parallel),
+            (killed.clone(), sum.clone(), Value::Null, true),
+            "{parallel:#}"
+        );
+        // The ruling now says `<k> 2 </k>`, the mutant's end; the waiver still holds, since the
+        // baseline reaches `<k> 3 </k>`. Judged on read: a candidate fix, with no call.
+        write(
+            &dir.join("cases").join("sum.toml"),
+            &case("1 + 2", "ends = [\"<k> 2 </k>\"]"),
+        );
+        let (fixed, _) = run_with(&dir, MULTIPLIED, RunOptions::default());
+        assert_eq!(
+            verdict(&fixed),
+            (
+                serde_json::json!("survived"),
+                Value::Null,
+                serde_json::json!([sum]),
+                false
+            ),
+            "{fixed:#}"
+        );
+        let (whole, _) = run_with(&dir, MULTIPLIED, full());
+        let row = &whole["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killed_by"], &row["waiver_fixes"]),
+            (
+                &serde_json::json!("survived"),
+                &serde_json::json!([]),
+                &serde_json::json!([sum])
+            ),
+            "{whole:#}"
+        );
+        // `--verify` judges the edited expectation as `run` does: a candidate fix, no kill.
+        let (verified, _) = run_mode(&dir, MULTIPLIED, RunOptions::default(), verify);
+        assert_eq!(
+            verified["mismatches"],
+            serde_json::json!([]),
+            "{verified:#}"
+        );
+        assert_eq!(
+            verdict(&verified),
+            (
+                serde_json::json!("survived"),
+                Value::Null,
+                serde_json::json!([sum]),
+                true
+            ),
+            "{verified:#}"
+        );
+    }
+
+    /// The listed projections of a flow that declares `[[projection]]`.
+    const PROJECTIONS: &str = "\n[[projection]]\nname = \"default\"\n\n[[projection]]\n\
+         name = \"k\"\ncompare = [\"k\"]\n\n[[projection]]\nname = \"steps\"\n\
+         compare = [\"steps\"]\n\n[[projection]]\nname = \"sum\"\ndomain = [\"cases/sum.toml\"]\n";
+
+    /// Each listed projection's status in `document`'s one row, `(name, status, killer)`.
+    fn projection_statuses(document: &Value) -> Vec<(String, String, Value)> {
+        document["mutations"][0]["projections"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no projections: {document:#}"))
+            .iter()
+            .map(|entry| {
+                (
+                    entry["name"].as_str().unwrap().to_owned(),
+                    entry["status"].as_str().unwrap().to_owned(),
+                    entry["killer"].clone(),
+                )
+            })
+            .collect()
+    }
+
+    /// A waived program's kill under each listed projection (`search::waived`, `[[projection]]`):
+    /// after a projection's O part kills nothing, its waived programs are judged by the one
+    /// decision under its view: the mutant's answer differs under it and the ruling does not hold
+    /// of the mutant's ends as its cells show them. So the multiplying mutant, which ends `1 + 2`
+    /// in `<k> 2 </k>` against the ruling's `<k> 4 </k>`, is killed by the waived `sum` under
+    /// `default` (the row's own), `k` (its `<k>` differs, and misses the ruling there too) and
+    /// `sum` (the search's own view on a domain holding no program of O), and survives `steps`,
+    /// under which it agrees: no projection reads `killed` where its view tells nothing apart, and
+    /// none reads `survived` where it does. Beside a counting program that kills the row (`one`),
+    /// first-kill runs no waived program for the row, and the projection `sum`, whose domain holds
+    /// none of O, still has the waived program's kill, as `--full` does; the row has no
+    /// `waiver_fixes`. A mutant whose ends meet the ruling (`<k> 4 </k>`) is a candidate fix under
+    /// every view: no projection is killed by it. Cold and warm runs agree.
+    #[test]
+    #[ignore = "kink"]
+    fn a_waived_program_kills_under_each_projection_by_its_view() {
+        use kink_campaign::ScheduleMode;
+        use kink_flow::search::RunOptions;
+        let sum = serde_json::json!("cases/sum.toml");
+        let one = serde_json::json!("cases/one.toml");
+        let status = |name: &str, status: &str, killer: &Value| {
+            (name.to_owned(), status.to_owned(), killer.clone())
+        };
+        let none = Value::Null;
+        for (name, counting) in [("projected-waived", false), ("projected-counted", true)] {
+            let sum_case = case("1 + 2", "ends = [\"<k> 4 </k>\"]");
+            let choice_case = case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]");
+            let one_case = case("1 + 1", "ends = [\"<k> 2 </k>\"]");
+            let mut cases = vec![
+                ("sum.toml", sum_case.as_str()),
+                ("choice.toml", &choice_case),
+            ];
+            if counting {
+                cases.push(("one.toml", &one_case));
+            }
+            let dir = flow(
+                name,
+                "",
+                &format!("{PROJECTIONS}{}", gap("sum.toml", "<k> 3 </k>")),
+                &cases,
+            );
+            let row_killer = if counting { &one } else { &sum };
+            let k_killer = if counting { &one } else { &sum };
+            let expected = vec![
+                status("default", "killed", row_killer),
+                status("k", "killed", k_killer),
+                status("steps", "survived", &none),
+                status("sum", "killed", &sum),
+            ];
+            for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+                for pass in ["cold", "warm"] {
+                    let options = RunOptions {
+                        schedule,
+                        ..RunOptions::default()
+                    };
+                    let (document, _) = run_with(&dir, MULTIPLIED, options);
+                    let row = &document["mutations"][0];
+                    assert_eq!(
+                        (&row["status"], &row["killer"], row.get("waiver_fixes")),
+                        (&serde_json::json!("killed"), row_killer, None),
+                        "{name} {schedule:?} {pass}: {document:#}"
+                    );
+                    assert_eq!(
+                        projection_statuses(&document),
+                        expected,
+                        "{name} {schedule:?} {pass}: {document:#}"
+                    );
+                }
+            }
+            if !counting {
+                // A candidate fix under every view: `<k> 4 </k>` meets the ruling, as the `k`
+                // projection sees it too; `steps` agrees.
+                let (document, _) = run_with(&dir, ONE_MORE, RunOptions::default());
+                let row = &document["mutations"][0];
+                assert_eq!(
+                    (&row["status"], &row["waiver_fixes"]),
+                    (&serde_json::json!("survived"), &serde_json::json!([sum])),
+                    "{document:#}"
+                );
+                assert!(
+                    projection_statuses(&document)
+                        .iter()
+                        .all(|(_, status, _)| status != "killed"),
+                    "{document:#}"
+                );
+            }
         }
     }
 }

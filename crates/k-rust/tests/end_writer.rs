@@ -27,8 +27,11 @@ use k_rust::{
 
 const MAX_DEPTH: u64 = 20;
 
+#[path = "support/kore_root.rs"]
+mod kore_root;
+
 fn catalogue() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+    kore_root::kore_root()
 }
 
 /// The finals of a default-mode `final` search of `start` in `module` of `text`, below the depth
@@ -44,12 +47,13 @@ fn ends(text: &str, module: &str, start: &str, written: &[&str]) -> (Vec<String>
         None,
     )
     .expect("a backend");
+    let start = parse_pattern(start).expect("the start parses");
     let request = SearchRequest {
         search_type: SearchTypeArg::Final,
         max_depth: Some(MAX_DEPTH),
         max_breadth: Some(100),
         reading_mode: ReadingModeArg::Default,
-        ..SearchRequest::new(parse_pattern(start).expect("the start parses"))
+        ..SearchRequest::new(start.clone())
     };
     let response: KoreSearchResponse = backend.search_kore(request).expect("the search runs");
     let finals: Vec<Pattern> = response
@@ -72,8 +76,13 @@ fn ends(text: &str, module: &str, start: &str, written: &[&str]) -> (Vec<String>
         printed
     };
     (
-        print(normalize_end(&sort, &finals, &laws)),
-        print(normalize_end(&sort, &written, &laws)),
+        print(
+            normalize_end(&sort, &finals, &start, &laws).expect("krust's finals are the start's"),
+        ),
+        print(
+            normalize_end(&sort, &written, &start, &laws)
+                .expect("the written finals are the start's"),
+        ),
     )
 }
 

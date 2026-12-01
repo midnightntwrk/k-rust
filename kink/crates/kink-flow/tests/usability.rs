@@ -29,8 +29,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -890,7 +890,9 @@ text = 'h(opaque(1), 2)'
                 .is_none()
         );
 
-        // The run document (the report) lists them for the whole list, `--only` or not.
+        // The run document (the report) lists them for the whole list. Under `--only` only the
+        // selection is resolved, so they are not known: null and not checked. (This moved: the
+        // whole list was resolved under `--only` too, until `--only` narrowed the resolution.)
         let both = dir.join("BOTH.toml");
         fs::write(
             &both,
@@ -922,7 +924,26 @@ text = 'h(opaque(1), 2)'
         );
         assert!(ok, "{only:#}");
         assert_eq!(only["mutations"].as_array().unwrap().len(), 1);
-        assert_eq!(lines(&only), [19, 20, 23, 24]);
+        assert_eq!(only["untargeted_rules"], Value::Null, "{only:#}");
+        assert!(only["not_checked"]["untargeted_rules"].is_string());
+        let (whole, _) = run(
+            &flow,
+            &list,
+            &RunOptions {
+                programs: Vec::new(),
+                programs_from: None,
+                jobs: None,
+                memory_reserve_kib: None,
+                only: Vec::new(),
+                cache: None,
+                compile_workers: None,
+                memo: kink_flow::memo::MemoUse::On,
+                schedule: kink_campaign::ScheduleMode::FirstKill,
+                lock: None,
+                locked: false,
+            },
+        );
+        assert_eq!(lines(&whole), [19, 20, 23, 24]);
         // A mutation that does not resolve targets nothing.
         let invalid = dir.join("INVALID.toml");
         fs::write(

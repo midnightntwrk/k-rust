@@ -10,7 +10,9 @@
 //! policy (every point is made by `OpenPoint::at`, and every reading named by constants is a
 //! named constant of `ParameterReading::at`; `ParameterReading::of`, for a point or reading chosen
 //! at run time, is checked at run time; the `open_point` module doc says which). A file the script
-//! cannot read as it expects fails the build in one line too (`cargo::error`).
+//! cannot read as it expects fails the build in one line too (`cargo::error`), and so does a
+//! decided row whose default or policy pick names no `[[reading]]` of its entry, `rest` included,
+//! on a departure as on any row.
 //!
 //! The native stack a recursion takes per level is a property of the generated code: the
 //! optimization level decides how large each frame is and how many frames a level takes, and

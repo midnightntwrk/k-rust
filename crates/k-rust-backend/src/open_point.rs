@@ -168,20 +168,11 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
-    /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
-    /// string that is not one code point (`builtin::string`).
-    pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");
-
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
     /// either case and is no instance.
     pub const BASE2STRING_LETTER_CASE: Self = Self::at("base2string-letter-case");
-
-    /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
-    /// bytes and code points, read at every application to a value but `String2Bytes` of a
-    /// string holding a code point above 255, which no reading names (`builtin::bytes`).
-    pub const BYTES_STRING_CHAR_MAP: Self = Self::at("bytes-string-char-map");
 
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
@@ -259,11 +250,19 @@ open_points! {
     pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self::at("float-zero-literal-sign");
 
     /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
-    /// (IEEE 754 overflows at its exact value) names no value the text states (`rest`), so an
-    /// answer that computes with it, or compares, identifies or separates it with another value,
-    /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
-    /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
+    /// (IEEE 754 overflows at its exact value) is a value the text does not name, so an answer
+    /// that computes with it, or compares, identifies or separates it with another value, rests
+    /// on the row (`builtin::float`, `term::float_class`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]: a default-mode run takes it at each such step and records it, a
+    /// strict run stops there, and work that holds in every reading withholds.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
+
+    /// kk:t142-float-inexact-rounding: `Int2Float(I, P, E)` and `roundFloat(F, P, E)` where the
+    /// integer or the value is no datum of the target format, so that the conversion changes the
+    /// number (a tie, any other inexact value, an overflow, a nonzero value that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// conversion is the input itself under every reading and reads nothing.
+    pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
 
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
@@ -360,6 +359,18 @@ open_points! {
     /// ([`crate::definition::BackendDefinition::load_readings`]). No step stops at it
     /// ([`load_reading_withholds_only`]).
     pub const TOTAL_ATTRIBUTE_MEANING: Self = Self::at("total-attribute-meaning");
+
+    /// kk:t396-ctor-attribute-alone: what `constructor{}()` states of a symbol's applications.
+    /// krust takes the default `constructors-unless-equated` (ruling a8, 2026-11-29): a
+    /// constructor that heads the left side of no equation of the theory is a free constructor
+    /// (`term::SymbolAttributes::constructor_equated`). Its no confusion is built in, recorded
+    /// nowhere, at every separating site but one: the deferred definedness of a set literal
+    /// whose elements are apart by it (`deferred::literal_collection`, ruling a8) asks the
+    /// reading ([`rests_on_constructors_unless_equated`]) where the apartness's route rests on
+    /// the attribute alone (`term::head::ConstructorGround::AttributeOnly`): a clash or
+    /// decomposition a written sentence states (ruling a8, 2026-11-30), or one at `kseq` and
+    /// `dotk`, asks nothing.
+    pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
     /// at a symbol written without `function{}()` or with `anywhere{}()` (ruling a8,
@@ -477,6 +488,51 @@ open_points! {
     /// operands of one format krust computes (`builtin::float`).
     pub const FLOAT_ZERO_DIVISOR: Self = Self::at("float-zero-divisor");
 
+    /// kk:t804-float-inexact-arithmetic: `+Float`, `-Float`, `*Float` and `/Float` at two finite
+    /// operands of one format krust computes whose exact sum, difference, product or quotient is
+    /// nonzero and no datum of that format, so that the operation changes the number (a tie, any
+    /// other inexact value, an overflow, a nonzero result that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// result is that datum under every reading and reads nothing; an exact zero result's sign
+    /// is [`Self::FLOAT_ZERO_RESULT_SIGN`]'s, and a zero divisor [`Self::FLOAT_ZERO_DIVISOR`]'s.
+    pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
+        Self::at("float-inexact-arithmetic-rounding");
+
+    /// kk:t809-float-rem-special-operands, point zero-result-sign: `%Float` over a finite
+    /// dividend and a finite nonzero divisor of one format krust reads exactly whose remainder
+    /// `f - n*g` is 0 (`6.0 %Float 3.0`, `0.0 %Float 3.0`), which both zeros have
+    /// (`builtin::float`): [`POSITIVE_ZERO`] gives the positive zero, [`DIVIDEND_SIGN`] the
+    /// zero of the dividend's sign.
+    pub const FLOAT_REM_ZERO_RESULT_SIGN: Self = Self::at("float-rem-zero-result-sign");
+
+    /// kk:t809-float-rem-special-operands, point zero-divisor: `%Float` at a zero divisor, the
+    /// quotient no real number (`builtin::float`): [`ZERO_DIVISOR_NO_VALUE`] gives no value,
+    /// [`ZERO_DIVISOR_NAN`] the format's NaN.
+    pub const FLOAT_REM_ZERO_DIVISOR: Self = Self::at("float-rem-zero-divisor");
+
+    /// kk:t809-float-rem-special-operands, point infinite-dividend: `%Float` of `Infinity` or
+    /// `-Infinity`, by a nonzero divisor or another infinity (`builtin::float`):
+    /// [`INFINITE_DIVIDEND_NO_VALUE`] gives no value, [`INFINITE_DIVIDEND_NAN`] the format's NaN.
+    pub const FLOAT_REM_INFINITE_DIVIDEND: Self = Self::at("float-rem-infinite-dividend");
+
+    /// kk:t809-float-rem-special-operands, point infinite-divisor: `%Float` of a finite dividend
+    /// by `Infinity` or `-Infinity` (`builtin::float`): [`INFINITE_DIVISOR_NO_VALUE`] gives no
+    /// value, [`INFINITE_DIVISOR_DIVIDEND`] the dividend itself.
+    pub const FLOAT_REM_INFINITE_DIVISOR: Self = Self::at("float-rem-infinite-divisor");
+
+    /// kk:t809-float-rem-special-operands, point nan-operand: `%Float` with a NaN operand
+    /// (`builtin::float`): [`NAN_OPERAND_NO_VALUE`] gives no value, [`NAN_OPERAND_NAN`] the
+    /// format's NaN.
+    pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
+
+    /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
+    /// `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) at two operands of different formats, which no sentence gives a result
+    /// format, nor says have no value (`builtin::float`). The registry decides the row's default
+    /// [`SOME_VALUE`]: a Float
+    /// of a format the text does not name, so the application has a value no text names and is
+    /// left unevaluated, defined wherever its arguments are.
+    pub const FLOAT_ARITH_MIXED_FORMATS: Self = Self::at("float-arith-mixed-formats");
+
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
@@ -532,10 +588,13 @@ open_points! {
     /// `rfindChar` reaches it through its equations (`builtin::string`).
     pub const RFIND_BELOW_ZERO: Self = Self::at("rfind-below-zero");
 
-    /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
-    /// (`builtin::string`). Its default is `no-value`; at a symbol not declared `total` (the
-    /// library's `chrChar`) a default-mode run takes it and records it.
-    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self::at("chrchar-surrogate-number");
+    /// kk:t802-string-surrogate-characters: whether the surrogate code points U+D800 to U+DFFF
+    /// are characters of a String. krust reads it at `chrChar(N)` of a surrogate's number,
+    /// `0xD800 <= N <= 0xDFFF` (`builtin::string`), kk:t712-chrchar-surrogate, whose readings
+    /// are this entry's (same_as). Its default is `scalar-values-only`, under which no character
+    /// has that number; at a symbol not declared `total` (the library's `chrChar`) a
+    /// default-mode run takes it and records it.
+    pub const STRING_SURROGATE_CODE_POINTS: Self = Self::at("string-surrogate-code-points");
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
     /// of constructor productions shares an element with a term of another root (another
@@ -565,6 +624,16 @@ open_points! {
     /// separates a subject's application of the constructor by its root, takes `overload-equal`
     /// ([`covered_overload_point`], `matching`).
     pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self::at("constructor-overloading-function");
+
+    /// kk:t818-kore-anywhere-apart, decided `congruence-apart`: whether, at a symbol with neither
+    /// `function{}()` nor `constructor{}()` heading the left side of equations that carry the
+    /// axiom attribute `anywhere{}()` (`term::SymbolAttributes::anywhere_production`), two
+    /// ground terms the congruence of those equations does not relate share no element, as K's
+    /// text states of the production kompile wrote it from (kk:t816-anywhere-production-apart,
+    /// settled), or whether only the written sentences hold (`written-only`). Work that refutes
+    /// a free constructor's application against such a production's normal form takes
+    /// `congruence-apart` ([`rests_on_congruence_apart`]).
+    pub const KORE_ANYWHERE_APART: Self = Self::at("kore-anywhere-apart");
 
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
     /// left side's application of a constructor production that overloads a function production
@@ -613,10 +682,26 @@ impl OpenPoint {
     ///
     /// The `expect` is unreachable by construction: the name is private, and every point is made
     /// by [`OpenPoint::at`] (no literal is written, in this module either), which returns a point
-    /// only for a row of [`PARAMETERS`]: in a constant a missing row fails the build, and called at
-    /// run time (the point of a [`ParameterReading`]'s name) it panics itself.
+    /// only for a row of [`PARAMETERS`] (in a constant a missing row fails the build, and called at
+    /// run time it panics itself), or by [`OpenPoint::listed`], for a row of either table.
     pub fn parameter(self) -> &'static Parameter {
-        Parameter::named(self.parameter).expect("an open point names a registry parameter")
+        Parameter::listed(self.parameter).expect("an open point names a registry parameter")
+    }
+
+    /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
+    /// start's readings), asked where the listing axiom applies, the listing claim's proof
+    /// starts or the listing start is taken: a row of [`PARAMETERS`] or of
+    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It is the one constructor of a frontend
+    /// row's point, and such a point is only answered ([`answer`]): no step compares it with a
+    /// point constant, since none names a frontend row. Panics where `reading` names no row,
+    /// which the lists' readers refuse before (`rule::axiom_readings`,
+    /// `claim::frontend_readings`, k-rust's `request_start_readings`).
+    pub(crate) fn listed(reading: &ParameterReading) -> Self {
+        let parameter = Parameter::listed(reading.parameter)
+            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter));
+        Self {
+            parameter: parameter.name,
+        }
     }
 
     /// The registry name of the parameter this point names ([`Parameter::name`]).
@@ -765,7 +850,7 @@ const fn row(name: &str) -> &'static Parameter {
 }
 
 /// Whether `row` names `reading`: one of its entry's readings, its default or a policy pick,
-/// or, on a departure row, `rest` or one of its columns' mutant ids. At compile time.
+/// or, on a departure row, one of its columns' mutant ids. At compile time.
 const fn names_reading(row: &Parameter, reading: &str) -> bool {
     let chosen = match &row.choice {
         Choice::Default(default) => same(default, reading),
@@ -773,7 +858,7 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
         Choice::Undecided => false,
     };
     let departure = match row.kind {
-        RowKind::Departure { mutants } => same(reading, REST) || contains(mutants, reading),
+        RowKind::Departure { mutants } => contains(mutants, reading),
         RowKind::Choice => false,
     };
     contains(row.readings, reading) || chosen || departure
@@ -896,21 +981,20 @@ pub enum RowKind {
     /// and every policy pick is one of [`Parameter::readings`].
     Choice,
     /// A row of `kind = "depart"`: the decision departs from the text or from an
-    /// implementation, which the registry's `columns` report, one source each. Its default may
-    /// be `rest`, the decision's reserved outcome, where the entry has no `[[reading]]` of that
-    /// name: the text gives a value, and the decision is that each interpretation gives its own
-    /// value or none. A strict run stops there, and a default-mode run records `rest` and
-    /// computes no value, as at any default `rest`. Beyond `rest`, its default and every policy
-    /// pick are readings of the entry, as at any row. `mutants` are the distinct mutant ids of the row's departing columns, in the registry's order; the columns'
-    /// outcomes, relations and evidence are the registry's and krust carries none of them.
+    /// implementation, which the registry's `columns` report, one source each. Its default and
+    /// every policy pick are readings of the entry, as at any row (the build fails otherwise),
+    /// `rest` included: where the decision is that each interpretation gives its own value or
+    /// none, the entry states that as its reading `rest` (kcore/open-points.toml's header; a8,
+    /// 2026-11-30). `mutants` are the distinct mutant ids of the row's departing columns, in the
+    /// registry's order; the columns' outcomes, relations and evidence are the registry's and
+    /// krust carries none of them.
     Departure { mutants: &'static [&'static str] },
 }
 
 /// How a parameter's reading is chosen.
 #[derive(Debug, Eq, PartialEq)]
 pub enum Choice {
-    /// One of the entry's readings, everywhere; on a departure row also `rest`, the decision's
-    /// reserved outcome, which the entry need not name ([`RowKind::Departure`]).
+    /// One of the entry's readings, everywhere, on a departure row as on any row.
     Default(&'static str),
     /// A stated rule that picks one of `picks`, each one of the entry's readings, per instance.
     Policy {
@@ -1013,6 +1097,15 @@ impl Parameter {
         }
     }
 
+    /// The row named `name` that a KORE list of readings may carry: a parameter of
+    /// [`PARAMETERS`] ([`Self::named`]), or a frontend row of [`FRONTEND_PARAMETERS`], whose
+    /// reading only the frontend's parse takes and only such a list carries. Read by the lists'
+    /// readers, the grants ([`NamedReadings::from_ids`]) and the answer and record of a listed
+    /// reading; a step resolves a point by [`Self::named`], which finds no frontend row.
+    pub fn listed(name: &str) -> Option<&'static Self> {
+        Self::named(name).or_else(|| FRONTEND_PARAMETERS.iter().find(|row| row.name == name))
+    }
+
     /// Whether this build knows the rule of this row's choice: a default, no choice, or a
     /// policy of [`KNOWN_POLICIES`]. Only such a row is a point a run can ask
     /// ([`OpenPoint::at`]), so a reading named at run time (a request's start readings) of a
@@ -1033,18 +1126,16 @@ impl Parameter {
         }
     }
 
-    /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
-    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
+    /// Whether a run may record `reading` of this parameter: one of its entry's readings, `rest`
+    /// as any other (a row's `rest` is its entry's reading, on a departure row too:
+    /// [`RowKind::Departure`]).
     ///
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
     /// mutant ids are recordable too: they are the names of the values krust picks for itself
     /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
     /// entry.
     pub fn records(&self, reading: &str) -> bool {
-        self.readings.contains(&reading)
-            || self.departure_value(reading)
-            || self.column_mutant(reading)
+        self.readings.contains(&reading) || self.column_mutant(reading)
     }
 
     /// Whether this row's choice gives `rest` at some instance: a default of `rest`, or a policy
@@ -1086,12 +1177,6 @@ impl Parameter {
             return false;
         };
         self.gives_rest() && mutants.contains(&reading)
-    }
-
-    /// Whether `reading` is a value of this departure row the row may name with no reading of
-    /// its entry: `rest` alone ([`RowKind::Departure`]).
-    fn departure_value(&self, reading: &str) -> bool {
-        matches!(self.kind, RowKind::Departure { .. }) && reading == REST
     }
 }
 
@@ -1156,10 +1241,14 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
-/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t802-string-surrogate-characters' reading `scalar-values-only`: a String is a sequence of
+/// Unicode scalar values, so no String holds a surrogate code point, and `chrChar` at a
+/// surrogate's number names no character (kk:t712-chrchar-surrogate's `no-value`, an alias of
+/// this reading).
+pub(crate) const SCALAR_VALUES_ONLY: &str = "scalar-values-only";
 /// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
 /// sentence naming it, at every term of the unextended JSON sort.
 pub(crate) const CONVERTED: &str = "converted";
@@ -1173,17 +1262,17 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// among others): the text does not choose, each interpretation
 /// gives its own value or none, and only what holds under every choice is a consequence. It names
 /// no value, so no step computes one from it; an application a hook's evaluator leaves
-/// unevaluated under it, its definedness unknown, is its answer. On a departure row it is also the
-/// decision's reserved outcome ([`RowKind::Departure`]).
+/// unevaluated under it, its definedness unknown, is its answer. A row chooses it only where its
+/// entry has it as a `[[reading]]`, on a departure row as on any row ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
 /// krust's answer at a row whose choice gives `rest` where the symbol is declared `total` and
 /// krust computes no value the declaration gives (owner ruling, relayed by a8, 2026-11-28): the
 /// application left unevaluated, defined at defined arguments, a value no reading names. It is
 /// no reading of the row's entry ([`Parameter::records`]), and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
 /// name so that an explanation names the row: float-to-int-non-finite (`builtin::float`).
-/// Moved: replaceat-empty-off-range and chrchar-surrogate-number at a `total` symbol
-/// (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's rel44a
-/// and rel51).
+/// Moved: replaceat-empty-off-range and kk:t712-chrchar-surrogate's former row at a `total`
+/// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
+/// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
 /// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
@@ -1225,14 +1314,59 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         name: SIGN_KEPT,
     },
 ];
-/// krust's pick at float-literal-above-range (kk:t90-float-literal-forms, `out-of-range-literal`,
-/// decided `rest`; owner ruling relayed by a8, 2026-11-28), the mutant id of the row's krust
-/// column: a Float literal above range is read as the infinity of its format and sign, IEEE 754's
-/// overflow of a conversion under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`).
-/// The literal stays its own term; a step that computes with it, or compares or matches it with
-/// a value of another text, reads it so and records the pick. No reading of the entry, so no
-/// registry choice admits it ([`Parameter::krust_pick`]).
+/// The registry's decided default at float-literal-above-range (kk:t90-float-literal-forms,
+/// `out-of-range-literal`), the entry's reading `overflow-to-infinity`: a Float literal above
+/// range is read as the infinity of its format and sign, IEEE 754's overflow of a conversion
+/// under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`). The literal stays
+/// its own term; a step that computes with it, or compares or matches it with a value of another
+/// text, reads it so and records the reading. The row was decided `rest` before, when this was
+/// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// The reading `nearest-even`, the registry's default at two rows:
+/// - float-inexact-conversion (kk:t142-float-inexact-rounding): an inexact `Int2Float` or
+///   `roundFloat` is the input rounded to nearest, ties to even, in the target format, IEEE
+///   754's roundTiesToEven with an overflow to the infinity and an underflow to the zero of the
+///   input's sign;
+/// - float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): an inexact `+Float`,
+///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
+///   same way in that format, the overflow and underflow taking the exact result's sign.
+pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t809-float-rem-special-operands' reading `positive-zero`, of zero-result-sign: "Every zero
+/// remainder is the positive zero of the operands' format".
+pub(crate) const POSITIVE_ZERO: &str = "positive-zero";
+/// kk:t809-float-rem-special-operands' reading `dividend-sign`, of zero-result-sign: "a zero
+/// remainder has the sign of the dividend".
+pub(crate) const DIVIDEND_SIGN: &str = "dividend-sign";
+/// kk:t809-float-rem-special-operands' reading `zero-divisor-no-value`: `%Float` has no value
+/// at a zero divisor.
+pub(crate) const ZERO_DIVISOR_NO_VALUE: &str = "zero-divisor-no-value";
+/// kk:t809-float-rem-special-operands' reading `zero-divisor-nan`: "the remainder by a zero is
+/// a NaN of the operands' format".
+pub(crate) const ZERO_DIVISOR_NAN: &str = "zero-divisor-nan";
+/// kk:t809-float-rem-special-operands' reading `infinite-dividend-no-value`: `%Float` has no
+/// value at an infinite dividend.
+pub(crate) const INFINITE_DIVIDEND_NO_VALUE: &str = "infinite-dividend-no-value";
+/// kk:t809-float-rem-special-operands' reading `infinite-dividend-nan`: "the remainder of an
+/// infinite dividend is a NaN of the operands' format".
+pub(crate) const INFINITE_DIVIDEND_NAN: &str = "infinite-dividend-nan";
+/// kk:t809-float-rem-special-operands' reading `infinite-divisor-no-value`: `%Float` has no
+/// value at a finite dividend and an infinite divisor.
+pub(crate) const INFINITE_DIVISOR_NO_VALUE: &str = "infinite-divisor-no-value";
+/// kk:t809-float-rem-special-operands' reading `infinite-divisor-dividend`: "the remainder of a
+/// finite dividend by an infinite divisor is the dividend itself".
+pub(crate) const INFINITE_DIVISOR_DIVIDEND: &str = "infinite-divisor-dividend";
+/// kk:t809-float-rem-special-operands' reading `nan-operand-no-value`: `%Float` has no value
+/// with a NaN operand.
+pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
+/// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
+/// operand is a NaN of the operands' format".
+pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
+/// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
+/// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
+/// other operations kk:t145-float-arith-two-formats names) over two
+/// operands of different formats has a value, a Float of a format the text does not name, so one
+/// value that no text names (the entry's `value = "some"`).
+pub(crate) const SOME_VALUE: &str = "some-value";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -1280,9 +1414,6 @@ pub(crate) const LOWERCASE: &str = "lowercase";
 /// kk:t466-string-int-conversions-off-syntax's reading `uppercase` (point
 /// base2string-letter-case): every letter `Base2String` writes is upper case.
 pub(crate) const UPPERCASE: &str = "uppercase";
-/// kk:t461-bytes-string-char-map's reading `latin1`: `Bytes2String` sends each byte to the code
-/// point of its value, and `String2Bytes` each code point at most 255 to the byte of its value.
-pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
@@ -1346,6 +1477,16 @@ pub(crate) const TOTAL_ALONE_STATES_NOTHING: ParameterReading =
 pub(crate) const INJECTIVITY_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
     OpenPoint::INJECTIVE_ATTRIBUTE_MEANING,
     "injectivity-unless-equated",
+);
+/// kk:t396-ctor-attribute-alone's reading `constructors-unless-equated`, the registry's
+/// decided default of `constructor-attribute-meaning` (ruling a8, 2026-11-29): `constructor{}()`
+/// states the no confusion of its symbol (injectivity, and distinctness from the other
+/// constructors of its sort), except at a symbol that heads the left side of an equation of the
+/// theory. Asked where the deferred definedness of a set literal rests on it
+/// ([`rests_on_constructors_unless_equated`]).
+pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
+    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+    "constructors-unless-equated",
 );
 /// kk:t397-functional-attribute-alone's reading `functional-axiom`, the registry's decided
 /// default: `functional{}()` states the pattern ∀x̄ ∃y. f(x̄) = y, exactly one value at every
@@ -1517,7 +1658,7 @@ pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> 
 /// (`no-value` at int-pow-negative) is never one. A strict scope records no pick.
 pub fn is_recorded_krust_pick(mode: ReadingMode, parameter: &str, reading: &str) -> bool {
     mode == ReadingMode::Default
-        && Parameter::named(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
+        && Parameter::listed(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
 }
 
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
@@ -1537,7 +1678,22 @@ pub(crate) fn per_case_reading(point: OpenPoint, pick: &'static str) -> Option<&
 /// from the registry and the catalogue (the crate's `build.rs`), so krust carries no copy of
 /// either. Each row is the registry row's name, entry, point and choice, the readings of its
 /// entry at its point, and a departure's column mutant ids.
-pub const PARAMETERS: &[Parameter] = include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
+pub const PARAMETERS: &[Parameter] = REGISTRY_TABLES.0;
+
+/// The frontend rows of KCore's registry (`registry_rows::FRONTEND_ROWS`), each as
+/// [`PARAMETERS`] states a row, generated with it. A frontend row's point is met in krust's K
+/// frontend alone, at the kompile-time parse of a rule, context, claim or configuration, whose
+/// emitted KORE lists the reading it took (`kRustAxiomReadings`, `kRustClaimReadings`, a start's
+/// readings). A row here is a reading such a list may carry ([`Parameter::listed`]) and nothing
+/// else: no point constant names one ([`OpenPoint::at`] and `parameter_reading!` take a row of
+/// [`PARAMETERS`] only), so no step resolves or branches on it. A run asks, records, stops at and
+/// grants a listed reading of one as it does any listed reading ([`OpenPoint::listed`]), where
+/// the listing axiom applies, the listing claim's proof starts or the listing start is taken.
+pub const FRONTEND_PARAMETERS: &[Parameter] = REGISTRY_TABLES.1;
+
+/// [`PARAMETERS`] and [`FRONTEND_PARAMETERS`], as the build script writes them.
+const REGISTRY_TABLES: (&[Parameter], &[Parameter]) =
+    include!(concat!(env!("OUT_DIR"), "/registry_parameters.rs"));
 
 /// How a run reads the parameters it meets (module documentation).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -1576,7 +1732,8 @@ pub(crate) use parameter_reading;
 impl ParameterReading {
     /// `reading` of the parameter `point` names, checked when the constant it defines is
     /// evaluated, at compile time: the row names `reading` (one of its entry's readings, its
-    /// default or a policy pick, or a departure's `rest` or column mutant id), so a registry or
+    /// default or a policy pick, `rest` among them only as its entry's reading, or a departure's
+    /// column mutant id), so a registry or
     /// catalogue release that drops a reading krust's code names fails the build there, in one
     /// line naming the row, its entry file and the reading ([`Check`]).
     pub const fn at(point: OpenPoint, reading: &'static str) -> Self {
@@ -1626,7 +1783,7 @@ impl ParameterReading {
     /// parameter this registry does not hold.
     #[must_use]
     pub fn is_decided(&self) -> bool {
-        Parameter::named(self.parameter)
+        Parameter::listed(self.parameter)
             .is_some_and(|parameter| parameter.choice.admits(self.reading))
     }
 }
@@ -1653,8 +1810,8 @@ pub struct NamedReadings(std::sync::Arc<[ParameterReading]>);
 pub enum NamedReadingError {
     /// The id is not `kk:<dir>[/<point>]#<reading>`.
     Malformed { id: String },
-    /// No parameter of the registry is the id's entry (and point): an unknown entry, a frontend
-    /// row (which no run reads), or a point the entry's rows do not carry.
+    /// No row of the registry, a parameter or a frontend row ([`Parameter::listed`]), is the
+    /// id's entry (and point): an unknown entry, or a point the entry's rows do not carry.
     UnknownPoint { id: String },
     /// The id names an entry of several points without its point: each of `ids` is one of its
     /// points' spelling of the reading.
@@ -1690,7 +1847,7 @@ impl std::fmt::Display for NamedReadingError {
             Self::UnknownPoint { id } => write!(
                 formatter,
                 "the reading id {id} names no open point of krust's registry \
-                 (kcore/open-points.toml; frontend rows are read by no run)"
+                 (kcore/open-points.toml)"
             ),
             Self::AmbiguousPoint { id, points } => write!(
                 formatter,
@@ -1732,7 +1889,21 @@ impl std::error::Error for NamedReadingError {}
 ///   `mint_integers` computes the integers of both readings, `unsigned` and `signed`, and takes
 ///   those of the reading it is given; the Int operation then answers at them, reading its own
 ///   points in their own right.
-const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
+/// - the five points of kk:t809-float-rem-special-operands (float-rem-zero-result-sign,
+///   float-rem-zero-divisor, float-rem-infinite-dividend, float-rem-infinite-divisor,
+///   float-rem-nan-operand): `%Float`'s one evaluator (`builtin::float`'s `remainder_at_point`)
+///   gives the answer of each of the entry's readings, `positive-zero` and `dividend-sign`'s
+///   zeros, each `nan` reading's NaN, `infinite-divisor-dividend`'s dividend, and each
+///   `no-value` reading's `\bottom`, and takes that of the reading it is given. No other site
+///   reads these rows: the SMT translation leaves every `FLOAT` hook opaque.
+const ALTERNATIVE_READINGS: &[&str] = &[
+    "bytes-mint-argument-signedness",
+    "float-rem-zero-result-sign",
+    "float-rem-zero-divisor",
+    "float-rem-infinite-dividend",
+    "float-rem-infinite-divisor",
+    "float-rem-nan-operand",
+];
 
 /// The decided readings, picks of a policy rather than a default, that every site meeting their
 /// parameter takes where it computes at all: a run under named readings takes each.
@@ -1852,9 +2023,9 @@ impl NamedReadings {
 }
 
 /// The parameter and reading the reading id `id` names ([`NamedReadings`]): its entry and point
-/// pick one registry row, and its reading one of that row's readings, or on a departure row
-/// `rest` ([`RowKind::Departure`]). krust's own picks are no
-/// reading of the text, and no hypothesis names one.
+/// pick one registry row, and its reading one of that row's readings, `rest` only where the
+/// row's entry has it, on a departure row as on any row ([`RowKind::Departure`]). krust's own
+/// picks are no reading of the text, and no hypothesis names one.
 fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), NamedReadingError> {
     let malformed = || NamedReadingError::Malformed { id: id.to_owned() };
     let (place, reading) = id.split_once('#').ok_or_else(malformed)?;
@@ -1870,8 +2041,11 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
     {
         return Err(malformed());
     }
+    // A frontend row's reading is granted as any listed reading is: a run takes it where a list
+    // carries it ([`FRONTEND_PARAMETERS`]).
     let rows: Vec<&'static Parameter> = PARAMETERS
         .iter()
+        .chain(FRONTEND_PARAMETERS)
         .filter(|parameter| parameter.entry == entry)
         .collect();
     let parameter = match (point, rows.as_slice()) {
@@ -1895,12 +2069,10 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
             });
         }
     };
-    let departure = matches!(parameter.kind, RowKind::Departure { .. });
     let known = parameter
         .readings
         .iter()
         .copied()
-        .chain(departure.then_some(REST))
         .find(|known| *known == reading);
     let Some(reading) = known else {
         let mut readings: Vec<String> = parameter
@@ -1999,7 +2171,7 @@ fn named_reading(point: OpenPoint) -> Option<&'static str> {
 pub(crate) fn names_readings(readings: &[ParameterReading]) -> bool {
     readings
         .iter()
-        .all(|reading| named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading))
+        .all(|reading| named_reading(OpenPoint::listed(reading)) == Some(reading.reading))
 }
 
 /// An open reading mode: steps on this thread read their parameters in its mode until it is
@@ -2493,10 +2665,7 @@ pub(crate) fn takes_prelude_readings(readings: &[ParameterReading]) -> bool {
         return false;
     }
     for reading in readings {
-        let taken = answer(
-            OpenPoint::at(reading.parameter),
-            std::slice::from_ref(reading),
-        );
+        let taken = answer(OpenPoint::listed(reading), std::slice::from_ref(reading));
         debug_assert_eq!(
             taken,
             Answer::Read,
@@ -2608,7 +2777,7 @@ pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
 /// `open(<parameter>)`.
 pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
     readings.iter().find_map(|reading| {
-        let point = OpenPoint::at(reading.parameter);
+        let point = OpenPoint::listed(reading);
         (!takes_readings(point, &[*reading])).then_some(point)
     })
 }
@@ -2999,6 +3168,36 @@ pub(crate) fn rests_on_injectivity_unless_equated() -> bool {
     ) == Answer::Read
 }
 
+/// Whether work whose answer rests on the no confusion of free constructors (two elements of a
+/// set literal apart by a constructor clash or decomposition, `deferred::literal_collection`)
+/// takes [`CONSTRUCTORS_UNLESS_EQUATED`], the default of kk:t396-ctor-attribute-alone (ruling
+/// a8). Answered as at any other point ([`answer`]): default mode records it on the path, strict
+/// mode stops there (the `open(constructor-attribute-meaning)` halt), and work no run answers
+/// with withholds. Where the answer is no, the caller leaves its decision open, which holds in
+/// every reading.
+pub(crate) fn rests_on_constructors_unless_equated() -> bool {
+    answer(
+        OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+        &[CONSTRUCTORS_UNLESS_EQUATED],
+    ) == Answer::Read
+}
+
+/// kk:t818-kore-anywhere-apart's reading `congruence-apart`, the registry's decided default of
+/// row `kore-anywhere-apart`.
+pub(crate) const CONGRUENCE_APART: ParameterReading =
+    ParameterReading::at(OpenPoint::KORE_ANYWHERE_APART, "congruence-apart");
+
+/// Whether work whose answer rests on a free constructor's application being apart from the
+/// normal form of a production kk:t818-kore-anywhere-apart speaks of
+/// (`term::head::anywhere_production_clash`) takes [`CONGRUENCE_APART`]. Answered as at any
+/// other point ([`answer`]): default mode records it on the path, strict mode stops there (the
+/// `open(kore-anywhere-apart)` halt), and work no run answers with withholds. Where the answer
+/// is no, the caller leaves its decision open: under `written-only` the pair may share an
+/// element.
+pub(crate) fn rests_on_congruence_apart() -> bool {
+    answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
+}
+
 /// [`value_count_answer`] where a decision outside a rewrite step's successor count asks it (a
 /// collection hook, unification, matching, simplification), counting an answer that took no
 /// reading with its point, which a hook's evaluation reads as a withheld decision of its own
@@ -3254,9 +3453,9 @@ pub(crate) enum Answer {
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
     let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
         && readings.iter().all(|reading| {
-            Parameter::named(reading.parameter).is_some_and(|parameter| {
+            Parameter::listed(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            }) || named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading)
+            }) || named_reading(OpenPoint::listed(reading)) == Some(reading.reading)
         });
     answer_decided(point, decided, readings)
 }
@@ -3289,7 +3488,7 @@ fn named_stand(
             // takes it under the registry's `rest` ([`chosen_or_picked`]).
             Some(REST)
                 if mode == ReadingMode::Default
-                    && Parameter::named(reading.parameter)
+                    && Parameter::listed(reading.parameter)
                         .is_some_and(|parameter| parameter.krust_pick(reading.reading)) =>
             {
                 some = true;
@@ -3493,15 +3692,16 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `lowercase` and `uppercase` each name the letters' case, and both readings' `value` is
     // `some`; the radix and the integer are in range at every instance.
     OpenPoint::BASE2STRING_LETTER_CASE,
-    // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
-    // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
-    OpenPoint::BYTES_STRING_CHAR_MAP,
     // t181-pad-at-least/entry.toml: `fewest` (:36-41) gives the padding of max(length, the
     // input's length) bytes, `at-least` (:43-48) "any padding that reaches at least the
     // length", and `rest` (:50-55) "some length of at least length"; each reading's `value` is
     // `some`. The point lies inside the stated domain (`0 <= LEN`, `0 <= VAL < 256`), where every
     // reading gives a padding.
     OpenPoint::BYTES_PAD_ADDED_LENGTH,
+    // t809-float-rem-special-operands/entry.toml, point zero-result-sign: `positive-zero`
+    // (:65-71) and `dividend-sign` (:73-79), the point's only readings, each name a zero, and
+    // each one's `value` is `{ zero-result-sign = "some" }`.
+    OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -3956,7 +4156,8 @@ mod tests {
     }
 
     /// Every reading name krust's code spells as a bare constant is one some registry row names
-    /// (a reading of its entry, its default or a pick, a departure's `rest` or mutant id), or
+    /// (a reading of its entry, `rest` included, its default or a pick, a departure's mutant
+    /// id), or
     /// krust's own pick at a row whose choice gives `rest` ([`Parameter::krust_pick`]).
     #[test]
     fn every_reading_constant_is_named_by_a_row_or_is_a_krust_pick() {
@@ -3979,6 +4180,18 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_EVEN,
+            POSITIVE_ZERO,
+            DIVIDEND_SIGN,
+            ZERO_DIVISOR_NO_VALUE,
+            ZERO_DIVISOR_NAN,
+            INFINITE_DIVIDEND_NO_VALUE,
+            INFINITE_DIVIDEND_NAN,
+            INFINITE_DIVISOR_NO_VALUE,
+            INFINITE_DIVISOR_DIVIDEND,
+            NAN_OPERAND_NO_VALUE,
+            NAN_OPERAND_NAN,
+            SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,
@@ -3992,7 +4205,6 @@ mod tests {
             ZERO,
             LOWERCASE,
             UPPERCASE,
-            LATIN1,
             UNSIGNED,
             UNSIGNED_INDEX,
             SIGNED,
@@ -4024,15 +4236,20 @@ mod tests {
         assert_eq!(unnamed, Vec::<&str>::new());
     }
 
-    /// Beyond its readings a departure records `rest`, its reserved outcome, and nothing else:
-    /// not its default nor a policy's pick where no reading of its entry names it (a8,
-    /// 2026-11-30: an implementation's alternative is no value a row may name). A row that is no
-    /// departure records neither.
+    /// A departure whose choice gives no `rest` records its entry's readings and nothing else:
+    /// not `rest` where its entry has no such reading, nor its default or a policy's pick where
+    /// no reading of its entry names it (a8, 2026-11-30: an implementation's alternative is no
+    /// value a row may name, and `rest` is a row's only as its entry's reading). A row that is no
+    /// departure records the same. (The build rejects a row whose choice names no reading; the
+    /// fixture's stray `chosen` checks that `records` adds none of its own either.)
+    ///
+    /// Moved: `depart.records(REST)` held (cause: a8, 2026-11-30, withdrawing the departure's
+    /// `rest` with no reading of 2026-11-28).
     #[test]
-    fn a_departure_records_rest_and_nothing_else_beyond_its_readings() {
+    fn a_departure_records_nothing_beyond_its_readings() {
         let depart = alternative(RowKind::Departure { mutants: &[] });
         assert!(!depart.records("chosen"));
-        assert!(depart.records(REST));
+        assert!(!depart.records(REST));
         assert!(depart.records("down"));
         assert!(!depart.records("other"));
 
@@ -4509,21 +4726,24 @@ mod tests {
         );
     }
 
-    /// A departure row whose entry has no `rest` reading records `rest`, its reserved outcome,
-    /// and, its default being `rest`, its own columns' mutant ids, the names of krust's picks
-    /// there, and no other name outside its readings; a row of the same shape without `kind`
-    /// records no `rest` and no mutant id, which are then no readings of its entry.
+    /// A departure row decided `rest`, its entry's reading, records `rest` as it records any
+    /// reading, and, its choice giving `rest`, its own columns' mutant ids, the names of krust's
+    /// picks there, and no other name outside its readings. Decided otherwise it records no
+    /// mutant id; a row of the same shape without `kind` records `rest`, a reading of its entry,
+    /// and no mutant id.
     ///
     /// Moved: `no-value`, the llvm column's mutant, was not recorded (cause: the owner's ruling,
     /// relayed by a8, 2026-11-28, that a row's own column mutant ids name krust's picks at a
-    /// `rest` row).
+    /// `rest` row). The fixture's entry gained its `rest` reading, and the row without `kind`
+    /// records `rest` with it (cause: a8, 2026-11-30, withdrawing the departure's `rest` with no
+    /// reading: a row decided `rest` has the entry's reading, so the departure is the same shape).
     #[test]
-    fn only_a_departure_records_rest_beyond_its_readings() {
+    fn a_departure_records_its_column_mutants_only_where_its_choice_gives_rest() {
         let departure = Parameter {
             name: "search-past-somewhere",
             entry: "kk:t900-one-point",
             point: None,
-            readings: &["from-start"],
+            readings: &["from-start", REST],
             kind: RowKind::Departure {
                 mutants: &["no-value"],
             },
@@ -4532,17 +4752,20 @@ mod tests {
         assert!(departure.records(REST));
         assert!(departure.records("from-start"));
         assert!(departure.records("no-value"));
+        assert!(departure.krust_pick("no-value"));
+        assert!(!departure.krust_pick(REST));
         assert!(!departure.records("not-a-mutant"));
         let decided = Parameter {
             choice: Choice::Default("from-start"),
             ..departure
         };
+        assert!(decided.records(REST));
         assert!(!decided.records("no-value"));
         let choice = Parameter {
             kind: RowKind::Choice,
             ..departure
         };
-        assert!(!choice.records(REST));
+        assert!(choice.records(REST));
         assert!(choice.records("from-start"));
         assert!(!choice.records("no-value"));
     }
@@ -4591,10 +4814,13 @@ mod tests {
     /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
     /// registry's; `rest` itself and a decided default are no pick.
     ///
-    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number,
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, kk:t712's former row,
     /// replace-empty-needle and float-literal-above-range were rows decided `rest` with krust's
     /// pick; each value krust computed there is now the row's default, admitted and no pick, and
-    /// find-negative-index is no row (cause: KCore's rel51). Moved: replaceat-empty-off-range,
+    /// find-negative-index is no row (cause: KCore's rel51). Moved: kk:t712's row is gone, its
+    /// readings t802's, so krust's no value at `chrChar` of a surrogate's number is
+    /// string-surrogate-code-points' default `scalar-values-only`, admitted and no pick (cause:
+    /// CHRROWS). Moved: replaceat-empty-off-range,
     /// decided `rest` with krust's picks `letter` and `unspecified`, is decided `description`
     /// and has no pick (cause: KCore's rel44a). Moved: string-count-overlapping-occurrences,
     /// decided `rest` with krust's pick `left-to-right`, is decided `left-to-right`, admitted
@@ -4611,7 +4837,7 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", DESCRIPTION),
-            ("chrchar-surrogate-number", NO_VALUE),
+            ("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             ("replace-empty-needle", DESCRIPTION),
             ("float-literal-above-range", OVERFLOW_TO_INFINITY),
             ("string-count-overlapping-occurrences", "left-to-right"),
@@ -4676,9 +4902,10 @@ mod tests {
             reading("replaceat-empty-off-range", DESCRIPTION),
             // krust's pick there while the row was decided `rest`, no pick since rel44a.
             reading("replaceat-empty-off-range", "letter"),
-            reading("chrchar-surrogate-number", REST),
-            // Moved: krust's pick here before KCore's rel51 made it the row's default.
-            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("string-surrogate-code-points", REST),
+            // Moved: krust's pick at kk:t712's former row before KCore's rel51 made it that
+            // row's default, which is this row's default since CHRROWS.
+            reading("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             // Moved: krust's pick here before KCore's rel64 made it the row's default.
             reading("string-count-overlapping-occurrences", "left-to-right"),
             reading("mint-literal-out-of-range", "residue"),

@@ -87,7 +87,8 @@
 //!    status `error` with reason `baseline-mismatch:<program id>` (or
 //!    `baseline-count-mismatch`), nothing of that call is written to tier 1, and the run stops
 //!    (under `--full` the records of the row's earlier slices stay, below).
-//! 7. After a verdict (under `--full`, after each slice's call, below), every live test whose
+//! 7. After each slice of the canonical call (first-kill: [`Search::kill_slices`]; `--full`:
+//!    below), and after the verdict for the recorded killer's call alone, every live test whose
 //!    outcome is cacheable (killed, agree, or, since
 //!    CF-33d, an unknown of a judged run, with its cause; [`crate::outcomes::cacheable`]) gets a
 //!    tier-1 record, unless its call's plan carries a mutant-scope failure, and the mutation's
@@ -284,11 +285,14 @@
 //! `outcome-mismatch:<program id>`; a killer that differs implies such an outcome. A compiled
 //! edit the outcome file keeps that differs from the cold call's is reported in `mismatches`
 //! (`{cached: {witness}, live: {witness}}`) and leaves the row's status alone, since it decides
-//! none. It writes no record and no lock.
+//! none. Where the flow has a waived program at its waiver's `reaches`, it runs the waived phase
+//! where `run` does, every waived program live (`search::waived`), folds its kills into the
+//! status, and re-proves the waived programs' outcome and mutant ends records too. It writes no
+//! record and no lock.
 //!
 //! Memos (re-pin L1-4, [`crate::memo`]): the declaration census of the admission and the facts
 //! of each mutation's resolution are memoised under keys that name every input they depend on,
-//! `kink_build` and `kink`. A mutation whose facts the memo holds and that tier 1 decides with no
+//! `evaluation` and `kink`. A mutation whose facts the memo holds and that tier 1 decides with no
 //! call is not resolved (step 1): [`Search::search_memo`] builds its row from the facts with the
 //! code [`Search::search_one`] uses for a live resolution. Every mutation that compiles or runs
 //! anything is resolved in this command. `run --verify` resolves every mutation and runs the
@@ -319,8 +323,10 @@ mod document;
 mod entries;
 mod grammar;
 mod kill;
+mod progress;
 mod projections;
 mod session;
+mod waived;
 
 pub(crate) use decisions::*;
 pub use document::*;
@@ -653,7 +659,17 @@ fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candi
     if !row.counts() {
         return None;
     }
+    comparable(index, id, row)
+}
+
+/// The candidate of a program whose record's class can kill, whatever its expectation says: a
+/// counting program's ([`candidate`]), or a waived one's whose waiver's deviation holds
+/// (`session::waived_candidates`).
+fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
     let record = row.record.as_ref()?;
+    if !ResultClass::can_kill(&record["class"]) {
+        return None;
+    }
     let sentences = |key: &str| {
         record["coverage"][key]
             .as_array()
@@ -750,6 +766,15 @@ struct Search<'a, 's> {
     runner: &'a BaselineRunner<'a>,
     rows: &'a [ProgramRow],
     candidates: Vec<Candidate<'a>>,
+    /// The first candidate that is a waived program ([`Search::waived_kill`]): the candidates
+    /// before it are the counting programs, the possible killers O; those from it on are
+    /// outside O, which tier 1's decision, the recorded killer and the canonical call leave out;
+    /// the waived phase of `run`, `run --full` and their `--verify` judges them
+    /// (`search::waived`), as do the listed projections (`Search::waived_under`); selections,
+    /// cells and grammar mutations do not yet.
+    /// Equal to the number of
+    /// candidates where there is none.
+    waived_from: usize,
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
     /// of every mutant's bound of polls (FB45-KINK, [`Search::poll_bound`]).
     floor: u64,
@@ -759,9 +784,10 @@ struct Search<'a, 's> {
     /// The tier-1 store; `None` when kink's build identity cannot be computed.
     tier1: Option<OutcomeStore>,
     /// The mutant ends store ([`crate::mutant_ends`]), on exactly where tier 1 is; written beside
-    /// the tier-1 records, read only by the judgement under projections ([`Search::project_row`])
-    /// and re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
-    /// `[[projection]]`.
+    /// the tier-1 records, read by the judgement under projections ([`Search::project_row`]) and
+    /// re-derived by `--verify` ([`Search::ends_mismatch`]), both only in a flow that declares
+    /// `[[projection]]`, and read by the waived phase for the ruling on a waived program's cached
+    /// difference ([`Search::waived_cells`]), which `--verify` re-derives in any flow.
     ends: Option<MutantEndStore>,
     /// The lock's killer of each mutation, by mutation id (program ids).
     recorded: BTreeMap<String, String>,
@@ -801,9 +827,16 @@ struct Search<'a, 's> {
     /// The lead made ahead for the mutation now searched (`run --jobs`, [`ahead::Leads`]), until
     /// the call it was made for takes it; `None` otherwise.
     lead: Option<ahead::Lead<'a>>,
-    /// Whether the call now made is a later slice of a full row whose mutant already ran
-    /// unrefused in an earlier slice ([`Search::full_slices`]), so its pool needs no lead.
+    /// Whether the call now made is a later slice of a row whose mutant already ran unrefused
+    /// in an earlier slice ([`Search::full_slices`], [`Search::kill_slices`]), so its pool needs
+    /// no lead: the call's order is the order it is given.
     mutant_ran: bool,
+    /// The most tests of the mutant the call now made runs ([`Search::kill_slices`]: the first
+    /// slice of a first-kill call), its pool queueing no program past them; `None`: every test.
+    call_limit: Option<usize>,
+    /// `run --progress` ([`crate::cli::FrontEnd::progress`]) and the mutation now searched, for
+    /// the lines of its slices and its rate ([`progress::Progress`]).
+    progress: progress::Progress<'a>,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the
@@ -818,6 +851,10 @@ struct Search<'a, 's> {
     /// row's search, while that search runs in a flow that declares `[[projection]]`
     /// ([`Search::search_grammar`], [`GrammarJudge`]); `None` otherwise.
     grammar: Option<GrammarJudge>,
+    /// Whether the search judges a grammar mutation ([`Search::search_grammar`]): its waived
+    /// programs' cases are not parsed again under the mutant's grammar, so no waived phase runs
+    /// ([`Search::waived_phase`]).
+    in_grammar: bool,
     /// Whether the definition declares a `finished` end, which every reading of acceptance takes
     /// (`crate::compare::ends_acceptance_of`): the accepts verdicts, a grammar mutant's reparse
     /// and its runs alone.

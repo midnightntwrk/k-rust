@@ -123,6 +123,15 @@ pub(super) fn document(
     ) {
         document["projection_counts"] = counts;
     }
+    // Absent where no waived program's difference is a candidate fix (`search::waived`), so such
+    // a document is the one it was before waived programs could kill.
+    if let Some(fixes) = crate::report::waiver_fixes(
+        document["mutations"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice),
+    ) {
+        document["waiver_fixes"] = fixes;
+    }
     // Absent where no row is a grammar mutation the search judged, so such a document is the one
     // it was before grammar mutations were judged.
     if let Some(targets) = crate::report::grammar_targets(
@@ -240,6 +249,27 @@ pub fn baselines_only_document(document: &mut Value, manifest: &FlowManifest, lo
         );
     }
     object.insert("not_checked".to_owned(), not_checked);
+}
+
+/// Restate `document` as a run of `--only` that resolved only the mutations it selects (`run
+/// --only` outside `--verify`): `untargeted_rules` null, never empty, and `not_checked` naming
+/// it. Which rules no mutation of the list targets is a fact of every mutation's resolution,
+/// refused ones included, and the run resolved only its selection, so it is not known; reading
+/// the unresolved mutations as targeting nothing would list rules that some of them target. Each
+/// row is its own mutation's, which the run resolved, so every other member stays as built.
+pub(super) fn only_document(document: &mut Value) {
+    let Some(object) = document.as_object_mut() else {
+        return;
+    };
+    object.insert("untargeted_rules".to_owned(), Value::Null);
+    object.insert(
+        "not_checked".to_owned(),
+        json!({
+            "untargeted_rules": "--only resolves only the mutations it selects, so the rules the \
+                                 list's other mutations (and its refused ones) target are not \
+                                 known: a run without --only lists the rules no mutation targets",
+        }),
+    );
 }
 
 /// Why `options` cannot go with [`RunMode::BaselinesOnly`], or `None`: each refused option

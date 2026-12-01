@@ -11,13 +11,29 @@ sorts K's text declares it (domains.md:1608); constants go and c of one argument
 axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go =>
 c(abs(1.5p20x8)), the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
 to (3)).
-The literal is of both of kk:t90-float-literal-forms's readings' forms, its suffix p20x8 naming 20
-bits of precision and 8 of exponent (domains.md:1484-1490), and 3/2 is a datum of that format, so
-the text states its value, and abs's (3/2; domains.md:1578). That is no point of the text but of
-kore.k's host: krust computes FLOAT at binary32 and binary64 alone, and kore.k calls it at no other
-format. The run answers the host gap's ticket, KK-WAVE0-S2-FLOAT-FORMAT, which a host that computes
-the format retires (the end then the c-term of 3/2 in p20x8, in its one spelling).
+The value. The literal is of both of kk:t90-float-literal-forms's readings' forms, its suffix p20x8
+naming 20 bits of precision and 8 of exponent (domains.md:1484-1490: pNxM specifies exactly N bits
+of precision and M of exponent, N and M positive integers, a type represented like an IEEE754 one).
+Both fields are positive and neither is 1, so no point of t90's field of 0, of
+kk:t442-float-nonpositive-format-field or of kk:t141-float-thin-formats is met. 1.5 is 3/2 = 3 * 2^-1, whose significand 3 needs 2 bits and
+whose exponent lies inside p20x8's range, so it is a datum of the format and the literal names it
+exactly (t90 (2): no rounding, no point of t90 (3)). absFloat's value at it is its absolute value
+(domains.md:1578), 3/2 again, the same datum, positive and no zero, so no point of
+kk:t143-float-special-operands (a zero, an infinity or a NaN operand) is met.
+The step. c is a constructor, go's rule has no requires and c-terms are no left side, so its one
+successor is final (kk:t06-final-configuration). The end is {c(1.5p20x8)}, the datum in kore.k's
+written form (its exact decimal and the suffix pNxM, as c1565's -8.0p53x11), settled.
+What kore.k answers today. kore.k reads a literal at binary32 and binary64 alone (fFmtTk) and answers
+KK-WAVE0-S2-FLOAT-FORMAT at any other format, the waiver of this control in native/FLOW.toml: a gap
+of kore.k's host, never coverage. Main's krust computes absFloat at p20x8 (an exact operation at
+every format whose fields are at least 2), but kore.k's reader builds the datum by exact *Float and
+/Float scalings by powers of two (fBuild, fScale), and its writer reads one back the same way
+(fDatText), which main's krust refuses at p20x8; the ticket moves when krust computes those at the
+format (branch krust-float-format) and kore.k admits the format.
+What this control tells. Once reached, the end tells a reader that takes p20x8 for binary32 or
+binary64 (1.5 is a datum of each too, but written with another suffix), one that drops the suffix's
+format, and a writer that spells the datum otherwise than its exact decimal.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-FORMAT"
+finals = ['Lblc{}(\dv{SortF{}}("1.5p20x8"))']

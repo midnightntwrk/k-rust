@@ -2,9 +2,10 @@
 //! under the mutant's own key, with no projection in the key or the value, so that a judgement
 //! of the same mutant under another projection can read them instead of running the mutant again.
 //!
-//! Nothing in `run` reads the store: every status, killer, exit status, lock row and outcome
-//! record is decided as without it. It is evidence beside tier 1 ([`crate::outcomes`]), written
-//! at the same sites, for a later reader.
+//! It is evidence beside tier 1 ([`crate::outcomes`]), written at the same sites, for a later
+//! reader: the judgement under projections, and a waived program's kill (`search::waived`),
+//! whose ruling reads the mutant's ends; every other status, killer, exit status, lock row and
+//! outcome record is decided as without it.
 //!
 //! **What is stored.** For one test of one mutant: the ends of the mutant's request (Foldiboy round
 //! 2, R2-1: under a stop set it goes on past its first decided difference, and its evidence is
@@ -655,7 +656,7 @@ mod tests {
             digest: kink_patch::sha256(b"definition"),
         };
         let outcome = json!({
-            "kink_build": "b",
+            "evaluation": "b",
             "kink": {"one_sided": 5},
             "profile": "portable",
             "execution_digest": {"kind": "x", "digest": "with result cells"},
@@ -675,7 +676,7 @@ mod tests {
             context,
             json!({
                 "ends_schema": MUTANT_ENDS_SCHEMA,
-                "kink_build": "b",
+                "evaluation": "b",
                 "kink": {"one_sided": 5},
                 "profile": "portable",
                 "execution_digest": execution.value(),

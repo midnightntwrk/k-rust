@@ -10,19 +10,24 @@ declares #Rat2Float (rat.md:226); constructors go and c of one argument, K-shape
 rewrite axiom go => c(r2f(1, -2, 53, 11)), each literal a \dv of N. No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The arguments are (numerator, denominator, precision, exponent bits): 53 and 11 are binary64's
-fields, and the denominator is -2. Rat2Float's two equations apply the hook at the numerator and
-denominator of a rational in RAT's canonical form (rat.md:227-228), whose denominator is positive;
-kk:t537-rat2float-nearest (settled, (1)) gives the hook what K's text states of Rat2Float at such a
-pair. A pair with a denominator not positive is no such form, and no entry rules the hook there. So
-the catalogue gives no value of r2f(1, -2, 53, 11) to compute, and kore.k would not ask its host for
-one even where the host evaluated FLOAT.rat2float: the application answers ticketFloatPointUnread
-(fR2f), open work of kore.k's, never coverage; it moves when an entry rules the point. It is decided
-before the host gap (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT), met only at a positive
-denominator.
-What this control tells. A reader that admits any nonzero denominator (mutation
-t537-denominator-sign-unchecked: 1 / -2 is the rational -1/2) takes the application for one inside
-the ruled domain and answers the host ticket in place of this one.
+fields, and the denominator is -2.
+The value. kk:t827-rat2float-nonpositive-denominator (settled) states the hook at any pair with a
+nonzero denominator: Rat2Float at the pair's quotient, the rational the two integers stand for
+(rat.md:8-9, 100), whatever the denominator's sign. 1 / -2 is -1/2, the value of the binary64 float
+-0.5, so the nearest float is -0.5 (t827 point 1; kk:t537-rat2float-nearest (3), stated under both
+readings of its one open point, above-range, which -1/2 does not meet).
+The step. c is a constructor, go's rule has no requires and c-terms are no left side, so its one
+successor is final (kk:t06-final-configuration). The end is {c(-0.5p53x11)}, settled.
+What kore.k answers today. fR2f admits a positive denominator only, so at -2 the application answers
+ticketFloatPointUnread, KK-WAVE0-S2-FLOAT-POINT-UNREAD, the waiver of this control in
+native/FLOW.toml: open work, never coverage. It moves when fR2f admits every nonzero denominator
+(t827) and the host evaluates FLOAT.rat2float; until krust does, the host ticket
+KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT comes first.
+What this control tells. Before t827 it killed mutation t537-denominator-sign-unchecked (fR2f at any
+nonzero denominator), which t827 now rules the meaning of: that mutant's misunderstanding is no
+longer one. Once reached, the end tells a reader that drops the denominator's sign (0.5) or refuses
+a pair outside RAT's canonical form.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+finals = ['Lblc{}(\dv{SortF{}}("-0.5p53x11"))']

@@ -50,7 +50,7 @@ Its corpus is `<package>/kink/`, with a `FLOW.toml` whose `[spec]` is `krs = { p
    `kink-flow check FLOW.toml --mutations MUTATIONS.toml` resolves every mutation without compiling or running anything: it shows each edited rule (or grammar declaration) before and after, and refuses a mutation that does not resolve (a stale anchor, overlapping edits, an edit of a sentence that is neither a rule nor a grammar declaration) with what to do next.
    A mutant kink does not compile is found only by `run` (status `not-admitted`).
    A list may also name the default grammar operator set (`[[mutation]] id = "grammar"`, `grammar = "default"`) or the grammar forms it wants (`grammar = { forms = [...] }`), which `check` and `run` expand into one grammar mutation per generated patch of the syntax module's grammar ([`crates/kink-flow/README.md`](crates/kink-flow/README.md), "A generated grammar set").
-   Every run report lists the rules no mutation targets yet (`untargeted_rules`, with each rule's K text and how to address it).
+   Every run report of the whole list lists the rules no mutation targets yet (`untargeted_rules`, with each rule's K text and how to address it); `run --only` (outside `--verify`), which resolves only the mutations it selects, reports them as not checked.
 4. **Kill search with an outcome cache.** `kink-flow run` checks, for each mutation, whether some program's final configuration changes.
    It reports the survivors: mutations no program kills. While one is unaccounted, `run` exits 1: a mutations run is a check, and an unexplained survivor is an obligation of the corpus it does not meet.
    For each survivor, write a program that kills it; or argue that no program can and drop the mutation, or keep it with the argument in its `misunderstanding` and `expect = "survive"`, which makes `run` fail if a program ever kills it; or, where the corpus should kill it and cannot yet, waive it in `FLOW.toml` (`[[waiver]] check = "mutation"`, citing what it rests on), which lapses once a program kills it; then run again (kink-flow README, "Every survivor is accounted for").
@@ -95,6 +95,7 @@ What makes a run `unknown` instead of a verdict, each cause with the premise it 
 - the baseline's ends are not data: its critical-pair check has a finding `[spec] assume_joined` leaves unnamed (`baseline-findings`): the confluence bullet;
 - an end is not data under one of the two definitions: the bullet "Every compared end is data under both definitions";
 - a work or depth bound stopped the run before every end was found (a one-sided kill is still possible; a time bound gives `timeout`, never cached): the one-sided bullet;
+- an analysis of a mutant's run (its leaves' feasibility, the judgement of its ends, or a pair's judgement of the ends across the two definitions) spent its work bound, kink-native `ANALYSIS_POLLS` polls (`analysis-bound`), so the ends the comparison would read are not known. Each such analysis also ends by the deadline of the run it reads (its start plus `time_ms`); one the clock cuts makes the cell `timeout`, never cached, as a run the clock stops does (kink-native `AnalysisScope`);
 - the edit leaves a trusted claim unbacked that no removal takes away (`unsupported-claims`): the claim-removal bullet;
 - the run's result can depend on the host, for example a stop for lack of native stack (`stack-stop`): the host bullet and ["Stack dependence"](trust.md#stack-dependence);
 - the run reached a step whose successors depend on how K's text is read at an undecided open point (a registry parameter with no default or policy), and k-rust stopped there, taking no reading; the cause names the parameter. At a decided open point (such as two `priority` attributes on one rule) kink's runs read in k-rust's default mode: the step takes the registry's default or policy pick, records it on the path, and the verdict holds under the decided readings its leaves recorded (an end another path settled can still kill one-sidedly). See ["The readings of K's open points a verdict holds under"](trust.md#the-readings-of-ks-open-points-a-verdict-holds-under), which also names, as hypotheses, the built-in readings every verdict rests on where strict mode does not stop;
@@ -466,7 +467,7 @@ Argue why, then drop it from `MUTATIONS.toml`, or keep it with the argument in i
 The report (`run`'s output and `.kink-flow/report.json`, `kink-flow-run` version 52) holds the specification digest, the k-rust revision and the solver profile;
 `counts` per status; `survivors`, the ids of the mutations no program killed that a new program could kill;
 `unusable_programs`, every program that cannot kill (`{id, class, cause}`);
-`untargeted_rules`, every rule no mutation of the list targets (`{module, label, file, start_line, end_line, address, text}`, where `address` is the `rule` or `file` and `line` an edit can use);
+`untargeted_rules`, every rule no mutation of the list targets (`{module, label, file, start_line, end_line, address, text}`, where `address` is the `rule` or `file` and `line` an edit can use; null under `run --only` outside `--verify`, with `not_checked` saying why);
 and one row per mutation, in the list's order.
 
 A killed row names its `killer` and where the kill came from (`killer_source`):
@@ -566,6 +567,7 @@ A missing or ambiguous anchor or opening is refused, never resolved by the first
 `kink/scripts/kink-tier.py` runs a tier of the kink packages (`-p` each package of `kink/crates`) with cargo-nextest from the root of k-rust's workspace (profile `kink` of the root `.config/nextest.toml`, which holds kink's overrides),
 checks the run against the tier's budget from nextest's JUnit report (`target/nextest/kink/junit.xml` under the workspace root, where nextest writes it even when `CARGO_TARGET_DIR` moves cargo's build output),
 and lints the tier markings: an ignored test outside a tier module would run in no tier, and a kink override of `.config/nextest.toml` that matches no test would stop applying.
+A whole-tier `run` (no `--and`) checks the first of these before it runs anything and fails on it, since the gate runs `run` and not `lint`.
 Budgets are judged on a run during which the other jobs' load (the host's running tasks less the tier's own, sampled every 5 s) averaged at most half the CPUs; on a busier host the run prints `time budgets NOT judged` and only reports them.
 `run light|gate --measure` also counts each test's user-mode instructions under `perf stat` (`kink/scripts/kink-measure`), keeps them in `target/nextest/kink/counters-TIER[-portable].json`, and judges every light test against its instruction budget, which another job's load does not move, so it is judged whatever the load; a light test over it, or one the run did not count, fails the run.
 Where perf cannot count (an agent sandbox), the run prints `instruction budgets NOT judged` and judges the time budgets alone; `kink-tier.py budget TIER JUNIT COUNTERS` judges a kept report and its counters again.
@@ -616,6 +618,43 @@ For a debugger session that shows local variables, use the `debugging` profile (
 A kink-tier test whose expected outcome comes from a deterministic bound (a work budget, `max_depth`, `max_breadth`, the fuzz's `max_work`) runs under `time_ms = 600000` (the tests' `NO_CLOCK_MS`) or the same bound as `ExecutionBudget::time`: nextest stops a test after ten minutes, so the clock decides no passing run.
 A test whose purpose is the time limit gives the run it expects to time out no other bound.
 A wall time is asserted only as a lower bound or compared in the serial `wall-clock` group.
+
+### Input sets: the kink tests a change outside kink owes
+
+A change outside kink that kink reads owes the kink tests that read it, not the kink gate. The input sets of `[inputs]` in `kink/.config/kink-tiers.toml` name them: each set has trigger paths and nextest terms over light or kink-tier tests.
+`pins` holds the k-rust passages and sources kink pins by digest (`docs/compatibility.md`, `docs/backend-port.md`, `domains.md`, the backend's sources and test fixtures, k-rust's `inner`, `kompile` and `definition`);
+`registry` the open-point registry (`kcore/open-points.toml`), the catalogue entries it names and the backend's hook classes;
+`kore-k` krs's native `kore.k`, its syntax, `FLOW.toml` and `kompiled.toml`, which `answers_k9` reads.
+The owner of such a change runs, from the root of k-rust's checkout:
+
+```sh
+KRUST_GATE_Z3=system with-z3-static-5.3.3 kink/scripts/kink-tier.py inputs --changed-from main
+```
+
+It reads `git diff --name-only REV...HEAD` (or takes paths: `inputs PATH...`), prints the sets those paths trigger, and runs the union of their terms in one nextest run of the fixed packages kink-native, kink-patch, kink-flow and kink-campaign (a smaller set unifies other features and rebuilds), with `--run-ignored all` when a kink-tier term is among them; `--dry-run` prints the command alone and `inputs --list` prints the sets.
+`kink-tier.py lint` fails on a trigger that matches no tracked file and on a term that matches no test, so a renamed or moved test cannot silently leave its set.
+
+### Sharing one build across checkouts: `KINK_REPO_ROOT`
+
+kink's tests read every repository file (the corpus, fixtures, K texts, documents) at run time from one root, `kink_patch::repo::repo_root()`: `KINK_REPO_ROOT` when it is set, else the checkout the test binary was built in.
+The first read of a process prints `kink root: <path> (from KINK_REPO_ROOT|manifest)` to stderr.
+So one build of the kink test binaries can serve several landing worktrees whose differences are only files the tests read: build once, then run the binaries with `KINK_REPO_ROOT` set to each worktree's root.
+
+A shared build is keyed by its source digest, which kink-patch's build script records when the build sets `KINK_BUILD_SOURCE_DIGEST=1` (`kink/crates/kink-patch/build/source_digest.rs`): a 128-bit FNV-1a over every crate directory of `kink/crates/` and of the crates kink is built from (`LINKED_CRATES`: k-rust's crates kink links and `krs/crates/krs-unparse`; kink-campaign's `identity` test keeps the list exact), except their `tests`, `examples` and `benches` and their README and license files; the `.rs` files of the kink crates' `tests` and of `kink/testdata`; the workspace `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml`; and the registry's inputs (`kcore/open-points.toml` and every `entry.toml` of `krs/semantics/kore/texts`).
+A test binary accepts `KINK_REPO_ROOT` only when that checkout's digest, computed once per process, equals the recorded one, and panics with both digests otherwise; a build without `KINK_BUILD_SOURCE_DIGEST=1` records none and refuses every `KINK_REPO_ROOT`.
+The variable is opt-in because with it every hashed file is a rerun trigger of kink-patch's build script, so any edit there (a kink test included) rebuilds every kink crate.
+A test embeds a repository file with `include_str!` or `include_bytes!` only when the digest covers it (a crate's own sources and `reference` data); everything else goes through `repo_text`, `repo_bytes`, `kink_root` or `kink_crate` of `kink_patch::repo`, never `CARGO_MANIFEST_DIR`.
+
+Cargo itself would rebuild in another checkout (its fingerprints hold absolute paths), so the binaries travel as a nextest archive (a recipe not yet run end to end; the guard and the run-time reads were checked by running the test executables directly with `KINK_REPO_ROOT` set to another worktree):
+
+```sh
+# once, in the checkout that builds:
+KINK_BUILD_SOURCE_DIGEST=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo nextest archive \
+  --locked -p kink-native -p kink-patch -p kink-flow -p kink-campaign --archive-file kink.tar.zst
+# in each landing worktree (from its root), against its own files:
+KINK_REPO_ROOT="$PWD" cargo nextest run --archive-file kink.tar.zst --workspace-remap "$PWD" \
+  --profile kink TERMS...
+```
 
 ## Retired tooling
 

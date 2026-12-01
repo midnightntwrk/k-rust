@@ -1,0 +1,15 @@
+[]
+module C2520-FLOATZERO-T90-MIDWAY-EVEN
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to c of three literals, each midway between two data of its format: 2^53 + 3 at binary64, and 2^-150 at binary32, of each sign
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortF{}}("9007199254740995.0"), \dv{SortF{}}("7.00649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625e-46f"), \dv{SortF{}}("-7.00649232162408535461864791644958065640130970938257885878534141944895541342930300743319094181060791015625e-46f"))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

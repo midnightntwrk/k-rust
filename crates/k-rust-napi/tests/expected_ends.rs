@@ -195,6 +195,115 @@ fn nomodel_refused_and_unsupported_ends_give_their_one_name() {
     );
 }
 
+/// An `unwritable` end gives its entry as its one id and its sort as written, under `sort`, a key
+/// only this end's record carries; a control block of that end gives the same.
+#[test]
+fn unwritable_end_gives_its_entry_and_sort() {
+    let unwritable = json!({
+        "assignment": null,
+        "kind": "unwritable",
+        "ids": ["kk:t501-map-difference-removeall"],
+        "sort": "SortMap{}",
+        "finals": 0,
+        "patterns": [],
+    });
+    assert_eq!(
+        ends(
+            "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\", entry = \"kk:t501-map-difference-removeall\" }\n"
+        ),
+        json!([unwritable])
+    );
+    let control_text = "[[end]]\nunwritable = { entry = \"kk:t503-set-difference-intersection\", sort = \"SortSet{}\" }\n";
+    assert_eq!(
+        control(control_text, &[]),
+        json!({
+            "hypotheses": null,
+            "kind": "unwritable",
+            "ids": ["kk:t503-set-difference-intersection"],
+            "finals": 0,
+            "sort": "SortSet{}",
+        })
+    );
+    assert_eq!(
+        control_entry_ends(control_text)[0]["sort"],
+        json!("SortSet{}")
+    );
+}
+
+/// An `unwritable` end is a table of exactly `sort` and `entry`, each a string.
+#[test]
+fn malformed_unwritable_end_is_refused() {
+    assert_error(
+        "[ruling.kore.end]\nunwritable = \"kk:t501-map-difference-removeall\"\n",
+        &["unwritable is a string", "not a table of sort and entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\" }\n",
+        &["unwritable has no entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { entry = \"kk:t501-map-difference-removeall\" }\n",
+        &["unwritable has no sort"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\", entry = \"kk:t1-a\", ticket = \"KK-X\" }\n",
+        &["unwritable has the unknown key \"ticket\""],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = 3, entry = \"kk:t1-a\" }\n",
+        &["unwritable.sort", "not a string"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nunwritable = { sort = \"SortMap{}\", entry = [\"kk:t1-a\"] }\n",
+        &["unwritable.entry", "not a string"],
+    );
+}
+
+/// An `undetermined` end gives its entry as its one id and no `sort`; a control block of that end
+/// gives the same.
+#[test]
+fn undetermined_end_gives_its_entry() {
+    assert_eq!(
+        ends("[ruling.kore.end]\nundetermined = { entry = \"kk:t423-models-disagree\" }\n"),
+        json!([strict("undetermined", &["kk:t423-models-disagree"], &[])])
+    );
+    let control_text = "[[end]]\nundetermined = { entry = \"kk:t423-models-disagree\" }\n";
+    assert_eq!(
+        control(control_text, &[]),
+        json!({
+            "hypotheses": null,
+            "kind": "undetermined",
+            "ids": ["kk:t423-models-disagree"],
+            "finals": 0,
+        })
+    );
+    assert_eq!(
+        control_entry_ends(control_text),
+        json!([strict("undetermined", &["kk:t423-models-disagree"], &[])])
+    );
+}
+
+/// An `undetermined` end is a table of exactly `entry`, a string.
+#[test]
+fn malformed_undetermined_end_is_refused() {
+    assert_error(
+        "[ruling.kore.end]\nundetermined = \"kk:t423-models-disagree\"\n",
+        &["undetermined is a string", "not a table of entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nundetermined = {}\n",
+        &["undetermined has no entry"],
+    );
+    assert_error(
+        "[ruling.kore.end]\nundetermined = { entry = \"kk:t1-a\", sort = \"SortMap{}\" }\n",
+        &["undetermined has the unknown key \"sort\""],
+    );
+    assert_error(
+        "[ruling.kore.end]\nundetermined = { entry = 7 }\n",
+        &["undetermined.entry", "not a string"],
+    );
+}
+
 #[test]
 fn default_end_is_a_second_record_under_its_readings() {
     let text = r#"
@@ -381,8 +490,11 @@ fn default_end_needs_readings_and_exactly_one_end_key() {
     );
 }
 
+#[path = "../../k-rust/tests/support/kore_root.rs"]
+mod kore_root;
+
 fn catalogue() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+    kore_root::kore_root()
 }
 
 /// The frozen copies of krs catalogue entries (`catalogue`) and native controls (`controls`),

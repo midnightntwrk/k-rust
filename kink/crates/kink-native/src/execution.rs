@@ -78,7 +78,8 @@ pub use k_rust::backend::{
     UndecidedMatchReasonOutput, UnlessRequest,
 };
 use k_rust::kore::ast::Pattern;
-use k_rust_backend::stop::{CancellationToken, StopCause};
+use k_rust_backend::stop::{CancellationToken, StopCause, with_poll_budget};
+use k_rust_backend::timeout::StepTimeoutMode;
 use kink_pattern::ExecutionBounds;
 
 use crate::feasibility::{Inhabitation, LeafFeasibility, leaf_feasibility, uninhabited_variable};
@@ -245,9 +246,14 @@ impl HaltClass {
 }
 
 // One build is one profile only while this crate's `z3` feature and k-rust's `z3-inference` are
-// on together: in a workspace where another member enables k-rust's default features (k-rust's
-// own workspace), k-rust would run Z3 under a kink that selects and expects no-Z3. Fail the build
-// rather than reject every backend at run time.
+// on together. The `z3` feature forwards to `z3-inference`, but nothing forwards the other way:
+// `--features k-rust/z3-inference` on a kink package without `z3`, or another workspace member
+// that enables k-rust's default features, gives a k-rust that consults Z3 (its backend takes
+// `Z3Solver`, `k_rust::backend::z3_version` is `Some`) under a kink that names the no-Z3 profile,
+// so keys and locks would not name the solver that made their answers. Both facts are constants
+// of the build, so the build fails rather than any run refusing; the `z3-inference` side is
+// `k_rust::Z3_INFERENCE`, which the test `build_profile_agrees_with_k_rust_solver` ties to
+// `z3_version`.
 const _: () = assert!(
     cfg!(feature = "z3") == k_rust::Z3_INFERENCE,
     "kink-native's `z3` feature must be on exactly when k-rust's `z3-inference` is"
@@ -265,8 +271,8 @@ pub enum SolverProfile {
 
 impl SolverProfile {
     /// The profile this build of kink-native selects: `Z3` exactly when its `z3` feature is
-    /// on. The feature forwards to k-rust, so a backend of this build reports the same profile
-    /// unless another crate changed k-rust's features, which the adapter then rejects.
+    /// on, which the build requires to coincide with k-rust's `z3-inference` (the assertion
+    /// above), so a backend of this build runs in this profile.
     pub const BUILD: Self = if cfg!(feature = "z3") {
         Self::Z3
     } else {
@@ -1031,6 +1037,10 @@ pub struct AdaptedMark {
     /// request's execution; [`Self::execution_given`] is the same with the claims known when the
     /// request ended.
     pub execution: AdaptedExecution,
+    /// What cut the analysis of the mark's own leaves (their feasibility), made in the mark's
+    /// scope ([`AnalysisScope::for_mark`]); `None` where it finished, or was made outside any
+    /// scope. A cut mark is undecided: its feasibility need not be its own answer.
+    pub analysis_cut: Option<AnalysisCut>,
 }
 
 /// A request with an in-process probe that may latch, and the marks its probe made
@@ -1823,6 +1833,27 @@ pub struct BaselineLeaf {
 }
 
 impl AdaptedExecution {
+    /// The execution of a request of `modality` the clock stopped before k-rust returned anything:
+    /// timed out, with no leaf, effect, work, poll, coverage, fact or state match, as the adapter
+    /// makes of a cancellation k-rust answers with an error. kink-campaign gives it to a chain of
+    /// requests the clock stopped past the end of the last one it completed (its
+    /// `Runtime::run_keeping`).
+    #[must_use]
+    pub fn stopped_by_clock(modality: ResultModality) -> Self {
+        Self {
+            leaves: Vec::new(),
+            effects: Vec::new(),
+            timed_out: true,
+            stack_stops: 0,
+            modality,
+            work: 0,
+            polls: 0,
+            coverage: None,
+            facts: RunFacts::default(),
+            state_matches: None,
+        }
+    }
+
     /// Erases observations from every leaf while retaining its backend result.
     #[must_use]
     pub fn erased(&self) -> Vec<BaselineLeaf> {
@@ -2817,18 +2848,28 @@ impl ExecutionAdapter {
         answers: Option<(Vec<ProbeAnswer>, bool)>,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         let undecided = Cell::new(0);
+        // Under an analysis scope (a mutant's cell, [`AnalysisScope`]) the leaves' feasibility is
+        // bounded by the cell's deadline and [`ANALYSIS_POLLS`]; a cut is the scope's to read.
         let feasibility = if timed_out {
             vec![LeafFeasibility::Unknown; result.leaves.len()]
         } else {
-            backend.with_solver(None, |definition, solver| {
-                result
-                    .leaves
-                    .iter()
-                    .map(|leaf| {
-                        leaf_feasibility(definition, solver, inhabitation, &leaf.state, &undecided)
+            bounded_analysis(|| {
+                backend.with_solver(None, |definition, solver| {
+                    result
+                        .leaves
+                        .iter()
+                        .map(|leaf| {
+                            leaf_feasibility(
+                                definition,
+                                solver,
+                                inhabitation,
+                                &leaf.state,
+                                &undecided,
+                            )
                             .map_err(host_stack_refused)
-                    })
-                    .collect::<Result<Vec<_>, _>>()
+                        })
+                        .collect::<Result<Vec<_>, _>>()
+                })
             })?
         };
         let mut adapted = Self::adapt(
@@ -2922,15 +2963,18 @@ impl ExecutionAdapter {
             Err(failure) => return Ok(Err(failure)),
         };
         let undecided = Cell::new(0);
-        let feasibility = backend.with_solver(None, |definition, solver| {
-            result
-                .leaves
-                .iter()
-                .map(|leaf| {
-                    leaf_feasibility(definition, solver, &inhabitation, &leaf.state, &undecided)
-                        .map_err(host_stack_refused)
-                })
-                .collect::<Result<Vec<_>, _>>()
+        // Bounded under an analysis scope, as a result run's ([`Self::adapt_returned`]).
+        let feasibility = bounded_analysis(|| {
+            backend.with_solver(None, |definition, solver| {
+                result
+                    .leaves
+                    .iter()
+                    .map(|leaf| {
+                        leaf_feasibility(definition, solver, &inhabitation, &leaf.state, &undecided)
+                            .map_err(host_stack_refused)
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
         })?;
         // Step observations are consumed only by the configuration sequence, which took them.
         let mut adapted = Self::adapt(
@@ -3356,24 +3400,34 @@ fn adapt_marks(
     }
     // Each mark's own count of undecided answers, as a run's leaves are counted together; and
     // for each mark, its listed leaves' feasibility, counted together as that request's would be.
+    // Each mark's is the mark's own analysis ([`AnalysisScope::for_mark`]): bounded by the work
+    // bound alone, and a cut of it leaves that mark, and only it, undecided.
     let feasibility = backend.with_solver(None, |definition, solver| {
         marks
             .iter()
             .map(|mark| {
-                let own = Cell::new(0);
-                let feasibility =
-                    leaf_feasibility(definition, solver, inhabitation, &mark.leaf.state, &own)
-                        .map_err(host_stack_refused)?;
-                let listed = Cell::new(0);
-                let leaves = mark
-                    .leaves
-                    .iter()
-                    .map(|leaf| {
-                        leaf_feasibility(definition, solver, inhabitation, &leaf.state, &listed)
-                            .map_err(host_stack_refused)
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok(((feasibility, own.get()), (leaves, listed.get())))
+                let scope = AnalysisScope::for_mark();
+                let computed = bounded_analysis(|| {
+                    let own = Cell::new(0);
+                    let feasibility =
+                        leaf_feasibility(definition, solver, inhabitation, &mark.leaf.state, &own)
+                            .map_err(host_stack_refused)?;
+                    let listed = Cell::new(0);
+                    let leaves = mark
+                        .leaves
+                        .iter()
+                        .map(|leaf| {
+                            leaf_feasibility(definition, solver, inhabitation, &leaf.state, &listed)
+                                .map_err(host_stack_refused)
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    Ok::<_, ExecutionAdapterFailure>((
+                        (feasibility, own.get()),
+                        (leaves, listed.get()),
+                    ))
+                });
+                let cut = scope.and_then(AnalysisScope::finish);
+                computed.map(|computed| (computed, cut))
             })
             .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()
     })?;
@@ -3386,7 +3440,7 @@ fn adapt_marks(
         .map(
             |(
                 ((mark, latch), &answered),
-                ((feasibility, undecided), (listed, listed_undecided)),
+                (((feasibility, undecided), (listed, listed_undecided)), analysis_cut),
             )| {
                 let mut leaf = AdaptedLeaf::of(mark.leaf, HaltClass::ProbeMark, feasibility)?;
                 leaf.probe = Some(latch.end.clone());
@@ -3453,6 +3507,7 @@ fn adapt_marks(
                     facts,
                     stack_stops,
                     execution,
+                    analysis_cut,
                 })
             },
         )
@@ -3680,6 +3735,225 @@ pub fn cancelling<R>(handle: &CancelHandle, work: impl FnOnce() -> R) -> R {
     work()
 }
 
+/// The work bound of each post-run analysis made under an [`AnalysisScope`] ([`bounded_analysis`]):
+/// a budget of polls of k-rust's one interruption point (k-rust-backend `stop::with_poll_budget`),
+/// as an invariant's evaluation has ([`crate::invariant::EVALUATION_POLLS`], whose measure it
+/// takes: about ten seconds of simplification on a desktop core). A judgement of a run's leaves
+/// that ends polls far less (one simplification and one solver query per leaf or end), so in
+/// practice only analysis that does not end spends it. Where the budget cuts is the count of the
+/// analysis's polls, which does not depend on the host's speed or load; as for an invariant's work
+/// bound ([`crate::invariant`], "The work bound"), that count is not shown to be a function of the
+/// question alone. A cell it cuts is `unknown` (kink-campaign `ExecutionFailureKind::AnalysisBound`),
+/// never a kill and never an agreement. Not calibrated against kore.k's leaves: an honest analysis
+/// past it would make its cell `unknown`, never a wrong verdict.
+pub const ANALYSIS_POLLS: u64 = 10_000_000;
+
+/// What ended a post-run analysis made under an [`AnalysisScope`] before its answer.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum AnalysisCut {
+    /// Its work bound, [`ANALYSIS_POLLS`]: a count of polls, independent of the host's speed.
+    Work,
+    /// The scope's deadline, the deadline of the run it analyses: a wall clock, so a fact of the
+    /// host's speed and load, read as a time limit of the run.
+    Clock,
+}
+
+/// The analysis scope in force on this thread ([`AnalysisScope`]).
+struct AnalysisState {
+    /// `None` for a mark's scope ([`AnalysisScope::for_mark`]), bounded by its work bound alone.
+    deadline: Option<Instant>,
+    cut: Option<AnalysisCut>,
+}
+
+thread_local! {
+    static ANALYSIS: RefCell<Option<AnalysisState>> = const { RefCell::new(None) };
+}
+
+/// A scope in which every post-run analysis kink makes of a run ([`bounded_analysis`]: the
+/// leaves' and the marks' feasibility here, kink-campaign's judgements of a run and of a pair's
+/// ends) is bounded by `deadline` and by [`ANALYSIS_POLLS`], and records what cut it. kink-campaign
+/// opens one for each mutant cell, with the deadline of the mutant's run (its start plus the time
+/// budget), so a cell's run and the analysis of its ends together end by that deadline. Outside a
+/// scope every analysis runs as before, unbounded (a baseline's).
+///
+/// The scope reads nothing an analysis answers once one was cut: an analysis a stop ended can
+/// give an answer that is not the analysis's (a stop a site dismisses, a leaf whose admission
+/// was stopped read as `Unknown`), so the caller replaces the cell's evidence by the cut
+/// ([`Self::finish`]), whatever the analyses returned. Dropped, the scope restores the one before.
+#[must_use = "a scope's cut decides the cell"]
+pub struct AnalysisScope {
+    outer: Option<AnalysisState>,
+}
+
+impl AnalysisScope {
+    /// Opens a scope of `deadline` on this thread, nested in the one in force, if any.
+    pub fn begin(deadline: Instant) -> Self {
+        Self::open(Some(deadline))
+    }
+
+    /// The scope of the analysis of one mark of a cell's run (its leaves' feasibility here, its
+    /// judgement in kink-campaign), nested in the cell's, when one is in force: bounded by
+    /// [`ANALYSIS_POLLS`] alone, with no deadline. A mark is a point the run reached before
+    /// whatever ended its request, the clock included, and a difference decided there is a fact
+    /// of the run whatever ended it later; its judgement is the mark's own, so the clock that
+    /// stopped the request after the point does not take it away, while its work bound still
+    /// ends it. Its cut stays in it: it leaves that mark undecided, not the cell. `None` outside
+    /// a cell's scope, where nothing is bounded (a baseline's run).
+    #[must_use]
+    pub fn for_mark() -> Option<Self> {
+        analysis_bounded().then(|| Self::open(None))
+    }
+
+    fn open(deadline: Option<Instant>) -> Self {
+        let outer = ANALYSIS.with(|current| {
+            current.borrow_mut().replace(AnalysisState {
+                deadline,
+                cut: None,
+            })
+        });
+        Self { outer }
+    }
+
+    /// What cut an analysis of the scope so far: the clock where both did.
+    #[must_use]
+    pub fn cut(&self) -> Option<AnalysisCut> {
+        ANALYSIS.with(|current| current.borrow().as_ref().and_then(|state| state.cut))
+    }
+
+    /// Closes the scope, giving what cut an analysis of it ([`Self::cut`]).
+    #[must_use]
+    pub fn finish(self) -> Option<AnalysisCut> {
+        self.cut()
+    }
+}
+
+impl Drop for AnalysisScope {
+    fn drop(&mut self) {
+        let outer = self.outer.take();
+        ANALYSIS.with(|current| *current.borrow_mut() = outer);
+    }
+}
+
+/// Whether an [`AnalysisScope`] is in force on this thread, so that [`bounded_analysis`] bounds.
+#[must_use]
+pub fn analysis_bounded() -> bool {
+    ANALYSIS.with(|current| current.borrow().is_some())
+}
+
+/// `work`, a post-run analysis of a run, bounded by the [`AnalysisScope`] in force: its request
+/// token is cancelled at the scope's deadline (by a watchdog thread, as a run's is, and at once
+/// where the deadline has passed) and by the outside handle ([`cancelling`]), and it runs under a
+/// budget of [`ANALYSIS_POLLS`] polls. What cut it is recorded in the scope; its value is
+/// returned whatever it is, and a caller reads the cut, not the value ([`AnalysisScope`]).
+/// Outside a scope it is `work`.
+pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
+    let Some(deadline) = ANALYSIS.with(|current| current.borrow().as_ref().map(|s| s.deadline))
+    else {
+        return work();
+    };
+    let token = CancellationToken::new();
+    let fired = Arc::new(AtomicBool::new(false));
+    // A mark's scope has no deadline: its watchdog waits for the analysis to end.
+    let remaining = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+    if remaining.is_some_and(|remaining| remaining.is_zero()) {
+        fired.store(true, Ordering::Release);
+        token.cancel();
+    }
+    let outside = CANCEL.with(|current| current.borrow().clone());
+    let linked = outside.as_ref().map(|handle| handle.link(&token));
+    let clock = Arc::new(Clock::default());
+    let watchdog = remaining.map(|remaining| {
+        let token = token.clone();
+        let fired = Arc::clone(&fired);
+        let clock = Arc::clone(&clock);
+        thread::spawn(move || {
+            if clock.expires(remaining) {
+                fired.store(true, Ordering::Release);
+                token.cancel();
+            }
+        })
+    });
+    struct Finish(Arc<Clock>);
+    impl Drop for Finish {
+        fn drop(&mut self) {
+            self.0.finish();
+        }
+    }
+    let finish = Finish(clock);
+    let (value, record) = token.scope(|| {
+        with_poll_budget(
+            analysis_polls(),
+            StepTimeoutMode::Manual(Duration::ZERO),
+            || {
+                #[cfg(test)]
+                spin_analysis();
+                work()
+            },
+        )
+    });
+    drop(finish);
+    if let Some(watchdog) = watchdog {
+        watchdog.join().expect("watchdog thread does not panic");
+    }
+    drop(linked);
+    let cut = if fired.load(Ordering::Acquire) {
+        Some(AnalysisCut::Clock)
+    } else if record.budget_exhausted {
+        Some(AnalysisCut::Work)
+    } else {
+        None
+    };
+    if let Some(cut) = cut {
+        ANALYSIS.with(|current| {
+            if let Some(state) = current.borrow_mut().as_mut() {
+                state.cut = state.cut.max(Some(cut));
+            }
+        });
+    }
+    value
+}
+
+#[cfg(test)]
+thread_local! {
+    static SPIN_ANALYSES: Cell<bool> = const { Cell::new(false) };
+    static WORK_BOUND: Cell<u64> = const { Cell::new(ANALYSIS_POLLS) };
+}
+
+/// The work bound of an analysis on this thread: [`ANALYSIS_POLLS`], which a test may lift
+/// ([`lift_work_bound`]).
+fn analysis_polls() -> u64 {
+    #[cfg(test)]
+    return WORK_BOUND.with(Cell::get);
+    #[cfg(not(test))]
+    ANALYSIS_POLLS
+}
+
+/// A test's switch: while on, the analyses of this thread have no work bound, so that only a
+/// deadline cuts them. Without it, a spin on a fast host can spend [`ANALYSIS_POLLS`] polls
+/// before a short deadline passes, and which bound cuts it would be a race.
+#[cfg(test)]
+pub(crate) fn lift_work_bound(on: bool) {
+    WORK_BOUND.with(|bound| bound.set(if on { u64::MAX } else { ANALYSIS_POLLS }));
+}
+
+/// A test's switch: while on, every analysis [`bounded_analysis`] bounds on this thread first
+/// polls k-rust's interruption point until a stop is raised, as analysis that does not end does
+/// (a simplification without a normal form): only the scope's deadline or work bound ends it.
+#[cfg(test)]
+pub(crate) fn spin_analyses(on: bool) {
+    SPIN_ANALYSES.with(|spin| spin.set(on));
+}
+
+#[cfg(test)]
+fn spin_analysis() {
+    if SPIN_ANALYSES.with(Cell::get) {
+        while k_rust_backend::stop::check()
+            .map_err(k_rust_backend::stop::Stop::into_cause)
+            .is_ok()
+        {}
+    }
+}
+
 /// `work`, with the time it takes not counted against the time bound of the run this thread
 /// executes, whose watchdog does not fire while it runs: work a reader of the run does at its
 /// points (an invariant's evaluation, kink-flow's evidence) that is not the run's own. Outside a
@@ -3855,12 +4129,15 @@ pub fn start_readings(content: &[k_rust::kompile::ContentReading]) -> Vec<Readin
 }
 
 /// The readings an admitted start's content rests on, as a request passes them (wire
-/// `startReadings`, [`ExecuteRequest::start_readings`]): the pairs k-rust's admission gives,
-/// unchanged. k-rust takes each at the start: in default mode, kink's ([`READING_MODE`]), every
-/// initial state and every leaf after it records it, each mark's leaf included, whether or not
-/// its path reads the position, so every answer the run gives rests on its start; in strict mode
-/// the run stops there, taking no reading of it.
-fn start_reading_args(content: &[k_rust::kompile::ContentReading]) -> Vec<StartReadingArg> {
+/// `startReadings`, [`ExecuteRequest::start_readings`], and kink-flow's pattern searches,
+/// `SearchPatternRequest::start_readings`): the pairs k-rust's admission gives, unchanged.
+/// k-rust takes each at the start: in default mode, kink's ([`READING_MODE`]), every initial
+/// state and every leaf after it records it, each mark's leaf included, and a search records it
+/// on every state it reports and on its own list, whether or not its path reads the position, so
+/// every answer the run or the search gives rests on its start; in strict mode either stops
+/// there, taking no reading of it.
+#[must_use]
+pub fn start_reading_args(content: &[k_rust::kompile::ContentReading]) -> Vec<StartReadingArg> {
     content
         .iter()
         .map(|reading| StartReadingArg {
@@ -4089,6 +4366,21 @@ fn host_stack_refused(refused: k_rust_backend::nesting::SegmentRefused) -> Execu
 mod tests {
     use super::*;
 
+    // The profile kink names is the solver k-rust consults: `Z3` exactly when k-rust reports a
+    // Z3 build. Run under both profiles (the default features and `--no-default-features`).
+    #[test]
+    fn build_profile_agrees_with_k_rust_solver() {
+        assert_eq!(
+            SolverProfile::BUILD == SolverProfile::Z3,
+            k_rust::backend::z3_version().is_some()
+        );
+        assert_eq!(k_rust::Z3_INFERENCE, k_rust::backend::z3_version().is_some());
+        #[cfg(feature = "z3")]
+        assert_eq!(SolverProfile::BUILD, SolverProfile::Z3);
+        #[cfg(not(feature = "z3"))]
+        assert_eq!(SolverProfile::BUILD, SolverProfile::NoZ3);
+    }
+
     use k_rust::kore::ast::Symbol;
 
     /// A leaf's reading is cited by its parameter's catalogue entry and the reading, and a
@@ -4253,6 +4545,60 @@ mod tests {
 
         // Outside a watched run, the work is just done.
         assert_eq!(off_the_clock(|| 7), 7);
+    }
+
+    /// A post-run analysis under an [`AnalysisScope`]: one that ends is its own value with no
+    /// cut; one that does not end (it polls until stopped) is cut by the scope's deadline, within
+    /// it, or by its work bound where the deadline is far, and the scope records which, the clock
+    /// over the work bound. Outside a scope the analysis is unbounded and records nothing.
+    #[test]
+    fn an_analysis_under_a_scope_ends_by_its_deadline_or_its_work_bound() {
+        struct Spin;
+        impl Drop for Spin {
+            fn drop(&mut self) {
+                spin_analyses(false);
+            }
+        }
+        assert_eq!(bounded_analysis(|| 7), 7);
+
+        let scope = AnalysisScope::begin(Instant::now() + Duration::from_secs(600));
+        assert_eq!(bounded_analysis(|| 7), 7);
+        assert_eq!(scope.finish(), None);
+
+        let deadline = Duration::from_millis(300);
+        let started = Instant::now();
+        let scope = AnalysisScope::begin(started + deadline);
+        let spin = Spin;
+        spin_analyses(true);
+        // The deadline alone may cut this one: a fast host spends the work bound in less than
+        // the deadline (0.17 s, measured), and the cut would then be the work bound's.
+        lift_work_bound(true);
+        assert_eq!(bounded_analysis(|| 7), 7);
+        let elapsed = started.elapsed();
+        assert_eq!(scope.cut(), Some(AnalysisCut::Clock));
+        assert!(
+            elapsed >= deadline && elapsed < deadline * 20,
+            "{elapsed:?}"
+        );
+        // A later analysis of the scope starts past its deadline and is cut at once: its token is
+        // cancelled before it begins, so it waits for no deadline and never reaches the work
+        // bound. The time allows for a loaded host's thread start and join, as above.
+        let again = Instant::now();
+        bounded_analysis(|| ());
+        assert!(again.elapsed() < deadline * 20, "{:?}", again.elapsed());
+        assert_eq!(scope.finish(), Some(AnalysisCut::Clock));
+        lift_work_bound(false);
+
+        let scope = AnalysisScope::begin(Instant::now() + Duration::from_secs(3600));
+        bounded_analysis(|| ());
+        assert_eq!(scope.cut(), Some(AnalysisCut::Work));
+        drop(spin);
+        // Nested scopes: the inner one's cut is its own, and the outer one is restored after it.
+        let inner = AnalysisScope::begin(Instant::now());
+        bounded_analysis(|| ());
+        assert_eq!(inner.finish(), Some(AnalysisCut::Clock));
+        assert_eq!(scope.finish(), Some(AnalysisCut::Work));
+        assert!(ANALYSIS.with(|current| current.borrow().is_none()));
     }
 
     #[test]

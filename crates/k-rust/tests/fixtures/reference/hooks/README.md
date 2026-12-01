@@ -2060,3 +2060,46 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 **Ordering.** The range map orders keys with `hook_KEQUAL_lt` (`include/runtime/header.h:74-76`, `runtime/collections/kelemle.cpp:217-272`), whose comment begins "We arbitrarily impose the following ordering" (line 210). It orders leaves by pointer, strings lexicographically, and symbols by tag and then child by child. It compares only Int children, and every other child kind calls `abort(); // Implement when needed.`. So String and Bool bounds abort (1–3). A String bound and an Int bound compare by the tags of their two injections, which makes `[0, "z")` empty (4–5, `include/runtime/collections/rangemap.h:384`) and `["a", 5)` hold every Int below 5 (10–12). Each abort is a SIGABRT of the interpreter, which writes no result.
 
 **Reproduction.** As for PROBE23, with `evidence-t467-nonint.k`, main module `EVIDENCE-T467-NONINT`, syntax module `EVIDENCE-T467-NONINT-SYNTAX`, output directory `t467.llvm-kompiled`, and samples 1 to 12. The `Aborted` lines' process ids are replaced by `PID`.
+
+## PROBE26 · Bytes literals and the latin1 map (kk:t405-hook-attribute (12), kk:t461-bytes-string-char-map)
+
+[evidence-bytesdv.k](evidence-bytesdv.k) measures what a Bytes literal denotes, and Bytes2String and String2Bytes at t461's points. It was kompiled with K 7.1.337 for each backend (main module `PROBE`, syntax module `PROBE-SYNTAX`) and run with `krun` at `probe(0)` and at `probe(1)` (2026-11-30). The observations are numbered 01-22 in the file's comments.
+
+**probe(0), observations 01-20.** [Haskell](evidence-bytesdv-p0.haskell.out) and [LLVM](evidence-bytesdv-p0.llvm.out) print the same bytes.
+- `b"ab"` is the bytes 97 and 98: `Bytes2Int(b"ab", BE, Unsigned)` is 24930, its length 2, and `[0]` and `[1]` are 97 and 98.
+- `b"\xff"` is 255. `b"\xff\x00\t"` has length 3, and its `[2]` is 9. `b"\\\""` is 92 and 34.
+- Written back, `Int2Bytes(2, 24930, BE)` is `b"ab"`, `Int2Bytes(3, 16711680, BE)` is `b"\xff\x00\x00"`, and `Int2Bytes(1, 0, BE)` is `b"\x00"`.
+- `Bytes2String(b"\xc3\xa9")` has length 2, with code points 195 and 169, and `Bytes2String(b"\xff")` is code point 255.
+- `String2Bytes("\xe9")` is `b"\xe9"`, of length 1. `String2Bytes("ab")` is `b"ab"`, and `Bytes2String(b"ab")` is `"ab"`.
+
+**probe(1), observations 21-22: `String2Bytes("Ā")`.**
+- Haskell stops in `encode8Bit` ("expected 8-bit value, found: 256"; [stderr](evidence-bytesdv-p1.haskell.err), temporary paths shown as `<scratch>`).
+- LLVM gives the two bytes `b"\xc4\x80"`, the code point's UTF-8 ([stdout](evidence-bytesdv-p1.llvm.out)).
+
+**The kompiled domain values.** [evidence-bytesdv-dvs.ts](evidence-bytesdv-dvs.ts) reads the Haskell-kompiled `definition.kore` through the napi binding (`parseKoreDefinitionNative`, `sentences()`) and lists each `\dv` at `SortBytes` with the code points of its decoded string. It was run as `bun evidence-bytesdv-dvs.ts <binding>/native.js <dir>/definition.kore SortBytes`, with the binding k-rust-bind/f7df283e4c. [The listing](evidence-bytesdv-dvs.out) shows that kompile writes `b"ab"` as a `\dv` decoding to [97, 98], `b"\xff"` to [255], `b"\xff\x00\t"` to [255, 0, 9], `b"\\\""` to [92, 34] and `b"\xc3\xa9"` to [195, 169].
+
+## PROBE27 · The numeral of Int2String and Base2String (kk:t466-string-int-conversions-off-syntax (9))
+
+[evidence-numeral.k](evidence-numeral.k) measures whether Int2String and Base2String write leading zeros. It was kompiled with K 7.1.337 for each backend (main module `PROBE`, syntax module `PROBE-SYNTAX`) and run with `krun` at `probe(0)` (2026-11-30). The observations are numbered 01-13 in the file's comments. [Haskell](evidence-numeral.haskell.out) and [LLVM](evidence-numeral.llvm.out) print the same bytes, with no leading zero anywhere.
+- Int2String gives `"7"`, `"0"` and `"-7"`, then `"123456789012345678901234567890"`, and `"0"` at `-0`.
+- Base2String gives `"101"` (5 in radix 2), `"0"` (0 in radix 2), `"ff"` (255 in radix 16), `"-101"` (-5 in radix 2), `"z"` (35 in radix 36) and `"10"` (8 in radix 8).
+- `lengthString` is 1 for `Int2String(7)` and 3 for `Base2String(5, 2)`.
+
+## PROBE28 · A domain value whose string names no element of its sort's domain (kk:t815-dv-outside-domain)
+
+Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lbla` and one axiom equating `Lbla{}()` to a `\dv`. They differ only in the `\dv` and its sort's declaration. Each was loaded with `kore-exec` 0.1.155 (K 7.1.337) at the start `Lbla{}()` ([dvlit-start.kore](dvlit-start.kore)), as `kore-exec dvlit-<name>.kore --module DVLIT --pattern dvlit-start.kore --output OUT +RTS -M1g -RTS`, on 2026-11-30. The five refused texts were refused at that heap size. The three accepted texts (control, Float, hasDomainValues) stopped there with "heap overflow", so they were run again at `+RTS -M6g -RTS`, and the table shows that second run. In the table, a refusal is kore-exec's `ErrorVerify` at definition load, exit 1, with the line of its message that names the cause. Process ids are not shown.
+
+| Text | The `\dv` and its sort | kore-exec |
+|---|---|---|
+| [dvlit-int-7.kore](dvlit-int-7.kore) | control: `"7"` at a sort hooked `INT.Int` | exit 0, `\dv{SortInt{}}("7")` |
+| [dvlit-int-7.0.kore](dvlit-int-7.0.kore) | `"7.0"` at `INT.Int` | refused: "Verifying builtin sort 'INT.Int': While parsing domain value: ... unexpected '.' expecting digit or end of input" |
+| [dvlit-int-empty.kore](dvlit-int-empty.kore) | `""` at `INT.Int` | refused: "Verifying builtin sort 'INT.Int': ... unexpected end of input expecting '+', '-', or integer" |
+| [dvlit-bool-1.kore](dvlit-bool-1.kore) | `"1"` at `BOOL.Bool` | refused: "Verifying builtin sort 'BOOL.Bool': ... unexpected '1' expecting \"false\" or \"true\"" |
+| [dvlit-float-f.kore](dvlit-float-f.kore) | `"f"` at `FLOAT.Float` | exit 0, `\dv{SortFloat{}}("f")` |
+| [dvlit-bytes-u0100.kore](dvlit-bytes-u0100.kore) | `"Ā"` at `BYTES.Bytes` | refused: "Verifying builtin sort 'BYTES.Bytes': ... unexpected 'Ā' expecting 8-bit value or end of input" |
+| [dvlit-nohook.kore](dvlit-nohook.kore) | `"x"` at a sort with no attribute | refused: "Sorts used with domain value must have the hasDomainValues attribute." |
+| [dvlit-hdv.kore](dvlit-hdv.kore) | `"x"` at a sort with `hasDomainValues{}()` and no hook | exit 0, `\dv{SortT{}}("x")` |
+
+The kore engine verifies a `\dv` at load by its sort's hook. The messages name the builtin sorts INT.Int, BOOL.Bool and BYTES.Bytes. From the source, `haskell-backend/kore/src/Kore/Builtin/` has modules for Int, Bool and InternalBytes but none for Float, which fits `"f"` being loaded as written. A sort with no `hasDomainValues` attribute holds no `\dv` at all.
+
+LLVM was not measured. `llvm-kompile-matching dvlit-int-7.0.kore qbaL DT 1` writes its decision trees with exit 0. `llvm-kompile dvlit-int-7.0.kore DT main` aborts with `std::out_of_range` (`map::at`), and so does the control `dvlit-int-7.kore`. Since the control aborts the same way, the abort says nothing about the `\dv`: the hand-written text likely lacks something the code generator expects from a kompiled text (not investigated). The booster (`kore-rpc-booster`) was not run.

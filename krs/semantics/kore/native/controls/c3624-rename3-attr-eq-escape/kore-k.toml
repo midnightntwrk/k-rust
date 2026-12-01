@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3624-rename3-attr-eq-escape.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sort S, a constant c, f a function of no argument to S; a written sentence states that c has
+#   one value. f's one equation is f() = c(), carrying priority{}("\x35"), a string literal whose escape
+#   \x35 is the character 5, so its string is "5". The start is f().
+#   {c()}. A priority orders an equation against the other equations of its symbol under the priority
+#   restriction of equations (kk:t12-eq-priority-owise [ruling.kore]); f has no other equation, so no
+#   equation of a smaller number applies anywhere and the axiom is stated as written, whatever number its
+#   attribute names: f() = c(). c() denotes one element (its one-value sentence), so f() does. No rewrite
+#   axiom stands, so the value is final (kk:t06-final-configuration). No open point is met: the end is
+#   {c()} whatever is started.
+#   What kore.k reaches. It reads the equation's marks before applying it (applyEqs) and does not decode
+#   a priority string with an escape (unreadNum): the rule attribute's ticket, KK-WAVE0-S2-ATTR, as at a
+#   rewrite axiom (KDRENAME3, k-rust-a8's ruling of 2026-11-30: one construct, one ticket; KK-EQ-S1
+#   before), waived in FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c3624-rename3-attr-eq-escape.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3624-RENAME3-ATTR-EQ-ESCAPE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -68,6 +68,20 @@ const UNHOOKED_MINT_DEFINITION: &str = indoc! {r#"
     endmodule []
 "#};
 
+/// K's `KVar` (`substitution.md`): a sort hooked `KVAR.KVar` with `String2KVar`, `total` as
+/// `KVAR-COMMON` declares it, and a partial twin.
+const KVAR_DEFINITION: &str = indoc! {r#"
+    []
+    module MAIN
+        hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+        hooked-sort SortKVar{} [hook{}("KVAR.KVar"), hasDomainValues{}()]
+        hooked-symbol LblString2KVar{}(SortString{}) : SortKVar{}
+            [function{}(), total{}(), hook{}("STRING.string2token")]
+        hooked-symbol LblString2KVarPartial{}(SortString{}) : SortKVar{}
+            [function{}(), hook{}("STRING.string2token")]
+    endmodule []
+"#};
+
 fn load(source: &str) -> BackendDefinition {
     let syntax = parse_definition(source).expect("definition should parse");
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
@@ -246,6 +260,87 @@ fn string_to_token_of_no_element_takes_unnamed_element_or_stops_strict() {
         let (result, readings) = in_mode(mode, &string_to("LblString2MyInt", "07"));
         assert_eq!(result, Ok(BuiltinResult::Value(seven.clone())), "{mode:?}");
         assert!(readings.is_empty(), "{mode:?}: {readings:?}");
+    }
+}
+
+/// KVar is a sort of identifiers (kk:t742-kvar-sort (2)-(3)): its elements are the texts of
+/// `r"[A-Za-z\\_][A-Za-z0-9\\_]*"`, and it has no other. So `String2KVar` of an identifier is the
+/// KVar of that text in every mode, reading nothing (`"x1"`, `"_"`, and `"_3"`, which
+/// `freshKVar(3)` gives by its rule `String2KVar("_" +String Int2String(3))`), while a text that
+/// is no identifier names no KVar: `"1x"`, `""`, `"x-y"`, `"é"` and `"_-1"`, which `freshKVar(-1)`
+/// gives. There it is string-to-token-no-element (kk:t529-string2token-hooked-sort), as at Int: a
+/// default-mode run takes `unnamed-element` and records it, leaving the `total` declaration's
+/// application defined and the partial one's of unknown definedness; a strict run stops at the
+/// application, taking no reading; a strict run granted the default reads as the default-mode
+/// run. (Moved: krust took each such text as the KVar token of that text, reading nothing.)
+#[test]
+fn string_to_kvar_of_a_text_that_is_no_identifier_is_string_to_token_no_element() {
+    let definition = load(KVAR_DEFINITION);
+    let point = OpenPoint::STRING_TO_TOKEN_NO_ELEMENT;
+    let in_scope = |scope: ReadingScope, pattern: &str| {
+        let result = with_evaluation(EvaluationMode::Execution, || {
+            evaluate_in_definition(&term(&definition, pattern), &definition)
+                .expect("evaluation should not stop")
+        });
+        (result, scope.readings())
+    };
+    for text in ["x1", "_", "_3", "X_y9"] {
+        let named = term(&definition, &format!(r#"\dv{{SortKVar{{}}}}("{text}")"#));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings) = in_scope(
+                ReadingScope::enter(mode),
+                &string_to("LblString2KVar", text),
+            );
+            assert_eq!(result, Ok(BuiltinResult::Value(named.clone())), "{text}: {mode:?}");
+            assert!(readings.is_empty(), "{text}: {mode:?}: {readings:?}");
+        }
+    }
+    for text in ["1x", "", "x-y", "\\u00e9", "_-1"] {
+        for (symbol, defined) in [("LblString2KVar", true), ("LblString2KVarPartial", false)] {
+            let pattern = string_to(symbol, text);
+            assert_at_string_to_token_point(&definition, &pattern, defined);
+            let (default, readings) = in_scope(ReadingScope::enter(ReadingMode::Default), &pattern);
+            assert!(
+                matches!(
+                    &default,
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: was,
+                        point: Some(at),
+                        ..
+                    })) if *was == defined && *at == point
+                ),
+                "{pattern}: default: {default:?}"
+            );
+            assert_eq!(
+                readings,
+                vec![ParameterReading::of(point, "unnamed-element")],
+                "{pattern}: default"
+            );
+            let (strict, readings) = in_scope(ReadingScope::enter(ReadingMode::Strict), &pattern);
+            let application = term(&definition, &pattern);
+            assert!(
+                matches!(
+                    &strict,
+                    Err(BuiltinError::OpenPoint { point: at, term }) if *at == point && *term == application
+                ),
+                "{pattern}: strict: {strict:?}"
+            );
+            assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
+            let named = NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
+                .expect("the default is a reading krust's code takes");
+            let granted = in_scope(
+                ReadingScope::enter_named(ReadingMode::Strict, named),
+                &pattern,
+            );
+            assert_eq!(
+                granted,
+                (
+                    default,
+                    vec![ParameterReading::of(point, "unnamed-element")]
+                ),
+                "{pattern}: granted"
+            );
+        }
     }
 }
 
@@ -760,8 +855,10 @@ fn string_to_float_builds_the_canonical_text_of_its_value() {
 }
 
 /// A text that names no Float has no value the definition names (the open point
-/// string-to-token-no-element); one that names a value k-rust does not build is the resource
-/// refusal whatever the declaration's totality, never undefined.
+/// string-to-token-no-element); one that names a value beyond a size bound of the build is the
+/// resource refusal whatever the declaration's totality, never undefined. A format with a field of
+/// 1 is no size bound: the backend does not compute it at any size, so the text is an argument out
+/// of range, again whatever the totality.
 #[test]
 fn string_to_float_beyond_a_bound_is_too_large_whatever_its_totality() {
     let definition = load(FLOAT_DEFINITION);
@@ -772,12 +869,20 @@ fn string_to_float_beyond_a_bound_is_too_large_whatever_its_totality() {
         false,
     );
     for symbol in ["LblString2Float", "LblString2FloatPartial"] {
-        for text in ["0.1p99999999999x8", "1.0p1x8", "1.0p8x1"] {
+        let result = evaluated(&definition, &string_to(symbol, "0.1p99999999999x8"));
+        assert!(
+            matches!(
+                result,
+                BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+            ),
+            "{symbol}(0.1p99999999999x8): {result:?}"
+        );
+        for text in ["1.0p1x8", "1.0p8x1"] {
             let result = evaluated(&definition, &string_to(symbol, text));
             assert!(
                 matches!(
                     result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. })
                 ),
                 "{symbol}({text}): {result:?}"
             );
@@ -1006,8 +1111,8 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
 ///
 /// The hooks are evaluated in a default-mode execution, which takes every value an evaluator
 /// gives and the decided readings, so the comparison reads the value each sort gives:
-/// `Bytes2String` and `String2Bytes` rest on bytes-string-char-map's `latin1`
-/// (kk:t461-bytes-string-char-map), and a hex `Keccak256` (AM-2) is determined.
+/// `Bytes2String` and `String2Bytes` are the settled kk:t461-bytes-string-char-map's latin1, and
+/// a hex `Keccak256` (AM-2) is determined.
 #[test]
 fn string_and_bytes_hooks_read_their_sorts_by_hook_only() {
     let _default = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);

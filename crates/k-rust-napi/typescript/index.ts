@@ -51,6 +51,8 @@ import {
   normalizeLlvmEndNative,
   normalizeLlvmEndKoreSpellingNative,
   koreKFloatTextNative,
+  buildIdentityNative,
+  sourceDigestOfNative,
   type NativeBackend,
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
@@ -316,7 +318,9 @@ export interface KoreSentenceSpan {
 /**
  * Where a KORE text breaks a condition of kore-syntax.md's validity (`KoreDefinition.validity`).
  * `entry` is the full id of the catalogue entry that rules such a text (kk:t412 and kk:t414 to
- * kk:t419); `sentence` is absent for a module declared twice; `span` is present for a definition
+ * kk:t419; kk:t492 and kk:t807 for a string literal that writes a character at or above U+0080,
+ * or a C0 control character or DEL, as itself); `sentence` is absent for a module declared twice;
+ * `span` is present for a definition
  * read from text. The first violation is chosen by entry rank, then no-meaning before definite,
  * then text order.
  */
@@ -571,8 +575,8 @@ export interface ParameterReading {
  * A value krust picks for itself at a registry row whose choice gives `rest` (`unspecified`
  * included): `row` the row's registry name, `pick` the pick's name. A result's `readings` list
  * a pick as any other reading; its `picks` tell it from a decided reading of the same name at
- * another row (`no-value` at chrchar-surrogate-number, a pick, and at int-pow-negative, a
- * decided reading).
+ * another row (`unspecified` at float-to-int-non-finite is a pick; a reading of that name at a
+ * row whose choice admits it would be a decided reading).
  */
 export interface KrustPick {
   row: string
@@ -3213,28 +3217,33 @@ export class KoreDefinition {
   }
 
   /**
-   * The normal form of the end `finals` at the end's sort `sort` (SCHEMA.md 2.3, "The normal form
-   * of a conditioned end", CONDNF), under this definition's collection laws: each final in its
-   * normal form (the collection laws, then A1 to A6, N1, E1 and absorption, bottom-up), then the
-   * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, renames
-   * each final's variables in order of first occurrence (`VarAlpha0`, ..., after adjacent
-   * `\exists` binders are ordered), merges finals that are one pattern and puts the list in one
-   * order. Two ends agree where their normal forms are equal lists. A written end must be in
-   * normal form up to the names of its variables, which `isNormalEnd` tests; its finals need not
-   * hold the renaming's names. Run `patternViolation` on each final first: the form reads no
-   * signature. Throws where a final is no pattern or `sort` no sort.
+   * The normal form of the end `finals` of the start `start` at the end's sort `sort` (SCHEMA.md
+   * 2.3, "The normal form of a conditioned end", CONDNF, and the finals row: an end is read at
+   * each valuation of the start's free variables), under this definition's collection laws: each
+   * final in its normal form (the collection laws, then A1 to A6, N1, E1 and absorption,
+   * bottom-up), then the list stage, which splits an `\or` at `sort` into finals, drops `\bottom`
+   * at `sort`, renames each final's bound variables (`VarAlpha0`, ..., one per name and sort in
+   * order of first binder, after adjacent `\exists` binders are ordered, a number passed over
+   * where its name is a start variable's) and keeps the start's free variables as written in
+   * every final, merges finals that are one pattern and puts the list in one order. Two ends of
+   * one start agree where their normal forms are equal lists. A written end must be in normal
+   * form up to the names of its bound variables, which `isNormalEnd` tests. Run
+   * `patternViolation` on each final first: the form reads no signature. Throws where a final is
+   * no pattern, `sort` no sort, or a final has a free variable that is not the start's (an
+   * unbound name).
    */
-  normalizeEnd(sort: KoreSort, finals: Kore[]): Kore[] {
+  normalizeEnd(sort: KoreSort, finals: Kore[], start: Kore): Kore[] {
     return this.native
       .normalizeEnd(
         JSON.stringify(sort),
         finals.map((pattern) => JSON.stringify(pattern)),
+        JSON.stringify(start),
       )
       .map((json) => JSON.parse(json) as Kore)
   }
 
   /**
-   * `normalizeEnd(sort, finals)` after each Float `\dv` is written in kore.k's spelling of its
+   * `normalizeEnd(sort, finals, start)` after each Float `\dv` is written in kore.k's spelling of its
    * value (`koreKFloatText`, `1500.0p53x11`), as `normalizeLlvmEndKoreSpelling` writes the LLVM
    * leg's finals, so both legs' finals are read alike. Only a `\dv` at a sort this definition
    * declares with `hook{}("FLOAT.Float")` changes; every other `\dv` is kept as written, and so is
@@ -3244,34 +3253,38 @@ export class KoreDefinition {
    * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
    * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
    * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
-   * `\dv` is above range or unreadable (naming the literal).
+   * `\dv` is unreadable (naming the literal); an above-range Float is written as its own rational's
+   * exact decimal and `pNxM`.
    */
   normalizeEndKoreSpelling(
     sort: KoreSort,
     finals: Kore[],
+    start: Kore,
   ): { finals: Kore[]; floats: LlvmEnd['floats'] } {
     const end = JSON.parse(
       this.native.normalizeEndKoreSpelling(
         JSON.stringify(sort),
         finals.map((pattern) => JSON.stringify(pattern)),
+        JSON.stringify(start),
       ),
     ) as { finals: string[]; floats: LlvmEnd['floats'] }
     return { finals: end.finals.map((json) => JSON.parse(json) as Kore), floats: end.floats }
   }
 
   /**
-   * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
-   * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
-   * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the
-   * list's order not counted. An `\or` or `\bottom` final at `sort`, a final written twice, or a
-   * law left unapplied makes it false; a final written with `X` for `VarAlpha0` does not. The
-   * renaming is per final, so it does not see an end that relies on a variable shared between
-   * finals or with the start. Throws where a final is no pattern or `sort` no sort.
+   * Whether the written end `finals` of the start `start` at the end's sort `sort` is in normal
+   * form up to the names of its bound variables (a8, 2026-11-28 and 2026-11-30):
+   * `normalizeEnd(sort, finals, start)` is the written finals each with its bound variables
+   * renamed and the start's free variables kept (no law), the list's order not counted. An `\or`
+   * or `\bottom` final at `sort`, a final written twice, or a law left unapplied makes it false; a
+   * final whose binder is written `X` for `VarAlpha0` does not. Throws where a final is no
+   * pattern, `sort` no sort, or a final has a free variable that is not the start's.
    */
-  isNormalEnd(sort: KoreSort, finals: Kore[]): boolean {
+  isNormalEnd(sort: KoreSort, finals: Kore[], start: Kore): boolean {
     return this.native.isNormalEnd(
       JSON.stringify(sort),
       finals.map((pattern) => JSON.stringify(pattern)),
+      JSON.stringify(start),
     )
   }
 
@@ -3503,12 +3516,18 @@ export function parseKoreSentences(source: string): KoreSentenceSequence {
  */
 export interface ExpectedEnd {
   assignment: Record<string, string> | null
-  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported'
+  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
    * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
-   * `refused`; the ticket of `unsupported`; none for `finals`.
+   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
+   * none for `finals`.
    */
   ids: string[]
+  /**
+   * The `sort` of an `unwritable` end exactly as written (KORE text, checked as a string only;
+   * compare it through the binding, never as text); absent on every other end.
+   */
+  sort?: string
   /** The number of patterns of a `finals` end, each parsed as a KORE pattern; 0 otherwise. */
   finals: number
   /**
@@ -3542,6 +3561,28 @@ export function entryRulingStatus(entryDir: string): string | null {
 }
 
 /**
+ * The build identity of the k-rust this binding links: `<version>+src.<digest>`, the digest of
+ * the k-rust sources and of the registry table the backend generates from `kcore/open-points.toml`
+ * and the entries its rows name; `<version>+unverified` outside the workspace layout. Two
+ * bindings with the same identity read the corpus against the same registry parameters, so it
+ * keys the reuse of a built binding. Never throws.
+ */
+export function buildIdentity(): string {
+  return buildIdentityNative()
+}
+
+/**
+ * The source digest of the k-rust in the checkout whose root is `checkoutRoot` (the directory
+ * holding `crates/k-rust`), computed by k-rust's own build-script code: equal to the suffix of
+ * `buildIdentity()` after `+src.` exactly when a k-rust built from that checkout would have this
+ * binding's identity. `null` when the checkout has no workspace layout or its registry cannot be
+ * read (an unverified build). Never throws.
+ */
+export function sourceDigestOf(checkoutRoot: string): string | null {
+  return sourceDigestOfNative(checkoutRoot) ?? null
+}
+
+/**
  * One `[[end]]` block of a native control's `end.toml` (`krs/semantics/kore/native/README.md`,
  * "Controls"): an end, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses of the
  * block's optional `readings` key. A block whose readings are inadmissible states
@@ -3556,6 +3597,8 @@ export interface ControlEnd {
   hypotheses: string[] | null
   kind: ExpectedEnd['kind']
   ids: string[]
+  /** As `ExpectedEnd.sort`: on an `unwritable` end only. */
+  sort?: string
   finals: number
 }
 
@@ -4370,8 +4413,9 @@ export function normalizeLlvmEnd(definitionText: string, endText: string, sort?:
  * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
  * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
  * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
- * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
- * a Float `\dv` is above range.
+ * point float-nan-sign-after-negation, decided rest); an above-range literal is written as its own
+ * rational's exact decimal and `pNxM`. Throws as `normalizeLlvmEnd` does, and where a Float `\dv`
+ * is unreadable.
  */
 export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
   return JSON.parse(
@@ -4383,11 +4427,13 @@ export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: st
  * kore.k's spelling of the Float value a literal names (`koreKFloatText`), or why it writes none:
  * `nan` and `infinity` are left raw (one NaN text would erase a computed NaN's sign, the open point
  * float-nan-sign-after-negation, decided rest; which value an infinity token names is open in
- * kore.k), `above-range` names no value, and `unreadable` has no canonical Float text.
+ * kore.k), and `unreadable` has no canonical Float text. An above-range literal is a `text`: its own
+ * rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39 zeros, then
+ * `.0p24x8`).
  */
 export type KoreKFloatText =
   | { text: string }
-  | { refused: 'nan' | 'infinity' | 'above-range' | 'unreadable'; reason: string }
+  | { refused: 'nan' | 'infinity' | 'unreadable'; reason: string }
 
 /**
  * kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix

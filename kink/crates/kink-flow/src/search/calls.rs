@@ -353,6 +353,9 @@ impl Search<'_, '_> {
             .filter(|(id, _)| tests.iter().any(|test| &test.id == *id))
             .map(|(id, start)| (id.clone(), start.clone()))
             .collect();
+        // The first slice of a first-kill call ([`Search::kill_slices`]) runs only its tests of
+        // the call's order; every other part of the call is the unsliced call's.
+        self.runner.set_mutant_test_limit(self.call_limit);
         let run = self.runner.call_ordered(
             &tests,
             std::slice::from_ref(generation),
@@ -361,6 +364,7 @@ impl Search<'_, '_> {
             &starts,
             &stops,
         );
+        self.runner.set_mutant_test_limit(None);
         // What the workers made serves this call only: a later call makes its own ahead.
         if ahead.is_some() || led.is_some() {
             // A load taken by a call that made no lead of its own is the lead's made ahead.
@@ -598,11 +602,18 @@ impl Search<'_, '_> {
         }
         for (key, record) in &stored.records {
             let program = key_program(key);
+            // A waived program at its waiver's reaches is comparable, whether or not this search
+            // holds it as a candidate (`search::waived`; a derived search does not): its kill is
+            // no unusable one.
             if record.outcome == CachedOutcome::Killed
                 && !self
                     .candidates
                     .iter()
                     .any(|c| c.digest.to_string() == program)
+                && !self.rows.iter().any(|row| {
+                    row.digest.is_some_and(|d| d.to_string() == program)
+                        && crate::expect::waived_at_reaches(&row.row["expectation"])
+                })
             {
                 self.unusable(row, program, SOURCE_OUTCOME_CACHE);
             }
@@ -757,7 +768,7 @@ impl Search<'_, '_> {
     /// [`FULL_SLICE_PER_JOB`] per job the command may run at once, at least [`FULL_SLICE_MIN`].
     /// A slice ends only once its slowest program has run, so a slice of several rounds of the
     /// pool keeps its workers busy for most of its time.
-    fn full_slice(&self) -> usize {
+    pub(super) fn full_slice(&self) -> usize {
         #[cfg(test)]
         if let Some(slice) = crate::results::FULL_SLICE.with(std::cell::Cell::get) {
             return slice;
@@ -810,7 +821,8 @@ impl Search<'_, '_> {
             (Some(candidate), _) => vec![candidate],
             // A cell of a stated program: no candidate is in O.
             (None, Some(_)) => Vec::new(),
-            (None, None) => (0..self.candidates.len())
+            // The waived programs ([`Search::waived_from`]) are in no O.
+            (None, None) => (0..self.waived_from)
                 .filter(|c| !self.excluded.contains(c))
                 .filter(|c| {
                     self.selection
@@ -835,6 +847,8 @@ impl Search<'_, '_> {
         self.recorded
             .get(id)
             .and_then(|program| self.position(program))
+            // A waived program is run only by the waived phase ([`Search::waived_kill`]).
+            .filter(|c| *c < self.waived_from)
             .filter(|c| !self.excluded.contains(c))
             .filter(|c| {
                 self.selection
@@ -1022,7 +1036,9 @@ impl Search<'_, '_> {
             .iter()
             .filter_map(|id| self.position(id))
             .collect::<Vec<_>>();
-        killers.sort_unstable();
+        // Corpus order: a waived program's candidate follows the counting ones
+        // ([`Search::waived_from`]), its program need not.
+        killers.sort_unstable_by_key(|c| (self.candidates[*c].index, *c));
         killers.dedup();
         Some(
             killers
@@ -1424,7 +1440,10 @@ impl<'a> Search<'a, '_> {
         // is queued at once.
         let read = match led {
             Some(read) => read,
-            None if self.mutant_ran && schedule == ScheduleMode::Full => CallRead {
+            // So does a later slice of a first-kill call ([`Search::kill_slices`]): its programs
+            // are a run of consecutive places of the call's order, witnesses first, so its
+            // witness order is the order it is given.
+            None if self.mutant_ran => CallRead {
                 order: ids.iter().map(|id| (*id).to_owned()).collect(),
                 refused: false,
                 killed: false,
@@ -1455,10 +1474,13 @@ impl<'a> Search<'a, '_> {
         }
         // The rest of the call's order, each at its place in the lead's order and by position in
         // `order`: the lead's programs left out, and those made ahead or in flight there.
+        // Under a limit ([`Search::kill_slices`]) only the places the call runs are queued.
+        let limit = self.call_limit.unwrap_or(usize::MAX);
         let rest = read
             .order
             .iter()
             .enumerate()
+            .take(limit)
             .skip(read.ran)
             .filter(|(_, id)| !ahead.made.contains(*id) && !ahead.late.contains(*id))
             .filter_map(|(place, id)| Some((place, ids.iter().position(|known| known == id)?)))

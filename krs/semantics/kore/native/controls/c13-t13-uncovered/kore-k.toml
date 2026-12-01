@@ -37,14 +37,17 @@
 #   native/FLOW.toml expectation waiver. (Before KD-DECIDE4 the point was a named silence whose open set
 #   was known only from below, unsupported("KK-EQ-OPEN-SET-PARTIAL"); from KD-DECIDE4 to KDROWS3 rule
 #   t13-rest answered KK-EQ-SILENT at the point itself.)
-#   The alternatives part from it: under closure-none f(c) denotes nothing and the end is finals []
-#   (mutation t13-closure-none-taken); under any-member d steps to the unnamed application f(c), and
-#   the step's check that the successor rests on a one-value fact of f, which no sentence writes,
-#   answers another ticket (mutation t13-any-member-taken: KK-WAVE0-L3-UNSTATED). c136-kd4-t13-uninspected
-#   and c182-t13-residual-in-successor kill them too. The interim answered again (mutation
-#   t423-condnf-interim-taken: KK-EQ-SILENT) and the cut branch dropped (mutation
+#   The alternatives: under closure-none f(c) denotes nothing and the end is finals [] (mutation
+#   t13-closure-none-taken), which c136-kd4-t13-uninspected and c182-t13-residual-in-successor pin too.
+#   Under any-member f(c) is one unnamed element in every model, d steps to it, and it is final exactly
+#   where it is not d's: the same W1 pattern, the definedness rest leaves open being absorbed in it, so
+#   by meaning this control does not tell any-member from rest. kore.k under mutation
+#   t13-any-member-taken (the residual marked resUnnamed, defined and its value unnamed) gives this end,
+#   section 5b splitting at it as at an unnamed value (lane DROPRES4, krust krun of the mutant's own
+#   kcompile); native/controls/c2080-dropres-residual-dropped kills it by value. The interim answered
+#   again (mutation t423-condnf-interim-taken: KK-EQ-SILENT) and the cut branch dropped (mutation
 #   t423-condnf-cut-dropped: finals []) part from it as well.
-#   The strict end. Since closure-none and any-member move the end, and so does t03's
+#   The strict end. Since closure-none moves the end, and so does t03's
 #   undefined-rhs-does-not-block (where f(c) is none, d would be final), the strict end is open on
 #   kk:t03-applied-rule-blocks and kk:t13-fn-no-equation, and the default end above follows from the
 #   registry's decided readings (rows function-application-without-equation, rest, and

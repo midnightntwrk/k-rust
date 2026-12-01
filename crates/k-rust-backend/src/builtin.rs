@@ -41,9 +41,11 @@ pub use crate::collection_role::{
     CollectionKind, CollectionRole, RoleDeclaration, misfit as collection_role_misfit,
 };
 pub(crate) use bytes::constant_marks_part;
+pub(crate) use string::stated_no_value_entry;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
 
+pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
 pub use hook_signature::{CollectionShape, SortFacts, misfit as collection_hook_misfit};
 pub(crate) use hook_signature::{LoadedSorts, render as render_sort};
@@ -175,9 +177,12 @@ pub enum BuiltinResult {
 /// the text, so `\bottom` is the application's value in every model ([`Stated`](Self::Stated)).
 /// A reading of an open point that states no value there (`no-value`, `at_open_point`) is also
 /// `Stated`: the application has no value in every model of that reading, which the run
-/// records it took (`crate::open_point`). Where the description covers
-/// only some arguments, it says nothing of the others (`domains.md`:14-17: some functions are
-/// "not defined on all possible input values", without naming them), so `\bottom` and every
+/// records it took (`crate::open_point`). Where a sentence states a domain of a function that is
+/// not total and the arguments fall outside it, the function is "not defined" there
+/// (`domains.md`:14-15), so that is `Stated` too (`String2Int` off INT's syntax, the radix
+/// conversions off their radix or digits: kk:t466-string-int-conversions-off-syntax,
+/// kk:t173-string2base-sign). Where the description covers only some arguments and no sentence
+/// places the others inside or outside its domain, it says nothing of them, so `\bottom` and every
 /// value of the result sort are models, and the evaluator's `\bottom` is one model's choice
 /// ([`Undescribed`](Self::Undescribed)), class `outside-domain` ([`chosen_value`]): an execution
 /// takes it and marks it, every other evaluation leaves the application unevaluated with its
@@ -302,6 +307,15 @@ pub enum UnsupportedHookReason {
         /// work that does so depends on none.
         point: Option<crate::open_point::OpenPoint>,
     },
+}
+
+impl UnsupportedHookReason {
+    /// Whether the application has a value the backend declines to build only because a
+    /// resource bound of the build is below it ([`Self::ResultTooLarge`]): the value exists, so
+    /// a run that meets it was stopped by a resource limit, not by a lack of meaning (ruling a8).
+    pub fn is_resource_bound(&self) -> bool {
+        matches!(self, Self::ResultTooLarge { .. })
+    }
 }
 
 impl fmt::Display for UnsupportedHookReason {
@@ -508,7 +522,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// whether the text says that the backend decides or says nothing; k-rust states no reading of
 /// an under-specified contract. Not open, because a text fixes them: the one NaN of each format
 /// (`Float2String` round-trips every `Float` through a syntax with one `NaN` lexeme per format),
-/// the one-format arithmetic hooks (their `smt-hook`s name `roundNearestTiesToEven`), `minFloat`
+/// the one-format arithmetic hooks at an exact result, a datum of the format (an inexact one is
+/// the open point float-inexact-arithmetic-rounding, `float::inexact_arithmetic`), `minFloat`
 /// and `maxFloat` with one NaN operand (`fp.min` gives the other operand), the raw digests and
 /// the digest bytes (named standard hash functions), the hex digests in lowercase (AM-2 of
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
@@ -516,10 +531,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// `decodeBytes` (they name their encoding), `replaceAtBytes` short of the end of its `Bytes` (at
 /// the end it is the open point replaceat-end-bound, kk:t178-replaceat-end-bound), and
 /// `IO.getc`, `IO.read`, `IO.putc` and `IO.write` (a function of the request's console, the
-/// count a read returns included). `String2Bytes` and `Bytes2String` are neither a class nor
-/// fixed: the map between bytes and code points is the open point bytes-string-char-map
-/// (kk:t461-bytes-string-char-map), a registry reading (`bytes::char_map`). A hook without an
-/// evaluator
+/// count a read returns included), and `Bytes2String` and `String2Bytes` at code points at most
+/// 255 (the settled kk:t461-bytes-string-char-map states latin1). A hook without an evaluator
 /// leaves its application unevaluated and so chooses no value. The undefinedness of a partial
 /// hook where its description excludes every value is determined; where its description only
 /// does not cover the arguments, the evaluator's `\bottom` is not classified here yet.
@@ -804,9 +817,11 @@ pub enum HookOutcome<'a> {
 ///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
 ///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
 ///   an execution the class leaves the application unevaluated as defined.
-/// - `FloatDestination`: `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat` over a
-///   binary32 and a binary64 operand are the exact result rounded to some destination format,
-///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
+/// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
+///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
+///   rounded to some destination format, which no text names (`float::mixed_destination`, the
+///   reading the evaluator widens). (A hook of [`MIXED_FORMAT_HOOKS`] at two formats is no
+///   class: it is the open point float-arith-mixed-formats, a registry reading.)
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
 ///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
 ///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
@@ -818,11 +833,15 @@ pub enum HookOutcome<'a> {
 ///   an even degree (`float::root_outside_domain`; `docs/amendments.md`, AM-4 and AM-11, determine
 ///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
-///   not decode, `String2Int` and `String2Base` of a text off the radix's syntax, `String2Base`
-///   and `Base2String` in a radix outside `2..36` (the `LIST` operations off their range,
-///   `ordChar` of a string that is not one code point and `chrChar` of a number that is no code
-///   point are no class: they are the parameters list-off-range and chr-ord-off-range,
-///   `list::off_range` and `string::off_the_characters`; `String2Token` of a text that names no
+///   not decode (`String2Int` and `String2Base` of a text off the radix's syntax, and
+///   `String2Base` and `Base2String` in a radix outside `2..36`, are no class: their sentences
+///   state the domains, and off them there is no value in every model,
+///   kk:t466-string-int-conversions-off-syntax and kk:t173-string2base-sign; the `LIST`
+///   operations off their range are no class: they are the parameter list-off-range,
+///   `list::off_range`; `ordChar` of a string that is not one code point and `chrChar` of a
+///   number that is no code point are no class either: their `\bottom` is stated,
+///   kk:t174-chr-off-range settled, `string::off_the_characters`; `String2Token` of a text that
+///   names no
 ///   element of its sort, partial or `total`, is no class: it is the parameter
 ///   string-to-token-no-element, `string::names_no_element`; `substrString` off the valid
 ///   indices, `findString` and
@@ -865,11 +884,14 @@ pub fn chosen_value(
     }
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
     let class = match hook {
-        // The scoped sites, each argued at its evaluator: the description covers only some
-        // arguments, so `\bottom` is one model's answer outside them. (`STRING.string2token`
-        // gives no undescribed `\bottom`: a text naming no element of its sort is the open point
-        // string-to-token-no-element, `string::names_no_element`.)
-        "BYTES.decodeBytes" | "STRING.string2int" | "STRING.string2base" | "STRING.base2string"
+        // The scoped site, argued at its evaluator: the description covers only some arguments,
+        // so `\bottom` is one model's answer outside them. (`STRING.string2token` gives no
+        // undescribed `\bottom`: a text naming no element of its sort is the open point
+        // string-to-token-no-element, `string::names_no_element`. `String2Int`, `String2Base` and
+        // `Base2String` give none either: off the domains their sentences state they have no
+        // value in every model, kk:t466-string-int-conversions-off-syntax and
+        // kk:t173-string2base-sign, settled.)
+        "BYTES.decodeBytes"
             if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
         {
             Some(ChosenClass::OutsideDomain)
@@ -1158,13 +1180,13 @@ pub fn open_applications(
 ///
 /// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives a string
 /// for every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares the
-/// hook `total`, so every reading of the open point bytes-string-char-map
-/// (kk:t461-bytes-string-char-map), which decides only which string it is, gives it one; this
-/// states that definedness at a symbol that is not declared `total`. `String2Bytes` is not
+/// hook `total`, and the settled kk:t461-bytes-string-char-map states which string that is at
+/// every `Bytes` (each byte the code point of its value, latin1); this states that definedness
+/// at a symbol that is not declared `total`. `String2Bytes` is not
 /// listed: it is declared `total` too, but the text says code points beyond the first 256 are
-/// not fully supported, and no reading names a value of a string holding one (the pending row
-/// string-to-bytes-wide-char), so at a partial symbol its definedness on a symbolic string is
-/// unknown.
+/// not fully supported, and no reading names a value of a string holding one (its value there
+/// is one `Bytes` no sentence names, kk:t461-bytes-string-char-map (3)), so at a partial symbol
+/// its definedness on a symbolic string is unknown.
 ///
 /// The simplifier reads this where an application's `\ceil` is left opaque by its ceil theory,
 /// and where a parent's expansion would state that `\ceil` beside the parent's again
@@ -1791,16 +1813,18 @@ fn composed_outcome<'a>(
 /// the evaluator's `\bottom` is one model's answer outside the inputs the description covers
 /// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
 /// description says nothing there, so every value of the sort is a model's; the one built is
-/// the simplest the arguments give: `0` for an `Int`, `""` for a `String`. (`String2Token` of a
+/// the simplest the arguments give: `""` for `decodeBytes`'s `String`. (`String2Token` of a
 /// text naming no element of its sort gives no such `\bottom`: it is the open point
-/// string-to-token-no-element.) `None` for every hook a hook table serves, whose undescribed outcome states its own alternatives
+/// string-to-token-no-element. Nor do `String2Int`, `String2Base` and `Base2String`: off their
+/// stated domains they have no value in every model, kk:t466-string-int-conversions-off-syntax
+/// and kk:t173-string2base-sign, so no model offers one.) `None` for every hook a hook table
+/// serves, whose undescribed outcome states its own alternatives
 /// ([`k_rust_hooks::Undefinedness::Undescribed`], `crate::hook_table::Provided`), which the
 /// composition samples instead (the default table's BN128 sum and product offer their first
 /// argument, the pairing `false`).
 fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
     match hook {
-        "STRING.string2int" | "STRING.string2base" => Some(int_term(BigInt::ZERO)),
-        "STRING.base2string" | "BYTES.decodeBytes" => Some(Term::string(String::new())),
+        "BYTES.decodeBytes" => Some(Term::string(String::new())),
         _ => None,
     }
 }
@@ -1881,6 +1905,13 @@ fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -
 /// injection into a supersort). Anywhere else the builtin's value is outside the declared result
 /// sort and the application has no value there; the result-sort checks after the placement
 /// decide it (`of_their_sorts_kinds_but`, `member_of_result`).
+///
+/// The placed value writes the same code points as the built one, stored in the encoding of
+/// the declared sort's name (`LiteralEncoding::of_domain_value`), as a load stores a literal of
+/// that sort: a `Bytes` result built at `SortBytes` holds one byte per code point, and at a sort
+/// of another name hooked `BYTES.Bytes` the UTF-8 of those code points. Each sort so has one
+/// payload per value, and the placed result is the term its literal loads as. Every other
+/// kind's payload is UTF-8 at every name, so it is unchanged.
 fn at_declared_domain(
     value: &Term,
     result_sort: &Sort,
@@ -1893,8 +1924,29 @@ fn at_declared_domain(
         return None;
     }
     let kind = DomainKind::named(sort)?;
-    (facts.domain_kind(result_sort) == Some(kind))
-        .then(|| Term::domain_value_of_canonical(kind, *result_sort, text.clone()))
+    if facts.domain_kind(result_sort) != Some(kind) {
+        return None;
+    }
+    let (built, declared) = (payload_encoding(sort), payload_encoding(result_sort));
+    let text = if built == declared {
+        text.clone()
+    } else {
+        declared.store(&built.code_points(text))?
+    };
+    Some(Term::domain_value_of_canonical(kind, *result_sort, text))
+}
+
+/// The encoding a domain value of `sort` stores its code points in, chosen by the sort's name as
+/// every KORE reader and writer chooses it (`kore::string::LiteralEncoding::of_domain_value`):
+/// one byte per code point at `SortBytes`, their UTF-8 at every other name, a sort hooked
+/// `BYTES.Bytes` under another name included.
+fn payload_encoding(sort: &Sort) -> k_rust_kore::kore::string::LiteralEncoding {
+    use k_rust_kore::kore::string::LiteralEncoding;
+    if sort.is_builtin(BuiltinSort::Bytes) {
+        LiteralEncoding::Bytes
+    } else {
+        LiteralEncoding::Utf8
+    }
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -2392,7 +2444,8 @@ fn io_write(
     let TermKind::DomainValue { sort, value } = arguments[1].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     // Each character is written as one byte, its code point, as `IO.putc` writes one; a code
@@ -2490,7 +2543,8 @@ fn io_log_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !sort.is_builtin(BuiltinSort::String) {
+    // A sort hooked `STRING.String` is the Strings whatever its name (kk:t405-hook-attribute D).
+    if !reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return Ok(BuiltinResult::NotApplicable);
     }
     let Ok(value) = value.as_utf8() else {
@@ -2929,7 +2983,8 @@ thread_local! {
 }
 
 /// The sorts of the definition a hook application is evaluated in, for as long as the value
-/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`]) take a
+/// lives, so that the domain readers ([`read_int`], [`read_small_int`], [`read_bool`], and the
+/// `FLOAT` hooks' `float::float_text`) take a
 /// domain value for the builtin value it denotes at every sort the definition gives that
 /// builtin's kind by its hook, and not only at the sort of the builtin's KORE name
 /// ([`reads_as_builtin`]). [`evaluate_composed`] enters one around every hook evaluation, with
@@ -3511,13 +3566,20 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::LIST_OFF_RANGE,
         OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
-        OpenPoint::CHR_ORD_OFF_RANGE,
-        OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+        OpenPoint::STRING_SURROGATE_CODE_POINTS,
         OpenPoint::STRING_TO_TOKEN_NO_ELEMENT,
         OpenPoint::COLLECTION_ORDER_AND_CHOICE,
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+        OpenPoint::FLOAT_INEXACT_CONVERSION,
+        OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+        OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
+        OpenPoint::FLOAT_REM_ZERO_DIVISOR,
+        OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
+        OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
+        OpenPoint::FLOAT_REM_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_MIXED_FORMATS,
         OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
@@ -6626,6 +6688,40 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortFloat"), value)
     }
 
+    /// `hook` (`FLOAT.round` or `FLOAT.int2float`) at `arguments`, an inexact conversion: its
+    /// input is no datum of the target format, so its value is the open point
+    /// float-inexact-conversion (kk:t142-float-inexact-rounding). A default-mode run takes
+    /// `nearest-even`, records it and gives `expected`, the input rounded to nearest, ties to
+    /// even; a strict run stops at the point.
+    fn assert_converts_to_nearest_even(hook: &str, arguments: &[Term], expected: &str) {
+        use crate::open_point::{
+            NEAREST_EVEN, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        const POINT: OpenPoint = OpenPoint::FLOAT_INEXACT_CONVERSION;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, NEAREST_EVEN)],
+                "{hook}{arguments:?}"
+            );
+        }
+        let _scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = evaluate_hook(hook, arguments);
+        assert!(
+            matches!(
+                result,
+                Ok(Err(BuiltinError::OpenPoint { point, .. })) if point == POINT
+            ),
+            "{hook}{arguments:?} strict: {result:?}"
+        );
+    }
+
     /// `hook` at `arguments`, whose value rests on which zero a zero token among them names
     /// (float-zero-literal-sign, kk:t290-float-literal-neg-zero): a default-mode run takes
     /// `written-sign`, records it and gives `expected`, and work in no scope leaves the
@@ -6841,12 +6937,33 @@ mod tests {
             }
         }
         // An operand of a format the backend does not read is never read as binary64, whichever
-        // operand it is; a comparison with one is the same gap.
+        // operand it is (`minFloat`, the class float-destination); a comparison with one is the
+        // same gap.
         for (left, right) in [("1.0", "0.1p11x5"), ("0.1p11x5", "1.0")] {
             assert_uncomputed_format(
-                evaluate_hook("FLOAT.div", &[float_term(left), float_term(right)]),
-                &["FLOAT.div", "p11x5"],
-                &format!("div({left}, {right})"),
+                evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
+                &["FLOAT.min", "p11x5"],
+                &format!("min({left}, {right})"),
+            );
+        }
+        // A hook of `MIXED_FORMAT_HOOKS` at two formats, computed or not, is the open point
+        // float-arith-mixed-formats (kk:t145-float-arith-two-formats), which reads no operand's
+        // value (moved from the uncomputed-format refusals below).
+        for (hook, left, right) in [
+            ("FLOAT.div", "1.0", "0.1p11x5"),
+            ("FLOAT.div", "1.0p113x15", "1.0"),
+            ("FLOAT.add", "1.0p113x15", "1.0p24x200"),
+        ] {
+            let outcome = evaluate_hook(hook, &[float_term(left), float_term(right)]);
+            assert!(
+                matches!(
+                    &outcome,
+                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(point),
+                        ..
+                    }))) if *point == crate::open_point::OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+                ),
+                "{hook}({left}, {right}): {outcome:?}"
             );
         }
         // A comparison has a value over any two formats, computed exactly as real numbers.
@@ -6859,28 +6976,23 @@ mod tests {
                 );
             }
         }
-        // The decided mixed rule rounds to the operand format that contains the other: for
-        // p113x15 and binary64 that is p113x15, which the backend does not compute; for p113x15
-        // and p24x200 no operand format contains the other.
+        // k-rust's pick for `minFloat` at two formats takes the operand format that contains the
+        // other: for p113x15 and binary64 that is p113x15, which the backend does not compute;
+        // for p113x15 and p24x200 no operand format contains the other.
         for (left, right) in [("1.0p113x15", "1.0"), ("1.0", "1.0p113x15")] {
             assert_uncomputed_format(
-                evaluate_hook("FLOAT.div", &[float_term(left), float_term(right)]),
-                &["FLOAT.div", "p113x15"],
-                &format!("div({left}, {right})"),
+                evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
+                &["FLOAT.min", "p113x15"],
+                &format!("min({left}, {right})"),
             );
         }
         assert_uncomputed_format(
             evaluate_hook(
-                "FLOAT.add",
+                "FLOAT.min",
                 &[float_term("1.0p113x15"), float_term("1.0p24x200")],
             ),
-            &[
-                "FLOAT.add",
-                "p113x15",
-                "p24x200",
-                "krust-float-arbitrary-format-arithmetic",
-            ],
-            "add(1.0p113x15, 1.0p24x200)",
+            &["FLOAT.min", "p113x15", "p24x200"],
+            "min(1.0p113x15, 1.0p24x200)",
         );
         // A field of 0 names no format.
         for token in ["1.0p0x8", "1.0p24x0", "NaNp00x11"] {
@@ -6973,14 +7085,29 @@ mod tests {
         }
     }
 
+    /// The one-format arithmetic hooks give IEEE 754's results. An inexact result
+    /// (`0.1 +Float 0.2`, a tie) is float-inexact-arithmetic-rounding's default `nearest-even`,
+    /// which a default-mode run takes; the exact ones hold in no scope. Moved: `0.1 +Float 0.2`
+    /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
+    /// result without asking the row).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
+        {
+            let _run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook("FLOAT.add", &[float_term("0.1"), float_term("0.2")]),
+                Ok(Ok(BuiltinResult::Value(float_term(
+                    "3.0000000000000004e-01p53x11"
+                )))),
+                "FLOAT.add(0.1, 0.2) in a default-mode run"
+            );
+        }
         let cases = [
             ("FLOAT.add", "1.5f", "2.25f", "3.75000000e+00p24x8"),
             ("FLOAT.sub", "1.5f", "2.25f", "-7.50000000e-01p24x8"),
             ("FLOAT.mul", "1.5f", "2.25f", "3.37500000e+00p24x8"),
             ("FLOAT.div", "1.5f", "2.0f", "7.50000000e-01p24x8"),
-            ("FLOAT.add", "0.1", "0.2", "3.0000000000000004e-01p53x11"),
             (
                 "FLOAT.add",
                 "1.40129846e-45p24x8",
@@ -7148,21 +7275,16 @@ mod tests {
         }
     }
 
-    /// Over a binary32 and a binary64 operand the arithmetic hooks and min/max round the exact
-    /// result once to binary64, the operand format that contains the other, whichever operand is
-    /// the binary32 one. The evaluator computes this value in every mode; only the root
-    /// evaluation outside an execution withholds it (`implementation_chosen`).
+    /// Over a binary32 and a binary64 operand min/max round the exact result once to binary64,
+    /// the operand format that contains the other, whichever operand is the binary32 one. The
+    /// evaluator computes this value in every mode; only the root evaluation outside an execution
+    /// withholds it (`implementation_chosen`). A hook of `MIXED_FORMAT_HOOKS` (the arithmetic
+    /// hooks, kk:t145-float-arith-two-formats) there is the registry's point
+    /// float-arith-mixed-formats instead (`float::mixed_formats`; its cases moved from this
+    /// binary64 value, which no text names: the registry decides `some-value`).
     #[test]
     fn float_arithmetic_over_two_formats_rounds_to_the_wider_format() {
         let cases = [
-            ("FLOAT.add", "0.1f", "0.2", "3.0000000149011613e-01p53x11"),
-            ("FLOAT.add", "0.2", "0.1f", "3.0000000149011613e-01p53x11"),
-            ("FLOAT.sub", "0.1f", "0.2", "-9.9999998509883892e-02p53x11"),
-            ("FLOAT.sub", "0.2", "0.1f", "9.9999998509883892e-02p53x11"),
-            ("FLOAT.mul", "0.1f", "0.2", "2.0000000298023225e-02p53x11"),
-            ("FLOAT.mul", "0.2", "0.1f", "2.0000000298023225e-02p53x11"),
-            ("FLOAT.div", "0.1f", "2.0", "5.0000000745058060e-02p53x11"),
-            ("FLOAT.div", "2.0", "0.1f", "1.9999999701976780e+01p53x11"),
             ("FLOAT.max", "0.5f", "0.5", "5.0000000000000000e-01p53x11"),
             ("FLOAT.max", "0.5", "0.5f", "5.0000000000000000e-01p53x11"),
             ("FLOAT.max", "0.1f", "2.0", "2.0000000000000000e+00p53x11"),
@@ -7170,7 +7292,6 @@ mod tests {
             ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
             ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
             ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.add", "Infinityf", "1.0", "Infinityp53x11"),
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
@@ -7179,12 +7300,10 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
-        // Results that rest on which zero a zero token names: the minimum of the two zeros, and
-        // 1 over a zero.
+        // Results that rest on which zero a zero token names: the minimum of the two zeros.
         for (hook, left, right, expected) in [
             ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
             ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
-            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
         ] {
             assert_written_sign(
                 hook,
@@ -7211,19 +7330,25 @@ mod tests {
 
     #[test]
     fn float_round_uses_ieee_ties_to_even_and_target_format() {
+        // 1 + 2^-24 and 1 + 3 * 2^-24 are ties in binary32, no datum of it: an inexact conversion,
+        // whose value a default-mode run takes as `nearest-even`'s, the even neighbour (1 and
+        // 1 + 2^-22).
+        for (value, expected) in [
+            ("1.000000059604644775390625p53x11", "1.00000000e+00p24x8"),
+            ("1.000000178813934326171875p53x11", "1.00000024e+00p24x8"),
+        ] {
+            assert_converts_to_nearest_even(
+                "FLOAT.round",
+                &[
+                    float_term(value),
+                    int_term(BigInt::from(24)),
+                    int_term(BigInt::from(8)),
+                ],
+                expected,
+            );
+        }
+        // A datum of the target format converts to itself under every reading.
         let cases = [
-            (
-                "1.000000059604644775390625p53x11",
-                24,
-                8,
-                "1.00000000e+00p24x8",
-            ),
-            (
-                "1.000000178813934326171875p53x11",
-                24,
-                8,
-                "1.00000024e+00p24x8",
-            ),
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
             ("Infinity", 24, 8, "Infinityp24x8"),
             ("NaN", 24, 8, "NaNp24x8"),
@@ -7254,12 +7379,13 @@ mod tests {
         );
     }
 
-    /// A format argument names a format when both its fields are positive: binary32 and
-    /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
-    /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
-    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float`, `maxValueFloat` and
-    /// `minValueFloat`,
-    /// whatever the value, even a symbolic one or one of a format the backend does not compute.
+    /// A format argument names a format when both its fields are positive: every format whose
+    /// fields are at least 2 is computed, a field of 1 is the uncomputed format's outcome
+    /// (`ArgumentOutOfRange`) naming it, and a format whose arithmetic is beyond
+    /// `MAX_FLOAT_CANONICAL_BITS` is a resource bound (`ResultTooLarge`). A field of zero or below
+    /// is the open point float-format-nonpositive-field for `roundFloat`, `Int2Float`,
+    /// `maxValueFloat` and `minValueFloat`, whatever the value, even a symbolic one or one of a
+    /// format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
         let int = |value: i64| int_term(BigInt::from(value));
@@ -7292,12 +7418,25 @@ mod tests {
                 vec![float_term("1.0p113x15"), int(53), int(11)],
                 "1.0000000000000000e+00p53x11",
             ),
+            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
+        ];
+        for (hook, arguments, expected) in computed {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{}",
+                case(hook, &arguments)
+            );
+        }
+        // A computed format whose input is no datum of it is an inexact conversion (0.1; 70000,
+        // beyond p11x5's largest finite 65504; -2049, a tie): a default-mode run takes
+        // `nearest-even` of float-inexact-conversion and gives its value there.
+        let inexact = [
             (
                 "FLOAT.round",
                 vec![float_term("0.1"), int(11), int(5)],
                 "999755859375e-13p11x5",
             ),
-            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
             (
                 "FLOAT.int2float",
                 vec![int(70_000), int(11), int(5)],
@@ -7309,13 +7448,8 @@ mod tests {
                 "-2048e0p11x5",
             ),
         ];
-        for (hook, arguments, expected) in computed {
-            assert_eq!(
-                evaluate_hook(hook, &arguments),
-                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
-                "{}",
-                case(hook, &arguments)
-            );
+        for (hook, arguments, expected) in inexact {
+            assert_converts_to_nearest_even(hook, &arguments, expected);
         }
         for hook in ["FLOAT.maxValue", "FLOAT.minValue"] {
             assert!(matches!(
@@ -7334,11 +7468,6 @@ mod tests {
                 vec![float_term("1.0"), int(24), int(1)],
                 "p24x1",
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("1.0"), int(1 << 40), int(8)],
-                "p1099511627776x8",
-            ),
             ("FLOAT.int2float", vec![int(1), int(11), int(1)], "p11x1"),
             ("FLOAT.maxValue", vec![int(2), int(1)], "p2x1"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
@@ -7349,6 +7478,26 @@ mod tests {
                 &[hook, format],
                 &case(hook, &arguments),
             );
+        }
+        // A precision of 2^40 names a format, at which 1.0 is a value; rounding to it needs exact
+        // arithmetic beyond MAX_FLOAT_CANONICAL_BITS, a resource bound of the build (ruling a8),
+        // so the outcome is a result above a size bound, not an argument out of range.
+        let beyond = vec![float_term("1.0"), int(1 << 40), int(8)];
+        let outcome = evaluate_hook("FLOAT.round", &beyond);
+        let Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { detail }))) =
+            &outcome
+        else {
+            panic!(
+                "{}: expected ResultTooLarge, got {outcome:?}",
+                case("FLOAT.round", &beyond)
+            );
+        };
+        for needle in [
+            "FLOAT.round",
+            "p1099511627776x8",
+            "MAX_FLOAT_CANONICAL_BITS",
+        ] {
+            assert!(detail.contains(needle), "{detail:?} lacks {needle:?}");
         }
         let undefined = [
             ("FLOAT.round", vec![float_term("1.0"), int(0), int(8)]),
@@ -7465,18 +7614,18 @@ mod tests {
                 "Infinityp53x11",
             ),
         ];
+        // Each integer is no datum of its format (2^24 + 1 and 2^53 + 1 are ties, 10^363 is
+        // beyond binary64's range): an inexact conversion, whose value a default-mode run takes
+        // as `nearest-even`'s.
         for (integer, precision, exponent_bits, expected) in int_to_float_cases {
-            assert_eq!(
-                evaluate_hook(
-                    "FLOAT.int2float",
-                    &[
-                        int_term(integer),
-                        int_term(BigInt::from(precision)),
-                        int_term(BigInt::from(exponent_bits)),
-                    ],
-                ),
-                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
-                "int2float(_, {precision}, {exponent_bits})"
+            assert_converts_to_nearest_even(
+                "FLOAT.int2float",
+                &[
+                    int_term(integer),
+                    int_term(BigInt::from(precision)),
+                    int_term(BigInt::from(exponent_bits)),
+                ],
+                expected,
             );
         }
 
@@ -7706,8 +7855,8 @@ mod tests {
     }
 
     /// At a hook's open point of a symbol declared `total` where the reading the parameter's
-    /// choice takes gives the application no value (`2 ^Int -1`, `2 ^%Int -1 5`, `chrChar(-1)`),
-    /// the declaration excludes that reading ([`at_open_point`]): the application is
+    /// choice takes gives the application no value (`2 ^Int -1`, `2 ^%Int -1 5`), the
+    /// declaration excludes that reading ([`at_open_point`]): the application is
     /// `Unspecified` and defined in a strict and a default-mode run, in work that withholds, and
     /// outside every scope, taking no reading and stopping nowhere. Where the reading gives a
     /// value (`1 ^Int -3`, `integer-power`) the point is answered as at a partial symbol. The
@@ -7746,7 +7895,6 @@ mod tests {
         for (hook, arguments) in [
             ("INT.pow", vec![int(2), int(-1)]),
             ("INT.powmod", vec![int(2), int(-1), int(5)]),
-            ("STRING.chr", vec![int(-1)]),
         ] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 let result = in_mode(mode, || at_total(hook, &arguments));
@@ -8345,9 +8493,10 @@ mod tests {
     #[test]
     fn every_value_class_is_withheld_in_proofs() {
         let mixed = [float_term("0.1f"), float_term("2.0")];
-        let mixed_value = evaluator_value("FLOAT.div", &mixed);
+        // `minFloat` at two formats: `/Float` there is the point float-arith-mixed-formats.
+        let mixed_value = evaluator_value("FLOAT.min", &mixed);
         let destination =
-            chosen_value("FLOAT.div", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
+            chosen_value("FLOAT.min", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
         assert_eq!(destination.class, ChosenClass::FloatDestination);
         assert!(destination.withheld_in_proof);
         // `signFloat` of a NaN is no class: its sign is the decided registry point
@@ -8754,18 +8903,17 @@ mod tests {
         }
     }
 
-    /// kk:t461-bytes-string-char-map: `String2Bytes` on the code points 0 to 255 and
+    /// kk:t461-bytes-string-char-map, settled: `String2Bytes` on the code points 0 to 255 and
     /// `Bytes2String` on every byte sequence, Latin-1 letters and the bytes no UTF-8 sequence holds
-    /// included, are the decided open point bytes-string-char-map, through the dispatch: a strict
-    /// run stops there, a default-mode run takes `latin1`, records it, and writes one byte per code
-    /// point of the same value, and work in no scope leaves the application unevaluated at the
-    /// point. No value is a class. (Moved: GAP A1 called these values determined by AM-1, now
-    /// retired.)
+    /// included, are the values the text states (latin1), through the dispatch: one byte per code
+    /// point of the same value. A stated value is no open point, so a run of either mode gives it,
+    /// records no reading and does not stop, and work in no scope gives it too. No value is a
+    /// class. (Moved: GAP A1 called these values determined by AM-1, now retired; then they were
+    /// the decided open point bytes-string-char-map, a recorded reading, until the entry settled.)
     #[test]
-    fn byte_conversions_read_the_decided_map_and_are_no_class() {
-        use crate::open_point::{LATIN1, OpenPoint};
-        use open_point_scopes::assert_reads;
-        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
+    fn byte_conversions_are_the_settled_map_and_no_class() {
+        use crate::open_point::ReadingMode;
+        use open_point_scopes::in_mode;
         for (hook, argument, value) in [
             (
                 "BYTES.string2bytes",
@@ -8799,17 +8947,16 @@ mod tests {
             ),
         ] {
             let arguments = [argument];
-            assert_reads(point, LATIN1, &BuiltinResult::Value(value), || {
-                Ok(evaluate_hook(hook, &arguments)??)
-            });
+            let value = BuiltinResult::Value(value);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || Ok(evaluate_hook(hook, &arguments)??)),
+                    Ok((value.clone(), Vec::new())),
+                    "{hook} {mode:?}"
+                );
+            }
             assert!(
-                matches!(
-                    evaluate_hook(hook, &arguments),
-                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        point: Some(stopped),
-                        ..
-                    }))) if stopped == point
-                ),
+                matches!(evaluate_hook(hook, &arguments), Ok(Ok(ref given)) if *given == value),
                 "{hook}"
             );
             assert_eq!(chosen_class(hook, &arguments), None, "{hook}");
@@ -8864,41 +9011,74 @@ mod tests {
         }
     }
 
-    /// GAP K2: an evaluator's `\bottom` at a scoped site is `outside-domain`, of open definedness
-    /// at a partial symbol and defined at a `total` one; a `\bottom` the text determines is no
-    /// class, at those hooks too.
+    /// GAP K2: an evaluator's `\bottom` at a scoped site (`decodeBytes`) is `outside-domain`, of
+    /// open definedness at a partial symbol and defined at a `total` one; a `\bottom` the text
+    /// determines is no class, at that hook too, and at the integer conversions, whose `\bottom`
+    /// off their stated domains is determined.
     #[test]
     fn an_undescribed_bottom_is_outside_domain_and_a_stated_one_is_no_class() {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
-        // Moved: `ordChar` off a single code point is the parameter chr-ord-off-range
-        // (kk:t174-chr-off-range), and `replaceAtBytes` no longer answers an undescribed
+        // Moved: `ordChar` off a single code point was a registry row of kk:t174-chr-off-range,
+        // and is a stated `\bottom` since that entry is settled (cause: CHRROWS); `replaceAtBytes` no longer answers an undescribed
         // `\bottom` (kk:t177-bytes-valid-index, kk:t178-replaceat-end-bound). Moved: a partial
         // `String2Token` of a text that names no element of its sort is the parameter
         // string-to-token-no-element (kk:t529-string2token-hooked-sort), read at its evaluator
         // (`string::names_no_element`), which gives no undescribed `\bottom`, so no class.
+        // Moved: `String2Int`, `String2Base` and `Base2String` were scoped sites here; off the
+        // domains their sentences state they have no value in every model
+        // (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign, settled), so
+        // their evaluators answer `Stated` and no outcome of theirs is classified, an
+        // undescribed one included (asserted below).
+        let hook = "BYTES.decodeBytes";
+        let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
+        assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
+        assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
+        assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
+        assert_eq!(
+            evaluate_hook(hook, &[Term::string("UTF-8"), bytes::bytes_term(&[0xff])]),
+            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))),
+            "{hook}"
+        );
         for hook in [
             "BYTES.decodeBytes",
             "STRING.string2int",
             "STRING.string2base",
             "STRING.base2string",
         ] {
-            let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
-            assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
-            assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
-            assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
             assert_eq!(
                 chosen_value(hook, &[], HookOutcome::Bottom(Undefinedness::Stated), false),
                 None,
                 "{hook}"
             );
         }
+        for hook in [
+            "STRING.string2int",
+            "STRING.string2base",
+            "STRING.base2string",
+        ] {
+            for total in [false, true] {
+                assert_eq!(chosen_value(hook, &[], undescribed, total), None, "{hook}");
+            }
+        }
         for (hook, arguments) in [
             ("STRING.string2int", vec![Term::string("x")]),
+            ("STRING.string2base", vec![Term::string("1"), Term::int(1)]),
             ("STRING.base2string", vec![Term::int(1), Term::int(1)]),
         ] {
             assert_eq!(
                 evaluate_hook(hook, &arguments),
-                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))),
+                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
+                "{hook}"
+            );
+        }
+        // kk:t174-chr-off-range, settled: off the characters the text states no value.
+        for (hook, arguments) in [
+            ("STRING.ord", vec![Term::string("ab")]),
+            ("STRING.chr", vec![Term::int(-1)]),
+        ] {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
                 "{hook}"
             );
         }
@@ -9122,6 +9302,10 @@ mod tests {
 
         fn has_domain_values(&self, _: &Sort) -> bool {
             true
+        }
+
+        fn is_kvar_sort(&self, _: &Sort) -> bool {
+            false
         }
 
         fn check_subsort(&self, sub: &Sort, sup: &Sort) -> bool {

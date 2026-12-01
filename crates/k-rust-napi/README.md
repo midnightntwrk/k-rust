@@ -239,24 +239,29 @@ definition and taken apart, each as KORE JSON v1:
   `{configuration, predicate}` (`predicate` `null` for a bare binding). Every other form throws,
   naming the form and the disjunct.
 - `appliedSymbols(pattern)` gives the distinct names of the heads a pattern applies, sorted.
-- `definition.normalizeEnd(sort, finals)` gives the normal form of an end, a list of finals at the
-  end's sort (`krs/semantics/kore/SCHEMA.md` 2.3, "The normal form of a conditioned end",
-  CONDNF): each final under the collection laws the definition's hooks give, then A1 to A6, N1,
-  E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
-  dropped, each final's variables renamed on its own (`VarAlpha0`, ...), duplicate finals merged
-  and the list put in one order. Two ends agree where their normal forms are equal lists.
-- `definition.normalizeEndKoreSpelling(sort, finals)` gives `{ finals, floats }`: `normalizeEnd`
+- `definition.normalizeEnd(sort, finals, start)` gives the normal form of an end of `start`, a
+  list of finals at the end's sort (`krs/semantics/kore/SCHEMA.md` 2.3, "The normal form of a
+  conditioned end", CONDNF, and the finals row: an end is read at each valuation of the start's
+  free variables): each final under the collection laws the definition's hooks give, then A1 to
+  A6, N1, E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom`
+  at `sort` dropped, each final's bound variables renamed (`VarAlpha0`, ..., one per name and
+  sort in order of first binder, a number passed over where its name is a start variable's) and
+  the start's free variables kept as written in every final, duplicate finals merged and the
+  list put in one order. A final with a free variable that is not the start's (a variable is its
+  name and sort) throws, an unbound name. Two ends of one start agree where their normal forms
+  are equal lists.
+- `definition.normalizeEndKoreSpelling(sort, finals, start)` gives `{ finals, floats }`: `normalizeEnd`
   of the finals after each `\dv` at a sort hooked to `FLOAT.Float` is written in kore.k's
   spelling of its value, as `normalizeLlvmEndKoreSpelling` writes the LLVM leg's (below), a NaN
   or an infinity kept as written and every other `\dv` untouched; `floats` lists each value
   respelled as `normalizeLlvmEndKoreSpelling`'s does. An above-range or unreadable Float, or a
   `\dv` at an undeclared sort, throws, naming it.
-- `definition.isNormalEnd(sort, finals)` tests that a written end is in normal form up to the
-  names of its variables (a8, 2026-11-28): `normalizeEnd` of it is the written finals each
-  renamed on its own with no law applied, the list's order not counted. A final written with `X`
-  need not say `VarAlpha0`; an `\or` or `\bottom` final at `sort`, a final written twice, or a
-  law left unapplied (`\and(t, \top)`) fails it. The renaming is per final, so it does not see an
-  end that relies on a variable shared between finals or with the start.
+- `definition.isNormalEnd(sort, finals, start)` tests that a written end of `start` is in normal
+  form up to the names of its bound variables (a8, 2026-11-28 and 2026-11-30): `normalizeEnd` of
+  it is the written finals each with its bound variables renamed, the start's free variables
+  kept, and no law applied, the list's order not counted. A binder written `X` need not say
+  `VarAlpha0`; an `\or` or `\bottom` final at `sort`, a final written twice, or a law left
+  unapplied (`\and(t, \top)`) fails it.
 - `endShapeViolation(sort, finals)` gives the first final that fails the shape of a final (a
   term, or an `\and` of exactly one term and conditions), as `{index, kind, operand, first,
   found, message}`, or `null`. It compares only the sorts connectives and predicates write; the
@@ -299,9 +304,14 @@ initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
-end's `kind` (`finals`, `nomodel`, `open`, `refused` or `unsupported`), its `ids` (an open end's
-ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsupported`, none for
-`finals`), `finals`, the number of patterns, and `patterns`, each final in written order as
+end's `kind` (`finals`, `nomodel`, `open`, `refused`, `unsupported`, `unwritable` or
+`undetermined`), its `ids` (an open end's ids in written order, the one id of `nomodel` or
+`refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
+`finals`), on an `unwritable` end only its `sort`, exactly as written (`unwritable = { sort,
+entry }`, a table of exactly those two strings; the sort is checked as a string only;
+`undetermined = { entry }`, for a text whose models disagree on the finals, is a table of exactly
+that one string), `finals`, the number of patterns, and `patterns`, each
+final in written order as
 k-rust's KORE parser reads it, in `parseKore`'s form `{text, kore}` (its canonical text and its
 KORE JSON v1 document; empty for an end of another kind), so a caller compares finals as patterns
 and never reads their text itself. A final the parser does not read throws
@@ -465,10 +475,14 @@ once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its cano
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
 canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
 the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
-kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+kept as written. `koreKFloatText(literal)` gives kore.k's spelling of the value
 a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
 suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
-`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
+`refused` one of `nan`, `infinity` and `unreadable`; it never throws. An above-range literal is a
+`text` too: its own rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39
+zeros, then `.0p24x8`); writing it adds no size bound, so a huge exponent meets the process's
+memory bound (the reading still declines a literal beyond `MAX_FLOAT_CANONICAL_BITS`, or with a
+decimal exponent of more than 20 digits, as `unreadable`).
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

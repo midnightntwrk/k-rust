@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use k_rust::kore::{
-    ast::{Attributes, Pattern, Sentence},
+    ast::{Attributes, Definition, Pattern, Sentence},
     parser::parse_definition,
 };
 use krs_k_rust::{Author, SentenceProvenance};
@@ -13,6 +13,9 @@ use crate::{
     origin::Origins,
     report::{ClaimInfo, Modality},
 };
+
+#[cfg(test)]
+mod modality_tests;
 
 /// The generated spec module that holds a definition's loose claims in emitted `spec.k`.
 pub(crate) fn spec_module(main_module: &str) -> String {
@@ -51,6 +54,16 @@ fn catalog_labelled(
 ) -> Result<Vec<ClaimInfo>, ExecError> {
     let definition = parse_definition(definition_kore)
         .map_err(|error| ExecError::Result(format!("compiled KORE does not parse: {error}")))?;
+    claims_of(&definition, main_module, provenance, origins)
+}
+
+/// [`catalog_labelled`] over the parsed definition.
+fn claims_of(
+    definition: &Definition,
+    main_module: Option<&str>,
+    provenance: &SentenceProvenance,
+    origins: &mut Origins,
+) -> Result<Vec<ClaimInfo>, ExecError> {
     let mut claims = Vec::new();
     for module in &definition.modules {
         for sentence in &module.sentences {
@@ -90,10 +103,13 @@ fn catalog_labelled(
                     })
                 })
                 .and_then(|origin| origins.span(origin));
+            let modality = modality(pattern).ok_or_else(|| ExecError::ClaimWithoutModality {
+                label: label.clone(),
+            })?;
             claims.push(ClaimInfo {
                 label,
                 module,
-                modality: modality(pattern),
+                modality,
                 origin,
                 trusted: has_attribute(attributes, "trusted"),
                 backend_label: backend_label.to_owned(),
@@ -123,16 +139,25 @@ fn string_attribute<'a>(attributes: &'a Attributes, name: &str) -> Option<&'a st
     })
 }
 
-fn modality(pattern: &Pattern) -> Modality {
+/// The modality the claim's KORE writes, by the name of its modality alias; `None` where it
+/// writes no alias.
+///
+/// The alias is the only place a claim's KORE states its claim type, and without it the sentence
+/// states no reachability at all. This route writes it on every claim (`krs_k_rust`'s compile,
+/// where a claim whose text marks no path takes, and lists, the decided reading `claim-all-path`
+/// of `claim-without-path-attribute`), so a claim without it was written elsewhere, and taking a
+/// modality for it here would be taking that row's reading without recording it: the caller
+/// refuses it ([`ExecError::ClaimWithoutModality`]).
+fn modality(pattern: &Pattern) -> Option<Modality> {
     let mut stack = vec![pattern];
     while let Some(pattern) = stack.pop() {
         match pattern {
             Pattern::Application { symbol, arguments } => {
                 if symbol.name == "weakExistsFinally" {
-                    return Modality::OnePath;
+                    return Some(Modality::OnePath);
                 }
                 if symbol.name == "weakAlwaysFinally" {
-                    return Modality::AllPath;
+                    return Some(Modality::AllPath);
                 }
                 stack.extend(arguments);
             }
@@ -153,7 +178,7 @@ fn modality(pattern: &Pattern) -> Modality {
             _ => {}
         }
     }
-    Modality::AllPath
+    None
 }
 
 /// Resolve requested labels by exact match or unique `.`-suffix, as kprove's `--claims` does.

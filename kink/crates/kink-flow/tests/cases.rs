@@ -2991,7 +2991,7 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn a_pattern_corpus_is_reported_as_its_listed_programs() {
-        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+        let fixture = kink_patch::repo::kink_root().join("testdata/flow/calc");
         let make = |name: &str, programs: &str| {
             let dir = scratch(name);
             fs::copy(fixture.join("calc.k"), dir.join("calc.k")).unwrap();

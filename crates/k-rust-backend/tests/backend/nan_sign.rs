@@ -124,11 +124,15 @@ fn the_sign_of_a_nan_halts_a_strict_run() {
 
 /// The sign of every other value is its sign bit, in every mode.
 ///
-/// GAP K3 re-pin: the infinities are also reached by the product's overflow, which `fp.mul` with
-/// `roundNearestTiesToEven` fixes. GAP A2: the `Infinity` lexemes K3 removed are back beside them,
-/// an `Infinity` lexeme naming the infinity of its sign (`docs/amendments.md`, AM-8), so a request
-/// holding one is evaluated in every mode; `Infinityp113x15` is of a format whose arithmetic
-/// k-rust does not compute, its sign read from the token.
+/// GAP K3: the infinities are also reached by a product's overflow. An overflowing product is no
+/// datum of its format, so its value is the open point float-inexact-arithmetic-rounding: an
+/// execution takes `nearest-even` (the infinity of the sign), records it and reads that
+/// infinity's sign; work that must hold in every reading leaves the product unevaluated, so those
+/// cases are execution-only. An exact product's sign is evaluated in every mode. GAP A2: the
+/// `Infinity` lexemes K3 removed are back beside them, an `Infinity` lexeme naming the infinity of
+/// its sign (`docs/amendments.md`, AM-8), so a request holding one is evaluated in every mode;
+/// `Infinityp113x15` is of a format whose arithmetic k-rust does not compute, its sign read from
+/// the token.
 #[test]
 fn every_other_sign_is_evaluated_in_every_mode() {
     let definition = definition();
@@ -157,15 +161,38 @@ fn every_other_sign_is_evaluated_in_every_mode() {
             assert_ne!(term, internal_term(&definition, &boolean(value)), "Proof {operand}");
         }
     }
+    for (operand, negative) in [
+        (product("-1.0e308", "10.0"), true),
+        (product("-3.0e38f", "10.0f"), true),
+        (product("1.0e308", "10.0"), false),
+    ] {
+        let source = format!("signFloat{{}}({operand})");
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+            simplified(&definition, &source)
+        });
+        assert_eq!(
+            term,
+            internal_term(&definition, &boolean(negative)),
+            "Execution {operand}"
+        );
+        assert!(
+            scope.readings().iter().any(|taken| {
+                taken.parameter == "float-inexact-arithmetic-rounding"
+                    && taken.reading == "nearest-even"
+            }),
+            "Execution {operand}: {:?}",
+            scope.readings()
+        );
+    }
     for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
         for (operand, negative) in [
-            (product("-1.0e308", "10.0"), true),
-            (product("-3.0e38f", "10.0f"), true),
+            (product("-1.5", "2.0"), true),
             (float("-1e0p113x15"), true),
             (float("-Infinity"), true),
             (float("-Infinityf"), true),
             (float("Infinityp113x15"), false),
-            (product("1.0e308", "10.0"), false),
+            (product("1.5f", "2.0f"), false),
             (float("1e0p113x15"), false),
             (float("1.5f"), false),
         ] {
