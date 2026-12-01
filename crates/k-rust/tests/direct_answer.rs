@@ -2449,7 +2449,7 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
             match control_record(control, mode).answer {
                 DirectAnswer::Finals(finals) => {
                     let finals = printed(&finals);
-                    assert_eq!(finals, [expected.clone()], "{control} {mode:?}");
+                    assert_eq!(finals, std::slice::from_ref(expected), "{control} {mode:?}");
                     assert_eq!(
                         control_finals_by_value(control, &finals),
                         control_finals_by_value(control, &stated),
