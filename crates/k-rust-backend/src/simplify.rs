@@ -5142,6 +5142,7 @@ fn defers_uncomputed(
             reason,
             UnsupportedHookReason::NotImplemented
                 | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+                | UnsupportedHookReason::ValueUncomputed { .. }
         ) || (symbol.attributes.is_computed()
             && symbol
                 .attributes
@@ -5164,7 +5165,8 @@ fn uncomputed_reason(
     match outcome {
         Some(
             UnsupportedHookReason::NotImplemented
-            | UnsupportedHookReason::ArgumentSortUnhooked { .. },
+            | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+            | UnsupportedHookReason::ValueUncomputed { .. },
         ) if has_equations => None,
         Some(UnsupportedHookReason::Unspecified { .. }) => None,
         Some(reason) => Some(reason),
@@ -5289,11 +5291,16 @@ fn uncomputed_refusal(
 
 /// Whether the `\ceil` of `term`, an application [`uncomputed_refusal`] refuses for `reason`,
 /// holds although the backend did not compute it: the application is one of a `total` symbol, or
-/// its evaluator reported a result above a size bound, which it does only where the hook is
+/// its evaluator reported a result above a size bound, or a value the reading taken at a
+/// registry row states (`ValueUncomputed`), each of which it does only where the hook is
 /// defined (`builtin::evaluated_definedness`). The `\ceil` of a partial application with no
 /// evaluator and no equation (`NotImplemented`) is unknown.
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
-    matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
+    matches!(
+        reason,
+        UnsupportedHookReason::ResultTooLarge { .. }
+            | UnsupportedHookReason::ValueUncomputed { .. }
+    )
         || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
             if symbol.attributes.is_computed()
                 && symbol
