@@ -5679,37 +5679,36 @@ fn total_replacement_at(
         "{SCALARS}\n{TOTALS}\n{LENGTH_BYTES}\n{}",
         go("go{}()", "doneI", &conditional)
     ));
+    // The end `go` wrote also asks its count: recorded in default mode, and a strict run's stop
+    // at the end where the hook's point does not stop it first (re-pinned, ruling a8).
     for mode in MODES {
-        let (readings, stop, result) = if mode == ReadingMode::Strict {
-            (vec![], stop, &application)
+        let result = if mode == ReadingMode::Strict {
+            &application
         } else {
-            (
-                readings.to_vec(),
-                None,
-                value.as_ref().unwrap_or(&application),
-            )
+            value.as_ref().unwrap_or(&application)
+        };
+        let end = format!(
+            "{:?}",
+            internal_term(&read, &format!("doneB{{}}({result})"))
+        );
+        let expected = match (mode, stop) {
+            (ReadingMode::Strict, Some(stop)) => (end, vec![], Some(stop)),
+            _ => ended_at(end, mode, readings),
         };
         assert_eq!(
             strict_leaves(&run(&read, "go{}()", mode)),
-            [(
-                format!(
-                    "{:?}",
-                    internal_term(&read, &format!("doneB{{}}({result})"))
-                ),
-                readings.clone(),
-                stop
-            )],
+            [expected],
             "{application} {mode:?}"
         );
         assert_eq!(
             strict_leaves(&run(&discarded, "go{}()", mode)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&discarded, &format!("doneI{{}}({})", int(7)))
                 ),
-                vec![],
-                None
+                mode,
+                &[]
             )],
             "{conditional} {mode:?}"
         );
@@ -5754,13 +5753,14 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
         go("go{}()", "doneF", &conditional)
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&discarded, source));
+    // Each end `go` wrote also asks its count (re-pinned, ruling a8).
     for mode in MODES {
         assert_eq!(
             strict_leaves(&run(&discarded, "go{}()", mode)),
-            [(
+            [ended_at(
                 printed(&format!("doneF{{}}({})", float("1.0"))),
-                vec![],
-                None
+                mode,
+                &[]
             )],
             "{conditional} {mode:?}"
         );
@@ -5777,13 +5777,13 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
     );
     assert_eq!(
         strict_leaves(&run(&read, "go{}()", ReadingMode::Default)),
-        [(
+        [ended_at(
             format!(
                 "{:?}",
                 internal_term(&read, &format!("doneF{{}}({})", float("0.0")))
             ),
-            vec![(point.parameter_name(), "abs-positive-zero")],
-            None
+            ReadingMode::Default,
+            &[(point.parameter_name(), "abs-positive-zero")]
         )],
         "{application} default"
     );
@@ -5812,7 +5812,11 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
             );
             assert_eq!(
                 default,
-                [(taken, vec![(point.parameter_name(), reading)], None)],
+                [ended_at(
+                    taken,
+                    ReadingMode::Default,
+                    &[(point.parameter_name(), reading)]
+                )],
                 "{conditional} default"
             );
             continue;
@@ -5846,7 +5850,8 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
 fn default_mode_reads_each_decided_default() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
     // Where the reading gives the application no value the rule applies at `go()` with a
-    // right-hand side that has no value, so the step also records `applied-blocks`.
+    // right-hand side that has no value, so the step also records `applied-blocks`. Where it
+    // gives a value, the end `go` wrote also records its count (re-pinned, ruling a8).
     let cases = [
         (
             replace_at_of("abcde", -1, "XY"),
@@ -5857,10 +5862,13 @@ fn default_mode_reads_each_decided_default() {
         ),
         (
             replace_at(1, "xy"),
-            vec![(
-                OpenPoint::REPLACEAT_END_BOUND.parameter_name(),
-                "description",
-            )],
+            vec![
+                END_COUNT,
+                (
+                    OpenPoint::REPLACEAT_END_BOUND.parameter_name(),
+                    "description",
+                ),
+            ],
         ),
     ];
     for (application, readings) in cases {
@@ -5890,15 +5898,24 @@ fn default_mode_reads_each_decided_default() {
         );
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            vec![(dest, vec![(point.parameter_name(), "description")], None)],
+            vec![ended_at(
+                dest,
+                ReadingMode::Default,
+                &[(point.parameter_name(), "description")]
+            )],
             "{application} default"
         );
     }
     let pair = list(&[1, 2]);
-    // The wrapping constructor, the application, and the readings a run records.
+    // The wrapping constructor, the application, and the readings a run records: each end `go`
+    // wrote records its count too (re-pinned, ruling a8).
     type TotalCase = (&'static str, String, Vec<(&'static str, &'static str)>);
     let totals: [TotalCase; 2] = [
-        ("doneK", format!("totalGet{{}}({pair}, {})", int(2)), vec![]),
+        (
+            "doneK",
+            format!("totalGet{{}}({pair}, {})", int(2)),
+            vec![END_COUNT],
+        ),
         (
             "doneB",
             format!(
@@ -5907,10 +5924,13 @@ fn default_mode_reads_each_decided_default() {
                 int(1),
                 bytes("xy")
             ),
-            vec![(
-                OpenPoint::REPLACEAT_END_BOUND.parameter_name(),
-                "description",
-            )],
+            vec![
+                END_COUNT,
+                (
+                    OpenPoint::REPLACEAT_END_BOUND.parameter_name(),
+                    "description",
+                ),
+            ],
         ),
     ];
     for (wrap, application, recorded) in totals {
@@ -5949,16 +5969,17 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
         "{declarations}\n{}",
         go("go{}()", "doneB", &replace_at_of("abcde", 1, "XY"))
     ));
+    // Each end `go` wrote asks its count (re-pinned, ruling a8).
     for mode in MODES {
         assert_eq!(
             leaves(&run(&within, "go{}()", mode)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&within, &format!("doneB{{}}({})", bytes("aXYde")))
                 ),
-                vec![],
-                None
+                mode,
+                &[]
             )],
             "{mode:?}"
         );
@@ -6011,13 +6032,13 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
     for mode in MODES {
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&definition, &format!("doneB{{}}({})", bytes("axc")))
                 ),
-                vec![],
-                None
+                mode,
+                &[]
             )],
             "{mode:?}"
         );
