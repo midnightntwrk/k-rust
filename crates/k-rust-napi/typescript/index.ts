@@ -840,6 +840,13 @@ export interface ChainStepMatch {
   depth: number
   state: Kore
   bindings?: BackendBinding[]
+  /** As `StateMatch.unwritable`, of the step's state. */
+  unwritable?: UnwritableMark
+  /**
+   * The first collection value one of `bindings`' values holds that has no writing in the text's
+   * symbols; absent when each has one. When present, that binding's `value` is not its writing.
+   */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export interface ChainUndecided {
@@ -851,6 +858,8 @@ export interface ChainUndecided {
   first: StateMatch
   /** The values of the imported variables the part was matched with. */
   bindings?: BackendBinding[]
+  /** As `ChainStepMatch.bindingsUnwritable`, of `bindings`. */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export type ChainPart = 'step' | 'unless'
@@ -868,6 +877,11 @@ export interface StateMatch {
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface UndecidedStateMatches {
@@ -1533,6 +1547,13 @@ export interface TransitionObservation {
   after: Kore
   /** Attributes committed branch effects to this observed transition. */
   effects: BackendEffect[]
+  /**
+   * The first collection value `before` holds that has no writing in the text's symbols; absent
+   * when every value it holds has one. When present, `before` is not the state's writing.
+   */
+  beforeUnwritable?: UnwritableMark
+  /** As `beforeUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 /**
@@ -1550,6 +1571,10 @@ export interface EvaluationObservation {
   before: Kore
   after: Kore
   effects: BackendEffect[]
+  /** As `TransitionObservation.beforeUnwritable`, of `before`. */
+  beforeUnwritable?: UnwritableMark
+  /** As `TransitionObservation.afterUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 export interface UncommittedObservation {

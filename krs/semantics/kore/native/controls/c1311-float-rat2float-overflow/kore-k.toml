@@ -26,10 +26,12 @@
 #   (row rat2float-above-range), and the end is
 #   {c(Infinityp24x8, -Infinityp24x8, 340282346638528859811704183484516925440.0p24x8)}, the [default_end]
 #   below.
-#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
-#   answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
-#   as at c1569. Once the host evaluates it, this control tells the overflow threshold from MAX itself and
-#   from no value, and the infinity's sign.
+#   What kore.k answers today. krust's backend, kore.k's host, evaluates FLOAT.rat2float since RAT2FLOAT
+#   (main 232fd3663b), reading the above-range point as the registry's row rat2float-above-range, but
+#   kore.k's rule for the hook (fR2f) still answers the host ticket
+#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT in place of calling it, the waiver of this control in
+#   native/FLOW.toml, as at c1569. Once fR2f calls the host, this control tells the overflow threshold
+#   from MAX itself and from no value, and the infinity's sign.
 
 [inputs]
 DEF = { "$file" = "c1311-float-rat2float-overflow.kore" }
