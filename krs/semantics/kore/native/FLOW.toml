@@ -229,18 +229,10 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-NOMODEL-FINITE-APART"
 reason = "the five written apart pairs form an odd cycle among one-element constants at Bool's two elements, so the theory has no model; kore.k's count reads only pairwise apart constructor heads and answers KK-NOMODEL-FINITE-APART at a written apart pair at a finite hooked carrier, never a value"
 
-# KEYSORDER5 (2026-12-01, k-rust-a8's ruling: two sortInjection{}() symbols, no first-met injection,
-# a named ticket until an entry rules the construct): c380's overload family with a second declared
-# injection symbol. The end is c380's {c} by the overload axiom as written; kore.k reads its injection
-# symbol only where exactly one is declared (injSymIn) and answers the construct's ticket here.
-# `reaches` by krust krun of this branch's kore.k plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4134-keysorder5-two-injections-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SEVERAL-INJECTIONS\\\"\",\"String\"))" } }] }
-cites = "kk:t399-inj-coherence-convention"
-ticket = "KK-WAVE0-S2-SEVERAL-INJECTIONS"
-reason = "the overload axiom writes inj, so sumEI(a, v) is sumEE(a, inj(v)) and r applies: the end {c}; the text declares a second sortInjection{}() symbol, which t399 (4) leaves unruled (its conventions are keyed by a text declaring one), so kore.k takes no injection symbol and answers KK-WAVE0-S2-SEVERAL-INJECTIONS at the overload match, never a value"
+# KEYSORDER6 (2026-12-01, kk:t841-several-sort-injections): c4134's waiver (KEYSORDER5's
+# KK-WAVE0-S2-SEVERAL-INJECTIONS) is removed: kore.k reads the overload pair through the injection
+# its overload axiom writes and reaches the end {c}, measured by krust krun of this branch's kore.k
+# plus answer.ts --expect.
 
 # NONGROUND2 (2026-11-30): c2093, c2094, c2184 and c2252 answer their ends (the list conditioned on
 # Y, rule ng-split-verdict-varies, krust krun of this branch's kore.k plus answer.ts --expect), and

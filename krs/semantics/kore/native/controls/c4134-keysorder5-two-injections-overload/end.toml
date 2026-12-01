@@ -28,15 +28,19 @@ is the finals {c}. Under kk:t197-overload-ctor#distinct sumEI(a, v) is apart fro
 and the end is {sumEI(a, v)}; under as-written the theory has no model at that pair. So the strict
 end is open on both entries, and the default end {c} follows from the registry's decided readings,
 as at c380.
-What kore.k reaches. Its injection symbol (injSymIn, section 3b) is read only where the text
-declares exactly one sortInjection{}() symbol: kk:t399-inj-coherence-convention [ruling.kore] (4)
-leaves a text declaring several unruled, and no entry says which of several writes an injected
-term. Here two are declared, so the overload match answers KK-WAVE0-S2-SEVERAL-INJECTIONS
-(ovlUpMatch at severalSyms), never a value, under FLOW.toml's expectation waiver until an entry rules
-the construct. Before KEYSORDER5 kore.k took the injection keys_list(At) met first, an order no entry
-fixes: with inj it wrote the start sumEE(a, inj(v)) and answered {c} (kore.k at a0f0827c7a, krust
-48414cea98, measured: keys_list met inj first there); with inj2 it would write
-sumEE(a, inj2(v)), which r's inj(Y) does not match by any fact kore.k reads.
+kk:t841-several-sort-injections (e5, 2026-12-01) is this text, and its [ruling] (7) states this end:
+the run reads only written sentences of inj, and neither of t841's unstated points (3) and (4) bears
+on it; the strict end is open on kk:t197-overload-ctor and kk:t407-overload-uncovered, as at c380,
+and the default end {c}.
+What kore.k reaches. Since KEYSORDER6 kore.k reads the overload pair through the injection its
+overload axiom writes (t841 [ruling] (2); section 3b, ovlInjOf, rule
+[t841-overload-axiom-injection]): ovlUp writes the start as sumEE(a, inj(v)), r's left side matches it,
+and the end is {c}, with no expectation waiver. Under KEYSORDER5 kore.k read an injection symbol only
+where the text declares exactly one and answered KK-WAVE0-S2-SEVERAL-INJECTIONS here (mutation
+t841-several-injections-ticket-taken; a ticket, no kill). Before KEYSORDER5 it took the injection
+keys_list(At) met first, an order no entry fixes: with inj it answered {c} (kore.k at a0f0827c7a,
+krust 48414cea98, measured); with inj2 it would write sumEE(a, inj2(v)), which r's inj(Y) does not
+match by any fact kore.k reads.
 '''
 
 [[end]]

@@ -5895,3 +5895,46 @@ misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at I
   file = "kore.k"
   find = '''rule [t468-log-string-rest]: logStrValue(false) => hRest'''
   replace = '''rule [t468-log-string-rest]: logStrValue(false) => hUnnamed'''
+
+[[mutation]]
+id = "t841-strip-any-injection-taken"
+misunderstanding = "A P-pattern against a Q-term an overload axiom links strips, at each covered position, whichever symbol carrying sortInjection{}() the term holds there, so that a term written with inj2 is read through a sentence written with inj (KEYSORDER5's ovlDown): against kk:t841-several-sort-injections [ruling] (2) and (6), where the overload axiom is a sentence about the injection it writes and states nothing of another's terms, so whether Q(a, inj2(v)) is some P-term turns on t841's point (3), unstated, and the end is kk:t423-unstated-fact-conditional-end's conditioned one (t841 [ruling] (8): reading a sentence written with inj as a statement about inj2 reads another theory than the text's). The edits are rule [t841-strip-written-injection]'s guard (the stripped symbol need not be the one the axiom writes) and rule [t841-other-injection]'s (never taken). native/controls/c4136-keysorder6-ovldown-inj2 kills it: the start sumEE(a, inj2(v)) against r = sumEI(X, Y) => c, the overload axiom written with inj; under t841 the conditioned end, sumEE(a, inj2(v)) where it is no sumEI term and c where it is one; taken, the start is read as sumEI(a, v) and the end is {c}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''andBool I ==K J'''
+  replace = '''andBool true'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''andBool I =/=K J'''
+  replace = '''andBool false'''
+
+[[mutation]]
+id = "t841-several-injections-ticket-taken"
+misunderstanding = "KEYSORDER5's reading of a text that declares two or more symbols with sortInjection{}(): kore.k takes an injection symbol only where the text declares exactly one (injSymIn over the declared symbols), answers the ticket KK-WAVE0-S2-SEVERAL-INJECTIONS at the overload match and at the RANGEMAP writers wherever it declares several, and strips at a covered position whichever declared injection a term holds there: against kk:t841-several-sort-injections [ruling] (2), (5) and (6), where each sentence is about the symbol it writes, so the overload axiom written with inj states its restriction of inj's terms whatever other symbols carry the attribute (the end of c4134-keysorder5-two-injections-overload is {c} by the written sentences alone, t841 [ruling] (7)), and a term written with inj2 at a covered position turns on t841's unstated point (3). The edits restore KEYSORDER5's rules: rule [t841-overload-axiom-injection] reads the text's one declared injection (severalSyms under two), rule [t841-strip-written-injection] strips any declared injection, rule [t841-other-injection] is never taken, and rules [t841-range-injection-unstated] and [t841-range-one-injection-unstated] answer the old ticket. native/controls/c4136-keysorder6-ovldown-inj2 kills it by value: under t841 the conditioned end; taken, the start sumEE(a, inj2(v)) is read as sumEI(a, v) and the end is {c}. At c4134-keysorder5-two-injections-overload and c4135-keysorder6-inj2-term-inj-rule it answers the old ticket, no kill (a8's OVERASK ruling)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t841-overload-axiom-injection]: ovlInjOf(facts(_, Di, _, At, _), Q:KoreSymbolId, P:KoreSymbolId) => injSymOne(ovlInjsIn(Di, Q, P, injSymsIn(At, symIds(At))))'''
+  replace = '''rule [t841-overload-axiom-injection]: ovlInjOf(facts(_, _, _, At, _), _:KoreSymbolId, _:KoreSymbolId) => injSymIn(At, symIds(At))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t841-strip-written-injection]: ovlDown(At, someSym(J:KoreSymbolId), `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts),
+               `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(U:KorePattern, .KorePatterns)), Ts:KorePatterns))
+    => ovlCons(U, ovlDown(At, someSym(J), PSs, QSs, Ts))
+    requires PS =/=K QS andBool A1 ==K PS andBool A2 ==K QS andBool symHasNamed(At, I, #token("sortInjection", "KoreId"))
+             andBool I ==K J'''
+  replace = '''rule [t841-strip-written-injection]: ovlDown(At, M:MaybeSym, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts),
+               `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(U:KorePattern, .KorePatterns)), Ts:KorePatterns))
+    => ovlCons(U, ovlDown(At, M, PSs, QSs, Ts))
+    requires PS =/=K QS andBool A1 ==K PS andBool A2 ==K QS andBool symHasNamed(At, I, #token("sortInjection", "KoreId"))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''andBool I =/=K J'''
+  replace = '''andBool false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t841-range-injection-unstated]: rmRangesOut(_, _, _, severalSyms, _) => evStop(unsupported(ticketUnstated()))'''
+  replace = '''rule [t841-range-injection-unstated]: rmRangesOut(_, _, _, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t841-range-one-injection-unstated]: rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketUnstated()))'''
+  replace = '''rule [t841-range-one-injection-unstated]: rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))'''
