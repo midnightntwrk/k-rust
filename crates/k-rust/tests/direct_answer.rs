@@ -1333,11 +1333,12 @@ endmodule []
 
 /// A theory with a unit law inside one of `kore::unit_law::UnitFragment`'s fragments, whose run
 /// meets no application of the law's symbol once the start is in the law's normal form, answers
-/// the finals of that start: c97 (`plus(x, .E)` is `x`, no rewrite axiom; the ground terms
-/// modulo the law are a model), in either mode and resting on no reading, and c98 (the same
-/// start, then `x => .E`), in a default run, which reads `one-value` of the `.E` its rule wrote;
-/// a strict run of c98 stops at that count ([`assert_stops_at_end_count`]). Each finals are
-/// end.toml's for a default-mode run ([`control_default_mode_finals`]).
+/// the finals of that start, in either mode and resting on no reading: c97 (`plus(x, .E)` is
+/// `x`, no rewrite axiom; the ground terms modulo the law are a model) and c98 (the same start,
+/// then `x => .E`). The `.E` c98's rule writes is one element under both of
+/// kk:t400-ctor-functional's readings, the unit law at `plus`, which that entry's test selects,
+/// bounding it (its end.toml; `SymbolAttributes::one_element_by_unit_law`), so its end owes no
+/// count. Each finals are end.toml's for a default-mode run ([`control_default_mode_finals`]).
 ///
 /// c171 and c173 left this list when kk:t710-ctor-terms-finite was ruled (KRS kdfinfollow,
 /// d6bbe66107): their ends are now open, finals under t710's `one-step` and no model under its
@@ -1345,30 +1346,53 @@ endmodule []
 /// reading; that is a krust gap (lane T710NOMODEL), not something this test pins.
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
-    for (control, strict_ends, default_readings) in [
-        ("c97-kerr-t100-unit", true, &[][..]),
-        ("c98-kerr-t100-unit-step", false, &[ONE_VALUE][..]),
+    for control in ["c97-kerr-t100-unit", "c98-kerr-t100-unit-step"] {
+        let end = control_default_mode_finals(control);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c7, c11, c15 and c77 (c11's text): `d => f(a)`, `f` written `function{}()`, whose equation
+/// gives `f(a)` the value `b`. The rule writes `f(a)`, not `b`: the equation states `f(x) = b`
+/// at each element `x` of `a`, and `function{}()` bounds `f(x)` to at most one element
+/// (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so `b` is one element under both of
+/// kk:t400-ctor-functional's readings and the end `{b}` rests on no count. Each control's run
+/// answers end.toml's finals in both modes, recording no reading.
+#[test]
+fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
+    for control in [
+        "c7-t425-disjoint",
+        "c11-t210-tie-agrees",
+        "c15-simplification-claim",
+        "c77-dd-t03-unmet-applied",
     ] {
         let end = control_default_mode_finals(control);
-        let finals_of = |record: &DirectRecord, mode: &str| match &record.answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(finals), end, "{control} {mode}");
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
             }
-            other => panic!("{control} {mode}: {other:?}"),
-        };
-        let default = control_record(control, ReadingModeArg::Default);
-        finals_of(&default, "default");
-        assert_eq!(default.readings, default_readings, "{control}");
-        let strict = control_record(control, ReadingModeArg::Strict);
-        if strict_ends {
-            finals_of(&strict, "strict");
             assert!(
-                strict.readings.is_empty(),
-                "{control}: {:?}",
-                strict.readings
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
             );
-        } else {
-            assert_stops_at_end_count(&strict, VALUE_COUNT, control);
         }
     }
 }
@@ -3659,8 +3683,10 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
 /// `c(..)` its rule wrote; a strict run stops at that count ([`assert_stops_at_end_count`]), no
 /// Float point before it. krust computes the exact
 /// operations at every format whose fields are at least 2, so this is the end end.toml's argument
-/// names for a host that computes the format; end.toml still states the ticket kore.k's run
-/// answers, since kore.k calls its host at binary32 and binary64 alone (`ticketFloatFormat`).
+/// names for a host that computes the format; end.toml's strict end is open on {t397, t400} and
+/// its [default_end] is this final; kore.k's run answers the FLOAT-FORMAT ticket under FLOW's
+/// expectation waiver, since kore.k calls its host at binary32 and binary64 alone
+/// (`ticketFloatFormat`).
 #[test]
 fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
     let control = "c323-floatslice-host-format";

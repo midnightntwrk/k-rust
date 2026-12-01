@@ -174,6 +174,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // a8, so no t400 reading is on their branches or leaves).
                         | "t400_selected: false,"
                         | "t400_functional: false,"
+                        // `SymbolAttributes::one_element_by_unit_law`, added later (the unit
+                        // of a unit law at a symbol t400's test selects). Its unset line is
+                        // left out: no symbol of these pins' definitions carries `unit{}(..)`
+                        // unhooked; a set line still moves the pin.
+                        | "one_element_by_unit_law: false,"
                         // `SymbolAttributes::anywhere_equated`, added later (kk:t818's
                         // `kore-anywhere-apart`): the symbol heads an equation that carries the
                         // axiom attribute `anywhere{}()`, none with a requires clause. Its unset

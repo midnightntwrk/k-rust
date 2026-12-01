@@ -16,7 +16,9 @@
 //! What does not part the end (TEST.md items 1, 2 and 4): a right side that is a variable, which
 //! denotes one element of the term it is bound to at each match, so that each element of a
 //! two-element start steps; a `function{}()` application, whose at most one value bounds the
-//! selected term its equation gives; and a domain value of a hooked sort.
+//! selected term its equation gives, the selected arguments the rule writes in it owing only
+//! where the value still holds them; the unit of a selected symbol's unit law, which the law
+//! bounds to one element; and a domain value of a hooked sort.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::open_point::{NamedReadings, ReadingMode};
@@ -1996,14 +1998,283 @@ fn a_breadth_bound_frontier_reporting_its_terms_rests_on_the_count_their_paths_i
     }
 }
 
-/// `again(done(z())) => pick(done(z()), pick(z(), done(z())))`, the start `again(mk())`
-/// normalized to `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written `mk()`'s `done(z())`, whose count is the
-/// step's, though its normalization gives it as the very node the match bound to `X` (the
-/// equation's ground right side, which the start's normalization gave too). A gate that told
-/// bound from introduced by node identity took the step asking nothing. Default mode ends at
-/// `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
+/// `d => f(a)` with `f` `function{}()` and its one equation `f(X0) = b` where `X0` is in `a`
+/// (the shape of native/controls c7, c11, c15 and c77), and `e => g(a)` with `g(X0) = w(X0)`.
+/// `a`, `b`, `w`, `d` and `e` are selected by t400's test, with their one-value sentences
+/// written.
+const EQUATION_VALUE_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}()]
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol w{}(SortS{}) : SortS{} [constructor{}()]
+  symbol d{}() : SortS{} [constructor{}()]
+  symbol e{}() : SortS{} [constructor{}()]
+  symbol f{}(SortS{}) : SortS{} [function{}()]
+  symbol g{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, a{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, w{}(K0:SortS{}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, d{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, e{}())) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, a{}()), \top{R}())),
+      \equals{SortS{}, R}(f{}(X0:SortS{}), \and{SortS{}}(b{}(), \top{SortS{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, Y:SortS{}), \top{R}())),
+      \equals{SortS{}, R}(g{}(X0:SortS{}), \and{SortS{}}(w{}(X0:SortS{}), \top{SortS{}}()))
+  ) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(d{}(), \top{SortS{}}()),
+      \and{SortS{}}(f{}(a{}()), \top{SortS{}}())
+  ) [label{}("constant-value")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(e{}(), \top{SortS{}}()),
+      \and{SortS{}}(g{}(a{}()), \top{SortS{}}())
+  ) [label{}("carried-argument")]
+endmodule []
+"#;
+
+/// [`EQUATION_VALUE_TEXT`]'s first shape at constants apart by written sentences (c15's form):
+/// `pd => h(pa)` with `h(X0) = pb` where `X0` is in `pa`. `pa` carries the attributes
+/// `attributes` (c15's carries none), and `extra` adds sentences.
+fn plain_equation_value_text(attributes: &str, extra: &str) -> String {
+    [
+        PLAIN_EQUATION_VALUE_HEAD,
+        attributes,
+        PLAIN_EQUATION_VALUE_BODY,
+        extra,
+        "\nendmodule []\n",
+    ]
+    .concat()
+}
+
+const PLAIN_EQUATION_VALUE_HEAD: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol pa{}() : SortS{} ["#;
+
+const PLAIN_EQUATION_VALUE_BODY: &str = r#"]
+  symbol pb{}() : SortS{} []
+  symbol pd{}() : SortS{} []
+  symbol h{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pa{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pb{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pd{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pa{}(), pb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pa{}(), pd{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pb{}(), pd{}())) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, pa{}()), \top{R}())),
+      \equals{SortS{}, R}(h{}(X0:SortS{}), \and{SortS{}}(pb{}(), \top{SortS{}}()))
+  ) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(pd{}(), \top{SortS{}}()),
+      \and{SortS{}}(h{}(pa{}()), \top{SortS{}}())
+  ) [label{}("plain-constant-value")]"#;
+
+/// `d => f(a)` ends at `b`, the value `f`'s equation gives `f(a)`. The rule writes `f(a)`, not
+/// `b`; the equation states `f(x) = b` at each element `x` of `a`, and `function{}()` bounds
+/// `f(x)` to at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so
+/// `b` is one element whatever `a` denotes and the end `[b]` rests on no reading of t400: both
+/// modes end at `b`, recording no `one-value` and stopping nowhere. The written `a` no longer
+/// stands in the end. The same holds at constants that carry no attribute
+/// ([`plain_equation_value_text`]): no attribute gives them a role and no equation is indexed at
+/// them, so the normalization keeps their heads
+/// ([`a_functions_value_over_a_plain_head_followed_leaves_out_is_an_over_ask`] pins each kind
+/// left out). Contrast, differing in the equation alone:
+/// `e => g(a)` with
+/// `g(X0) = w(X0)` ends at `w(a)`, which holds `g(a1)` and `g(a2)` where `a` denotes two, so the
+/// end still rests on `a`'s count: default mode records `one-value` and a strict run halts at
+/// the leaf `w(a)`.
 #[test]
-fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
+fn a_functions_value_that_drops_the_written_argument_rests_on_no_count() {
+    let plain = definition_of(&plain_equation_value_text("", ""));
+    let definition = definition_of(EQUATION_VALUE_TEXT);
+    for (definition, start, end) in [
+        (&definition, "d{}()", "b{}()"),
+        (&plain, "pd{}()", "pb{}()"),
+    ] {
+        let end = internal_term(definition, end);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = leaves(definition, start, mode, NamedReadings::default());
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == end && !one_value(readings)),
+                "{start} {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+    let wa = internal_term(&definition, "w{}(a{}())");
+    let default = leaves(
+        &definition,
+        "e{}()",
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == wa && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        "e{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == wa && !one_value(readings) && point == POINT),
+        "{strict:#?}"
+    );
+}
+
+/// [`plain_equation_value_text`]'s `pd => h(pa)`, `h(X0) = pb` where `X0` is in `pa`, with `pa`
+/// a head the normalization may rewrite, one contrast per kind `step::introduced_count`'s
+/// `followed` leaves out of the plain heads it reads as rebuilt: `pa` carries an attribute that
+/// gives it another role (`comm{}()`, an algebraic head; `anywhere{}()`, `macro{}()` and
+/// `alias{}()` would take `pa` out of t400's selection, so the rule would write no selected
+/// application, and a plain symbol's `hook{}()` is refused at load); a simplification equation is
+/// indexed at `pa`; `pa` belongs to an overload family (`symbol-overload{}(pq{}(), pa{}())`).
+/// The run still ends at `pb`, but `followed` no longer vouches that the value holds `pa` only
+/// where the written argument put it, so the position is read whole and `pb` counts: default
+/// mode records `one-value` at `pb` and a strict run halts at the leaf `pb`.
+///
+/// Each is a named over-ask: sound, and incomplete by meaning. Here the attribute, the equation
+/// (`pa = pa`) and the overload (`pq = pa`) leave `pa` as written, and the end `pb` is still
+/// `h`'s value, one element by kk:t244-eq-many-valued-no-functional [ruling.kore] (5). They
+/// pin where `followed` stops reading, not a count the end rests on.
+#[test]
+fn a_functions_value_over_a_plain_head_followed_leaves_out_is_an_over_ask() {
+    let simplification = r#"
+  axiom{R} \implies{R}(
+      \top{R}(),
+      \equals{SortS{}, R}(pa{}(), \and{SortS{}}(pa{}(), \top{SortS{}}()))
+  ) [simplification{}()]"#;
+    let overload = r#"
+  symbol pq{}() : SortS{} []
+  axiom{} \equals{SortS{}, SortS{}}(pq{}(), pa{}())
+      [symbol-overload{}(pq{}(), pa{}())]"#;
+    for (kind, attributes, extra) in [
+        ("attribute", "comm{}()", ""),
+        ("equation", "", simplification),
+        ("overload family", "", overload),
+    ] {
+        let definition = definition_of(&plain_equation_value_text(attributes, extra));
+        let end = internal_term(&definition, "pb{}()");
+        let default = leaves(
+            &definition,
+            "pd{}()",
+            ReadingMode::Default,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == end && one_value(readings)),
+            "{kind}: {default:#?}"
+        );
+        let strict = leaves(
+            &definition,
+            "pd{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term == end && !one_value(readings) && point == POINT),
+            "{kind}: {strict:#?}"
+        );
+    }
+}
+
+/// `x => e` where `plus : S, S -> S` carries `unit{}(e())` (the text of native/controls c98,
+/// started at `x`). The attribute states `plus(K, e) = K` and `plus(e, K) = K`
+/// (kk:t100-ctor-unit [ruling.kore] (2)), and `plus`, selected by t400's test, has a value at
+/// elements in both readings (reason (2)); so `e` is one element in both: with two elements
+/// `e1`, `e2`, `plus(e1, e2)` would lie within `{e2}` and within `{e1}`. The end `[e]` rests on
+/// no reading: both modes end at `e` recording no `one-value`. Contrasts, each differing in one
+/// declaration: `plus` without `unit{}(..)` states no law, and `plus` written `function{}()`,
+/// which t400's test leaves out, may denote nothing at `e1, e2`; in each, default mode records
+/// `one-value` at `e` and a strict run halts at the leaf `e`.
+#[test]
+fn the_unit_of_a_selected_symbols_unit_law_rests_on_no_count() {
+    let text = |plus: &str| {
+        format!(
+            r#"
+[]
+module MAIN
+  sort SortS{{}} []
+  symbol e{{}}() : SortS{{}} []
+  {plus}
+  symbol x{{}}() : SortS{{}} []
+  axiom{{R}} \exists{{R}}(Val:SortS{{}}, \equals{{SortS{{}}, R}}(Val:SortS{{}}, e{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortS{{}}, \equals{{SortS{{}}, R}}(Val:SortS{{}}, x{{}}())) []
+  axiom{{}} \not{{SortS{{}}}}(\and{{SortS{{}}}}(e{{}}(), x{{}}())) []
+  axiom{{}} \rewrites{{SortS{{}}}}(x{{}}(), e{{}}()) []
+endmodule []
+"#
+        )
+    };
+    let unit = "symbol plus{}(SortS{}, SortS{}) : SortS{} [unit{}(e{}())]";
+    let no_law = "symbol plus{}(SortS{}, SortS{}) : SortS{} []";
+    let unselected = "symbol plus{}(SortS{}, SortS{}) : SortS{} [function{}(), unit{}(e{}())]";
+    let definition = definition_of(&text(unit));
+    let end = internal_term(&definition, "e{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(&definition, "x{}()", mode, NamedReadings::default());
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == end && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+    for plus in [no_law, unselected] {
+        let definition = definition_of(&text(plus));
+        let end = internal_term(&definition, "e{}()");
+        let default = leaves(
+            &definition,
+            "x{}()",
+            ReadingMode::Default,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == end && one_value(readings)),
+            "{plus}: {default:#?}"
+        );
+        let strict = leaves(
+            &definition,
+            "x{}()",
+            ReadingMode::Strict,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term == end && !one_value(readings) && point == POINT),
+            "{plus}: {strict:#?}"
+        );
+    }
+}
+
+/// `again(done(z())) => pick(done(z()), pick(z(), mk()))`, the start `again(mk())` normalized to
+/// `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written
+/// `mk()`'s value `done(z())`, which its normalization gives as the very node the match bound
+/// to `X` (the equation's ground right side, which the start's normalization gave too). A gate
+/// that told bound from introduced by node identity took the step asking nothing.
+///
+/// A named over-ask: sound, and incomplete by meaning. `mk()` is a declared `function{}()`, so
+/// its value is at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5))
+/// and the end `[done(z())]` rests on no reading of t400. The count is still asked because the
+/// function-value arm of `Term::introduced_selected_count` counts the value's applications of
+/// any symbol the written arguments hold, and the value's `z()` shares its symbol with the
+/// rule-written `z()` beside `mk()`. Pinned as it stands: default mode ends at `done(z())`
+/// recording `one-value`; a strict run with no named reading stops at the count.
+#[test]
+fn a_functions_value_sharing_a_symbol_with_a_written_argument_is_an_over_ask() {
     let definition = definition_of(BOUND_TEXT);
     let end = internal_term(&definition, "done{}(z{}())");
     let start = "again{}(mk{}())";
