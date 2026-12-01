@@ -1,0 +1,14 @@
+[]
+module T833-ERRATUM-PARAMETRIC-VARIANT
+  sort SortExp{} []
+  symbol Lbl'Stop'E{}() : SortExp{} []
+  symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [unit{}(Lbl'Stop'E{}())]
+  symbol Lblx{}() : SortExp{} []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbl'Stop'E{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblx{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblplus{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  // .E and x share no element: neither carries unit{}(), so no erratum of kk:t100-ctor-unit's form
+  axiom{} \not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblx{}())) [constructor{}()]
+  // kk:t100-ctor-unit [ruling.kore] (4)(b)'s sentence but for the sort parameter R, which its pattern does not use
+  axiom{R} \implies{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblplus{}(Y0:SortExp{}, Y1:SortExp{})), Lblplus{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+endmodule []
