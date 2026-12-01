@@ -10966,12 +10966,16 @@ module KORE-NATIVE
   rule widthValue("MINT.round", rwN(W), ListItem(hMInt(N, U))) => mintRound(W, N, U)
   syntax HVal ::= mintRound(Int, Int, Int)   [function, total, symbol(mintRound)]   // the result's width, the argument's width, its unsigned reading
                 | mintRoundAt(Int, Int, Int) [function, total, symbol(mintRoundAt)] // the same, two widths that differ
-  // Existence basis (a8's ruling 2026-12-01 23:50): t562 (4) rests on "total", the K declaration's
-  // sentence, which reaches the KORE symbol only through a written functional axiom (basis (a)) or
-  // functional{}() alone (basis (d)). So the rule answers hDeclSilent, which mintParamAt decides by the
-  // text's own one-value fact at the instance (section 9's declSilentEv; a8 2026-12-02 01:40, H2NONE3):
-  // the unnamed application where it is written, t468's rest (t405 (14)) where it is not.
-  // Alternative: t562-round-same-width-basis-unread (hUnnamed whatever the text writes).
+  // Existence basis (a8's rulings 2026-12-01 23:50 and 2026-12-02 05:00): t562 (4) needs the
+  // application's existence from the text. The rule answers hDeclSilent, which hookApp and mintParamAt
+  // decide by the text's own one-value fact (section 9's declSilentEv; a8 2026-12-02 01:40, H2NONE3):
+  // a written functional axiom (basis (a)), functional{}() (basis (d)), or function{}() with total{}()
+  // on the declaration (basis (e), kk:t465-total-with-function, keyed on the attributes, never on the
+  // hook: rule t465-total-function-one-value, extended to hooked symbols by lane HOURSLAND2). Where one
+  // is written, the one unnamed value; where none is, t468's rest (t405 (14)). At a sort-parametric
+  // instance mintParamAt reads oneValueAt, which does not read basis (e) yet (open: an instance rule
+  // beside t397-functional-instance). Alternative: t562-round-same-width-basis-unread (hUnnamed
+  // whatever the text writes).
   rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hDeclSilent requires W ==Int N
   rule mintRound(W, N, U) => mintRoundAt(W, N, U) requires W =/=Int N
   syntax MInt{4}   ::= mr8to4(MInt{8})     [function, total, symbol(mr8to4)]
@@ -18946,12 +18950,14 @@ module KORE-NATIVE
   // past-range literal is fSome only under t90's reading rest (t90-out-of-range-literal-rest-taken):
   // kore.k reads it at a hook as the infinity it names (fArg), so this rule and its kin at isNaN,
   // --Float and absFloat are that mutant's, and their probes are retired (PREMISES, KDT90B).
-  // Existence basis (H2NONE2, a8's ruling 2026-12-01 23:50): "declared total" is domains.md's sentence
-  // about the K production; it reaches the KORE symbol only through a written functional axiom (basis
-  // (a)) or functional{}() alone (basis (d)), never by itself. So the four rules answer hDeclSilent,
-  // which section 9's declSilentEv decides by the text's own one-value fact: the unnamed application
-  // where one is written, else t468's rest (t405 (14)). Alternative: t296-range-unnamed-unread-taken
-  // (hUnnamed whatever the text writes, the reading before H2NONE2).
+  // Existence basis (a8's rulings 2026-12-01 23:50 and 2026-12-02 05:00): the four rules answer
+  // hDeclSilent, which section 9's declSilentEv decides by the text's own one-value fact at the
+  // symbol. That fact is a written functional axiom (basis (a)), functional{}() (basis (d)), or
+  // function{}() with total{}() written on the declaration (basis (e), kk:t465-total-with-function,
+  // read through t405 [ruling.kore] (1)'s bridge on the attributes, never on the hook: rule
+  // t465-total-function-one-value, which lane HOURSLAND2 extends to hooked symbols). Where any is
+  // written: the one unnamed value (t296's point at a total hooked symbol); where none is, t468's rest
+  // (t405 (14)). Alternative: t296-range-unnamed-unread-taken (hUnnamed whatever the text writes).
   rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hDeclSilent requires T ==String ticketFloatRange()
   rule fSign(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fSign(fMaybe(T)) => hTicket(T)

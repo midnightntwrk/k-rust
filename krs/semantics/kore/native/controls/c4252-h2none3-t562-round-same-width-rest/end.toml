@@ -13,8 +13,9 @@ axiom; go => c(rsame(5p8)) and c(X) => d. No name is read (kk:t405-hook-attribut
 The value of rsame(5p8). MINT.round at one width is the argument's value (kk:t562-mint-round (4)) only
 under K's declaration "total", a sentence about K's production. k-rust-a8's existence ruling of
 2026-12-01 23:50 lets it reach a KORE symbol only through a written functional axiom (basis (a)) or
-functional{}() alone (basis (d)); this text writes neither, and no hook-domain sentence states a value
-at every argument (basis (b)). So only the declaration's attributes constrain the application (t405
+functional{}() alone (basis (d)), or function{}() with total{}() on the declaration (basis (e),
+kk:t465-total-with-function; a8 2026-12-02 05:00); this text writes none of them, and no hook-domain
+sentence states a value at every argument (basis (b)). So only the declaration's attributes constrain the application (t405
 reason (14); a8's ruling of 2026-12-02 01:40: mintParamAt reads t562's site as hDeclSilent): rsame is a
 function and not total, rsame(5p8) one element of M{Sort8} or nothing, kk:t468-rand-uuid-results's
 point (closure-none, any-member, rest).

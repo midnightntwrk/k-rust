@@ -13,7 +13,8 @@
 #   under both of its readings; the decided ordinate-first fixes only which float is the ordinate). So only
 #   the declaration's attributes constrain the application (k-rust-a8's existence ruling of 2026-12-01 23:50:
 #   an unnamed value needs a basis that reaches the text, and this text writes neither a functional axiom of
-#   at2 (basis (a)) nor functional{}() (basis (d)); t405 reason (14)): at2 is a function and not total, so
+#   at2 (basis (a)) nor functional{}() (basis (d)) nor total{}() beside function{}() (basis (e), a8
+#   2026-12-02 05:00); t405 reason (14)): at2 is a function and not total, so
 #   at2(0.0, 0.0) is one Float or nothing, kk:t468-rand-uuid-results's point (closure-none, any-member, rest).
 #   The steps, per interpretation: {d} where the application has a value; where it has none, no final under
 #   kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. The strict end is

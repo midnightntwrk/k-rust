@@ -14,7 +14,8 @@
 #   rounding for atan2 (kk:t532-float-atan2 (3); k-rust-a8's ruling (b) of 2026-12-01, FLOATNAN3). So no
 #   sentence states a value, and whether there is one is the declaration's (a8's existence ruling of
 #   2026-12-01 23:50: the text writes neither a functional axiom of at2, basis (a), nor functional{}(),
-#   basis (d); t405 reason (14)): at2(1.0, 0.0) is one Float or nothing, kk:t468-rand-uuid-results's point.
+#   basis (d), nor total{}() beside function{}(), basis (e) of a8's ruling of 2026-12-02 05:00; t405
+#   reason (14)): at2(1.0, 0.0) is one Float or nothing, kk:t468-rand-uuid-results's point.
 #   The steps, per interpretation: {d} where the application has a value; where it has none, no final under
 #   kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. The strict end is
 #   open on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks, and on kk:t400-ctor-functional for d's
