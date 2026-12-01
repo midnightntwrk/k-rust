@@ -230,13 +230,13 @@ pub fn campaign_manifest_multi_with_options(
     let support = ClaimSupport::new(baseline);
     let baseline_input = SemanticInput::of(baseline).map_err(encode)?;
     let baseline_digest = baseline_input.digest().to_string();
-    let tests = Value::Array(campaign.tests.iter().map(|test| Ok(json!({
+    let tests = Value::Array(campaign.tests.iter().map(|test| Ok(with_start_readings(json!({
         "id":test.id, "initial_state":to_value(&test.initial_state).map_err(encode)?,
         "oracles":test.oracles.iter().map(|oracle| json!({
             "crash_policy":match oracle.crash_policy() { CrashPolicy::Reject => "reject", CrashPolicy::CompareIdentity => "compare-identity", CrashPolicy::Distinguish => "distinguish" },
             "projection": projection(oracle.projection()),
         })).collect::<Vec<_>>(),
-    }))).collect::<Result<Vec<_>, ManifestError>>()?);
+    }), test))).collect::<Result<Vec<_>, ManifestError>>()?);
     let observation = Value::Array(campaign.observation.iter().map(|spec| Ok(json!({
         "constructor":spec.constructor,"pre":to_value(&spec.pre).map_err(encode)?,"post":spec.post.as_ref().map(to_value).transpose().map_err(encode)?,"payload":spec.payload,
     }))).collect::<Result<Vec<_>, ManifestError>>()?);
@@ -368,6 +368,25 @@ pub fn campaign_manifest_multi_with_options(
         value,
         baseline_input,
     })
+}
+
+/// `row`, a manifest's row of `test`, with the readings the test's start rests on
+/// (`TestCase::start_readings`) under `start_readings`, each `{parameter, reading}` in the
+/// test's order, where it rests on some: the test is its start under them, so the row that names
+/// the start names them. A start resting on none has a row without the key, the row of a build
+/// before the readings were carried. kink-corpus's verification builds its rows with this too,
+/// so both digest the same rows.
+#[must_use]
+pub fn with_start_readings(mut row: Value, test: &crate::runner::TestCase) -> Value {
+    if !test.start_readings.is_empty() {
+        row["start_readings"] = Value::Array(
+            test.start_readings
+                .iter()
+                .map(|reading| json!({"parameter": reading.parameter, "reading": reading.reading}))
+                .collect(),
+        );
+    }
+    row
 }
 
 /// Whether the campaign manifest `manifest` (a report's `manifest` member) names this build's

@@ -1309,6 +1309,16 @@ mod kink_tier {
     /// kink's were (v10), ends in one open-point leaf naming `collection-member-order`, which no
     /// verdict reads as an end (one-sided v8), and lists no mark either. Their one-item controls
     /// are unchanged.
+    /// T451RESID (k-rust `fcc789c0c0`, ruling a8): the text gives each of these applications one
+    /// value, a member or a listing, and names none; which one differs between the models of
+    /// every reading of the point, `value-order` included. So no value krust could compute holds
+    /// in every model, and every evaluation leaves the application unevaluated, its own value in
+    /// each. Neither mode takes a reading or stops: each of the five runs ends in one stuck leaf,
+    /// not open, recording nothing, whose `done(...)` holds the application, the same in both
+    /// modes, with no mark and no list exclusion. That end is no value (TV-01: the hooked
+    /// function is neither a constructor nor a data head), so the run decides nothing, as the
+    /// strict stop did; exclusion.rs's `a_listing_of_two_keys_ends_unevaluated_and_is_no_value`
+    /// pins the end check.
     /// floatrows (2026-11-28; k-rust `d5ed006fc3`, merged by `7d80343976`): the zero difference of
     /// `-Float` (two equal finite operands of one format, binary64's `0.0 -Float 0.0` excepted,
     /// which `domains.md`:1553 states) is class `signed-zero`, the registry row
@@ -1415,54 +1425,61 @@ mod kink_tier {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
             }
-            // collection-member-order: no mark and no list exclusion in either mode; in default
-            // mode every leaf records `value-order` and none is open, and a strict run ends in one
-            // open-point leaf naming the point.
+            // T451RESID: no mark and no list exclusion in either mode, and neither mode takes a
+            // reading of collection-member-order or stops at it: each run ends in one stuck
+            // leaf, not open, recording nothing, whose state holds the hook's application
+            // unevaluated (`bridge::open_applications`), the same state in both modes.
             let mut stop_failures = Vec::new();
-            for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
-                let execution = run(&side, &module, call(symbol, 1));
-                judge(format!("{symbol}(1)"), &execution, &[]);
-                let read = execution
+            let read = |execution: &AdaptedExecution, function: &str| {
+                let functions = std::collections::BTreeSet::from([function.to_owned()]);
+                execution
                     .leaves()
                     .iter()
                     .map(|leaf| {
                         (
                             kink_native::bridge::open_point_leaf(leaf),
                             leaf.readings.clone(),
+                            leaf.halt,
+                            !kink_native::bridge::open_applications(leaf, &functions).is_empty(),
+                            leaf.branch.state.clone(),
                         )
                     })
-                    .collect::<Vec<_>>();
-                eprintln!("{symbol}(1) default: {read:?}");
-                if read.is_empty()
-                    || read.iter().any(|(open, readings)| {
-                        *open
-                            || !readings
-                                .iter()
-                                .any(|id| id == "kk:t451-collection-member-order#value-order")
-                    })
+                    .collect::<Vec<_>>()
+            };
+            for (symbol, function) in [
+                (
+                    "keys",
+                    "Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map",
+                ),
+                ("vals", "Lblvalues'LParUndsRParUnds'MAP'Unds'List'Unds'Map"),
+                (
+                    "s2l",
+                    "LblSet2List'LParUndsRParUnds'COLLECTIONS'Unds'List'Unds'Set",
+                ),
+                ("choiceMap", "LblMap'Coln'choice"),
+                ("choiceSet", "LblSet'Coln'choice"),
+            ] {
+                let execution = run(&side, &module, call(symbol, 1));
+                judge(format!("{symbol}(1)"), &execution, &[]);
+                let default = read(&execution, function);
+                eprintln!("{symbol}(1) default: {default:?}");
+                if default.len() != 1
+                    || default
+                        .iter()
+                        .any(|(open, readings, halt, unevaluated, _)| {
+                            *open
+                                || !readings.is_empty()
+                                || *halt != HaltClass::Stuck
+                                || !unevaluated
+                        })
                 {
-                    stop_failures.push(format!("{symbol}(1) default: {read:?} {execution:?}"));
+                    stop_failures.push(format!("{symbol}(1) default: {default:?} {execution:?}"));
                 }
                 let execution = strict_run(&side, &module, call(symbol, 1));
                 judge(format!("{symbol}(1) strict"), &execution, &[]);
-                let stops = execution
-                    .leaves()
-                    .iter()
-                    .map(|leaf| {
-                        (
-                            kink_native::bridge::open_point_leaf(leaf),
-                            match &leaf.cause {
-                                Some(k_rust::backend::SearchFailureOutput::OpenPoint {
-                                    parameter,
-                                    ..
-                                }) => Some(parameter.as_str()),
-                                _ => None,
-                            },
-                        )
-                    })
-                    .collect::<Vec<_>>();
+                let stops = read(&execution, function);
                 eprintln!("{symbol}(1): {stops:?}");
-                if stops != [(true, Some("collection-member-order"))] {
+                if stops != default {
                     stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
                 }
             }

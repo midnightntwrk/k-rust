@@ -99,6 +99,7 @@ fn validator(name: &str, module: &str) -> NativeValidator {
 
 fn test(id: &str, symbol: &str, argument: i64, policy: CrashPolicy) -> Vec<TestCase> {
     vec![TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: support::initial_state(
             support::app(symbol, vec![support::int(argument)]),
@@ -514,6 +515,7 @@ mod kink_tier {
             )
             .unwrap();
             let tests = vec![TestCase {
+                start_readings: Vec::new(),
                 id: "x".into(),
                 initial_state: Pattern::And {
                     sort: k_rust::kore::ast::Sort::Application {

@@ -417,8 +417,9 @@ use kink_native::{
     exclusion::{DefinitionExclusions, Exclusion, state_references_implementation_chosen},
     execution::{
         DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, READING_MODE, ReadingOutput,
-        ResultRun, RunFacts, SolverProfile, StateMatchRequest, UndecidedMatchReasonOutput,
-        admitted_start, reading_id, start_reading_args, start_readings, undecided_reading,
+        ResultRun, RunFacts, RunStart, SolverProfile, StateMatchRequest,
+        UndecidedMatchReasonOutput, reading_id, start_reading_args, start_readings,
+        undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1320,6 +1321,16 @@ impl Lowering {
         if !compiled.token_shadowing_variables.is_empty() {
             return Err(token_shadowing_refusal(&compiled.token_shadowing_variables));
         }
+        // A flow's pattern carries no list of readings, so one that is its text's only under a
+        // macro rule's reading is refused rather than matched under it unrecorded.
+        if let Some(reading) = compiled.readings.first() {
+            return Err(format!(
+                "the pattern is its macro expansion only under the reading {}={} a macro rule's \
+                 parse took, and a flow's pattern records no reading: it is refused rather than \
+                 matched under that reading unrecorded",
+                reading.parameter, reading.reading
+            ));
+        }
         admit_target(definition, &compiled.pattern).map_err(|refusal| {
             let outside = self.outside_the_compile(imports);
             if outside.is_empty() {
@@ -1988,30 +1999,35 @@ impl Searcher {
     /// (module docs, "The start"): where `state` is an application of the definition's top cell
     /// initializer, the start a run of it begins at, admitted in kink's reading mode
     /// (kink-native `admitted_start`, [`READING_MODE`]), with the readings of its content as
-    /// admission gives them (`AdmittedStart::content_readings`); every other state (a state a run
-    /// reached, an end) as given, resting on none. A search passes them to k-rust as its request's
-    /// `start_readings` (kink-native `start_reading_args`); a run route rests its answer on them
-    /// as a leaf lists them (kink-native `start_readings`, [`run_rests_on_start`]).
+    /// admission gives them (`AdmittedStart::content_readings`), the readings the program's
+    /// assembly took among them (kink-native `RunStart::readings`, the test's
+    /// `start_readings`); every other state (a state a run reached, an end) as given, resting
+    /// on the readings it is given with, none for a reached state. A search passes them to k-rust
+    /// as its request's `start_readings` (kink-native `start_reading_args`); a run route rests its
+    /// answer on them as a leaf lists them (kink-native `start_readings`, [`run_rests_on_start`]).
     ///
     /// # Errors
     ///
     /// Admission's refusal, as a run's is (kink-native `ExecutionAdapterFailure::InvalidState`):
     /// a variable an initializer looks up that `state` does not bind. In default mode a start
     /// whose constructor pattern cannot be built is not refused: it is the application, which the
-    /// search evaluates, resting on no content reading.
+    /// search evaluates, resting on the readings its assembly took only.
     fn start(
         &self,
-        state: &Pattern,
+        state: RunStart<'_>,
     ) -> Result<(Pattern, Vec<k_rust::kompile::ContentReading>), String> {
-        match admitted_start(&self.definition, state, READING_MODE) {
-            Ok(Some(start)) => Ok((start.pattern, start.content_readings)),
-            Ok(None) => Ok((state.clone(), Vec::new())),
-            Err(error) => Err(error.to_string()),
-        }
+        state
+            .admitted(&self.definition, READING_MODE)
+            .map_err(|error| error.to_string())
     }
 
     /// One search (module docs) and its wall time.
-    pub fn search(&mut self, initial: &Pattern, lowered: &LoweredPattern) -> (SearchOutcome, u64) {
+    pub fn search<'s>(
+        &mut self,
+        initial: impl Into<RunStart<'s>>,
+        lowered: &LoweredPattern,
+    ) -> (SearchOutcome, u64) {
+        let initial = initial.into();
         let started = Instant::now();
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The search starts where the program's run starts (module docs, "The start").
@@ -2041,7 +2057,7 @@ impl Searcher {
         };
         let time = Duration::from_millis(self.budget.time_ms);
         let listed = self.backend.capabilities().short_circuit_readings;
-        let ground = initial.free_variables().is_empty();
+        let ground = initial.state.free_variables().is_empty();
         // The search's undecided solver answers are read from its operation record (module docs).
         let ((result, record), fired) = watchdog(time, || {
             with_operation_record(|| self.backend.search_pattern_kore(request))
@@ -2058,7 +2074,7 @@ impl Searcher {
             &|state| defined_state(definition, state),
             &|readings| {
                 readings_cause(exclusions, readings, listed, ground, &|| {
-                    exclusions.state_depends_on_short_circuit(definition, initial)
+                    exclusions.state_depends_on_short_circuit(definition, initial.state)
                 })
             },
         );
@@ -2080,7 +2096,7 @@ impl Searcher {
         refutable: bool,
     ) -> SearchOutcome {
         // An end is a state a run reached, which admission leaves as given ([`Self::start`]).
-        let (state, content) = match self.start(end) {
+        let (state, content) = match self.start(end.into()) {
             Ok(start) => start,
             Err(error) => return not_admitted(&error),
         };
@@ -2138,11 +2154,11 @@ impl Searcher {
     /// exclusion of the initial state read with the run's lists (kink-native
     /// `DefinitionExclusions::state_exclusion`, as the baseline runner reads it), and its wall
     /// time. `exclusions` are the definition exclusions the run is judged with.
-    pub fn run_stopped(
+    pub fn run_stopped<'s>(
         &mut self,
         stop: kink_campaign::Stop,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         lowered: &LoweredPattern,
         exclusions: &DefinitionExclusions,
     ) -> (SearchOutcome, Option<Exclusion>, u64) {
@@ -2150,6 +2166,7 @@ impl Searcher {
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The run starts where a search does (module docs, "The start"); its answer rests on that
         // start's readings ([`run_rests_on_start`]).
+        let initial = initial.into();
         let start = match self.start(initial) {
             Ok((_, content)) => start_readings(&content),
             Err(error) => return (not_admitted(&error), None, wall_ms()),
@@ -2182,7 +2199,7 @@ impl Searcher {
             ),
             Ok(matched) => {
                 let state = matched.execution.as_ref().and_then(|execution| {
-                    exclusions.state_exclusion(&self.definition, initial, execution.facts())
+                    exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
                 });
                 let outcome = match &matched.answer {
                     // The reach rests on the readings its path and match took; the start's are
@@ -2241,11 +2258,11 @@ impl Searcher {
     /// takes no `baseline_max_polls`: `work` is its bound of polls, derived from baseline runs
     /// that `baseline_max_polls` bounds, and a chain run is no baseline run.
     #[allow(clippy::too_many_arguments)]
-    pub fn run_chain(
+    pub fn run_chain<'s>(
         &mut self,
         stop: kink_campaign::Stop,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         chain: &LoweredChain,
         partial_cap: usize,
         work: ChainWork,
@@ -2255,6 +2272,7 @@ impl Searcher {
         let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         // The run starts where a search does, and its answer rests on that start's readings, as
         // the stopped route's does.
+        let initial = initial.into();
         let start = match self.start(initial) {
             Ok((_, content)) => start_readings(&content),
             Err(error) => return (not_admitted(&error), None, wall_ms()),
@@ -2283,7 +2301,7 @@ impl Searcher {
             ),
             Ok(matched) => {
                 let state = matched.execution.as_ref().and_then(|execution| {
-                    exclusions.state_exclusion(&self.definition, initial, execution.facts())
+                    exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
                 });
                 let outcome = match &matched.answer {
                     // The completion rests on the readings its path's steps took (a chain's
@@ -2343,7 +2361,7 @@ impl Searcher {
     /// search's does, so it states its start truly; in default mode they change no binding.
     fn stopped_bindings(&mut self, state: &Pattern, lowered: &LoweredPattern) -> Value {
         let absent = |reason: String| json!({ "absent": reason });
-        let (state, content) = match self.start(state) {
+        let (state, content) = match self.start(state.into()) {
             Ok(start) => start,
             Err(error) => {
                 return absent(format!(

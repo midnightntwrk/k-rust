@@ -74,7 +74,7 @@ use k_rust::{
         Backend, EffectOutput, ExecuteRequest, ExecutionCandidateOutput, ExecutionStrategy,
         HaltReasonOutput, HeldExecutionLeaf, HeldExecutionResult, KoreExecutionLeaf,
         KoreExecutionResult, KoreSearchResponse, LeafState, ProveRequest, RunCoverageOutput,
-        SearchRequest, SearchTypeArg, TraceEntry,
+        SearchRequest, SearchTypeArg, StartReadingArg, TraceEntry,
     },
     inner::{ParseError, ProgramError, ProgramParseError},
     k_rust_backend::definition::Admission,
@@ -611,14 +611,31 @@ pub struct State {
     /// The step a run that stopped before its rule did not take ([`StopRules::before`]), which
     /// a run from this state takes first; `pattern` is the step's successor.
     taken: Option<TakenStep>,
+    /// The readings of `KCore`'s registry the state's content rests on: an initial
+    /// configuration's, those of the macro rules the expansion of a value it holds instantiated
+    /// (k-rust's `KompiledStart::content_readings`); a state a run from it left off at, the same.
+    /// A run or search from the state takes each at its start (the backend request's
+    /// `start_readings`): a default-mode one records it on every path, so its report lists it
+    /// among its `readings`, and a strict one stops at the start, at its open point.
+    start_readings: Vec<StartReadingArg>,
 }
 
 impl State {
-    pub(crate) const fn new(pattern: Pattern) -> Self {
+    /// The state `pattern` whose content rests on `start_readings` (`State::start_readings`).
+    pub(crate) const fn resting_on(pattern: Pattern, start_readings: Vec<StartReadingArg>) -> Self {
         Self {
             pattern,
             taken: None,
+            start_readings,
         }
+    }
+
+    /// The readings of `KCore`'s registry the state's content rests on, each
+    /// `{parameter, reading}` as the registry names them: a route that hands [`Self::kore`] to
+    /// another backend request hands these as its `start_readings`.
+    #[must_use]
+    pub fn start_readings(&self) -> &[StartReadingArg] {
+        &self.start_readings
     }
 
     /// The KORE pattern a run or search from the state starts at: `initGeneratedTopCell`
@@ -2529,6 +2546,10 @@ impl Semantics {
     /// definition carries for it ([`CompiledStage`]), placed as a value bound by name is; a
     /// binding replaces the default whole.
     ///
+    /// The state rests on the readings of the macro rules the expansion of a value it holds
+    /// instantiated ([`State::start_readings`]), which every run or search from it takes at its
+    /// start.
+    ///
     /// # Errors
     ///
     /// Returns a typed error for a FILE without a main parameter, an unbound main parameter
@@ -2608,19 +2629,19 @@ impl Semantics {
             .as_deref()
             .filter(|_| self.console.stdin)
             .map(console::buffered_input);
-        let pattern =
+        let (pattern, start_readings) =
             match self
                 .configuration
                 .assemble_pattern(program.as_ref(), &bound, stdin.as_deref())
             {
-                Ok(pattern) => pattern,
+                Ok(assembled) => assembled,
                 Err(error) => {
                     return Err(self.assembly_error(error, program.as_ref(), &bound, &sources));
                 }
             };
         self.check_instance_functions(&pattern)?;
         self.check_cell_types(&pattern)?;
-        Ok(State::new(pattern))
+        Ok(State::resting_on(pattern, start_readings))
     }
 
     /// The initial configuration `state` ([`Self::configure`]) with the instances `case`'s
@@ -2669,7 +2690,9 @@ impl Semantics {
                     "the initial configuration cannot state the case's instances: {error}"
                 ))
             })?;
-        Ok(State::new(pattern))
+        // The configuration the instances are stated in rests on its readings as `state` does:
+        // they name no position, so no stated cell is known to be the one that rested on them.
+        Ok(State::resting_on(pattern, state.start_readings))
     }
 
     /// The content `document` states of the leaf cell `node` in a case's `instances` table
@@ -3074,6 +3097,7 @@ impl Semantics {
         let Some(taken) = &state.taken else {
             return self.run_from(
                 &state.pattern,
+                &state.start_readings,
                 &options,
                 &stops,
                 None,
@@ -3097,6 +3121,7 @@ impl Semantics {
             };
             let mut report = self.run_from(
                 &taken.before,
+                &state.start_readings,
                 &untaken,
                 &StopIds::default(),
                 None,
@@ -3129,6 +3154,7 @@ impl Semantics {
         let options = RunOptions { depth, ..options };
         self.run_from(
             &state.pattern,
+            &state.start_readings,
             &options,
             &stops,
             Some(taken),
@@ -3259,8 +3285,9 @@ impl Semantics {
                 None => return Ok(None),
             },
         };
-        let mut request = run_request(
+        let mut request = start_request(
             &state.pattern,
+            &state.start_readings,
             &RunOptions {
                 depth,
                 ..RunOptions::default()
@@ -3307,8 +3334,9 @@ impl Semantics {
         )))
     }
 
-    /// A run from `start` ([`Self::run`]); `taken` is the step that leads to `start`, which the
-    /// run counts as its first, after a stop before its rule.
+    /// A run from `start`, whose content rests on `start_readings` ([`State::start_readings`],
+    /// [`Self::run`]); `taken` is the step that leads to `start`, which the run counts as its
+    /// first, after a stop before its rule.
     #[expect(
         clippy::too_many_lines,
         reason = "One run: the request, the path read, the proposal, the checks and the report."
@@ -3316,6 +3344,7 @@ impl Semantics {
     fn run_from(
         &mut self,
         start: &Pattern,
+        start_readings: &[StartReadingArg],
         options: &RunOptions,
         stops: &StopIds,
         taken: Option<&TakenStep>,
@@ -3332,7 +3361,7 @@ impl Semantics {
             passed_stops,
             ..
         } = self.execute_held(
-            run_request(start, options, stops),
+            start_request(start, start_readings, options, stops),
             oracle.as_deref_mut(),
             probe.as_deref_mut(),
             offset,
@@ -3364,6 +3393,7 @@ impl Semantics {
         if held && leaf.depth > 0 {
             leaf = kept(self.before_valueless(
                 start,
+                start_readings,
                 built(leaf),
                 decides,
                 options.trace,
@@ -3501,7 +3531,7 @@ impl Semantics {
         } else {
             None
         };
-        let (state, resume) = self.reported(reached, proposal, options.end_kast)?;
+        let (state, resume) = self.reported(reached, start_readings, proposal, options.end_kast)?;
         let open_point = match &leaf.cause {
             Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
                 Some(parameter.clone())
@@ -3535,6 +3565,7 @@ impl Semantics {
             refusals,
             end_undecided,
             resume,
+            start_readings: start_readings.to_vec(),
         })
     }
 
@@ -3872,9 +3903,12 @@ impl Semantics {
     /// state a later run goes on from where it is not the reported state's pattern
     /// ([`RunReport::resume`]): the backend's own state, not the one printed with krun's Floats,
     /// and after a stop before a rule, the rule's successor, the rule's step to be taken first.
+    /// The state reached from a start whose content rests on `start_readings` rests on them too
+    /// ([`State::start_readings`]), so the run that goes on from it takes them at its start.
     fn reported(
         &self,
         reached: Term,
+        start_readings: &[StartReadingArg],
         proposal: Option<Proposal>,
         end_kast: EndKast,
     ) -> Result<(Term, Option<State>), ExecError> {
@@ -3885,6 +3919,7 @@ impl Semantics {
                 rule_id: proposal.rule_id,
                 label: proposal.label,
             }),
+            start_readings: start_readings.to_vec(),
         });
         // An end with no Float is printed as it is: asked of the backend's state, the pattern
         // is not built to find none.
@@ -3896,7 +3931,12 @@ impl Semantics {
         Ok(match self.unparser.llvm_floats(reached.kore()) {
             Some(kore) => (
                 self.end_term(kore, end_kast)?,
-                resume.or_else(|| Some(State::new(reached.into_kore()))),
+                resume.or_else(|| {
+                    Some(State::resting_on(
+                        reached.into_kore(),
+                        start_readings.to_vec(),
+                    ))
+                }),
             ),
             None => (reached, resume),
         })
@@ -4117,6 +4157,7 @@ impl Semantics {
     fn before_valueless(
         &mut self,
         start: &Pattern,
+        start_readings: &[StartReadingArg],
         mut leaf: KoreExecutionLeaf,
         decides: bool,
         trace: bool,
@@ -4127,8 +4168,9 @@ impl Semantics {
         let mut depth = leaf.depth;
         while depth > 0 {
             depth -= 1;
-            let request = run_request(
+            let request = start_request(
                 start,
+                start_readings,
                 &RunOptions {
                     depth: Some(depth),
                     trace,
@@ -4240,7 +4282,12 @@ impl Semantics {
         if self.has_stream_cells() {
             return Err(ExecError::SearchWithStreams);
         }
-        let response = search_backend(&mut self.backend, state.pattern.clone(), options)?;
+        let response = search_resting_on(
+            &mut self.backend,
+            state.pattern.clone(),
+            &state.start_readings,
+            options,
+        )?;
         // A final state of `=>!` is one no rule applies to; one at the step bound may not be.
         if options.mode == SearchMode::Final && check_ends() {
             for solution in &response.states {
@@ -4758,6 +4805,22 @@ fn run_request(start: &Pattern, options: &RunOptions, stops: &StopIds) -> Execut
         request.collect_committed = true;
         request.collect_offered = coverage.offered;
     }
+    request
+}
+
+/// [`run_request`] from a `start` whose content rests on `start_readings`
+/// ([`State::start_readings`]): the run takes each at its start (k-rust's
+/// `ExecuteRequest::start_readings`), so a default-mode run records it on every path, among the
+/// leaves' readings a report lists ([`RunReport::readings`]), and a strict one stops at the
+/// start at the reading's open point ([`RunReport::open_point`]), taking none.
+fn start_request(
+    start: &Pattern,
+    start_readings: &[StartReadingArg],
+    options: &RunOptions,
+    stops: &StopIds,
+) -> ExecuteRequest {
+    let mut request = run_request(start, options, stops);
+    request.start_readings = start_readings.to_vec();
     request
 }
 
@@ -5452,9 +5515,23 @@ enum PathError {
     Unread(ExecError),
 }
 
+/// A search from `state`, a pattern whose content rests on no reading.
+#[cfg(test)]
 fn search_backend(
     backend: &mut Backend,
     state: Pattern,
+    options: SearchOptions,
+) -> Result<KoreSearchResponse, ExecError> {
+    search_resting_on(backend, state, &[], options)
+}
+
+/// [`search_backend`] from a state whose content rests on `start_readings`
+/// ([`State::start_readings`]): the search takes each at its start, as a run does
+/// ([`start_request`]).
+fn search_resting_on(
+    backend: &mut Backend,
+    state: Pattern,
+    start_readings: &[StartReadingArg],
     options: SearchOptions,
 ) -> Result<KoreSearchResponse, ExecError> {
     let mut request = SearchRequest::new(state);
@@ -5462,6 +5539,7 @@ fn search_backend(
     request.max_depth = options.depth;
     request.max_results = options.max_solutions;
     request.reading_mode = options.reading_mode;
+    request.start_readings = start_readings.to_vec();
     Ok(backend.search_kore(request)?)
 }
 

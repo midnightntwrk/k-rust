@@ -83,6 +83,7 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/compare/summary.rs", Class::Presentation),
     ("src/compare/tests.rs", Class::Test),
     ("src/compare/vocabulary.rs", Class::Outcome),
+    ("src/compose.rs", Class::Outcome),
     ("src/coverage.rs", Class::Outcome),
     ("src/coverage/evidence.rs", Class::Outcome),
     ("src/coverage/invariants.rs", Class::Outcome),
