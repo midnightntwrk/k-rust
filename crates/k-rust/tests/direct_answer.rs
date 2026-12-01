@@ -19,11 +19,11 @@ use k_rust::{
     },
     builtin::embedded,
     direct_answer::{
-        Budget, DirectAnswer, DirectFailure, DirectRecord, RecordDocument, direct_answer,
-        direct_record, direct_record_under, nomodel_term, normal_end, reason_term, search_answer,
-        tickets,
+        Budget, DirectAnswer, DirectFailure, DirectRecord, RecordDocument, UNDETERMINED_ENTRY,
+        direct_answer, direct_record, direct_record_under, nomodel_term, normal_end, reason_term,
+        search_answer, tickets, undetermined_term,
     },
-    kast::Sort,
+    kast::{Sort, parser::parse_term},
     kompile::{
         CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
         compile_loaded_definition,
@@ -3303,6 +3303,107 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
             assert!(cause.contains("float-literal-above-range"), "{cause}");
         }
         other => panic!("c833 strict: {other:?}"),
+    }
+}
+
+/// The native controls whose end is `undetermined` (kk:t423-unstated-fact-conditional-end (7)):
+/// c30, c32 and c44 in both modes (their one `[[end]]`), the FLOATSLICE ones under the decided
+/// default of kk:t815-dv-outside-domain (`[default_end]`; strict, their end is open on t815).
+/// Each holds a `\dv` that is no literal of its hooked sort.
+const UNDETERMINED_CONTROLS: [&str; 12] = [
+    "c30-h0-int-not-literal",
+    "c32-h0b-int-empty",
+    "c44-h1-bool-not-literal",
+    "c460-floatslice-suffix-no-x",
+    "c461-floatslice-suffix-x-first",
+    "c462-floatslice-empty-body",
+    "c463-floatslice-empty-exponent",
+    "c464-floatslice-suffix-empty-exponent-width",
+    "c465-floatslice-exponent-first",
+    "c466-floatslice-point-alone",
+    "c500-floatslice-empty-text",
+    "c501-floatslice-signed-nan",
+];
+
+/// The entry the `undetermined` end of `control`'s `end.toml` names: its one `[[end]]`'s, else
+/// its `[default_end]`'s.
+fn control_undetermined_entry(control: &str) -> String {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    end["end"].as_array().unwrap()[0]
+        .get("undetermined")
+        .or_else(|| {
+            end.get("default_end")
+                .and_then(|default| default.get("undetermined"))
+        })
+        .unwrap_or_else(|| panic!("{control}: end.toml states no undetermined end"))["entry"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The answer cell of an `undetermined` end is kore.k's `undetermined(String)` applied to the
+/// entry with its part: the term krust builds ([`undetermined_term`] of [`UNDETERMINED_ENTRY`])
+/// is the one c30's kink case states as its answer (`kore-k.toml`, `[expect] ends`, read as
+/// textual KAST), and every control whose end is undetermined names that same entry.
+#[test]
+fn the_undetermined_answer_cell_is_the_one_the_controls_state() {
+    let document: toml::Table =
+        fs::read_to_string(catalogue().join("native/controls/c30-h0-int-not-literal/kore-k.toml"))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let ends = document["expect"]["ends"].as_array().unwrap();
+    assert_eq!(ends.len(), 1, "c30 states one end");
+    let stated = parse_term(ends[0]["cells"]["answer"].as_str().unwrap())
+        .expect("c30's answer reads as textual KAST");
+    assert_eq!(undetermined_term(UNDETERMINED_ENTRY), stated);
+    for control in UNDETERMINED_CONTROLS {
+        assert_eq!(
+            control_undetermined_entry(control),
+            UNDETERMINED_ENTRY,
+            "{control}"
+        );
+    }
+}
+
+/// Where kore.k answers `undetermined`, krust does not yet: its load refuses a `\dv` that is no
+/// literal of its hooked sort (`Invalid domain value` at Int and Float, BOOL.Bool's literal check
+/// at Bool), so the run never reaches the step whose result holds the `\dv`, and both modes
+/// answer the load's ticket. Pinned so that a load that holds such a `\dv` moves it; the cause is
+/// the load's refusal of the `\dv`, named.
+#[test]
+fn the_undetermined_controls_are_refused_at_load_until_a_held_dv_is_read() {
+    for control in UNDETERMINED_CONTROLS {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = control_record(control, mode);
+            assert!(record.readings.is_empty(), "{control} {mode:?}");
+            match record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert!(
+                        cause.starts_with("the load refuses the text: "),
+                        "{control} {mode:?}: {cause}"
+                    );
+                    if control == "c44-h1-bool-not-literal" {
+                        assert_eq!(ticket, tickets::AXIOM, "{control} {mode:?}: {cause}");
+                        assert!(
+                            cause.contains("expecting \"false\" or \"true\", found \"True\""),
+                            "{control} {mode:?}: {cause}"
+                        );
+                    } else {
+                        assert_eq!(ticket, tickets::DECLARATION, "{control} {mode:?}: {cause}");
+                        assert!(
+                            cause.contains("Invalid domain value"),
+                            "{control} {mode:?}: {cause}"
+                        );
+                    }
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
     }
 }
 

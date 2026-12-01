@@ -361,7 +361,9 @@ readingMode?, readings?)` gives krust's own record of a native case as the JSON 
 parameter?, sort?, picks}`). A `nomodel` answer names its entries in `reasons`, in place of
 `reason`: the set of their full ids, never empty, sorted by value in code-point order, each
 `{value, kast, text}` (the K `String` element of the `Set` that kore.k's `nomodel(_)` holds, a
-singleton included). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+singleton included). An `undetermined` answer has no `finals`, and its `reason` is the entry with
+its part, `kk:t423-unstated-fact-conditional-end (7)` (`{value, kast, text}`, the K `String` of
+kore.k's `undetermined(String)`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
 `kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
 readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
 lists them whole beside the readings the run took. Where krust cannot apply one (its code has no
