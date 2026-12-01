@@ -694,7 +694,8 @@ impl OpenPoint {
     /// The `expect` is unreachable by construction: the name is private, and every point is made
     /// by [`OpenPoint::at`] (no literal is written, in this module either), which returns a point
     /// only for a row of [`PARAMETERS`] (in a constant a missing row fails the build, and called at
-    /// run time it panics itself), or by [`OpenPoint::listed`], for a row of either table.
+    /// run time it panics itself), or by [`OpenPoint::listed`] or [`OpenPoint::of_listed`], for a
+    /// row of either table.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::listed(self.parameter).expect("an open point names a registry parameter")
     }
@@ -702,17 +703,26 @@ impl OpenPoint {
     /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
     /// start's readings), asked where the listing axiom applies, the listing claim's proof
     /// starts or the listing start is taken: a row of [`PARAMETERS`] or of
-    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It is the one constructor of a frontend
-    /// row's point, and such a point is only answered ([`answer`]): no step compares it with a
-    /// point constant, since none names a frontend row. Panics where `reading` names no row,
-    /// which the lists' readers refuse before (`rule::axiom_readings`,
-    /// `claim::frontend_readings`, k-rust's `request_start_readings`).
+    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It and [`Self::of_listed`] are the
+    /// constructors of a frontend row's point, and such a point is only answered ([`answer`]) or
+    /// named: no step compares it with a point constant, since none names a frontend row. Panics
+    /// where `reading` names no row, which the lists' readers refuse before
+    /// (`rule::axiom_readings`, `claim::frontend_readings`, k-rust's `request_start_readings`).
     pub(crate) fn listed(reading: &ParameterReading) -> Self {
-        let parameter = Parameter::listed(reading.parameter)
-            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter));
-        Self {
+        Self::of_listed(reading.parameter)
+            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter))
+    }
+
+    /// The point of the row named `name` that a list of readings may carry, a row of
+    /// [`PARAMETERS`] or of [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]), or `None` where
+    /// neither table has a row of that name. For a reader of a result's readings that names the
+    /// points of the readings no row's choice takes, as a set ([`OpenPoints::of`]), in the
+    /// registry's row order.
+    #[must_use]
+    pub fn of_listed(name: &str) -> Option<Self> {
+        Parameter::listed(name).map(|parameter| Self {
             parameter: parameter.name,
-        }
+        })
     }
 
     /// The registry name of the parameter this point names ([`Parameter::name`]).
