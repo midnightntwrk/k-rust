@@ -3488,11 +3488,19 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
             let record = direct_record(&text, "M", "Lbld{}()", BUDGET, mode).unwrap();
             match &record.answer {
                 DirectAnswer::NoModel { entries, cause } => {
-                    assert_eq!(entries, &BTreeSet::from([entry]), "{marks} {mode:?}: {cause}");
+                    assert_eq!(
+                        entries,
+                        &BTreeSet::from([entry]),
+                        "{marks} {mode:?}: {cause}"
+                    );
                 }
                 other => panic!("{marks} {mode:?}: {other:?}"),
             }
-            assert!(record.readings.is_empty(), "{marks} {mode:?}: {:?}", record.readings);
+            assert!(
+                record.readings.is_empty(),
+                "{marks} {mode:?}: {:?}",
+                record.readings
+            );
         }
     }
     match answer(&tie_text(["priority{}(\"40\")", ""]), "M", "Lbld{}()") {
