@@ -2395,8 +2395,9 @@ fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
             }
             other => panic!("{control} {mode:?}: {other:?}"),
         }
+        // absFloat's points (abs-zero, abs-infinity, abs-nan) are kk:t143-float-special-operands'.
         assert!(
-            !record.readings.iter().any(|taken| taken.contains("float")),
+            !record.readings.iter().any(|taken| taken.contains("t143")),
             "{control} {mode:?}: {:?}",
             record.readings
         );
