@@ -25,9 +25,10 @@
 #   an element, so f(a) is empty in every model, k(f(a)) denotes nothing, and the end is no finals:
 #   the two readings give different ends, so the strict end is open on t397 (../SCHEMA.md 2.3). No other
 #   point bears: a's one value is written, and k, a and f are read by no other unsettled entry here.
-#   What this control kills. The mutation t836-empty-beside-functional-one-value-unnamed (the rule
-#   t836-empty-beside-functional-attribute answering false): f(a) is left the empty value, so the run
-#   ends with no finals, a value, against this no model.
+#   What the mutation t836-empty-beside-functional-one-value-unnamed (the rule
+#   t836-empty-beside-functional-attribute answering false) answers here: the interim ticket
+#   KK-EQ-NO-MODEL, the no model left unnamed (measured, SINGLESB2), which is no kill; it survives and
+#   needs a killer with a named no model beside this one.
 
 [inputs]
 DEF = { "$file" = "c4464-singlesb2-t836-c-functional-attribute.kore" }

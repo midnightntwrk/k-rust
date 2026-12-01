@@ -1508,7 +1508,7 @@ misunderstanding = "the rule t836-empty-beside-written-one-value removed (SINGLE
 
 [[mutation]]
 id = "t836-empty-beside-functional-one-value-unnamed"
-misunderstanding = "the rule t836-empty-beside-functional-attribute removed (SINGLESB2): where the members of the least number all state the application empty by their right sides' form and its one value rests on functional{}() alone, under kk:t397-functional-attribute-alone's decided default functional-axiom (basis (d)), the empty value is kept, against kk:t836-written-facts-no-denotation's clause (c) as k-rust-a8's ruling (4) of 2026-12-02 names it there. Expected killer by value: native/controls/c4464-singlesb2-t836-c-functional-attribute (end nomodel of kk:t836-written-facts-no-denotation; the mutant gives no finals)"
+misunderstanding = "the rule t836-empty-beside-functional-attribute removed (SINGLESB2): where the members of the least number all state the application empty by their right sides' form and its one value rests on functional{}() alone, under kk:t397-functional-attribute-alone's decided default functional-axiom (basis (d)), the empty value is kept, against kk:t836-written-facts-no-denotation's clause (c) as k-rust-a8's ruling (4) of 2026-12-02 names it there. Survivor, needs killer: at native/controls/c4464-singlesb2-t836-c-functional-attribute (end nomodel of kk:t836-written-facts-no-denotation) the mutant answers the ticket KK-EQ-NO-MODEL, the unnamed no model, which is no kill (krust krun of the mutant's own kcompile and answer.ts --expect, SINGLESB2); a killer by value is c4464's f(a) beside a named no model, as c4460 does with g's owise tie (the mutant then gives t210 alone)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t836-empty-beside-functional-attribute]: attrOne(facts(_, _, _, At, _), F:KoreSymbolId) => symHas(At, F, #token(\"functional\", \"KoreId\"))"
@@ -1516,7 +1516,7 @@ misunderstanding = "the rule t836-empty-beside-functional-attribute removed (SIN
 
 [[mutation]]
 id = "t210-owise-empty-tie-unnamed"
-misunderstanding = "the rule t210-owise-empty-tie-no-model removed (SINGLESB2): an owise tie of a member empty by its right side's form and a member of a written element is named by t836's clause (a') alone, against kk:t210-eq-several-owise's statement (two owise equations that both apply and disagree leave no model; its words exclude no right side by form), which k-rust-a8's ruling (5) of 2026-12-02 adds to the union. Expected killer by value (a different id set): native/controls/c4465-singlesb2-t210-owise-empty-tie (end nomodel of t210 and t836; the mutant gives t836 alone)"
+misunderstanding = "the rule t210-owise-empty-tie-no-model removed (SINGLESB2): an owise tie of a member empty by its right side's form and a member of a written element is named by t836's clause (a') alone, against kk:t210-eq-several-owise's statement (two owise equations that both apply and disagree leave no model; its words exclude no right side by form), which k-rust-a8's ruling (5) of 2026-12-02 adds to the union. Killed by value (a different id set) at native/controls/c4465-singlesb2-t210-owise-empty-tie: end nomodel of t210 and t836, the mutant answers nomodel of kk:t836-written-facts-no-denotation alone (krust krun of the mutant's own kcompile and answer.ts --expect, SINGLESB2)"
   [[mutation.edit]]
   file = "kore.k"
   find = "    requires writtenFactsNoDen() in Ids andBool anyRhsNothing(Ms) andBool notBool allRhsNothing(Ms)"
