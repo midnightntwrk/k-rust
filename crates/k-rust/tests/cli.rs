@@ -27747,9 +27747,28 @@ fn krun_executes_float_fixture_to_pinned_kore_results() {
             "float-sqrt.float",
             scalar_result("Float", "2.00000000e+00p24x8"),
         ),
+        // minFloat(-0.0, 0.0), the format's two zeros: the text gives the value 0 and names
+        // neither zero (kk:t814-float-max-min-zero (4), no reading), so the application is a
+        // datum no sentence names and is left unevaluated.
         (
             "float-min-zero.float",
-            scalar_result("Float", "-0e+00p24x8"),
+            concat!(
+                "Lbl'-LT-'generatedTop'-GT-'{}(\n",
+                "  Lbl'-LT-'k'-GT-'{}(\n",
+                "    kseq{}(\n",
+                "      inj{SortFloat{}, SortKItem{}}(\n",
+                "        LblFloatMin'LParUndsCommUndsRParUnds'FLOAT-EXECUTION'Unds'Float'Unds'Float'Unds'Float{}(\n",
+                "          \\dv{SortFloat{}}(\"-0e+00p24x8\"),\n",
+                "          \\dv{SortFloat{}}(\"0e+00p24x8\")\n",
+                "        )\n",
+                "      ),\n",
+                "      dotk{}()\n",
+                "    )\n",
+                "  ),\n",
+                "  Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\"))\n",
+                ")\n",
+            )
+            .to_owned(),
         ),
         ("float-nan-eq.float", scalar_result("Bool", "false")),
         ("float2int-tie.float", scalar_result("Int", "12")),

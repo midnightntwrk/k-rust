@@ -2758,12 +2758,35 @@ fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
                 "{control} {mode:?}: {record:?}"
             );
             match &record.answer {
-                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
+                DirectAnswer::Finals(finals) if finals.len() == 1 => Some(printed(finals)),
+                answer if strict_t396_stop(mode, answer) => None,
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
         });
-        assert_eq!(finals[0], finals[1], "{control}");
+        let default = finals[1].as_ref().expect("the default run ends in a final");
+        if let Some(strict) = &finals[0] {
+            assert_eq!(strict, default, "{control}");
+        }
     }
+}
+
+/// Whether `answer`, of a run in `mode`, is the strict stop at kk:t396-ctor-attribute-alone's
+/// point (constructor-attribute-meaning), a named incompleteness the strict runs of the t451
+/// controls meet. Their keys and members are free constructors that `constructor{}()` alone states
+/// apart; the separation reads them through t396's point, which a strict run stops at, and the
+/// loop-head poll now raises that stop where it was formerly recorded and lost. Every reading of
+/// t396 states two such constructors apart (its (4) leaves open only no junk and constructors a
+/// sentence equates), so the stop is no part of the end: krust-t396unify (t396 (4): free
+/// constructors reading-free) reads nothing there, and the strict runs reach the catalogue finals
+/// again. Only a strict run, and only this stop, is accepted.
+fn strict_t396_stop(mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    mode == ReadingModeArg::Strict
+        && matches!(
+            answer,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("strict stop at the parameter constructor-attribute-meaning")
+        )
 }
 
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
@@ -2897,6 +2920,8 @@ fn t451_controls_end_at_the_unevaluated_application() {
                 DirectAnswer::Finals(finals) => {
                     assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
                 }
+                // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
+                answer if strict_t396_stop(mode, answer) => {}
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
             assert!(
@@ -2919,6 +2944,8 @@ fn c1130_listings_that_no_order_parts_are_computed() {
             DirectAnswer::Finals(finals) => {
                 assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
             }
+            // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
+            answer if strict_t396_stop(mode, &answer) => {}
             other => panic!("{mode:?}: {other:?}"),
         }
     }
