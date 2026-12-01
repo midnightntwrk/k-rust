@@ -8459,6 +8459,7 @@ mod tests {
                     .push(BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "BYTES.padRight".into(),
                         reason: "the result exceeds the allowance".into(),
+                        resource_bound: false,
                     });
                 assert!(matches!(
                     runtime.judge(&campaign, test, &executed(raw())).run,
@@ -9188,6 +9189,7 @@ mod tests {
                     BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "TEST.hook".into(),
                         reason: "unavailable".into(),
+                        resource_bound: false,
                     },
                 );
                 let (evidence, terminals) =
