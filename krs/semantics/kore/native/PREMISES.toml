@@ -141,6 +141,9 @@ t423-condnf-nojunk-inj-passed-taken = ["ends"]
 # apartness step taking two valued symbols for two elements with no written apart sentence.
 t192-nojunk-one-collapse-unread = ["ends"]
 t192-nojunk-one-collapse-apart-dropped = ["ends"]
+# POSTB2: rule t192-nojunk-one-collapse's step (3) walking keys_list(Sy), whose order and evaluation
+# kk:t451-collection-member-order leaves open, instead of the text's order (keysAmong(symIds(At), Sy)).
+t192-nojunk-one-collapse-keys-list-walk = ["commute"]
 # CARRIERBOUND: rule t842-carrier-bound-nomodel answering no model where the apart count reaches the
 # bound (not exceeds it), and counting the valued patterns with no written apartness.
 t842-carrier-bound-count-reached-taken = ["ends"]
