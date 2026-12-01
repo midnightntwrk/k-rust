@@ -4413,25 +4413,24 @@ fn equality_of_sides(
                     != Some(crate::term::head::ConstructorGround::AttributeOnly)
                     || crate::open_point::rests_on_constructors_unless_equated()
             });
-            let (equality, resimplify) =
-                match apart {
-                    // R-eq: disjoint denotations are equal exactly where both are empty;
-                    // a provably defined side makes that condition false.
-                    Some(apart) => {
-                        let equality = apart.equality(left, right, provably_defined);
-                        let resimplify = matches!(equality, Predicate::And(_));
-                        (equality, resimplify)
+            let (equality, resimplify) = match apart {
+                // R-eq: disjoint denotations are equal exactly where both are empty;
+                // a provably defined side makes that condition false.
+                Some(apart) => {
+                    let equality = apart.equality(left, right, provably_defined);
+                    let resimplify = matches!(equality, Predicate::And(_));
+                    (equality, resimplify)
+                }
+                // Decomposition is an equivalence, so with the budget spent
+                // the equality is kept as it is.
+                None if *remaining > 0 => {
+                    match decompose_free_application(&left, &right, provably_defined) {
+                        Some(decomposed) => (decomposed, true),
+                        None => (Predicate::Equals(left, right), false),
                     }
-                    // Decomposition is an equivalence, so with the budget spent
-                    // the equality is kept as it is.
-                    None if *remaining > 0 => {
-                        match decompose_free_application(&left, &right, provably_defined) {
-                            Some(decomposed) => (decomposed, true),
-                            None => (Predicate::Equals(left, right), false),
-                        }
-                    }
-                    None => (Predicate::Equals(left, right), false),
-                };
+                }
+                None => (Predicate::Equals(left, right), false),
+            };
             if resimplify {
                 // Re-enter under the same budget so negated ceils reach ceil theory
                 // and argument equalities reach injection and path-condition theory.
@@ -15074,6 +15073,11 @@ mod tests {
     /// counts. An item pair nothing decides leaves the equation of those items.
     #[test]
     fn written_ground_lists_are_equal_exactly_when_their_items_are_in_order() {
+        // The text writes no no-confusion sentence for `pA`, `pB`, `kNot` and `kCeil`: items
+        // apart by their roots are apart by kk:t396-ctor-attribute-alone's reading, which a
+        // default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = library_lists_definition();
         let equality = |left: &[&str], right: &[&str]| {
             unstopped(simplify_predicates_with_solver(

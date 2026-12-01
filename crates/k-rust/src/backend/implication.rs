@@ -281,10 +281,29 @@ fn check_kore(
                 solver,
             )
             .map_err(stopped_operation)?
-            .map_err(error("could not check implication"))?
+            .map_err(implication_error("could not check implication"))?
         }
     };
     Ok((verdict, result_sort))
+}
+
+/// [`error`] for a check's failure, naming the ticket under which krust withholds a match that
+/// fails only through a free constructor's no confusion that `constructor{}()` alone states
+/// (`UndecidedReason::ConstructorAttribute`) where no reading scope is open, so that
+/// kk:t396-ctor-attribute-alone's reading could not be recorded
+/// ([`crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS`]). Under a scope, the same
+/// reason is a strict stop, which the scope's answer reports instead
+/// ([`Backend::implies_kore_reading`]).
+fn implication_error(context: &'static str) -> impl FnOnce(ImplicationError) -> BackendError {
+    move |cause| match cause {
+        ImplicationError::UndecidedMatch(
+            k_rust_backend::matching::UndecidedReason::ConstructorAttribute,
+        ) => BackendError::new(format!(
+            "{context}: {cause} [{}]",
+            crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS
+        )),
+        cause => error(context)(cause),
+    }
 }
 
 /// Render the CLI implication contract while the surface retains only file and stdout handling.
@@ -599,6 +618,58 @@ mod tests {
                 c{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))
             ) [constructor{}()]
         endmodule []"#;
+
+    /// Two free constructors with no written no-confusion sentence (F2): `a` against `b` is
+    /// apart only by what `constructor{}()` states, kk:t396-ctor-attribute-alone.
+    const UNWRITTEN: &str = r#"[]
+        module MAIN
+            sort SortK{} []
+            symbol a{}() : SortK{} [constructor{}(), functional{}()]
+            symbol b{}() : SortK{} [constructor{}(), functional{}()]
+        endmodule []"#;
+
+    /// `a => b` over [`UNWRITTEN`]: the consequent's match fails only on the constructor
+    /// attribute's reading `constructors-unless-equated`. `implies_kore` opens no reading scope,
+    /// so it cannot record the reading and withholds the check under the ticket
+    /// KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS (ruling a8); a default-mode scope takes and reports
+    /// the reading, answering `invalid`. The same check over [`CHAIN`], whose written sentence
+    /// states `c(z)` apart from `z`, answers `invalid` with no scope: the cause of the withhold is
+    /// the missing sentence.
+    #[test]
+    fn a_scopeless_check_withholds_an_attribute_only_clash_under_its_ticket() {
+        let a = parse_pattern("a{}()").expect("antecedent should parse");
+        let b = parse_pattern("b{}()").expect("consequent should parse");
+        let mut backend = Backend::new(UNWRITTEN, "MAIN", BackendOptions::DEFAULT)
+            .expect("the definition should internalize");
+        let error = backend
+            .implies_kore(None, &a, &b, Admission::Verified)
+            .expect_err("no scope records the reading the refutation rests on");
+        assert!(
+            error
+                .message()
+                .contains(crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS),
+            "{error}"
+        );
+        let RequestAnswer::Answered {
+            value: (verdict, _),
+            readings,
+        } = backend
+            .implies_kore_reading(None, &a, &b, Admission::Verified, ReadingMode::Default)
+            .expect("a default-mode check answers")
+        else {
+            panic!("a default-mode check takes the reading");
+        };
+        assert_eq!(verdict.status(), ImplicationStatus::Invalid);
+        assert!(
+            readings.iter().any(|reading| {
+                reading.parameter == "constructor-attribute-meaning"
+                    && reading.reading == "constructors-unless-equated"
+            }),
+            "{readings:?}"
+        );
+        let (_, _, verdict, _) = chain_implication(&chain(1), &chain(0));
+        assert_eq!(verdict.status(), ImplicationStatus::Invalid);
+    }
 
     /// `c^depth(z{}())` as KORE text.
     fn chain(depth: usize) -> String {

@@ -2658,7 +2658,11 @@ mod tests {
             "one side without the certificate decides nothing"
         );
         // Controls: two certified normal forms of `wrap`, and two free-constructor applications,
-        // are distinct through a witness.
+        // are distinct through a witness. The text writes no no-confusion sentence for `s` and
+        // `z`, so the witness rests on kk:t396-ctor-attribute-alone's reading, which a
+        // default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let deeper = internal(&definition, "wrap{}(s{}(s{}(z{}())))");
         assert!(
             deeper
@@ -2777,6 +2781,11 @@ mod tests {
     /// `structural_distinctness_leaves_algebraic_ill_formed_and_residual_pairs_undecided`).
     #[test]
     fn structural_distinctness_decides_the_pairs_it_decided_as_a_predicate() {
+        // The constructors carry no written no-confusion sentence: their clashes rest on
+        // kk:t396-ctor-attribute-alone's reading, which a default-mode run takes (the predicate
+        // compared reads the attribute as that reading does).
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let syntax = parse_definition(
             r#"[]
             module MAIN

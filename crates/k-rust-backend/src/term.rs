@@ -2873,9 +2873,46 @@ impl Term {
     /// family's reading separates ([`crate::open_point::separates_overload_family`], which
     /// records the reading or names the point). A collection that differs is read as one
     /// position, the row's where either holds such an application.
+    ///
+    /// A position's separation may also rest on a free constructor's no confusion, its
+    /// distinctness at a clash or its injectivity at a decomposition the walk went through to
+    /// reach the position. Where only `constructor{}()` states it, no written sentence
+    /// ([`head::ConstructorGround::AttributeOnly`]), the position separates the terms only under
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8), asked only where
+    /// no position separates them reading nothing
+    /// ([`crate::open_point::rests_on_constructors_unless_equated`]: recorded in default mode, a
+    /// stop in strict mode, withheld outside a run); not read, the terms are not separated here,
+    /// which holds in every reading.
     pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
-        constructor_like_difference(self, other)
-            .is_none_or(crate::open_point::separates_overload_family)
+        let Some(difference) = constructor_like_difference(self, other) else {
+            return true;
+        };
+        // The overload family's route, where the reading of kk:t396 it may rest on was taken
+        // (`attribute_read`) or it rests on none.
+        let overload = |attribute_read: bool| {
+            difference
+                .overload
+                .is_some_and(|(meet_closed, on_attribute)| {
+                    (attribute_read || !on_attribute)
+                        && crate::open_point::separates_overload_family(meet_closed)
+                })
+        };
+        if difference.on_attribute {
+            // One ask of kk:t396: read, every route that rests on it is taken.
+            return if crate::open_point::rests_on_constructors_unless_equated() {
+                true
+            } else {
+                overload(false)
+            };
+        }
+        if difference
+            .overload
+            .is_some_and(|(_, on_attribute)| on_attribute)
+            && !crate::open_point::rests_on_constructors_unless_equated()
+        {
+            return false;
+        }
+        overload(true)
     }
 
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
@@ -2892,6 +2929,12 @@ impl Term {
     /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for, or,
     /// where the only obligations are one values resting on `functional{}()` alone, kk:t397's
     /// reading `functional-axiom`, asked in the reader's scope ([`with_one_side_defined`]).
+    ///
+    /// A route that rests on a free constructor's no confusion that only `constructor{}()`
+    /// states, no written sentence ([`head::ConstructorGround::AttributeOnly`]), separates the
+    /// pair only under kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8),
+    /// asked once the search found it ([`crate::open_point::rests_on_constructors_unless_equated`]:
+    /// recorded in default mode, a stop in strict mode, withheld outside a run).
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -2901,8 +2944,13 @@ impl Term {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
             return None;
         }
-        with_one_side_defined(self, other, || self.apart_with(other, injections))
-            .map(head::Distinct::of_concrete)
+        with_one_side_defined(self, other, || {
+            self.apart_with(other, injections).filter(|apart| {
+                apart.constructor_ground() != Some(head::ConstructorGround::AttributeOnly)
+                    || crate::open_point::rests_on_constructors_unless_equated()
+            })
+        })
+        .map(head::Distinct::of_concrete)
     }
 
     /// The first application in this term, in pre-order, of a constructor whose at most one
@@ -3667,29 +3715,57 @@ fn k_cells(kind: &TermKind) -> u8 {
     })
 }
 
-/// Whether [`Term::apart_with`] decides two fixed roots that differ: two
-/// applications, or an application and an injection, whose values have different roots. A
-/// domain value against another root, and every collection, stay undecided there.
+/// What [`constructor_like_difference`] finds of two different constructor-like terms whose
+/// difference no position separates reading nothing.
+struct ConstructorLikeDifference {
+    /// Some position separates them in every reading of kk:t407-overload-uncovered, but only
+    /// through a free constructor's no confusion that `constructor{}()` alone states
+    /// ([`head::ConstructorGround::AttributeOnly`]): at the position's clash, or at a
+    /// decomposition the walk went through to reach it.
+    on_attribute: bool,
+    /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
+    /// difference passes through is closed under meets, and whether some route to such a
+    /// position rests on a no confusion that only `constructor{}()` states.
+    overload: Option<(bool, bool)>,
+}
+
+/// How two different constructor-like terms differ ([`Term::constructor_like_terms_separate`]):
+/// `None` where some position separates them in every reading of kk:t407-overload-uncovered and
+/// of kk:t396-ctor-attribute-alone, so that nothing is read. Walks the differing argument and
+/// operand pairs from the roots: two applications of one symbol outside every ruled family, or
+/// two injections of one source and target, differ where some pair below does; a root of a ruled
+/// family on either side (directly or under one injection) is the row's position; any other
+/// differing pair (two symbols outside every family, two literals, two injections of different
+/// sorts, a collection) is separated in every reading of kk:t407, unless it is a collection
+/// holding an application of a ruled family.
+///
+/// Each position's route carries the weakest ground of the free constructors' no confusion it
+/// rests on ([`head::ConstructorGround`]): the injectivity of every free constructor decomposed
+/// on the way down ([`head::ConstructorGround::of_decomposition`]) and, at the position, the
+/// clash of its two roots ([`head::ConstructorGround::of_differing_roots`]). A collection that
+/// differs is one position whose element comparisons the walk does not see: it is bounded by
+/// the no confusion of the free constructors the two collections hold
+/// ([`collection_constructor_ground`]), so that its separation is never taken without a reading
+/// it may rest on.
 #[deny(clippy::wildcard_enum_match_arm)]
-/// Where two different constructor-like terms differ only through the row
-/// kk:t407-overload-uncovered ([`Term::constructor_like_terms_separate`]), whether every family
-/// their difference passes through is closed under meets; `None` where some position separates
-/// them in every reading of it. Walks the differing argument and operand pairs from the roots:
-/// two applications of one symbol outside every ruled family, or two injections of one source
-/// and target, differ where some pair below does; a root of a ruled family on either side
-/// (directly or under one injection) is the row's position; any other differing pair (two
-/// symbols outside every family, two literals, two injections of different sorts, a
-/// collection) is separated in every reading, unless it is a collection holding an application
-/// of a ruled family.
-fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
-    let mut gated: Option<bool> = None;
-    let mut pending = vec![(left, right)];
-    while let Some((left, right)) = pending.pop() {
+fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorLikeDifference> {
+    use head::ConstructorGround;
+    let mut on_attribute = false;
+    let mut overload: Option<(bool, bool)> = None;
+    let mut pending: Vec<(&Term, &Term, Option<ConstructorGround>)> = vec![(left, right, None)];
+    while let Some((left, right, path)) = pending.pop() {
         if left == right {
             continue;
         }
+        let route_on_attribute = |leaf: Option<ConstructorGround>| {
+            leaf.max(path) == Some(ConstructorGround::AttributeOnly)
+        };
         if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
-            gated = Some(gated.unwrap_or(true) && meet_closed);
+            let (closed, through_attribute) = overload.unwrap_or((true, false));
+            overload = Some((
+                closed && meet_closed,
+                through_attribute || route_on_attribute(None),
+            ));
             continue;
         }
         match (left.kind(), right.kind()) {
@@ -3708,7 +3784,19 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
                 && left_sorts == right_sorts
                 && left_arguments.len() == right_arguments.len() =>
             {
-                pending.extend(left_arguments.iter().zip(right_arguments.iter()));
+                let path = if !left_arguments.is_empty()
+                    && left_symbol.attributes.head_role() == HeadRole::FreeConstructor
+                {
+                    path.max(Some(ConstructorGround::of_decomposition(left_symbol)))
+                } else {
+                    path
+                };
+                pending.extend(
+                    left_arguments
+                        .iter()
+                        .zip(right_arguments.iter())
+                        .map(|(left, right)| (left, right, path)),
+                );
             }
             (
                 TermKind::Injection {
@@ -3722,20 +3810,77 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
                     term: right_operand,
                 },
             ) if left_source == right_source && left_target == right_target => {
-                pending.push((left_operand, right_operand));
+                pending.push((left_operand, right_operand, path));
             }
             (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
             | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
-                let meet_closed = [left, right]
+                let through_attribute = route_on_attribute(
+                    ConstructorGround::of_differing_roots(left, right)
+                        .max(collection_constructor_ground(left, right)),
+                );
+                match [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
-                    .reduce(|left, right| left && right)?;
-                gated = Some(gated.unwrap_or(true) && meet_closed);
+                    .reduce(|left, right| left && right)
+                {
+                    Some(meet_closed) => {
+                        let (closed, through) = overload.unwrap_or((true, false));
+                        overload = Some((closed && meet_closed, through || through_attribute));
+                    }
+                    None if through_attribute => on_attribute = true,
+                    None => return None,
+                }
+            }
+            _ if route_on_attribute(ConstructorGround::of_differing_roots(left, right)) => {
+                on_attribute = true;
             }
             _ => return None,
         }
     }
-    gated
+    Some(ConstructorLikeDifference {
+        on_attribute,
+        overload,
+    })
+}
+
+/// The weakest ground of the no confusion of the free constructors two collections hold, for a
+/// difference between them whose element comparisons [`constructor_like_difference`] does not
+/// see: the injectivity of each applied at one argument or more
+/// ([`head::ConstructorGround::of_decompositions_within`]) and the distinctness of each two of
+/// one sort and different names ([`head::ConstructorGround::of_differing_root_symbols`]); two
+/// applications of different sorts are never compared as one value's two spellings. `None`
+/// where they hold no free constructor.
+fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
+    use head::ConstructorGround;
+    let mut applied: Vec<(&Arc<Symbol>, Sort)> = Vec::new();
+    let mut pending = vec![left, right];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application { symbol, .. } = term.kind()
+            && symbol.attributes.head_role() == HeadRole::FreeConstructor
+        {
+            let sort = term.sort();
+            if !applied
+                .iter()
+                .any(|(known, known_sort)| known.name == symbol.name && *known_sort == sort)
+            {
+                applied.push((symbol, sort));
+            }
+        }
+        pending.extend(immediate_children(term.kind()));
+    }
+    let mut weakest = ConstructorGround::of_decompositions_within(left)
+        .max(ConstructorGround::of_decompositions_within(right));
+    for (index, (first, first_sort)) in applied.iter().enumerate() {
+        for (second, second_sort) in &applied[index + 1..] {
+            if first_sort == second_sort {
+                weakest = weakest.max(ConstructorGround::of_differing_root_symbols(
+                    Some(first),
+                    Some(second),
+                ));
+            }
+        }
+    }
+    weakest
 }
 
 /// Whether `term` holds an application of a production of a ruled overload family
