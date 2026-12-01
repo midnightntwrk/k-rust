@@ -859,6 +859,24 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-NO-MODEL"
 reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
 
+# NOMODELSET2 (RULINGS1, RULINGS2): c72's and c73's waivers are gone. k-rust-a8's ruling of 2026-12-01
+# withdrew the union of the two t425 readings' ids: the strict end is open on t425 and the default end is
+# the decided run's nomodel({t836}), which kore.k answers (krust 48414cea98 krun of kore.k at 0c86e080ea,
+# desktop, answer.ts). c4180's waiver went with RULINGS2's rule t836-tie-nonexec-axiom (kore.k now answers
+# its end).
+
+# RULINGS2 (k-rust-a8's ruling of 2026-12-01 23:20 on c441): c441's end by meaning is the conditioned
+# finals [\and(f(a), \not(a)), \and(b, \ceil(\and(a, f(a))))] under t400's one-value, open on t400;
+# kore.k keeps the construct ticket of section 16's gate at the parametric f{SortS{}} (rhsParamGate).
+# `reaches` measured (krust 48414cea98 krun of kore.k at 0c86e080ea, desktop, answer.ts).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c441-param-other-symbol/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-PARAM"
+reason = "f{A}(A) : A with no attribute, start f{SortS{}}(a), rule a => b, a and b written one-value and apart: under t400's one-value the finals are f(a) outside a and b where f(a) meets a (t423 (5)'s conditioned form, at every count of f(a)); under at-least-one b of two elements parts the finals (t423 (7)), so the strict end is open on t400; kore.k reads sort-parameterised applications only at injections and KEQUAL.ite and answers the gate's construct ticket"
+
 # NOMODELSET: t409's classes of c3990 reach no model under t836 (clause (c) below 50, (a') at 50) and
 # t210 (above 50), so the end is nomodel of both; kore.k names t210 but not t836 at those two forms,
 # and a class whose no model has no id gives the interim KK-EQ-NO-MODEL.
@@ -1368,23 +1386,12 @@ reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string lite
 # fact missing, the \dv in no stated sentence and no left side, every rule apart from the result, and
 # the result apart at two witnesses of the \dv's sort (Int, Bool, Float). c30, c32, c44, c460-c466,
 # c500 and c501 equal their ends (krust krun of kore.k at kdl3cond 8a7fb1c4f0 on mac-worker plus
-# answer.ts --expect, L3COND2, 2026-12-01), and their waivers are gone. c51 keeps KK-WAVE0-L3-UNSTATED
-# (rule t423-held-dv-one-value-unstated): its \dv stands under INT.tdiv, and section 5a's test (2)
-# fails there at tdiv's head, not at the \dv (L3COND3): tdiv is declared function{}() with no total{}()
-# and no one-value axiom, so oneValueWhy's third rule gives it no one-value fact (the same ticket
-# string as the \dv's), and hookUnnamedAt reads the hook's value at literal arguments only. Measured:
-# the same text with functional{}() added to tdiv answers undetermined(kk:t423-unstated-fact-
-# conditional-end (7)) (krust krun of kore.k at kdl3cond3's base, a scratch copy, L3COND3). The fact
-# the end's argument uses, tdiv(n, 2) one quotient at every element n (INT.tdiv's sentences at a
-# non-zero divisor), is the hook's, which kore.k does not read at a held \dv. `reaches` is kore.k's
-# answer at that run.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c51-h2-int-hook-lit/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "\\dv{N}(\"7.0\") under INT.tdiv is no Int literal and no sentence constrains it (t405 (11)), so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value, and section 5a does not write undetermined because tdiv's own one value is unread there (its test (2), at tdiv's head: no total{}(), no one-value axiom, and the hook's value read at literals only; L3COND3)"
+# answer.ts --expect, L3COND2, 2026-12-01), and their waivers are gone. c51, whose \dv stands under
+# INT.tdiv, kept KK-WAVE0-L3-UNSTATED until RULINGS2: section 5a's test (2) failed at tdiv's head (no
+# total{}(), no one-value axiom). Since RULINGS2's rule t31-tdiv-one-value-nonzero-divisor test (2)
+# reads INT.tdiv's one value at a nonzero literal divisor, a hook-domain one-value fact (HOOK-PLAN.md
+# 6.2 (a); k-rust-a8's ruling of 2026-12-01 for L3COND3 (1), basis (b) of 23:50), c51 answers its end
+# undetermined, and its waiver is gone (krust 48414cea98 krun of kore.k at 0c86e080ea, desktop).
 
 # L3-COND, lane e5-l3cond-a (owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end):
 # controls whose end.toml stated a ticket now state the end by meaning, undetermined by t423 (7) or
@@ -1538,14 +1545,6 @@ while_waived = ["native/controls/c442-param-inj-unwritten-pair/kore-k.toml"]
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c442's waived expectation: the mutant gives inj{S,T} a written pair's sentences, one element each, and answers a plain final, against the end undetermined; once the waiver goes c442 kills it again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t423-held-dv-one-value-taken"
-while_waived = ["native/controls/c51-h2-int-hook-lit/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c51 alone of the held-\\dv controls still has a waived expectation (kore.k answers KK-WAVE0-L3-UNSTATED there); the others answer their end undetermined since L3COND (rule t423-held-dv-undetermined) and kill the mutant by value: taken, the held \\dv is one element, the step goes on and each answers its plain finals (c30: {c(plus(1, 7.0))}), against undetermined; measured directly at c30, c32, c44 and c460 (krust krun of the mutant's kcompile, scratch branch m-l3cond2-1 at 53fd1d6392 on mac-worker, plus answer.ts --expect: each differs, a done(..) of one final against undetermined(..), L3COND2, 2026-12-01). The waiver lapses with c51's"
 
 [[waiver]]
 check = "expectation"
