@@ -258,6 +258,13 @@ t532-origin-no-value-taken = ["hooks"]
 # H2NONE4: the remaining families, stated (hooks) and decided (hooks, defaults), as H2NONE3's.
 t173-string2base-radix-stated-unread = ["hooks"]
 t541-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+# H2NONE5: the last sorted families, stated (hooks) and decided (hooks, defaults), as H2NONE4's.
+t181-pad-stated-unread = ["hooks"]
+t447-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t179-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t460-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t478-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t542-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]

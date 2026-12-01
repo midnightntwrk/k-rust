@@ -2083,11 +2083,15 @@ misunderstanding = "BYTES.memset's no value at a value outside -128 to 127, the 
 
 [[mutation]]
 id = "t562-round-same-width-basis-unread"
-misunderstanding = "roundMInt at one width is read as the unnamed value whatever the text writes, on K's declaration \"total\" alone. Against k-rust-a8's existence rulings of 2026-12-01 23:50 and 2026-12-02 05:00 and its ruling of 2026-12-02 01:40 (t562 via mintParamAt): the application's existence needs a basis that reaches the text, a written functional axiom (basis (a)), functional{}() (basis (d)) or function{}() with total{}() on the declaration (basis (e)); where the text writes none, only the declaration constrains the application, t468's point, decided rest (t405 (14)). native/controls/c4252-h2none3-t562-round-same-width-rest was written to kill it (rsame declared function only, go => c(rsame(5p8)), c(X) => d; under the defaults \\and(d, \\ceil(rsame(5p8)))), predicting {d}. NOT KILLED, measured 2026-12-02 (H2NONE3's desktop chain, krust 48414cea98 kcompile and krun of the mutant at branch m-h2none3-5 10da5b320c; answer.ts --expect read by H2NONE4): the mutant answers unsupported KK-WAVE0-L3-UNSTATED at c4252, a ticket, which is no kill (k-rust-a8's OVERASK ruling). The edit cannot realize the reading it is named for: mintParamAt passes the hook's value through unnTotal with the instance's one-value fact, and unnTotal(false, hargsUnnamed) gives hargsNoDv, the unstated ticket kore.k answered here before H2NONE3, while where a fact is written both sides give the unnamed application. So on every input the mutant agrees with kore.k or answers a ticket, and no value kills it (t481-least-fixpoint-taken's shape). Tabled for k-rust-a8: retire by construction, or an edit that gives the unnamed value past unnTotal"
+misunderstanding = "roundMInt at one width is read as the unnamed value whatever the text writes, on K's declaration \"total\" alone. Against k-rust-a8's existence rulings of 2026-12-01 23:50 and 2026-12-02 05:00 and its ruling of 2026-12-02 01:40 (t562 via mintParamAt): the application's existence needs a basis that reaches the text, a written functional axiom (basis (a)), functional{}() (basis (d)) or function{}() with total{}() on the declaration (basis (e)); where the text writes none, only the declaration constrains the application, t468's point, decided rest (t405 (14)). native/controls/c4252-h2none3-t562-round-same-width-rest was written to kill it (rsame declared function only, go => c(rsame(5p8)), c(X) => d; under the defaults \\and(d, \\ceil(rsame(5p8)))), predicting {d}. The first edit alone (H2NONE3's, branch m-h2none3-5 10da5b320c, measured by H2NONE4) answered unsupported KK-WAVE0-L3-UNSTATED at c4252, a ticket, no kill (k-rust-a8's OVERASK ruling): it was not faithful, since it made the evaluator's value unnamed but not the reading of that value's one element. The reader of an application's one value (headValueWhy's headGuard, through hookUnnamedAt and declSilentUnn, section 12) re-reads the hook's value at its arguments without the result sort, and MINT.round's value is built at the result's width (hAtWidth, read by encodeH with the sort), so there it is no unnamed value and the missing one-value fact's ticket stands at c(X) => d's match. The second edit (H2NONE5, faithful form; k-rust-a8's ruling that a masked mutant needs a faithful edit) carries the misreading to that reader: a MINT.round application at held arguments is read as one element whatever the text writes, scoped by the hook so no other killer reaches it. Where the text writes a one-value fact both edits agree with kore.k (headGuard reads noWhy first). Killed by value at c4252: under the defaults \\and(d, \\ceil(rsame(5p8))); taken, {d} (to measure: branch m-h2none5-2)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hDeclSilent requires W ==Int N'''
   replace = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule declSilentUnn(B, H, hargs(L)) => declSilentUnnV(B, hookValue(H, L))'''
+  replace = '''rule declSilentUnn(B, H, hargs(L)) => declSilentUnnV(B, hookValue(H, L)) orBool H ==String "MINT.round"'''
 
 [[mutation]]
 id = "t145-nan-two-formats-no-value-taken"
@@ -2122,6 +2126,60 @@ misunderstanding = "BYTES.decodeBytes's no value at ill-formed input, the regist
   file = "kore.k"
   find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2NoneDecided'''
   replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None'''
+
+# --- H2NONE5: the last families H2NONE2 sorted, one control and one mutant each, as H2NONE4's (stated:
+# no model t836 beside a written one-value sentence; decided: open end with a [default_end]).
+[[mutation]]
+id = "t181-pad-stated-unread"
+misunderstanding = "BYTES.padLeft's and BYTES.padRight's no value at a negative length or a value off 0..255, which K's text states (the #False sentence, domains.md:2172-2177; kk:t181-pad-at-least, the part no reading parts; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by k-rust-a8's CHRREC ruling of 2026-12-01): with pad's one-value sentence written, pad(\"\\x00\\x00\", -1, 0) has no allowed denotation and the text has no model. native/controls/c4246-h2none5-t181-pad-negative-length-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (to measure: branch m-h2none5-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t181-pad-stated-no-value]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2NoneStated'''
+  replace = '''rule [t181-pad-stated-no-value]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2None'''
+
+[[mutation]]
+id = "t447-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.replaceAt's and BYTES.memset's no value at a negative start whose end is a valid index, the registry's decided pick (parameter bytes-negative-start, kk:t447-replaceat-memset-negative-start#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives the application exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). One point, two sites, one edit each: native/controls/c4247-h2none5-t447-replaceat-negative-start-written-one-value kills the replaceAt edit (under the default {c(rat(\"\\x00\\x00\\x00\\x00\\x00\", -1, \"\\x00\\x00\"))}; taken, {}) and native/controls/c4248-h2none5-t447-memset-negative-start-written-one-value the memset edit (under the default {c(mset(\"\\x00\\x00\", -1, 2, 0))}; taken, {}) (to measure: branch m-h2none5-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2NoneDecided'''
+  replace = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2NoneDecided'''
+  replace = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2None'''
+
+[[mutation]]
+id = "t179-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.memset's no value at a run that leaves dest, the registry's decided pick (parameter memset-bounds, kk:t179-memset-bounds#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives mset(\"\\x00\\x00\", 1, 2, 0) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4249-h2none5-t179-memset-bounds-written-one-value kills it: under the default {c(mset(\"\\x00\\x00\", 1, 2, 0))}; taken, {} (to measure: branch m-h2none5-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2NoneDecided'''
+  replace = '''rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None'''
+
+[[mutation]]
+id = "t460-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.memset's no value at a negative count, the registry's decided pick (parameter memset-negative-count, kk:t460-memset-negative-count#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives mset(\"\\x00\\x00\", 0, -1, 0) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4254-h2none5-t460-memset-negative-count-written-one-value kills it: under the default {c(mset(\"\\x00\\x00\", 0, -1, 0))}; taken, {} (to measure: branch m-h2none5-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2NoneDecided requires C <Int 0'''
+  replace = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2None requires C <Int 0'''
+
+[[mutation]]
+id = "t478-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.memset's no value at an empty run inside dest at a value off -128..127, the registry's decided pick (parameter memset-empty-value-range, kk:t478-memset-empty-in-range#letter), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives mset(\"\\x00\\x00\", 1, 0, 200) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4255-h2none5-t478-memset-empty-value-written-one-value kills it: under the default {c(mset(\"\\x00\\x00\", 1, 0, 200))}; taken, {} (to measure: branch m-h2none5-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2NoneDecided'''
+  replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None'''
+
+[[mutation]]
+id = "t542-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.decodeBytes's no value at a partial code unit, the registry's decided pick (parameter decodebytes-partial-code-unit, kk:t542-decodebytes-partial-code-unit#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives dec(\"UTF-16LE\", \"A\") exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4256-h2none5-t542-decode-partial-written-one-value kills it: under the default {c(dec(\"UTF-16LE\", \"A\"))}; taken, {} (to measure: branch m-h2none5-2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided'''
+  replace = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None'''
 
 # t532-quarter-turn-unnamed-taken is retired (H2NONE4; k-rust-a8's FLOAT rounding ruling of 2026-12-02
 #   02:00, which supersedes the ground it was written on). It read atan2Float's quarter turn, pi/2, as
