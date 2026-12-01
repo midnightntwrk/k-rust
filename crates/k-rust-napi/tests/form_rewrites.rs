@@ -624,7 +624,8 @@ fn the_kompile_shape_of_c2251_leaves_its_constants_at_the_bool_hooked_sort() {
 /// A census, not a policy: every native control after the two meaning-preserving rewrites,
 /// converted. Every refusal has a known reason, and every control converted converts to itself a
 /// second time, and leaves at a hooked sort exactly the symbols `markFreeConstructors` leaves
-/// there. Counts, and the controls where the refusals differ from where `markFreeConstructors`
+/// there, and besides them only anywhere symbols, which `markFreeConstructors` leaves for their
+/// own `anywhere` mark. Counts, and the controls where the refusals differ from where `markFreeConstructors`
 /// refuses or leaves a symbol for a mark of evaluation, are printed for the record, not pinned.
 #[test]
 fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason() {
@@ -644,6 +645,7 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     let mut mismatched = Vec::new();
     let mut total_functions = Vec::new();
     let mut contradicting = Vec::new();
+    let mut anywhere_left = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -657,24 +659,53 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
         let input = text_of(&rewritten);
         // A symbol left at a hooked sort is left by both alike (asserted below), so it is no
         // stop of markFreeConstructors' that the conversion could differ from.
-        let (free_stops, free_left_at_hooked) = match form_rewrites::mark_free_constructors(input) {
+        let (free_stops, free_left_at_hooked, free_left_anywhere) =
+            match form_rewrites::mark_free_constructors(input) {
+                Ok(json) => {
+                    let result: Value = serde_json::from_str(&json).unwrap();
+                    let (at_hooked, other): (Vec<Value>, Vec<Value>) = result["left"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .cloned()
+                        .partition(|entry| entry["mark"] == "result-sort-hook");
+                    let anywhere: Vec<String> = other
+                        .iter()
+                        .filter(|entry| entry["mark"] == "anywhere")
+                        .map(|entry| entry["symbol"].as_str().unwrap().to_owned())
+                        .collect();
+                    (!other.is_empty(), Some(at_hooked), anywhere)
+                }
+                Err(_) => (true, None, Vec::new()),
+            };
+        match form_rewrites::kompile_shape(input) {
             Ok(json) => {
                 let result: Value = serde_json::from_str(&json).unwrap();
-                let (at_hooked, other): (Vec<Value>, Vec<Value>) = result["left"]
+                // The conversion also leaves an anywhere symbol at a hooked sort, which step 0c
+                // leaves for its own `anywhere` mark.
+                let (anywhere_at_hooked, other_left): (Vec<Value>, Vec<Value>) = result["left"]
                     .as_array()
                     .unwrap()
                     .iter()
                     .cloned()
-                    .partition(|entry| entry["mark"] == "result-sort-hook");
-                (!other.is_empty(), Some(at_hooked))
-            }
-            Err(_) => (true, None),
-        };
-        match form_rewrites::kompile_shape(input) {
-            Ok(json) => {
-                let result: Value = serde_json::from_str(&json).unwrap();
+                    .partition(|entry| {
+                        entry["mark"] == "result-sort-hook"
+                            && free_left_anywhere
+                                .iter()
+                                .any(|symbol| entry["symbol"] == symbol.as_str())
+                    });
                 if let Some(at_hooked) = &free_left_at_hooked {
-                    assert_eq!(&result["left"], &json!(at_hooked), "{id}");
+                    assert_eq!(&json!(other_left), &json!(at_hooked), "{id}");
+                }
+                for entry in &anywhere_at_hooked {
+                    assert!(
+                        entry["reason"]
+                            .as_str()
+                            .unwrap()
+                            .starts_with("anywhere symbol "),
+                        "{id}: {entry}"
+                    );
+                    anywhere_left.push(format!("{id} {}", entry["symbol"]));
                 }
                 let applied = result["applied"].as_array().unwrap();
                 if applied.is_empty() {
@@ -783,8 +814,9 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     eprintln!(
         "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
          no-junk skipped {skipped:?}; refused {refused:?}; total functions shaped in \
-         {total_functions:?}; contradictions in {contradicting:?}; differing from \
-         markFreeConstructors' stops {mismatched:?}",
+         {total_functions:?}; contradictions in {contradicting:?}; anywhere symbols left at a \
+         hooked sort {anywhere_left:?}; differing from markFreeConstructors' stops \
+         {mismatched:?}",
         ids.len(),
         refused.values().map(Vec::len).sum::<usize>(),
         counts.join(", ")
