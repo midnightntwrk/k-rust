@@ -354,14 +354,6 @@ reason = "f has one equation, so its priority orders it against none and f() = c
 # kerr-errata-read keeps c101-kerr-t35-left-out.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c99-kerr-t100-unit-unruled/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "t423 (5) and (6)(ii): whether plus(x, x) is x's element is a fact the theory does not decide, so the end is the conditioned list of plus(x, x) cut by x and .E under their meet (end.toml's argument); the no-junk axiom of Exp, an \\or no reader takes, applies plus, x and .E, and kore.k answers KK-WAVE0-L3-UNSTATED where such a sentence may bear on the fact (rule t423-condnf-unread)"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c1660-kdt493new-injective-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
