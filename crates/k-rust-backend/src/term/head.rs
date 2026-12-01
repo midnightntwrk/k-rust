@@ -1506,15 +1506,19 @@ pub(crate) fn anywhere_production_clash(left: &Term, right: &Term) -> bool {
 }
 
 /// Whether two roots that differ are an application of a free constructor named by an overload
-/// attribute and one of an `anywhere{}()` symbol at which no equation applies, whose apartness
-/// no sentence states ([`UnvaluedHead::UnstatedAnywhereApartness`]), within
+/// attribute and one of an `anywhere{}()` symbol named by none, at which no equation applies,
+/// whose apartness no sentence states ([`UnvaluedHead::UnstatedAnywhereApartness`]), within
 /// kk:t818-kore-anywhere-apart's scope or outside it ([`reads_anywhere_row`]). The overload
 /// family's rows are not asked of the pair: the readings of kk:t407-overload-uncovered separate
-/// a family's production at uncovered arguments from the constructors of its sort that
-/// kk:t228-ctor-distinct's scope holds, and that scope leaves out a symbol with anywhere rules,
-/// a constructor only modulo their axioms (its (4)); so no reading of the family's row decides
-/// the pair, and a refutation there would rest on no sentence. Which side is which does not
-/// matter.
+/// a family's production at uncovered arguments from the other productions of its family and
+/// from the constructors of its sort that kk:t228-ctor-distinct's scope holds, and that scope
+/// leaves out a symbol with anywhere rules, a constructor only modulo their axioms (its (4));
+/// so where the `anywhere{}()` symbol is no member of the family no reading of the family's row
+/// decides the pair, and a refutation there would rest on no sentence. A member of an overload
+/// family (kompile's greater production, `anywhere{}()` without `constructor{}()`) is left to
+/// the families' rows, which speak of their productions: one of the constructor's own family
+/// is lifted with it before the roots are compared, and one of another family is that row's
+/// question, not this one's. Which side is which does not matter.
 pub(crate) fn overloaded_constructor_against_anywhere_symbol(left: &Term, right: &Term) -> bool {
     fn symbol(term: &Term) -> Option<&super::Symbol> {
         match term.kind() {
@@ -1528,6 +1532,7 @@ pub(crate) fn overloaded_constructor_against_anywhere_symbol(left: &Term, right:
     let against = |head: &super::Symbol, constructor: &super::Symbol| {
         constructor.attributes.head_role() == HeadRole::FreeConstructor
             && constructor.attributes.overload_family.is_some()
+            && head.attributes.overload_family.is_none()
             && UnvaluedHead::against(&head.attributes, &constructor.attributes)
                 == Some(UnvaluedHead::UnstatedAnywhereApartness)
     };
