@@ -10,7 +10,7 @@
 //! free Bool variable, which states the reading itself, read nothing.
 
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{OpenPoint, OpenPoints, ReadingMode};
 use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
 use k_rust_backend::smt::SmtSolver;
 use k_rust_kore::kore::parser::parse_definition;
@@ -105,8 +105,8 @@ module M
 /// How a leaf halted, as far as these tests tell them apart.
 #[derive(Debug, Eq, PartialEq)]
 enum Halt {
-    /// The open point of a parameter, taking no reading of it.
-    Open(OpenPoint),
+    /// The open points of parameters, taking no reading of them.
+    Open(OpenPoints),
     /// Any other halt.
     Other,
 }
@@ -146,9 +146,9 @@ fn run(
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                        Halt::Open(*point)
-                    }
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    }) => Halt::Open(*points),
                     _ => Halt::Other,
                 },
             )
@@ -228,7 +228,7 @@ fn a_predicate_requires_that_holds_reads_requires_predicate_at_bool() {
             [(
                 printed(&definition, &subject),
                 vec![],
-                Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+                Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL.into())
             )],
             "{subject}"
         );
@@ -257,7 +257,7 @@ fn a_predicate_requires_whose_rule_builds_bottom_reads_requires_predicate_at_boo
         [(
             printed(&definition, &subject),
             vec![],
-            Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+            Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL.into())
         )]
     );
 }
@@ -283,7 +283,7 @@ fn a_negated_predicate_requires_reads_the_row_wherever_its_rule_matches() {
         [(
             printed(&definition, &subject),
             vec![],
-            Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+            Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL.into())
         )]
     );
 }
@@ -311,7 +311,7 @@ fn a_disjunction_over_terms_reads_requires_of_several_values_or() {
             [(
                 printed(&definition, &subject),
                 vec![],
-                Halt::Open(OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR)
+                Halt::Open(OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR.into())
             )],
             "{subject}"
         );
@@ -358,10 +358,9 @@ fn a_refuted_or_one_valued_requires_reads_nothing() {
         default.iter().all(|(_, readings, halt)| readings.is_empty()
             && !matches!(
                 halt,
-                Halt::Open(
-                    OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR
-                        | OpenPoint::REQUIRES_PREDICATE_AT_BOOL
-                )
+                Halt::Open(points)
+                    if points.contains(OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR)
+                        || points.contains(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
             )),
         "{default:#?}"
     );
@@ -406,7 +405,7 @@ mod symbolic {
             [(
                 printed(&definition, subject),
                 vec![],
-                Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
+                Halt::Open(OpenPoint::REQUIRES_PREDICATE_AT_BOOL.into())
             )]
         );
     }
@@ -426,10 +425,9 @@ mod symbolic {
                     .all(|(_, readings, halt)| *readings == with_end_count(mode, &[])
                         && !matches!(
                             halt,
-                            Halt::Open(
-                                OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR
-                                    | OpenPoint::REQUIRES_PREDICATE_AT_BOOL
-                            )
+                            Halt::Open(points)
+                                if points.contains(OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR)
+                                    || points.contains(OpenPoint::REQUIRES_PREDICATE_AT_BOOL)
                         )),
                 "{leaves:#?}"
             );

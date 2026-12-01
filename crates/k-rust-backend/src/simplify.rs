@@ -444,7 +444,7 @@ impl SimplificationError {
     /// reads as merely undecided; every other failure is [`Self::Builtin`].
     pub(crate) fn of_builtin(failure: BuiltinError) -> Self {
         match failure {
-            BuiltinError::OpenPoint { point, term } => Self::OpenPoint { point, term },
+            BuiltinError::OpenPoint { points, term } => Self::OpenPoint { points, term },
             failure => Self::Builtin(failure),
         }
     }
@@ -503,9 +503,10 @@ pub enum SimplificationError {
     /// application an equation holding an out-of-range machine-integer literal may rewrite
     /// (mint-literal-out-of-range), or an application an `owise` equation applies to where a
     /// non-executable equation of its function may match (equation-nonexecutable-beside-owise,
-    /// `scan`). It names the parameter instead of answering `\bottom` or a value.
+    /// `scan`). It names the parameter instead of answering `\bottom` or a value. `points` is the
+    /// set the stop is open at (`open_point::OpenPoints`), one point at each of these.
     OpenPoint {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
     /// The evaluation stopped at `term`, a ground application whose `owise` equation's written
@@ -9963,7 +9964,7 @@ fn root_builtin(
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
             if !(read && carries) {
                 return Err(SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: term.clone(),
                 }
                 .into());
@@ -9977,7 +9978,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                        points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
                         term: term.clone(),
                     }
                     .into());
@@ -9994,7 +9995,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: symbol.attributes.constructor_count_point(),
+                        points: symbol.attributes.constructor_count_point().into(),
                         term: term.clone(),
                     }
                     .into());
@@ -12463,7 +12464,7 @@ pub(crate) enum Instance {
     /// reads [`Self::NonFunctionalBinding`] instead. The function scan asks a constructor's count
     /// not here but where the instance's outcome rests on it ([`owed_counts_verdict`]).
     Open {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
     /// The matchings that matching modulo the map and set axioms could not decide, beside the
@@ -12488,8 +12489,8 @@ impl Instance {
             Instance::NonFunctionalBinding => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::NonFunctionalBinding,
             )),
-            Instance::Open { point, term } => {
-                Err(SimplificationError::OpenPoint { point, term }.into())
+            Instance::Open { points, term } => {
+                Err(SimplificationError::OpenPoint { points, term }.into())
             }
             Instance::Undecided => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::ImplicationIndeterminate,
@@ -12673,9 +12674,9 @@ fn classify_equation_instance(
         };
         if missing.is_none() {
             Instance::Usable(substitution)
-        } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+        } else if let Some(points) = crate::open_point::stopped_since(&stops) {
             Instance::Open {
-                point,
+                points,
                 term: term.clone(),
             }
         } else {
@@ -12748,9 +12749,9 @@ fn owed_counts_verdict(
     let stops = crate::open_point::stops();
     if crate::matching::missing_constructor_one_value(&owed.resting).is_none() {
         Ok(verdict)
-    } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+    } else if let Some(points) = crate::open_point::stopped_since(&stops) {
         Err(SimplificationError::OpenPoint {
-            point,
+            points,
             term: term.clone(),
         }
         .into())
@@ -12778,7 +12779,7 @@ fn hookless_equation_attempt(
     match crate::hookless::answer() {
         crate::open_point::Answer::Read => None,
         crate::open_point::Answer::Open => Some(Err(SimplificationError::OpenPoint {
-            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
             term: term.clone(),
         }
         .into())),
@@ -12837,7 +12838,7 @@ fn axiom_readings_verdict(
         (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
         (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
             Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }
             .into())
@@ -12869,7 +12870,7 @@ fn reads_verdict(
         (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
         (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
             Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }
             .into())

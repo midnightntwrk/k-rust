@@ -42,7 +42,8 @@ use std::{
 #[cfg(test)]
 use k_rust::backend::BackendOptions;
 use k_rust::backend::{
-    Backend, BackendError, execution as backend_execution, implication as backend_implication,
+    Backend, BackendError, OpenPointNames, execution as backend_execution,
+    implication as backend_implication,
     simplification::{self as backend_simplification, request_literals},
 };
 use k_rust::kore::{
@@ -1061,22 +1062,24 @@ impl RpcService {
                 };
                 output.insert("reason".into(), Value::String(reason.into()).into());
                 // k-rust extension: the parameter P of an `aborted` leaf that stopped at a step
-                // depending on P, taking no reading of it (`open-point`): no larger budget passes
-                // that step. A `depth-bound`, `terminal-rule`, `cut-point-rule` or `branching`
-                // leaf names the point its state's claim stopped at the same way: the stop is the
-                // user's, the claim open there. Where the stop stands at an end, not a step
-                // (`OpenPointAt::End`: the state is reached and reported, only its claim to be
-                // reached rests on P), `open-point-at` is `end`; a step's stop has none.
-                let open_point = match &leaf.halt_reason {
+                // depending on P, taking no reading of it (`open-point`), or the parameters of
+                // one open at several together (`open-points`, `OpenPointNames`): no larger
+                // budget passes that step. A `depth-bound`, `terminal-rule`, `cut-point-rule` or
+                // `branching` leaf names the points its state's claim stopped at the same way:
+                // the stop is the user's, the claim open there. Where the stop stands at an end,
+                // not a step (`OpenPointAt::End`: the state is reached and reported, only its
+                // claim to be reached rests on the points), `open-point-at` is `end`; a step's
+                // stop has none.
+                let open_points = match &leaf.halt_reason {
                     HaltReason::Indeterminate(
                         k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
-                            point, at, ..
+                            points, at, ..
                         },
                     )
                     | HaltReason::DepthBound {
                         open:
                             Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
-                                point,
+                                points,
                                 at,
                                 ..
                             }),
@@ -1084,7 +1087,7 @@ impl RpcService {
                     | HaltReason::TerminalRule {
                         open:
                             Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
-                                point,
+                                points,
                                 at,
                                 ..
                             }),
@@ -1093,7 +1096,7 @@ impl RpcService {
                     | HaltReason::CutPointRule {
                         open:
                             Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
-                                point,
+                                points,
                                 at,
                                 ..
                             }),
@@ -1102,25 +1105,23 @@ impl RpcService {
                     | HaltReason::Branch {
                         open:
                             Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
-                                point,
+                                points,
                                 at,
                                 ..
                             }),
                         ..
-                    } => Some((point.parameter_name(), *at)),
+                    } => Some((OpenPointNames::of(*points), *at)),
                     HaltReason::Simplification(SimplificationError::OpenPoint {
-                        point, ..
+                        points, ..
                     }) => Some((
-                        point.parameter_name(),
+                        OpenPointNames::of(*points),
                         k_rust_backend::rewrite::OpenPointAt::Step,
                     )),
                     _ => None,
                 };
-                if let Some((parameter, at)) = open_point {
-                    output.insert(
-                        "open-point".into(),
-                        Value::String(parameter.to_owned()).into(),
-                    );
+                if let Some((names, at)) = open_points {
+                    let (key, value) = names.member("open-point", "open-points");
+                    output.insert(key.into(), value.into());
                     if at == k_rust_backend::rewrite::OpenPointAt::End {
                         output.insert("open-point-at".into(), Value::String("end".into()).into());
                     }
@@ -1230,7 +1231,8 @@ impl RpcService {
 /// mode, the readings it took as `readings` (a k-rust extension, absent when none), those
 /// `definition`'s load rests on included; or, where the request takes no reading of a point it
 /// meets (strict mode), the object `{"open-point": <parameter>}` in place of an answer only one
-/// reading gives, whatever `work` answered.
+/// reading gives, whatever `work` answered (`{"open-points": [<parameter>, …]}` where the request
+/// is open at several points together, `OpenPointNames`).
 fn read_request_answer(
     mode: k_rust::k_rust_backend::open_point::ReadingMode,
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
@@ -1238,10 +1240,10 @@ fn read_request_answer(
     work: impl FnOnce() -> Result<RpcValue, RpcFault>,
 ) -> Result<RpcValue, RpcFault> {
     match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
-        k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
-            "open-point",
-            RpcValue::from(Value::String(point.parameter_name().to_owned())),
-        )])),
+        k_rust_backend::open_point::RequestAnswer::Open(points) => {
+            let (key, value) = OpenPointNames::of(points).member("open-point", "open-points");
+            Ok(RpcValue::object([(key, RpcValue::from(value))]))
+        }
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             let mut value = value?;
             for (key, member) in readings_members(&readings) {
@@ -2677,7 +2679,8 @@ fn readings_members(
 
 /// `state`, an `execute` state object, with the answer of a state whose successors a step left
 /// undecided (`undecided`), as an `aborted` leaf of `execute` gives it (k-rust extensions):
-/// `reason` `aborted`; at an open point, its parameter (`open-point`) and, when `with_rule`, the
+/// `reason` `aborted`; at an open point, its parameter (`open-point`; at several open together,
+/// their parameters, `open-points`, `OpenPointNames`) and, when `with_rule`, the
 /// rule whose attempt met it (`rule-id`); at an unstated symbol fact, no parameter but, when
 /// `with_rule`, the rule whose match needs the fact; and the readings its path took
 /// (`readings`), absent when none. A next state's `rule-id` names the rule that produced it, so a remainder among
@@ -2692,14 +2695,16 @@ fn with_undecided_answer(
         unreachable!("execute_state always returns an object")
     };
     object.insert("reason".into(), Value::String("aborted".into()).into());
-    let (point, rule) = match undecided {
+    let (points, rule) = match undecided {
         // A step's undecided remainder: a step's stop, never an end's.
-        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point, .. })
-        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point, .. }) => {
-            (Some(point.parameter_name()), Some(rule_id))
-        }
-        UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            (Some(point.parameter_name()), None)
+        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint {
+            rule_id, points, ..
+        })
+        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint {
+            rule_id, points, ..
+        }) => (Some(OpenPointNames::of(*points)), Some(rule_id)),
+        UndecidedStep::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+            (Some(OpenPointNames::of(*points)), None)
         }
         // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
         // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.
@@ -2711,11 +2716,9 @@ fn with_undecided_answer(
         | UndecidedStep::Incomplete(_)
         | UndecidedStep::Simplification(_) => (None, None),
     };
-    if let Some(parameter) = point {
-        object.insert(
-            "open-point".into(),
-            Value::String(parameter.to_owned()).into(),
-        );
+    if let Some(names) = points {
+        let (key, value) = names.member("open-point", "open-points");
+        object.insert(key.into(), value.into());
     }
     if let Some(rule) = rule.filter(|_| with_rule) {
         object.insert("rule-id".into(), Value::String(rule.clone()).into());
@@ -7948,7 +7951,7 @@ endmodule
     fn a_normalisation_stop_at_an_open_point_is_logged_as_open_with_no_rule() {
         let sort = BackendSort::simple("SortK");
         let reason = HaltReason::Simplification(SimplificationError::OpenPoint {
-            point: k_rust_backend::open_point::OpenPoint::COLLECTION_MEMBER_ORDER,
+            points: k_rust_backend::open_point::OpenPoint::COLLECTION_MEMBER_ORDER.into(),
             term: Term::raw_domain_value(sort, "3"),
         });
         let [log] = execute_failed_rewrite_logs(&reason).try_into().unwrap();

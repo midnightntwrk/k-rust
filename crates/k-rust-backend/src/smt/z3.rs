@@ -2070,7 +2070,7 @@ mod tests {
         ));
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
         );
     }
 
@@ -5841,7 +5841,7 @@ mod tests {
     ) -> (
         Validity,
         Vec<crate::open_point::ParameterReading>,
-        Option<crate::open_point::OpenPoint>,
+        Option<crate::open_point::OpenPoints>,
     ) {
         let checked = Predicate::Equals(
             term(definition, r#"p{}(\dv{SortInt{}}("4"))"#),

@@ -13,9 +13,9 @@ use k_rust::{
         Backend, BackendOptions, ChainRequest, ChainStepRequest, CollectionRoleOutput,
         ExecuteRequest, HeldExecutionMark, HeldExecutionResult, InProcess, KoreExecutionMark,
         KoreExecutionResult, KoreSearchResponse, ObservationEventOutput, ObservedRequest,
-        PickOutput, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeMark, ProbeRules,
-        ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse, StateMatchRequest,
-        UnwritableOutput,
+        OpenPointNames, PickOutput, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeMark,
+        ProbeRules, ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse,
+        StateMatchRequest, UnwritableOutput,
     },
     builtin::embedded,
     direct_answer::{
@@ -1504,9 +1504,10 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
         for mode in both {
             let named = direct_record_under(&text, &module, &start, BUDGET, mode, &[T396]).unwrap();
             match &named.answer {
-                DirectAnswer::CouldNotApply { parameter, .. } => {
+                DirectAnswer::CouldNotApply { points, .. } => {
                     assert_eq!(
-                        *parameter, "constructor-attribute-meaning",
+                        *points,
+                        OpenPointNames::One("constructor-attribute-meaning".to_owned()),
                         "{control} {mode:?}"
                     );
                 }
@@ -2556,13 +2557,17 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
         assert!(record.picks.is_empty(), "{mode:?}");
         let document = record.document().unwrap();
         assert_eq!(document.parameter, None);
+        assert_eq!(document.parameters, None);
 
         let other = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block";
         let record =
             direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[other]).unwrap();
         match &record.answer {
-            DirectAnswer::CouldNotApply { parameter, cause } => {
-                assert_eq!(parameter, "rule-blocks-with-undefined-result");
+            DirectAnswer::CouldNotApply { points, cause } => {
+                assert_eq!(
+                    *points,
+                    OpenPointNames::One("rule-blocks-with-undefined-result".to_owned())
+                );
                 assert!(cause.contains(other), "{cause}");
             }
             answer => panic!("{answer:?}"),
@@ -2574,6 +2579,7 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
             document["parameter"],
             json!("rule-blocks-with-undefined-result")
         );
+        assert!(document.get("parameters").is_none(), "{document}");
 
         for malformed in [
             &["kk:t03-applied-rule-blocks#no-such-reading"][..],

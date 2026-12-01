@@ -155,10 +155,10 @@ fn leaves(
                 .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
                 .collect();
             let halted = match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
                 | HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                ) => Some(point.parameter_name().to_string()),
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                ) => Some(points.to_string()),
                 _ => None,
             };
             (leaf.pattern.term, readings, halted)

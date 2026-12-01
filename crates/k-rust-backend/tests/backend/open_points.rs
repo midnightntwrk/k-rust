@@ -300,9 +300,9 @@ fn listing_run(
     };
     // A step stops at the point as indeterminate, a start before any step as a simplification.
     let at_point = match &leaf.halt_reason {
-        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-        | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            point.parameter_name() == stopped
+        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+        | HaltReason::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+            points.to_string() == stopped
         }
         _ => false,
     };

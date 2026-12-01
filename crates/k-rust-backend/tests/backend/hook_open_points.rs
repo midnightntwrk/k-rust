@@ -19,7 +19,7 @@ use std::sync::Arc;
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{OpenPoint, OpenPoints, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -296,7 +296,9 @@ fn assert_stops_at_blocking(definition: &BackendDefinition, start: &str) {
         [(
             format!("{:?}", internal_term(definition, start)),
             vec![],
-            Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+            Some(OpenPoints::from(
+                OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+            ))
         )],
         "{start}: strict"
     );
@@ -670,7 +672,7 @@ fn range_map_choice_reads_its_rows() {
         );
         let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
         assert!(
-            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
+            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point.into()),
             "{application}: strict: {strict:?}"
         );
     }
@@ -971,7 +973,7 @@ fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
         if token == "-0.0" {
             assert_eq!(
                 point,
-                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()),
                 "{token}: strict"
             );
         } else {
@@ -1592,9 +1594,9 @@ fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
                             matches!(
                                 &leaf.halt_reason,
                                 HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                                    point,
+                                    points,
                                     ..
-                                }) if *point == OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING
+                                }) if *points == OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING
                             ),
                             "{at}: {leaf:#?}"
                         );
@@ -1868,8 +1870,12 @@ fn a_split_under_a_wrapper_whose_value_rests_on_a_reading_records_that_reading()
 }
 
 /// One leaf of a run: its term as the internal term prints, its readings as (parameter,
-/// reading), and the open point it halted at, if it did.
-type Leaf = (String, Vec<(&'static str, &'static str)>, Option<OpenPoint>);
+/// reading), and the open points it halted at, if it did.
+type Leaf = (
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+);
 
 fn leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
     result
@@ -1883,9 +1889,9 @@ fn leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                        Some(*point)
-                    }
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    }) => Some(*points),
                     _ => None,
                 },
             )
@@ -2122,7 +2128,7 @@ fn assert_reads_with_beside(
     let start = printed("go{}()");
     assert_eq!(
         leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
-        [(start.clone(), vec![], Some(point))],
+        [(start.clone(), vec![], Some(OpenPoints::from(point)))],
         "{application}: strict"
     );
     let mut readings = readings;
@@ -2676,7 +2682,7 @@ fn assert_reads_total(
     assert!(
         matches!(
             &leaf.halt_reason,
-            HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+            HaltReason::Simplification(SimplificationError::OpenPoint { points: stopped, .. })
                 if *stopped == point
         ),
         "{application}: strict: {:#?}",
@@ -2927,7 +2933,7 @@ fn a_length_above_255_is_the_number_of_code_points() {
         );
         let strict = strict_leaves(&execution(&coupled, "go{}()", ReadingMode::Strict));
         assert!(
-            strict.len() == 1 && strict[0].2 == Some(halt),
+            strict.len() == 1 && strict[0].2 == Some(halt.into()),
             "{application}: strict: {strict:?}"
         );
     }
@@ -3244,8 +3250,8 @@ fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf>
         .zip(&result.leaves)
         .map(|((term, readings, point), leaf)| {
             let point = point.or(match &leaf.halt_reason {
-                HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                    Some(*point)
+                HaltReason::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+                    Some(*points)
                 }
                 _ => None,
             });
@@ -3303,7 +3309,7 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
         let strict = strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict));
         if overlapping {
             assert!(
-                strict.len() == 1 && strict[0].2 == Some(point),
+                strict.len() == 1 && strict[0].2 == Some(point.into()),
                 "{application}: strict: {strict:?}"
             );
         } else {
@@ -3499,7 +3505,9 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                 [(
                     printed(initial),
                     vec![],
-                    Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+                    Some(OpenPoints::from(
+                        OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                    ))
                 )],
                 "{application}: strict"
             );
@@ -3652,7 +3660,11 @@ fn a_requires_false_in_every_reading_of_a_point_it_reads_does_not_stop() {
     let contrast = format!("andBool{{}}({reader}, {t})");
     assert_eq!(
         strict_from_go(&contrast),
-        vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+        vec![(
+            start(&contrast),
+            vec![],
+            Some(OpenPoints::from(OpenPoint::INT_POW_NEGATIVE))
+        )],
         "{contrast}"
     );
 }
@@ -3687,7 +3699,11 @@ fn a_rule_refuted_past_a_stop_read_as_undecided_does_not_stop() {
     let contrast = format!("andBool{{}}({discarded}, {t})");
     assert_eq!(
         strict_from_go(&contrast),
-        vec![(start(&contrast), vec![], Some(OpenPoint::INT_POW_NEGATIVE))],
+        vec![(
+            start(&contrast),
+            vec![],
+            Some(OpenPoints::from(OpenPoint::INT_POW_NEGATIVE))
+        )],
         "{contrast}"
     );
 }
@@ -3723,7 +3739,7 @@ fn an_equation_condition_false_in_every_reading_still_stops_an_over_stop() {
     let f = r#"\dv{SortBool{}}("false")"#;
     assert_eq!(
         points(&format!("andBool{{}}({reader}, {f})")),
-        [Some(OpenPoint::INT_POW_NEGATIVE)]
+        [Some(OpenPoints::from(OpenPoint::INT_POW_NEGATIVE))]
     );
     // With no equation that applies, `f(0)` of the partial `f` is opaque, defined or not, so
     // the rule may apply at `go()` with a right-hand side that has no value: the run stops
@@ -3731,7 +3747,9 @@ fn an_equation_condition_false_in_every_reading_still_stops_an_over_stop() {
     // and at no point of the condition.
     assert_eq!(
         points(f),
-        [Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)],
+        [Some(OpenPoints::from(
+            OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+        ))],
         "the condition false alone stops at no point of its own"
     );
 }
@@ -3863,7 +3881,10 @@ fn a_requires_not_ceil_of_a_stopped_application_stops_and_is_not_refuted() {
     ] {
         assert_eq!(
             strict_from_go_predicate(axioms, &predicate),
-            [((start.clone(), vec![], Some(point)), false)],
+            [(
+                (start.clone(), vec![], Some(OpenPoints::from(point))),
+                false
+            )],
             "{predicate}"
         );
         let refuted = refuted_beside(&predicate);
@@ -3899,7 +3920,11 @@ fn a_requires_bool_neither_true_nor_false_of_a_stopped_application_stops() {
     assert_eq!(
         strict_from_go_predicate("", &neither),
         [(
-            (start.clone(), vec![], Some(OpenPoint::INT_POW_NEGATIVE)),
+            (
+                start.clone(),
+                vec![],
+                Some(OpenPoints::from(OpenPoint::INT_POW_NEGATIVE))
+            ),
             false
         )],
         "{neither}"
@@ -4062,7 +4087,9 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality(
             [(
                 format!("{:?}", internal_term(&definition, start)),
                 vec![],
-                Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+                Some(OpenPoints::from(
+                    OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                ))
             )],
             "{wrap}: strict"
         );
@@ -4405,7 +4432,9 @@ fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_witho
             [(
                 format!("{:?}", internal_term(&definition, start)),
                 vec![],
-                Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+                Some(OpenPoints::from(
+                    OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                ))
             )],
             "{wrap}: strict"
         );
@@ -4680,7 +4709,7 @@ fn float_to_int_of_a_non_finite_operand_is_krusts_pick_unspecified() {
             // The end `go` wrote also records its count in default mode (re-pinned, ruling
             // a8); a strict run stops at the hook's own point first.
             let (readings, stop) = if mode == ReadingMode::Strict {
-                (vec![], Some(point))
+                (vec![], Some(OpenPoints::from(point)))
             } else {
                 (
                     vec![END_COUNT, ("float-to-int-non-finite", "unspecified")],
@@ -5082,7 +5111,7 @@ fn absolute_value_and_negation_of_a_float_zero_read_their_points() {
         assert!(
             matches!(
                 &leaf.halt_reason,
-                HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                HaltReason::Simplification(SimplificationError::OpenPoint { points: stopped, .. })
                     if *stopped == point
             ),
             "{application}: strict: {:#?}",
@@ -5249,7 +5278,7 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
         assert!(
             matches!(
                 &leaf.halt_reason,
-                HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                HaltReason::Simplification(SimplificationError::OpenPoint { points: stopped, .. })
                     if *stopped == point
             ),
             "{application}: strict: {:#?}",
@@ -5513,7 +5542,7 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
         assert!(
             matches!(
                 &leaf.halt_reason,
-                HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                HaltReason::Simplification(SimplificationError::OpenPoint { points: stopped, .. })
                     if *stopped == point
             ),
             "{application}: strict: {:#?}",
@@ -5843,7 +5872,7 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
                     internal_term(&definition, &format!("{wrap}{{}}({application})"))
                 ),
                 vec![],
-                Some(point)
+                Some(OpenPoints::from(point))
             )],
             "{application}: strict"
         );
@@ -6077,7 +6106,7 @@ fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
     total_replacement_at(
         6,
         "",
-        Some(point),
+        Some(point.into()),
         &[("replaceat-empty-off-range", "description")],
         Some(bytes("abcde")),
     );
@@ -6091,7 +6120,7 @@ fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
 fn total_replacement_at(
     index: i64,
     source: &str,
-    stop: Option<OpenPoint>,
+    stop: Option<OpenPoints>,
     readings: &[(&'static str, &'static str)],
     value: Option<String>,
 ) {
@@ -6206,7 +6235,7 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
     let start = format!("{:?}", internal_term(&read, "go{}()"));
     assert_eq!(
         strict_leaves(&run(&read, "go{}()", ReadingMode::Strict)),
-        [(start, vec![], Some(point))],
+        [(start, vec![], Some(OpenPoints::from(point)))],
         "{application} strict"
     );
     assert_eq!(
@@ -6234,7 +6263,7 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
         let start = format!("{:?}", internal_term(&definition, "go{}()"));
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
-            [(start, vec![], Some(point))],
+            [(start, vec![], Some(OpenPoints::from(point)))],
             "{conditional} strict"
         );
         let default = leaves(&run(&definition, "go{}()", ReadingMode::Default));
@@ -6832,7 +6861,9 @@ fn a_list_read_whose_open_region_the_path_excludes_is_decided_exactly() {
         [(
             format!("{:?}", internal_term(&definition, "goL{}(V:SortList{})")),
             vec![],
-            Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+            Some(OpenPoints::from(
+                OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+            ))
         )],
         "strict"
     );
@@ -7078,7 +7109,7 @@ fn a_memoised_condition_that_read_an_open_point_reads_it_again_on_every_path() {
     assert_eq!(request(ReadingMode::Default), read);
     assert_eq!(
         request(ReadingMode::Strict),
-        RequestAnswer::Open(OpenPoint::INT_POW_NEGATIVE)
+        RequestAnswer::Open(OpenPoint::INT_POW_NEGATIVE.into())
     );
     assert_eq!(request(ReadingMode::Default), read);
 }
@@ -7181,8 +7212,8 @@ mod cell_set_overlap {
     enum Halt {
         /// A step with no successor (`HaltReason::Trivial`), naming its rule.
         Undefined(Option<String>),
-        /// The open point of a parameter, taking no reading of it.
-        Open(OpenPoint),
+        /// The open points of parameters, taking no reading of them.
+        Open(k_rust_backend::open_point::OpenPoints),
         /// Any other halt (no rule applies).
         Other,
     }
@@ -7217,8 +7248,9 @@ mod cell_set_overlap {
                     match &leaf.halt_reason {
                         HaltReason::Trivial { rule_id, .. } => Halt::Undefined(rule_id.clone()),
                         HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                            point, ..
-                        }) => Halt::Open(*point),
+                            points,
+                            ..
+                        }) => Halt::Open(*points),
                         _ => Halt::Other,
                     },
                 )
@@ -7272,7 +7304,7 @@ mod cell_set_overlap {
             [(
                 printed(&definition, &two(1, 1)),
                 vec![],
-                Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT)
+                Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT.into())
             )]
         );
         // Each end a rule wrote (`joined` by `join`, `done` by `fallback`) asks its count:
@@ -7326,7 +7358,11 @@ mod cell_set_overlap {
         );
         assert_eq!(
             run(&definition, &two(1, 1), ReadingMode::Strict),
-            [(start, vec![], Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT))]
+            [(
+                start,
+                vec![],
+                Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+            )]
         );
         // The end `join` wrote asks its count (re-pinned, ruling a8).
         let joined = printed(&definition, &top("joined{}()", &[1, 2]));
@@ -7455,7 +7491,7 @@ mod set_overlap_readings {
         String,
         Vec<String>,
         Vec<(&'static str, &'static str)>,
-        Option<(String, OpenPoint)>,
+        Option<(String, k_rust_backend::open_point::OpenPoints)>,
     );
 
     fn leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
@@ -7478,10 +7514,10 @@ mod set_overlap_readings {
                         k_rust_backend::rewrite::HaltReason::Indeterminate(
                             k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
                                 rule_id,
-                                point,
+                                points,
                                 ..
                             },
-                        ) => Some((rule_id.to_string(), *point)),
+                        ) => Some((rule_id.to_string(), *points)),
                         _ => None,
                     },
                 )
@@ -7525,10 +7561,10 @@ mod set_overlap_readings {
     const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
 
     /// A strict stop before the step of `rule` at rule-blocks-with-undefined-result.
-    fn blocked(rule: &str) -> Option<(String, OpenPoint)> {
+    fn blocked(rule: &str) -> Option<(String, k_rust_backend::open_point::OpenPoints)> {
         Some((
             rule.to_owned(),
-            OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+            OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT.into(),
         ))
     }
 
@@ -7553,7 +7589,7 @@ mod set_overlap_readings {
         let definition = definition();
         let initial = format!("pickI{{}}({}, isetItem{{}}({}))", int(1), int(1));
         let start = printed(&definition, &initial);
-        let stopped = || Some(("pick-i".to_owned(), POINT));
+        let stopped = || Some(("pick-i".to_owned(), POINT.into()));
         assert_eq!(
             run(&definition, &initial, ReadingMode::Strict),
             [(start.clone(), vec![], vec![], stopped())]
@@ -7694,7 +7730,7 @@ mod set_overlap_readings {
             (kept(1), vec![], vec![super::END_COUNT, CARRIES], None),
             (kept(2), vec![], vec![super::END_COUNT, CARRIES], None),
         ]);
-        let stopped = || Some(("drop-i".to_owned(), POINT));
+        let stopped = || Some(("drop-i".to_owned(), POINT.into()));
         assert_eq!(
             run(&definition, &initial, ReadingMode::Strict),
             [(start.clone(), vec![], vec![], stopped())]
@@ -8292,7 +8328,7 @@ mod set_overlap_readings {
                 start.clone(),
                 vec![],
                 vec![],
-                Some(("meet-t".to_owned(), POINT))
+                Some(("meet-t".to_owned(), POINT.into()))
             )]
         );
         let result = executed(&definition, &coinciding, ReadingMode::Default);
@@ -8328,7 +8364,7 @@ mod set_overlap_readings {
         };
         let refuted = subject(2);
         let start = printed(&definition, &refuted);
-        let stopped = || Some(("drop-t".to_owned(), POINT));
+        let stopped = || Some(("drop-t".to_owned(), POINT.into()));
         assert_eq!(
             run(&definition, &refuted, ReadingMode::Strict),
             [(start.clone(), vec![], vec![], stopped())]
@@ -8347,7 +8383,7 @@ mod set_overlap_readings {
                 printed(&definition, &matching),
                 vec![],
                 vec![],
-                Some(("drop-t".to_owned(), POINT))
+                Some(("drop-t".to_owned(), POINT.into()))
             )]
         );
         assert_eq!(

@@ -596,8 +596,9 @@ pub(crate) enum UndecidedCause {
     /// literal (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it
     /// denotes at most one element), in work that withholds the point or in a strict run that
     /// stops at it. The readings with (b) may refute the constraints, so the caller ends
-    /// undecided at the point.
-    Point(crate::open_point::OpenPoint),
+    /// undecided at the point. Work that stopped at several points together is undecided at
+    /// their set.
+    Point(crate::open_point::OpenPoints),
     /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
     /// per-query timeout or resource limit among them), there is no solver, or it refused the
     /// query (an untranslatable predicate, a fault, a rejected script). The payload is that
@@ -612,9 +613,9 @@ impl UndecidedCause {
     /// ([`IndeterminateReason::Smt`]).
     pub(crate) fn reason(self, rule_id: String) -> super::IndeterminateReason {
         match self {
-            Self::Point(point) => super::IndeterminateReason::OpenPoint {
+            Self::Point(points) => super::IndeterminateReason::OpenPoint {
                 rule_id,
-                point,
+                points,
                 at: super::OpenPointAt::Step,
             },
             Self::Solver(error) => super::IndeterminateReason::Smt { rule_id, error },
@@ -643,7 +644,7 @@ pub(crate) fn solver_refutation(
                 Err(error) => error,
             };
             Refutation::Undecided(if crate::hookless::unread_since(unread) {
-                UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
+                UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
             } else {
                 UndecidedCause::Solver(error)
             })

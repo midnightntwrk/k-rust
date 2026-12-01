@@ -1059,7 +1059,7 @@ fn request_literal_readings(
 /// `point`, taking no reading of it (the `open(<parameter>)` halt).
 fn open_initial_state(state: SearchState, point: OpenPoint) -> IncompleteSearch {
     let error = crate::simplify::SimplificationError::OpenPoint {
-        point,
+        points: point.into(),
         term: state.pattern.term.clone(),
     };
     IncompleteSearch::Simplification { state, error }
@@ -2246,7 +2246,7 @@ fn initial_state_definedness(
     }
     if let Some(point) = stopped {
         return Ok(Err(SimplificationError::OpenPoint {
-            point,
+            points: point,
             term: state.pattern.term.clone(),
         }));
     }
@@ -3825,7 +3825,7 @@ fn match_search_result(
             matches: Vec::new(),
             undecided: Some(PatternMatchError::Simplification(
                 SimplificationError::OpenPoint {
-                    point,
+                    points: point,
                     term: subject.term.clone(),
                 },
             )),

@@ -804,13 +804,14 @@ mod cli {
 }
 
 /// The final configurations and readings of a depth-0 run of `pattern`, an internalized start,
-/// in reading mode `mode`: each leaf's term and readings, and the parameter of the open point it
-/// stopped at, before a step or in the simplification of its state.
+/// in reading mode `mode`: each leaf's term and readings, and the parameters of the open points
+/// it stopped at as the set writes them (one point's name alone, where it stopped at one), before
+/// a step or in the simplification of its state.
 fn depth_zero(
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     pattern: k_rust::k_rust_backend::rewrite::Pattern,
     mode: ReadingMode,
-) -> Vec<(String, Vec<&'static str>, Option<&'static str>)> {
+) -> Vec<(String, Vec<&'static str>, Option<String>)> {
     depth_zero_named(definition, pattern, mode, &[])
 }
 
@@ -820,7 +821,7 @@ fn depth_zero_named(
     pattern: k_rust::k_rust_backend::rewrite::Pattern,
     mode: ReadingMode,
     named: &[&str],
-) -> Vec<(String, Vec<&'static str>, Option<&'static str>)> {
+) -> Vec<(String, Vec<&'static str>, Option<String>)> {
     use k_rust::k_rust_backend::open_point::NamedReadings;
     use k_rust::k_rust_backend::rewrite::{
         ExecutionOptions, HaltReason, IndeterminateReason, execute,
@@ -846,9 +847,9 @@ fn depth_zero_named(
                 .map(|reading| reading.parameter)
                 .collect(),
             match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                    Some(point.parameter_name())
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+                | HaltReason::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+                    Some(points.to_string())
                 }
                 _ => None,
             },
@@ -949,7 +950,7 @@ fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
     assert!(
         !strict_application.is_empty()
             && strict_application.iter().all(|(_, readings, stopped)| {
-                readings.is_empty() && *stopped == Some("hookless-token-literal")
+                readings.is_empty() && stopped.as_deref() == Some("hookless-token-literal")
             }),
         "{strict_application:#?}"
     );
@@ -1002,7 +1003,7 @@ fn a_strict_run_granted_the_literal_reading_halts_at_the_next_point() {
         !ungranted.is_empty()
             && ungranted
                 .iter()
-                .all(|(_, _, stopped)| *stopped == Some("hookless-token-literal")),
+                .all(|(_, _, stopped)| stopped.as_deref() == Some("hookless-token-literal")),
         "{ungranted:#?}"
     );
     let granted = application(&["kk:t440-hookless-token-dv#distinct-elements"]);
@@ -1011,7 +1012,7 @@ fn a_strict_run_granted_the_literal_reading_halts_at_the_next_point() {
     };
     assert_eq!(readings, &["hookless-token-literal"], "{granted:#?}");
     assert_eq!(
-        *stopped,
+        stopped.as_deref(),
         Some("constructor-term-value-count"),
         "{granted:#?}"
     );

@@ -788,7 +788,7 @@ fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<
         pattern: pattern.clone(),
         reason: IndeterminateReason::OpenPoint {
             rule_id: order.rule.clone(),
-            point: order.point,
+            points: order.point.into(),
             at: super::OpenPointAt::Step,
         },
     })
@@ -940,7 +940,7 @@ fn blocking_entry<'t>(
             // The emptiness query itself may need a reading the work does not take (a hookless
             // literal, `UndecidedCause::Point`), which no stop marks.
             let unread = match emptiness {
-                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point),
+                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point.into()),
                 Refutation::Undecided(UndecidedCause::Solver(_))
                 | Refutation::Refuted
                 | Refutation::NotRefuted => None,
@@ -970,11 +970,11 @@ fn blocking_entry<'t>(
     Ok(None)
 }
 
-/// The entry [`blocking_entry`] returned, with the point at which deciding its emptiness
+/// The entry [`blocking_entry`] returned, with the points at which deciding its emptiness
 /// stopped, taking no reading, if it did.
 struct BlockingEntry<'t> {
     entry: &'t TrivialApplication,
-    opened: Option<crate::open_point::OpenPoint>,
+    opened: Option<crate::open_point::OpenPoints>,
 }
 
 /// What a step's tests of `rule-blocks-with-undefined-result` ([`blocking_entry`]) leave to
@@ -1201,10 +1201,10 @@ fn clashes_at_every_instance(
 /// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
-    if let Some(point) = blocked.opened {
+    if let Some(points) = blocked.opened {
         return Some(IndeterminateReason::OpenPoint {
             rule_id,
-            point,
+            points,
             at: super::OpenPointAt::Step,
         });
     }
@@ -1214,7 +1214,7 @@ fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     }
     Some(IndeterminateReason::OpenPoint {
         rule_id,
-        point,
+        points: point.into(),
         at: super::OpenPointAt::Step,
     })
 }
@@ -1351,7 +1351,7 @@ fn with_set_variable_alternative(
             .first()
             .cloned()
             .expect("a rule binding a set variable applied"),
-        point: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE,
+        points: crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE.into(),
         at: super::OpenPointAt::Step,
     };
     let remainder = match remainder {
@@ -1716,7 +1716,7 @@ pub(crate) fn ask_owed_count(
         // [`ask_owed_count_at_end`]), so the stop stands at an end.
         stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
-            point,
+            points: point.into(),
             at: super::OpenPointAt::End,
         }),
         crate::path_facts::diagnostics(&facts),
@@ -1741,7 +1741,7 @@ pub(crate) fn ask_owed_count_at_end(
         // The stop stands at the end leaf, as every [`ask_owed_count`] stop does.
         stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
-            point,
+            points: point.into(),
             at: super::OpenPointAt::End,
         }),
         crate::path_facts::diagnostics(&crate::path_facts::since(mark)),
@@ -2904,7 +2904,7 @@ fn rewrite_step_any_ranked(
                                 pattern: remaining.into_pattern(),
                                 reason: IndeterminateReason::OpenPoint {
                                     rule_id: application.applied.unique_id.clone(),
-                                    point,
+                                    points: point.into(),
                                     at: super::OpenPointAt::Step,
                                 },
                             });

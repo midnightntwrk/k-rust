@@ -9,7 +9,7 @@
 //! the owise equation states nothing; where the sibling cannot match it runs on in both modes.
 
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::open_point::{NamedReadings, OpenPoint, ReadingMode, ReadingScope};
+use k_rust_backend::open_point::{NamedReadings, OpenPoint, OpenPoints, ReadingMode, ReadingScope};
 use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
 use k_rust_backend::rule::{ClassifiedAxiom, Predicate, PremiseReading};
 use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
@@ -200,7 +200,7 @@ fn printed(definition: &BackendDefinition, source: &str) -> String {
 
 /// The leaves of the run from d in `mode`, two steps deep: each leaf's term as the internal term
 /// prints, and the open point it halted at, if it did.
-fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option<OpenPoint>)> {
+fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option<OpenPoints>)> {
     run_from(definition, "Lbld{}()", mode)
         .into_iter()
         .map(|(term, point, _)| (term, point))
@@ -276,7 +276,7 @@ fn run_from(
     definition: &BackendDefinition,
     source: &str,
     mode: ReadingMode,
-) -> Vec<(String, Option<OpenPoint>, String)> {
+) -> Vec<(String, Option<OpenPoints>, String)> {
     run_from_naming(definition, source, mode, NamedReadings::default())
 }
 
@@ -286,7 +286,7 @@ fn run_from_naming(
     source: &str,
     mode: ReadingMode,
     named: NamedReadings,
-) -> Vec<(String, Option<OpenPoint>, String)> {
+) -> Vec<(String, Option<OpenPoints>, String)> {
     let subject = Pattern {
         term: internal_term(definition, source),
         constraints: Vec::new(),
@@ -308,8 +308,8 @@ fn run_from_naming(
         (
             format!("{:?}", leaf.pattern.term),
             match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                    Some(*point)
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. }) => {
+                    Some(*points)
                 }
                 _ => None,
             },
@@ -693,7 +693,9 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
             .collect::<Vec<_>>(),
         [(
             printed(&at_one, "Lblc{}()"),
-            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            Some(OpenPoints::from(
+                OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE
+            ))
         )],
         "strict"
     );
@@ -768,7 +770,9 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         run(&definition, ReadingMode::Strict),
         [(
             printed(&definition, "Lbld{}()"),
-            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            Some(OpenPoints::from(
+                OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE
+            ))
         )],
         "strict"
     );
@@ -787,7 +791,9 @@ fn assert_stops_strict_and_keeps_in_order(
 ) {
     let point = OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
     match simplified(definition, source, ReadingMode::Strict) {
-        Err(SimplificationError::OpenPoint { point: stopped, .. }) => {
+        Err(SimplificationError::OpenPoint {
+            points: stopped, ..
+        }) => {
             assert_eq!(stopped, point, "strict {source}");
         }
         other => panic!("strict {source}: {other:?}"),
@@ -893,7 +899,7 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         run(&at_a, ReadingMode::Strict),
         [(
             printed(&at_a, "Lbld{}()"),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
         )],
         "strict"
     );
@@ -909,7 +915,9 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         .collect::<Vec<_>>(),
         [(
             printed(&at_a, "Lbld{}()"),
-            Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            Some(OpenPoints::from(
+                OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE
+            ))
         )],
         "strict naming one-value"
     );
@@ -955,7 +963,7 @@ fn a_refutation_at_a_negative_position_rests_on_the_count() {
         run(&at_a, ReadingMode::Strict),
         [(
             printed(&at_a, "Lbld{}()"),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
         )],
         "strict"
     );
@@ -985,7 +993,11 @@ fn a_refutation_at_a_negative_position_rests_on_the_count() {
 fn run_with_readings(
     definition: &BackendDefinition,
     mode: ReadingMode,
-) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+) -> Vec<(
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+)> {
     run_with_readings_under(definition, mode, NamedReadings::default())
 }
 
@@ -995,7 +1007,11 @@ fn run_with_readings_under(
     definition: &BackendDefinition,
     mode: ReadingMode,
     named: NamedReadings,
-) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+) -> Vec<(
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+)> {
     let subject = Pattern {
         term: internal_term(definition, "Lbld{}()"),
         constraints: Vec::new(),
@@ -1021,11 +1037,11 @@ fn run_with_readings_under(
                 .map(|reading| (reading.parameter, reading.reading))
                 .collect(),
             match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                    Some(*point)
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. }) => {
+                    Some(*points)
                 }
-                HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                    Some(*point)
+                HaltReason::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+                    Some(*points)
                 }
                 _ => None,
             },
@@ -1083,13 +1099,16 @@ fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_be
         assert_eq!(strict.len(), 1, "{strict:?}");
         assert_eq!(
             (&strict[0].1, strict[0].2),
-            (&vec![], Some(OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY)),
+            (
+                &vec![],
+                Some(OpenPoints::from(OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY))
+            ),
             "{first} beside {second}"
         );
         assert_eq!(
             simplified(&definition, "Lblf{}(Lbla{}())", ReadingMode::Strict),
             Err(SimplificationError::OpenPoint {
-                point: OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY,
+                points: OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY.into(),
                 term: internal_term(&definition, "Lblf{}(Lbla{}())"),
             })
         );
@@ -1194,12 +1213,15 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     assert_eq!(strict.len(), 1, "{strict:?}");
     assert_eq!(
         (&strict[0].1, strict[0].2),
-        (&vec![], Some(OpenPoint::PRIORITY_NOT_A_NUMERAL))
+        (
+            &vec![],
+            Some(OpenPoints::from(OpenPoint::PRIORITY_NOT_A_NUMERAL))
+        )
     );
     assert_eq!(
         simplified(&definition, "Lblf{}(Lbla{}())", ReadingMode::Strict),
         Err(SimplificationError::OpenPoint {
-            point: OpenPoint::PRIORITY_NOT_A_NUMERAL,
+            points: OpenPoint::PRIORITY_NOT_A_NUMERAL.into(),
             term: internal_term(&definition, "Lblf{}(Lbla{}())"),
         })
     );
@@ -1210,7 +1232,7 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
         [(
             printed(&apart, "Lbld{}()"),
             vec![],
-            Some(OpenPoint::PRIORITY_NOT_A_NUMERAL)
+            Some(OpenPoints::from(OpenPoint::PRIORITY_NOT_A_NUMERAL))
         )]
     );
     assert_eq!(
@@ -1297,7 +1319,7 @@ fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer()
         [(
             printed(&signed, "Lbld{}()"),
             vec![],
-            Some(OpenPoint::PRIORITY_NOT_A_NUMERAL)
+            Some(OpenPoints::from(OpenPoint::PRIORITY_NOT_A_NUMERAL))
         )]
     );
     let digits = with("5");

@@ -609,7 +609,7 @@ impl<'a> Execution<'a> {
             }
             if let Some(point) = unread_start {
                 let failure = crate::simplify::SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: state.pattern.term.clone(),
                 };
                 leaves.push(state.leaf(
@@ -1282,7 +1282,7 @@ impl<'a> Execution<'a> {
         // on the count, and the state before the step is the leaf.
         Ok(stopped.map(|point| IndeterminateReason::OpenPoint {
             rule_id: applied.unique_id.clone(),
-            point,
+            points: point.into(),
             at: super::OpenPointAt::Step,
         }))
     }
@@ -1710,7 +1710,7 @@ impl<'a> Execution<'a> {
                 state.diagnostics.extend(&diagnostics);
                 if let (Ok(_), Some(point)) = (&verdict, stopped) {
                     let error = SimplificationError::OpenPoint {
-                        point,
+                        points: point.into(),
                         term: state.pattern.term.clone(),
                     };
                     return Err(Box::new(
@@ -3155,7 +3155,7 @@ impl<'a> Execution<'a> {
                 // point its normalization stopped at: whether the state has another is undecided.
                 if let Some(point) = checked.opened {
                     let error = SimplificationError::OpenPoint {
-                        point,
+                        points: point.into(),
                         term: state.pattern.term.clone(),
                     };
                     return Ok(Siblings::Undecided(Box::new((
@@ -3363,7 +3363,7 @@ impl<'a> Execution<'a> {
                 Ok(Ok(defined)) => defined,
                 Ok(Err(point)) => {
                     let error = SimplificationError::OpenPoint {
-                        point,
+                        points: point.into(),
                         term: state.pattern.term.clone(),
                     };
                     return Err(Box::new(
@@ -3690,14 +3690,14 @@ impl<'a> Execution<'a> {
     /// the step's undefined step (`parts`), with its transition rolled back; a defined one is
     /// returned, carrying its normalization, which its successor takes instead of repeating it.
     /// A normalization that stopped at a point without raising it ([`SuccessorCheck::opened`])
-    /// gives that point instead.
+    /// gives those points instead.
     fn normalize_candidates(
         &mut self,
         state: &ExecutionState,
         branches: Vec<AppliedRule>,
         offset: usize,
         parts: &mut Vec<UndefinedPart>,
-    ) -> Stoppable<Result<Vec<AppliedRule>, crate::open_point::OpenPoint>> {
+    ) -> Stoppable<Result<Vec<AppliedRule>, crate::open_point::OpenPoints>> {
         let depth = state.depth + 1;
         let mut defined = Vec::with_capacity(branches.len());
         for (candidate, mut applied) in branches.into_iter().enumerate() {
@@ -4931,7 +4931,7 @@ pub(crate) fn simplify_leaf_pattern(
         simplified => match (crate::open_point::stopped_since(&mark), simplified) {
             (Some(point), _) => {
                 return Ok(Err(SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: pattern.term.clone(),
                 }));
             }
@@ -4974,7 +4974,7 @@ pub(crate) struct UndefinedSuccessor {
 /// was; a failure beside a stop names the stop, as [`simplify_leaf_pattern`] does.
 fn raise_stopped<T>(
     value: Stoppable<Result<T, SimplificationError>>,
-    stopped: Option<crate::open_point::OpenPoint>,
+    stopped: Option<crate::open_point::OpenPoints>,
     term: &crate::term::Term,
 ) -> Stoppable<Result<T, SimplificationError>> {
     match (value, stopped) {
@@ -4983,7 +4983,7 @@ fn raise_stopped<T>(
             #[cfg(test)]
             PHASE_RAISES.set(PHASE_RAISES.get() + 1);
             Ok(Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }))
         }
@@ -5066,12 +5066,12 @@ pub(crate) struct SuccessorCheck {
     /// satisfiability a one-path proof's sequential step asks (`rewrite::step`). `None` when a
     /// phase failed or the constraint phase showed the successor undefined.
     pub(crate) constraints: Option<Vec<Predicate>>,
-    /// The point the run's scope stopped at during the normalization without raising it,
+    /// The points the run's scope stopped at during the normalization without raising them,
     /// where the successor was not shown undefined ([`normalize_successor`]): the check then
     /// shows nothing else. A caller that decides on whether the successor is defined stops at
-    /// the point; one that leaves the successor to its own normalization gives it nothing to
+    /// the points; one that leaves the successor to its own normalization gives it nothing to
     /// take, so that normalization meets the stop again and raises it.
-    pub(crate) opened: Option<crate::open_point::OpenPoint>,
+    pub(crate) opened: Option<crate::open_point::OpenPoints>,
 }
 
 impl SuccessorCheck {

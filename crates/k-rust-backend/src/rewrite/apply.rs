@@ -513,7 +513,7 @@ fn set_variable_answer(
     }
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
-        point,
+        points: point.into(),
         at: super::OpenPointAt::Step,
     }))
 }
@@ -536,7 +536,7 @@ fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
     }
     Some(IndeterminateReason::OpenPoint {
         rule_id: rule.attributes.unique_id.clone(),
-        point,
+        points: point.into(),
         at: super::OpenPointAt::Step,
     })
 }
@@ -555,7 +555,7 @@ fn axiom_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
         (point, crate::open_point::Answer::Open | crate::open_point::Answer::Withhold) => {
             Some(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
-                point,
+                points: point.into(),
                 at: super::OpenPointAt::Step,
             })
         }
@@ -636,17 +636,17 @@ pub(super) fn apply_rule_reporting(
     // point although its outcome may hold nothing the stopped work computed (a sub-case of a
     // split that stopped beside one that applies). Which parts of an outcome rest on the
     // stopped work is not tracked, so the stop is kept.
-    let open = |point| {
+    let open = |points| {
         RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
             rule_id: rule.attributes.unique_id.clone(),
-            point,
+            points,
             at: super::OpenPointAt::Step,
         })
     };
     Ok(
         match refuse_carried_uncomputed_applications(definition, attempt)? {
-            RuleAttempt::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                open(point)
+            RuleAttempt::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+                open(points)
             }
             attempt @ RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint { .. }) => attempt,
             RuleAttempt::NotApplicable => {
@@ -660,13 +660,13 @@ pub(super) fn apply_rule_reporting(
                 // still have a step there, witnessed by a larger set. The step names the point
                 // and gives no successors.
                 if crate::definedness::holds_set_variable(&rule.lhs) {
-                    open(crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE)
+                    open(crate::open_point::OpenPoint::REWRITE_FREE_SET_VARIABLE.into())
                 } else {
                     RuleAttempt::NotApplicable
                 }
             }
             attempt => match crate::open_point::stopped_since(&mark) {
-                Some(point) => open(point),
+                Some(points) => open(points),
                 None => attempt,
             },
         },
@@ -997,7 +997,7 @@ pub(super) fn apply_rule_with_match(
         if crate::literal::withheld(&rule.computed_attributes.open_literals) {
             return Ok(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
-                point: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+                points: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE.into(),
                 at: super::OpenPointAt::Step,
             }));
         }
@@ -1155,7 +1155,7 @@ fn apply_rule_phases(
         return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
-                point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
                 at: super::OpenPointAt::Step,
             },
         )));
@@ -1194,7 +1194,7 @@ fn apply_rule_phases(
         return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
-                point: symbol.attributes.constructor_count_point(),
+                points: symbol.attributes.constructor_count_point().into(),
                 at: super::OpenPointAt::Step,
             },
         )));
@@ -1437,7 +1437,7 @@ fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Opti
     }
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
         rule_id: context.rule.attributes.unique_id.clone(),
-        point: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+        points: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into(),
         at: super::OpenPointAt::Step,
     }))
 }

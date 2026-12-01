@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use k_rust_backend::{
     definition::BackendDefinition,
-    open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope},
+    open_point::{OpenPoint, OpenPoints, ParameterReading, ReadingMode, ReadingScope},
     rewrite::{
         ExecutionBranchMode, ExecutionOptions, HaltReason, IndeterminateReason, OpenPointAt,
         Pattern, execute_with_solver,
@@ -95,7 +95,7 @@ fn opaque_equals(definition: &BackendDefinition, value: &str) -> Predicate {
 type Checked = (
     Result<Validity, SmtError>,
     Vec<ParameterReading>,
-    Option<OpenPoint>,
+    Option<OpenPoints>,
 );
 
 /// `known` implies `checked`, asked of `solver` in a `mode` scope, or with no scope open.
@@ -155,7 +155,7 @@ fn assert_query_reads_the_literal(
         undecided_at(definition, &validity, value),
         "strict: {validity:?}"
     );
-    assert_eq!((readings, opened), (vec![], Some(POINT)), "strict");
+    assert_eq!((readings, opened), (vec![], Some(POINT.into())), "strict");
     let (validity, readings, opened) = check(&solver, None, known, checked);
     assert!(
         undecided_at(definition, &validity, value),
@@ -208,7 +208,7 @@ fn branches_on(halt: &HaltReason, atom: &Predicate) -> bool {
 fn stops_at_the_point(halt: &HaltReason) -> bool {
     matches!(
         halt,
-        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) if *point == POINT
+        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. }) if *points == POINT
     )
 }
 

@@ -11,7 +11,7 @@
 use k_rust_backend::{
     definition::BackendDefinition,
     matching::{MatchMode, MatchResult, UndecidedReason, match_terms_in_definition},
-    open_point::{OpenPoint, ReadingMode, ReadingScope},
+    open_point::{OpenPoint, OpenPoints, ReadingMode, ReadingScope},
     rewrite::{
         ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern, execute,
     },
@@ -77,7 +77,7 @@ const SCOPES: [Scope; 3] = [Scope::Strict, Scope::Default, Scope::Withholding];
 fn in_scope<T>(
     scope: Scope,
     body: impl FnOnce() -> T,
-) -> (T, Vec<(&'static str, &'static str)>, Option<OpenPoint>) {
+) -> (T, Vec<(&'static str, &'static str)>, Option<OpenPoints>) {
     let entered = match scope {
         Scope::Strict => ReadingScope::enter(ReadingMode::Strict),
         Scope::Default => ReadingScope::enter(ReadingMode::Default),
@@ -114,7 +114,10 @@ fn the_matcher_separates_the_two_zero_tokens_only_under_written_sign() {
     });
     assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
     assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None));
-    for (scope, stopped) in [(Scope::Strict, Some(POINT)), (Scope::Withholding, None)] {
+    for (scope, stopped) in [
+        (Scope::Strict, Some(OpenPoints::from(POINT))),
+        (Scope::Withholding, None),
+    ] {
         let (result, readings, opened) =
             in_scope(scope, || matched(&definition, &zero_pattern, &at("-0.0")));
         assert!(
@@ -206,7 +209,11 @@ fn the_unifier_keeps_the_equation_of_the_two_zero_tokens_for_the_predicate_layer
     assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None));
     let (result, readings, opened) = simplified(Scope::Strict);
     assert_eq!(result, Ok(equation.clone()), "strict");
-    assert_eq!((readings, opened), (vec![], Some(POINT)), "strict");
+    assert_eq!(
+        (readings, opened),
+        (vec![], Some(OpenPoints::from(POINT))),
+        "strict"
+    );
     let (result, readings, opened) = simplified(Scope::Withholding);
     assert_eq!(result, Ok(equation.clone()), "withholding");
     assert_eq!((readings, opened), (vec![], None), "withholding");
@@ -214,7 +221,11 @@ fn the_unifier_keeps_the_equation_of_the_two_zero_tokens_for_the_predicate_layer
 
 /// One leaf: its term as the internal term prints, its readings, and the open point it halted
 /// at, before a step or in the simplification of its state.
-type Leaf = (String, Vec<(&'static str, &'static str)>, Option<OpenPoint>);
+type Leaf = (
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+);
 
 fn leaves(result: &ExecutionResult) -> Vec<Leaf> {
     result
@@ -228,10 +239,12 @@ fn leaves(result: &ExecutionResult) -> Vec<Leaf> {
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    })
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
-                        point, ..
-                    }) => Some(*point),
+                        points, ..
+                    }) => Some(*points),
                     _ => None,
                 },
             )
@@ -281,7 +294,11 @@ fn the_rule_index_keeps_a_rule_apart_from_the_subject_only_at_the_zero_sign() {
     let negative = at("-0.0");
     assert_eq!(
         run(&definition, &negative, ReadingMode::Strict),
-        [(printed(&definition, &negative), vec![], Some(POINT))]
+        [(
+            printed(&definition, &negative),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         run(&definition, &negative, ReadingMode::Default),
@@ -394,7 +411,10 @@ fn a_map_with_the_two_zero_keys_is_defined_only_under_written_sign() {
         let (result, readings, opened) = simplified(Scope::Default, &predicate);
         assert_eq!(result, Ok(Predicate::True), "{keys:?}");
         assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None), "{keys:?}");
-        for (scope, stopped) in [(Scope::Strict, Some(POINT)), (Scope::Withholding, None)] {
+        for (scope, stopped) in [
+            (Scope::Strict, Some(OpenPoints::from(POINT))),
+            (Scope::Withholding, None),
+        ] {
             let (result, readings, opened) = simplified(scope, &predicate);
             assert!(
                 !matches!(result, Ok(Predicate::True | Predicate::False)),
@@ -485,10 +505,14 @@ fn a_zero_key_is_absent_from_a_map_of_the_other_zero_only_under_written_sign() {
     assert_eq!((readings, opened), (vec![WRITTEN_SIGN], None));
     let (result, readings, opened) = simplified(Scope::Strict, &absent);
     assert!(
-        matches!(&result, Err(SimplificationError::OpenPoint { point, .. }) if *point == POINT),
+        matches!(&result, Err(SimplificationError::OpenPoint { points, .. }) if *points == POINT),
         "strict: {result:?}"
     );
-    assert_eq!((readings, opened), (vec![], Some(POINT)), "strict");
+    assert_eq!(
+        (readings, opened),
+        (vec![], Some(OpenPoints::from(POINT))),
+        "strict"
+    );
     let (result, readings, opened) = simplified(Scope::Withholding, &absent);
     assert_eq!(result, Ok(absent.clone()), "withholding");
     assert_eq!((readings, opened), (vec![], None), "withholding");
