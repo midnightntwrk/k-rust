@@ -711,6 +711,25 @@ cites = "kk:t35-set-concat-overlap"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
 
+# Written value facts that leave an application with no allowed denotation (k-rust-a8's ruling Q1,
+# 2026-12-01): kk:t836-written-facts-no-denotation rules the no model and names it. kore.k answers
+# the interim KK-EQ-NO-MODEL (TICKETS.toml) until it names the id there.
+[[waiver]]
+check = "expectation"
+program = "texts/t836-written-facts-no-denotation/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "clauses (a), (b) and (c) of the ruling: f's tie of b and c, g's right side b or c under g's one-value sentence, and h's empty right side beside h's one-value sentence each leave the text with no model; kore.k answers its interim no-model ticket at the start's applications"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c180-tie-empty-beside-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
+
 # c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
 # unit law", case (b)) reaches its ruled end nomodel(kk:t100-ctor-unit), so the waiver is gone.
