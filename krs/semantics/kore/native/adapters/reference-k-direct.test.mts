@@ -86,9 +86,10 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, FINALS_UNDER_PREDICATE, moduleRefusal, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, MemoBackend, memoryHalt, runLeg,
-  INVALID_PARAMS, KORE_RPC_RUNTIME_ERROR, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
+  INVALID_PARAMS, KORE_RPC_RUNTIME_ERROR, LiveBackend, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type FormRefusal, type Opened, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
-import type { Calls } from "./calls.mts";
+import { Calls, type Lines } from "./calls.mts";
+import { signalOf } from "./reference-k-direct-run.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -788,5 +789,90 @@ describe("memoized calls", () => {
     expect(JSON.parse(sessions[0])).toEqual({ backend: "kore-rpc", module: "M", definition_sha256: "d".repeat(64), guard: "systemd-scope", stack: "8192" });
     expect(JSON.parse(sessions[1])).toMatchObject({ backend: "kore-exec", guard: "systemd-scope", stack: "8192" });
     expect(new Set(sessions).size).toBe(6);
+  });
+
+  // The live backend under the real guard, its tools stub scripts: one exits with a status of its
+  // own and a message, the others end themselves by a signal. Each call goes through Calls with kink
+  // answering `run`, so what the adapter states to kink is checked, not only the backend's return.
+  describe("a death by a signal is the host's: the call fails and states no reply", () => {
+    const made = (dir: string, name: string, body: string) => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, `#!/usr/bin/env bash\n${body}\n`);
+      fs.chmodSync(file, 0o755);
+      return file;
+    };
+    // The lines the adapter states to kink while `send` is made live, and what it threw.
+    const stated = async (send: () => Promise<unknown>) => {
+      const said: string[] = [];
+      const write = process.stdout.write;
+      process.stdout.write = ((chunk: string) => (said.push(String(chunk)), true)) as typeof process.stdout.write;
+      let thrown: unknown = null;
+      let reply: unknown = null;
+      try {
+        const lines = { next: async () => JSON.stringify({ run: true }) } as unknown as Lines;
+        reply = await new Calls(lines).call("session", "request", send);
+      } catch (e) {
+        thrown = e;
+      } finally {
+        process.stdout.write = write;
+      }
+      return { kinds: said.map((l) => Object.keys(JSON.parse(l))), reply, thrown };
+    };
+
+    test("the server's exit with its own status before it listens is its refusal, recorded; its death by SIGKILL or SIGSEGV is no reply, the failure naming the signal", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-signal-"));
+      try {
+        const refusing = made(dir, "refusing", 'echo "kore-rpc: Error (ErrorVerify): no such module" >&2; exit 1');
+        fs.mkdirSync(path.join(dir, "refused"));
+        const refused = new LiveBackend({ rpc: refusing, exec: refusing }, path.join(dir, "refused"), "definition.kore", "M");
+        const asked = await stated(() => refused.open());
+        expect(asked.thrown).toBeNull();
+        expect(asked.reply).toEqual({ refused: "kore-rpc: Error (ErrorVerify): no such module\n" });
+        expect(asked.kinds).toEqual([["call"], ["raw"]]);
+        for (const signal of ["KILL", "SEGV"]) {
+          const dying = made(dir, `dying-${signal}`, `ulimit -c 0; echo "loading" >&2; kill -${signal} $$`);
+          fs.mkdirSync(path.join(dir, signal));
+          const live = new LiveBackend({ rpc: dying, exec: dying }, path.join(dir, signal), "definition.kore", "M");
+          const died = await stated(() => live.open());
+          expect(died.thrown).toBeInstanceOf(Failure);
+          expect((died.thrown as Failure).code).toBe(1);
+          expect((died.thrown as Failure).message).toContain(`died by SIG${signal}`);
+          expect(died.kinds).toEqual([["call"]]);
+          await live.close();
+        }
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
+    test("kore-exec's exit with its own status is its reply, recorded; its death by SIGKILL is no reply", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-signal-"));
+      try {
+        const exiting = made(dir, "exiting", 'echo "kore-exec: Error" >&2; exit 1');
+        fs.mkdirSync(path.join(dir, "exited"));
+        const exited = new LiveBackend({ rpc: exiting, exec: exiting }, path.join(dir, "exited"), "definition.kore", "M");
+        const asked = await stated(() => exited.search("start", "pattern"));
+        expect(asked.thrown).toBeNull();
+        expect(asked.reply).toMatchObject({ exit: 1, output: null, stderr: "kore-exec: Error\n" });
+        expect(asked.kinds).toEqual([["call"], ["raw"]]);
+        const dying = made(dir, "dying", "ulimit -c 0; kill -KILL $$");
+        fs.mkdirSync(path.join(dir, "killed"));
+        const killed = new LiveBackend({ rpc: dying, exec: dying }, path.join(dir, "killed"), "definition.kore", "M");
+        const died = await stated(() => killed.search("start", "pattern"));
+        expect(died.thrown).toBeInstanceOf(Failure);
+        expect((died.thrown as Failure).message).toContain("died by SIGKILL");
+        expect(died.kinds).toEqual([["call"]]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
+    test("a status is a signal's only where it is 128 plus a signal's number: GHC's 251 at the heap bound and the ordinary statuses are not", () => {
+      expect(signalOf(137)).toBe("SIGKILL");
+      expect(signalOf(139)).toBe("SIGSEGV");
+      expect(signalOf(134)).toBe("SIGABRT");
+      expect(signalOf(143)).toBe("SIGTERM");
+      for (const status of [0, 1, 2, 124, 127, 128, 251, 255]) expect(signalOf(status)).toBeNull();
+    });
   });
 });

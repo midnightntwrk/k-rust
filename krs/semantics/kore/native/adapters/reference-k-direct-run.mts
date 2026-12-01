@@ -9,6 +9,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as net from "node:net";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Unavailable } from "./calls.mts";
@@ -132,6 +133,34 @@ export function memoryHalt(dir: string, name: string): Halt | null {
   return null;
 }
 
+// The signal a recorded status reports, if any. The guard's shell records `wait`'s status, which for
+// a child ended by a signal is 128 plus the signal's number; `timeout` passes its child's death on
+// by dying of the same signal. kore-rpc's and kore-exec's own failure statuses are below 128, or
+// GHC's 251 at the heap bound (memoryHalt), which is no signal's (128 + 123), so a status that is
+// 128 plus a signal's number is read as that signal's, named by its first name (SIGABRT, not its
+// alias SIGIOT).
+const SIGNAL_NAMES = new Map<number, string>();
+for (const [name, n] of Object.entries(os.constants.signals)) if (!SIGNAL_NAMES.has(n)) SIGNAL_NAMES.set(n, name);
+export function signalOf(status: number): string | null {
+  return status > 128 ? SIGNAL_NAMES.get(status - 128) ?? null : null;
+}
+
+// A recorded process that ended by the host rather than by its own exit fails the call, which then
+// gives no reply, so kink records none (calls.mts): a death by a signal (the kernel's OOM killer's
+// SIGKILL, a guard's or an operator's kill, a fault under this host's limits) or a stop at
+// LIFETIME_S (`timeout`'s 124). Neither is the backend's answer about its input, and a write-once
+// record of one would be served on every later compare. The failure names the signal and keeps the
+// end of the process's log.
+export function byTheHost(dir: string, name: string, what: string, status: number) {
+  const tail = () => {
+    const log = `${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`.slice(-4000);
+    return log ? `:\n${log}` : "";
+  };
+  const signal = signalOf(status);
+  if (signal !== null) fail(1, `${what} died by ${signal} (status ${status}): a host failure, not the backend's answer, so no reply is recorded${tail()}`);
+  if (status === 124) fail(1, `${what} outlived its lifetime of ${LIFETIME_S} s${tail()}`);
+}
+
 const exited = (p: ReturnType<typeof spawn>) =>
   new Promise<void>((resolve) => (p.exitCode !== null || p.signalCode !== null ? resolve() : p.once("exit", () => resolve())));
 
@@ -153,13 +182,21 @@ export class LiveBackend implements Backend {
     ]);
     const started = Date.now();
     for (;;) {
-      if (readIn(this.dir, "server.exit") !== null || this.server.exitCode !== null) {
+      if (readIn(this.dir, "server.exit") !== null || this.server.exitCode !== null || this.server.signalCode !== null) {
         await exited(this.server);
         const halt = memoryHalt(this.dir, "server");
         if (halt) return halt;
+        const status = readIn(this.dir, "server.exit")?.trim();
+        if (!status) {
+          const how = this.server.signalCode !== null ? `by ${this.server.signalCode}` : `with status ${this.server.exitCode}`;
+          fail(1, `the reference server's guard ended ${how} before the server's exit was recorded (${guard()}): no reply`);
+        }
+        // Only an exit with a status of the server's own is its refusal; a death by a signal or a
+        // stop at LIFETIME_S is the host's, and gives no reply (byTheHost).
+        byTheHost(this.dir, "server", "the reference server, loading DEF,", Number(status));
         // Scrubbed (scrubLog), so the recorded reason is the same at every run.
         const log = scrubLog(`${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`, this.dir, "kore-rpc");
-        return { refused: log || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
+        return { refused: log || `the server exited ${status} before it listened` };
       }
       if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
       const probe = spawnSync("bash", ["-c", `source "${repository}/scripts/reference-server-port.sh"; reference_server_port ${this.server.pid}`], { encoding: "utf8" });
@@ -219,7 +256,7 @@ export class LiveBackend implements Backend {
     if (exit === null) fail(1, `kore-exec's guard ended before its exit was recorded (${guard()})`);
     const halt = memoryHalt(this.dir, "exec");
     if (halt) return halt;
-    if (Number(exit.trim()) === 124) fail(1, `kore-exec's search outlived its lifetime of ${LIFETIME_S} s`);
+    byTheHost(this.dir, "exec", "kore-exec's search", Number(exit.trim()));
     return {
       exit: Number(exit.trim()), output: readIn(this.dir, "final.kore"),
       stderr: scrubLog(readIn(this.dir, "exec.stderr") ?? "", this.dir, "kore-exec"),
@@ -245,12 +282,21 @@ export const guardUsed = () => guardKind;
 // The limits this host gives every reference process, before any runs: the memory guard (guard():
 // the systemd scope where a user manager starts one, else the RLIMIT_AS fallback) and the stack
 // limit, the host's own as `ulimit -s` prints it (no process here sets one; they inherit this
-// process's limits under either guard). A process that ends before its server listens is read as
-// the backend's refusal (`refused`, whatever ended it), a search's exit and log are read, and an
-// allocation the address-space limit refuses or a stack the limit cuts can end either; a kill at
-// the scope's MemoryMax fails the run instead. So both are part of what a reply means, and they vary
+// process's limits under either guard). A server that exits with a status of its own before it
+// listens is read as the backend's refusal (`refused`), a search's exit and log are read, and an
+// allocation the address-space limit refuses or a stack the limit cuts can end either with such a
+// status; a kill at the scope's MemoryMax, any other death by a signal and a stop at LIFETIME_S fail
+// the call instead (memoryHalt, byTheHost). So both are part of what a reply means, and they vary
 // with the host: they are in every session's bytes (reference-k-direct.mts MemoBackend), and a
 // record made under one is never served under another.
+// GHC's own bound on a Haskell thread's stack, the RTS's -K, is not keyed, and needs no key: GHCRTS
+// does not set it, so it is the RTS default, 80% of the host's physical memory, which varies with
+// the host. A Haskell thread's stack is chunks of the GHC heap, so a stack that grows reaches the
+// heap bound -M8G (GHCRTS, a constant of this file and so of calls.identity) before -K wherever the
+// host has more than 10 GiB of physical memory, and the keyed guard (RLIMIT_AS at 24 GiB, or the
+// scope's MemoryMax of 16 GiB) is below -K wherever it has more than 30 GiB (20 GiB under the
+// scope). On such a host -K never ends a process first, so no reply depends on it; `stack` here
+// is the C stack limit (`ulimit -s`), a different bound.
 export type Limits = { guard: "systemd-scope" | "rlimit-as"; stack: string };
 let stackInForce: string | undefined;
 export function limits(): Limits {
