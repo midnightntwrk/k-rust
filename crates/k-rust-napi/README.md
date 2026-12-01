@@ -425,9 +425,12 @@ all three state the one hypothesis. It returns `{ text, hypothesis, applied, lef
 lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
 order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
 `applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
-`text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
-the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
-`macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
+`text` is the input. `left` lists each unmarked declaration it left, with a `mark` and a `reason`
+naming the symbol. `mark` is `hooked-symbol`, or the attribute `hook`, `sortInjection`,
+`anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias` or `alias-rec`, each
+showing the symbol evaluated; or `result-sort-hook`, for a declaration with no attribute whose
+result sort carries a `hook` attribute: the hook fixes that sort's elements, and the hypothesis
+would make the symbol one of the sort's generators. It throws, naming the sentence, at an unmarked declaration
 with an attribute it does not classify, and where a symbol it would mark heads an operand of an
 `\equals` on an axiom's spine, since the text then equates that symbol's applications; an
 equation whose other operand is headed by a `function` symbol, or one left, states that symbol's

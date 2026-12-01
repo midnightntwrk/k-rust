@@ -4242,7 +4242,8 @@ export interface KoreConstructorMarked {
 
 /**
  * One symbol declaration marked neither function nor constructor that `markFreeConstructors`
- * left so, because a mark of its own shows its applications are evaluated.
+ * left so: a mark of its own shows its applications are evaluated, or it carries no attribute and
+ * its result sort carries a sort hook, which fixes that sort's elements.
  */
 export interface KoreSymbolLeft {
   module: string
@@ -4251,10 +4252,13 @@ export interface KoreSymbolLeft {
   /** The symbol's name. */
   symbol: string
   /**
-   * What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`, `sortInjection`,
-   * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`, `alias-rec`).
+   * What shows it: `hooked-symbol` (the keyword), the name of an attribute of its own (`hook`,
+   * `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`,
+   * `alias-rec`), or `result-sort-hook` (its result sort's `hook` attribute).
    */
   mark: string
+  /** Why it is left, in words, naming the symbol (and for `result-sort-hook` the sort and hook). */
+  reason: string
 }
 
 /**
