@@ -135,6 +135,9 @@ t423-condnf-unread-apart-set-aside-taken = ["ends"]
 # counted among the forms the establishment covers.
 t423-condnf-nojunk-readforms-dropped-taken = ["ends"]
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
+# CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
+# (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
+t423-condnf-nojunk-inj-passed-taken = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
 ng-split-gate-dropped-taken = ["ends"]

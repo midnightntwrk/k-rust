@@ -6528,6 +6528,27 @@ module KORE-NATIVE
   //     text no model (native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel). The one-value
   //     form is covered only at a symbol with no sort arguments: its result sort is S only where
   //     it is a generator (njNoOther).
+  //   - no read sentence applies a symbol whose declared result is a sort parameter at an instance
+  //     whose result is S, or one that may be S (a sort variable in it) (njInjInto, rule
+  //     [t423-condnf-nojunk-inj]; k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a
+  //     soundness hole). The over-count test above counts the symbols whose declared result sort is
+  //     S (njNoOther, cycResIs) and passes inj over: its result is the parameter To, and an
+  //     injected element is left to the written subsort relation (sortHasBelow). That relation is
+  //     only what the subsort attributes write (kk:t399-inj-coherence-convention [ruling.kore] (4));
+  //     inj{E, S} applied in a read sentence is a symbol at S all the same, whatever pairs are
+  //     written, and its values are elements of S's carrier no generator need build. A symbol
+  //     applied to the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715,
+  //     which t399 [ruling.kore] (5) reads), so the read equation f(inj{E, S}(X)) = X alone, with
+  //     no one-value sentence of inj written, makes inj{E, S}(x) a nonempty set of S's elements at
+  //     every x of E, and f's values there tell them apart: with two apart elements of E,
+  //     \or{S}(a, \bottom{S}()) leaves the text no model, while the read sentence is an equation,
+  //     a covered form (native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel; before
+  //     CONDNFINJ the sentence was set aside there and the split answered a value at a text with
+  //     no model). The generators' carrier is a carrier for S only where every symbol a read
+  //     sentence applies at S is among the generators, so the set-aside fails wherever a read
+  //     sentence injects into S. Every parametric-result symbol but inj fails njNoOther already, so
+  //     the test is inj's in effect; it is written over every such symbol, the declaration's
+  //     result read at the instance (instResult), and needs no attribute.
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
   // [t423-condnf-unread] holds it as bearing.
@@ -6567,16 +6588,30 @@ module KORE-NATIVE
   rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
-  // element), each of a form the establishment covers.
+  // element), each of a form the establishment covers and none injecting into S (njInjInto).
   syntax Bool ::= njReadsAt(Map, KorePattern, List)   [function, total, symbol(njReadsAt)]
                 | njReadForms(Map, KoreSort, List)    [function, total, symbol(njReadForms)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
+                | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
+                | njInjIntoAll(Map, KoreSort, List)   [function, total, symbol(njInjIntoAll)]
+                | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
   rule njReadsAt(Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Sy, S, As)
   rule njReadsAt(_, _, _) => false [owise]
   rule njReadForms(_, _, .List) => true
   rule [t423-condnf-nojunk-readforms]: njReadForms(Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set) orBool njFormOk(P)) andBool njReadForms(Sy, S, L)
+    => (notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set) orBool (njFormOk(P) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Sy, S, L)
   rule njReadForms(Sy, S:KoreSort, ListItem(_) L) => njReadForms(Sy, S, L) [owise]
+  // An application, anywhere in the sentence, of a symbol whose declared result is a sort
+  // parameter, at an instance whose result is S or holds a sort variable.
+  rule njInjInto(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => njInjAt(S, {Sy:Map [ F ]}:>SymDecl, Ss) orBool njInjIntoAll(Sy, S, patList(Ps))
+    requires F in_keys(Sy)
+  rule njInjInto(Sy, S:KoreSort, P:KorePattern) => njInjIntoAll(Sy, S, subPatterns(P)) [owise]
+  rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)
+    => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)
+  rule njInjIntoAll(_, _, .List) => false
+  rule njInjIntoAll(Sy, S:KoreSort, ListItem(P:KorePattern) L) => njInjInto(Sy, S, P) orBool njInjIntoAll(Sy, S, L)
+  rule njInjIntoAll(Sy, S:KoreSort, ListItem(_) L) => njInjIntoAll(Sy, S, L) [owise]
   // one value, either side, of a symbol with no sort arguments
   rule njFormOk(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) ) )) => true
