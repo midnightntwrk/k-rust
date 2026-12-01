@@ -1319,11 +1319,29 @@ reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point)
 # The mutations whose only named killer is one of the controls just waived (MUTATIONS.toml): each
 # mutant decides the unstated fact and answers a plain final, against the end by meaning; not
 # measured by a run when written. t493-unique-output-taken (c116), t401-relation-written-pairs-only
-# (c448) and t399-closure-unread (c700) keep another named killer and get no waiver. None is left:
+# (c448) and t399-closure-unread (c700) keep another named killer and get no waiver.
 # t413-off-relation-as-written-pair's (c442) and t423-held-dv-one-value-taken's (c51) went with
 # their controls' waivers (UNSTATED3, RULINGS2), and h3-keq-false-without-apart-fact's (c59),
 # c1-keys-by-spelling's (c66), t401-overload-unread's (c446) and t401-idem-unit-in-scope's (c447)
-# with theirs (UNSTG4; COLAND3 merged both removals).
+# with theirs (UNSTG4; COLAND3 merged both removals). C446 (2026-12-02) restores c446's expectation
+# waiver and t401-overload-unread's with it: the batch-2 merge into 3a (RESTACK3) regressed c446 to
+# the ticket; UNSTG4 had it at its end; fixed forward in lane C446.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c446-inj-ctor-overload/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "regressed by the batch-2 merge into 3a (RESTACK3); UNSTG4 had it at its end; fix forward in lane C446. By meaning c and e are out of t401's scope by the overload attribute, so whether c's and e's elements are inj{S,T}(a)'s is unstated; under t400's default the end is c cut by r's left side and e under W2's predicate cut by it, a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
+
+[[waiver]]
+check = "mutation"
+mutation = "t401-overload-unread"
+while_waived = ["native/controls/c446-inj-ctor-overload/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "regressed by the batch-2 merge into 3a (RESTACK3); UNSTG4 had it at its end; fix forward in lane C446. Depends on c446's waived expectation: the mutant keeps c in t401's scope, takes c and inj{S,T}(a) apart and answers {c}, against the conditioned list; once the waiver goes c446 kills it again"
 
 [[waiver]]
 check = "expectation"
