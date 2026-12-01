@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4178-kdjsonk-t838-literal-names-nesting.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+#   go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+#   nothing of s2j(S). The text's four rewrite axioms are of one priority, none with a requires:
+#   (1) go => c(s2j(L)), L the String [true,false,null]; (2) go => c(s2j(N)), N the String of ten [, {},
+#   and ten ]; (3) go => c(s2j(T)), T the String True; (4) go => d. The sorts and symbols are read as at
+#   c1304.
+#   The values. By kk:t838-string2json-valid-text-grammar (10) (settled), the literal names are true,
+#   false and null, lowercase, and no other; by (5) the grammars nest arrays and objects in values with no
+#   bound. L is an array of the three literal names and N an empty object inside ten arrays: each a JSON
+#   text, so s2j(L) and s2j(N) are each one term no sentence names (t475 (2), (4)). T is a literal name in
+#   another case (t838's statement names String2JSON("True"), no value): s2j(T) denotes nothing, c of it
+#   nothing (kk:t10-fn-innermost (2)), and (3) gives go no successor (kk:t03-applied-rule-blocks (2)).
+#   The strict end. go's successors are c(s2j(L)), c(s2j(N)) and d (kk:t02-step-successors), each final
+#   (kk:t06-final-configuration). The end is {c(s2j(L)), c(s2j(N)), d}, settled.
+#   What this control tells. A reader that takes the literal true in another case (the mutation
+#   t838-10-literal-case-taken, True for true) gives s2j(T) a value and none to s2j(L); one that bounds
+#   nesting below eleven loses c(s2j(N)).
+
+[inputs]
+DEF = { "$file" = "c4178-kdjsonk-t838-literal-names-nesting.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4178-KDJSONK-T838-LITERAL-NAMES-NESTING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"[true,false,null]\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"[[[[[[[[[[{}]]]]]]]]]]\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

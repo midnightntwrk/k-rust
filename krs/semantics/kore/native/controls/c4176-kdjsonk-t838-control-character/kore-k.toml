@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4176-kdjsonk-t838-control-character.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+#   go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+#   nothing of s2j(S). The text's three rewrite axioms are of one priority, none with a requires:
+#   (1) go => c(s2j(V)), V the String of a quotation mark, U+007F, the six characters \u00E9, the two
+#   characters \/ and a quotation mark (the KORE literal writes U+007F as \u007F and each reverse solidus
+#   as \\); (2) go => c(s2j(T)), T the String of a quotation mark, a, a tab (U+0009), b and a quotation
+#   mark; (3) go => d. The sorts and symbols are read as at c1304.
+#   The values. By kk:t838-string2json-valid-text-grammar (7) (settled), a string is quotation marks
+#   around code points other than U+0022, U+005C and U+0000 to U+001F, and escapes: a reverse solidus and
+#   one of " \ / b f n r t, or u and four hexadecimal digits of either case. V holds U+007F unescaped, the
+#   escape \u00E9 (uppercase hexadecimal digits) and the escape \/: a JSON text (t838's statement names
+#   String2JSON("\"\u007f\\u00E9\\/\"") as one value), so s2j(V) is one term no sentence names (t475 (2),
+#   (4)). T holds U+0009 unescaped (t838's statement names String2JSON("\"a\tb\""), no value): s2j(T)
+#   denotes nothing, c of it nothing (kk:t10-fn-innermost (2)), and (2) gives go no successor
+#   (kk:t03-applied-rule-blocks (2)).
+#   The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), each final
+#   (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
+#   What this control tells. A reader that admits a control character unescaped (the mutation
+#   t838-7-control-unescaped-taken) gives s2j(T) a value and ends {c(s2j(V)), c(s2j(T)), d}; one that reads
+#   hexadecimal digits of one case only (t838-7-hex-lowercase-only-taken) loses c(s2j(V)).
+
+[inputs]
+DEF = { "$file" = "c4176-kdjsonk-t838-control-character.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4176-KDJSONK-T838-CONTROL-CHARACTER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\\\\"\\\\x7f\\\\\\\\u00E9\\\\\\\\/\\\\\\\"\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
