@@ -101,7 +101,10 @@ incomplete = true
 # 2,782,346 polls (+49%); krust is cleared. The bound is 3900000, about 1.35 times the largest,
 # the margin argued above. It is raised so that these programs are measured while KRS's
 # DROPRESPERF makes that rule pay only where a residual is dropped; when it lands, re-measure and
-# lower the bound again.
+# lower the bound again. Lowered 2026-12-01 after DROPRESPERF (ca764fabaf): at that main, under the
+# same pinned build, c1781 ends at 1,989,859 polls and c1530 at 1,989,299 (DROPRESPERF took back
+# 945k of DROPRES's 913k; the rest over the earlier 1.87M is kore.k's growth since). The bound is
+# 2700000, about 1.35 times the largest.
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
 # reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
 # no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
@@ -115,7 +118,7 @@ memory_mb = 2048
 time_ms = 600000
 max_depth = 100000
 baseline_max_work = 1000
-baseline_max_polls = 3900000
+baseline_max_polls = 2700000
 work_factor = 4
 # The declared peak of one mutation's resolution (a load of the edited kore.k, nothing compiled or
 # run), which run --jobs charges each resolution instead of memory_mb. Measured 2026-11-30 on
