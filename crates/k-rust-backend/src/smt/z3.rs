@@ -1959,6 +1959,91 @@ mod tests {
         );
     }
 
+    /// [`APART_OCCURRENCE_TEXT`] with two unary constructors, `w` whose no confusion with itself
+    /// a written sentence states (form F3), and `v` of which none does.
+    const ONE_WAY_OCCURRENCE_TEXT: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol d{}() : SortS{} [constructor{}()]
+            symbol w{}(SortS{}) : SortS{} [constructor{}()]
+            symbol v{}(SortS{}) : SortS{} [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(c{}(), d{}())) []
+            axiom{} \implies{SortS{}}(\and{SortS{}}(w{}(X:SortS{}), w{}(Y:SortS{})), w{}(\and{SortS{}}(X:SortS{}, Y:SortS{}))) []
+        endmodule []"#;
+
+    /// The translation that names each occurrence apart keeps a free constructor's written
+    /// injectivity (kk:t396-ctor-attribute-alone (4), ruling a8): two occurrences of `w` may be
+    /// one element only where their arguments are, so `X = w(c()) ∧ X = w(d())`, with `c()` and
+    /// `d()` written apart, is unsatisfiable. The same of `v`, whose injectivity only
+    /// `constructor{}()`'s reading states, is satisfiable: the contrast that differs only in the
+    /// written sentence.
+    #[test]
+    fn a_fresh_translation_keeps_written_injectivity_of_a_constructor() {
+        let definition = BackendDefinition::internalize(
+            &parse_definition(ONE_WAY_OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let equals = |left: &str, right: &str| {
+            Predicate::Equals(term(&definition, left), term(&definition, right))
+        };
+        let fresh = |predicates: &[Predicate]| {
+            let query = solver
+                .prelude
+                .query_naming(
+                    predicates,
+                    &Substitution::new(),
+                    &[],
+                    false,
+                    Occurrences::Fresh,
+                )
+                .unwrap()
+                .unwrap();
+            solver.solve_query(&query, None).unwrap().unwrap()
+        };
+        for (constructor, expected) in [("w", Satisfiability::Unsat), ("v", Satisfiability::Sat)] {
+            assert_eq!(
+                fresh(&[
+                    equals("X:SortS{}", &format!("{constructor}{{}}(c{{}}())")),
+                    equals("X:SortS{}", &format!("{constructor}{{}}(d{{}}())")),
+                ]),
+                expected,
+                "{constructor}"
+            );
+        }
+        // At a variable argument, and below another occurrence of `w`.
+        assert_eq!(
+            fresh(&[
+                equals("X:SortS{}", "w{}(Z:SortS{})"),
+                equals("X:SortS{}", "w{}(c{}())"),
+                equals("Z:SortS{}", "d{}()"),
+            ]),
+            Satisfiability::Unsat
+        );
+        assert_eq!(
+            fresh(&[
+                equals("X:SortS{}", "w{}(w{}(c{}()))"),
+                equals("X:SortS{}", "w{}(w{}(d{}()))"),
+            ]),
+            Satisfiability::Unsat
+        );
+        // Two occurrences of `w(c())` may still be one element or two.
+        let x_wc = equals("X:SortS{}", "w{}(c{}())");
+        let y_wc = equals("Y:SortS{}", "w{}(c{}())");
+        let same = equals("X:SortS{}", "Y:SortS{}");
+        assert_eq!(
+            fresh(&[x_wc.clone(), y_wc.clone(), same.clone()]),
+            Satisfiability::Sat
+        );
+        assert_eq!(
+            fresh(&[x_wc, y_wc, Predicate::Not(Arc::new(same))]),
+            Satisfiability::Sat
+        );
+    }
+
     /// HM-40a3: a typed answer reports the provided hooks its preparation read to every claim
     /// it serves. The domain of a BN128 sum of two curve points is read off the hook's value
     /// (`builtin::hook_domain`), so the preparation of `\ceil(add(G, G))` evaluates
@@ -2907,10 +2992,12 @@ mod tests {
     fn a_rejected_script_the_translation_wrote_by_itself_is_a_defect_of_k_rust() {
         let definition = definition();
         let solver = Z3Solver::new(&definition).unwrap();
+        // Two variables: `U = U` is `\top` and writes no sort.
         let undeclared = Term::variable(Variable::new("U", Sort::simple("SortUndeclared")));
+        let other = Term::variable(Variable::new("W", Sort::simple("SortUndeclared")));
         assert!(every_query_is_rejected(
             &solver,
-            &[Predicate::Equals(undeclared.clone(), undeclared)]
+            &[Predicate::Equals(undeclared, other)]
         ));
     }
 
@@ -3188,11 +3275,12 @@ mod tests {
             Ok(Ok(ModelResult::Unsat))
         );
 
-        let opaque = Variable::new("Y", Sort::simple("SortS"));
-        let opaque_term = Term::variable(opaque.clone());
+        // Two variables: `Y = Y` is `\top` and names no variable.
+        let opaque_term = Term::variable(Variable::new("Y", Sort::simple("SortS")));
+        let other = Term::variable(Variable::new("Z", Sort::simple("SortS")));
         assert_eq!(
             solver.get_model(&ModelQuery::for_solver_tests(
-                &[Predicate::Equals(opaque_term.clone(), opaque_term)],
+                &[Predicate::Equals(opaque_term, other)],
                 &Substitution::new(),
             )),
             Ok(Ok(ModelResult::Unknown(APPROXIMATE_MODEL_REASON.into())))

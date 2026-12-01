@@ -543,6 +543,20 @@ pub struct TranslationState {
     /// The constant of each occurrence an [`Occurrences::Fresh`] translation named, declared
     /// beside the mappings with the apartness of their heads (`Self::occurrence_declarations`).
     occurrence_constants: Vec<OccurrenceConstant>,
+    /// The ground constructor terms whose one value a written equation establishes
+    /// ([`equated_constructor_terms`]): an [`Occurrences::Fresh`] translation names every
+    /// occurrence of one by one constant, kept in `equated_names`.
+    equated: Arc<FxHashSet<Term>>,
+    /// The one constant an [`Occurrences::Fresh`] translation gave the occurrences of each term
+    /// of `equated` it met.
+    equated_names: FxHashMap<Term, String>,
+    /// The argument functions an [`Occurrences::Fresh`] translation declared for the
+    /// occurrences of free constructors (`Self::state_occurrence_arguments`), by constructor
+    /// name, result sort, argument position and argument sort.
+    occurrence_arguments: BTreeMap<(Name, Sort, usize, Sort), String>,
+    /// How many more occurrences may have their arguments stated
+    /// (`Self::state_occurrence_arguments`).
+    occurrence_argument_budget: usize,
     /// An [`Occurrences::Fresh`] translation met an occurrence under a binder that mentions a
     /// bound variable, which no constant reads: the query is not posed.
     unread_occurrence: bool,
@@ -580,6 +594,11 @@ pub(crate) enum Occurrences {
     )]
     Fresh,
 }
+
+/// How many occurrences named afresh one query states the arguments of
+/// (`TranslationState::state_occurrence_arguments`); past it, an occurrence's arguments are left
+/// unstated, which weakens the query and rests on nothing.
+const OCCURRENCE_ARGUMENT_BUDGET: usize = 256;
 
 /// The constant an [`Occurrences::Fresh`] translation gives one occurrence: a free SMT constant
 /// of the occurrence's sort, which the solver may make equal to another occurrence's or not, so
@@ -663,6 +682,10 @@ impl TranslationState {
             occurrences: Occurrences::Shared,
             shared_owed: crate::term::ConstructorCountAsks::default(),
             occurrence_constants: Vec::new(),
+            equated: Arc::default(),
+            equated_names: FxHashMap::default(),
+            occurrence_arguments: BTreeMap::new(),
+            occurrence_argument_budget: OCCURRENCE_ARGUMENT_BUDGET,
             unread_occurrence: false,
             owing: FxHashMap::default(),
             foreign_text: false,
@@ -2115,7 +2138,9 @@ impl TranslationState {
     /// (`Occurrences`): a [`Occurrences::Shared`] translation keeps the readings owed, to be
     /// asked where a verdict rests on them, and gives `None`, the caller naming it as before; a
     /// [`Occurrences::Fresh`] one gives a constant of the occurrence's own, which rests on
-    /// nothing, and is `Approximate`. Under a binder whose variable the term mentions no constant
+    /// nothing, and is `Approximate`; one constant for every occurrence of a term whose one
+    /// value a written equation establishes (`Self::equated`), which rests on nothing either.
+    /// Under a binder whose variable the term mentions no constant
     /// reads the occurrence, and the query is not posed (`Self::unread_occurrence`).
     fn note_occurrence(&mut self, term: &Term) -> Option<SExpr> {
         let owed = self.owed_within(term);
@@ -2129,6 +2154,13 @@ impl TranslationState {
             }
             Occurrences::Fresh => {
                 self.approximate(Exactness::Approximate);
+                // A term whose one value a written equation establishes denotes one element in
+                // every reading, so all its occurrences are that element: one constant names
+                // them all ([`equated_constructor_terms`]).
+                let equated = self.equated.contains(term);
+                if equated && let Some(name) = self.equated_names.get(term) {
+                    return Some(SExpr::atom(name));
+                }
                 let variables = term.attributes().variables.to_btree_set();
                 if self
                     .bound_variables
@@ -2138,6 +2170,9 @@ impl TranslationState {
                     self.unread_occurrence = true;
                 }
                 let name = self.fresh_name();
+                if equated {
+                    self.equated_names.insert(term.clone(), name.clone());
+                }
                 let head = match term.kind() {
                     TermKind::Application { symbol, .. }
                         if symbol.attributes.head_role() == HeadRole::FreeConstructor =>
@@ -2146,13 +2181,94 @@ impl TranslationState {
                     }
                     _ => None,
                 };
+                let decomposes = head.as_ref().is_some_and(|head| {
+                    matches!(
+                        crate::term::head::ConstructorGround::of_decomposition(head),
+                        crate::term::head::ConstructorGround::WrittenAxiom
+                            | crate::term::head::ConstructorGround::ReadingFree
+                    )
+                });
                 self.occurrence_constants.push(OccurrenceConstant {
                     sort: term.sort(),
                     name: name.clone(),
                     head,
                 });
+                if decomposes {
+                    self.state_occurrence_arguments(term, &name);
+                }
                 Some(SExpr::atom(name))
             }
+        }
+    }
+
+    /// The injectivity of a free constructor at an occurrence named afresh (`name`, an
+    /// application `C(t̄)` of `term`): `(= (argᵢ name) tᵢ)` for each argument, with `argᵢ` a
+    /// fresh function of the constructor and position, declared once
+    /// (`Self::occurrence_arguments`). Two occurrences `C(s̄)` and `C(t̄)` that the solver makes
+    /// equal then have equal arguments, and a model may make them equal only where the arguments
+    /// are.
+    ///
+    /// kk:t396-ctor-attribute-alone (4) states the no confusion of `C` with itself,
+    /// `C(x̄) ∧ C(ȳ) → C(x̄ ∧ ȳ)`: an element of `C(x̄)` determines `x̄`, so the functions read
+    /// each element of the constructor's image back to its arguments, whichever element each
+    /// occurrence denotes and whatever elements its arguments denote at that occurrence (each
+    /// translated there, an occurrence among them named afresh in turn). The caller states it only
+    /// where its ground is no reading (`ConstructorGround::of_decomposition` is `WrittenAxiom` or
+    /// `ReadingFree`), so the query rests on none. An argument the translation does not read
+    /// leaves its position unstated, which weakens the query and rests on nothing.
+    ///
+    /// Bounded: the occurrences of a term shared in the term graph are named apart, so their
+    /// number may grow exponentially with the graph's depth. So an argument is read only where
+    /// its reading names no occurrence below its own root: one that owes nothing (read as the
+    /// translation reads it anywhere, memoized), or an occurrence of a constructor named
+    /// afresh, whose own arguments are stated in turn. At most
+    /// [`OCCURRENCE_ARGUMENT_BUDGET`] occurrences of one query have their arguments stated.
+    fn state_occurrence_arguments(&mut self, term: &Term, name: &str) {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+        else {
+            return;
+        };
+        if self.occurrence_argument_budget == 0 {
+            return;
+        }
+        self.occurrence_argument_budget -= 1;
+        for (index, argument) in arguments.iter().enumerate() {
+            if self.smt_sort(&term.sort()).is_err() || self.smt_sort(&argument.sort()).is_err() {
+                continue;
+            }
+            let value = if self.owed_within(argument).owes_nothing() {
+                self.translate_term(argument).ok()
+            } else {
+                match argument.kind() {
+                    TermKind::Application { symbol, .. }
+                        if symbol.attributes.one_value_rests_on_constructor_reading() =>
+                    {
+                        self.note_occurrence(argument)
+                    }
+                    _ => None,
+                }
+            };
+            let Some(value) = value else {
+                continue;
+            };
+            let key = (symbol.name.clone(), term.sort(), index, argument.sort());
+            let function = match self.occurrence_arguments.get(&key) {
+                Some(function) => function.clone(),
+                None => {
+                    let function = self.fresh_name();
+                    self.occurrence_arguments.insert(key, function.clone());
+                    function
+                }
+            };
+            let fact = SExpr::List(vec![
+                SExpr::atom("="),
+                SExpr::List(vec![SExpr::atom(function), SExpr::atom(name)]),
+                value,
+            ]);
+            // A fact that cannot be closed is left unstated, which rests on nothing.
+            let _ = self.record_source_fact(fact);
         }
     }
 
@@ -2163,8 +2279,9 @@ impl TranslationState {
     /// denotes, the two differ. That is asserted only where the ground of the distinctness is no
     /// reading (`ConstructorGround::WrittenAxiom` or `ReadingFree`): a pair apart by
     /// `constructor{}()`'s reading alone (`AttributeOnly`) is left unrelated, so the query rests
-    /// on no reading. Two occurrences of one constructor are left unrelated too: they may be one
-    /// element or two.
+    /// on no reading. Two occurrences of one constructor may be one element or two; where they
+    /// are one, their arguments are equal (`Self::state_occurrence_arguments`, whose argument
+    /// functions are declared here).
     fn occurrence_declarations(&mut self) -> Result<Vec<String>, TranslationError> {
         use crate::term::head::ConstructorGround;
         let mut declarations = Vec::with_capacity(self.occurrence_constants.len());
@@ -2173,6 +2290,13 @@ impl TranslationState {
                 "(declare-const {} {})",
                 occurrence.name,
                 self.smt_sort(&occurrence.sort)?
+            ));
+        }
+        for ((_, result, _, argument), function) in self.occurrence_arguments.clone() {
+            declarations.push(format!(
+                "(declare-fun {function} ({}) {})",
+                self.smt_sort(&result)?,
+                self.smt_sort(&argument)?
             ));
         }
         for (index, left) in self.occurrence_constants.iter().enumerate() {
@@ -3154,6 +3278,10 @@ pub struct SmtPrelude {
     unhooked_builtin_sorts: UnhookedSorts,
     #[cfg(any(feature = "z3", test))]
     source: Option<summary::Source>,
+    /// The definition's [`equated_constructor_terms`], which a query naming each occurrence
+    /// apart names by one constant each.
+    #[cfg(feature = "z3")]
+    equated: Arc<FxHashSet<Term>>,
 }
 
 /// A query without its predicates over a sort named `SortInt` or `SortBool` that the definition
@@ -3165,6 +3293,89 @@ struct ReadablePart {
     substitution: Substitution,
     checked: Vec<Predicate>,
     opaque: FxHashSet<Predicate>,
+}
+
+/// The ground constructor terms whose one value a written function equation establishes, so
+/// that each denotes exactly one element in every reading of kk:t400-ctor-functional (ruling
+/// a8, 2026-12-01): an equation `f(ā) = t` of `definition`'s function theory, with `f` written
+/// `function{}()` and `t` a ground application of a constructor whose at most one value would
+/// otherwise rest on a reading (`SymbolAttributes::one_value_rests_on_constructor_reading`).
+///
+/// A function's value has at most one element, whatever is read; where the equation's
+/// antecedent holds, `t` is that value, so `t` has at most one element, and the at least one
+/// element every reading gives a constructor term makes it exactly one. `t` is ground, so that
+/// one element is the same at every occurrence. The antecedent is known to hold only where
+/// nothing conditions the equation: no `requires` or `ensures` but `\top`, no existential,
+/// every argument of `ā` a domain value of a hooked sort (one element, its own; a hookless
+/// literal's element is open, kk:t440-hookless-token-dv), and no equation of the function
+/// tried before it (the first group of its priorities; a later one holds only where no earlier
+/// one applies). An equation resting on a reading of its K text or holding an open literal is
+/// left out, as a summary refuses it.
+///
+/// A simplification is no such equation: it is a claim about the function, and equates nothing
+/// by itself (kk:t217), so a term it equates with a function's value keeps its count open.
+#[cfg(feature = "z3")]
+fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> {
+    fn one_element(argument: &Term) -> bool {
+        match argument.kind() {
+            TermKind::DomainValue { .. } => !argument.holds_hookless_literal(),
+            TermKind::Injection { term, .. } => one_element(term),
+            TermKind::And(..)
+            | TermKind::Application { .. }
+            | TermKind::Variable(_)
+            | TermKind::Map { .. }
+            | TermKind::List { .. }
+            | TermKind::Set { .. } => false,
+        }
+    }
+    let theory = definition.function_theory();
+    let mut equated = FxHashSet::default();
+    for index in theory.keys() {
+        if *index == crate::rule::TermIndex::Variable {
+            continue;
+        }
+        let groups = crate::rule::applicable_groups(theory, index);
+        let Some(first) = groups.values().next() else {
+            continue;
+        };
+        for rule in first {
+            let unconditioned = |condition: &crate::condition::Condition| {
+                condition
+                    .iter()
+                    .all(|predicate| *predicate == Predicate::True)
+            };
+            if rule.attributes.simplification
+                || rule.attributes.rests_on_readings()
+                || !rule.computed_attributes.open_literals.is_empty()
+                || !rule.existentials.is_empty()
+                || !unconditioned(&rule.requires)
+                || !unconditioned(&rule.ensures)
+            {
+                continue;
+            }
+            let (
+                TermKind::Application {
+                    symbol, arguments, ..
+                },
+                RuleRhs::Term(value),
+            ) = (rule.lhs.kind(), &rule.rhs)
+            else {
+                continue;
+            };
+            if !symbol.attributes.declaration().declared_function
+                || !arguments.iter().all(one_element)
+                || !value.attributes().variables.is_empty()
+            {
+                continue;
+            }
+            if let TermKind::Application { symbol, .. } = value.kind()
+                && symbol.attributes.one_value_rests_on_constructor_reading()
+            {
+                equated.insert(value.clone());
+            }
+        }
+    }
+    equated
 }
 
 /// The sorts the SMT translation reads by their names as SMT-LIB's `Int` and `Bool`, `SortInt`
@@ -3420,6 +3631,8 @@ impl SmtPrelude {
         declarations.extend(assertions.into_iter().map(|lemma| lemma.assertion));
         #[cfg(any(feature = "z3", test))]
         let source = summary::Source::new(definition);
+        #[cfg(feature = "z3")]
+        let equated = Arc::new(equated_constructor_terms(definition));
         let unhooked = unhooked_builtin_sorts(definition);
         let prelude = |declarations| Self {
             declarations,
@@ -3431,6 +3644,8 @@ impl SmtPrelude {
             unhooked_builtin_sorts: unhooked.clone(),
             #[cfg(any(feature = "z3", test))]
             source: Some(source.clone()),
+            #[cfg(feature = "z3")]
+            equated: equated.clone(),
         };
         let reading_free = (!reading_dependent_lemmas.is_empty()).then(|| prelude(reading_free));
         Ok(ScopedPrelude {
@@ -3545,7 +3760,9 @@ impl SmtPrelude {
         })
     }
 
-    #[cfg(feature = "z3")]
+    /// [`Self::query_naming`] with one name per application (`Occurrences::Shared`), the tests'
+    /// query.
+    #[cfg(all(feature = "z3", test))]
     fn query(
         &self,
         known: &[Predicate],
@@ -3562,8 +3779,9 @@ impl SmtPrelude {
         )
     }
 
-    /// [`Self::query`], naming the occurrences of constructor applications whose at most one
-    /// value rests on a reading as `occurrences` says (`Occurrences`).
+    /// The query posing `checked` under `known` and `substitution`, naming the occurrences of
+    /// constructor applications whose at most one value rests on a reading as `occurrences` says
+    /// (`Occurrences`).
     #[cfg(feature = "z3")]
     fn query_naming(
         &self,
@@ -3577,6 +3795,7 @@ impl SmtPrelude {
         let mut translation = TranslationState::new();
         translation.congruence = self.congruence.clone();
         translation.occurrences = occurrences;
+        translation.equated = self.equated.clone();
         // The predicates over a sort named `SortInt` or `SortBool` that the definition does not
         // hook are abstracted (`TranslationState::opaque_predicates`), and the preparations,
         // which read terms of those names as SMT-LIB's `Int` and `Bool`, see only the others.
@@ -5951,8 +6170,10 @@ mod tests {
 
     #[test]
     fn abstracts_uninterpreted_terms_stably_and_preserves_their_sorts() {
+        // Not `X = X`, which is `\top` whatever `X` is and names nothing.
         let variable = Term::variable(Variable::new("X", Sort::simple("SortInt")));
-        let predicate = Predicate::Equals(variable.clone(), variable.clone());
+        let other = Term::variable(Variable::new("Y", Sort::simple("SortInt")));
+        let predicate = Predicate::Equals(variable.clone(), other);
         let mut translation = TranslationState::new();
 
         assert_eq!(
@@ -5960,7 +6181,7 @@ mod tests {
                 .translate_predicate(&predicate)
                 .unwrap()
                 .to_string(),
-            "(= SMT-1 SMT-1)"
+            "(= SMT-1 SMT-2)"
         );
         assert_eq!(translation.mappings.get(&variable), Some(&"SMT-1".into()));
         assert_eq!(variable.sort(), Sort::simple("SortInt"));
@@ -6094,12 +6315,14 @@ mod tests {
 
     #[test]
     fn exactness_rejects_free_variables_of_uninterpreted_sorts() {
+        // Two variables: `N = N` is `\top` and names no variable.
         let nat = Term::variable(Variable::new("N", Sort::simple("SortNat")));
+        let other = Term::variable(Variable::new("M", Sort::simple("SortNat")));
         let int = Term::variable(Variable::new("I", Sort::simple("SortInt")));
         let boolean = Term::variable(Variable::new("B", Sort::simple("SortBool")));
 
         assert_eq!(
-            translation_exactness(&[Predicate::Equals(nat.clone(), nat)]),
+            translation_exactness(&[Predicate::Equals(nat, other)]),
             Exactness::Approximate
         );
         assert_eq!(
@@ -6250,6 +6473,40 @@ mod tests {
         );
         assert!(default.readings().is_empty());
         assert_eq!(state(Exactness::Exact).exactness(), Exactness::Exact);
+        assert_eq!(default.readings(), [ONE_VALUE]);
+    }
+
+    /// Only a model read off a satisfiable answer rests on a query's exactness, so a query asks
+    /// what its operands owe where its model is read (`TranslatedQuery::model_mappings`), never
+    /// where it is built: building the query of an `Exact` translation that owes `one-value`
+    /// asks nothing, in either mode. Reading its model then asks it: a strict run stops at the
+    /// point and the query gives no model; a default run records `one-value` and gives it.
+    #[test]
+    fn a_query_asks_its_operands_constructor_count_only_where_its_model_is_read() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        use query::TranslatedQuery;
+        let symbol = Symbol::constructor("c", vec![], Sort::simple("SortS"));
+        let owed = crate::term::ConstructorCountAsks::of_symbol(&symbol.attributes);
+        let query = || {
+            let mut state = TranslationState::new();
+            state.owed_counts = owed;
+            TranslatedQuery::new(String::new(), SExpr::atom("true"), state)
+        };
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let built = query();
+        assert_eq!(strict.opened(), None);
+        assert_eq!(built.model_mappings(), None);
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        );
+        drop(strict);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let built = query();
+        assert!(default.readings().is_empty());
+        assert!(built.model_mappings().is_some());
         assert_eq!(default.readings(), [ONE_VALUE]);
     }
 

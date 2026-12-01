@@ -14,7 +14,13 @@ pub(crate) struct TranslatedQuery {
     base: String,
     checked: SExpr,
     mappings: BTreeMap<Term, String>,
+    /// The exactness the translation recorded, before the readings its operands owe
+    /// (`owed_counts`) are asked.
     exactness: Exactness,
+    /// The readings the operands the translation read as one value each owe
+    /// (`TranslationState::owed_counts`), asked only where a model is read
+    /// ([`Self::exactness`]).
+    owed_counts: crate::term::ConstructorCountAsks,
     foreign_text: bool,
     shared_owed: crate::term::ConstructorCountAsks,
 }
@@ -26,7 +32,8 @@ impl TranslatedQuery {
         Self {
             base,
             checked,
-            exactness: translation.exactness(),
+            exactness: translation.exactness,
+            owed_counts: translation.owed_counts,
             foreign_text: translation.foreign_text,
             shared_owed: translation.shared_owed,
             mappings: translation.mappings,
@@ -50,8 +57,16 @@ impl TranslatedQuery {
         &self.checked
     }
 
+    /// The translation's exactness (`TranslationState::exactness`). Only a model read off a
+    /// satisfiable answer rests on it: an `Unsat`, `Valid` or `Refuted` answer is a K answer
+    /// whatever the exactness. So the readings the operands owe are asked here, where a model is
+    /// read ([`Self::model_mappings`]), never at preparation: a query that reads no model, as
+    /// `\equals(c(), c())`'s validity, owes none of them.
     pub(crate) fn exactness(&self) -> Exactness {
-        self.exactness
+        match self.exactness {
+            Exactness::Exact if !self.owed_counts.read() => Exactness::Approximate,
+            exactness @ (Exactness::Exact | Exactness::Approximate) => exactness,
+        }
     }
 
     /// Whether the translation copied text it did not write itself into the query
@@ -93,6 +108,8 @@ mod tests {
             congruence: None,
             unhooked_builtin_sorts: super::super::UnhookedSorts::default(),
             source: None,
+            #[cfg(feature = "z3")]
+            equated: Arc::default(),
         }
     }
 
@@ -157,10 +174,12 @@ mod tests {
 
     #[test]
     fn a_query_with_a_free_variable_of_an_uninterpreted_sort_has_no_model_mappings() {
+        // Two variables: `N = N` is `\top` and names no variable.
         let n = variable("N", Sort::simple("SortNat"));
+        let m = variable("M", Sort::simple("SortNat"));
         let x = variable("X", int());
         let query = query(&[
-            Predicate::Equals(n.clone(), n),
+            Predicate::Equals(n, m),
             Predicate::Equals(x, integer("1")),
         ]);
 

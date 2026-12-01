@@ -1394,7 +1394,9 @@ mod tests {
         let prelude = crate::smt::SmtPrelude::from_definition(&definition).unwrap();
         let int = crate::term::Sort::simple("SortInt");
         for symbolic in [false, true] {
-            for count in [1, 2, 8, 32] {
+            // From two entries: at one, both orders build one term, and `\equals(φ, φ)` is
+            // `\top`, which reads no map.
+            for count in [2, 8, 32] {
                 let build = |indices: Vec<usize>| {
                     indices
                         .into_iter()
