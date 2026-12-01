@@ -998,6 +998,14 @@ cites = "kk:t835-bytes-end-written-form"
 ticket = "KK-WAVE0-S2-BYTES-END"
 reason = "the end is open on t790, and c(\\dv{SortB{}}(\"\\x02\\x01\")) under its decided default by-id (the symbol is LE, Int2Bytes(2, 258, LE), t180), the value written as its \\dv (t835, settled; gap G10); kore.k does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1338-t495-described-defined/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-ENUM\\\"\",\"String\"))" } }] }
+cites = "kk:t495-bytes-foreign-enum-value"
+ticket = "KK-WAVE0-S2-BYTES-ENUM"
+reason = "under t790's decided by-id le is no BYTES constant, and t495's decided described treats it as LE or BE, the text not saying which; 257's two low-order bytes are equal, so i2b(2, 257, le) is <01 01> under both (t180) and the default end is c(\\dv{SortB{}}(\"\\x01\\x01\")) (t835; gap G10); no kore.k rule computes described, nor reads where its two treatments agree, and it answers t495's ticket"
+
 # An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
 # the text settles a value through which data an unnamed value can be, the control states the text's
 # end, and kore.k's unnamed application there is a waiver under KK-UNNAMED-DATA (TICKETS.toml), never
