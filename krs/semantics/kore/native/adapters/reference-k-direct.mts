@@ -60,20 +60,22 @@
 //      rewrites keep its symbols, sorts and meaning, so a pattern reads against one as against the
 //      other), and the request's DEF is what the evidence's `definition_sha256` names.
 //      Then a third rewrite, which takes a named hypothesis (owner, 2026-11-29, "Hand-written
-//      controls become K-shaped; Haskell takes the named hypothesis meanwhile"): constructor{}()
-//      on each symbol declared neither function nor constructor whose own marks show no
-//      evaluation (markFreeConstructorsNative), so that the backend, which runs only K-shaped
-//      KORE, reads the text. That reads every such symbol as a free constructor, which the text
-//      may leave unstated: where the binding marked a symbol (`hypothesis` not null), every answer
-//      given on the text lists `assumes: ["free-constructors"]` (FREE_CONSTRUCTORS, the name
-//      agreed with kink; never the binding's string, which only the evidence line holds). The
-//      symbols it leaves unmarked, each with the mark that kept it (sortInjection, unit,
-//      anywhere, idem), are the evidence line's `left` and the metric form-free-constructors-left;
-//      those controls are KK-KSHAPE's (TICKETS.toml). A text it refuses (an unmarked symbol
-//      with an attribute it does not know, or a symbol to be marked that an axiom's \equals
-//      equates: c113-t407-not-meet-closed) stops step 0 as above: the server is given DEF after
-//      0a and 0b, and where it loads, the answer is adapter-refused with the binding's reason,
-//      which names the sentence.
+//      controls become K-shaped; Haskell takes the named hypothesis meanwhile"): the binding's
+//      markFreeConstructorsNative, which marks symbols declared neither function nor constructor
+//      as free constructors, so that the backend, which runs only K-shaped KORE, reads the text.
+//      The adapter takes that rewrite as the binding gives it. Which declarations it marks, which
+//      it leaves unmarked and why, and which texts it refuses are the binding's, documented with
+//      it (crates/k-rust-napi: src/form_rewrites.rs, README.md's markFreeConstructors, and
+//      typescript/index.ts's KoreHypothesisRewrite and KoreSymbolLeft), and this leg restates
+//      none of them. What it relies on is the binding's report: where the rewrite marked a symbol
+//      (`hypothesis` not null), the text run reads the marked symbols as free constructors, which
+//      DEF may leave unstated, so every answer given on it lists `assumes: ["free-constructors"]`
+//      (FREE_CONSTRUCTORS, the name agreed with kink; never the binding's string, which only the
+//      evidence line holds); where it marked none, the text run is DEF's own and no answer lists
+//      it. The declarations it leaves unmarked, as the binding reports them, are the evidence
+//      line's `left` and the metric form-free-constructors-left. A text it refuses stops step 0
+//      as above: the server is given DEF after 0a and 0b, and where it loads, the answer is
+//      adapter-refused with the binding's reason.
 //      The answer records the rewrites: a final's `metrics` counts them (formMetrics, reported by
 //      kink and compared by no view here), the reason of every other answer given after them ends
 //      with the same counts, and the evidence line (below) holds the lists in full.
@@ -284,6 +286,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
 import { Calls, callsOf, Lines, requestText, Stopped } from "./calls.mts";
+import type { KoreConstructorMarked, KoreSymbolLeft } from "../../../../../crates/k-rust-napi/typescript/index.ts";
 import {
   DEPTH, fail, Failure, guardUsed, limits, LiveBackend, memoryHalt, scrubLog, tools, Unavailable,
   type Backend, type Halt, type Limits, type Opened, type RpcReply, type SearchReply, type Tools,
@@ -325,10 +328,12 @@ export interface Binding extends FinalsBinding {
 // One side's report: a rewrite reached, at `rewrite` among its axiom's rewrites.
 export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
 export type DomainValuesAdded = { module: string; sentence: number; sort: string };
-// markFreeConstructors' reports: a symbol given constructor{}(), and one left unmarked with the mark
-// that keeps it from the hypothesis (sortInjection, unit, anywhere, idem, ..), as the binding names it.
-export type ConstructorMarked = { module: string; sentence: number; symbol: string; hypothesis: string };
-export type ConstructorLeft = { module: string; sentence: number; symbol: string; mark: string };
+// markFreeConstructors' reports, a declaration marked and one left unmarked, typed as the binding
+// types them (a type-only import, erased at run time): their fields and what each means are the
+// binding's, so a field it adds needs no edit here. The adapter counts both lists and writes them
+// whole to the evidence line, reading no field of either.
+export type ConstructorMarked = KoreConstructorMarked;
+export type ConstructorLeft = KoreSymbolLeft;
 export interface Marks {
   hypothesis: string | null; // the binding's name of the hypothesis, non-null exactly when a symbol was marked
   applied: ConstructorMarked[];
