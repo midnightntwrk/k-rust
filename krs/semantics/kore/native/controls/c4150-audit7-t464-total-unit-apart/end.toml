@@ -38,4 +38,4 @@ open = "kk:t464-total-attribute-alone"
 
 [default_end]
 defaults = { total-attribute-meaning = "at-least-one" }
-nomodel = "kk:t100-ctor-unit"
+nomodel = ["kk:t100-ctor-unit"]

@@ -42,4 +42,4 @@ no model against a final.
 '''
 
 [[end]]
-nomodel = "kk:t100-ctor-unit"
+nomodel = ["kk:t100-ctor-unit"]

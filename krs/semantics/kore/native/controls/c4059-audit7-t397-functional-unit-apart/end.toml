@@ -37,4 +37,4 @@ open = "kk:t397-functional-attribute-alone"
 
 [default_end]
 defaults = { functional-attribute-meaning = "functional-axiom" }
-nomodel = "kk:t100-ctor-unit"
+nomodel = ["kk:t100-ctor-unit"]
