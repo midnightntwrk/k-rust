@@ -5569,7 +5569,7 @@ module KORE-NATIVE
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18); the check
   // reads neither.
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(convCtx(ctxOf(St, At, Sy), St Hs), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -7786,6 +7786,57 @@ module KORE-NATIVE
                      \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
     => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)
   rule ctorEqShape(_, _, _) => false [owise]
+  // A constructor equation whose premise asks a free function symbol (k-rust-a8's ruling of
+  // 2026-12-02, UNSTG4 (4): SPLITGATE2 loosened to the denotation test). The sentence
+  // \forall X. \implies(\equals(X, F(..)), \equals(A, B)), read as above, where F carries
+  // function{}() and neither functional{}(), total{}() nor a hook (fnSym), states no one value
+  // (oneValueWhy), is applied by no other axiom of the scope, stated or rewrite, nor by the
+  // start, and occurs in neither A nor B. Then:
+  //   (b) it denies no model the other sentences leave: F at most one element (function{}()) and
+  //       no other sentence constraining it, any model of the others becomes one of the whole text
+  //       by taking F's value empty (the decided default rest, kk:t13-fn-no-equation: whether F's
+  //       application is none or one element is each interpretation's), where \equals(X, F(..))
+  //       fails at every X and the implication holds. The same models show it decides no fact
+  //       that applies no F: the fact keeps its truth in that model.
+  //   (a) no step of a branch applies it to a definite value: F occurs in no state (not in the
+  //       start, in no rewrite axiom, in no other equation, and not in A or B, the values the
+  //       sentence gives), so every split's terms apply no F, and where a step evaluates an
+  //       application of A's head the premise asks F's value, t13's rest, a request, and the
+  //       term stands (rule [t12-ctor-equation-undecided]), denoting its own element in every model.
+  // So it bears at most on which branch's condition holds, and the gate reads it as a read
+  // sentence (readSen, rule [t423-condnf-free-premise]); it still grows the closure. Every other
+  // constructor equation stays in the gate (c1286, c1287, c2066, c2067: a premise the theory
+  // decides or one kore.k does not evaluate). native/controls/c2068-kreadctor6-t12-premise-reading-bears.
+  syntax Ctx ::= freePremCx(Ctx, List, KorePattern)          [function, total, symbol(freePremCx)]   // the context, the axioms of the scope (Held items), the start
+  syntax List ::= freePremSens(List, Facts, List, KorePattern) [function, total, symbol(freePremSens)]
+  syntax Bool ::= freePrem(Facts, KorePattern, List, List, KorePattern) [function, total, symbol(freePrem)]   // facts, the sentence, its attributes, the axioms, the start
+                | freePremBy(Facts, KoreSymbolId, KorePattern, KorePattern, List, KorePattern) [function, total, symbol(freePremBy)]
+  syntax Int ::= heldApplying(List, KoreSymbolId)            [function, total, symbol(heldApplying)]
+  rule freePremCx(ectx(Fa, E, Q, U, Us), Hs, P:KorePattern) => ectx(Fa, E, Q, U, freePremSens(Us, Fa, Hs, P))
+  rule freePremCx(Cx, _, _) => Cx [owise]
+  rule freePremSens(.List, _, _, _) => .List
+  rule [t423-condnf-free-premise]: freePremSens(ListItem(stated(_, P:KorePattern, As)) Us, Fa, Hs, T:KorePattern) => ListItem(readSen(P)) freePremSens(Us, Fa, Hs, T)
+    requires freePrem(Fa, P, As, Hs, T)
+  rule freePremSens(ListItem(U) Us, Fa, Hs, T:KorePattern) => ListItem(U) freePremSens(Us, Fa, Hs, T) [owise]
+  rule freePrem(facts(Fu, Di, In, At, Sy), P:KorePattern, As, Hs, T:KorePattern)
+    => ctorEqAx(P, As, At, Sy) andBool freePremOf(facts(Fu, Di, In, At, Sy), P, Hs, T)
+  rule freePrem(_, _, _, _, _) => false [owise]
+  syntax Bool ::= freePremOf(Facts, KorePattern, List, KorePattern) [function, total, symbol(freePremOf)]
+  rule freePremOf(Fa, \forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( X , `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns) ) ,
+                     \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), Hs, T:KorePattern)
+    => freePremBy(Fa, F, A, B, Hs, T)
+  rule freePremOf(_, _, _, _) => false [owise]
+  rule freePremBy(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, A:KorePattern, B:KorePattern, Hs, T:KorePattern)
+    => fnSym(Sy, At, F)
+       andBool notBool symHas(At, F, #token("functional", "KoreId"))
+       andBool notBool symHas(At, F, #token("total", "KoreId"))
+       andBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) =/=K noWhy
+       andBool notBool (F in (symsIn(A) |Set symsIn(B) |Set symsIn(T)))
+       andBool heldApplying(Hs, F) ==Int 1
+  rule heldApplying(.List, _) => 0
+  rule heldApplying(ListItem(stated(_, P:KorePattern, _)) L, F:KoreSymbolId) => #if F in symsIn(P) #then 1 #else 0 #fi +Int heldApplying(L, F)
+  rule heldApplying(ListItem(heldRule(_, _, P:KorePattern, Q:KorePattern, _)) L, F:KoreSymbolId) => #if F in (symsIn(P) |Set symsIn(Q)) #then 1 #else 0 #fi +Int heldApplying(L, F)
+  rule heldApplying(ListItem(_) L, F:KoreSymbolId) => 1 +Int heldApplying(L, F) [owise]   // an item of no known kind counts as applying F
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
