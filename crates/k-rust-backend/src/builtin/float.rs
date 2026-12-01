@@ -3159,8 +3159,8 @@ fn mixed_formats(
 /// result's format (a8's ruling, 2026-12-01). A rounding row is read only where its readings
 /// part on whether there is a value (a8's ruling, 2026-12-02): the datum it names is one of a
 /// format, which is unnamed here under every rounding reading. So `+Float`, `-Float`, `*Float`
-/// and `/Float` whose exact result is no datum of one operand's format read
-/// float-inexact-arithmetic-rounding ([`inexact_at_an_operands_format`]), whose `rest` gives some
+/// and `/Float` whose exact result is not a datum of every format the result could take read
+/// float-inexact-arithmetic-rounding ([`no_datum_of_every_format`]), whose `rest` gives some
 /// Float or none; and `atan2Float` at two positive values reads kk:t532-float-atan2's rows,
 /// float-atan2-irrational-rounding and, where the values differ, atan2-argument-order, as at one
 /// format: there the rounding row decides whether the one-format application has a value at
@@ -3336,15 +3336,16 @@ fn at_a_nan_operand<V: Datum>(hook: &str, left: &V, right: &V) -> bool {
 ///   ([`nan_operand_at_one_format`]);
 /// - else a zero product or quotient ([`zero_factor_value`]) is at no point, but its sign rests
 ///   on a zero token's (`-0.0f *Float 2.0` is a negative zero);
-/// - else an exact result that is no datum of one operand's format is
-///   float-inexact-arithmetic-rounding's ([`inexact_at_an_operands_format`]): `nearest-even`
-///   gives a value, of a format unnamed here, `rest` some value or none, so the readings part on
-///   existence and the row is read (`0.1f +Float 0.2`, `1.0f /Float 3.0`).
+/// - else an exact result that is not a datum of every format the result could take, a nonzero
+///   number, is float-inexact-arithmetic-rounding's ([`no_datum_of_every_format`]):
+///   `nearest-even` gives a value, of a format unnamed here, `rest` some value or none, so the
+///   readings part on existence and the row is read (`0.1f +Float 0.2`, `1.0f /Float 3.0`,
+///   `1.0f +Float 1.0`).
 ///
-/// `None` elsewhere: an exact result that is a datum of both formats, which the sentence states
-/// at one format (`1.0f +Float 1.0`). An operand the backend does not read (a format
-/// with a field of 1, a text beyond the bound) leaves the application to [`mixed_formats`]
-/// alone.
+/// `None` elsewhere: an exact result that is a datum of every format, an infinity or a zero
+/// (`Infinityf +Float 1.0`, `1.0f /Float Infinity`), or a NaN. An operand the backend does not
+/// read (a format with a field of 1, a text beyond the bound) leaves the application to
+/// [`mixed_formats`] alone.
 fn one_format_answer(hook: &str, operands: [(&Operand<'_>, &Term); 2]) -> Option<OneFormatAnswer> {
     let [(left, left_term), (right, right_term)] = operands;
     let (left, right) = (left.exact()?, right.exact()?);
@@ -3390,7 +3391,7 @@ fn one_format_answer(hook: &str, operands: [(&Operand<'_>, &Term); 2]) -> Option
             nan: zero.not_a_number(),
         });
     }
-    if !inexact_at_an_operands_format(hook, &left, &right) {
+    if !no_datum_of_every_format(hook, &left, &right) {
         return None;
     }
     let point = OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING;
@@ -3405,36 +3406,38 @@ fn one_format_answer(hook: &str, operands: [(&Operand<'_>, &Term); 2]) -> Option
 }
 
 /// Whether the exact result of `hook` (`+Float`, `-Float`, `*Float` or `/Float`) over `left` and
-/// `right`, values of two formats with no NaN among them, is nonzero and no datum of one of the
-/// two operands' formats: there the same operation at that format is
-/// kk:t804-float-inexact-arithmetic's point, row float-inexact-arithmetic-rounding, whose
-/// readings part on whether the application has a value at all (`nearest-even` gives one, line
-/// 49-50; `rest` some Float or none, the four not being total, line 54-57). Two formats hold
-/// only what both allow (a8's ruling, 2026-12-02, as [`exact_power_at_two_formats`] reads
-/// `^Float`), so the two-format application reads that row wherever one format is at it
-/// (`0.1f +Float 0.2`, whose exact sum is a datum of binary64 and of no binary32 datum; `1.0f
-/// /Float 3.0`, of neither). The exact result is computed on the operands' exact rationals at
-/// each format ([`generic::arithmetic`], which reads no format off the values). False where it
-/// is a datum of both (`1.0f +Float 1.0`), and where the rounding is past the arithmetic's
-/// bound at both formats.
-fn inexact_at_an_operands_format(hook: &str, left: &FloatValue, right: &FloatValue) -> bool {
-    let operation = match BinaryOperation::of(hook) {
-        Some(
-            operation @ (BinaryOperation::Add
-            | BinaryOperation::Sub
-            | BinaryOperation::Mul
-            | BinaryOperation::Div),
-        ) => operation,
+/// `right`, values of two formats, is not a datum of every format the result could take: there
+/// the same operation at that format is kk:t804-float-inexact-arithmetic's point, row
+/// float-inexact-arithmetic-rounding, whose readings part on whether the application has a
+/// value at all (`nearest-even` gives one, krs/semantics/kore/texts/
+/// t804-float-inexact-arithmetic/entry.toml:47-50; `rest` some Float or none, the four not being
+/// total, :54-57). The result's format is one the text does not name
+/// (kk:t145-float-arith-two-formats, every reading), so the readings part wherever the exact
+/// result is no datum of some format it could take (a8's ruling, 2026-12-02), and agree only
+/// where it is a datum of every format K's text admits.
+///
+/// Those formats are every `pNxM` "where `N` and `M` are positive integers" (domains.md:1474-1476),
+/// N = 1 and M = 1 included (kk:t141-float-thin-formats, entry.toml:14, 16). A datum of a format
+/// stays one at a larger precision and a wider exponent range, so the data of every format are
+/// those of the least, p1x1. The text states no datum of p1x1; on IEEE 754's binary encoding at
+/// those widths (kk:t525-float-bounds-no-positive-datum (3), entry.toml:18, a premise that entry
+/// calls the step most open to reversal, (7), :25) its finite data are its two zeros, one
+/// exponent bit leaving no code for a normal value and one bit of precision no trailing bit for
+/// a subnormal one. So no nonzero number is a datum of every format, and the text nowhere states
+/// one is: the predicate is that the exact result is a nonzero number, both operands finite and
+/// the result not zero (`1.0f +Float 1.0`, whose 2.0 is no datum of p1x1, as `0.1f +Float 0.2`
+/// and `1.0f /Float 3.0`). An infinity and a NaN have a literal at every format
+/// (kk:t141-float-thin-formats (2)) and a zero is a datum of every format, p1x1's two zeros
+/// included, so an infinite result (`Infinityf +Float 1.0`), a zero (`1.0f /Float Infinity`) and
+/// a NaN read no rounding. Deciding it needs no rounding, so no size bound stops it.
+fn no_datum_of_every_format(hook: &str, left: &FloatValue, right: &FloatValue) -> bool {
+    let nonzero = match hook {
+        "FLOAT.add" => !left.same_value(&right.flipped()),
+        "FLOAT.sub" => !left.same_value(right),
+        "FLOAT.mul" | "FLOAT.div" => !left.zero() && !right.zero(),
         _ => return false,
     };
-    [&left.format, &right.format].into_iter().any(|format| {
-        let taken_in = |value: &FloatValue| FloatValue {
-            format: format.clone(),
-            ..value.clone()
-        };
-        generic::arithmetic(operation, &taken_in(left), &taken_in(right))
-            .is_ok_and(|computed| computed.is_some_and(|computed| !computed.exact))
-    })
+    left.finite() && right.finite() && nonzero
 }
 
 /// The value the reading of [`special_values_point`]'s case gives at `left` and `right`, values
@@ -5451,15 +5454,17 @@ mod tests {
     /// zero token's, so float-zero-literal-sign's too) and t809's (`%Float`, a NaN); a zero
     /// product rests on the zero token's sign alone; a NaN operand is
     /// kk:t837-float-arith-nan-operand's (`+Float`, `-Float`, `*Float`, `/Float`, `^Float`) and
-    /// t809's (`%Float`). `atan2Float`, and every other pair here, reads none.
+    /// t809's (`%Float`); any other `+Float`, `-Float`, `*Float` or `/Float` here has a nonzero
+    /// exact result, no datum of p1x1, so float-inexact-arithmetic-rounding's
+    /// ([`no_datum_of_every_format`]). `atan2Float`, and every other pair here, reads none.
     fn one_format_rows(
         hook: &str,
         left: &str,
         right: &str,
     ) -> Vec<crate::open_point::ParameterReading> {
         use crate::open_point::{
-            DIVIDEND_SIGN, NAN_OPERAND_NAN, NAN_PROPAGATES, SIGNED_LIMITS, WRITTEN_SIGN,
-            ZERO_DIVISOR_NAN,
+            DIVIDEND_SIGN, NAN_OPERAND_NAN, NAN_PROPAGATES, NEAREST_EVEN, SIGNED_LIMITS,
+            WRITTEN_SIGN, ZERO_DIVISOR_NAN,
         };
         let of = crate::open_point::ParameterReading::of;
         let sign = of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
@@ -5477,6 +5482,12 @@ mod tests {
             }
             ("FLOAT.rem", _, right) if right != "0.0" => {
                 vec![of(OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN, DIVIDEND_SIGN)]
+            }
+            ("FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div", ..) => {
+                vec![of(
+                    OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+                    NEAREST_EVEN,
+                )]
             }
             _ => vec![],
         }
@@ -5498,8 +5509,14 @@ mod tests {
     /// and `%Float` at the cancelling pairs (`1.0f -Float 1.0`, `1.0p2x2 %Float 1.0p3x2`) read
     /// their zero-result-sign rows, `/Float`, `*Float` and `%Float` at `(0.1f, 0.0)` their zero
     /// divisor's and zero sign's, `%Float` at `(NaNf, Infinity)` t809's nan-operand; before,
-    /// each read float-arith-mixed-formats alone. `+Float` at the cancelling pairs is a nonzero
-    /// sum, which no row decides (contrast).
+    /// each read float-arith-mixed-formats alone. Re-pinned again (cause: a8's ruling
+    /// 2026-12-02, float-inexact-arithmetic-rounding read unless the exact result is a datum of
+    /// every format, [`no_datum_of_every_format`]): `+Float`, `-Float`, `*Float` and `/Float` at
+    /// every pair here with a nonzero exact result (`1.0f +Float 1.0`, `0.1f +Float 0.0`,
+    /// `1.0p2x2 *Float 1.0p3x2`) read that row after the format's; they read the format's row
+    /// alone, these exact results being data of both operands' formats. The contrast, an
+    /// infinite or zero result reading no rounding, is
+    /// `two_formats_read_the_zero_literal_sign_and_a_rounding_row_that_parts_existence`'s.
     #[test]
     fn arithmetic_at_two_formats_reads_float_arith_mixed_formats() {
         use crate::builtin::open_point_scopes::in_mode;
@@ -5730,21 +5747,24 @@ mod tests {
     /// zero at no point but the zero sign's. At two formats a rounding row is read only where
     /// its readings part on existence (a8's ruling, 2026-12-02): float-inexact-arithmetic-rounding's
     /// `nearest-even` gives a value and its `rest` some Float or none
-    /// (krs/semantics/kore/texts/t804-float-inexact-arithmetic/entry.toml:49-50, 54-57), so
-    /// `0.1f +Float 0.2` (no binary32 datum) and `1.0f /Float 3.0` (no datum of either format)
-    /// read the format's row and then the rounding row, a value of an unnamed format under
-    /// `nearest-even`; a strict run granted the format's `some-value` alone stops at the
-    /// rounding row there (t804's `rest` is no reading a run can name: krust admits only the
-    /// row's default). Moved
-    /// (cause: that ruling): `0.1f +Float 0.2` read float-arith-mixed-formats alone, a8's ruling
-    /// (b) of 2026-12-01 having read no rounding row at two formats. Contrasts differing in the
-    /// cause alone: `-1.0f *Float 2.0` and `1.0f +Float 1.0`, exact at both formats, read the
-    /// format's row alone; `-1.0f *Float 2.0` has no zero operand either;
-    /// binary64's `0.0 -Float 0.0`, whose positive zero domains.md:1553 states, reads nothing,
-    /// where `0.0 -Float 0.0f`, a binary32 subtrahend, is no instance of that sentence; and
-    /// `0.1 +Float 0.2` at one format reads the rounding row. Every value at two formats is
-    /// left unevaluated, defined at defined arguments: the sign it has is a fact no term krust
-    /// writes states.
+    /// (krs/semantics/kore/texts/t804-float-inexact-arithmetic/entry.toml:47-50, 54-57), and the
+    /// result's format is unnamed, so they part wherever the exact result is not a datum of every
+    /// format K's text admits, a nonzero number ([`no_datum_of_every_format`]: no nonzero number
+    /// is a datum of p1x1). `0.1f +Float 0.2`, `1.0f /Float 3.0`, `1.0f +Float 1.0` and
+    /// `-1.0f *Float 2.0` read the format's row and then the rounding row, a value of an unnamed
+    /// format under `nearest-even`; so does `1.0p300000x20 +Float 1.0`, whose rounding at its
+    /// precision is past the arithmetic's size bound, the predicate needing no rounding. A strict
+    /// run granted the format's `some-value` alone stops at the rounding row there (t804's `rest`
+    /// is no reading a run can name: krust admits only the row's default). Moved (cause: a8's
+    /// ruling 2026-12-02, the row read unless the exact result is a datum of every format):
+    /// `1.0f +Float 1.0` and `-1.0f *Float 2.0`, exact at both operands' formats, read the
+    /// format's row alone. Contrasts differing in the cause alone: `Infinityf +Float 1.0` and
+    /// `-1.0f *Float Infinity`, an infinity, and `1.0f /Float Infinity`, a zero, are data of
+    /// every format and read the format's row alone; binary64's `0.0 -Float 0.0`, whose positive
+    /// zero domains.md:1553 states, reads nothing, where `0.0 -Float 0.0f`, a binary32
+    /// subtrahend, is no instance of that sentence; and `0.1 +Float 0.2` at one format reads the
+    /// rounding row. Every value at two formats is left unevaluated, defined at defined
+    /// arguments: the sign it has is a fact no term krust writes states.
     #[test]
     fn two_formats_read_the_zero_literal_sign_and_a_rounding_row_that_parts_existence() {
         use crate::builtin::open_point_scopes::in_mode;
@@ -5763,10 +5783,14 @@ mod tests {
             ("FLOAT.sub", "0.0", "0.0f", vec![format, positive, sign]),
             ("FLOAT.sub", "-0.0f", "0.0", vec![format, negative, sign]),
             ("FLOAT.mul", "-0.0f", "2.0", vec![format, sign]),
-            ("FLOAT.mul", "-1.0f", "2.0", vec![format]),
-            ("FLOAT.add", "1.0f", "1.0", vec![format]),
+            ("FLOAT.mul", "-1.0f", "2.0", vec![format, rounding]),
+            ("FLOAT.add", "1.0f", "1.0", vec![format, rounding]),
             ("FLOAT.add", "0.1f", "0.2", vec![format, rounding]),
             ("FLOAT.div", "1.0f", "3.0", vec![format, rounding]),
+            ("FLOAT.add", "1.0p300000x20", "1.0", vec![format, rounding]),
+            ("FLOAT.add", "Infinityf", "1.0", vec![format]),
+            ("FLOAT.mul", "-1.0f", "Infinity", vec![format]),
+            ("FLOAT.div", "1.0f", "Infinity", vec![format]),
             ("FLOAT.sub", "0.0", "0.0", vec![]),
             ("FLOAT.add", "0.1", "0.2", vec![rounding]),
         ] {
@@ -5792,12 +5816,19 @@ mod tests {
             }
         }
         // A strict run granted only the format's `some-value` (no rounding reading taken),
-        // differing in the cause alone: at an inexact point it stops at the rounding row, whose
-        // readings part existence; at an exact one it has the value, the row not read.
+        // differing in the cause alone: where the exact result is a nonzero number it stops at
+        // the rounding row, whose readings part existence (past the size bound too, asserting
+        // no value); where it is a datum of every format, an infinity, it has the value, the
+        // row not read.
         let granted =
             NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
         let run = ReadingScope::enter_named(ReadingMode::Strict, granted);
-        for (hook, left, right) in [("FLOAT.add", "0.1f", "0.2"), ("FLOAT.div", "1.0f", "3.0")] {
+        for (hook, left, right) in [
+            ("FLOAT.add", "0.1f", "0.2"),
+            ("FLOAT.div", "1.0f", "3.0"),
+            ("FLOAT.add", "1.0f", "1.0"),
+            ("FLOAT.add", "1.0p300000x20", "1.0"),
+        ] {
             let arguments = [float(left), float(right)];
             assert_eq!(
                 in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)).err(),
@@ -5805,9 +5836,9 @@ mod tests {
                 "{hook}({left}, {right}) granted some-value"
             );
         }
-        let arguments = [float("1.0f"), float("1.0")];
+        let arguments = [float("Infinityf"), float("1.0")];
         let (result, readings) = in_mode(ReadingMode::Strict, || evaluate("FLOAT.add", &arguments))
-            .unwrap_or_else(|stop| panic!("1.0f +Float 1.0 granted stopped at {stop}"));
+            .unwrap_or_else(|stop| panic!("Infinityf +Float 1.0 granted stopped at {stop}"));
         assert_eq!(readings, [format]);
         assert!(
             matches!(
@@ -5817,7 +5848,7 @@ mod tests {
                     ..
                 })
             ),
-            "1.0f +Float 1.0 granted: {result:?}"
+            "Infinityf +Float 1.0 granted: {result:?}"
         );
         drop(run);
     }
@@ -5889,12 +5920,16 @@ mod tests {
     /// -Float 1.0f` is computed, reading none of it. (Moved from k-rust's binary64 difference,
     /// class float-destination.) Re-pinned (cause: a8's ruling 2026-12-01, the one-format answer
     /// read at two formats): `1.0f -Float 1.0`, whose values cancel, reads zero-result-sign's
-    /// `signed-limits` too, a positive zero of a format no text names; `2.0f -Float 1.0` reads
-    /// the format's row alone.
+    /// `signed-limits` too, a positive zero of a format no text names. Re-pinned (cause: a8's
+    /// ruling 2026-12-02, [`no_datum_of_every_format`]): `2.0f -Float 1.0`, whose 1.0 is no
+    /// datum of p1x1, reads float-inexact-arithmetic-rounding after the format's row; it read the
+    /// format's row alone.
     #[test]
     fn subtraction_at_two_formats_reads_float_arith_mixed_formats() {
-        use crate::open_point::{ParameterReading, SIGNED_LIMITS};
+        use crate::open_point::{NEAREST_EVEN, ParameterReading, SIGNED_LIMITS};
         let positive = ParameterReading::of(OpenPoint::FLOAT_ZERO_RESULT_SIGN, SIGNED_LIMITS);
+        let rounding =
+            ParameterReading::of(OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING, NEAREST_EVEN);
         assert_mixed_formats_at_two_formats_only(
             "FLOAT.sub",
             ["1.0f", "1.0"],
@@ -5904,16 +5939,27 @@ mod tests {
         assert_mixed_formats_at_two_formats_only(
             "FLOAT.sub",
             ["2.0f", "1.0"],
-            &[],
+            &[rounding],
             ["3.0f", "1.0f"],
         );
     }
 
     /// kk:t145-float-arith-two-formats names `*Float`: `1.0f *Float 2.0` is the point (moved from
     /// k-rust's binary64 product, class float-destination); `2.0 *Float 0.5` reads none of it.
+    /// Re-pinned (cause: a8's ruling 2026-12-02, [`no_datum_of_every_format`]): `1.0f *Float
+    /// 2.0` reads float-inexact-arithmetic-rounding after the format's row.
     #[test]
     fn multiplication_at_two_formats_reads_float_arith_mixed_formats() {
-        assert_mixed_formats_at_two_formats_only("FLOAT.mul", ["1.0f", "2.0"], &[], ["2.0", "0.5"]);
+        use crate::open_point::{NEAREST_EVEN, ParameterReading};
+        assert_mixed_formats_at_two_formats_only(
+            "FLOAT.mul",
+            ["1.0f", "2.0"],
+            &[ParameterReading::of(
+                OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+                NEAREST_EVEN,
+            )],
+            ["2.0", "0.5"],
+        );
     }
 
     /// kk:t145-float-arith-two-formats names `/Float`: `1.0f /Float 2.0` is the point, a zero
@@ -5921,14 +5967,19 @@ mod tests {
     /// float-destination); `1.0f /Float 2.0f` reads none of it. Re-pinned (cause: a8's ruling
     /// 2026-12-01, the one-format answer read at two formats): `1.0p24x8 /Float 0.0` reads
     /// zero-divisor's `signed-limits`, an infinity whose sign rests on the zero token's, so
-    /// float-zero-literal-sign's `written-sign` too.
+    /// float-zero-literal-sign's `written-sign` too. Re-pinned (cause: a8's ruling 2026-12-02,
+    /// [`no_datum_of_every_format`]): `1.0f /Float 2.0` reads float-inexact-arithmetic-rounding
+    /// after the format's row.
     #[test]
     fn division_at_two_formats_reads_float_arith_mixed_formats() {
-        use crate::open_point::{ParameterReading, SIGNED_LIMITS, WRITTEN_SIGN};
+        use crate::open_point::{NEAREST_EVEN, ParameterReading, SIGNED_LIMITS, WRITTEN_SIGN};
         assert_mixed_formats_at_two_formats_only(
             "FLOAT.div",
             ["1.0f", "2.0"],
-            &[],
+            &[ParameterReading::of(
+                OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+                NEAREST_EVEN,
+            )],
             ["1.0f", "2.0f"],
         );
         assert_mixed_formats_at_two_formats_only(
@@ -6241,7 +6292,9 @@ mod tests {
     /// (5); a8's ruling, 2026-12-01; before, it stopped at float-arith-nan-operand); work in no
     /// scope withholds; a strict run granted `some-value` stops at float-arith-nan-operand, the
     /// row it was not granted (before, the stop named float-arith-mixed-formats, which it had
-    /// taken). Contrasts: `1.0f +Float 2.0`, no NaN, reads float-arith-mixed-formats alone;
+    /// taken). Contrasts: `Infinityf +Float 2.0`, no NaN, reads float-arith-mixed-formats alone
+    /// (re-pinned from `1.0f +Float 2.0`, which now reads float-inexact-arithmetic-rounding too,
+    /// its 3.0 no datum of p1x1: a8's ruling 2026-12-02, [`no_datum_of_every_format`]);
     /// `NaN /Float 0.0f`, a zero divisor, is no point of kk:t837-float-arith-nan-operand but
     /// kk:t143-float-special-operands's zero-divisor, whose case picks `nan-and-negative-zero`, a
     /// NaN at either zero, so no zero sign is read; `NaN %Float 1.0f` is
@@ -6317,7 +6370,7 @@ mod tests {
         }
         let format = ParameterReading::of(format_point, SOME_VALUE);
         for (hook, left, right, mut expected) in [
-            ("FLOAT.add", "1.0f", "2.0", vec![format]),
+            ("FLOAT.add", "Infinityf", "2.0", vec![format]),
             (
                 "FLOAT.div",
                 "NaN",
