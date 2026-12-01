@@ -3151,6 +3151,18 @@ impl<'a> Matcher<'a> {
             }
             (_, _) if self.can_narrow_overload(&pattern, &subject) => self.defer(pattern, subject),
             _ => match policy {
+                // Two roots of distinct sorts (no sort variable lets them be one): a
+                // substitution keeps every term's sort, so no instance of the pattern is the
+                // subject, whatever the roots are. The failure rests on the sorts alone, as at
+                // two domain values or two injections of distinct sorts, and on no reading:
+                // kk:t396-ctor-attribute-alone states nothing across sorts (t396 (6)), and does
+                // not need to.
+                RootPolicy::Refute(_)
+                    if sort_relation(&pattern.sort(), &subject.sort())
+                        == SortRelation::Distinct =>
+                {
+                    Err(FailReason::DifferentSorts(pattern, subject))
+                }
                 // Separating an application of an overloaded production from another root is
                 // `overload-equal`'s distinctness at uncovered arguments
                 // (kk:t407-overload-uncovered), made only where the family's reading separates them.
