@@ -38,10 +38,16 @@
 #   ruling 1 of 2026-12-02 (UNREADEQ2: since UNREADEQ an unread sentence always yields the ticket, so
 #   the mutant can lose an answer but never give a different value) does not hold where the ticket is met
 #   inside a constructor equation's premise: the stand turns it into a value.
-#   Since CTORPREM (k-rust-a8's ruling of 2026-12-02: an undecided premise of a constructor equation is
-#   never "does not apply") the premise's ticket is the answer (rule [t12-ctor-premise-undecided]), so
-#   under audit4-implies-and-top-unread kore.k answers KK-EQ-OFF-FORM here, a ticket, no kill (by the
-#   rules, not measured): ruling 1's premise holds again, and that stand was the hole this control found.
+#   That stand was kore.k's behaviour on kdunreadeq 0477e9015a, pre-CTORPREM, where the kill was
+#   measured; the end above does not rest on it: the no model comes from e and q alone. Since CTORPREM
+#   (k-rust-a8's ruling of 2026-12-02: an undecided premise of a constructor equation is never "does not
+#   apply") the premise's ticket is the answer (rule [t12-ctor-premise-undecided]), so under
+#   audit4-implies-and-top-unread kore.k answers KK-EQ-OFF-FORM here, a ticket, not {k(b)}: ruling 1's
+#   premise holds again, and that stand was the hole this control found. Measured on CTORPREM2's merged
+#   head (krust 48414cea98, the mutant's own kcompile, answer.ts --expect): KK-EQ-OFF-FORM here, no kill;
+#   the mutant is killed by value at native/controls/c4345-ctorprem2-audit4-ctor-equation-no-model, whose
+#   AUDIT4-form sentence is the constructor equation itself. unreadeq-unread-beside-equation-ignored still
+#   answers {k(a)} here (measured on the same head), a kill by value.
 
 [inputs]
 DEF = { "$file" = "c4148-unreadeq2-audit4-premise-no-model.kore" }
