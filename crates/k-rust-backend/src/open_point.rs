@@ -3392,7 +3392,7 @@ fn halt_point(
     let own_taken = readings
         .iter()
         .filter(|reading| reading.parameter == point.parameter)
-        .all(|reading| taken(reading));
+        .all(&taken);
     if !own_taken {
         return point;
     }

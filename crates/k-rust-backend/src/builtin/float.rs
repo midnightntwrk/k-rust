@@ -3053,15 +3053,17 @@ fn zero_remainder_value(reading: &str, dividend: &FloatValue) -> Option<Option<F
 /// `None` at a nonzero remainder of finite operands, which no row decides: a Float of a format
 /// the text does not name.
 fn remainder_one_format_answer(operands: &[(FloatValue, &Term); 2]) -> Option<OneFormatAnswer> {
+    /// The answer a reading of a point of t809 gives at a dividend ([`special_operand_value`],
+    /// [`zero_remainder_value`]).
+    type RemainderValue = fn(&str, &FloatValue) -> Option<Option<FloatValue>>;
     let [(dividend, _), (divisor, _)] = operands;
-    let (point, value): (_, fn(&str, &FloatValue) -> Option<Option<FloatValue>>) =
-        match remainder_special_point(dividend, divisor) {
-            Some(point) => (point, special_operand_value),
-            None if exact_remainder(dividend, divisor).0.is_zero() => {
-                (OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN, zero_remainder_value)
-            }
-            None => return None,
-        };
+    let (point, value): (_, RemainderValue) = match remainder_special_point(dividend, divisor) {
+        Some(point) => (point, special_operand_value),
+        None if exact_remainder(dividend, divisor).0.is_zero() => {
+            (OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN, zero_remainder_value)
+        }
+        None => return None,
+    };
     let reading = crate::open_point::chosen_reading(point, false);
     let answer = reading.and_then(|reading| value(reading, dividend));
     Some(OneFormatAnswer::at_point(
