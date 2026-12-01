@@ -226,6 +226,7 @@ fn dyadic_of(value: f64) -> Dyadic {
 }
 
 /// The value `numerator * 2^shift` of `format`, rounded (an infinity past its range).
+#[cfg(feature = "mpfr-oracle")]
 pub(super) fn value_of(numerator: i64, shift: i64, format: &FloatFormat) -> FloatValue {
     let magnitude = BigUint::from(numerator.unsigned_abs());
     let (numerator_bits, denominator) = if shift >= 0 {
