@@ -17,15 +17,17 @@
 #   no entry's point on the count bears on what the list denotes). n restricts the models, and in every
 #   model left the list still denotes the finals. So the end is the strict {k(b)}: no open point the text
 #   reaches parts it, and it is no no model (M).
-#   How kore.k reads it (CTORPREM3). n is a sentence no reader takes (no fact, no equation, no equality),
-#   and it applies k. Rule [ctorprem3-nojunk-aside] sets it aside at k(b): it has the no-junk form (njAt),
-#   a base (a, one element in every model, njBase) and no over-count (every symbol of result sort S, a, b
-#   and k, is a generator, S is plain and nothing lies below it, njOnlyGens), the conditions of
-#   [t423-condnf-nojunk-apart] (k-rust-a8's ruling (5) of 2026-11-30, CONDNFNARROW2), under which the
-#   sentence leaves the text a model wherever the read sentences do; it equates no two terms. That is a8's
-#   gate's other side: the unread form cannot constrain what this end rests on, so the value stands and
-#   kore.k gives {k(b)}. A gate that counted every unread sentence applying k would answer KK-EQ-OFF-FORM
-#   here, a ticket where the text settles the end.
+#   How kore.k reads it (CTORPREM3's gate as k-rust-a8 ruled it on 2026-12-02: an unread sentence
+#   applying constructor k answers the ticket, other than a no-junk sentence that lists k as a disjunct).
+#   n is a sentence no reader takes (no fact, no equation, no equality), and it applies k, but it has the
+#   no-junk form (njAt) and lists k among its generators, so rule [ctorprem4-nojunk-lists-ctor-aside]
+#   sets it aside at k(b) (and at b, which it lists too). By meaning: n equates no two terms; it states
+#   only that every element of S is a k-term's, a's or b's, and k(b)'s elements are a k-term's in every
+#   model, so n touches neither k(b)'s value nor k's apartness. Its only effect is on the whole text
+#   (whether S's carrier can be what the read sentences need; M shows it can), which is the whole-text
+#   no-junk gates' question, not k(b)'s. So the value stands and kore.k gives {k(b)}. A gate that counted
+#   every unread sentence applying k would answer KK-EQ-OFF-FORM here, a ticket where the text settles
+#   the end (mutation ctorprem4-nojunk-lists-ctor-counted; a ticket is no kill by value).
 
 [inputs]
 DEF = { "$file" = "c4381-ctorprem3-nojunk-aside-value-stands.kore" }
