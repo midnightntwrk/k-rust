@@ -17128,9 +17128,14 @@ module KORE-NATIVE
   // q's magnitude, max(floor(log2 q) - N + 1, minE), q is a datum (fcExact) where q * 2^-U is an
   // integer, midway between two (fcTie) where q * 2^(1-U) is one and q * 2^-U is not, and else
   // nearer one datum than any other (fcInexact). fClass reads a literal's D * 10^X, first by its
-  // digits' count: at 10^400 or more q is above both host formats' ranges, and below 10^-400 below
-  // half their least data (fClass is reached at those two alone, fFmtTk), and no larger power is
-  // built.
+  // digits' count L = X + (D's digits), so 10^(L-1) <= q < 10^L, against the format's own range, so
+  // that no power of ten past it is built (fClassL): since 2^3 < 10, 10^K >= 2^(3K) at K >= 0. Where
+  // 3(L-1) > emax, q >= 2^(emax+1), above T at every format (T < 2^(emax+1); at M = 1, T < 2), so
+  // fcRange. Where 3L < minE (so L <= 0, minE <= 1), q < 2^(3L) <= 2^(minE-1), below half the least
+  // datum, where fClassQ's class is one at every q (fcZero where the format has a positive datum, and
+  // fcRange at p1x1, whose every positive q overflows; that one class lies below T at every other
+  // format, T > 2^(minE-1)); so fClassQ is read at 2^(minE-2), a rational of that band whose powers
+  // are of the format's size. Else q is read exactly.
   syntax FCls ::= "fcExact" [symbol(fcExact)] | "fcInexact" [symbol(fcInexact)] | "fcTie" [symbol(fcTie)] | "fcRange" [symbol(fcRange)]
                 | "fcZero" [symbol(fcZero)]   // nearer 0 than any other datum
   syntax FCls ::= fClass(Int, Int, Int, Int)     [function, total, symbol(fClass)]    // D > 0, X, N, M
@@ -17138,6 +17143,7 @@ module KORE-NATIVE
                 | fUlpBy(Bool, Bool)             [function, total, symbol(fUlpBy)]    // q * 2^-U an integer, q * 2^(1-U) one
                 | fClassAbove(Bool, Int, Int, Int, Int) [function, total, symbol(fClassAbove)]   // q above the largest value, A, B, N, M
                 | fClassBelow(Bool, Int, Int, Int, Int) [function, total, symbol(fClassBelow)]   // q below 2^(minE-1), A, B, N, M
+                | fClassL(Bool, Bool, Int, Int, Int, Int) [function, total, symbol(fClassL)]   // 3(L-1) > emax, 3L < minE, D, X, N, M
   syntax Int ::= fEmax(Int)                      [function, total, symbol(fEmax)]     // M: the largest exponent of a normal datum, 2^(M-1) - 1
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
@@ -17148,12 +17154,12 @@ module KORE-NATIVE
                 | fOverT(Int, Int, Int, Int)     [function, total, symbol(fOverT)]    // A / B overflows (N, M): A, B, N, M
                 | fOverTBy(Bool, Int, Int, Int, Int) [function, total, symbol(fOverTBy)]   // the format has a normal datum (M >= 2), A, B, N, M
                 | fGeQC(Int, Int, Int, Int)      [function, total, symbol(fGeQC)]     // A / B >= C * 2^K, B > 0: A, B, C, K
-  rule fClass(D, X, _, _) => fcRange requires X +Int lengthString(Int2String(D)) >Int 400
-  rule fClass(D, X, _, _) => fcZero requires X +Int lengthString(Int2String(D)) <Int 0 -Int 400
-  rule fClass(D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M)
-    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X >=Int 0
-  rule fClass(D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M)
-    requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
+  rule fClass(D, X, N, M) => fClassL(3 *Int (X +Int lengthString(Int2String(D)) -Int 1) >Int fEmax(M),
+                                     3 *Int (X +Int lengthString(Int2String(D))) <Int fMinE(N, M), D, X, N, M)
+  rule fClassL(true, _, _, _, _, _) => fcRange
+  rule fClassL(false, true, _, _, N, M) => fClassQ(1, 2 ^Int (2 -Int fMinE(N, M)), N, M)
+  rule fClassL(false, false, D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fClassL(false, false, D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
   rule fEmax(M) => 2 ^Int (M -Int 1) -Int 1
   rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
   // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^(1-minE)
