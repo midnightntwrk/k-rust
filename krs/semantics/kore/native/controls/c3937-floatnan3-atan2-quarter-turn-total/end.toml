@@ -9,23 +9,40 @@ The text: c3686-floatnan2-min-nan-total's shape, with at2 declared with hook{}("
 total. K's text declares atan2Float a function and not total (domains.md:1621); this text declares
 more. The one rewrite axiom go => c(at2(1.0, 0.0)), both \dv's of F of binary64. No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-The value of at2(1.0, 0.0). kk:t532-float-atan2's open point, the order of the arguments, is decided
-ordinate-first (registry parameter atan2-argument-order): the angle of the point (0.0, 1.0), pi/2,
-irrational, the value of no datum of binary64, and no sentence names a rounding (t532 (4);
-kk:t140-float-ieee-references (3)), so no sentence states the value. Whether there is one is the
-declaration's (k-rust-a8's ruling (b) of 2026-12-01): this text writes at2's one-value fact, so
-at2(1.0, 0.0) is exactly one Float, which no sentence names (kk:t296-total-silent-hook): the
-application standing for it. c is a constructor and nothing applies to c-terms. The end is
-{c(at2(1.0, 0.0))}, 1.0 and 0.0 written as kore.k spells their data of binary64 (c1560's convention),
-under the decided ordinate-first. Under abscissa-first the angle is the real 0, a zero of binary64
-whose sign no sentence names, written as the application too: the end is the same, so t532 is not
-open here.
+The value of at2(1.0, 0.0). kk:t532-float-atan2 has two open points, and both bear here.
+- argument-order, which float is the ordinate. Under ordinate-first, decided (registry parameter
+  atan2-argument-order), at2(1.0, 0.0) names the angle of the point (0.0, 1.0), pi/2, irrational, the
+  value of no datum of binary64 (t532 (3a)). Under abscissa-first it names the angle of the point
+  (1.0, 0.0), the real 0, a zero of binary64 whose sign no sentence names (t532 (4)): no datum is
+  written for it, and the end is {c(at2(1.0, 0.0))}, the application standing for that zero.
+- irrational-angle, how the irrational angle pi/2 enters the format, met under ordinate-first
+  ((3a), holding under either order). Under nearest-even, decided (registry parameter
+  float-atan2-irrational-rounding; k-rust-a8's FLOAT-rounding ruling of 2026-12-02, which takes atan2
+  at irrational angles under ordinate-first with log, tan, asin and acos), its value is the datum of
+  binary64 nearest pi/2, 1.5707963267948965579989817342720925807952880859375 (0x1.921fb54442d18p+0;
+  pi/2 lies 6.1e-17 above it, less than half a unit in its last place, 2^-53), whatever the
+  declaration says of totality: the rounding names the value, so the application has it. Under rest
+  (kk:t468-rand-uuid-results's sense, t405 (14)) only the declaration constrains the application; this
+  text writes at2's one-value fact, so at2(1.0, 0.0) is exactly one Float, which no sentence names
+  (kk:t296-total-silent-hook): the end {c(at2(1.0, 0.0))}.
+c is a constructor and nothing applies to c-terms (kk:t06-final-configuration). The readings give
+different ends, so the strict end is open on kk:t532-float-atan2 (../SCHEMA.md 2.3, `open`). Under the
+registry's decided defaults, ordinate-first and nearest-even, the end is {c(D)}, D the datum above,
+written as kore.k spells a datum of binary64 (c505's convention: its exact decimal value and the
+suffix p53x11), the [default_end] below.
 What this control tells. Before lane FLOATNAN3 kore.k gave the quarter turn the residual whatever the
-text declared (rule t532-quarter-turn-rest). That reading gives the conditioned final c(at2(1.0, 0.0))
-under the application's definedness, which this text's functional axiom for at2 states: by meaning the
-same finals, so the reading is no mutation (t532-quarter-turn-builtin-rest-taken, dropped by FLOATNAN5
-as equivalent). The control pins the unnamed application at a text that declares at2 total.
+text declared (rule t532-quarter-turn-rest); from FLOATNAN3 the declaration's answer, the unnamed
+application here (rule t532-quarter-turn-declared), which was this control's end while
+k-rust-a8's ruling of 2026-12-01 read the quarter turn as no rounding named. Under the FLOAT-rounding
+ruling the default end is the rounded datum, and the declaration's answer is irrational-angle's rest
+(the mutant t532-irrational-angle-rest-taken, owed with FLOATROUND's routing). Until FLOATROUND
+routes the quarter turn to nearest-even, kore.k reaches {c(at2(1.0, 0.0))} here, under an expectation
+waiver (FLOW.toml).
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblat2{}(\dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("0.0p53x11")))']
+open = "kk:t532-float-atan2"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("1.5707963267948965579989817342720925807952880859375p53x11"))']
+defaults = { atan2-argument-order = "ordinate-first", float-atan2-irrational-rounding = "nearest-even" }

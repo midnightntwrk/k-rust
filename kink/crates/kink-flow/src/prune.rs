@@ -2325,7 +2325,8 @@ impl Facts {
             })
             .collect::<Vec<_>>();
         // The cases a mutant runs on: the ones that count (`run`'s O: comparable, and no run
-        // refuting its own expectation, `crate::results::counts`). Every other case has no cell
+        // refuting its own expectation, `crate::results::counts`; a baseline at a ticket counts,
+        // and its cells are unknown by kink-campaign's ticket rule). Every other case has no cell
         // of the kill matrix, which reads it as no discharge.
         let comparable = cases
             .iter()
