@@ -11195,7 +11195,7 @@ module KORE-NATIVE
   rule hlSet(hbOpen, E, _) => E
   rule hlNoIn(_, _, _, _, .List) => hbHolds
   rule hlNoIn(At, Sy, Ex, S:KoreSort, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L)
-    => hbJoin(hlNo(hlEqn(At, Sy, hbRankOf(Ex, I), S, eqn(I, F, Ts, P, Q, As))), hlNoIn(At, Sy, Ex, S, L))
+    => hbJoin(hlNo(hlEqn(At, Sy, hbRankOf(At, Ex, I), S, eqn(I, F, Ts, P, Q, As))), hlNoIn(At, Sy, Ex, S, L))
   rule hlNoIn(At, Sy, Ex, S:KoreSort, ListItem(_) L) => hlNoIn(At, Sy, Ex, S, L) [owise]
   rule hlNo(hbFails) => hbFails
   rule hlNo(hbVoids) => hbVoids
