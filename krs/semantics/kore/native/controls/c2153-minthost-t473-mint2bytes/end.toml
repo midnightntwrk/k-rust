@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c2153-minthost-t473-mint2bytes (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2153-MINTHOST-T473-MINT2BYTES"
+argument = '''
+MINTHOST: MInt2Bytes at width 256, kk:t473-mint-bytes-conversion's worked points, read back through
+BYTES's length and get, since no end writes a Bytes value yet (gap G10; c521 holds the Bytes itself).
+The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort B with hook{}("BYTES.Bytes"), a sort N
+with hook{}("INT.Int") and a sort Word with no attribute; go and c (six arguments at N) are
+constructors, K-shaped (one value each, injective, apart, no junk); m2b (MINT.MInt2bytes) at (M{Word}) :
+B and len (BYTES.length) at (B) : N, function{}() and total{}(), and get (BYTES.get) at (B, N) : N,
+function{}() and not total, as K's text declares them (domains.md:2933, 2122-2125, 2201-2206); one
+rewrite axiom of go. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The signatures. m2b's declaration is an instance of MInt2Bytes's, {Width} Bytes ::=
+MInt2Bytes(MInt{Width}) (kk:t454-sort-parametric-hook-signature, settled); len's and get's are the
+library's own. Each literal at M{Word} has width 256, so Word writes 256 (t454 (6), t427 (4)); Word's
+name is no numeral after Sort, so it writes no width by name (kk:t800-mint-kore-width#by-name).
+The literals. 1p256 and 258p256 have 0 <= v < 2^255: under every reading the machine integers of 256
+bits whose values are 1 and 258 (kk:t427-mint-literal-width (2); t473 (6)).
+The values. kk:t473-mint-bytes-conversion (settled): at width 256 MInt2Bytes(m) is the 32 bytes of m's
+256 bits, most significant byte first: MInt2Bytes(258p256) is 30 bytes 0x00 and then 0x01, 0x02, and
+MInt2Bytes(1p256) 31 bytes 0x00 and then 0x01. So len of the first is 32 (t473 (5), the length); get
+reads the byte at an index inside the Bytes as an integer 0..255 (kk:t177-bytes-valid-index's valid
+index, 0 <= i < 32 here): get(m2b(258p256), 0) is 0, at 29 0, at 30 1 and at 31 2, and
+get(m2b(1p256), 31) is 1 (the byte order, t473 (4)).
+Each hook gives its operation's value, one element (kk:t405-hook-attribute (A)); each Int is its
+numeral.
+The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+A little-endian order gives 2, 0, 0, 0 at the second to fifth places; a shortest-length Bytes (two
+bytes, as Int2Bytes leaves leading zero bytes out) gives 2 at the first and no value at the others.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("32"), \dv{SortN{}}("0"), \dv{SortN{}}("0"), \dv{SortN{}}("1"), \dv{SortN{}}("2"), \dv{SortN{}}("1"))']

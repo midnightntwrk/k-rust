@@ -9,15 +9,17 @@
 #   each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   1.0 is a datum of binary64 and 2.0f one of binary32 (kk:t90-float-literal-forms (2); the suffix names
 #   the format, domains.md:1484-1490), neither a zero.
-#   kk:t523-float-max-min (settled) states minFloat at two finite data of one format; two operands of
-#   different formats are not ruled there (t523 (5)), and no other entry rules them: the result's format
-#   would be one of the two, which no sentence names. So the catalogue gives no value of min(1.0, 2.0f)
-#   to compute, and kore.k does not ask its host for one. The application answers
-#   ticketFloatPointUnread (fMaxMinBy, whose guard fOneFmt compares the two precisions and exponent
-#   widths), open work of kore.k's, never coverage; it moves when an entry rules the point.
-#   What this control tells. A reader that drops the one-format guard of maxFloat and minFloat (mutation
-#   t523-two-formats-called) hands the two formats to the host and answers whatever the host gives there
-#   in place of the ticket.
+#   The value, by kk:t821-float-max-min-formats (settled, 2026-11-30), its (3): at two finite floats of
+#   different formats whose values differ, minFloat is the operand of smaller value, that operand itself,
+#   of its own format. 1 is below 2, so min(1.0, 2.0f) is 1.0, the datum of binary64. The application has
+#   that one value, so c of it is one element, final (kk:t06-final-configuration), the datum written in
+#   its one spelling. No open point bears, so the end is strict. Before KDT821, with
+#   kk:t523-float-max-min (5) leaving the pair unruled, this control recorded
+#   KK-WAVE0-S2-FLOAT-POINT-UNREAD.
+#   What this control tells. A reader that takes the result for a datum the text does not name (mutation
+#   t821-values-differ-unnamed-taken) writes the application. The host's minFloat at two formats
+#   (mutation t523-two-formats-called) gives 1.0 of binary64 here too, since the smaller operand is
+#   already of the wider format: c3400 tells that reading at max(1.0, 2.0f).
 
 [inputs]
 DEF = { "$file" = "c1563-float-max-min-two-formats.kore" }
@@ -26,4 +28,4 @@ MODULE = "C1563-FLOAT-MAX-MIN-TWO-FORMATS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -128,8 +128,7 @@ fn stale_fingerprint_is_rejected_before_compilation() {
     .expect("patch")
     .pinned(&baseline)
     .expect("pins");
-    let text = std::fs::read_to_string(std::path::Path::new(support::DIR).join("counter.k"))
-        .expect("source");
+    let text = std::fs::read_to_string(support::dir().join("counter.k")).expect("source");
     let directory =
         std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("validator-stale-fingerprint");
     std::fs::create_dir_all(&directory).expect("directory");

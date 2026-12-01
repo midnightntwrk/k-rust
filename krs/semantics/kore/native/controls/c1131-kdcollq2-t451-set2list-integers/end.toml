@@ -15,33 +15,35 @@ inj{SortN{}, SortKItem{}} of its Int literal.
 The values. 9, 10 and 11 are three integers, so three elements of N, and their injections into KItem
 three elements: the injection is one-to-one (kk:t399-inj-coherence-convention [ruling.kore] (3)). The
 concatenations join sets with no item in common (kk:t35-set-concat-overlap not reached).
-The point. Set2List lists each member once, a list whose set is the set (t451 (1), every reading);
-t451 (2) names no order. The strict end. Under rest the start denotes r at whichever of the six
-listings the interpretation gives, so no one end follows: the end is open on
-kk:t451-collection-member-order.
-The end under the registry's decided default value-order (parameter collection-member-order,
-kcore/open-points.toml): Set2List lists in increasing order under one total order on KItem, fixed
-once per interpretation for every collection. The reading takes an order and names none, so its
-interpretations are the total orders on KItem, and each of the six listings of 9, 10 and 11 is the
-increasing listing under one of them: the integers' order lists 9, 10, 11 (least-first's listing, an
-instance of value-order), its reverse 11, 10, 9 (greatest-first's), the order of the numerals' one
-spellings 10, 11, 9. The six finals r(..) are six elements (r and the List constructors are one way,
-the integers apart), so no list of patterns denotes the finals in every model of the default: the
-request has no end under it, and the default-mode end is refused, naming the entry (../SCHEMA.md 2.3,
-the refused row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at
-kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). Before that ruling kore.k listed by
-../SCHEMA.md 2.3's order of patterns, ListItem(10) ListItem(11) ListItem(9): one interpretation's end,
-given as the default's.
-The control kills the mutants that list where the default refuses: t451-rest-taken-lists
+The point. Set2List lists each member once, a list whose set is the set (t451 (1), every reading),
+and it is total (domains.md:1069): one list of the set, the same for the same set (t34). t451 (2)
+names no order. Re-argued in lane LISTRES (k-rust-a8's re-ruling of 2026-11-30, reversing its
+KKCOLLQ2b ruling of 2026-11-29 for the listings as CHOICERES did for choice; ../SCHEMA.md 2.3, "A
+value the text names none of").
+The readings of t451 differ on which list: value-order, the decided default, the increasing listing
+under one total order on KItem it names none of; least-first ListItem(9) ListItem(10) ListItem(11),
+greatest-first ListItem(11) ListItem(10) ListItem(9), the members being integers; rest one of the six.
+Each states that s2l of the set is exactly one list, so under each the text states that one value
+exists, and under value-order and rest it names none. The end holds the unnamed application itself,
+r(s2l(..)) (SCHEMA 2.3), which denotes that one list in every model of every reading, least-first's
+and greatest-first's included, where the text names it; no rule inspects it (r is a constructor and
+the text has no axiom over it), and the state is final (kk:t06-final-configuration). So the one
+pattern denotes the finals in every model under every reading: no pair of readings parts the end
+(SCHEMA 2.3, "Where a point bears"), and it is settled, strict and default alike. It is written in the
+normal form, the set's operands in the order of their literals' spellings ("10", "11", "9"), which
+changes no meaning.
+The refusal before (KKCOLLQ2b) argued that each of the six listings is the increasing one under some
+total order, so no list of patterns denotes the finals under every one; it forgot the patterns that
+apply s2l itself. Before that ruling kore.k listed by ../SCHEMA.md 2.3's order of patterns,
+ListItem(10) ListItem(11) ListItem(9): one interpretation's end, given as the default's.
+The control kills the mutants that name a listing or none: t451-rest-taken-lists
 (unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (10 before 9 in the first two places:
 ListItem(10) ListItem(9) ListItem(11)), t451-least-first-taken-lists (ListItem(9) ListItem(10)
-ListItem(11)) and t451-greatest-first-taken-lists (the first two places in the integers' reverse
-order: ListItem(10) ListItem(9) ListItem(11)).
+ListItem(11)), t451-greatest-first-taken-lists (the first two places in the integers' reverse order:
+ListItem(10) ListItem(9) ListItem(11)) and the probe t451-lists-refused-at-two
+(refused(kk:t451-collection-member-order)). Each named listing is right in the models of one reading
+only, and the default names none.
 '''
 
 [[end]]
-open = "kk:t451-collection-member-order"
-
-[default_end]
-refused = "kk:t451-collection-member-order"
-defaults = { collection-member-order = "value-order" }
+finals = ['''Lblr{}(Lbls2l{}(Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))''']

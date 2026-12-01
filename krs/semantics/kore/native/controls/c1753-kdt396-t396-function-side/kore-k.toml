@@ -60,11 +60,30 @@
 #   section 5b's split at a left side with the state's head (KDC26), and again at a: rules
 #   [t423-condnf-split], [t13-condnf-cut-apart], [t14-condnf-decided], [t423-condnf-final]. Until CTL9
 #   this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED").
-#   So t396's point bears, and the strict end is open on it. In default mode the end is the conditioned
-#   list, the [default_end] below. The control separates the default's widened criterion from
-#   stated-laws-only's pairwise one, which no in-place mutation expresses (MUTATIONS.toml,
-#   t396-constructors-for-sort-taken); it also kills t396-constructors-for-sort-taken, which states k's
-#   one-way fact whatever sentences stand, so the end is the finals k(b), not that list (by argument).
+#   So t396's point bears, and the strict end is open on it. Under t710's one-step the end in default
+#   mode would be the conditioned list; the models above are models under one-step only (below).
+#   kk:t710-ctor-terms-finite (FINFOLLOW2, k-rust-a8's ruling Q1 of 2026-11-30, ruling (b) not
+#   narrowed). Under constructors-unless-equated and constructors-for-sort no junk is stated at k, S's
+#   one symbol that carries constructor{}(): every element of S is a constructor term, built by k (an
+#   equation withholds only no confusion). Under t710's default generated (parameter
+#   constructor-terms-finite) every element of S is the value of a finite term of the family's
+#   generators, whose leaves are elements of argument sorts outside the family; S has no sort hook, no
+#   domain value and no sort below it, so k is its only generator, and k takes S: no finite term is at S.
+#   a, b, c and g carry no constructor{}(), so they are no generators, and any element they denote is
+#   still a constructor term. No carrier is empty (introduction-to-matching-logic.tex:704-707;
+#   kk:t192-sort-no-constructor (1)), so under generated, at either of those two readings, the theory
+#   has no model, under every reading of t400; under stated-laws-only and no-confusion, which state no
+#   no junk (t710 (5)), the finals k(b) stand under it as under one-step. So t710's point bears too. In
+#   default mode (constructors-unless-equated, one-value, generated) the theory has no model: the
+#   [default_end] below is nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement
+#   meets the non-empty carrier (kore.k section 3, rule t710-generated-no-base, before any step). Until
+#   FINFOLLOW2 the [default_end] was the conditioned list, read under one-step. The control separated
+#   the default's widened criterion from stated-laws-only's pairwise one under one-step, which no
+#   in-place mutation expresses (MUTATIONS.toml, t396-constructors-for-sort-taken); under generated both
+#   give no model and stated-laws-only the finals k(b), the strict end's part. It no longer kills
+#   t396-constructors-for-sort-taken by value: that mutant states k's one-way fact whatever sentences
+#   stand, and under generated its end is no model as well; the MUTATIONS row's record of the kill is a
+#   stale unit left for kink's measurement.
 #   t400's point (T400SEVEN, k-rust-a8's open-set test of 2026-11-30). a, b, c and k are declared by
 #   symbol sentences at S with none of the excluded attributes (k's constructor{}() is not read by the
 #   test), so kk:t400-ctor-functional's reader's test selects them ([ruling.kore] (3)); g carries
@@ -84,7 +103,8 @@
 #   \rewrites denotes the same set in both; the list above denotes {0, 3} in both. So under
 #   at-least-one the end is not that list, and no end of t423 (5)'s kind exists; t423 (7) rules no
 #   other form, and none is stated here. Two assignments differing only at t400 give different ends,
-#   so t400's point bears too, and the strict end is open on both.
+#   so t400's point bears too (read under t710's one-step, where the theory has models), and the strict
+#   end is open on t396, t400 and t710.
 
 [inputs]
 DEF = { "$file" = "c1753-kdt396-t396-function-side.kore" }
@@ -93,4 +113,4 @@ MODULE = "C1753-KDT396-T396-FUNCTION-SIDE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\"))" } }]

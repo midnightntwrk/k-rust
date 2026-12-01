@@ -2596,7 +2596,7 @@ mod tests {
                 BTreeSet::new(),
                 [
                     pick("find-negative-index", "from-start"),
-                    pick("chrchar-surrogate-number", "no-value"),
+                    pick("rangemap-choice-which-key", "least-first"),
                 ]
                 .into_iter()
                 .collect(),
@@ -2605,8 +2605,8 @@ mod tests {
         .unwrap();
         let mut expected = plain[0].clone();
         expected["registry"] = json!({"b": [
-            {"row": "chrchar-surrogate-number", "pick": "no-value"},
             {"row": "find-negative-index", "pick": "from-start"},
+            {"row": "rangemap-choice-which-key", "pick": "least-first"},
         ]});
         assert_eq!(picked[0], expected);
         assert_eq!(

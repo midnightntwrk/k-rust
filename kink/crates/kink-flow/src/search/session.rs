@@ -1,6 +1,7 @@
 //! `run`, its session over the mutations, and a derived search's cells.
 
 use super::*;
+use crate::progress::{Line, say};
 
 /// `kink-flow run`: the run document and whether the command found no corpus or
 /// infrastructure error and no `--verify` mismatch; the exit status joins it with the status the
@@ -221,20 +222,14 @@ pub(crate) fn run_session(
         .iter()
         .filter(|mutation| options.only.is_empty() || options.only.contains(&mutation.id))
         .count();
-    if let Some(progress) = front.progress {
-        progress(&if baselines_only {
-            format!(
-                "run: the baseline results alone, on {}; no mutation list is judged",
-                plural(manifest.programs.len(), "program"),
-            )
-        } else {
-            format!(
-                "run: {} on {}, after the baseline results",
-                plural(selected_count, "mutation"),
-                plural(manifest.programs.len(), "program"),
-            )
-        });
-    }
+    say(
+        front.progress,
+        Line::RunStarts {
+            baselines_only,
+            mutations: selected_count,
+            programs: manifest.programs.len(),
+        },
+    );
     let cache = cache_directory(manifest, options.cache.as_deref());
     let store = Store::new(&cache);
     let report_path = cache.join(REPORT_FILE);
@@ -279,18 +274,13 @@ pub(crate) fn run_session(
     let memo_build = match (
         options.memo,
         tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()),
-        kink_campaign::kink_build(),
+        crate::evaluation::evaluation_identity(),
     ) {
         (MemoUse::On, None, Ok(build)) => Some(build),
         _ => None,
     };
     let mut census_mismatch = None;
-    let announce = |line: &str| {
-        if let Some(progress) = front.progress {
-            progress(line);
-        }
-    };
-    announce("run: admitting the specification (its load, compile and checks)");
+    say(front.progress, Line::AdmittingSpecification);
     let (mut record, admitted) = admit_spec_with(manifest, &mut |loaded, side| {
         let Some(build) = memo_build else {
             return declaration_census(side);
@@ -327,7 +317,7 @@ pub(crate) fn run_session(
         return refused(&record, &census_mismatch);
     };
     let mut inputs = inputs.session(&spec);
-    announce("run: preparing the baseline runner");
+    say(front.progress, Line::PreparingBaselineRunner);
     let runner = match BaselineRunner::new(&spec, manifest) {
         Ok(runner) => runner,
         Err(e) => {
@@ -533,19 +523,14 @@ pub(crate) fn run_session(
         .iter()
         .filter(|mutation| !narrowed.0 || selects(mutation))
         .count();
-    if let Some(progress) = front.progress {
-        progress(&if narrowed.0 {
-            format!(
-                "run: resolving {considered} of the list's {} (--only)",
-                plural(list.mutations.len(), "mutation")
-            )
-        } else {
-            format!(
-                "run: resolving the list's {}",
-                plural(list.mutations.len(), "mutation")
-            )
-        });
-    }
+    say(
+        front.progress,
+        Line::Resolving {
+            narrowed: narrowed.0,
+            considered,
+            listed: list.mutations.len(),
+        },
+    );
     let expanded = crate::grammar_set::expanded_list(list, &expansions);
     let mut resolution_mismatches = BTreeMap::new();
     // On the calling thread first: a mutation `--only` leaves unresolved, one a front end
@@ -597,14 +582,13 @@ pub(crate) fn run_session(
             .iter()
             .filter(|settled| matches!(settled, Settled::Memo(_)))
             .count();
-        if let Some(progress) = front.progress
-            && from_memo > 0
-        {
-            progress(&format!(
-                "run: {from_memo} of {} settled from the resolution memo",
-                plural(considered, "mutation")
-            ));
-        }
+        say(
+            front.progress,
+            Line::SettledFromMemo {
+                from_memo,
+                considered,
+            },
+        );
         // The resolutions' own admission: the command's jobs, each resolution charged
         // `[budget] resolve_memory_mb` where declared ([`crate::jobs::Jobs::for_resolutions`]).
         // Every resolution is made before any mutation runs, so this pool has the jobs to itself.
@@ -619,14 +603,14 @@ pub(crate) fn run_session(
             resolutions.as_ref(),
             front.progress,
         );
-        if let Some(progress) = front.progress
-            && !live.is_empty()
-        {
-            progress(&bubble_parses_line(
+        say(
+            front.progress,
+            Line::BubbleParses {
+                live: live.len(),
                 before,
-                kink_patch::bubble_parse_stats(),
-            ));
-        }
+                after: kink_patch::bubble_parse_stats(),
+            },
+        );
         resolved.into_iter()
     };
     // Last, on the calling thread in list order, each live resolution's generation, facts, memo
@@ -908,32 +892,22 @@ pub(crate) fn run_session(
                     ))
             );
             if let Some(progress) = front.progress {
-                progress(&format!(
-                    "run: mutation {} of {selected_count}, `{}`: {}",
-                    position + 1,
-                    mutation.id,
-                    row["status"].as_str().unwrap_or("no status"),
-                ));
+                say(
+                    Some(progress),
+                    Line::MutationRow {
+                        position,
+                        count: selected_count,
+                        id: &mutation.id,
+                        status: row["status"].as_str(),
+                    },
+                );
                 search.progress.mutation_done(position + 1, selected_count);
                 // `run --jobs`: what work ahead did so far, which depends on the schedule and no
                 // output reads ([`crate::jobs::AheadStats`]).
                 if leads.is_some()
                     && let Some(admission) = &search.jobs
                 {
-                    let stats = admission.ahead_stats();
-                    progress(&format!(
-                        "run: ahead so far: {} admitted (at most {} at once), {} adopted, \
-                         {} cancelled past a kill; held back {} for a call's job, {} by the \
-                         runs budget, {} by the ceiling, {} by the memory",
-                        plural(stats.admitted as usize, "job"),
-                        stats.most,
-                        plural(stats.adopted as usize, "run"),
-                        plural(stats.cancelled as usize, "job"),
-                        stats.call_first,
-                        stats.budget,
-                        stats.ceiling,
-                        stats.memory,
-                    ));
+                    say(Some(progress), Line::AheadSoFar(admission.ahead_stats()));
                 }
             }
             if corpus_error {
@@ -1497,9 +1471,9 @@ pub(crate) fn tier1_store(
     if let Some(reason) = tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()) {
         return Err(reason.to_owned());
     }
-    let build = kink_campaign::kink_build().map_err(|e| {
+    let build = crate::evaluation::evaluation_identity().map_err(|e| {
         format!(
-            "tier 1 is disabled: kink's build identity is unknown ({e}); every mutation runs live"
+            "tier 1 is disabled: kink's evaluation identity is unknown ({e}); every mutation runs live"
         )
     })?;
     let evidence = manifest.end_renderer.evidence().map_err(|e| {
@@ -1618,27 +1592,6 @@ impl Settled<'_> {
 #[derive(Clone, Copy)]
 struct Narrowed(bool);
 
-/// The progress line of what the process's bubble-parse cache did while the live resolutions
-/// loaded their edited definitions, from its counters `before` and `after` them
-/// ([`kink_patch::bubble_parse_cache`]). A self-checked hit is also counted as a hit. Only
-/// progress reads it: the counts depend on which loads ran first under `--jobs`.
-fn bubble_parses_line(
-    before: k_rust::inner::BubbleParseCacheStats,
-    after: k_rust::inner::BubbleParseCacheStats,
-) -> String {
-    format!(
-        "run: bubble parses while resolving: {} hit, {} missed, {} not cacheable, {} \
-         self-checked, {} evicted, {} loads uncached (checked inference); {} cached",
-        after.hits - before.hits,
-        after.misses - before.misses,
-        after.uncacheable - before.uncacheable,
-        after.self_checks - before.self_checks,
-        after.evictions - before.evictions,
-        after.bypassed - before.bypassed,
-        after.entries,
-    )
-}
-
 /// The live resolution of each of `mutations` over `loaded`, at its place. With `admission`
 /// (`run --jobs`) each is a job of the command's admission ([`crate::jobs::run_admitted`]),
 /// charged the declared peak of one job as every job of the command is; without it the calling
@@ -1673,7 +1626,7 @@ fn resolve_live(
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             *made += 1;
-            progress(&format!("run: resolved {made} of {total}"));
+            say(Some(progress), Line::Resolved { made: *made, total });
         }
         resolved
     };
@@ -1682,14 +1635,7 @@ fn resolve_live(
     };
     let mut answers = crate::jobs::run_admitted(admission, mutations.to_vec(), &work);
     let again = answers.iter().filter(|answer| answer.is_err()).count();
-    if again > 0
-        && let Some(progress) = progress
-    {
-        progress(&format!(
-            "run: resolving {} again on the calling thread (a failed load may be a stack stop)",
-            plural(again, "failed mutation")
-        ));
-    }
+    say(progress, Line::ResolvingAgain { again });
     for (answer, mutation) in answers.iter_mut().zip(mutations) {
         if answer.is_err() {
             *answer = resolve(manifest, loaded, mutation);

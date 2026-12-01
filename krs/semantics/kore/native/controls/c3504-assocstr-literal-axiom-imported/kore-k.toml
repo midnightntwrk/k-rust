@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3504-assocstr-literal-axiom-imported.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a module LITERAL whose one sentence is the axiom axiom{} "abc" [], its pattern the string
+#   literal alone; and the requested module, which imports LITERAL, K-shaped: a sort S, constructors go and
+#   done of S with kompile's one-value, no-confusion and no-junk axioms, and one rewrite axiom go => done.
+#   Validity. The text is valid: a string literal is a <pattern> of the grammar and axiom{} "abc" [] an
+#   axiom sentence, which meets every validity condition (kk:t751-string-literal-pattern (1)-(2)); the
+#   import names an earlier module, and the requested module's patterns are well sorted.
+#   The theory. The theory of the requested module is made of the declarations and the axioms in scope in
+#   it (kk:t462-requested-module-absent (2)), and LITERAL's axiom is in scope through the import. The
+#   literal is no pattern of matching logic at any sort, so that theory would hold as an axiom something
+#   that is not a pattern, and no theory is this module's (t751 (3)); the axiom is not left out with the
+#   other sentences read (t751 (3)-(4)). The request, a run from go in this module's theory, has no
+#   answer, and the answer names the entry: refused("kk:t751-string-literal-pattern") (t751 (7)).
+#   What this control tells. Reading the theory without the imported axiom gives go => done its one step
+#   and the end {done}; calling the text invalid refuses it naming a validity entry instead of t751.
+
+[inputs]
+DEF = { "$file" = "c3504-assocstr-literal-axiom-imported.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3504-ASSOCSTR-LITERAL-AXIOM-IMPORTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t751-string-literal-pattern\\\"\",\"String\"))" } }]

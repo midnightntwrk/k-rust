@@ -6,10 +6,7 @@ mod support;
 #[path = "../../../testdata/k/passage.rs"]
 mod passage;
 
-use std::{
-    collections::BTreeSet,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeSet, path::PathBuf};
 
 use k_rust::{
     builtin,
@@ -264,7 +261,7 @@ fn census_unknown_hook_probes() {
         );
     }
     eprintln!("CENSUS_HOOK_PROBES inert={inert:?} implemented={implemented:?}");
-    assert!(Path::new(support::DIR).join("t13implemented.k").exists());
+    assert!(support::dir().join("t13implemented.k").exists());
 }
 
 /// Review 1 of CS-01 (VI-T13 class V6): a LIST/MAP/SET unit, element or concat hook over a
@@ -377,7 +374,7 @@ fn the_krypto_reference_is_the_plugin_text_at_its_pin() {
 /// The k-rust tree the workspace builds against: the root of k-rust-backend's path dependency in
 /// k-rust's root manifest, as `tests/exclusion.rs` reads it (kink is a part of k-rust's workspace).
 fn k_rust_tree() -> PathBuf {
-    let kink = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let kink = kink_patch::repo::kink_root();
     let manifest: toml::Value =
         toml::from_str(&std::fs::read_to_string(kink.join("../Cargo.toml")).unwrap()).unwrap();
     kink.join("..")
@@ -731,7 +728,13 @@ mod kink_tier {
             let second = declaration_census(&compile(name)).unwrap();
             assert_eq!(first.text(), second.text());
             assert_eq!(first.digest(), second.digest());
-            assert!(!first.text().contains(env!("CARGO_MANIFEST_DIR")));
+            assert!(
+                !first.text().contains(
+                    kink_patch::repo::kink_crate("kink-native")
+                        .to_str()
+                        .unwrap()
+                )
+            );
             assert!(!first.text().contains("/home"));
             if name == "t13tok.k" {
                 assert_eq!(first.findings().len(), 1);

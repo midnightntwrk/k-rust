@@ -43,11 +43,12 @@ pub fn normalize_llvm_end(
 
 /// [`normalize_llvm_end`] with each Float domain value in kore.k's spelling
 /// (`k_rust::llvm_wrap::FloatSpelling::KoreK`): `floats` gives `{sort, written, canonical}` with
-/// `canonical` that spelling, and a NaN or an infinity is kept as written.
+/// `canonical` that spelling (for an above-range literal, its own rational's exact decimal and
+/// `pNxM`), and a NaN or an infinity is kept as written.
 ///
 /// # Errors
 ///
-/// As [`normalize_llvm_end`], and a Float `\dv` above range or with no canonical text.
+/// As [`normalize_llvm_end`], and a Float `\dv` with no canonical text.
 pub fn normalize_llvm_end_kore_spelling(
     definition_text: &str,
     end_text: &str,
@@ -90,8 +91,8 @@ fn normalize_llvm_end_spelled(
 /// # Errors
 ///
 /// A document that is no pattern, `sort_json` no sort; a `\dv` at a sort `definition` does not
-/// declare or at a sort variable; a Float `\dv` above range or unreadable, naming it and why; and
-/// a final with a free variable that is not the start's, an unbound name.
+/// declare or at a sort variable; a Float `\dv` that is unreadable, naming it and why; and a
+/// final with a free variable that is not the start's, an unbound name.
 pub fn normalize_end_kore_spelling(
     definition: &Definition,
     sort_json: &str,

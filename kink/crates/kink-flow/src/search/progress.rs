@@ -7,6 +7,14 @@
 //! These lines read the clock, so unlike the run's other lines they are not functions of the
 //! corpus and the cache; nothing reads them, and no row, record, document or lock depends on
 //! them.
+//!
+//! Presentation (`src/evaluation/modules.rs`), like `crate::progress`: editing this file keeps the
+//! evaluation identity. What its code computes reaches the search only through what its visible
+//! items give back: [`Progress`]'s methods give back nothing but a [`Beat`], whose text no code
+//! outside this module can read, and [`with_heartbeat`] gives back only what its `work` returned
+//! (it is generic in that result), running `work` once on the calling thread; the heartbeat runs
+//! on a thread of its own that only prints. [`Progress`]'s state is private to this module, and
+//! the search decides no slice from it or from [`HEARTBEAT`].
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{RecvTimeoutError, channel};
@@ -18,11 +26,14 @@ pub(super) const HEARTBEAT: Duration = Duration::from_secs(60);
 /// How far back the programs-per-minute rate of a slice's line looks.
 const WINDOW: Duration = Duration::from_secs(600);
 
+/// What a progress line is printed through.
+type Line<'a> = &'a (dyn Fn(&str) + Sync);
+
 /// Where `run --progress` prints, and what its slice and rate lines read.
 #[derive(Default)]
 pub(super) struct Progress<'a> {
     /// The command's progress, `None` without `--progress`.
-    pub(super) line: Option<&'a (dyn Fn(&str) + Sync)>,
+    line: Option<Line<'a>>,
     /// The mutation now searched: its place (from 1), how many the run selected, and its id.
     turn: Option<(usize, usize, String)>,
     /// Each slice of the run that ended within [`WINDOW`]: when it started, when it ended and
@@ -34,12 +45,12 @@ pub(super) struct Progress<'a> {
     started: Option<Instant>,
 }
 
-/// What a heartbeat prints while a slice runs ([`with_heartbeat`]).
-pub(super) type Beat<'a> = Option<(&'a (dyn Fn(&str) + Sync), String)>;
+/// What a heartbeat prints while a slice runs ([`with_heartbeat`]): opaque outside this module.
+pub(super) struct Beat<'a>(Option<(Line<'a>, String)>);
 
 impl<'a> Progress<'a> {
     /// The progress of a run that prints to `line`, or nothing with `None`.
-    pub(super) fn new(line: Option<&'a (dyn Fn(&str) + Sync)>) -> Self {
+    pub(super) fn new(line: Option<Line<'a>>) -> Self {
         Self {
             line,
             ..Self::default()
@@ -53,7 +64,7 @@ impl<'a> Progress<'a> {
     }
 
     /// The lines' start: ``run: mutation i of N, `id` ``.
-    fn prefix(&self) -> Beat<'a> {
+    fn prefix(&self) -> Option<(Line<'a>, String)> {
         let line = self.line?;
         let (place, count, id) = self.turn.as_ref()?;
         Some((line, format!("run: mutation {place} of {count}, `{id}`")))
@@ -63,11 +74,12 @@ impl<'a> Progress<'a> {
     /// `total` programs of the call run and `running` in the slice.
     pub(super) fn slice_started(&mut self, done: usize, total: usize, running: usize) -> Beat<'a> {
         self.slice_start = Some(Instant::now());
-        let (line, prefix) = self.prefix()?;
-        Some((
-            line,
-            format!("{prefix}: {done} of {total} programs done, {running} running"),
-        ))
+        Beat(self.prefix().map(|(line, prefix)| {
+            (
+                line,
+                format!("{prefix}: {done} of {total} programs done, {running} running"),
+            )
+        }))
     }
 
     /// Slice `slice` (from 1) of `slices` of the mutation's live call finished, the mutant having
@@ -123,6 +135,35 @@ impl<'a> Progress<'a> {
         ));
     }
 
+    /// A line per mutant run of a slice's `recording` that made more than one request
+    /// (kink-campaign `RunRecording::requests`, A2): its program, its requests, the run's wall
+    /// time and its last request's. Printed under `--progress`, and on stderr under
+    /// `KINK_FLOW_PROGRESS` ([`crate::progress::with_env_sink`]) without it.
+    pub(super) fn chains(&self, recording: &kink_campaign::CallRecording) {
+        crate::progress::with_env_sink(self.line, |line| {
+            let Some(line) = line else {
+                return;
+            };
+            let prefix = self
+                .turn
+                .as_ref()
+                .map_or_else(String::new, |(place, count, id)| {
+                    format!("run: mutation {place} of {count}, `{id}`: ")
+                });
+            for run in recording.mutants.iter().flat_map(|(_, runs)| runs) {
+                if run.requests > 1 {
+                    line(&format!(
+                        "{prefix}program `{}`: {} requests in {:.1}s, the last {:.1}s",
+                        run.test_id,
+                        run.requests,
+                        run.wall.as_secs_f64(),
+                        run.last_request.as_secs_f64()
+                    ));
+                }
+            }
+        });
+    }
+
     /// The mutation's row is decided, `done` of the run's `count`: the run-wide rate.
     pub(super) fn mutation_done(&self, done: usize, count: usize) {
         let Some(line) = self.line else {
@@ -147,7 +188,7 @@ impl<'a> Progress<'a> {
 
 /// The time `left` units take at `per_second` units a second: `0s` when nothing is left,
 /// `unknown` at no rate.
-pub(crate) fn estimate(left: f64, per_second: f64) -> String {
+fn estimate(left: f64, per_second: f64) -> String {
     if left <= 0.0 {
         return "0s".to_owned();
     }
@@ -164,7 +205,7 @@ pub(crate) fn estimate(left: f64, per_second: f64) -> String {
 }
 
 /// `seconds` read as a span: `42s`, `2m 05s`, `2h 01m`.
-pub(crate) fn span(seconds: u64) -> String {
+fn span(seconds: u64) -> String {
     match seconds {
         0..60 => format!("{seconds}s"),
         60..3600 => format!("{}m {:02}s", seconds / 60, seconds % 60),
@@ -175,17 +216,74 @@ pub(crate) fn span(seconds: u64) -> String {
 /// `work`, with `beat`'s line printed every [`HEARTBEAT`] while it runs, so a long slice is
 /// never silent for more than that; without a beat, `work` alone.
 pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
-    let Some((line, text)) = beat else {
+    let Some((line, text)) = beat.0 else {
         return work();
     };
     with_heartbeat_of(Some(line), &|| text.clone(), work)
 }
 
+/// `run --jobs --progress`'s line as a job of the baseline pool ends: `done` of the pool's
+/// `count` jobs ended, `stored` of them with their record written, the program's id, how long
+/// its job took, how long the pool has run, its rate per hour and the time the jobs left take at
+/// that rate (``run: baseline 3 of 71 done (3 stored), `t2` in 4m 10s, 25m 02s elapsed,
+/// 7.2/h, ETA 9h 05m``). Without a line, nothing.
+pub(crate) fn baseline_done(
+    line: Option<Line<'_>>,
+    done: usize,
+    count: usize,
+    stored: usize,
+    id: &str,
+    job: Duration,
+    elapsed: Duration,
+) {
+    let Some(line) = line else {
+        return;
+    };
+    let seconds = elapsed.as_secs_f64();
+    #[allow(clippy::cast_precision_loss)]
+    let per_second = if seconds > 0.0 {
+        done as f64 / seconds
+    } else {
+        0.0
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let eta = estimate(count.saturating_sub(done) as f64, per_second);
+    line(&format!(
+        "run: baseline {done} of {count} done ({stored} stored), `{id}` in {}, {} elapsed, \
+         {:.1}/h, ETA {eta}",
+        span(job.as_secs()),
+        span(elapsed.as_secs()),
+        per_second * 3600.0,
+    ));
+}
+
+/// `work`, the baseline pool's jobs, with its heartbeat printed to `line` every [`HEARTBEAT`]
+/// while it runs: of its `count` jobs, how many ended and were stored and how many run, read
+/// from `counts` (begun, ended, stored) at each beat, and how long since `started`. Without a
+/// line, `work` alone.
+pub(crate) fn with_baseline_heartbeat<R>(
+    line: Option<Line<'_>>,
+    count: usize,
+    started: Instant,
+    counts: &(dyn Fn() -> (usize, usize, usize) + Sync),
+    work: impl FnOnce() -> R,
+) -> R {
+    let text = || {
+        let (begun, done, stored) = counts();
+        format!(
+            "run: {done} of {count} baselines done ({stored} stored), {} running, {} elapsed",
+            begun.saturating_sub(done),
+            span(started.elapsed().as_secs()),
+        )
+    };
+    with_heartbeat_of(line, &text, work)
+}
+
 /// `work`, with the line `text` gives at each beat printed to `line` every [`HEARTBEAT`] while
 /// it runs; without a line, `work` alone. `text` is asked at each beat, so it may read counts
 /// the work moves.
-pub(crate) fn with_heartbeat_of<R>(
-    line: Option<&(dyn Fn(&str) + Sync)>,
+fn with_heartbeat_of<R>(
+    line: Option<Line<'_>>,
     text: &(dyn Fn() -> String + Sync),
     work: impl FnOnce() -> R,
 ) -> R {
@@ -227,7 +325,7 @@ mod tests {
         progress.start_mutation(1, 4, "m");
         let beat = progress.slice_started(0, 40, 32);
         assert_eq!(
-            beat.as_ref().map(|(_, text)| text.as_str()),
+            beat.0.as_ref().map(|(_, text)| text.as_str()),
             Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
         );
         assert_eq!(with_heartbeat(beat, || 7), 7);

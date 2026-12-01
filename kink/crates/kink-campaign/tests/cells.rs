@@ -13,7 +13,6 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use std::path::Path;
 use std::time::Duration;
 
 use k_rust::backend::{Backend, BackendOptions};
@@ -439,7 +438,7 @@ struct Harts {
 impl Harts {
     fn new() -> Self {
         let validator = NativeValidator::bind(
-            support::load_path(&Path::new(support::DIR).join("cells/harts.k"), "HARTS"),
+            support::load_path(&support::dir().join("cells/harts.k"), "HARTS"),
             CompileOptions::default(),
         );
         let compiled = validator.compile_baseline().expect("harts.k compiles");

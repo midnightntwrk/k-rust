@@ -304,9 +304,14 @@ initializers (`no-top-cell-initializer`, `other-top-cell-initializer`,
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
-end's `kind` (`finals`, `nomodel`, `open`, `refused` or `unsupported`), its `ids` (an open end's
-ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsupported`, none for
-`finals`), `finals`, the number of patterns, and `patterns`, each final in written order as
+end's `kind` (`finals`, `nomodel`, `open`, `refused`, `unsupported`, `unwritable` or
+`undetermined`), its `ids` (an open end's ids in written order, the one id of `nomodel` or
+`refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
+`finals`), on an `unwritable` end only its `sort`, exactly as written (`unwritable = { sort,
+entry }`, a table of exactly those two strings; the sort is checked as a string only;
+`undetermined = { entry }`, for a text whose models disagree on the finals, is a table of exactly
+that one string), `finals`, the number of patterns, and `patterns`, each
+final in written order as
 k-rust's KORE parser reads it, in `parseKore`'s form `{text, kore}` (its canonical text and its
 KORE JSON v1 document; empty for an end of another kind), so a caller compares finals as patterns
 and never reads their text itself. A final the parser does not read throws
@@ -470,10 +475,14 @@ once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its cano
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
 canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
 the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
-kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+kept as written. `koreKFloatText(literal)` gives kore.k's spelling of the value
 a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
 suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
-`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
+`refused` one of `nan`, `infinity` and `unreadable`; it never throws. An above-range literal is a
+`text` too: its own rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39
+zeros, then `.0p24x8`); writing it adds no size bound, so a huge exponent meets the process's
+memory bound (the reading still declines a literal beyond `MAX_FLOAT_CANONICAL_BITS`, or with a
+decimal exponent of more than 20 digits, as `unreadable`).
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

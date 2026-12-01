@@ -1,0 +1,126 @@
+id = "t815-dv-outside-domain"
+kind = "text"
+family = "validity"
+subject = "A hand-written KORE text that holds a domain value \\dv{S}(L) whose string names no element of S's domain, in the cases kk:t405-hook-attribute does not settle: (a) L outside the literal language of S's sort hook at a hooked sort other than INT.Int, BYTES.Bytes and BOOL.Bool (\"1.0p24\", \"f\" or \"e5\" at FLOAT.Float, as the text writes, strings that are literals under no reading of kk:t90-float-literal-forms; any other hooked sort with a literal language); (b) S declared with no hook and no hasDomainValues{}(). Whether such a text is a valid KORE definition, and if it is, what the \\dv denotes. At INT.Int, BYTES.Bytes and BOOL.Bool, t405 already settles the same question."
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+files = ["t815-dv-outside-domain.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The one question. A \dv{S}(L) is written in a text where L names no element of the domain S has. (a) S carries a sort hook and L is no literal of that hook's domain. (b) S carries no hook and no hasDomainValues{}(), so S has no domain at all. The question is the same in both cases: is the text a valid definition, and if it is, what does the \dv denote?
+(2) Where the question is already settled: INT.Int, BYTES.Bytes and BOOL.Bool, by kk:t405-hook-attribute, which is settled and which this entry rests on without changing.
+  - Int. Its token syntax is an optional sign and one or more digits (domains.md:1215), and the conversions between String and Int name the same syntax: "a nonempty sequence of digits optionally prefixed by a sign" (domains.md:1820-1823, the numeral sentence kk:t466-string-int-conversions-off-syntax quotes). No other string is a literal of Int (t405 (11)). t405 [ruling.kore] (3) states of such a \dv: "A \dv of S whose decoded string is no literal of Int has none of these sentences."
+  - Bytes. t405 (12), as changed by the landed change f4cd7fc613, gives a Bytes \dv the sequence of the code points of its decoded string wherever each is at most 0xff. Of a code point above 0xff it says that "K's text gives it no denotation, as reason (11) says of a \dv of Int whose string is no literal", and its [ruling.kore] (3) says: "A \dv of S whose decoded string holds a code point above 0xff has none of these sentences." The statement that K's text gives a Bytes \dv no value is t405's wording before that change.
+  - Bool. Its literals are the tokens true and false (domains.md:1093-1094). t405 (13) says of a \dv of a Bool sort whose string is neither that K's text gives it no denotation and the convention states nothing of it, "as reason (11) says of a \dv of Int whose string is no literal". [ruling.kore] (3)'s sentences at Bool name "true" and "false" only. That is the same statement in the same words, so Bool is settled with Int and Bytes.
+  - At these three sorts the settled ruling is therefore no-sentence's (below). The text is valid, being a text whose theory t405 states. The \dv is constrained only by the text's own sentences and by the sort's "no other element" where t405 gives one (at Int, as t405 (10) states it; at Bool, always; at Bytes, where a symbol is hooked BYTES.concat). This entry rules nothing more there.
+(2b) The open point is every other case. (a) applies at a hooked sort other than these three, among them FLOAT.Float. Which strings are Float literals is kk:t90-float-literal-forms's open point, so this entry takes only strings that are literals under none of its readings ("1.0p24", "f", "e5", as KK-WAVE0-S2-HOOK-LIT lists them), and that point does not bear here. (a) applies at a sort hooked MINT.MInt as well (a8, 2026-11-30): MInt has a literal language, the integer literal's optional sign and digits followed by p and the width (kk:t427-mint-literal-width (2)), and t405 leaves MINT.MInt out (its reason (12)), so a \dv of an MInt sort whose string has no MInt literal's form at all is a string outside that language at a hooked sort t405 does not settle. Such a string is outside the language under every reading of t427, whose point is a literal of that form whose integer is beyond its width; so t427 does not bear here, as t90's point does not at Float. (b) applies too. t405 states, at FLOAT.Float, nothing of a string that is no literal, and nothing at a sort with no domain. So the sentences below decide these cases, and they do not decide them alone.
+(3) No sentence makes a \dv as such one element. KORE's text gives \dv a production of its grammar (kore-syntax.md:209-210) and a sort signature, \dv{S}(#String) : S (kore-implicits.md:59-62). It gives it no denotation (t405 [ruling.kore] (1); kk:t440-hookless-token-dv (2), where both documents were read whole). In matching logic a symbol is a function only by an axiom that constrains it to singletons (introduction-to-matching-logic.tex:956-959). The sentences that make a \dv one element are conventions keyed on the sort's hook, at that hook's literals only (t405 [ruling.kore] (3)), plus t440's readings at a sort with hasDomainValues and no hook. The nearest words are t405 [ruling.kore] (3)'s at INT.Int: "\dv{S}("n") denotes the integer n for every literal of Int's token syntax ... So every \dv of the sort is one element of it". The "So" draws the conclusion from the clause on literals, and t405 (11) says, of a \dv whose string is no literal, that the convention states nothing of it. So this entry reads "every \dv" there as every \dv that holds a literal. Read over every string, that sentence would conflict with t405 (11). This entry does not resolve such a conflict. So no text read states that every \dv is functional and presupposes an element of its sort. The reading not-valid (below) rests on (4) and (5), not on such a sentence.
+(4) Why the text does not decide validity.
+  - For the text being valid. kore-syntax.md:301 defines a valid definition as one that conforms to the grammar and to the conditions it lists, and none of those conditions names \dv or an attribute (kore-syntax.md:303-331; t440 (2)). Read as complete, that definition makes the text valid, and the \dv is a pattern of S that no sentence constrains beyond the text's own.
+  - For the text being not valid. In a text K writes, a \dv is a token of its sort: "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values" (user_manual.md:610-612). A \dv whose string is no token of its sort is no term of K's, and K's text names no element it could be. At a hooked sort, "no other element" leaves the \dv nothing to denote but some element the text does not name (t405 D).
+  - Against reading the conventions as more than they state: "All semantic information contained in attributes should correspond to axioms declared explicitly", and "The meaning of particular attributes is implementation-defined" (kore-syntax.md:223-228). No sentence read turns the hook's literal language into a condition of validity, and none says that it is not one. Each reading below is therefore a statement with text behind it, and the text decides neither.
+(5) Case (b). The only sentence that ties domain values to a sort is the token attribute's (user_manual.md:610-612). The KORE generator writes that attribute as hasDomainValues{}() (t440 [ruling.kore] (1)), and no sentence of KORE's text names hasDomainValues (t440 (2)). A sort with neither a hook nor that attribute is a sort that, by K's text, no domain value inhabits. Under not-valid, a \dv there names no element, exactly as at (a). Under no-sentence, the \dv is a pattern of S that the text leaves unconstrained, as at (a). No text read speaks more strongly at (b) than at (a), so (b) is one point with (a).
+(6) No token-element reading. The one sentence that could give such a \dv a token element is the manual's "Thus, we can create arbitary tokens of any sort" (user_manual.md:634-635). It is said of the conversion hooked STRING.string2token, not of a written \dv.
+  - At a sort with a hook, t405 D states that the sort has no element other than its domain's. A token outside the literal language would therefore be no element of the sort. Whether the conversion can still reach one is kk:t529-string2token-hooked-sort's open point, and it is about the conversion.
+  - At a sort with hasDomainValues and no hook, what a \dv denotes is t440's point, and it is outside this entry.
+  - So no text read gives a written \dv outside its sort's domain a token element, and this entry carries no reading that says it does.
+(7) Points to write later. Each is met in passing and reached by the same sentence as (a), and this entry does not rule it. Those a native control meets come first:
+  - An off-domain \dv in the start pattern of a run rather than in the definition. native/controls/c80-h1-unhooked-sortint meets this, writing \dv{SortInt{}}("+007") at a sort with neither hook nor hasDomainValues: case (b) at the start. There the question is whether the start is a valid pattern (kk:t463-start-not-valid-pattern's form).
+  - A \dv at a sort hooked MAP.Map, SET.Set or LIST.List, whose values are no \dv literal (t405 (4)). No control was found that meets it. The search covered only the controls whose end.toml cites KK-WAVE0-S2-ADD-LIT or KK-WAVE0-S2-HOOK-LIT. Among those, c245-collslice-list-index-lit cites them for INT.Int, not for a \dv of the List sort.  At STRING.String every decoded string is a string, so (a) has no instance there. The surrogate code points, which KORE's literals cannot write, are kk:t802-string-surrogate-characters's point.
+(8) The controls that meet the cases. The settled part, (2), is met by the Int controls c30-h0-int-not-literal, c32-h0b-int-empty, c51-h2-int-hook-lit, c266-h1-int-decoded-backslash and c245-collslice-list-index-lit, and by the Bool control c44-h1-bool-not-literal. At Float, the floatslice controls c460 to c466 and c500 to c503 cite KK-WAVE0-S2-HOOK-LIT. Those whose string is a literal under no reading of kk:t90-float-literal-forms meet the open point. Which of them hold such a string was not checked one by one. c80 meets the open point at the start.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ... \dv{S}(#String) : S'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:956-959 (K 7.1.337)"
+quote = '''It is often the case, though, that we want symbols to be interpreted as
+(partial or total) \emph{functions}.
+This can be easily done by axiomatically constraining those symbols to evaluate to
+singletons.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1820-1823 (K 7.1.337)"
+quote = '''You can convert between a `String` and an `Int`. The String will be represented
+in the syntax of the `INT` module (i.e., a nonempty sequence of digits
+optionally prefixed by a sign).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1215 (K 7.1.337)"
+quote = '''  syntax Int ::= r"[\\+\\-]?[0-9]+" [prefer, token, prec(2)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1093-1094 (K 7.1.337)"
+quote = '''  syntax Bool ::= "true"  [token]
+  syntax Bool ::= "false" [token]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = '''The `token` attribute signals to the Kore generator that the associated sort
+will be inhabited by domain values. Sorts inhabited by domain values must not
+have any constructors declared.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:634-635 (K 7.1.337)"
+quote = '''WARNING: This sort of conversion does *NOT* do any sort of parsing or validation.
+Thus, we can create arbitary tokens of any sort:'''
+
+[default]
+parameter = "dv-outside-domain"
+reading = "no-sentence"
+decided_by = "KCore"
+reason = "The question is not new. kk:t405-hook-attribute, settled, asks it at three hooked sorts with a literal language and answers it the same way at each. A \\dv of Int whose string is no literal of Int, a \\dv of Bytes holding a code point above 0xff, and a \\dv of Bool that is neither true nor false belong to a valid text, and the convention states nothing of them (kk:t405-hook-attribute (11), (12), (13)). At FLOAT.Float and any other hooked sort, the case is the same: a hook whose literal language the string is outside. No sentence sets Float apart from Int there (kk:t815-dv-outside-domain (4): the text decides neither reading). So no-sentence answers the open case as the settled cases are answered. Under not-valid, \\dv{SortInt{}}(\"7.0\") would be a valid text and \\dv{SortFloat{}}(\"f\") an invalid one, for one and the same reason. Validity would then depend on which hooks kk:t405-hook-attribute happened to name, which no sentence says. The same holds at a sort with no hook and no hasDomainValues{}() (case (b)). kore-syntax.md:301 defines a valid definition by the grammar and the conditions it lists, and none of them names a \\dv or an attribute. The attributes are hints whose \"semantic information ... should correspond to axioms declared explicitly\" (kore-syntax.md:223-228), so an attribute's absence does not turn a pattern of the grammar into an invalid one. The manual's token sentence (user_manual.md:610-612) says which sorts K's generator fills with domain values. It does not say that a text writing one elsewhere is no definition. no-sentence keeps the \\dv a pattern of its sort that only the text's own sentences constrain: a run that needs its value meets a value the text does not fix, as at Int, Bool and Bytes, and native/controls/c80-h1-unhooked-sortint's end stays its start. That K never writes such a \\dv bears on neither reading. kore-exec's refusal at (b) is an implementation's choice. So is its refusal at Int, Bool and Bytes, which departs from settled kk:t405-hook-attribute. Both are evidence only."
+
+[[reading]]
+name = "not-valid"
+statement = "Outside INT.Int, BYTES.Bytes and BOOL.Bool, which kk:t405-hook-attribute settles, a \\dv{S}(L) presupposes that L names one element of S's domain. There are two such cases. In (a), S's sort hook has a literal language and L is not in it. In (b), S has neither a hook nor hasDomainValues{}(), so S has no domain. In either case the text is not a valid KORE definition. Its condition is beside the conditions kore-syntax.md:303-331 lists, and it is keyed on the sort's hook or hasDomainValues attribute."
+answer = "The text is not valid. Its axiom's \\dv{SortFloat{}}(\"f\") names no float, so the text has no theory, and an implementation refuses it, naming this entry."
+consequence = "kore.k's ticket KK-WAVE0-S2-HOOK-LIT becomes a refusal naming this entry, given before any step, at a FLOAT hook whose \\dv is a literal under no reading of kk:t90-float-literal-forms. So does a \\dv at a sort with neither hook nor hasDomainValues. At Int, Bool and Bytes nothing changes: t405 settles them, and there KK-WAVE0-S2-ADD-LIT and the rest of KK-WAVE0-S2-HOOK-LIT stand on no-sentence's terms. native/controls/c80-h1-unhooked-sortint's start \\dv{SortInt{}}(\"+007\") is then no valid pattern of its text, and its end, now the start as written, moves to a refusal."
+value = "not-a-value"
+
+[[reading]]
+name = "no-sentence"
+statement = "The text is valid: kore-syntax.md:301-331's conditions are the whole of validity, and none names a \\dv's string or sort. Such a \\dv is a pattern of S that no convention constrains. This is what kk:t405-hook-attribute (11), (12) and (13) settle at INT.Int, BYTES.Bytes and BOOL.Bool, here extended to the cases (a) and (b) of the open point. Only the text's written sentences say anything of it, and with them S's \"no other element\", where the text states one."
+answer = "The text is valid. \\dv{SortFloat{}}(\"f\") is constrained by the axiom alone, which makes it denote what Lbla{}() denotes. t405 gives Float no sentence of \"no other element\" (kk:t405-hook-attribute (12)), so where Lbla{}() is one element the \\dv is that element, which no sentence names. Whether the attribute total{}() alone, with no functional axiom written, makes Lbla{}() one element is kk:t397-functional-attribute-alone's point. Without the axiom the \\dv could denote no element, one or several."
+consequence = "A run that meets such a \\dv reads it as a pattern the text leaves open: where a step needs its value (a FLOAT hook of it), the end depends on a value the text does not fix, as it already does at Int, Bool and Bytes by t405. native/controls/c80-h1-unhooked-sortint's end stays the start as written."
+value = "some-or-none"
+
+[[note]]
+implementation = "haskell"
+text = '''Measured 2026-11-30, kore-exec 0.1.155 (K 7.1.337): PROBE28 of crates/k-rust/tests/fixtures/reference/hooks/README.md, eight hand-written texts dvlit-*.kore there, each a total Lbla equated to one \dv. kore-exec refuses at definition load, with exit 1 and ErrorVerify, the texts with "7.0" and "" at INT.Int, "1" at BOOL.Bool and "\u0100" at BYTES.Bytes, each with a parse error of its sort's builtin verifier. It refuses "x" at a sort with no attribute with "Sorts used with domain value must have the hasDomainValues attribute." It loads and runs, with exit 0, the control "7" at INT.Int, "f" at FLOAT.Float and "x" at a sort with hasDomainValues alone. Those three were run at +RTS -M6g, because at -M1g they stopped with "heap overflow"; the refusals came at -M1g. From the source, haskell-backend/kore/src/Kore/Builtin/ has no Float module, which fits "f" not being checked. This is evidence only. At Int, Bool and Bytes these refusals depart from kk:t405-hook-attribute (11), (12) and (13), which are settled: under them the text is valid and the \dv has none of the convention's sentences. At the open point, the engine treats (b) as the reading not-valid does. It does not check Float's literal language, so at (a) at Float it agrees with no-sentence's load behaviour. Its documentation says the same of Int: "Valid domain values are a string of decimal digits, optionally preceeded by a sign." (haskell-backend/docs/hooks.md:109-110). Its design notes treat domain values as "total-function-like" patterns (haskell-backend/docs/2018-11-08-Applying-Axioms.md:8-9). That is an implementation's document, not KORE's text. The booster engine (kore-rpc-booster) was not run.'''
+
+[[note]]
+implementation = "llvm"
+text = '''Not measured. On PROBE28's dvlit-int-7.0.kore, llvm-kompile-matching wrote its decision trees with exit 0. llvm-kompile ... main then aborted with std::out_of_range (map::at), and the control dvlit-int-7.kore aborted the same way, so the abort says nothing about the \dv. A load measurement needs a hand-written text that has what the code generator expects of a kompiled one, and none was written here.'''
+
+[[note]]
+implementation = "kore.k"
+text = '''native/TICKETS.toml: kore.k answers KK-WAVE0-S2-ADD-LIT (INT.add at a \dv whose decoded text is no literal of Int) and KK-WAVE0-S2-HOOK-LIT (another H1 hook there; a FLOAT hook at a string that is a literal under none of kk:t90-float-literal-forms's readings; KEQUAL.ite at a condition \dv with no Bool literal). Its gate answers unsupported("KK-WAVE0-S2-DV") at a \dv of a sort not hooked INT.Int or BOOL.Bool, native/controls/c80-h1-unhooked-sortint among them. At Int, Bool and Bytes, kk:t405-hook-attribute (11)-(13) already settle what those tickets wait on (no-sentence). At FLOAT and at c80's sort, this entry's open point does, once a reading is decided.'''

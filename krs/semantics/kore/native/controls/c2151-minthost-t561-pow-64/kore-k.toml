@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2151-minthost-t561-pow-64.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   MINTHOST: ^MInt at kk:t561-mint-pow's worked points at width 64, beside c1101's at width 8.
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Word with no attribute; go and c
+#   (five arguments at M{Word}) are constructors, K-shaped (one value each, injective, apart, no junk);
+#   pw (MINT.pow) at (M{Word}, M{Word}) : M{Word}, function{}() and total{}() with its functional axiom, as
+#   K's text declares ^MInt (domains.md:3003); one rewrite axiom go => c(pw(2p64, 3p64), pw(3p64, 2p64),
+#   pw(2p64, 64p64), pw(16p64, 16p64), pw(0p64, 0p64)). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1)).
+#   The signature. pw's declaration is an instance of ^MInt's, (MInt{W}, MInt{W}) : MInt{W}
+#   (kk:t454-sort-parametric-hook-signature, settled): each place is the one sort M{Word}, so it passes
+#   t405 [ruling.kore] (2)'s test. Every literal at M{Word} has width 64, so Word writes 64: a literal marks
+#   its sort's width (t454 (6), t427 (4)); Word's name is no numeral after Sort, so it writes no width by
+#   name (kk:t800-mint-kore-width#by-name) and parts from no literal.
+#   The literals. 0p64, 2p64, 3p64, 16p64 and 64p64 have 0 <= v < 2^63 (kk:t427-mint-literal-width (2)):
+#   under every reading the machine integer of 64 bits whose unsigned and signed values are both v.
+#   The values. kk:t561-mint-pow (settled): m ^MInt n is the machine integer of MInt{N} congruent modulo 2^N
+#   to u(m) to the power u(n), at every width (its (5)). Its worked points: pw(2p64, 3p64) and
+#   pw(3p64, 2p64) are 8p64 and 9p64 (in range, its (3)); pw(2p64, 64p64) and pw(16p64, 16p64) are 2^64,
+#   whose residue modulo 2^64 is 0, so 0p64 and 0p64 (its (4)); pw(0p64, 0p64) is the empty product, 1,
+#   so 1p64 (its (6), the step most open to reversal; settled, no registry row).
+#   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each result has top
+#   bit 0, so its spelling "<unsigned>p64" is reading-free (t427 (2)).
+#   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+#   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+#   by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+#   A power computed only in range (t561 (7)'s probe) gives no value or a ticket at the third and fourth
+#   places; a power that leaves 0 to the 0 without a value differs at the fifth.
+
+[inputs]
+DEF = { "$file" = "c2151-minthost-t561-pow-64.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2151-MINTHOST-T561-POW-64"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortWord\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p64\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortWord\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"9p64\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortWord\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"0p64\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortWord\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"0p64\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortWord\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

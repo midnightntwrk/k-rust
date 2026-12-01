@@ -639,7 +639,9 @@ fn visited(document: &mut Value) -> Vec<RuleRef> {
     visits
 }
 
-const SCFETCH_K: &str = include_str!("../../../testdata/k/r0c/scfetch.k");
+fn scfetch_k() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/k/r0c/scfetch.k")
+}
 
 /// A private flow over kink-native's fixture `r0c/scfetch.k`, whose short-circuit analysis flags
 /// the rules `fetch` and `fetch-halt-bug`: every document's `spec.short_circuit` names them and
@@ -651,7 +653,7 @@ fn scfetch(test: &str) -> PathBuf {
         .join("scfetch");
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("scfetch.k"), SCFETCH_K).unwrap();
+    fs::write(dir.join("scfetch.k"), scfetch_k()).unwrap();
     fs::write(
         dir.join("FLOW.toml"),
         "[spec]\nentry = \"scfetch.k\"\nmain_module = \"SCFETCH\"\nsyntax_module = \

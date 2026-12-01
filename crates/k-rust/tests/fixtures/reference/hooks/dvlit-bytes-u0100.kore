@@ -1,0 +1,7 @@
+[]
+module DVLIT
+  // the decoded string is the one code point U+0100, above 0xff
+  hooked-sort SortBytes{} [hasDomainValues{}(), hook{}("BYTES.Bytes")]
+  symbol Lbla{}() : SortBytes{} [function{}(), total{}()]
+  axiom{R} \equals{SortBytes{}, R}(Lbla{}(), \dv{SortBytes{}}("Ā")) []
+endmodule []

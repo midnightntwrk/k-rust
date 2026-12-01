@@ -292,7 +292,7 @@
 //!
 //! Memos (re-pin L1-4, [`crate::memo`]): the declaration census of the admission and the facts
 //! of each mutation's resolution are memoised under keys that name every input they depend on,
-//! `kink_build` and `kink`. A mutation whose facts the memo holds and that tier 1 decides with no
+//! `evaluation` and `kink`. A mutation whose facts the memo holds and that tier 1 decides with no
 //! call is not resolved (step 1): [`Search::search_memo`] builds its row from the facts with the
 //! code [`Search::search_one`] uses for a live resolution. Every mutation that compiles or runs
 //! anything is resolved in this command. `run --verify` resolves every mutation and runs the

@@ -1,9 +1,9 @@
 id = "t143-float-special-operands"
 kind = "text"
 family = "float"
-subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN; and Float2Int at an infinity and a NaN."
+subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN; Float2Int at an infinity and a NaN; and the zero of Int2Float(0, p, e), of an exact zero product or quotient, and of roundFloat at a zero. %Float at these operands, and the sign of its zero result, are kk:t809-float-rem-special-operands's."
 retro = ["FL4"]
-rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t144-float-comparisons", "kk:t296-total-silent-hook"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t144-float-comparisons", "kk:t296-total-silent-hook", "kk:t537-rat2float-nearest"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1566 (K 7.1.337)", quote = '| Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)]' }
@@ -27,7 +27,11 @@ The readings of --Float at a special operand. --Float is total (1562): it has at
 (c) A NaN. neg-nan: a NaN with its sign flipped is a NaN of the operand's format, so the first form gives a NaN; the second has no referent, a NaN being Not-a-Number (1541), and the sentence states nothing there. Which NaN datum the value is, the reading leaves open, no sentence telling two NaN data apart by value (1636-1638); the tokens of 1497 write a NaN with no sign. A refinement of (c) is the point nan-sign-after-negation: the sign of the NaN --Float gives at a NaN operand, a NaN literal or a NaN an operation gives (0.0 /Float 0.0), as signFloat observes it, and whether that NaN is the literal's element, as ==K observes it. No sentence states either: neg-nan says only that the value is a NaN, and kk:t90-float-literal-forms (3) and its point nan-literal-sign speak of what a literal names, not of what --Float gives. The point's one reading is rest.
 (d) rest, at each of these operands as at every point of the entry: the value an interpretation gives, at least one by totality, the text holding of --Float there only what holds under every choice.
 Float2Int at an infinity and a NaN, the point float2int-non-finite. Float2Int is total (1662): it has at least one value at every operand (user_manual.md:546-548), and that value is an integer, the sort Int having no other element; kk:t296-total-silent-hook (settled) states so at NaN, and that an interpretation with no value there is none of the text's. Its sentence converts a floating-point number to the nearest integer (1653-1655). A NaN is Not-a-Number (1541), so the sentence has no referent there. At either infinity it states no integer either: under kk:t144-float-comparisons's reading ends the token names an end of the order, which no integer is nearest to, an order stating no distance from its ends; under its rest the operand's value is itself the interpretation's. So at Infinity, -Infinity and a NaN of every format the text states that Float2Int has an integer value and does not state which, and the one reading of the point is rest: the integer an interpretation gives. A reading that gives Float2Int no value there contradicts its total attribute, by kk:t296-total-silent-hook (4), and is none.
-Where the readings part: what a zero divisor, an infinity or a NaN gives, the operations at an infinity --Float and absFloat included, Float2Int at an infinity and a NaN, and the sign of every zero result but the two examples at binary64: 1.0 -Float 1.0; 0.0f -Float 0.0f and --Float 0.0f; --Float -0.0; absFloat(-0.0) and absFloat(0.0); Int2Float(0, p, e), the Int 0 having no sign (1653); floorFloat, ceilFloat, truncFloat and roundFloat at a zero, whose value 0 both zeros have (1579-1588). The prose's sentences have no referent at the other points (there is no next lowest integer of an infinity). The text states none of these values; the readings are candidate values, and the reading rest keeps the choice open per interpretation.'''
+The sign of an exact zero of Int2Float, of a product or a quotient, and of roundFloat at a zero, beside zero-result-sign, which is of +Float and -Float only. At each the value is 0, which both zeros have (1638). Formats of positive fields only: a field that is not positive is kk:t442-float-nonpositive-format-field's point. (a) is stated; (b) and (c) are two points, and rest is a reading of neither: each point's readings are the ones named below, and what (d) of absFloat and of --Float and the closing paragraph say of rest at every point of the entry is said of the points before these.
+(a) Int2Float(0, p, e), stated. Int2Float converts an integer to a floating-point number with the specified precision and exponent range (1653-1654), and 0 is the value of both zeros of the format; the Int 0 has no sign, and no sentence of Int2Float names one. The literal sentence brings an exact value into a format, "rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (1478-1483), and a8 read it, with rat.md:73-75's "nearest", as IEEE 754's rounding to nearest, ties to even, of the exact value, whose result takes the exact value's sign, so that the conversion of an exact 0 is the positive zero (a8, 2026-11-30, at kk:t537-rat2float-nearest (4)). Int2Float(0, p, e) converts the exact integer 0 into the format, so the same sense applies: the result takes the exact value's sign, and Int2Float(0, p, e) is the positive zero of the format, 0.0 at p53x11 and 0.0f at p24x8. No sentence gives the conversion another zero or another sense of bringing an exact value into a format, so the text has one meaning here and no point is open. Whether an inexact conversion rounds as a literal is rounded is kk:t142-float-inexact-rounding's point, which a conversion of 0, a value of every format, does not meet.
+(b) zero-product-sign, an exact zero product or quotient of finite operands: x *Float y where one operand is a zero and the other a finite value, and x /Float y where x is a zero and y a finite nonzero value. The sentences compute the product and the quotient of two floats (1556-1558), and the result's value is 0. Two forms of a product's sign agree at every nonzero result and part at a zero. operand-signs takes the sign of a product or a quotient as the product of the operands' signs, a zero's sign included, as the side of 0 the zero stands on, which the literals 0.0 and -0.0 write (1495) and which the sentence of --Float sets (1554): -0.0 *Float 1.0, 0.0 *Float -1.0 and 0.0 /Float -1.0 are -0.0, and -0.0 *Float -1.0 and -0.0 /Float -1.0 are 0.0. exact-value-sign takes the result as the exact product or quotient of the operands' values brought into the format as the literal sentence brings an exact value, in the sense a8 ruled ((a)): the exact value 0 gives the positive zero, so all five are 0.0. Not of the point: an infinite or NaN operand (0.0 *Float Infinity among them), a zero divisor (zero-divisor), and a nonzero exact result that rounds to a zero, which kk:t804-float-inexact-arithmetic rules.
+(c) round-zero, roundFloat(0.0, p, e) and roundFloat(-0.0, p, e). roundFloat rounds a float to a specified precision and exponent range (1579-1582); the value 0 of either zero is a value of every such format, so only the zero is in question. round-keeps-zero takes the rounding of a datum whose value is a value of the target format as that datum moved into the format, its sign with it, as the sentence gives a nonzero such datum its own value: roundFloat(-0.0, p, e) is the negative zero of the format and roundFloat(0.0, p, e) the positive. exact-value-sign takes it as the literal sentence's rounding of the operand's value in a8's sense ((a)), the value 0 giving the positive zero: both are the positive zero. The two part at -0.0 only.
+Where the readings part: what a zero divisor, an infinity or a NaN gives, the operations at an infinity --Float and absFloat included, Float2Int at an infinity and a NaN, and the sign of every zero result but the two examples at binary64: 1.0 -Float 1.0; 0.0f -Float 0.0f and --Float 0.0f; --Float -0.0; absFloat(-0.0) and absFloat(0.0); an exact zero product or quotient, the point (b) above; roundFloat at a zero, the point (c) above; floorFloat, ceilFloat and truncFloat at a zero, whose value 0 both zeros have (1579-1588). The prose's sentences have no referent at the other points (there is no next lowest integer of an infinity). The text states none of these values; the readings are candidate values, and the reading rest keeps the choice open per interpretation.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -108,6 +112,31 @@ quote = "You can convert an integer to a floating-point number with the specifie
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1662 (K 7.1.337)"
 quote = "syntax Int ::= Float2Int(Float)    [function, total, hook(FLOAT.float2int)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1483 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:73-75 (K 7.1.337)"
+quote = "You can convert a rational number to the nearest floating point number that is representable in a `Float` of a specified number of precision and exponent bits:"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1661 (K 7.1.337)"
+quote = "syntax Float ::= Int2Float(Int, precision: Int, exponentBits: Int)    [function, hook(FLOAT.int2float)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1609 (K 7.1.337)"
+quote = "| roundFloat(Float, precision: Int, exponentBits: Int)  [function, hook(FLOAT.round)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1495 (K 7.1.337)"
+quote = "syntax Float ::= r\"([\\\\+\\\\-]?[0-9]+(\\\\.[0-9]*)?|\\\\.[0-9]+)([eE][\\\\+\\\\-]?[0-9]+)?([fFdD]|([pP][0-9]+[xX][0-9]+))?\" [token, prec(1)]"
 
 [[reading]]
 name = "signed-limits"
@@ -197,6 +226,30 @@ answer = "--Float NaN is a NaN of binary64, and --Float NaNf a NaN of binary32; 
 consequence = "--Float at a NaN compares unequal to every value, itself included (1636-1638), as every NaN does."
 value = {neg-nan = "some"}
 
+[[reading]]
+name = "exact-value-sign"
+points = ["zero-product-sign", "round-zero"]
+statement = "Of a result whose exact value is 0 at these points only: an exact zero product or quotient of finite operands, and roundFloat at a zero, each at a format of positive fields. The result is the exact value brought into the format as the literal sentence brings a literal's exact value, \"rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1478-1483), read as a8 read it with rat.md:73-75's \"nearest\" (a8, 2026-11-30, at kk:t537-rat2float-nearest (4)): IEEE 754's rounding to nearest, ties to even, of the exact value, the result taking the exact value's sign, so that an exact 0 gives the positive zero. This is the sense in which the reason's (a) states Int2Float(0, p, e) to be the positive zero. No sentence says that *Float, /Float or roundFloat brings its result into the format as a literal is brought: that is the choice the reading makes. The other points are as their readings take them."
+answer = "-0.0 *Float 1.0, 0.0 *Float -1.0, -0.0 *Float -1.0, 0.0 /Float -1.0 and -0.0 /Float -1.0 are 0.0. roundFloat(-0.0, 24, 8) and roundFloat(0.0, 24, 8) are 0.0f."
+consequence = "Every such result is the positive zero of its format, whatever the operands' signs, so signFloat is false at each."
+value = {zero-product-sign = "some", round-zero = "some"}
+
+[[reading]]
+name = "operand-signs"
+points = ["zero-product-sign"]
+statement = "Of an exact zero product or quotient of finite operands only: x *Float y where one operand is a zero and the other a finite value, and x /Float y where x is a zero and y a finite nonzero value. The sign of a product or a quotient is the product of the operands' signs, a zero's sign included, read as the side of 0 the zero stands on, which the literals 0.0 and -0.0 write (domains.md:1495) and the sentence of --Float sets (1554); at every nonzero result this is the sign of the product or quotient the sentences compute (1556-1558). The other points are as their readings take them."
+answer = "-0.0 *Float 1.0, 0.0 *Float -1.0 and 0.0 /Float -1.0 are -0.0; -0.0 *Float -1.0, -0.0 /Float -1.0 and 0.0 *Float 1.0 are 0.0; -0.0f *Float 2.0f is -0.0f."
+consequence = "The zero of a product or quotient is negative exactly where an odd number of the operands is negative, so 1.0 /Float (-0.0 *Float 1.0) is the infinity of the negative sign under the reading signed-limits at the point zero-divisor."
+value = {zero-product-sign = "some"}
+
+[[reading]]
+name = "round-keeps-zero"
+points = ["round-zero"]
+statement = "Of roundFloat at a zero only, at a format of positive fields: roundFloat rounds a float to a specified precision and exponent range (domains.md:1579-1582), and a datum whose value is a value of that format is moved into the format, its sign with it, as the sentence gives a nonzero such datum its own value; the value 0 of either zero is a value of every such format, so roundFloat gives the zero of the operand's sign. The other points are as their readings take them."
+answer = "roundFloat(-0.0, 24, 8) is -0.0f and roundFloat(0.0, 24, 8) is 0.0f; roundFloat(-0.0f, 53, 11) is -0.0."
+consequence = "roundFloat keeps a zero's sign across formats, as it keeps the value of every datum whose value the target format holds."
+value = {round-zero = "some"}
+
 [[note]]
 implementation = "kore.k"
 text = "kore.k reads FLOAT since FLOATSLICE (it imports the host's FLOAT, and its FLOATSLICE and KDNANK rules read Float literals and the NaN and Infinity tokens), so its runs meet these points. absFloat and --Float at a special operand are kore.k's own labelled rules (native/kore.k, FLOATSLICE): t143-abs-positive-zero, t143-abs-infinity-named, t143-neg-flip-zero, t143-neg-infinity-named and t143-nan-sign-after-negation-rest, with the mutants t143-abs-zero-keeps-zero-taken, t143-abs-zero-rest-taken, t143-abs-infinity-rest-taken, t143-neg-zero-neg-keeps-zero-taken, t143-neg-zero-rest-taken, t143-neg-infinity-rest-taken and the two of nan-sign-after-negation in native/MUTATIONS.toml (controls c321 and c512 among theirs). The rows of these readings take the ids of an entry of several points, kk:t143-float-special-operands/<point>#<reading>, one per reading per point its points list names (rest at each of the six). The entry's alternative-reading mutants, one per reading of a point other than that point's default, are of the hypotheses kk:t143-float-special-operands/abs-zero#keeps-zero, kk:t143-float-special-operands/abs-zero#rest, kk:t143-float-special-operands/abs-infinity#abs-infinity, kk:t143-float-special-operands/abs-nan#abs-nan, kk:t143-float-special-operands/neg-zero#neg-keeps-zero, kk:t143-float-special-operands/neg-zero#rest, kk:t143-float-special-operands/neg-infinity#neg-infinity and kk:t143-float-special-operands/neg-nan#neg-nan."
@@ -208,6 +261,14 @@ text = "At the point float2int-non-finite K 7.1.337's LLVM backend gives no valu
 [[note]]
 implementation = "kore.k"
 text = "sign-flips (--Float of a NaN is a new element, the operand's NaN with its sign flipped, so signFloat(--Float NaN) is true and (--Float NaN) ==K NaN false) and sign-kept (--Float of a literal NaN is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true) are probe alternatives of the point nan-sign-after-negation, not readings, and take no reading id: no sentence reads either, and PROBE14 gives neither evidence (crates/k-rust/tests/fixtures/reference/hooks/README.md:1163; the LLVM column contradicts itself, a recorded defect, and krust picks for itself). They are kept only as probe mutants of native/kore.k, whose --Float at a NaN literal gives the decided rest, one NaN datum of the operand's format no sentence names (rule t143-nan-sign-after-negation-rest, KDNANK): sign-kept is t143-nan-sign-after-negation-sign-kept-taken, killed by native/controls/c933-kdnank-t143-nan-neg-rest; sign-flips is t143-nan-sign-after-negation-sign-flips-taken, killed by native/controls/c950-kdunnamed-sign-of-neg-nan in the manner of PROBE14's case 012 (signFloat(--Float NaN)) (native/MUTATIONS.toml)."
+
+[[note]]
+implementation = "llvm"
+text = "Int2Float(0, p, e), which the reason's (a) states, and the points zero-product-sign and round-zero. K 7.1.337's LLVM backend gives Int2Float of the integer 0 as the positive zero at binary32 and binary64 (KCore's PROBE3, case 520; crates/k-rust/tests/fixtures/reference/hooks/README.md:90), the stated value. An exact zero product or quotient and roundFloat at a zero are unmeasured: the zero-sign probes (crates/k-rust/tests/fixtures/reference/hooks/evidence-zero-sign.k, evidence-probes.k) hold sums and differences of zeros and quotients at a zero divisor only. The quotients nearest them, (+u)/2 and (-u)/2 at the smallest subnormal u, are inexact results that round to a zero (PROBE3, cases 303-306; README.md:79), kk:t804-float-inexact-arithmetic's point and not zero-product-sign; they give the zero of the exact quotient's sign. A probe of -0.0 *Float 1.0, 0.0 /Float -1.0 and roundFloat(-0.0, 24, 8) would part the readings."
+
+[[note]]
+implementation = "haskell"
+text = "Int2Float(0, p, e) and the points zero-product-sign and round-zero are unmeasured on K 7.1.337's Haskell backend. Where the FLOAT hooks were probed on it, they stopped at a missing hook (signFloat, PROBE14 cases 011-015, crates/k-rust/tests/fixtures/reference/hooks/README.md:1185-1186; maxValueFloat and minValueFloat, PROBE5, README.md:213-220), and signFloat is the operation these points are observed through, so no evidence at them is expected from it."
 
 [[default]]
 parameter = "float-abs-zero"
@@ -291,6 +352,20 @@ point = "float2int-non-finite"
 reading = "rest"
 decided_by = "KCore"
 reason = '''Float2Int is function and total (domains.md:1662), so at Infinity, -Infinity and a NaN it has an integer value, and no sentence names which (kk:t296-total-silent-hook, kk:t143-float-special-operands): rest is the one reading of the point, and no value is none. Under rest a consumer computes nothing; the run records rest. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-zero-product-sign"
+point = "zero-product-sign"
+reading = "operand-signs"
+decided_by = "KCore"
+reason = "A Float has two zeros, and a zero's sign says on which side of 0 it stands. The literals 0.0 and -0.0 write it (domains.md:1495; row float-zero-literal-sign), --Float flips it (1554; row float-neg-zero), and row float-zero-divisor reads x /Float -0.0 as the infinity on that side. operand-signs keeps that one sense through *Float and /Float: the sign of a product or a quotient is the product of the operands' signs at a zero, as at every nonzero result the sentences compute (1556-1558). So x *Float -1.0 and --Float x are one value at every x, zeros included. 1.0 /Float (x *Float y) has the sign of the product of 1.0 /Float x and 1.0 /Float y, and multiplying by 1.0 changes no value. exact-value-sign would make -0.0 *Float 1.0 the positive zero and 0.0 *Float -1.0 another value than --Float 0.0. A zero's side, which the other zero rows keep, would then be lost at the first product, and 1.0 /Float (-0.0 *Float 1.0) would be the opposite infinity of 1.0 /Float -0.0. The literal sentence that exact-value-sign carries over brings a written rational, which has no zero side, into a format (kk:t537-rat2float-nearest (4)). Here an operand that is a zero already names its side, and the product's value 0 does not undo that. This is IEEE 754's sign of a product and a quotient, which a K user implementing a language's * and / expects. Neither backend is measured."
+
+[[default]]
+parameter = "float-round-zero-sign"
+point = "round-zero"
+reading = "round-keeps-zero"
+decided_by = "KCore"
+reason = "roundFloat rounds a float to a specified precision and exponent range (domains.md:1579-1582). Rounding matters only where the operand is no value of the target format (row float-inexact-conversion), and a datum whose value the format holds is that value there, as the sentence gives every nonzero such datum its own value. Both zeros are values of every format, and a zero's sign is part of the datum: the literals write it (row float-zero-literal-sign), and --Float, *Float and /Float keep it (rows float-neg-zero, float-zero-product-sign). So roundFloat(-0.0, p, e) is the negative zero of (p, e): round-keeps-zero. Changing a format then never changes a zero's side, and 1.0 /Float roundFloat(-0.0, 24, 8) is the negative infinity, as 1.0 /Float -0.0 is (row float-zero-divisor). exact-value-sign would read roundFloat at -0.0 as rounding the rational 0, which has no side, and give the positive zero. That would make roundFloat change a datum the format already holds, the one case where it would. This is IEEE 754's convertFormat, which keeps a zero's sign. Neither backend is measured."
 
 [rules]
 hook = ["FLOAT.abs", "FLOAT.neg"]
