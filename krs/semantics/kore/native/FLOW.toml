@@ -767,7 +767,7 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # getMInt and updateMInt, BUFFER) answers KK-WAVE0-S2-HOOK; a \dv of KVAR.KVar's sort KK-WAVE0-S2-DV;
 # a left side with a predicate conjunct other than a requires KK-WAVE0-S2-SIDE (KK-WAVE0-S2-CONNECTIVE
 # since KDRENAME2: a connective not read where it stands, by formTicket, re-measured); assoc sugar
-# KK-WAVE0-S2-ASSOC; a claim sentence KK-WAVE0-S2-CLAIM; a string literal written as a pattern
+# KK-WAVE0-S2-ASSOC; a claim sentence KK-WAVE0-S2-CLAIM (read since CLAIM, its waiver gone); a string literal written as a pattern
 # KK-WAVE0-S2-STRING. Each `reaches` is kore.k's answer by krust krun on the control's text and start
 # (READINGS readings{}()), of kore.k at kdbatch1 over main b6d4e10fba (2026-11-29), read with
 # answer.ts. Each waiver goes when the slice that reads its construct lands. FLOATREST (2026-11-29)
@@ -897,14 +897,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t751-string-literal-pattern"
 ticket = "KK-WAVE0-S2-STRING"
 reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string literal alone leaves 4c unstated, and under either answer the text has no theory (t751 (3); t419 (2)), so the request of the module holding the alias is refused naming t751; kore.k does not decide 4c at a literal and answers the literal's ticket, as it does at a literal operand"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1042-gram-claim-sentence/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CLAIM\\\"\",\"String\"))" } }] }
-cites = "kk:t692-claim-sentence"
-ticket = "KK-WAVE0-S2-CLAIM"
-reason = "t692 (2): a claim is no axiom of the module's theory and adds no step, so go => c alone runs and the end is {c}; kore.k answers the claim ticket at a claim sentence in scope"
 
 [[waiver]]
 check = "expectation"

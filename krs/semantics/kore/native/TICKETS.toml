@@ -64,7 +64,7 @@ ticket = "KK-WAVE0-S2-CLAIM"
 family = "KK-WAVE0-S2"
 construct = "claim"
 function = "ticketClaim"
-prose = "A claim sentence in $MODULE's scope (the reader)."
+prose = "RETIRED by CLAIM: no run of kore.k as written answers it. It was answered by a claim sentence in $MODULE's scope (the reader). kk:t692-claim-sentence (settled) rules that a claim is no axiom of its module's theory ((2): it adds no condition on the theory's models and no rewrite step, and a run by the theory's axioms does not use it), its form and validity conditions an axiom's ((1)), which the validity checks already read; so the reader leaves the theory unchanged at a claim (kore.k section 3, rule t692-claim-no-axiom). native/controls/c1042-gram-claim-sentence ends in {c} (its FLOW.toml waiver removed) and kills the mutant t692-claim-as-axiom-taken. The function stays, total, for this row; no rule produces its answer."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-SORTVAR"

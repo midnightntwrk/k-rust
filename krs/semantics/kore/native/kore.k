@@ -119,7 +119,8 @@ module KORE-NATIVE
   //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc (but one operand at a symbol or
   //     an alias declared binary, read as its operand: kk:t691-assoc-chain (1)(e); at an undeclared head or
   //     sort arguments that fail, judged as the bare application), a string literal as a pattern,
-  //     an alias sentence, a claim sentence; and what the step meets beyond slice 1 ("the step").
+  //     an alias sentence; and what the step meets beyond slice 1 ("the step"). A claim sentence is
+  //     read since CLAIM (kk:t692-claim-sentence (2): no axiom of the theory).
   //   KK-WAVE0-L2: the start is not a valid pattern of the theory, which
   //     kk:t463-start-not-valid-pattern now rules refused (not read here yet). Within the reader it
   //     also carries a $MODULE no module of the text has, which the verdict answers
@@ -728,8 +729,15 @@ module KORE-NATIVE
     => sig(So, Sy:Map [ F <- ali(Vs, As, R) ], Ax, C)   // KK-ALIAS: an alias sentence alone does not bear (section 15)
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
-  rule readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), sig(So, Sy, Ax, C))
-    => sig(So, Sy, Ax, C &&C partial(ticketClaim()))
+  // A claim sentence (kk:t692-claim-sentence, settled): its form and the validity conditions on it
+  // are an axiom's ((1); read by patternsOf, axiomPatternsOf, sortVarList and sentenceBindFails), and
+  // it is no axiom of its module's theory ((2): a property claimed of the theory, to be proved of it,
+  // that adds no condition on its models and no rewrite step, which a run by the theory's axioms
+  // does not use). So the theory read here is unchanged by it: it enters neither the axioms nor the
+  // verdict. Before CLAIM it answered ticketClaim, KK-WAVE0-S2-CLAIM. The alternative, taken
+  // (MUTATIONS.toml): t692-claim-as-axiom-taken, the claim read as an axiom of the theory.
+  rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), sig(So, Sy, Ax, C))
+    => sig(So, Sy, Ax, C)
 
   // ---------------------------------------------------------------- 4. declarations in scope (kk:t416)
   //
@@ -8730,7 +8738,7 @@ module KORE-NATIVE
                   | ticketAssoc()     [function, total, symbol(ticketAssoc)]      // \left-assoc, \right-assoc
                   | ticketString()    [function, total, symbol(ticketString)]     // a string literal as a pattern
                   | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar, but one operand at a binary alias (KK-ALIAS: section 15, with -REC and -CAPTURE)
-                  | ticketClaim()     [function, total, symbol(ticketClaim)]      // a claim sentence
+                  | ticketClaim()     [function, total, symbol(ticketClaim)]      // retired by CLAIM: no rule produces it (readSentence, t692-claim-no-axiom)
                   | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // retired by KDCOREA: no rule produces it (section 2, t02-sort-instance)
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rewrite or equation axiom's mark not read (unreadNum, section 1; prepareAt, applyEqs)
                   | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other

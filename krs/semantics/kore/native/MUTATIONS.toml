@@ -130,7 +130,9 @@
 #   request: a request a valid text cannot answer is refused, naming the entry that rules it: a
 #     $MODULE no module of the text has is refused by kk:t462-requested-module-absent, where no
 #     construct ticket stands beside it (../SCHEMA.md 2.3, `refused`, widened by k-rust-a8's MAINMOD
-#     ruling (a), 2026-11-27; README.md, "The theory of $MODULE"; INTEG-E)
+#     ruling (a), 2026-11-27; README.md, "The theory of $MODULE"; INTEG-E); a start that fails a
+#     validity condition of a pattern in $MODULE's scope is refused by
+#     kk:t463-start-not-valid-pattern, after the text's verdict (t463 (6); L2)
 #   errata: a written sentence of an erratum entry's exact form is left out of the theory by that
 #     entry's id, whoever wrote the text, and nothing beyond the forms the entries state
 #     (kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap [ruling.kore] (4),
@@ -175,6 +177,8 @@
 #     (3), (5); kore.k section 16, COREB); and at two pairs S1 < S and S2 < S with no sort at or
 #     below both S1 and S2, inj{S1,S}'s and inj{S2,S}'s images share no element (t401 [ruling] (2),
 #     [ruling.kore] (6); kore.k section 16, rule t401-inj-inj-apart)
+#   claims: a claim sentence is no axiom of its module's theory: it adds no condition on the
+#     theory's models and no rewrite step (kk:t692-claim-sentence (2), settled; CLAIM)
 #
 # A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
 # native/UNMUTATED.toml with its argument (kk:t443-hookless-token-beyond-regex's no-value among them).
@@ -5296,3 +5300,13 @@ misunderstanding = "maxFloat and minFloat at two data of different formats of on
   file = "kore.k"
   find = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, _, _) => hUnnamed'''
   replace = '''rule [t821-one-value-datum-unnamed]: fMaxMinTwo(true, _, X, Y) => hFloat(#if precisionFloat(X) >=Int precisionFloat(Y) #then X #else Y #fi)'''
+
+[[mutation]]
+id = "t692-claim-as-axiom-taken"
+misunderstanding = "A claim sentence claim{Vs} P [As] is read as the axiom axiom{Vs} P [As] of its module's theory, against kk:t692-claim-sentence (2) (settled): a claim states its pattern as a property claimed of the theory, to be proved of it; it adds no condition on the theory's models and no rewrite step, and a run by the theory's axioms does not use it. The form being an axiom's ((1)) does not make the meaning one. The edit is at rule t692-claim-no-axiom (kore.k section 3, readSentence), which then enters the claim into the axioms. native/controls/c1042-gram-claim-sentence kills it: go => c with the claims go => d and c = d; under t692 {c}; taken, {d}. Kill measured by value (krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect: differs; CLAIM, 2026-12-01)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), sig(So, Sy, Ax, C))
+    => sig(So, Sy, Ax, C)'''
+  replace = '''rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(Vs:KoreSortVars, P:KorePattern, As:KoreAttrs), sig(So, Sy, Ax, C))
+    => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)'''
