@@ -492,7 +492,7 @@ program = "native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X Y Z. X = Y \\/ Y = Z \\/ X = Z at D denies three distinct elements of D: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds every unread sentence as bearing (rule t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED"
+reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X Y Z. X = Y \\/ Y = Z \\/ X = Z at D denies three distinct elements of D: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds every unread sentence as bearing (rule t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED; the end's id is pending: kk:t192 does not state this no model, and e5's narrow entry that does will replace it (k-rust-a8, 2026-12-02)"
 
 [[waiver]]
 check = "mutation"

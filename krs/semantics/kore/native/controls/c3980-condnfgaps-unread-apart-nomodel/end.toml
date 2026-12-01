@@ -39,6 +39,14 @@ and is written at D (and at the sort variable R of its predicates, which constra
 which the closure of ys(z) and ys(w) does not reach, so taken it is set aside, the split on whether
 ys(z) is ys(w)'s element is made and the answer is c3570's conditioned list, ys(z) cut by ys(w) and q
 under their meet, a value where the end is no model.
+The id is pending (k-rust-a8's ruling of 2026-12-02 on CONDNFDECIDE). The no model above is the
+meaning, but the id that states it is part of the value, and kk:t192-sort-no-constructor does not
+state it: t192 rules what a disjunction denotes, not that written sentences bounding the carrier below
+what the written apartness and counts need leave no model. e5 is writing a narrow entry that states
+exactly that no model; once it lands, this end's nomodel names that entry alone. Until then the id
+below is held only because tools/check.py (nomodel_id_faults) and native/tools/expect.ts admit no
+nomodel id that names no settled entry, and there is no pending-id form for an end; FLOW.toml's
+waiver keeps kore.k's ticket answer waived meanwhile.
 '''
 
 [[end]]
