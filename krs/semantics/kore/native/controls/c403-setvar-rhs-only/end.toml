@@ -31,9 +31,10 @@ set variable's range, kk:t91-set-variable-lemmas.
 What kore.k computes. Its reading of set variables (kore.k section 2a) takes a rule whose set
 variable only passes beside the left side; a set variable free in a right side is not read, and
 the answer is the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt, setVarTicket;
-native/TICKETS.toml), under a native/FLOW.toml expectation waiver. Until the end was stated by
-meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
-ticket. A reader that took the right side as the rule of its other conjunct, the left side's reading
+native/TICKETS.toml), but since SINGLESA3 that is not reached: its whole-text check at the empty set
+(rule [t91-set-variable-empty]) finds r's right side empty there and a's set not, and answers this
+no model before the rules are read. Until the end was stated by meaning (k-rust-a8's ruling of
+2026-12-01: a ticket is never an end) this control expected that ticket. A reader that took the right side as the rule of its other conjunct, the left side's reading
 carried over, would end {b}.
 '''
 

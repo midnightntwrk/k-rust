@@ -20,10 +20,12 @@
 #   assignment, in any model: the text has no model. No open point is met (t91, t308 and t10 are settled; t396's open points, no junk and
 #   equated constructors, are not met), so the end is no model whatever is started:
 #   nomodel("kk:t91-set-variable-lemmas").
-#   What kore.k reaches. It evaluates f(a) by the equation, whose argument pattern @X is no term the
-#   matcher reads: the form ticket of a set variable, KK-WAVE0-S2-SETVAR (formTicket, KDRENAME2;
-#   KK-WAVE0-S2-SIDE before, and KK-EQ-S1 before KDONETICKET), waived in FLOW.toml. A reader that read @X as
-#   an element variable would end at {c}, and one that read it at its non-empty sets only would too.
+#   What kore.k reaches. Since SINGLESA3 its whole-text check at the empty set (rule
+#   [t91-set-variable-empty]) finds the equation false there and answers this no model before the start is
+#   read. Before, it evaluated f(a) by the equation, whose argument pattern @X is no term the matcher
+#   reads, and answered the form ticket of a set variable, KK-WAVE0-S2-SETVAR (formTicket), under a
+#   FLOW.toml waiver. A reader that read @X as an element variable would end at {c}, and one that read it
+#   at its non-empty sets only would too.
 
 [inputs]
 DEF = { "$file" = "c3621-rename2-setvar-eq-arg.kore" }

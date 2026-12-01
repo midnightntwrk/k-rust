@@ -252,14 +252,6 @@ cites = "kk:t191-eq-rhs-unbound-var"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "t191 (settled) and t750 (3): the equation f() = c(Y) holds at every element of S, so f() is both c(a) and c(b), two one-element sets that do not meet: the text has no model; kore.k evaluates f() by the equation and meets Y unbound in its right side, which it does not read, and answers the form ticket of an unbound variable"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3621-rename2-setvar-eq-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SETVAR\\\"\",\"String\"))" } }] }
-cites = "kk:t91-set-variable-lemmas"
-ticket = "KK-WAVE0-S2-SETVAR"
-reason = "t91 (settled): the equation f(@X) = c() holds at every set of S's elements, and at the empty set f(@X) denotes nothing while c() denotes one element, so the text has no model; kore.k evaluates f(a) by the equation, whose argument pattern @X it does not read, and answers the form ticket of a set variable"
-
 # SMALLI3: c94's alias binder is renamed (rule t480-binder-renamed), and the rule's right side is
 # then an \exists, a form kore.k does not read at a rule's side. `reaches` by krust krun of kore.k at
 # kdsmalli3 (mac-worker) plus answer.ts.
@@ -721,14 +713,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS
 cites = "kk:t411-rewrite-free-set-variable"
 ticket = "KK-SETVAR-RHS"
 reason = "under t411's decided default model-condition the closure admits a cross step a(z) to b(m) at {z, m} that the text does not fix, so two models alike in every pattern without \\next have different finals: undetermined by t423 (7) (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c403-setvar-rhs-only/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
-cites = "kk:t91-set-variable-lemmas"
-ticket = "KK-SETVAR-RHS"
-reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's range including the empty set (t91), where it asks a's element for a successor in no set: the text has no model under every reading (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
 
 # c2206-worseev-t12-default-nomodel-beside-ticket had an expectation waiver here (ticket
 # KK-EQ-TOTAL-ATTR at h(go), kept beside a t836 no model by rule worseev-other-id-not-text); since
