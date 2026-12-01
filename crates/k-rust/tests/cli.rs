@@ -2978,8 +2978,11 @@ endmodule
 /// GAP A3 (category E): an arithmetic `Float` application whose operands' forms fix two formats,
 /// which `domains.md` gives no result format, and a machine-integer literal its width cannot hold,
 /// which it gives no element, are named once each at load, with the sentence and its written
-/// position, whatever the run reaches; nothing is refused, and the run of `go()` still takes
-/// k-rust's binary64 sum. A form fixes a format without being ground (`convert`: the format
+/// position, whatever the run reaches; nothing is refused. The run of `go()` takes the registry's
+/// some-value of float-arith-mixed-formats (kk:t145-float-arith-two-formats) and leaves the sum
+/// unevaluated, with no mark (moved from k-rust's binary64 sum, class float-destination, which
+/// no longer names `+Float`). A form fixes a format without being ground
+/// (`convert`: the format
 /// arguments of `Int2Float`). The controls are not named: one format (`same`), an operand bound
 /// only at run time (`free`, the run's mark alone), an in-range literal (`narrow`), and a hook
 /// whose result format no text gives (`sin`: `sinFloat(0.5f)` has no evident format).
@@ -2987,10 +2990,10 @@ endmodule
 fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() {
     let output = krun_mint_program(ILL_FORMED, "ILL", "go()");
     let result = compact_success(&output);
-    assert!(result.contains("2.5000000000000000e+00p53x11"), "{result}");
+    assert!(!result.contains("2.5000000000000000e+00p53x11"), "{result}");
     let stderr = String::from_utf8(output.stderr).unwrap();
-    // The load's warnings name a sentence; the run's own warning of its float-destination mark
-    // (`go()` reads the mixed sum) names a path.
+    // The load's warnings name a sentence; no run warning names a float-destination mark of the
+    // mixed sum, which is a registry reading.
     let warnings = stderr
         .lines()
         .filter(|line| {
@@ -2998,7 +3001,7 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
         })
         .collect::<Vec<_>>();
     assert!(
-        stderr.contains("read a value of FLOAT.add the definition leaves open (float-destination)"),
+        !stderr.contains("read a value of FLOAT.add the definition leaves open"),
         "{stderr}"
     );
     let named = |label: &str| {
@@ -3015,10 +3018,19 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
                 "`FLOAT.add`",
                 "p24x8 (precision 24, 8 exponent bits)",
                 "p53x11 (precision 53, 11 exponent bits)",
+                "open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value",
+            ],
+        ),
+        (
+            "nested",
+            "rule",
+            &[
+                "`FLOAT.min`",
+                "p24x8",
+                "p53x11",
                 "(class float-destination)",
             ],
         ),
-        ("nested", "rule", &["`FLOAT.min`", "p24x8", "p53x11"]),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
         ("mixf", "equation", &["`FLOAT.sub`", "p24x8", "p53x11"]),
         (
@@ -4282,6 +4294,69 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
             stdout.contains(r#"Lblout{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#),
             "strict {strict}: {stdout}{stderr}"
         );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic, default `nearest-even`),
+/// end to end through `krust krun`: `0.1 +Float 0.2`, whose exact sum is midway between two
+/// binary64 data, and the overflow `1.0e308 *Float 10.0` are inexact, so a default run takes the
+/// default, reports it and reaches `res` of the rounded values (the even neighbour, the
+/// infinity); a strict run (granted only the start's reading) stops naming the row and reports
+/// it not; granted `nearest-even` too it runs through and reports it. `1.5 +Float 2.25` is exact
+/// and reports nothing in either mode. Moved: both runs reached the rounded values and reported
+/// nothing (cause: the hooks rounded an inexact result without asking the row).
+#[test]
+fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  imports DOMAINS\n  imports FLOAT\n  syntax Pgm ::= \"tie\" [symbol(tie)] | \"over\" [symbol(over)] | \"exact\" [symbol(exact)] | res(Float) [symbol(res)]\n  configuration <k> $PGM:Pgm </k>\n  rule <k> tie => res(0.1 +Float 0.2) </k>\n  rule <k> over => res(1.0e308 *Float 10.0) </k>\n  rule <k> exact => res(1.5 +Float 2.25) </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |program: &str, strict: bool, granted: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            definition.to_str().unwrap(),
+            "-m",
+            "MAIN",
+            "-s",
+            "Pgm",
+            "-e",
+            program,
+        ]);
+        if strict {
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
+        }
+        if granted {
+            command.args(["--reading", "kk:t804-float-inexact-arithmetic#nearest-even"]);
+        }
+        let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let text = format!("{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+        (output.status.success(), stdout, text, readings)
+    };
+    let nearest_even = "float-inexact-arithmetic-rounding=nearest-even".to_owned();
+    for program in ["tie", "over"] {
+        let (success, stdout, text, readings) = run(program, false, false);
+        assert!(success, "{program}: {text}");
+        assert!(readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
+        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program}: {text}");
+        let (_, _, text, readings) = run(program, true, false);
+        assert!(!readings.contains(&nearest_even), "{program}: {readings:?}\n{text}");
+        assert!(text.contains("float-inexact-arithmetic-rounding"), "{program}: {text}");
+        let (success, stdout, text, readings) = run(program, true, true);
+        assert!(success, "{program} granted: {text}");
+        assert!(readings.contains(&nearest_even), "{program} granted: {readings:?}");
+        assert!(stdout.contains("Lblres{}(\\dv{SortFloat{}}"), "{program} granted: {text}");
+    }
+    let (_, over, _, _) = run("over", false, false);
+    assert!(over.contains("Infinity"), "{over}");
+    for strict in [false, true] {
+        let (success, _, text, readings) = run("exact", strict, false);
+        assert!(success, "exact strict {strict}: {text}");
+        assert!(!readings.contains(&nearest_even), "exact strict {strict}: {readings:?}");
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -11474,6 +11549,12 @@ fn folded_and_evaluated_applications_agree() {
 ///   index and counting disjoint matches left to right differ: `countAllOccurrences("aaaa",
 ///   "aa")`, 3 or 2; a run takes the default left-to-right, 2. Moved: the report marked it
 ///   `(krust pick)` while the row was decided `rest` (cause: KCore's rel64).
+/// - float-inexact-arithmetic-rounding (decided `nearest-even`), an arithmetic result that is no
+///   datum of its format: `0.1 +Float 0.2`, `0.1f +Float 0.2f`, `1.0 /Float 3.0`, and the
+///   subnormal ties `1.4e-45f *Float 1.5f` (1.5 units of the least subnormal, to 2) and
+///   `4.9406564584124654e-324 *Float 0.5` (half the least subnormal, to +0); a run takes
+///   nearest-even. Moved: the fold computed them to that value while arithmetic rounding was
+///   no open point (cause: FLOATARITH made an inexact result the registry's row).
 ///
 /// Beside them, the cases whose value is of a class no registry row reads, with no reading:
 /// `Float2String(1.5)` and `Float2String(1.5p20x8)`, one string each that reads back as the Float,
@@ -11486,10 +11567,40 @@ fn folded_and_evaluated_applications_agree() {
 /// disjoint matches), so the fold computes them with no reading.
 const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
     (
+        "FLOAT.add",
+        &["0.1", "0.2"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("3.0000000000000004e-01p53x11")"#,
+    ),
+    (
+        "FLOAT.add",
+        &["0.1f", "0.2f"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("3.00000012e-01p24x8")"#,
+    ),
+    (
+        "FLOAT.div",
+        &["1.0", "3.0"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("3.3333333333333331e-01p53x11")"#,
+    ),
+    (
         "FLOAT.mul",
         &["-0.0", "1.0"],
         Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortFloat{}}("-0e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.mul",
+        &["1.4e-45f", "1.5f"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("2.80259693e-45p24x8")"#,
+    ),
+    (
+        "FLOAT.mul",
+        &["4.9406564584124654e-324", "0.5"],
+        Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("0e+00p53x11")"#,
     ),
     (
         "FLOAT.round",
@@ -16755,24 +16866,83 @@ module MIXED
 endmodule
 "#;
 
-/// An execution rounds a Float operation over a binary32 and a binary64 operand to binary64, the
-/// operand format that contains the other, also where a rule condition reads it, with `krun` and
-/// with `krun --search-final`.
+/// An execution leaves a `/Float` over a binary32 and a binary64 operand unevaluated: the hook is
+/// one kk:t145-float-arith-two-formats names, so the run takes the registry's some-value of
+/// float-arith-mixed-formats, a Float of a format no text names, and computes no binary64
+/// quotient. Where a rule condition reads it, the reading states no more: t145's some-value text
+/// is "1.0f +Float 1.0 is a Float of some format; which, and its value, are not stated", so the
+/// quotient's sign is not stated either, and `pick(1.0f, 2.0)` ends, with `krun` and with
+/// `krun --search-final`, in the three final states each valuation of the unnamed quotient
+/// gives: `true` where the comparison is `true`, `false` where it is defined and not `true`,
+/// and `pick` itself where it is undefined; each condition names the quotient as written, and
+/// the run records some-value. (Moved: the execution rounded the quotient to binary64, class
+/// float-destination, which now names `minFloat` and `maxFloat` only, and reached `true` alone.)
 #[test]
-fn krun_rounds_float_arithmetic_over_two_formats_to_the_wider_format() {
+fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
     let source = MIXED_FLOAT_FORMATS;
     let output = krun_sorted_program(source, "MIXED", "Pgm", "div(0.1f, 2.0)", &[]);
     assert!(
-        output.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
+        output.contains(r#"\dv{SortFloat{}}("1.00000001e-01p24x8")"#)
+            && output.contains(r#"\dv{SortFloat{}}("2.0000000000000000e+00p53x11")"#)
+            && !output.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
         "{output}"
     );
+    let quotient = "Lbl'UndsSlsh'Float'UndsUnds'FLOAT'Unds'Float'Unds'Float'Unds'Float{}(";
     for extra in [&[][..], &["--search-final"][..]] {
-        let output = krun_sorted_program(source, "MIXED", "Pgm", "pick(1.0f, 2.0)", extra);
+        let (root, definition) = fixture();
+        fs::write(&definition, source).unwrap();
+        let (run, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", definition.to_str().unwrap()])
+                .args(["--main-module", "MIXED", "--syntax-module", "MIXED"])
+                .args([
+                    "--sort",
+                    "Pgm",
+                    "--expression",
+                    "pick(1.0f, 2.0)",
+                    "--io",
+                    "off",
+                ])
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        fs::remove_dir_all(root).unwrap();
+        let output = String::from_utf8(run.stdout).unwrap();
         assert!(
-            output.contains(r#"\dv{SortBool{}}("true")"#)
-                && !output.contains(r#"\dv{SortBool{}}("false")"#)
-                && !output.contains("Lblpick"),
+            run.status.success(),
+            "{extra:?}: {output}\n{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        // One final state each: `true` under `\equals(true, Q >Float 0e+00p53x11)`, `false`
+        // under `\ceil(Q >Float 0e+00p53x11)` and `\not(\equals(true, ...))`, and `pick` under
+        // `\not(\ceil(...))`, Q the quotient as written in every condition (`true` occurs three
+        // times: the result and both conditions that compare against it). The search's `true`
+        // state also states `\ceil(Q >Float 0e+00p53x11)`, which the execution's leaves implied.
+        let count = |needle: &str| output.matches(needle).count();
+        let counts = [
+            count(r#"\dv{SortBool{}}("true")"#),
+            count(r#"\dv{SortBool{}}("false")"#),
+            count("Lblpick'LParUndsCommUndsRParUnds'MIXED'Unds'Pgm'Unds'Float'Unds'Float{}("),
+            count(quotient),
+            count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#),
+            count(r#"\not{SortGeneratedTopCell{}}("#),
+        ];
+        let expected = if extra.is_empty() {
+            [3, 1, 1, 4, 2, 2]
+        } else {
+            [3, 1, 1, 5, 3, 2]
+        };
+        assert_eq!(
+            counts, expected,
+            "{extra:?} (true, false, pick, quotient, ceil, not): {output}"
+        );
+        assert!(
+            !output.contains(r#"\dv{SortFloat{}}("5.0000000000000000e-01p53x11")"#),
             "{extra:?}: {output}"
+        );
+        assert!(
+            readings.contains(&"float-arith-mixed-formats=some-value".to_owned()),
+            "{extra:?}: {readings:?}"
         );
     }
 }
@@ -16896,11 +17066,14 @@ endmodule
 /// proven now by the settled entry, recording nothing (KCore dropped the row).
 ///
 /// GAP A2 re-pin: `i2f-inexact`, `rtf-inexact` and `fl-half` are proven, and `i2f-zero` with
-/// them. `Int2Float` and an inexact root are correctly rounded under roundTiesToEven, `Int2Float`
-/// of 0 is `+0`, and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result
-/// keeping the argument's sign (`docs/amendments.md`, AM-4 to AM-6), so each claim holds in every
-/// model the amended text admits: 2^24 + 1 is a tie to the even 2^24, sqrt(2) rounds to
-/// `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// them. An inexact root is correctly rounded under roundTiesToEven, `Int2Float` of 0 is `+0`,
+/// and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result keeping the
+/// argument's sign (`docs/amendments.md`, AM-4 to AM-6), so those claims hold in every model the
+/// amended text admits: sqrt(2) rounds to `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// `i2f-inexact` and `i2f-some` are proven by the recorded reading
+/// `float-inexact-conversion=nearest-even`, the registry's default: 2^24 + 1 is a tie to the
+/// even 2^24. Moved: they were proven with no reading recorded, by AM-4 (cause: `Int2Float` now
+/// asks the row at an inexact conversion; the verdict stands, the reading is new).
 ///
 /// GAP A3: `rtf-odd-negative`, `rtf-odd-zero` and `rtf-nan` are proven: in a positive degree the
 /// root of a NaN is the NaN, of `-0.0` in an odd degree `-0.0`, and an odd root of a negative value
@@ -17012,12 +17185,15 @@ endmodule
         "disproved",
         "{output}"
     );
-    assert!(
-        readings
-            .iter()
-            .any(|taken| taken == "base2string-letter-case=lowercase"),
-        "{readings:?}"
-    );
+    for reading in [
+        "base2string-letter-case=lowercase",
+        "float-inexact-conversion=nearest-even",
+    ] {
+        assert!(
+            readings.iter().any(|taken| taken == reading),
+            "{reading}: {readings:?}"
+        );
+    }
     assert!(
         !readings
             .iter()
