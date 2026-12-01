@@ -718,8 +718,11 @@ labels = ["KORE-NATIVE.t797-floatformat-hex-leading-digit-rest"]
 
 # FLOATZERO (kore.k, fAtan2): atan2Float(Y, X) is the angle of the point (X, Y), the ordinate first;
 # at (0.0, X), X positive, a zero of binary64 whose sign is unnamed, at (Y, 0.0) pi/2 and the
-# application a residual. Alternative: abscissa-first, t532-abscissa-first-taken, killed by
-# native/controls/c1003-float-atan2-order ({c(true)} against the residual's answer).
+# application a residual. Alternative: abscissa-first, t532-argument-order-abscissa-first-taken
+# (t532 has two points since TFROUND; this row is of argument-order). At its killer
+# native/controls/c1003-float-atan2-order it answers KK-WAVE0-S2-HOOK-ARG against {c(true)}
+# (KDTFROUNDFIX, krust krun of the mutant): no kill by meaning, so it is owed a value killer
+# (READINGS-BASELINE [code_mutant]), c1003 itself once FLOATROUND rounds the quarter turn ({c(false)}).
 [[default]]
 entry = "kk:t532-float-atan2"
 parameter = "atan2-argument-order"
