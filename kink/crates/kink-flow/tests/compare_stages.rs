@@ -45,29 +45,45 @@ endmodule
 /// else `call-2a`, whatever else it says), and a "definition" (`def`) the answer it derives; call
 /// 3's bytes are always `call-3`. Each call is stated to kink first; a call kink has it make
 /// (`run`) is the fake backend's: one file under `runs/` per call made, and one under `sessions/`
-/// per session started (lazily, at the first call made in an adapter process), which is first
-/// sent the session's earlier requests, one file under `replays/` each. With a `crash` file it
-/// exits 1 after call 1.
+/// per session started (lazily, at the first call made in an adapter process). Before a call is
+/// made, the backend is sent the session's earlier requests it was not sent (all of them at its
+/// start), one file under `replays/` each, and each replayed reply is stated to kink, which
+/// answers whether to go on; with a `diverge` file the backend replies otherwise to a replayed
+/// request. With a `crash` file it exits 1 after call 1; with a `nobackend` file it exits 4 where
+/// kink has it make a call. Each request line is kept in
+/// `requests`; a request with no `calls` (the leg declared none) is answered at once.
 const ADAPTER: &str = r#"#!/bin/sh
 read -r req
+printf '%s\n' "$req" >> requests
+case "$req" in
+  *'"calls"'*) ;;
+  *) echo '{"end":"final","readings":[]}'; exit 0 ;;
+esac
 session=$(cat session)
 started=no
-earlier=""
+pending=""
 call() {
   printf '{"call":{"session":"%s","request":"%s"}}\n' "$session" "$1"
   read -r reply
   case "$reply" in
     *'"run":true'*)
+      if [ -e nobackend ]; then echo 'no backend here' >&2; exit 4; fi
       if [ $started = no ]; then
         mkdir -p sessions; mktemp sessions/s.XXXXXX > /dev/null; started=yes
-        for sent in $earlier; do mkdir -p replays; mktemp replays/r.XXXXXX > /dev/null; done
       fi
+      for sent in $pending; do
+        mkdir -p replays; mktemp replays/r.XXXXXX > /dev/null
+        if [ -e diverge ]; then printf '{"replayed":"ran %s differently"}\n' "$sent"
+        else printf '{"replayed":"ran %s"}\n' "$sent"; fi
+        read -r go
+        case "$go" in *'"continue":true'*) ;; *) exit 0 ;; esac
+      done
+      pending=""
       mkdir -p runs; mktemp runs/run.XXXXXX > /dev/null
       printf '{"raw":"ran %s"}\n' "$1" ;;
-    *'"raw"'*) ;;
+    *'"raw"'*) pending="$pending $1" ;;
     *) exit 0 ;;
   esac
-  earlier="$earlier $1"
 }
 call call-1
 [ -e crash ] && exit 1
@@ -495,9 +511,169 @@ fn a_candidate_is_served_from_the_call_records_and_writes_none() {
     let (document, _) = command(&dir, "admit", &[candidate.as_str(), "--compare"]);
     let live = candidate_row(&document);
     assert!(live["failure"].is_null(), "{document:#}");
-    assert_eq!(live["answer_source"], "run", "{document:#}");
+    assert_eq!(live["answer_source"], "live", "{document:#}");
     assert_eq!(live["answer"]["end"], "final", "{document:#}");
     assert_eq!(runs(&dir), 5, "calls 2 and 3 are made live: {document:#}");
     assert_eq!(count(&dir, "replays"), 1, "{document:#}");
     assert_eq!(answers(&dir), before, "nothing is written: {document:#}");
+}
+
+/// The requests the adapter was sent, in order.
+fn requests(dir: &Path) -> Vec<Value> {
+    fs::read_to_string(dir.join("requests"))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+/// Each request states what a call with no record comes to: `record` under `--fill`, `stop` under
+/// a plain compare, `live` for a candidate.
+#[test]
+fn the_request_states_its_misses() {
+    let dir = filled("misses");
+    let candidate = dir.join("cand").join("three.toml");
+    write(&candidate, "inputs = { PGM = \"print 3 ;\" }\n");
+    command(
+        &dir,
+        "admit",
+        &[candidate.display().to_string().as_str(), "--compare"],
+    );
+    let misses = requests(&dir)
+        .iter()
+        .map(|request| {
+            assert_eq!(request["calls"]["protocol"], "kink-implementation-calls/1");
+            request["calls"]["misses"].as_str().unwrap().to_owned()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(misses, ["record", "stop", "live"]);
+}
+
+/// A replay is checked by kink, never by the adapter: a backend whose reply to a replayed request
+/// differs from that call's record is no function of its keyed inputs, so the program fails with
+/// `replay-diverged` (naming the session and the call), the pending call is not made, nothing is
+/// written and stale stays undecided; under `--fill` and for a candidate alike.
+#[test]
+fn a_replay_that_diverges_fails_the_program_and_records_nothing() {
+    let dir = filled("diverge");
+    write(&dir.join("binding"), "bytes2\n");
+    write(&dir.join("diverge"), "");
+    let before = answers(&dir);
+    let (fill, status) = compare(&dir, &["--fill"]);
+    assert_eq!(status, kink_flow::cli::EXIT_UNASKED, "{fill:#}");
+    assert_eq!(runs(&dir), 3, "call 2 is not made: {fill:#}");
+    assert_eq!(count(&dir, "replays"), 1, "{fill:#}");
+    let entry = fill["implementations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["implementation"] == "ref")
+        .unwrap_or_else(|| panic!("{fill:#}"));
+    let failed = entry["failed"].as_array().unwrap();
+    assert_eq!(failed.len(), 1, "{fill:#}");
+    let failure = &failed[0]["failure"];
+    assert_eq!(failure["kind"], "replay-diverged", "{fill:#}");
+    let detail = failure["detail"].as_str().unwrap();
+    assert!(
+        detail.starts_with("call 1 (request 1 of session ")
+            && detail.contains("request 0 (call 0)"),
+        "{detail}"
+    );
+    assert_eq!(answers(&dir), before, "nothing is written: {fill:#}");
+    assert_eq!(fill["records"]["stale"], Value::Null, "{fill:#}");
+
+    let candidate = dir.join("cand").join("three.toml");
+    write(&candidate, "inputs = { PGM = \"print 3 ;\" }\n");
+    let (document, _) = command(
+        &dir,
+        "admit",
+        &[candidate.display().to_string().as_str(), "--compare"],
+    );
+    let row = candidate_row(&document);
+    assert_eq!(row["failure"]["kind"], "replay-diverged", "{document:#}");
+    assert_eq!(runs(&dir), 3, "{document:#}");
+
+    // A backend that replays as it replied makes the call.
+    fs::remove_file(dir.join("diverge")).unwrap();
+    let (fill, status) = compare(&dir, &["--fill"]);
+    assert_eq!(status, EXIT_YES, "{fill:#}");
+    assert_eq!(runs(&dir), 5, "{fill:#}");
+}
+
+/// A leg that declares `calls` reads no answer record: the records its programs' requests had
+/// before (whatever identity they were written under) are stale, so a fill's commit removes
+/// them; a record of another command, or of a request no program of the flow sends, is not
+/// listed (it may be another flow's in a shared directory).
+#[test]
+fn answer_records_from_before_calls_are_stale() {
+    let dir = flow("before-calls");
+    let calls = "calls = { identity = { files = [\"pin\"] } }\n";
+    let plain = MANIFEST.replace(calls, "");
+    // The leg before it declared `calls`, on two programs, and under another command.
+    let two = plain.replace(
+        "[[projection]]",
+        "[[program]]\nid = \"four\"\ntext = \"print 4 ;\"\n\n[[projection]]",
+    );
+    write(&dir.join("FLOW.toml"), &two);
+    let (first, status) = compare(&dir, &["--fill"]);
+    assert_eq!(status, EXIT_YES, "{first:#}");
+    let print = first["records"]["written"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["program"] == "print")
+        .unwrap_or_else(|| panic!("{first:#}"))["record"]
+        .clone();
+    write(
+        &dir.join("FLOW.toml"),
+        &plain.replace(
+            "command = [\"./adapter\"]",
+            "command = [\"sh\", \"./adapter\"]",
+        ),
+    );
+    let (fill, status) = compare(&dir, &["--fill"]);
+    assert_eq!(status, EXIT_YES, "{fill:#}");
+    let old = records(&dir);
+    assert_eq!(old.len(), 3, "{old:?}");
+    // The leg declares `calls`, its identity moved too (as an identity's `env` dropped does).
+    write(&dir.join("FLOW.toml"), MANIFEST);
+    write(&dir.join("adapter"), &format!("{ADAPTER}# edited\n"));
+    let (fill, status) = compare(&dir, &["--fill"]);
+    assert_eq!(status, EXIT_YES, "{fill:#}");
+    let stale = fill["records"]["stale"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{fill:#}"));
+    assert_eq!(
+        stale,
+        &[json!({"implementation": "ref", "record": print})],
+        "{fill:#}"
+    );
+}
+
+/// An adapter that exits where kink awaits a call's reply (its backend did not start) fails the
+/// program by its exit, with its stderr, and nothing is written.
+#[test]
+fn an_adapter_that_exits_instead_of_replying_fails_by_its_exit() {
+    let dir = filled("nobackend");
+    write(&dir.join("binding"), "bytes2\n");
+    write(&dir.join("nobackend"), "");
+    let before = answers(&dir);
+    let (fill, _) = compare(&dir, &["--fill"]);
+    let failed = fill["implementations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["implementation"] == "ref")
+        .unwrap_or_else(|| panic!("{fill:#}"))["failed"]
+        .clone();
+    let failure = &failed[0]["failure"];
+    assert_eq!(failure["kind"], "exit", "{fill:#}");
+    assert_eq!(failure["exit_code"], 4, "{fill:#}");
+    assert!(
+        failure["stderr"]
+            .as_str()
+            .is_some_and(|stderr| stderr.contains("no backend here")),
+        "{fill:#}"
+    );
+    assert_eq!(answers(&dir), before, "{fill:#}");
 }

@@ -574,7 +574,7 @@ fn compared_selected(
         Subjects::Candidates { .. } => (RecordMode::Read, false),
     };
     let miss = if corpus {
-        super::staged::Miss::Unrecorded
+        super::staged::Miss::Stop
     } else {
         super::staged::Miss::Live
     };

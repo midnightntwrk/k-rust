@@ -7,9 +7,11 @@
 //! kept apart, call by call:
 //!
 //! - The adapter is started once per program and drives its whole sequence live on every compare.
-//!   Its request is the program's request plus `calls = {protocol: CALLS_PROTOCOL, fill}`, sent as
-//!   one line (`fill` true where a call with no record may be made live: under `compare --fill`,
-//!   and for candidates), and its stdin stays open. Each backend call it would make it first
+//!   Its request is the program's request plus `calls = {protocol: CALLS_PROTOCOL, misses}`, sent
+//!   as one line, and its stdin stays open. `misses` says what a call with no record comes to
+//!   ([`Miss`]): `"record"` (`compare --fill` on the flow's own programs: the call is made and its
+//!   record written), `"live"` (candidates: the call is made and nothing is written) or `"stop"`
+//!   (a plain compare: the program is `unrecorded`). Each backend call it would make it first
 //!   states as one stdout line, `{"call": {"session": <text>, "request": <text>}}`: `session` the
 //!   bytes the backend session was started with (for an RPC server, the definition it loaded and
 //!   how it was named), `request` the bytes the call sends. The calls of one conversation whose
@@ -19,17 +21,30 @@
 //!   `calls.identity` ([`CallKey`]: the run-side code that shapes each call, and the toolchain's
 //!   pin), and answers on stdin with one line:
 //!   - `{"raw": <JSON>}`: the call's record holds that reply; no backend runs.
-//!   - `{"run": true}` (under `compare --fill`, or for candidates): no record; the adapter makes
-//!     the call live and states its reply as its next line, `{"raw": <JSON>}`, or `{"unavailable":
-//!     <reason>}`, which is no reply. Under `--fill` kink keeps a `raw` as the call's record; for
-//!     candidates (`admit --compare`) it keeps nothing, so a candidate never writes into the
-//!     answers directory. The call is made to a backend in the state its key names: an adapter
-//!     that starts its backend lazily (at the session's first call kink has it make, its earlier
-//!     calls served from their records) first sends that backend the session's earlier requests,
-//!     in order, and reads their replies as no call's.
-//!   - `{"unrecorded": true}` (a compare of the corpus, without `--fill`): no record, and compare
-//!     runs no reference. kink closes the adapter's stdin and reads none of its output: the
-//!     program is `unrecorded`, the call listed with the missing records.
+//!   - `{"run": true}` (misses `record` or `live`): no record; the adapter makes the call live and
+//!     states its reply as its next line, `{"raw": <JSON>}`, or `{"unavailable": <reason>}`,
+//!     which is no reply. Under `record` kink keeps a `raw` as the call's record; under `live`
+//!     (candidates, `admit --compare`) it keeps nothing, so a candidate never writes into the
+//!     answers directory. The call is made to a backend in the state its key names: a backend
+//!     that was not sent some of the session's earlier requests (one the adapter starts lazily,
+//!     at the session's first call kink has it make, or one that missed the calls served from
+//!     their records since its last live call) is first sent each of them, in order: a *replay*.
+//!     The adapter compares no reply itself: after each replayed request it states the reply as
+//!     one line, `{"replayed": <JSON>}` (or `{"unavailable": <reason>}`, no reply), and kink,
+//!     which knows each earlier call's reply (its record, or the reply of its live call), answers
+//!     `{"continue": true}` where the two are equal (by their canonical JSON's digest), and
+//!     otherwise `{"stop": "replay-diverged"}`, after which it closes the adapter's stdin, the
+//!     call is not made and the program fails with [`REPLAY_DIVERGED`], which names the session
+//!     and the call: the backend replied otherwise to the same keyed inputs, evidence that it is
+//!     not a function of them, so nothing of the program is recorded past it. kink counts the
+//!     requests each session's live backend was sent (every request of a call it had made or
+//!     replayed), so it expects exactly the missing ones, in order, before the call's reply; a
+//!     `raw` too early, or a `replayed` too many, is `malformed`.
+//!   - `{"unrecorded": true}` (misses `stop`: a compare of the corpus, without `--fill`): no
+//!     record, and compare runs no reference. kink closes the adapter's stdin and reads none of
+//!     its output: the program is `unrecorded`, the call listed with the missing records.
+//!
+//!   On stdin's end or a `stop` the adapter closes any backend it started and exits.
 //!
 //!   A backend's state is a function of the bytes it was started with and of the requests it was
 //!   sent, in order, and of nothing it sent back: a reply is an output of that state, never an
@@ -65,6 +80,10 @@ pub const IMPLEMENTATION_CALLS_ANSWER_VERSION: &str = "kink-flow/implementation-
 /// The failure kind of a program one of whose calls has no record, under a compare that runs no
 /// reference (no `--fill`).
 pub const UNRECORDED: &str = "unrecorded";
+
+/// The failure kind of a program a replayed request of whose session replied otherwise than the
+/// call it replays (module documentation): never recorded, and no answer.
+pub const REPLAY_DIVERGED: &str = "replay-diverged";
 
 /// The key of a call record or an answer note, and its digest, which names the record's file.
 pub(crate) struct CallKey {
@@ -105,15 +124,69 @@ impl CallKey {
     }
 }
 
-/// What a call with no record comes to (module documentation).
+/// What a call with no record comes to (module documentation), stated to the adapter as the
+/// request's `calls.misses`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Miss {
-    /// A compare of the corpus: no reference runs; the program is `unrecorded`.
-    Unrecorded,
-    /// `compare --fill`: the call is made, and its record written.
-    Fill,
-    /// A compare of candidates: the call is made, and no record written.
+    /// `"stop"`, a compare of the corpus: no reference runs; the program is `unrecorded`.
+    Stop,
+    /// `"record"`, `compare --fill`: the call is made, and its record written.
+    Record,
+    /// `"live"`, a compare of candidates: the call is made, and no record written.
     Live,
+}
+
+impl Miss {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Stop => "stop",
+            Self::Record => "record",
+            Self::Live => "live",
+        }
+    }
+}
+
+/// What a conversation knows of one session: per call, in order, its request's digest, its reply
+/// (its record's, or its live call's) and its place in the program's sequence; and how many of
+/// its requests the adapter's live backend of it was sent (none before kink has it make a call).
+#[derive(Default)]
+struct Session {
+    earlier: Vec<String>,
+    replies: Vec<Value>,
+    places: Vec<usize>,
+    live: usize,
+}
+
+/// A line the adapter states after a replayed request (`replay` of `of`, from 0): its reply, or
+/// why there is none.
+fn read_replayed(line: Option<&[u8]>, replay: usize, of: usize) -> Result<Value, Failure> {
+    let shape = || {
+        Failure::new(
+            "malformed",
+            format!(
+                "a replay states `{{\"replayed\": ..}}` or `{{\"unavailable\": <reason>}}` for \
+                 each of the session's earlier requests its backend was not sent ({of} here), \
+                 before the call's reply; the line of replay {replay} is not one"
+            ),
+        )
+    };
+    let document: Value = line
+        .and_then(|line| serde_json::from_slice(line).ok())
+        .ok_or_else(shape)?;
+    match document {
+        Value::Object(mut object) if object.len() == 1 => {
+            if let Some(reply) = object.remove("replayed") {
+                return Ok(reply);
+            }
+            match object.remove("unavailable") {
+                Some(Value::String(reason)) if !reason.trim().is_empty() => {
+                    Err(Failure::new(UNAVAILABLE, reason))
+                }
+                _ => Err(shape()),
+            }
+        }
+        _ => Err(shape()),
+    }
 }
 
 /// An implementation's leg of one program.
@@ -303,31 +376,55 @@ impl Conversation {
         while let Some(line) = self.line()? {
             stdout.extend(line);
         }
+        match self.exited()? {
+            Some(failure) => Err(failure),
+            None => Ok(stdout),
+        }
+    }
+
+    /// The adapter's exit, once its stdout closed: `Some` failure where it did not exit 0.
+    fn exited(&mut self) -> Result<Option<Failure>, Failure> {
         let status = self
             .child
             .wait()
             .map_err(|error| Failure::new("exit", format!("cannot wait for the run: {error}")))?;
+        if status.success() {
+            return Ok(None);
+        }
         let stderr = self
             .stderr
             .recv_timeout(Duration::from_secs(1))
             .ok()
             .filter(|bytes| !bytes.is_empty())
             .map(|bytes| quoted_end(&bytes));
-        if !status.success() {
-            return Err(Failure {
-                exit_code: status.code(),
-                signal: signal(status),
-                stderr,
-                ..Failure::new(
-                    "exit",
-                    match status.code() {
-                        Some(code) => format!("it exited with status {code}"),
-                        None => "it was killed by a signal".to_owned(),
-                    },
-                )
-            });
+        Ok(Some(Failure {
+            exit_code: status.code(),
+            signal: signal(status),
+            stderr,
+            ..Failure::new(
+                "exit",
+                match status.code() {
+                    Some(code) => format!("it exited with status {code}"),
+                    None => "it was killed by a signal".to_owned(),
+                },
+            )
+        }))
+    }
+
+    /// The line kink awaits after it answered a call (a replayed reply, or the call's reply).
+    /// Where the adapter closed its stdout instead, its exit says why: a failure of its own (a
+    /// backend that did not start, say), never recorded; `None` where it exited 0.
+    fn awaited(&mut self) -> Result<Option<Vec<u8>>, Failure> {
+        match self.line()? {
+            Some(line) => Ok(Some(line)),
+            None => {
+                drop(self.stdin.take());
+                match self.exited()? {
+                    Some(failure) => Err(failure),
+                    None => Ok(None),
+                }
+            }
         }
-        Ok(stdout)
     }
 
     /// Stop the adapter: its stdin closed, its output drained to the deadline, then killed.
@@ -384,12 +481,12 @@ pub(super) fn answer(
 ) -> (AnswerSource, Result<Vec<u8>, Failure>, Option<Note>) {
     let name = stage.implementation.name.as_str();
     let mut request = request.clone();
-    request["calls"] = json!({"protocol": CALLS_PROTOCOL, "fill": stage.miss != Miss::Unrecorded});
+    request["calls"] = json!({"protocol": CALLS_PROTOCOL, "misses": stage.miss.as_str()});
     let mut line = canonical_json(&request).into_bytes();
     line.push(b'\n');
     let _permit = match stage.miss {
-        Miss::Unrecorded => None,
-        Miss::Fill | Miss::Live => runs.permit(stage.implementation.memory_mb),
+        Miss::Stop => None,
+        Miss::Record | Miss::Live => runs.permit(stage.implementation.memory_mb),
     };
     let mut conversation = match Conversation::start(
         &stage.implementation.command,
@@ -401,8 +498,8 @@ pub(super) fn answer(
         Err(failure) => return (AnswerSource::Calls, Err(failure), None),
     };
     let mut calls = Vec::new();
-    // Per session (by its bytes' digest), the digests of the requests it was sent, in order.
-    let mut sessions: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // Per session, by its bytes' digest.
+    let mut sessions: BTreeMap<String, Session> = BTreeMap::new();
     let mut source = AnswerSource::Calls;
     let first = loop {
         let (session, sent) = match conversation.next() {
@@ -413,12 +510,14 @@ pub(super) fn answer(
                 return (source, Err(failure), None);
             }
         };
-        let earlier = sessions.entry(digest(&session)).or_default();
-        let key = CallKey::call(stage.identity, &digest(&session), earlier, &sent);
-        earlier.push(digest(&sent));
-        if let Some(raw) = records.read_keyed(name, &key) {
+        let session_sha256 = digest(&session);
+        let state = sessions.entry(session_sha256.clone()).or_default();
+        let key = CallKey::call(stage.identity, &session_sha256, &state.earlier, &sent);
+        let place = state.earlier.len();
+        let reply = if let Some(raw) = records.read_keyed(name, &key) {
             conversation.reply(&json!({"raw": raw}));
-        } else if stage.miss == Miss::Unrecorded {
+            raw
+        } else if stage.miss == Miss::Stop {
             conversation.reply(&json!({"unrecorded": true}));
             conversation.stop();
             let record = records.unrecorded(name, program, calls.len(), &key);
@@ -436,22 +535,70 @@ pub(super) fn answer(
             );
         } else {
             conversation.reply(&json!({"run": true}));
+            // The session's earlier requests its live backend was not sent, replayed in order,
+            // each reply checked against the call's.
+            let missing = place - state.live;
+            for replay in state.live..place {
+                let replayed = conversation
+                    .awaited()
+                    .and_then(|line| read_replayed(line.as_deref(), replay - state.live, missing));
+                let replayed = match replayed {
+                    Ok(replayed) => replayed,
+                    Err(failure) => {
+                        conversation.stop();
+                        return (source, Err(failure), None);
+                    }
+                };
+                let known = digest(canonical_json(&state.replies[replay]).as_bytes());
+                let again = digest(canonical_json(&replayed).as_bytes());
+                if known == again {
+                    conversation.reply(&json!({"continue": true}));
+                    continue;
+                }
+                conversation.reply(&json!({"stop": REPLAY_DIVERGED}));
+                conversation.stop();
+                return (
+                    source,
+                    Err(Failure::new(
+                        REPLAY_DIVERGED,
+                        format!(
+                            "call {} (request {place} of session {session_sha256}) was to be made \
+                             live, and its session's request {replay} (call {}), replayed first, \
+                             replied otherwise than before (reply sha256 {known}, replayed \
+                             {again}): the backend is not a function of its session's bytes and \
+                             requests, so call {} was not made and nothing past it is recorded",
+                            calls.len(),
+                            state.places[replay],
+                            calls.len(),
+                        ),
+                    )),
+                    None,
+                );
+            }
+            state.live = place + 1;
             match conversation
-                .line()
+                .awaited()
                 .and_then(|line| read_raw(line.as_deref()))
             {
-                Ok(raw) if stage.miss == Miss::Fill => {
-                    records.write_keyed(name, program, &key, &raw);
-                    source = AnswerSource::Filled;
+                Ok(raw) => {
+                    if stage.miss == Miss::Record {
+                        records.write_keyed(name, program, &key, &raw);
+                        source = AnswerSource::Filled;
+                    } else {
+                        // A candidate's call: made, and kept nowhere.
+                        source = AnswerSource::Live;
+                    }
+                    raw
                 }
-                // A candidate's call: made, and kept nowhere.
-                Ok(_) => source = AnswerSource::Run,
                 Err(failure) => {
                     conversation.stop();
                     return (source, Err(failure), None);
                 }
             }
-        }
+        };
+        state.earlier.push(digest(&sent));
+        state.replies.push(reply);
+        state.places.push(calls.len());
         calls.push(key.name);
     };
     let stdout = conversation.finish(first);
@@ -459,7 +606,7 @@ pub(super) fn answer(
         return (source, stdout, None);
     }
     // The sequence answered: this program's records are decided for stale.
-    records.asked(name, program);
+    records.asked(name, program, request_sha256);
     let key = CallKey::answer(stage.identity, request_sha256, &calls);
     let recorded = records.read_keyed(name, &key);
     (source, stdout, Some(Note { key, recorded }))

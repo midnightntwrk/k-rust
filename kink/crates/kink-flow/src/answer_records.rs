@@ -75,6 +75,9 @@ pub(crate) enum AnswerSource {
     Filled,
     /// Such an implementation's call has no record, and the compare runs no reference.
     Unrecorded,
+    /// Such an implementation's adapter made some call live and kept no record of it (a
+    /// candidate's call, `calls.misses` `live`).
+    Live,
 }
 
 impl AnswerSource {
@@ -86,6 +89,7 @@ impl AnswerSource {
             Self::Calls => "calls",
             Self::Filled => "fill",
             Self::Unrecorded => "unrecorded",
+            Self::Live => "live",
         }
     }
 }
@@ -105,6 +109,9 @@ struct Directory {
     /// Where the implementation's backend calls are memoized: the digest of its `calls.identity`,
     /// which its call records and answer notes name.
     calls: Option<String>,
+    /// Where its backend calls are memoized: the digests of the requests this run built for its
+    /// programs, whose answer records (written before it declared `calls`) it reads no more.
+    requests: BTreeSet<String>,
 }
 
 /// The record directories of the selected implementations that declare `answers`.
@@ -142,6 +149,7 @@ impl Records {
                         sent: BTreeSet::new(),
                         built: BTreeSet::new(),
                         calls: None,
+                        requests: BTreeSet::new(),
                     },
                 ))
             })
@@ -166,12 +174,14 @@ impl Records {
         }
     }
 
-    /// `implementation`'s answer to `program` was given (its call sequence ended in an answer
-    /// document): its records are decided for stale. Called on no other path, so a program whose
-    /// sequence stopped (an unrecorded call, a failed adapter) leaves stale undecided.
-    pub(crate) fn asked(&mut self, implementation: &str, program: &str) {
+    /// `implementation`'s answer to `program`, whose request's digest is `request_sha256`, was
+    /// given (its call sequence ended in an answer document): its records are decided for stale.
+    /// Called on no other path, so a program whose sequence stopped (an unrecorded call, a
+    /// failed adapter, a replay that diverged) leaves stale undecided.
+    pub(crate) fn asked(&mut self, implementation: &str, program: &str, request_sha256: &str) {
         if let Some(directory) = self.directories.get_mut(implementation) {
             directory.built.insert(program.to_owned());
+            directory.requests.insert(request_sha256.to_owned());
         }
     }
 
@@ -562,13 +572,24 @@ fn stale(directory: &Directory) -> Vec<String> {
             check_record(&path, stem).ok()?;
             let record: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
             // A call record or answer note is the implementation's by its calls identity alone
-            // (its key names no command); an answer record as it always was.
+            // (its key names no command); an answer record as it always was, and, where its calls
+            // are memoized, one of its command whose request this run built for a program,
+            // whatever identity it was written under (an earlier build's, before the leg declared
+            // `calls`): the leg reads no answer record, so that program's is read no more. A
+            // record of a request no program of this run sends is not listed under another
+            // identity: it may be another flow's that shares the directory and the command.
+            let answer_own = record["identity_sha256"] == directory.identity.as_str()
+                && record["command"] == directory.command;
             let own = match &directory.calls {
                 Some(identity) if keyed(&record) => record["identity_sha256"] == identity.as_str(),
-                _ => {
-                    record["identity_sha256"] == directory.identity.as_str()
-                        && record["command"] == directory.command
+                Some(_) => {
+                    answer_own
+                        || (record["command"] == directory.command
+                            && record["request_sha256"]
+                                .as_str()
+                                .is_some_and(|request| directory.requests.contains(request)))
                 }
+                None => answer_own,
             };
             (own && !directory.sent.contains(stem))
                 .then(|| format!("{}/{name}", directory.written_as))

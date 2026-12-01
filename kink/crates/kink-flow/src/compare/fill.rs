@@ -344,7 +344,7 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                             identity: calls_identity,
                             root,
                             limit,
-                            miss: super::staged::Miss::Fill,
+                            miss: super::staged::Miss::Record,
                         },
                         &mut records,
                         &runs,
