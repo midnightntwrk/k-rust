@@ -771,13 +771,10 @@ impl SortGraph {
     /// the other operand.
     pub(crate) fn meets_cell_collection(&self, left: &Sort, right: &Sort) -> bool {
         let meets = |instance: &Sort, other: &Sort| {
-            self.cell_collections
-                .iter()
-                .any(|(cell, collection)| {
-                    cell == instance
-                        && (collection == other
-                            || self.known_overlap(collection, other) != Some(false))
-                })
+            self.cell_collections.iter().any(|(cell, collection)| {
+                cell == instance
+                    && (collection == other || self.known_overlap(collection, other) != Some(false))
+            })
         };
         !self.cell_collections.is_empty() && (meets(left, right) || meets(right, left))
     }
@@ -3066,7 +3063,10 @@ impl<'a> Matcher<'a> {
             // under the registry row `cell-below-its-collection` the instance's injection is the
             // collection's injection of its one-instance collection, which may be the other
             // operand's value whatever its root ([`SortGraph::meets_cell_collection`]).
-            if self.sorts.meets_cell_collection(pattern_source, subject_source) {
+            if self
+                .sorts
+                .meets_cell_collection(pattern_source, subject_source)
+            {
                 return self.defer(pattern, subject);
             }
             // Neither source is below the other on any instance of their sort variables, so a
@@ -3999,7 +3999,7 @@ impl<'a> Matcher<'a> {
             && found.pattern_only.is_empty()
             && pattern_elements.len() == subject_elements.len();
         let subject_may_repeat = set_side_may_repeat(
-            subject_elements.len(),
+            subject_elements.iter(),
             subject_elements.symbolic_keys(),
             subject_rest.as_ref(),
             concat,
@@ -4008,7 +4008,7 @@ impl<'a> Matcher<'a> {
             && !same_closed_set
             && (subject_may_repeat
                 || set_side_may_repeat(
-                    pattern_elements.len(),
+                    pattern_elements.iter(),
                     pattern_symbolic,
                     pattern_rest.as_ref(),
                     concat,

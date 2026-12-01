@@ -65,8 +65,8 @@ use crate::{
         DomainKind, Items, Sort, Term, TermKind, Variable,
         domain::BuiltDomainValues,
         head::{
-            Fixed, FixedRoot, Head, NoEvidence, ReadingPair, ReadingPairs, RootComparison,
-            classify_value, compare_roots,
+            ConstructorGround, Fixed, FixedRoot, Head, NoEvidence, ReadingPair, ReadingPairs,
+            RootComparison, classify_value, compare_roots,
         },
         names::{HookName, HookNamespace},
     },
@@ -4284,7 +4284,12 @@ fn evaluate_hookless_equality(
     right: &Term,
     sort_graph: Option<&SortGraph>,
 ) -> Option<bool> {
-    if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
+    // A route that separates in every reading of kk:t396 decides here; one that rests on a
+    // reading of it, or on none (`ConstructorGround::Unstated`), is left to the comparison by
+    // roots below, which reads the ground where it decides.
+    if crate::definedness::terms_apart_reading_free(sort_graph, left, right)
+        .is_some_and(|apart| ConstructorGround::every_reading(apart.constructor_ground()))
+    {
         return Some(false);
     }
     let (equal, rests_on) = hookless_equality_by_roots(left, right, sort_graph);
@@ -4455,16 +4460,40 @@ impl PairFrame {
                     left.holds_hookless_literal() || right.holds_hookless_literal();
                 continue;
             }
+            // Two different constructor-like terms without a value whose separation rests on a
+            // reading differ where `Term::constructor_like_terms_separate` separates them, which
+            // reads kk:t396-ctor-attribute-alone where every route rests on `constructor{}()`
+            // alone; elsewhere (a constructor against a domain value, t396 (13), or a route the
+            // default states nothing of) the pair is undecided.
             if !left.holds_reading_pair_value()
                 && !right.holds_reading_pair_value()
                 && left.attributes().constructor_like
                 && right.attributes().constructor_like
             {
-                return PairStep::Answer((Some(false), ReadingPairs::default()));
+                if left.constructor_like_terms_separate(&right) {
+                    return PairStep::Answer((Some(false), ReadingPairs::default()));
+                }
+                self.undecided = true;
+                continue;
             }
             if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
                 match compare_roots(left_root, right_root) {
-                    RootComparison::Distinct(_) | RootComparison::ArityMismatch
+                    // Distinct roots separate on the ground their pair rests on
+                    // (`ConstructorGround::separates`): none of kk:t396's at a constructor
+                    // against a domain value or a collection (t396 (13)).
+                    RootComparison::Distinct(witness)
+                        if left_root.root() == FixedRoot::FreeConstructor
+                            || right_root.root() == FixedRoot::FreeConstructor =>
+                    {
+                        if ConstructorGround::separates(ConstructorGround::of_distinct_roots(
+                            witness, left_root, right_root,
+                        )) {
+                            return PairStep::Answer((Some(false), ReadingPairs::default()));
+                        }
+                        self.undecided = true;
+                        continue;
+                    }
+                    RootComparison::ArityMismatch
                         if left_root.root() == FixedRoot::FreeConstructor
                             || right_root.root() == FixedRoot::FreeConstructor =>
                     {
@@ -4766,7 +4795,11 @@ impl SetElements {
                 self.other = None;
                 continue;
             };
-            if crate::definedness::terms_apart_reading_free(sort_graph, element, other).is_some() {
+            // Passed over only where apart in every reading of kk:t396; a pair whose route
+            // rests on a reading of it is compared, which reads the ground where it decides.
+            if crate::definedness::terms_apart_reading_free(sort_graph, element, other)
+                .is_some_and(|apart| ConstructorGround::every_reading(apart.constructor_ground()))
+            {
                 self.other = Some(next + 1);
                 continue;
             }
@@ -4850,7 +4883,18 @@ fn evaluate_equality_by_roots(
                 {
                     undecided = true;
                 }
-                RootComparison::Distinct(_) | RootComparison::ArityMismatch => return Some(false),
+                // Distinct roots separate on the ground their pair rests on
+                // (`ConstructorGround::separates`): a free constructor against a domain value or
+                // a collection rests on nothing of kk:t396 (t396 (13)), and stays undecided.
+                RootComparison::Distinct(witness) => {
+                    if ConstructorGround::separates(ConstructorGround::of_distinct_roots(
+                        witness, left_root, right_root,
+                    )) {
+                        return Some(false);
+                    }
+                    undecided = true;
+                }
+                RootComparison::ArityMismatch => return Some(false),
                 // Two applications of one free symbol are equal exactly when their arguments
                 // are.
                 RootComparison::SameApplication(same) => pending.extend(
@@ -8257,7 +8301,15 @@ mod tests {
     }
 
     /// Equality expectations from declared roles, extended by R-val for certified roots.
-    /// Independent of the classifier and apartness implementation.
+    /// Independent of the classifier and apartness implementation. A free constructor's
+    /// application against a domain value or a collection is undecided: no reading of
+    /// kk:t396-ctor-attribute-alone speaks of that pair (t396 (13), "Nothing makes a constructor
+    /// apart from a domain value"; a collection symbol carries no `constructor{}()`). Against a
+    /// certified normal form of a production kk:t818-kore-anywhere-apart's row speaks of
+    /// (`SymbolAttributes::anywhere_production`) it is apart under the row's default
+    /// `congruence-apart`, the reading of the default-mode run the comparison is made in, and
+    /// against a certified application of another symbol without `constructor{}()` undecided
+    /// (t396 (6)). Against an injection it is apart in every reading (kk:t401, settled).
     fn role_equality(left: &Term, right: &Term) -> Option<bool> {
         let free = |symbol: &Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
         let certified = |term: &Term| {
@@ -8265,19 +8317,17 @@ mod tests {
                 if symbol.attributes.head_role() == HeadRole::EquationHead
                     && term.attributes().value_claimed())
         };
-        let rigid_non_application = |kind: &TermKind| {
+        let value_or_collection = |kind: &TermKind| {
             matches!(
                 kind,
                 TermKind::DomainValue { .. }
-                    | TermKind::Injection { .. }
                     | TermKind::Map { .. }
                     | TermKind::List { .. }
                     | TermKind::Set { .. }
             )
         };
-        if left.attributes().constructor_like && right.attributes().constructor_like {
-            return Some(left == right);
-        }
+        let constructor_like =
+            left.attributes().constructor_like && right.attributes().constructor_like;
         match (left.kind(), right.kind()) {
             (
                 TermKind::Application {
@@ -8294,8 +8344,33 @@ mod tests {
                 || (certified(left) && free(right_symbol)))
                 && (left_symbol.name != right_symbol.name || left_sorts != right_sorts) =>
             {
-                // R-val: a free constructor and a certified equation head with different
-                // roots are apart, so strict hook operands denote different values.
+                // R-val: a free constructor and a certified normal form of an anywhere
+                // production are apart under kk:t818's `congruence-apart`; nothing states a
+                // certified application of another symbol apart from the constructor's.
+                let production = if free(left_symbol) {
+                    right_symbol
+                } else {
+                    left_symbol
+                };
+                production.attributes.anywhere_production().then_some(false)
+            }
+            // R-val: two certified normal forms with different roots are apart; no constructor
+            // is involved (`ApartLeaf::Roots`).
+            (
+                TermKind::Application {
+                    symbol: left_symbol,
+                    sort_arguments: left_sorts,
+                    ..
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    sort_arguments: right_sorts,
+                    ..
+                },
+            ) if certified(left)
+                && certified(right)
+                && (left_symbol.name != right_symbol.name || left_sorts != right_sorts) =>
+            {
                 Some(false)
             }
             (TermKind::Application { .. }, TermKind::Injection { .. }) if certified(left) => {
@@ -8322,21 +8397,32 @@ mod tests {
                 {
                     return Some(false);
                 }
-                let mut equal = true;
-                for (left, right) in left_arguments.iter().zip(right_arguments) {
-                    equal &= role_equality(left, right)?;
+                // Different where one argument pair is, undecided where none is and one is
+                // undecided.
+                let answers = left_arguments
+                    .iter()
+                    .zip(right_arguments)
+                    .map(|(left, right)| role_equality(left, right))
+                    .collect::<Vec<_>>();
+                if answers.contains(&Some(false)) {
+                    Some(false)
+                } else if answers.contains(&None) {
+                    None
+                } else {
+                    Some(true)
                 }
-                Some(equal)
             }
-            (TermKind::Application { symbol, .. }, right)
-                if free(symbol) && rigid_non_application(right) =>
+            (TermKind::Application { symbol, .. }, TermKind::Injection { .. })
+            | (TermKind::Injection { .. }, TermKind::Application { symbol, .. })
+                if free(symbol) =>
             {
                 Some(false)
             }
-            (left, TermKind::Application { symbol, .. })
-                if free(symbol) && rigid_non_application(left) =>
+            (TermKind::Application { symbol, .. }, other)
+            | (other, TermKind::Application { symbol, .. })
+                if free(symbol) && value_or_collection(other) =>
             {
-                Some(false)
+                None
             }
             // Without a sort order, two injections into one sort from one source are equal
             // exactly when their operands are (an injection is injective); from different
@@ -8358,12 +8444,17 @@ mod tests {
                     Some(false)
                 } else if left_source == right_source {
                     role_equality(left_operand, right_operand)
+                } else if constructor_like {
+                    Some(left == right)
                 } else {
                     None
                 }
             }
             (TermKind::DomainValue { .. }, TermKind::DomainValue { .. }) => Some(left == right),
             _ if left == right => Some(true),
+            // Two other constructor-like terms (a domain value against an injection) are
+            // different values.
+            _ if constructor_like => Some(false),
             _ => None,
         }
     }
@@ -8411,8 +8502,14 @@ mod tests {
                 .clone()
                 .with_algebraic_axioms(AlgebraicAxioms::assoc());
         });
+        // `wrap` heads unconditional anywhere equations, so kk:t818-kore-anywhere-apart's row
+        // speaks of it; `wout` is an anywhere production that heads none, outside the row's
+        // scope (t818 (7)).
         let wrap = symbol("wrap", 1, &|attributes| {
-            *attributes = attributes.clone().with_anywhere(true);
+            *attributes = attributes.clone().as_anywhere_production_for_test(true);
+        });
+        let wout = symbol("wout", 1, &|attributes| {
+            *attributes = attributes.clone().as_anywhere_production_for_test(false);
         });
         let function = symbol("f", 1, &|attributes| {
             attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
@@ -8440,18 +8537,49 @@ mod tests {
         let c_one = apply(&c, vec![one.clone()]);
         let wrap_one = apply(&wrap, vec![one.clone()]);
         let certified_wrap_one = wrap_one.with_evaluated_mark_for_test();
-        // `c` and certified `wrap` have different fixed roots: apart on the clash's ground,
-        // which no written sentence gives (`c`'s F2 names `c`, `d` and `k` only) and the
-        // apartness route grounds on `constructor{}()` alone (`ConstructorGround::AttributeOnly`),
-        // so the defined operands of the strict equality hook differ where the work takes
-        // kk:t396's default, and work outside a run withholds it (moved: the route's ground was
-        // not read, `definedness::terms_apart_read`). Without the certificate, `wrap` may reduce
-        // to a value rooted at `c`, and the comparison stays undecided.
-        for (left, right) in [(&c_one, &certified_wrap_one), (&certified_wrap_one, &c_one)] {
-            assert_eq!(evaluate_equality(left, right, None), None);
-            let _scope =
-                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
-            assert_eq!(evaluate_equality(left, right, None), Some(false));
+        let certified_wout_one = apply(&wout, vec![one.clone()]).with_evaluated_mark_for_test();
+        {
+            use crate::open_point::{
+                CONGRUENCE_APART, OpenPoint, ReadingMode, ReadingScope, stopped_since, stops,
+            };
+            // `c` and a certified normal form of `wrap` have different fixed roots, apart by
+            // kk:t818's row alone (`ConstructorGround::AnywhereCongruence`; `wrap` carries no
+            // `constructor{}()`, so kk:t396 says nothing of the pair, t396 (6)): a default run
+            // takes and records `congruence-apart`, a strict run stops at the row, and work
+            // outside a run withholds. Without the certificate, `wrap` may reduce to a value
+            // rooted at `c`, and the comparison stays undecided.
+            for (left, right) in [(&c_one, &certified_wrap_one), (&certified_wrap_one, &c_one)] {
+                assert_eq!(evaluate_equality(left, right, None), None);
+                {
+                    let scope = ReadingScope::enter(ReadingMode::Default);
+                    assert_eq!(evaluate_equality(left, right, None), Some(false));
+                    assert_eq!(scope.readings(), [CONGRUENCE_APART]);
+                }
+                let before = stops();
+                let _strict = ReadingScope::enter(ReadingMode::Strict);
+                assert_eq!(evaluate_equality(left, right, None), None);
+                assert_eq!(stopped_since(&before), Some(OpenPoint::KORE_ANYWHERE_APART));
+            }
+            // The contrasts, which differ from it only in what speaks of the pair: `wout`'s
+            // normal form, outside the row's scope (t818 (7)), and the domain value `1` (t396
+            // (13), "Nothing makes a constructor apart from a domain value") are apart from
+            // `c(1)` by nothing, so the equality is undecided in every mode, nothing read and
+            // nothing stopped at.
+            for (left, right) in [
+                (&c_one, &certified_wout_one),
+                (&certified_wout_one, &c_one),
+                (&c_one, &one),
+                (&one, &c_one),
+            ] {
+                assert_eq!(evaluate_equality(left, right, None), None);
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let before = stops();
+                    let scope = ReadingScope::enter(mode);
+                    assert_eq!(evaluate_equality(left, right, None), None, "{mode:?}");
+                    assert!(scope.readings().is_empty(), "{mode:?}");
+                    assert_eq!(stopped_since(&before), None, "{mode:?}");
+                }
+            }
         }
         assert_eq!(evaluate_equality(&c_one, &wrap_one, None), None);
         assert_eq!(evaluate_equality(&wrap_one, &c_one, None), None);
@@ -8468,6 +8596,7 @@ mod tests {
             apply(&assoc, vec![f_one.clone(), two.clone()]),
             wrap_one,
             certified_wrap_one,
+            certified_wout_one,
             Term::injection(sub, sort, f_one.clone()),
             Term::injection(sub, sort, two.clone()),
             Term::injection(Sort::simple("SortOther"), sort, f_two.clone()),
@@ -8482,12 +8611,12 @@ mod tests {
             .collect::<Vec<_>>();
         let mut answers = [0_usize; 3];
         // The role decisions are those of a default-mode run, which takes the readings they rest
-        // on: `wrap` and the macro `m` are written `constructor{}()` with no one-value sentence
-        // (F1), so `true` on operands holding one reads each as one element,
-        // kk:t400-ctor-functional's `one-value`; and a free constructor against a domain value
-        // is apart only by `constructor{}()`, kk:t396-ctor-attribute-alone's
-        // `constructors-unless-equated` (ruling a8). Work outside a run withholds both
-        // (`equality_of_identical_constructor_terms_reads_one_value`).
+        // on: `true` on operands holding a constructor with no one-value sentence (F1) reads each
+        // as one element, kk:t400-ctor-functional's `one-value`
+        // (`equality_of_identical_constructor_terms_reads_one_value`), and a free constructor
+        // against a certified normal form of `wrap` is apart by kk:t818's `congruence-apart`
+        // (above). Against a domain value or a collection it is apart under no reading
+        // (`role_equality`).
         let _default =
             crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         for left in &terms {

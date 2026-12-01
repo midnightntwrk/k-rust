@@ -968,6 +968,20 @@ impl SymbolAttributes {
         self
     }
 
+    /// These attributes as a production declared `anywhere{}()` without `constructor{}()` or
+    /// `function{}()`, heading the left side of unconditional equations that carry the axiom
+    /// attribute `anywhere{}()` where `anywhere_equated`, as loading reads it from the axioms
+    /// (`definition::BackendDefinition`): a unit-test fixture for kk:t818-kore-anywhere-apart's
+    /// scope ([`Self::anywhere_production`]) in and out of it.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn as_anywhere_production_for_test(mut self, anywhere_equated: bool) -> Self {
+        self.declared_constructor = false;
+        self.anywhere = true;
+        self.anywhere_equated = anywhere_equated;
+        self
+    }
+
     /// These attributes with the identifying axioms supplied by the definition.
     #[must_use]
     pub fn with_algebraic_axioms(mut self, algebraic: AlgebraicAxioms) -> Self {
@@ -4089,7 +4103,7 @@ fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGroun
 /// finds a position that separates them in every reading. A member holding a collection is not
 /// compared here, so that the walk does not recurse into itself: such members leave the answer
 /// `false`.
-fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'t Term>) -> bool {
+pub(crate) fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'t Term>) -> bool {
     let mut distinct: Vec<&Term> = Vec::new();
     for member in members {
         if !distinct.contains(&member) {
@@ -4706,7 +4720,16 @@ fn apart_step<'t>(
             if distinct_roots_decide(left_root.root(), right_root.root())
                 && crate::open_point::separates_overloaded(left, right)
             {
-                ApartStep::Apart(head::Apart::of_roots(witness, left_root, right_root))
+                // A pair no reading of kk:t396 speaks of (a free constructor against a domain
+                // value, a collection, a symbol without `constructor{}()` outside kk:t818's
+                // scope, or one of another sort, t396 (6) and (13)) is not apart by its roots:
+                // the search goes on to the next pair, which may decide.
+                let apart = head::Apart::of_roots(witness, left_root, right_root);
+                if apart.constructor_ground() == Some(head::ConstructorGround::Unstated) {
+                    ApartStep::Undecided
+                } else {
+                    ApartStep::Apart(apart)
+                }
             } else {
                 // Two applications reach here only where the overload family's reading of
                 // kk:t407-overload-uncovered does not separate them, which that row names; a
@@ -7101,6 +7124,59 @@ mod tests {
             Term::domain_value_of_canonical(DomainKind::Float, float_sort, "1e0p11x5"),
             canonical_term
         );
+    }
+
+    /// A free constructor's application against a certified normal form of a production
+    /// kk:t818-kore-anywhere-apart's row does not speak of (it heads no anywhere equation,
+    /// t818 (7)) is apart by nothing: kk:t396 says nothing of a symbol without `constructor{}()`
+    /// (t396 (6)). The search does not stop at that pair, which would separate nothing, but goes
+    /// on to the next argument pair: `p(c(1), a)` and `p(wout(1), b)` are apart through `a` and
+    /// `b`, two free constructors no sentence equates, in every reading and reading nothing,
+    /// while `p(c(1), a)` and `p(wout(1), a)`, which differ only at the unstated pair, are not.
+    #[test]
+    fn an_unstated_root_pair_leaves_the_search_to_the_next_argument_pair() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let s = Sort::simple("SortS");
+        let constructor =
+            |name: &str, arity: usize| Arc::new(Symbol::constructor(name, vec![s; arity], s));
+        let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
+            Term::application(Arc::clone(symbol), Vec::new(), arguments)
+        };
+        let (c, p) = (constructor("c", 1), constructor("p", 2));
+        let (a, b) = (
+            apply(&constructor("a", 0), vec![]),
+            apply(&constructor("b", 0), vec![]),
+        );
+        let mut wout = Symbol::constructor("wout", vec![s], s);
+        wout.attributes = wout
+            .attributes
+            .clone()
+            .as_anywhere_production_for_test(false);
+        let wout = Arc::new(wout);
+        let one = Term::raw_domain_value(s, "1");
+        let c_one = apply(&c, vec![one.clone()]);
+        let wout_one = apply(&wout, vec![one]).with_evaluated_mark_for_test();
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        assert!(c_one.apart_with(&wout_one, &undecided).is_none());
+        assert!(wout_one.apart_with(&c_one, &undecided).is_none());
+        let left = apply(&p, vec![c_one.clone(), a.clone()]);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let apart = left.apart_with(&apply(&p, vec![wout_one.clone(), b.clone()]), &undecided);
+            assert!(
+                apart.is_some_and(|apart| head::ConstructorGround::every_reading(
+                    apart.constructor_ground()
+                )),
+                "{mode:?}"
+            );
+            assert!(
+                left.apart_with(&apply(&p, vec![wout_one.clone(), a.clone()]), &undecided)
+                    .is_none(),
+                "{mode:?}"
+            );
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), Vec::new());
+        }
     }
 
     /// float-zero-literal-sign at apartness: the two zero tokens of one format are apart only

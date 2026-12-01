@@ -1094,7 +1094,9 @@ impl<'a, 't> KeyGroups<'a, 't> {
         // pair apart without one (`Term::apart_with`).
         let apart =
             match terms_apart_reading_free_or_pair(Some(definition.sort_graph()), left, right) {
-                Ok(_) => true,
+                // The route's free constructor ground is read as `elements_are_apart_read`
+                // reads it: a route only a reading of kk:t396 separates asks it.
+                Ok(apart) => ConstructorGround::separates(apart.constructor_ground()),
                 Err(pair) => pair.is_some_and(|pair| {
                     let read = pair.separates().is_some();
                     if read && pair == crate::term::head::ReadingPair::HooklessTexts {

@@ -1407,6 +1407,20 @@ impl ConstructorGround {
         }
     }
 
+    /// The ground of the separation of two fixed roots [`compare_roots`] found distinct, as
+    /// [`Apart::of_roots`] grounds it: `None` where neither is a free constructor's application
+    /// or one is an injection. A reader that keeps only whether the roots separate reads it
+    /// ([`Self::separates`], or [`Self::every_reading`] for a pre-filter that leaves the pair to
+    /// a reader that asks), so that a pair no reading of kk:t396 speaks of
+    /// ([`Self::Unstated`]) is never separated by its distinct roots alone.
+    pub(crate) fn of_distinct_roots(
+        witness: RootsDiffer<'_>,
+        left: Fixed<'_>,
+        right: Fixed<'_>,
+    ) -> Option<Self> {
+        Apart::of_roots(witness, left, right).constructor_ground()
+    }
+
     /// The ground of two terms whose roots differ, for a reader that knows only the two terms
     /// (a matching failure, `FailReason::DifferentSymbols`): `None` where neither root is a free
     /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise

@@ -1640,14 +1640,14 @@ fn solve_set_pair(
     // pair is tried under the bindings so far, without narrowing, which could bind the subject.
     let concat = &pattern_definition.symbols.concat;
     let subject_may_repeat = set_side_may_repeat(
-        subject_elements.len(),
+        subject_elements.iter(),
         subject_elements.symbolic_keys(),
         original_subject_rest.as_ref(),
         concat,
     );
     if subject_may_repeat
         || set_side_may_repeat(
-            pattern_elements.len(),
+            pattern_elements.iter(),
             pattern_elements.symbolic_keys(),
             original_pattern_rest.as_ref(),
             concat,
@@ -2103,26 +2103,33 @@ pub(super) fn is_opaque_concat(term: &Term, concat: &Name) -> bool {
     matches!(term.kind(), TermKind::Application { symbol, .. } if &symbol.name == concat)
 }
 
-/// Whether some instance of a set term that fixes `elements` elements, `symbolic` of them not
+/// Whether some instance of a set term that fixes `elements`, `symbolic` of them not
 /// constructor-like, and has the rest `rest` (an opaque part, `concat` the set's
 /// concatenation) may hold an element twice, the syntactic repeats excluded (the caller found
 /// none).
 ///
 /// A rest may hold any fixed element, and an opaque concatenation two sets with one in common.
-/// Without a rest, two syntactically different constructor-like terms denote different values,
-/// so only a symbolic element among two or more may denote another's value. One element, or a
-/// bare rest, holds no element twice. Where neither side of a set match may hold an element
-/// twice, the sets are ones every reading of hook-at-declared-sort gives the same value, so the
-/// matcher answers there without reading the point ([`super::elements_read_distinct`]).
-pub(super) fn set_side_may_repeat(
-    elements: usize,
+/// Without a rest, a symbolic element among two or more may denote another's value, and two
+/// syntactically different constructor-like terms denote different values only where some
+/// position separates them in every reading of kk:t396-ctor-attribute-alone
+/// (`Term::members_apart_reading_nothing`): a constructor against a domain value is apart under
+/// none (t396 (13)), and a difference that rests on `constructor{}()` alone only under a
+/// reading, which this test, asking nothing, does not take. One element, or a bare rest, holds
+/// no element twice. Where neither side of a set match may hold an element twice, the sets are
+/// ones every reading of hook-at-declared-sort gives the same value, so the matcher answers
+/// there without reading the point ([`super::elements_read_distinct`]).
+pub(super) fn set_side_may_repeat<'e>(
+    elements: impl ExactSizeIterator<Item = &'e Term>,
     symbolic: usize,
     rest: Option<&Term>,
     concat: &Name,
 ) -> bool {
+    let count = elements.len();
     match rest {
-        Some(rest) => elements > 0 || is_opaque_concat(rest, concat),
-        None => elements >= 2 && symbolic > 0,
+        Some(rest) => count > 0 || is_opaque_concat(rest, concat),
+        None => {
+            count >= 2 && (symbolic > 0 || !crate::term::members_apart_reading_nothing(elements))
+        }
     }
 }
 
@@ -3243,7 +3250,9 @@ impl Way {
                     if old == value
                         && old
                             .constructor_resting_on_one_value()
-                            .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read()) =>
+                            .is_some_and(|symbol| {
+                                !symbol.attributes.constructor_one_value_read()
+                            }) =>
                 {
                     next.open = true;
                 }
@@ -4318,6 +4327,47 @@ mod tests {
                 ),
                 "{other:?}"
             );
+        }
+    }
+
+    /// A set of constructor-like elements and no rest holds no element twice only where each
+    /// two of them are apart in every reading of kk:t396-ctor-attribute-alone, which this test
+    /// asks nothing of: `{a, b}`, two free constructors no sentence equates, may not repeat, and
+    /// neither may `{1, 2}`; `{1, c(1)}` may, as nothing makes a constructor apart from a
+    /// domain value (t396 (13)), and so may `{a, v}`, apart only under a reading (`v` equated
+    /// with a variable). A rest, or a symbolic element, may repeat as before. Nothing is read.
+    #[test]
+    fn a_set_side_may_repeat_unless_its_elements_are_apart_in_every_reading() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        use crate::term::Symbol;
+        let sort = Sort::simple("SortS");
+        let symbol = |name: &str, arity: usize| Symbol::constructor(name, vec![sort; arity], sort);
+        let apply = |symbol: Symbol, arguments: Vec<Term>| {
+            Term::application(Arc::new(symbol), Vec::new(), arguments)
+        };
+        let a = apply(symbol("a", 0), vec![]);
+        let b = apply(symbol("b", 0), vec![]);
+        let mut v = symbol("v", 0);
+        v.attributes.equated_with_variable = true;
+        let v = apply(v, vec![]);
+        let one = Term::raw_domain_value(sort, "1");
+        let two = Term::raw_domain_value(sort, "2");
+        let c_one = apply(symbol("c", 1), vec![one.clone()]);
+        let concat = Name::from("concat");
+        let may_repeat = |elements: &[&Term], symbolic: usize, rest: Option<&Term>| {
+            set_side_may_repeat(elements.iter().copied(), symbolic, rest, &concat)
+        };
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert!(!may_repeat(&[&a, &b], 0, None), "{mode:?}");
+            assert!(!may_repeat(&[&one, &two], 0, None), "{mode:?}");
+            assert!(!may_repeat(&[&a], 0, None), "{mode:?}");
+            assert!(may_repeat(&[&one, &c_one], 0, None), "{mode:?}");
+            assert!(may_repeat(&[&a, &v], 0, None), "{mode:?}");
+            assert!(may_repeat(&[&a, &b], 1, None), "{mode:?}");
+            assert!(may_repeat(&[&a], 0, Some(&b)), "{mode:?}");
+            assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
         }
     }
 }
