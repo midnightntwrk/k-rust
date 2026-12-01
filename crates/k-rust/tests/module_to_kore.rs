@@ -1830,6 +1830,54 @@ fn a_deprecated_source_functional_on_a_value_head_follows_the_equation_judgement
     }
 }
 
+/// A hooked `function` production declared `functional` (or `total`) is emitted with its
+/// one-value sentence (form F1) written in the semantic module of the KORE text the backend
+/// evaluates, so the fact reader reads one value of its symbol from the text itself: constant
+/// folding, which folds such applications before emission, may take it as total
+/// (`kompile::passes::constant_folding`). The contrast without the attribute differs only in
+/// the attribute, and no sentence states its one value.
+#[test]
+fn a_hooked_functional_function_is_emitted_with_its_one_value_sentence() {
+    let one_value = |attributes: &str| {
+        let source = format!(
+            "module A
+               imports INT
+               syntax Int ::= myAdd(Int, Int) [function, {attributes}hook(INT.add), symbol(myAdd)]
+             endmodule"
+        );
+        let mut resolver = |_: &str, required: &str| {
+            k_rust::builtin::embedded(required)
+                .ok_or_else(|| format!("unexpected require {required}"))
+        };
+        let loaded = outer::load_with_options(
+            outer::ResolvedSource::new("functional-hook.k", &source),
+            "A",
+            &mut resolver,
+            &outer::LoadOptions {
+                implicit_sources: vec![k_rust::builtin::embedded("prelude.md").unwrap()],
+                excluded_module_attributes: vec![
+                    CompilationBackend::Rust.excluded_module_attribute().into(),
+                ],
+                ..outer::LoadOptions::default()
+            },
+        )
+        .expect("the probe should load");
+        let artifacts = compile_loaded_definition(
+            &loaded,
+            CompileOptions {
+                backend: CompilationBackend::Rust,
+                ..CompileOptions::default()
+            },
+        )
+        .expect("the probe should compile");
+        let semantics = parse_definition(&artifacts.definition_kore).unwrap();
+        k_rust::kore::stated_facts::stated_facts(&semantics, "A").one_value("LblmyAdd")
+    };
+    assert!(one_value("functional, "));
+    assert!(one_value("total, "));
+    assert!(!one_value(""));
+}
+
 #[test]
 fn an_anywhere_equation_with_a_defined_rhs_keeps_functional() {
     assert_equation_head_functional(
