@@ -1593,6 +1593,14 @@ cites = "kk:t495-bytes-foreign-enum-value"
 ticket = "KK-WAVE0-S2-BYTES-ENUM"
 reason = "under t790's decided by-id le is no BYTES constant, and t495's decided described makes i2b(2, 258, le) one of <02 01> and <01 02>, the text not saying which: one unnamed value nothing inspects, so the default end is c of the held application; no kore.k rule computes described, and it answers t495's ticket"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1339-worseev-t493-equated-and-form/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t12-eq-priority-owise"
+ticket = "KK-EQ-OFF-FORM"
+reason = "p, j(a) = j(b) as the left operand of an \\and with \\top, equates j's terms, so under t493's decided injectivity-unless-equated j is not injective, e, p and q agree at f(a), r gives f(c) = b, and the default end is {d(j(b), b)}; kore.k reads neither p's nor r's form and answers the off-form ticket at f(c) (AUDIT4)"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
