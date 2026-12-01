@@ -6154,9 +6154,14 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
             &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
         )
     );
+    // The end `go` wrote also records its count (re-pinned, ruling a8).
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Default)),
-        [(successor, vec![("int-pow-negative", "integer-power")], None)]
+        [ended_at(
+            successor,
+            ReadingMode::Default,
+            &[("int-pow-negative", "integer-power")]
+        )]
     );
     assert_stops_at_blocking(&definition, start);
 }
@@ -6220,9 +6225,14 @@ endmodule []
             &format!("doneN{{}}(powN{{}}({}, V:SortN{{}}))", n(1))
         )
     );
+    // The end `go` wrote also records its count (re-pinned, ruling a8).
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Default)),
-        [(successor, vec![("int-pow-negative", "integer-power")], None)]
+        [ended_at(
+            successor,
+            ReadingMode::Default,
+            &[("int-pow-negative", "integer-power")]
+        )]
     );
     assert_stops_at_blocking(&definition, start);
 }
@@ -6491,10 +6501,12 @@ fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
         "{}\n{rule}",
         ceil_equation_of_pow(&condition, r#"label{}("user-pow")"#)
     ));
+    // No reading of int-pow-negative; the end `go` wrote asks only its count (re-pinned, ruling
+    // a8), while the built-in equation still stops the strict step before it, at the start.
     for mode in MODES {
         assert_eq!(
             leaves(&run(&own, "goI{}(V:SortInt{})", mode)),
-            [(successor.clone(), vec![], None)],
+            [ended_at(successor.clone(), mode, &[])],
             "{mode:?}"
         );
     }
@@ -6517,9 +6529,10 @@ fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
             "doneII",
             &format!("{}, {}", pow(base, -3), powmod(base, -3, 5)),
         ));
+        // The end `go` wrote also records its count (re-pinned, ruling a8).
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(
@@ -6527,11 +6540,11 @@ fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
                         &format!("doneII{{}}({}, {})", int(power), int(remainder))
                     )
                 ),
-                vec![
+                ReadingMode::Default,
+                &[
                     ("int-pow-negative", "integer-power"),
                     ("int-powmod-negative", "integer-power")
-                ],
-                None
+                ]
             )],
             "{base}"
         );
@@ -6569,8 +6582,10 @@ fn a_split_end_keeps_its_opaque_definedness_and_is_no_decided_end() {
     else {
         panic!("one end at doneI(0): {:#?}", summary(&result));
     };
+    // The end `go` wrote, `doneI(0)`, asks its count, at which the strict run stops there, the
+    // end and its path condition kept (re-pinned, ruling a8; it was stuck).
     assert!(
-        matches!(successor.halt_reason, HaltReason::Stuck),
+        stopped_at_count(&successor.halt_reason),
         "{:#?}",
         summary(&result)
     );
