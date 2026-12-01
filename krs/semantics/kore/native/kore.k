@@ -9272,6 +9272,8 @@ module KORE-NATIVE
   syntax EvRes ::= "evHookNoValueDecided"     [symbol(evHookNoValueDecided)]
                  | hookNoValueDecBy(Bool)     [function, total, symbol(hookNoValueDecBy)]
   rule hookNoValueIn(B:Bool, evHookNoValueDecided) => hookNoValueDecBy(B)
+  // Existence basis (a8's ruling 2026-12-01 23:50): the Bool holds where a written one-value sentence
+  // states F's one value (basis (a)) or functional{}() alone does under t397's decided reading (basis (d)).
   rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => evHookUnnamed
   rule hookNoValueDecBy(false) => vals(.List)
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
@@ -10964,6 +10966,10 @@ module KORE-NATIVE
   rule widthValue("MINT.round", rwN(W), ListItem(hMInt(N, U))) => mintRound(W, N, U)
   syntax HVal ::= mintRound(Int, Int, Int)   [function, total, symbol(mintRound)]   // the result's width, the argument's width, its unsigned reading
                 | mintRoundAt(Int, Int, Int) [function, total, symbol(mintRoundAt)] // the same, two widths that differ
+  // Existence basis (a8's ruling 2026-12-01 23:50), OWED (H2NONE2): t562 (4) rests on "total", the K
+  // declaration's sentence, which reaches the KORE symbol only through (a) or (d); the rule should
+  // answer hDeclSilent, but MINT.round's value is read through mintParamAt, which does not read
+  // hDeclSilent yet (only hookApp's declSilentEv does), so the change waits on that reader.
   rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N
   rule mintRound(W, N, U) => mintRoundAt(W, N, U) requires W =/=Int N
   syntax MInt{4}   ::= mr8to4(MInt{8})     [function, total, symbol(mr8to4)]
@@ -18938,7 +18944,13 @@ module KORE-NATIVE
   // past-range literal is fSome only under t90's reading rest (t90-out-of-range-literal-rest-taken):
   // kore.k reads it at a hook as the infinity it names (fArg), so this rule and its kin at isNaN,
   // --Float and absFloat are that mutant's, and their probes are retired (PREMISES, KDT90B).
-  rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  // Existence basis (H2NONE2, a8's ruling 2026-12-01 23:50): "declared total" is domains.md's sentence
+  // about the K production; it reaches the KORE symbol only through a written functional axiom (basis
+  // (a)) or functional{}() alone (basis (d)), never by itself. So the four rules answer hDeclSilent,
+  // which section 9's declSilentEv decides by the text's own one-value fact: the unnamed application
+  // where one is written, else t468's rest (t405 (14)). Alternative: t296-range-unnamed-unread-taken
+  // (hUnnamed whatever the text writes, the reading before H2NONE2).
+  rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hDeclSilent requires T ==String ticketFloatRange()
   rule fSign(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fSign(fMaybe(T)) => hTicket(T)
   // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
@@ -18953,7 +18965,7 @@ module KORE-NATIVE
   // At a past-range literal: isNaN is declared total (1544), so by kk:t296-total-silent-hook it has
   // one value there, and no sentence states which datum the literal names (t90's rest): the unnamed
   // application, as fSign's (under t90's rest only since KDT90, as fSign's note says).
-  rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hDeclSilent requires T ==String ticketFloatRange()
   rule fIsNaN(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fIsNaN(fMaybe(T)) => hTicket(T)
 
@@ -18996,6 +19008,9 @@ module KORE-NATIVE
   rule fMaxBy(false, F) => hFloat(F)
   rule fMaxBy(true, _) => hUnnamed
   rule fMaxTk(false, T) => hTicket(T)
+  // Existence basis (b) (a8's ruling 2026-12-01 23:50): maxValueFloat's own sentence (1601-1602) states
+  // the largest finite value at every format, and at p1x1 that value is 0 (t525 (5)), which both zeros
+  // have; the arguments are Int fields, so neither a NaN nor two formats reach this rule.
   rule [t525-p1x1-max-zero-unnamed]: fMaxTk(true, _) => hUnnamed
   // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
   // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point, which the
@@ -19148,7 +19163,7 @@ module KORE-NATIVE
   // has one value there; the literal names one datum no sentence names (t90's rest), so neither is
   // the value of its negation named: the unnamed application, as fSign's (under t90's rest only
   // since KDT90, as fSign's note says). absFloat there likewise (fAbs's).
-  rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hDeclSilent requires T ==String ticketFloatRange()
   rule fNeg(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fNeg(fMaybe(T)) => hTicket(T)
   // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
@@ -19179,7 +19194,7 @@ module KORE-NATIVE
   // application, as fSign's, decided with no host read (under t90's rest only since KDT90, as
   // fSign's note says). A literal midway between two data is no such literal: t90 (3) settles it to
   // the datum of even significand (t90-midway-ties-to-even), a number or a zero, read above.
-  rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hDeclSilent requires T ==String ticketFloatRange()
   rule fAbs(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fAbs(fMaybe(T)) => hTicket(T)
 
@@ -19459,6 +19474,8 @@ module KORE-NATIVE
   rule fExpo(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
   rule fExpo(fSome(T)) => hTicket(T)
   rule fExpo(fMaybe(T)) => hTicket(T)
+  // Existence basis (c) (a8's ruling 2026-12-01 23:50): t728's decided reading exponent states a value
+  // (value some) at a zero too; a strict end that reads it is open on t728.
   rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hUnnamed
   rule fExpoBy(false, F)
     => fExpoAt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F))
@@ -19475,6 +19492,9 @@ module KORE-NATIVE
   // (kk:t296-total-silent-hook, whose own instance Float2Int(NaN) is): the unnamed application. A
   // reading with no value there contradicts total (t296 (4)) and is none. At a number, the rounding
   // to the nearest integer and its ties, not read yet (ticketFloatPointUnread).
+  // Existence basis (c) (a8's ruling 2026-12-01 23:50): t143's decided reading rest at
+  // float2int-non-finite has value some (one integer per interpretation); a strict end that reads it is
+  // open on t143. (t296's "total" is the K declaration's and is not the basis here.)
   syntax HVal ::= fF2i(FDat) [function, total, symbol(fF2i)]
   rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hUnnamed
   rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hUnnamed
