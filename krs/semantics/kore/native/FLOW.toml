@@ -393,7 +393,30 @@ reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 
 # READAND2 renamed the c1751 edit measured there t493-criterion-operand-and-unread and wrote a new
 # t493-criterion-and-unread, owed a value killer; COLAND3's merge removes the renamed edit's waiver
 # with the others, c1751 reaching its list.)
+# LAND3A (2026-12-02): batch 2's CTORPREM (k-rust-a8's ruling of 2026-12-02, binding; rule
+# t12-ctor-premise-undecided) makes an equation's undecided premise answer its own ticket inside the
+# evaluation. c1754's equation is the only one of the four written under a premise that has no
+# verdict at k(b) (b = c, stated by no sentence), so at krs-coland3 77d168d87a c1754 answers
+# KK-WAVE0-L3-UNSTATED before the split, and its waiver and its mutant's are restored below (krust
+# 48414cea98 krun on mac-worker, read by answer.ts --expect and pq.ts against a desktop kcompile of
+# 77d168d87a; single top). c1660, c1750 (premise \top, decided), c1751, c1222, c1286 and c1287 stay
+# at their ends there.
 # kerr-errata-read keeps c101-kerr-t35-left-out.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "c1660's default end, the conditioned list, the text having c1660's models (end.toml's argument); kore.k reads \\forall X. \\implies(X = c, k(X) = a) as a constructor equation of k (rule t12-ctor-equation-read); at k(b) its argument matches and its premise b = c, a fact no sentence states, has no verdict, and since CTORPREM (k-rust-a8's ruling of 2026-12-02) an undecided premise's answer stands (rule t12-ctor-premise-undecided): kore.k writes no conditioned end on an equation's premise, so it answers the fact's KK-WAVE0-L3-UNSTATED inside the evaluation, before the split UNSTG2's closure takes (rule t423-condnf-cc-open), as at c4341"
+
+[[waiver]]
+check = "mutation"
+mutation = "t493-criterion-forall-unread"
+while_waived = ["native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"]
+cites = "kk:t493-injective-attribute-alone"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WAVE0-L3-UNSTATED there, a ticket, so no value of the mutant is a kill by meaning; the mutant is not re-measured since CTORPREM (UNSTG3 measured {k(b)} against the list before it), and its edit changes t493's criterion, not the equation's reader, so the premise's ticket may stand under it too; once kore.k reaches c1754's list again, c1754 is its expected killer"
 
 # The unread sentence that does bear (SPLITGATE3): S has at most two elements, an axiom that applies
 # no symbol, written at the sort of the split's terms. With a apart from b and from e it makes e b's
