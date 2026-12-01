@@ -1438,7 +1438,9 @@ fn set_items_decision(
     // An open answer that rests on the default of kk:t396 (`no-confusion` would establish the
     // set) is settled too: its reading is asked (ruling a8 2026-12-01).
     crate::builtin::asked_once_settled(
-        |(decision, default_silent)| decision.is_some() || *default_silent,
+        |(decision, default_silent): &(Option<DeferredDecision>, bool)| {
+            decision.is_some() || *default_silent
+        },
         || set_items_decision_in_scope(definition, elements),
     )
     .0
