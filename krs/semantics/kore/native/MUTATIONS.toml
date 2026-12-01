@@ -3085,6 +3085,14 @@ misunderstanding = "#if C #then X #else Y #fi's chosen branch is read as the app
   replace = '''rule iteKept(_, Pl, At, EC, EX, EY) => iteBy(Pl, At, EC, EX, EY)'''
 
 [[mutation]]
+id = "hook-dropped-residual-ceil-unwritten"
+misunderstanding = "a residual of unknown definedness (kk:t13-fn-no-equation's rest) that a right side's own evaluation drops, at a collection hook's or KEQUAL.ite's value that does not hold it (keptIn's dropMark, kore.k section 12), is read as conditioning nothing: the successor is written bare, as if the residual had a value in every model, against kk:t423-unstated-fact-conditional-end (5)'s conditioned end (the right side denotes its value exactly where the residual has one; a symbol applied to the empty set gives the empty set). The edit is at dropSuccs (section 5b, rule t423-cond-end-hook-dropped's writer): the marked residuals get no \\ceil. native/controls/c790-resid-dropped-by-list-size is the expected killer (default end r(1) under \\ceil(f(c)); taken, {r(1)}), and c792, c793 and c794 likewise [premise: silent]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => ListItem(cst(unmark(U), conds(S, dropCeils(Sy, S, dropsAt(Ds markDs(U), unmark(U)), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)'''
+  replace = '''    => ListItem(cst(unmark(U), conds(S, dropCeils(Sy, S, dropsAt(Ds, unmark(U)), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)'''
+
+[[mutation]]
 id = "resid-defined-read-unknown"
 misunderstanding = "A residual whose definedness is decided (resDefined: the live classes of kk:t409-priority-not-numeral's unstated each give one element, so the application denotes one element in every model, none named) is read as one of unknown definedness: a value that drops it is taken as conditioned on it (the silent point), though the residual has a value wherever the text has a model, and the value is the application's in every model. The edit is at unknownResids (kore.k, section 8), which every check of a dropped residual reads (residsKeptWhy at a step, keptOf at a value): a marked residual is listed whatever its definedness. native/controls/c795-resid-defined-kept-by-ite kills it: d => r(ite(true, a, f(a))), f(a) b or c by the class, ends {r(a)}; unread, KK-EQ-SILENT"
   [[mutation.edit]]
