@@ -1091,3 +1091,52 @@ family = "KK-KSHAPE"
 construct = "a hand-written control whose KORE is not K-shaped (a symbol marked neither constructor nor function, distinctness unstated)"
 function = "none: not a kore.k point"
 prose = "NOT BUILT; no run answers this name. Owner: KRS. The Haskell and LLVM backends run only K-shaped KORE, every symbol marked constructor or function and distinctness stated; many hand-written controls leave symbols unmarked, which is valid KORE that neither backend runs. Meanwhile reference-k-direct and llvm-direct mark such symbols with the binding's markFreeConstructors and answer under assumes = [\"free-constructors\"] (adapters/reference-k-direct.mts step 0, adapters/llvm-direct.mts). The work: rewrite each control the way K writes KORE (constructor or function marks plus the distinctness axioms), so that kore.k and both backends answer the same text with no hypothesis; where kore.k's answer on the unmarked text equals the backends' under the hypothesis the binding converts the control and its end is rechecked, and where they differ, or the control cites an entry about unmarked symbols (t396, t397), it is converted by hand with a new end or kept unmarked on purpose and labelled so. Done when every control is K-shaped or labelled deliberately unmarked and no reference answer rests on the hypothesis but LLVM's own named additions. Starting list (33, measured 2026-11-29 by markFreeConstructors through the binding built at main b4d808381d over each control's text after addHasDomainValues and wrapRewriteSides): c113-t407-not-meet-closed, which markFreeConstructors refuses (sentence 15 equates applications of LblQ, a symbol it would mark), and the 32 controls whose `left` is not empty, the symbols it keeps from the hypothesis by their marks (sortInjection in 18 controls, unit in 9, anywhere in 9, idem in 1; a control may hold several): unit: c97-kerr-t100-unit, c98-kerr-t100-unit-step, c99-kerr-t100-unit-unruled, c103-kerr-t100-parametric, c104-kerr-unit-undeclared, c106-kerr-t100-b-swapped, c107-kerr-t100-a-parametric, c108-kerr-unit-undeclared-step, c112-judge-t100-a-alias; anywhere: c131-kd400-t397-functional-unselected, c132-kd400-t493-injective-unselected, c134-kd400-t464-total-unselected, c135-kd400-one-value-unselected, c173-nomodel-unit-c-unvalued; anywhere and sortInjection: c380-ovl-covered-lower, c381-ovl-uncovered-ticket, c640-ovl-not-meet-closed, c641-ovl-covered-down; sortInjection: c440-param-inj-step, c442-param-inj-unwritten-pair, c443-param-inj-triangle, c444-inj-ctor-apart, c445-inj-ctor-cycle, c446-inj-ctor-overload, c448-inj-ctor-chain, c470-inj-same-sort-not-identity, c700-inj-closure-pair, c701-inj-inj-apart, c702-inj-inj-common-lower, c780-nd-t451-choice-int-injections, c781-nd-choice-inj-source-below; idem and sortInjection: c447-inj-ctor-idem. Of the 340 other controls, 308 take the hypothesis with nothing left and 32 need nothing marked; the 308 are the mechanical part of the work."
+
+# The whole-text tickets (WHOLETEXT, k-rust-a8's ruling of 2026-12-02 on HOOKSUP2, binding): a
+# value end claims the finals in every model, so where a sentence whose only possible effect is to
+# deny the text a model is left undecided by the whole-text checks, the end is the ticket naming its
+# form, never the bare value, whether or not the run applies its symbols (kore.k section 5,
+# wtOpenOf, rule a8-wholetext-ticket). A nomodel end, a ticket and a refusal stand. Where several
+# forms are open the least name is answered.
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-HOOK-KEPT"
+family = "KK-WHOLETEXT"
+construct = "a hooked symbol's own sentence that a reader of the hook keeps undecided"
+function = "ticketWtHookKept"
+prose = "An equation axiom or an equality (kore.k section 6) of a symbol that carries a hook, read by a reader of the hook (hbKeep's BOOL, total INT, LIST and SET hooks, ccKeep's and hlKeep's concatenations, section 9) and neither shown true at every valuation (dropped, kk:t193-hook-eq-user) nor false at one (nomodel, kk:t340-hook-eq-values, kk:t35-set-concat-overlap): a variable of a sort the readers do not enumerate, a witness that is no proof, a form the hooks do not read. Its one effect is a no model where it is false of the hooks' values (kk:t405-hook-attribute (A)), so the run's value end is this ticket (rule a8-wholetext-ticket; rule a8-wholetext-hook-kept)."
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-HOOK-SENTENCE"
+family = "KK-WHOLETEXT"
+construct = "an unread sentence applying a hooked symbol"
+function = "ticketWtHookSen"
+prose = "A stated sentence no reader of kore.k takes (unreadSens: no equation axiom, equality, fact, overload axiom or sentence section 3b reads; a read constructor equation is not one), no no-junk sentence, that applies a symbol carrying a hook somewhere: it states something of the hook's values, true or false of them, so it may deny the text a model whatever the run applies (rule a8-wholetext-hook-sentence)."
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-HOOK-UNREAD"
+family = "KK-WHOLETEXT"
+construct = "a hooked symbol's own sentence that no reader of the hook reads"
+function = "ticketWtHookUnread"
+prose = "An equation axiom or an equality of a symbol that carries a hook no reader of section 9 reads (INT's partial hooks, the collection hooks but the concatenations, STRING, FLOAT, BYTES and the rest): the hook gives the values (kk:t405-hook-attribute (A)), and where the hook states none the sentence stating one leaves no model too (k-rust-a8's ruling on c3950, kk:t31-int-division), so the sentence's one effect is a no model where false, and the run's value end is this ticket (rule a8-wholetext-hook-unread). An application of the symbol answers KK-WAVE0-S2-HOOK-EQ as before."
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-NOJUNK-BASE"
+family = "KK-WHOLETEXT"
+construct = "an unread no-junk sentence with no base"
+function = "ticketWtNjBase"
+prose = "A stated no-junk sentence \\or{S}(..) of \\bottom{S}() and generators applied to their \\exists prefix's variables (njAt; nested disjunctions of S flattened, wtFlat), which no reader takes, none of whose disjuncts is a base (njBase: a generator with a value at every argument applied at sorts kore.k grounds without S, or an injection at a written subsort pair from one): carriers are not empty (kk:t192-sort-no-constructor (1)), so whether the text has a model is open, and the run's value end is this ticket (rule a8-wholetext-nojunk-base)."
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+family = "KK-WHOLETEXT"
+construct = "an unread no-junk sentence whose over-count is not excluded"
+function = "ticketWtNjCount"
+prose = "An unread no-junk sentence with a base, at a sort S where njOnlyGens fails: a symbol of result S is no generator of the sentence (a function, a constructor left out), S is hooked or has domain values, or a sort lies below S. The generators may then supply fewer elements than the other sentences need at S (c3573's pigeonhole), so whether the text has a model is open, and the run's value end is this ticket (rule a8-wholetext-nojunk-count)."
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+family = "KK-WHOLETEXT"
+construct = "an unread no-junk sentence beside a sentence at its sort that the set-aside does not cover"
+function = "ticketWtNjReads"
+prose = "An unread no-junk sentence with a base and no over-count, at a sort S where a read sentence at S is of a form section 5b's argument does not cover or injects into S (njReadsAt, [t423-condnf-nojunk-readforms], [t423-condnf-nojunk-inj]), or another unread sentence is at S (wtNjAlone; another no-junk sentence whose generator takes S's elements among them), but a read constructor equation of a covered form. The generators' image is then not shown a carrier at which every sentence holds, so whether the text has a model is open, and the run's value end is this ticket (rule a8-wholetext-nojunk-reads). Where every condition holds the sentence is consistent by form and decides nothing (rule a8-wholetext-nojunk-consistent)."

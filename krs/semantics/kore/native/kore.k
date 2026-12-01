@@ -83,6 +83,7 @@ module KORE-NATIVE
       <attrs> .Map </attrs>      // symbol or sort name |-> its attributes, a List of KoreApp; and the index of their facts (attrIdx, "attributes by name") and the cell declarations (cellsKey, section 12)
       <answer> .K </answer> <readings> $READINGS:KorePattern </readings>   // the hypotheses, never rewritten (section 14)
       <namesNoDatum> noFinalsRun </namesNoDatum>   // whether every final of each run names no datum (section 5, finalsNameNoDatum); decides no end
+      <wholeOpen> .Set </wholeOpen>   // the whole-text forms left undecided (WHOLETEXT, section 5, wtOpenOf): tickets, and wtOtherUnread; a value end becomes the ticket (rule a8-wholetext-ticket)
     </kore>
 
   // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
@@ -5902,6 +5903,7 @@ module KORE-NATIVE
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
        <answer> _ => nomodel(Ids) </answer>
   rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+       <wholeOpen> _ => wtOpenOf(Cx) </wholeOpen>
   // Every check, each by its own rule; their order here is the order of the comments below and
   // carries no meaning.
   rule [nomodelset-whole-checks]: wholeNoModel(Cx, St:List, Hs:List, At:Map, Sy:Map)
@@ -5924,6 +5926,168 @@ module KORE-NATIVE
   // read a second time there, unitIdsBy)
   rule unitIdsIf(true, St:List, Hs:List, At:Map, Sy:Map) => unitNoModelIds(St, Hs, At, Sy)
   rule unitIdsIf(false, _, _, _, _) => .Set
+  // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
+  // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
+  // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a
+  // model is a question of the whole text, never of the run: whether the run applies its symbols
+  // or not, such a sentence decides whether there is any model at all. The whole-text checks above
+  // (wholeNoModel) decide it where (b) it fails somewhere (their no model, the union). Two readers
+  // decide it otherwise: (a) a hook's own sentence true of the hooks' values at every valuation is
+  // dropped from its symbol's list (hbKeep, ccKeep, hlKeep, section 9); (c) a no-junk sentence
+  // consistent by form (below). Where one is left undecided, the end is the ticket naming its form,
+  // never the bare value (rule a8-wholetext-ticket), whatever the run applies. A no model the run
+  // itself decides stands: a sentence added to a theory with no model gives it none
+  // (introduction-to-matching-logic.tex's satisfaction is per sentence), so a nomodel end
+  // dominates (k-rust-a8, CTORPREM: NoModel > Unsupported), and a ticket end stays a ticket.
+  // The forms (wtOpenOf, read once, where modelOf finds no whole-text no model):
+  //   - a hooked symbol's own sentence (an equation axiom of it or an equality whose operand applies
+  //     it, section 6) that the readers of section 9 keep: a hook's values are the hook's
+  //     (kk:t405-hook-attribute (A)), so the sentence is true or false of them (kk:t340-hook-eq-values,
+  //     kk:t193-hook-eq-user), its one effect a no model where false; read by a reader of the hook
+  //     (hbHookSym, ccConcat, hlConcat) and not shown true at every valuation: KK-WHOLETEXT-HOOK-KEPT;
+  //     at a hook no reader reads (INT's partial hooks among them, the quotient's sentence of the
+  //     ruling's example): KK-WHOLETEXT-HOOK-UNREAD. A hook stating no value where a sentence states
+  //     one also leaves no model (k-rust-a8's ruling on c3950, kk:t31-int-division), so a partial
+  //     hook's sentence is of this kind too.
+  //   - a sentence no reader takes (unreadSens; not a read constructor equation, which the gate alone
+  //     counts as unread) that applies a hooked symbol and is no no-junk sentence: it states something
+  //     of the hook's values, true or false of them: KK-WHOLETEXT-HOOK-SENTENCE.
+  //   - an unread no-junk sentence \or{S}(..), nested disjunctions of S flattened (wtFlat: a
+  //     disjunction denotes the union of its disjuncts, introduction-to-matching-logic.tex:732-736),
+  //     in njAt's form. It equates no terms, so its one effect is whole-text: carriers are not empty
+  //     (kk:t192-sort-no-constructor (1)), and where its generators cannot supply the elements the
+  //     other sentences need at S the text has no model (kk:t423-unstated-fact-conditional-end
+  //     (6)(ii), kk:t710-ctor-terms-finite (2), (5)). It is consistent by form exactly where section
+  //     5b's set-aside argument holds of it ([t423-condnf-nojunk-apart], CONDNFNARROW2): a base
+  //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
+  //     generator, S plain, nothing below it, else KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
+  //     S of a covered form injecting nothing into S (njReadsAt over the whole List), and no other
+  //     unread sentence at S but a read constructor equation of a covered form (wtNjAlone; another
+  //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
+  //     generators' image could empty that sentence's generators), else KK-WHOLETEXT-NOJUNK-READS.
+  //     Then, in any model of the other sentences, the elements the generators build are a carrier
+  //     for S at which the read sentences and this one hold (section 5b's argument), so the sentence
+  //     denies no model the others leave. njOnlyGens alone is not that argument (no base: S empty,
+  //     c3571; a read sentence of another form or an injection into S: c3981, c4190).
+  //   - any other sentence no reader takes is recorded (wtOtherUnread) and decides nothing here: the
+  //     ruling names the two forms above; the count of the rest is for a8 (WHOLETEXT's table).
+  // Where several forms are open, the ticket is the least name of those met (wtPick over the names
+  // in String order, as lesserTicket orders two tickets that meet); the cell keeps them all.
+  // Alternative (MUTATIONS.toml a8-wholetext-ticket-dropped): the bare value stands, as before.
+  syntax KItem ::= "wtOtherUnread" [symbol(wtOtherUnread)]
+  syntax String ::= ticketWtHookKept()   [function, total, symbol(ticketWtHookKept)]
+                  | ticketWtHookSen()    [function, total, symbol(ticketWtHookSen)]
+                  | ticketWtHookUnread() [function, total, symbol(ticketWtHookUnread)]
+                  | ticketWtNjBase()     [function, total, symbol(ticketWtNjBase)]
+                  | ticketWtNjCount()    [function, total, symbol(ticketWtNjCount)]
+                  | ticketWtNjReads()    [function, total, symbol(ticketWtNjReads)]
+                  | wtTicket(Set)        [function, total, symbol(wtTicket)]
+                  | wtPick(List, Set)    [function, total, symbol(wtPick)]
+                  | wtPickBy(Bool, String, List, Set) [function, total, symbol(wtPickBy)]
+  rule ticketWtHookKept()   => "KK-WHOLETEXT-HOOK-KEPT"
+  rule ticketWtHookSen()    => "KK-WHOLETEXT-HOOK-SENTENCE"
+  rule ticketWtHookUnread() => "KK-WHOLETEXT-HOOK-UNREAD"
+  rule ticketWtNjBase()     => "KK-WHOLETEXT-NOJUNK-BASE"
+  rule ticketWtNjCount()    => "KK-WHOLETEXT-NOJUNK-COUNT"
+  rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
+  // the names in String order
+  rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
+                              ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
+  rule wtPick(.List, _) => ""
+  rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
+  rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
+  rule wtPickBy(true, T, _, _) => T
+  rule wtPickBy(false, _, L, Ts) => wtPick(L, Ts)
+  syntax Bool ::= wtValueEnd(K) [function, total, symbol(wtValueEnd)]
+  rule wtValueEnd(done(_)) => true
+  rule wtValueEnd(open(_)) => true
+  rule wtValueEnd(unwritable(_, _)) => true
+  rule wtValueEnd(undetermined(_)) => true
+  rule wtValueEnd(_) => false [owise]
+  // The run's end, once the run is over: a value end where a form is open is that form's ticket.
+  // nomodel, unsupported and refused stand (the guard is false there, and no rule rewrites them).
+  rule [a8-wholetext-ticket]: <k> .K </k>
+       <answer> A:K => unsupported(wtTicket(Ts)) </answer>
+       <wholeOpen> Ts:Set </wholeOpen>
+    requires wtValueEnd(A) andBool wtTicket(Ts) =/=String ""
+  syntax Set ::= wtOpenOf(Ctx)                              [function, total, symbol(wtOpenOf)]
+               | wtHookIn(Map, Map, Map, List)              [function, total, symbol(wtHookIn)]   // attributes, symbols, f |-> its list, the keys
+               | wtHookAt(Bool, Bool)                       [function, total, symbol(wtHookAt)]   // a sentence kept at a hooked key, a reader of the hook
+               | wtSensIn(Facts, List, List)                [function, total, symbol(wtSensIn)]   // the facts, the gate's whole List, those to visit
+               | wtSen(Bool, Facts, List, KorePattern, KorePattern, List) [function, total, symbol(wtSen)]   // no-junk, .., flattened, as written, its attributes
+               | wtSenNot(Bool, Bool)                       [function, total, symbol(wtSenNot)]   // a read constructor equation, applies a hook
+               | wtNjA(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjA)]   // a base, .., flattened, as written
+               | wtNjB(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjB)]   // no over-count
+               | wtNjC(Bool)                                [function, total, symbol(wtNjC)]      // read forms covered, alone at S
+  syntax Map ::= wtEqs(Ctx)   [function, total, symbol(wtEqs)]
+               | wtEqls(Ctx)  [function, total, symbol(wtEqls)]
+  syntax Bool ::= wtHasSen(List)                            [function, total, symbol(wtHasSen)]
+                | wtHooked(Map, KorePattern)                [function, total, symbol(wtHooked)]
+                | wtHookedAll(Map, List)                    [function, total, symbol(wtHookedAll)]
+                | wtNjAlone(Map, Map, KoreSort, KorePattern, List) [function, total, symbol(wtNjAlone)]   // attributes, symbols, S, the sentence as written, the List
+                | wtNjAloneBy(Bool, Map, Map, KoreSort, KorePattern, List) [function, total, symbol(wtNjAloneBy)]
+  syntax KoreSort ::= wtNjSort(KorePattern) [function, symbol(wtNjSort)]
+  syntax KorePattern ::= wtFlat(KorePattern) [function, total, symbol(wtFlat)]
+  syntax List ::= wtFlatL(KoreSort, List)   [function, total, symbol(wtFlatL)]
+  rule wtEqs(ectx(_, E, _, _, _)) => E
+  rule wtEqls(ectx(_, _, Q, _, _)) => Q
+  rule wtOpenOf(Cx) => wtHookIn(cxAt(Cx), cxSy(Cx), wtEqs(Cx), keysAmong(symIds(cxAt(Cx)), wtEqs(Cx)))
+                  |Set wtHookIn(cxAt(Cx), cxSy(Cx), wtEqls(Cx), keysAmong(symIds(cxAt(Cx)), wtEqls(Cx)))
+                  |Set wtSensIn(cxFa(Cx), cxSens(Cx), cxSens(Cx))
+  // the kept lists: a sentence (no marker) at a key that carries a hook
+  rule wtHookIn(_, _, _, .List) => .Set
+  rule wtHookIn(At, Sy, M, ListItem(F:KoreSymbolId) Ks)
+    => wtHookAt(symHasNamed(At, F, #token("hook", "KoreId")) andBool wtHasSen(eqsAt(M, F)),
+                hbHookSym(Sy, At, F) orBool ccConcat(Sy, At, F) orBool hlConcat(Sy, At, F)) |Set wtHookIn(At, Sy, M, Ks)
+  rule wtHookIn(At, Sy, M, ListItem(_) Ks) => wtHookIn(At, Sy, M, Ks) [owise]
+  rule [a8-wholetext-hook-kept]: wtHookAt(true, true) => SetItem(ticketWtHookKept())
+  rule [a8-wholetext-hook-unread]: wtHookAt(true, false) => SetItem(ticketWtHookUnread())
+  rule wtHookAt(false, _) => .Set
+  rule wtHasSen(.List) => false
+  rule wtHasSen(ListItem(hookEqFalse) L) => wtHasSen(L)
+  rule wtHasSen(ListItem(hookEqVoid) L) => wtHasSen(L)
+  rule wtHasSen(ListItem(_) _) => true [owise]
+  // the unread sentences (stated items of the gate's List; readSen items are read)
+  rule wtSensIn(_, _, .List) => .Set
+  rule wtSensIn(Fa, All, ListItem(stated(_, P:KorePattern, As:List)) L)
+    => wtSen(njAt(wtFlat(P)), Fa, All, wtFlat(P), P, As) |Set wtSensIn(Fa, All, L)
+  rule wtSensIn(Fa, All, ListItem(_) L) => wtSensIn(Fa, All, L) [owise]
+  rule wtSen(true, Fa, All, Pf, P, _) => wtNjA(njBase(Fa, Pf), Fa, All, Pf, P)
+  rule wtSen(false, facts(_, _, _, At, Sy), _, _, P, As) => wtSenNot(ctorEqAx(P, As, At, Sy), wtHooked(At, P))
+  rule wtSenNot(true, _) => .Set
+  rule [a8-wholetext-hook-sentence]: wtSenNot(false, true) => SetItem(ticketWtHookSen())
+  rule wtSenNot(false, false) => SetItem(wtOtherUnread)
+  rule [a8-wholetext-nojunk-base]: wtNjA(false, _, _, _, _) => SetItem(ticketWtNjBase())
+  rule wtNjA(true, Fa, All, Pf, P) => wtNjB(njOnlyGens(Fa, Pf), Fa, All, Pf, P)
+  rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
+  rule wtNjB(true, facts(_, _, _, At, Sy), All, Pf, P)
+    => wtNjC(njReadsAt(Sy, Pf, All) andBool wtNjAlone(At, Sy, wtNjSort(Pf), P, All))
+  rule [a8-wholetext-nojunk-reads]: wtNjC(false) => SetItem(ticketWtNjReads())
+  rule [a8-wholetext-nojunk-consistent]: wtNjC(true) => .Set
+  rule wtNjSort(\or { S:KoreSort } ( _:KorePatterns )) => S
+  // no other unread sentence at S, but a read constructor equation of a covered form
+  rule wtNjAlone(_, _, _, _, .List) => true
+  rule wtNjAlone(At, Sy, S:KoreSort, P:KorePattern, ListItem(stated(_, Q:KorePattern, As:List)) L)
+    => wtNjAloneBy(Q =/=K P andBool (S in elemFactSorts(Sy, Q) orBool termSortVars(Q) =/=K .Set)
+                   andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, S, Q)),
+                   At, Sy, S, P, L)
+  rule wtNjAlone(At, Sy, S:KoreSort, P:KorePattern, ListItem(_) L) => wtNjAlone(At, Sy, S, P, L) [owise]
+  rule wtNjAloneBy(true, _, _, _, _, _) => false
+  rule wtNjAloneBy(false, At, Sy, S:KoreSort, P:KorePattern, L) => wtNjAlone(At, Sy, S, P, L)
+  // an application of a symbol that carries a hook, anywhere in the sentence
+  rule wtHooked(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
+    => symHasNamed(At, F, #token("hook", "KoreId")) orBool wtHookedAll(At, patList(Ps))
+  rule wtHooked(At, P:KorePattern) => wtHookedAll(At, subPatterns(P)) [owise]
+  rule wtHookedAll(_, .List) => false
+  rule wtHookedAll(At, ListItem(P:KorePattern) L) => wtHooked(At, P) orBool wtHookedAll(At, L)
+  rule wtHookedAll(At, ListItem(_) L) => wtHookedAll(At, L) [owise]
+  // nested disjunctions of one sort, flattened
+  rule wtFlat(\or { S:KoreSort } ( Ds:KorePatterns )) => \or { S } ( toPats(wtFlatL(S, patList(Ds))) )
+  rule wtFlat(P:KorePattern) => P [owise]
+  rule wtFlatL(_, .List) => .List
+  rule wtFlatL(S:KoreSort, ListItem(\or { S2:KoreSort } ( Es:KorePatterns )) L) => wtFlatL(S, patList(Es)) wtFlatL(S, L)
+    requires S2 ==K S
+  rule wtFlatL(S:KoreSort, ListItem(D) L) => ListItem(D) wtFlatL(S, L) [owise]
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
   // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
   // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
