@@ -5146,16 +5146,17 @@ fn a_replacement_up_to_the_end_is_the_point_replaceat_end_bound() {
         "{declarations}\n{}",
         go("go{}()", "doneB", &replace_at(0, "xy"))
     ));
+    // The end `go` wrote asks only its count (re-pinned, ruling a8).
     for mode in MODES {
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&definition, &format!("doneB{{}}({})", bytes("xyc")))
                 ),
-                vec![],
-                None
+                mode,
+                &[]
             )],
             "{mode:?}"
         );
@@ -5257,13 +5258,21 @@ fn assert_excluded_at_total(wrap: &str, application: &str) {
                 "{application} {mode:?} {evaluation:?}: {:#?}",
                 summary(&result)
             );
+            // No reading of the hook's point; the end the step wrote asks only its count,
+            // recorded in default mode, a strict run's stop at the end (re-pinned, ruling a8).
+            let readings = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            let ended = match mode {
+                ReadingMode::Default => {
+                    matches!(leaf.halt_reason, HaltReason::Stuck) && readings == [END_COUNT]
+                }
+                ReadingMode::Strict => stopped_at_count(&leaf.halt_reason) && readings.is_empty(),
+            };
             assert!(
-                matches!(leaf.halt_reason, HaltReason::Stuck),
-                "{application} {mode:?} {evaluation:?}: {:#?}",
-                summary(&result)
-            );
-            assert!(
-                leaf.readings().is_empty(),
+                ended,
                 "{application} {mode:?} {evaluation:?}: {:#?}",
                 summary(&result)
             );
@@ -5404,15 +5413,16 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
             )],
             "{application}: strict"
         );
+        // The end `go` wrote also records its count (re-pinned, ruling a8).
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
-            [(
+            [ended_at(
                 format!(
                     "{:?}",
                     internal_term(&definition, &format!("{wrap}{{}}({value})"))
                 ),
-                vec![(point.parameter_name(), reading)],
-                None
+                ReadingMode::Default,
+                &[(point.parameter_name(), reading)]
             )],
             "{application}: default"
         );
