@@ -56,9 +56,17 @@ name = "converted"
 statement = "json.md:35-37 holds at { 1 }: JSON2String has a value at each term of the unextended sort, so at { 1 } it is one string no sentence names, which is no JSON text of RFC 8259 where kk:t795-json2string-non-json-term (4)(a) holds; json.md:8-12 does not exclude it, either because it states nothing at a given term (t795 (4)(b) reversed) or because 35-37 is taken over it."
 answer = "JSON2String({ 1 }) is one string no sentence names."
 consequence = "Strict mode answers open here. Under this reading, a consumer treats JSON2String as having a value at { 1 } and at every object holding an item that is no entry, an unnamed string, naming this reading; native/controls/c1532-jsonk-object-value-ticket's end is then {c(j2s({ 1 }))}, the application kept as the unnamed value."
+value = "some"
 
 [[reading]]
 name = "syntax"
 statement = "json.md:8-12 holds at { 1 }: each value of JSON2String is a string of JSON's actual syntax, and with kk:t795-json2string-non-json-term (4)(a) none is the conversion of an object holding the item 1, every item of a JSON object being a member (RFC 8259, external_quote[0]); so JSON2String has no value at { 1 }, 35-37 notwithstanding."
 answer = "JSON2String({ 1 }) denotes nothing."
 consequence = "Strict mode answers open here. Under this reading, a rule whose right side applies JSON2String at { 1 } gives no successor there, naming this reading; native/controls/c1532-jsonk-object-value-ticket's go then has no successor by its rule."
+value = "none"
+
+[default]
+parameter = "json2string-object-non-entry"
+reading = "converted"
+decided_by = "KCore"
+reason = '''{ 1 } is a term of the unextended JSON sort, an object whose one item is the Int 1 (json.md:21-27), and json.md:35-37 says any such term can be converted to a String. RFC 8259 has no object holding an item that is no member (kk:t834-json2string-object-non-entry (2)), so here, as at Infinity, NaN and an entry standing alone, either that sentence or json.md:8-12's description of the target as JSON's syntax must yield (kk:t834-json2string-object-non-entry (3)). Row json2string-non-json-term weighs the same two sentences at those terms and keeps 35-37, the sentence that names the operation's domain, since a caller holding a term of the sort has no other way to print it and no sentence warns that it may fail. Nothing at an object changes that weighing: json.md:9-10 names where the sort's syntax departs from JSON's without naming objects, and an object's items are a list of the sort like any other. So JSON2String({ 1 }) is one string, and the row names none, as no sentence does; dropping the item or printing the array [ 1 ] would name one (kk:t834-json2string-object-non-entry (4)).'''
