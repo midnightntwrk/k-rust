@@ -520,38 +520,38 @@ fn overload_definition_with(greater: &str) -> BackendDefinition {
 }
 
 fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
-    use Outcome::{Failed as F, Indeterminate as I, Success as S};
+    use Outcome::{Failed as F, Indeterminate as I, Success as S, Undecided as U};
     match mode {
         MatchMode::Rewrite => [
             [S, S, S, F, F, F, S, S, S],
-            [F, S, F, F, F, F, F, I, I],
+            [U, S, F, F, F, F, U, I, I],
             [F, F, S, F, F, F, F, I, I],
-            [F, F, F, S, F, F, F, I, I],
-            [F, F, F, F, S, F, F, I, I],
-            [F, F, F, F, F, S, F, I, I],
-            [S, F, F, F, F, F, S, I, I],
+            [U, F, F, S, F, F, U, I, I],
+            [U, F, F, F, S, F, U, I, I],
+            [U, F, F, F, F, S, U, I, I],
+            [S, U, F, U, U, U, S, I, I],
             [I, I, I, I, I, I, I, I, I],
             [S, S, S, F, F, F, S, S, S],
         ],
         MatchMode::Evaluate => [
             [I, S, S, F, F, F, S, S, I],
-            [I, S, F, F, F, F, F, I, I],
+            [I, S, F, F, F, F, U, I, I],
             [I, F, S, I, I, I, F, I, I],
-            [I, F, I, S, F, F, F, I, I],
-            [I, F, I, F, S, F, F, I, I],
-            [I, F, I, F, F, S, F, I, I],
-            [I, F, F, F, F, F, S, I, I],
+            [I, F, I, S, F, F, U, I, I],
+            [I, F, I, F, S, F, U, I, I],
+            [I, F, I, F, F, S, U, I, I],
+            [I, U, F, U, U, U, S, I, I],
             [I, I, I, I, I, I, I, S, I],
             [I, S, S, F, F, F, S, S, S],
         ],
         MatchMode::Implies => [
             [S, S, S, F, F, F, S, S, S],
-            [F, S, F, F, F, F, F, I, I],
+            [U, S, F, F, F, F, U, I, I],
             [F, F, S, F, F, F, F, I, I],
-            [F, F, F, S, F, F, F, I, I],
-            [F, F, F, F, S, F, F, I, I],
-            [F, F, F, F, F, S, F, I, I],
-            [S, F, F, F, F, F, S, I, I],
+            [U, F, F, S, F, F, U, I, I],
+            [U, F, F, F, S, F, U, I, I],
+            [U, F, F, F, F, S, U, I, I],
+            [S, U, F, U, U, U, S, I, I],
             [I, I, I, I, I, I, I, I, I],
             [S, S, S, F, F, F, S, S, S],
         ],
@@ -561,48 +561,60 @@ fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
 #[test]
 fn matching_outcomes_follow_the_term_kind_grid_in_every_mode() {
     use k_rust_backend::open_point::{ReadingMode, ReadingScope};
-    // The grid is the outcome under kk:t396's default reading: the hand-built constructor has no
-    // written no-confusion sentence, so it is apart from a domain value or a collection of its
-    // sort by `constructor{}()` alone (ruling a8). A default scope records the reading there, and
-    // outside a scope such a cell is undecided; every other cell reads nothing.
+    // The grid is the same in every scope, and no cell reads anything. The hand-built
+    // constructor against a domain value or a collection of its sort is apart under no reading
+    // of kk:t396-ctor-attribute-alone: nothing makes a constructor apart from a domain value
+    // (t396 (13)), and a collection symbol carries no `constructor{}()` (t396 (6)). Those cells
+    // are undecided for that cause (`UndecidedReason::UnstatedApartness`), asking nothing; where
+    // a mode leaves a cell indeterminate before that pair is met (an `And` subject under
+    // `Evaluate`), it stays so.
     let kinds = kinds();
     let sorts = sort_graph();
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
-        let mut attribute_cells = Vec::new();
+        let mut unstated_cells = Vec::new();
         for ((pattern_name, pattern, _), expected_row) in kinds.iter().zip(expected(mode)) {
             for ((subject_name, _, subject), expected) in kinds.iter().zip(expected_row) {
-                let read = {
-                    let scope = ReadingScope::enter(ReadingMode::Default);
+                for reading_mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                    let scope = reading_mode.map(ReadingScope::enter);
+                    let result = match_terms(mode, &sorts, pattern, subject);
                     assert_eq!(
-                        outcome(match_terms(mode, &sorts, pattern, subject)),
+                        outcome(result.clone()),
                         expected,
-                        "{mode:?}: {pattern_name} vs {subject_name}"
+                        "{mode:?} in {reading_mode:?}: {pattern_name} vs {subject_name}"
                     );
-                    !scope.readings().is_empty()
-                };
-                let unscoped = if read { Outcome::Undecided } else { expected };
-                assert_eq!(
-                    outcome(match_terms(mode, &sorts, pattern, subject)),
-                    unscoped,
-                    "{mode:?} outside a scope: {pattern_name} vs {subject_name}"
-                );
-                if read {
-                    attribute_cells.push((*pattern_name, *subject_name));
+                    if let Some(scope) = scope {
+                        assert!(
+                            scope.readings().is_empty() && scope.opened().is_none(),
+                            "{mode:?} in {reading_mode:?}: {pattern_name} vs {subject_name}"
+                        );
+                    }
+                    if expected == Outcome::Undecided {
+                        assert_eq!(
+                            result,
+                            MatchResult::Undecided(UndecidedReason::UnstatedApartness),
+                            "{mode:?}: {pattern_name} vs {subject_name}"
+                        );
+                        if reading_mode.is_none() {
+                            unstated_cells.push((*pattern_name, *subject_name));
+                        }
+                    }
                 }
             }
         }
-        if mode == MatchMode::Rewrite {
-            let constructor = ["And", "Constructor"];
-            let other = ["DomainValue", "Map", "List", "Set"];
-            let mut by_meaning = other
-                .iter()
-                .flat_map(|other| constructor.map(|constructor| (*other, constructor)))
-                .chain(other.iter().map(|other| ("Constructor", *other)))
-                .collect::<Vec<_>>();
-            by_meaning.sort_unstable();
-            attribute_cells.sort_unstable();
-            assert_eq!(attribute_cells, by_meaning);
-        }
+        let constructor = if mode == MatchMode::Evaluate {
+            &["Constructor"][..]
+        } else {
+            &["And", "Constructor"][..]
+        };
+        let other = ["DomainValue", "Map", "List", "Set"];
+        let mut by_meaning = other
+            .iter()
+            .flat_map(|other| constructor.iter().map(|constructor| (*other, *constructor)))
+            .chain(other.iter().map(|other| ("Constructor", *other)))
+            .collect::<Vec<_>>();
+        by_meaning.sort_unstable();
+        unstated_cells.sort_unstable();
+        assert_eq!(unstated_cells, by_meaning, "{mode:?}");
     }
 }
 
