@@ -27,21 +27,7 @@ use kink_native::data::{DataEnds, DataFacts, FindingVerdict, data_ends};
 
 /// The name of `kbf/listrow.k`'s precondition row (k-rust-fuzz's `tests/kink_names.rs` pins it
 /// too): an unlabelled rule, so `id:` and its `UNIQUE_ID`.
-///
-/// Moved at ONEVALUE (k-rust `krust-one-value` `5ce35d24df`; #506f6d3f -> #eb9d4df1): the name
-/// digest (`data_term/names/digest.rs`) now hashes, under its own tag `I`, the instances at which
-/// an F1 sentence written at less than every instance states one value of each symbol the
-/// finding applies. kompile writes such an F1 for `inj` at each subsort pair it emits, and
-/// ONEVALUE's reader now reads those sentences (16 instances in `listrow.k`), so every finding
-/// that applies `inj` is renamed. The finding, its rule and its verdict are the ones they were:
-/// `inj` is a sort injection, one value by its class whatever the sentences, so no judgement of
-/// the row changes, only the name's hashed facts. The rename applies to baseline and mutants
-/// alike, so a comparison within one run is unaffected where both write the same subsorts; names
-/// recorded before it do not carry over. Open (raised with k-rust, not decided here): a mutant
-/// whose compiled text adds or drops a subsort changes `inj`'s written instances, and so the name
-/// of every finding on its side that applies `inj`, although no judgement of those findings
-/// reads them. The `UNIQUE_ID` part is unchanged.
-const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#eb9d4df1f37b8ad80b8937788028694d";
+const LISTROW_ROW: &str = "precondition:id:bc25e9f808a4bf8adb532e95bbf5555a7d75a50fc54d950b294ff9975cfeb9dd#506f6d3f46a3f384519a0a16f1f8522c";
 
 fn on_a_big_stack(work: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
@@ -844,13 +830,14 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// already decide, except a sort-parametric `functional` function whose one value rested on
 /// kk:t397's `functional-axiom` and is now stated by its emitted F1 (the same answer on fewer
 /// readings); no such symbol is in `listrow.k`, where only `inj` carries a newly read F1.
-/// Finding names moved: the name digest (`data_term/names/digest.rs`) hashes a symbol's written
-/// instances under the tag `I` where any is written, and `inj` has one per subsort pair, so every
-/// finding that applies `inj` is renamed ([`LISTROW_ROW`], which
-/// `every_finding_is_compared_when_the_gate_read_no_head` asserts, moved with it; its doc says
-/// why and what is open). No other light test of this file or of `exclusion.rs`, nor any kink tier
-/// test of `exclusion.rs`, moved on the merge head, and the class probe's earlier twelve rows
-/// answer as before. Pins: the
+/// Finding names: the name digest (`data_term/names/digest.rs`) hashes a symbol's written
+/// instance F1s under the tag `I` only where they add a fact (ONEVALUE-4, k-rust `a0bc9e1384`:
+/// `SymbolAttributes::one_value_without_instance_sentences`), so `inj`'s subsort F1s, a
+/// function+total symbol's and an every-instance F1 are left out and no name moves:
+/// [`LISTROW_ROW`] is unchanged, and a mutant that adds or drops a subsort keeps every `inj`
+/// finding's name. No other light test of this file or of `exclusion.rs`, nor any kink tier test
+/// of `exclusion.rs`, moved on the merge head, and the class probe's earlier twelve rows answer as
+/// before. Pins: the
 /// `exactly_one_value` entry (0afe7409, now a delegation) is dropped, and so is the unmoved
 /// `owes_definedness` (4c5f1ced, `!self.exactly_one_value()`), by one rule: a digest of a body
 /// that only delegates protects nothing, and the answers of both delegations and of their
