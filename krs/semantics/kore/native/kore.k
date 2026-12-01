@@ -9296,7 +9296,7 @@ module KORE-NATIVE
               hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy,
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), oneValueWhy(cxFa(Cx), F) ==K noWhy, hookOf(cxAt(Cx), F),   // STR2TOK, section 17
+              tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), tokCount(oneValueWhy(cxFa(Cx), F) ==K noWhy, fnAttr(cxAt(Cx), F)), hookOf(cxAt(Cx), F),   // STR2TOK, section 17
                 unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))))
     requires F in_keys(cxSy(Cx))
   // A hook's no value that the text states (hNoValueStated, section 11: kk:t174-chr-off-range's, settled,
@@ -15076,7 +15076,7 @@ module KORE-NATIVE
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
   rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
-    => declSilentUnn(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F), tokArgs(tokDomOf(At, Sy, F), oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F),   // STR2TOK, section 17
+    => declSilentUnn(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookOf(At, F), tokArgs(tokDomOf(At, Sy, F), tokCount(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, fnAttr(At, F)), hookOf(At, F),   // STR2TOK, section 17
          unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgsOf(facts(Fu, Di, In, At, Sy), F, hookOf(At, F), Ps))))
   rule hookUnnamedAt(false, _, _, _) => false
   // A hook's point no sentence describes (hDeclSilent, section 9's declSilentEv): its head has one
@@ -21485,10 +21485,22 @@ module KORE-NATIVE
 
   // string2token into a sort with a hook (STR2TOK, above). tokArgs takes the arguments as hookArgs
   // read them and, at string2token whose result sort's domain D is tokHookOf's, the String T,
-  // gives hargsTok(D, T, O), O whether the symbol's one value is stated; hookBy and hookUnnamedBy
-  // read it by tokValue. At a hookless result sort D is "" and the arguments stand (hookValue above).
-  syntax HArgs ::= hargsTok(String, String, Bool)        [symbol(hargsTok)]   // the domain, the string, the one value stated
-                 | tokArgs(String, Bool, String, HArgs)  [function, total, symbol(tokArgs)]   // the result's domain, the one value stated, the hook, its arguments read
+  // gives hargsTok(D, T, O), O the symbol's value count as the text states it (tokCount); hookBy and
+  // hookUnnamedBy read it by tokValue. At a hookless result sort D is "" and the arguments stand
+  // (hookValue above).
+  //   tokCount: tcOne where the symbol's one value is stated (oneValueWhy noWhy); tcAtMost where it
+  // is not but the symbol carries function{}() (fnAttr), which bounds each application to at most one
+  // element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)); tcFree where neither holds, the
+  // application bounded by no sentence (UNSTATED).
+  syntax TokCount ::= "tcOne"    [symbol(tcOne)]
+                    | "tcAtMost" [symbol(tcAtMost)]
+                    | "tcFree"   [symbol(tcFree)]
+                    | tokCount(Bool, Bool) [function, total, symbol(tokCount)]   // the one value stated, function{}() carried
+  rule tokCount(true, _) => tcOne
+  rule tokCount(false, true) => tcAtMost
+  rule tokCount(false, false) => tcFree
+  syntax HArgs ::= hargsTok(String, String, TokCount)        [symbol(hargsTok)]   // the domain, the string, the value count stated
+                 | tokArgs(String, TokCount, String, HArgs)  [function, total, symbol(tokArgs)]   // the result's domain, the value count stated, the hook, its arguments read
   syntax String ::= tokDomOf(Map, Map, KoreSymbolId)     [function, total, symbol(tokDomOf)]   // tokHookOf at the symbol's result sort
   rule tokDomOf(At, Sy, F:KoreSymbolId) => tokHookOf(At, resultOf({Sy:Map [ F ]}:>SymDecl)) requires F in_keys(Sy)
   rule tokDomOf(_, Sy, F:KoreSymbolId) => "" requires notBool F in_keys(Sy)
@@ -21497,9 +21509,9 @@ module KORE-NATIVE
   rule tokArgs(_, _, _, A) => A [owise]
   rule hookBy(true, _, R:KoreSort, hargsTok(D, T, O)) => tokEv(R, tokValue(D, T, O))
   rule hookUnnamedBy(_, hargsTok(D, T, O)) => tokValue(D, T, O) ==K hTokOff   // its head's one value (section 12)
-  syntax HVal ::= tokValue(String, String, Bool) [function, total, symbol(tokValue)]   // the domain, the text, the one value stated
-                | tokInt(IntLit, Bool)           [function, total, symbol(tokInt)]
-                | tokOff(Bool)                   [function, total, symbol(tokOff)]     // T no literal of the sort; the one value stated
+  syntax HVal ::= tokValue(String, String, TokCount) [function, total, symbol(tokValue)]   // the domain, the text, the value count stated
+                | tokInt(IntLit, TokCount)           [function, total, symbol(tokInt)]
+                | tokOff(TokCount)                   [function, total, symbol(tokOff)]     // T no literal of the sort; the value count stated
                 | "hTokOff"                      [symbol(hTokOff)]                     // T no literal of the sort, the one value stated
   syntax EvRes ::= tokEv(KoreSort, HVal)         [function, total, symbol(tokEv)]      // the result sort, tokValue's value
   // At a literal, the element it writes (kk:t405-hook-attribute D; t529 (3)), in its one spelling.
@@ -21509,8 +21521,21 @@ module KORE-NATIVE
   rule tokValue(_, _, _) => hTicket(ticketHook()) [owise]   // another domain: no signature passes there (tokHookOf), so none reaches it
   rule tokInt(intVal(I), _) => hInt(I)
   rule tokInt(noIntLit, O) => tokOff(O)
-  rule tokOff(true) => hTokOff
-  rule tokOff(false) => hTicket(ticketUnstated())   // no one-value fact written: outside t529's point
+  rule tokOff(tcOne) => hTokOff
+  // UNSTATED (c1265). No one-value fact written, so t529's point, which speaks of a production the
+  // text states one value of, is not met, and no sentence names the token's element. Where the
+  // symbol carries function{}(), the application is at most one element
+  // (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), and whether it is one is a fact no
+  // sentence states (kk:t423-unstated-fact-conditional-end (6)(ii)). The application itself, a
+  // residual of unknown definedness (hRest, as [t13-rest] at an uncovered function, section 7),
+  // denotes exactly that in every model: the element where there is one, nothing where there is
+  // none. A final that holds it carries its definedness pointwise (t423 (5), the conditioned end's
+  // condition absorbed; ../SCHEMA.md 2.3), and a step past it asks its definedness as the residual
+  // machinery does (residStepBy, section 5). The alternative, the ticket kept (mutation
+  // unstated-tok-at-most-ticket), is killed by value at c1265.
+  rule [t423-tok-at-most-held]: tokOff(tcAtMost) => hRest
+  // No bound written at all: the application may denote several elements, and the ticket stays.
+  rule tokOff(tcFree) => hTicket(ticketUnstated())
   // kk:t529-string2token-hooked-sort, parameter string-to-token-no-element, decided default
   // unnamed-element: off the literals, one element of the sort no sentence names (t529 (4), first
   // bullet), the unnamed application (evHookUnnamed, which hookRestBy writes as unnamedValue).
