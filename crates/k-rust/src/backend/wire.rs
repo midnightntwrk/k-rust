@@ -14,8 +14,9 @@ use super::{
 use crate::kore::{ast::Pattern as KorePattern, json as kore_json};
 use k_rust_backend::{
     builtin::{BuiltinEffect, BuiltinError},
+    definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
-    externalize,
+    externalize::{self, UnwritableValue},
     rewrite::{AppliedRule, HaltReason, IndeterminateReason, ProbeMark, RemainderBranch},
     rule::RuleOrigin,
     search::{
@@ -698,6 +699,11 @@ pub struct SearchStateOutput<K = Value> {
     pub branch: Vec<TransitionIdOutput>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub observations: Vec<ObservationEventOutput<K>>,
+    /// The first collection value the state holds that has no writing in the text's symbols
+    /// ([`UnwritableOutput`]); omitted when every value it holds has one. When present, `state`
+    /// is not the state's writing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -717,6 +723,76 @@ pub struct PathWitnessOutput<K = Value> {
     pub trace: Vec<TraceEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub observations: Vec<ObservationEventOutput<K>>,
+    /// As [`SearchStateOutput::unwritable`]; omitted when the witness's state holds no value
+    /// without a writing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
+}
+
+/// The catalogue entry that rules which symbols play a collection role:
+/// kk:t794-collection-sort-keys rules that a collection's unit, element and concatenation are
+/// the symbols at its sort hooked with the role's hook, so a sort with no such symbol has no
+/// writing for the values that need the role.
+pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
+
+/// A collection role a value's writing needs.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CollectionRoleOutput {
+    Unit,
+    Element,
+    Concat,
+}
+
+impl From<k_rust_backend::builtin::CollectionRole> for CollectionRoleOutput {
+    fn from(role: k_rust_backend::builtin::CollectionRole) -> Self {
+        use k_rust_backend::builtin::CollectionRole;
+        match role {
+            CollectionRole::Unit => Self::Unit,
+            CollectionRole::Element => Self::Element,
+            CollectionRole::Concat => Self::Concat,
+        }
+    }
+}
+
+/// A reported state holds a collection value that has no writing in the text's symbols
+/// (`k_rust_backend::definition::BackendDefinition::unwritable_value`): writing it needs `role`
+/// of the collection sort `sort`, and no symbol of the signature plays that role, since a symbol
+/// plays a role only by the role's hook ([`UNWRITABLE_ENTRY`]). The value is settled; only its
+/// writing is missing, so the state's KORE, which writes the value with the plain symbol the
+/// sort's key names for the role, states another value. kore.k names such an end
+/// `unwritable(<sort>, <entry>)`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct UnwritableOutput {
+    /// The collection sort, as KORE text.
+    pub sort: String,
+    /// The first role, in unit, element, concatenation order, that writing the value needs and
+    /// that no symbol plays.
+    pub role: CollectionRoleOutput,
+    /// [`UNWRITABLE_ENTRY`].
+    pub entry: String,
+}
+
+impl From<&UnwritableValue> for UnwritableOutput {
+    fn from(value: &UnwritableValue) -> Self {
+        Self {
+            sort: externalize::sort(&value.sort).to_string(),
+            role: value.role.into(),
+            entry: UNWRITABLE_ENTRY.to_owned(),
+        }
+    }
+}
+
+/// The mark of a reported state of `definition` ([`UnwritableOutput`]).
+fn unwritable_output(
+    definition: &BackendDefinition,
+    pattern: &k_rust_backend::rewrite::Pattern,
+) -> Option<UnwritableOutput> {
+    definition
+        .unwritable_value(pattern)
+        .as_ref()
+        .map(Into::into)
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1758,9 +1834,13 @@ fn observations_output<K: WireKore>(
         .collect()
 }
 
+/// The output of a state a search reports, as a final, a match's state or an incomplete entry's
+/// state, marked where it holds a value with no writing ([`UnwritableOutput`]).
 fn search_state_output<K: WireKore>(
+    definition: &BackendDefinition,
     state: SearchState,
 ) -> Result<SearchStateOutput<K>, BackendError> {
+    let unwritable = unwritable_output(definition, &state.pattern);
     let result_sort = state.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(state.diagnostics, &result_sort)?;
     // A reported state is an end: its conditions are spelled by the writing convention where its
@@ -1777,12 +1857,16 @@ fn search_state_output<K: WireKore>(
         trace: state.trace.into_iter().map(trace_entry).collect(),
         branch: state.branch.into_iter().map(transition_id_output).collect(),
         observations: observations_output(state.observations)?,
+        unwritable,
     })
 }
 
+/// The output of a path witness, marked as [`search_state_output`] marks a state.
 fn path_witness_output<K: WireKore>(
+    definition: &BackendDefinition,
     witness: PathWitness,
 ) -> Result<PathWitnessOutput<K>, BackendError> {
+    let unwritable = unwritable_output(definition, &witness.pattern);
     let result_sort = witness.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(witness.diagnostics, &result_sort)?;
     Ok(PathWitnessOutput {
@@ -1793,6 +1877,7 @@ fn path_witness_output<K: WireKore>(
         depth: witness.depth,
         trace: witness.trace.into_iter().map(trace_entry).collect(),
         observations: observations_output(witness.observations)?,
+        unwritable,
     })
 }
 
@@ -2409,26 +2494,29 @@ fn indeterminate_failure_output<K: WireKore>(
 }
 
 fn incomplete_search_output<K: WireKore>(
+    definition: &BackendDefinition,
     incomplete: IncompleteSearch,
 ) -> Result<IncompleteSearchOutput<K>, BackendError> {
     Ok(match incomplete {
         IncompleteSearch::DepthBound(state) => IncompleteSearchOutput::DepthBound {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
         },
         IncompleteSearch::BreadthBound(states) => IncompleteSearchOutput::BreadthBound {
             states: states
                 .into_iter()
-                .map(search_state_output)
+                .map(|state| search_state_output(definition, state))
                 .collect::<Result<_, _>>()?,
         },
         IncompleteSearch::Indeterminate { state, reason } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Indeterminate {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 reason: indeterminate_failure_output(reason, &result_sort)?,
             }
         }
-        IncompleteSearch::Stopped { state, cause } => stopped_search_output(state, cause)?,
+        IncompleteSearch::Stopped { state, cause } => {
+            stopped_search_output(definition, state, cause)?
+        }
         // A stop at an open point met while simplifying a state is the open answer a stop in a
         // rule's attempt is, so the state is listed as `indeterminate`, its reason naming no
         // rule; the execution leaf of such a stop is `indeterminate` too (`halt_reason`).
@@ -2438,14 +2526,14 @@ fn incomplete_search_output<K: WireKore>(
         } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Indeterminate {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 reason: simplification_failure_output(error, &result_sort)?,
             }
         }
         IncompleteSearch::Simplification { state, error } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Simplification {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 error: simplification_failure_output(error, &result_sort)?,
             }
         }
@@ -2454,20 +2542,20 @@ fn incomplete_search_output<K: WireKore>(
             substitution,
             remainder,
         } => IncompleteSearchOutput::Match {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
             bindings: bindings_output(substitution)?,
             remainder: term_pairs_output(remainder)?,
         },
         IncompleteSearch::PlacementBound { state, bound } => {
             IncompleteSearchOutput::PlacementBound {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 bound,
             }
         }
         IncompleteSearch::Smt { state, error } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Smt {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 error: smt_failure_output(error, &result_sort)?,
             }
         }
@@ -2483,15 +2571,16 @@ fn incomplete_search_output<K: WireKore>(
 /// with it as the operation's error.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn stopped_search_output<K: WireKore>(
+    definition: &BackendDefinition,
     state: SearchState,
     cause: StopCause,
 ) -> Result<IncompleteSearchOutput<K>, BackendError> {
     match cause {
         StopCause::Cancelled => Ok(IncompleteSearchOutput::Cancelled {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
         }),
         StopCause::StackExhausted(_) => Ok(IncompleteSearchOutput::Simplification {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
             error: SearchFailureOutput::StackExhausted,
         }),
         StopCause::Deadline(_) => Err(BackendError::new(
@@ -2510,12 +2599,13 @@ fn stopped_search_output<K: WireKore>(
 /// search stopped at its result bound: that entry concerns the whole search rather than a state,
 /// so it follows every per-state entry.
 fn incomplete_searches_output<K: WireKore, E>(
+    definition: &BackendDefinition,
     incomplete: Vec<IncompleteSearch>,
     end: &SearchEnd<E>,
 ) -> Result<Vec<IncompleteSearchOutput<K>>, BackendError> {
     let mut output = incomplete
         .into_iter()
-        .map(incomplete_search_output)
+        .map(|incomplete| incomplete_search_output(definition, incomplete))
         .collect::<Result<Vec<_>, _>>()?;
     match end {
         SearchEnd::ResultBound(_) => output.push(IncompleteSearchOutput::ResultBound),
@@ -3197,7 +3287,11 @@ fn recorded_value_output<K: WireKore>(
     })
 }
 
+/// The response of a search of `definition`: each reported state is marked where it holds a value
+/// with no writing ([`UnwritableOutput`]), as in [`path_search_response`],
+/// [`pattern_search_response`] and [`path_pattern_search_response`].
 pub(super) fn search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendSearchResult,
     schema_version: u32,
 ) -> Result<SearchResponse<K>, BackendError> {
@@ -3207,10 +3301,10 @@ pub(super) fn search_response<K: WireKore>(
         states: result
             .states
             .into_iter()
-            .map(search_state_output)
+            .map(|state| search_state_output(definition, state))
             .collect::<Result<_, _>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3235,6 +3329,7 @@ pub(super) fn search_response<K: WireKore>(
 }
 
 pub(super) fn path_search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendPathSearchResult,
     schema_version: u32,
 ) -> Result<PathSearchResponse<K>, BackendError> {
@@ -3244,10 +3339,10 @@ pub(super) fn path_search_response<K: WireKore>(
         witnesses: result
             .witnesses
             .into_iter()
-            .map(path_witness_output)
+            .map(|witness| path_witness_output(definition, witness))
             .collect::<Result<_, _>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3272,6 +3367,7 @@ pub(super) fn path_search_response<K: WireKore>(
 }
 
 pub(super) fn pattern_search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendPatternSearchResult,
     schema_version: u32,
 ) -> Result<PatternSearchResponse<K>, BackendError> {
@@ -3287,14 +3383,14 @@ pub(super) fn pattern_search_response<K: WireKore>(
                 Ok(SearchMatchOutput {
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
-                    state: search_state_output(found.state)?,
+                    state: search_state_output(definition, found.state)?,
                     diagnostics,
                     readings,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3319,6 +3415,7 @@ pub(super) fn pattern_search_response<K: WireKore>(
 }
 
 pub(super) fn path_pattern_search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendPatternPathSearchResult,
     schema_version: u32,
 ) -> Result<PathPatternSearchResponse<K>, BackendError> {
@@ -3334,14 +3431,14 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
                 Ok(PathSearchMatchOutput {
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
-                    witness: path_witness_output(found.witness)?,
+                    witness: path_witness_output(definition, found.witness)?,
                     diagnostics,
                     readings,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -4545,7 +4642,7 @@ mod tests {
             )
         });
         let response = serde_json::to_value(
-            search_response::<KorePattern>(result, BACKEND_SCHEMA_VERSION).unwrap(),
+            search_response::<KorePattern>(&definition, result, BACKEND_SCHEMA_VERSION).unwrap(),
         )
         .unwrap();
 
@@ -4624,7 +4721,7 @@ mod tests {
             )
         });
         let response = serde_json::to_value(
-            search_response::<KorePattern>(result, BACKEND_SCHEMA_VERSION).unwrap(),
+            search_response::<KorePattern>(&definition, result, BACKEND_SCHEMA_VERSION).unwrap(),
         )
         .unwrap();
 
@@ -4677,8 +4774,12 @@ endmodule []"#;
             diagnostics: Vec::new(),
             written: Vec::new(),
         };
+        let syntax = k_rust_kore::kore::parser::parse_definition(definition).unwrap();
+        let definition =
+            k_rust_backend::definition::BackendDefinition::internalize(&syntax, "TEST").unwrap();
         let cause = StopCause::SolverPrelude(k_rust_backend::stop::PreludeFailure::Inconsistent);
-        let error = stopped_search_output::<KorePattern>(state, cause.clone()).unwrap_err();
+        let error =
+            stopped_search_output::<KorePattern>(&definition, state, cause.clone()).unwrap_err();
         assert_eq!(error.stop_cause(), Some(&cause));
         assert_eq!(error.to_string(), cause.to_string());
     }

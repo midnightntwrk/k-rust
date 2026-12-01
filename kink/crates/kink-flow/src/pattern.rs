@@ -387,9 +387,9 @@ use crate::{
 use k_rust::backend::ShortCircuitReadingOutput;
 use k_rust::{
     backend::{
-        BACKEND_SCHEMA_VERSION, Backend, BackendError, IncompleteSearchOutput,
-        KorePatternSearchResponse, SearchFailureOutput, SearchMatchOutput, SearchPatternRequest,
-        SearchTypeArg,
+        BACKEND_SCHEMA_VERSION, Backend, BackendError, CollectionRoleOutput,
+        IncompleteSearchOutput, KorePatternSearchResponse, SearchFailureOutput, SearchMatchOutput,
+        SearchPatternRequest, SearchStateOutput, SearchTypeArg,
     },
     definition::{
         AttributeKey, Attributes, Definition, FlatImport, FlatModule, ResolvedDefinition,
@@ -2403,7 +2403,15 @@ impl Searcher {
                                 .to_owned(),
                         )
                     },
-                    |found| witness(found, lowered, &self.rule_names)["bindings"].take(),
+                    // A binding is written as the matched state is, so where the state's KORE
+                    // is not its writing ([`unwritable`]) neither is a binding's.
+                    |found| match unwritable(&found.state) {
+                        Some(why) => absent(format!(
+                            "matching the reached state against the pattern again gave a match \
+                             whose state has no writing: {why}"
+                        )),
+                        None => witness(found, lowered, &self.rule_names)["bindings"].take(),
+                    },
                 ),
         }
     }
@@ -3153,6 +3161,15 @@ fn outcome(
              configurations: {why}, nor which successors the hook's value would give"
         ));
     }
+    // A `no` is of the states' values; a state whose KORE is not its writing ([`unwritable`])
+    // is not shown by that KORE, so no `no` rests on a response holding one. Here every state
+    // the response carries is a match or an incomplete entry's, both answered above, so this
+    // refuses only a state a later wire carries elsewhere.
+    if let Some(why) = unwritable_in(&response) {
+        return SearchOutcome::Incomplete(format!(
+            "the exploration found no match, but {why}, and that state's value may match"
+        ));
+    }
     // kink27 R3-CENSUS-RUNLEVEL (gap G1): k-rust's classes are judged per run, not by the census.
     // A search lists every class value it took, on any branch, a vanished candidate and the
     // pattern's matching included, and only a search whose list is empty has the same results and
@@ -3297,6 +3314,13 @@ fn end_outcome(
         } else {
             SearchOutcome::Incomplete(cause)
         };
+    }
+    // The `DepthBound` entry left out above holds the end as k-rust holds it; where its KORE is
+    // not its writing ([`unwritable`]), the end's value is not the one written, and it may match.
+    if let Some(why) = unwritable_in(&response) {
+        return SearchOutcome::Incomplete(format!(
+            "no match of the end, but {why}, and the end's value may match"
+        ));
     }
     if let Some(why) = unevaluated {
         return SearchOutcome::Incomplete(format!(
@@ -3458,8 +3482,63 @@ fn unevaluated(response: &KorePatternSearchResponse) -> Option<String> {
     })
 }
 
-/// Why a match is not a decided hit, or `Ok`.
+/// The cause a hit is refused for, and a `no` left open, when a state's KORE is not its writing.
+const UNWRITABLE: &str = "unwritable";
+
+/// Why `state`'s KORE is not the state, or `None`: k-rust's `unwritable` mark
+/// ([`SearchStateOutput::unwritable`]) says the state holds a collection value whose writing
+/// needs a role of its sort that no symbol of the signature plays, since a symbol plays a role
+/// only by the role's hook (the mark's entry, kk:t794-collection-sort-keys). The KORE writes that
+/// value with the plain symbol the sort's key names for the role, which states another value, so
+/// the term is a wrong writing: a match read from it, a witness printed from it and a value
+/// compared with it are all of that other value. A state without the mark is its KORE.
+fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
+    state.unwritable.as_ref().map(|mark| {
+        let role = match mark.role {
+            CollectionRoleOutput::Unit => "unit",
+            CollectionRoleOutput::Element => "element",
+            CollectionRoleOutput::Concat => "concatenation",
+        };
+        format!(
+            "the state holds a value of the collection sort {} whose writing needs the sort's \
+             {role}, which no symbol of the signature plays ({UNWRITABLE}: {}, a symbol plays a \
+             role only by the role's hook), so its KORE writes that value with a plain symbol \
+             that states another value and is not the state",
+            mark.sort, mark.entry
+        )
+    })
+}
+
+/// Why some state `response` carries is not its KORE ([`unwritable`]), the first in the order the
+/// response lists them (its matches, then its incomplete entries), or `None`.
+fn unwritable_in(response: &KorePatternSearchResponse) -> Option<String> {
+    use IncompleteSearchOutput as I;
+    let incomplete = response.incomplete.iter().flat_map(|entry| match entry {
+        I::DepthBound { state }
+        | I::Indeterminate { state, .. }
+        | I::Cancelled { state }
+        | I::Simplification { state, .. }
+        | I::Match { state, .. }
+        | I::PlacementBound { state, .. }
+        | I::Smt { state, .. } => std::slice::from_ref(state),
+        I::BreadthBound { states } => states.as_slice(),
+        I::ResultBound => &[],
+    });
+    response
+        .matches
+        .iter()
+        .map(|found| &found.state)
+        .chain(incomplete)
+        .find_map(unwritable)
+}
+
+/// Why a match is not a decided hit, or `Ok`. A state whose KORE is not its writing
+/// ([`unwritable`]) is refused before anything reads that KORE: its definedness, its free
+/// variables and the witness kink records would all be of another value.
 fn decided(found: &SearchMatchOutput<Pattern>) -> Result<(), String> {
+    if let Some(why) = unwritable(&found.state) {
+        return Err(why);
+    }
     if !found.constraints.is_empty() {
         return Err("it holds under a condition k-rust did not decide".to_owned());
     }
@@ -3782,7 +3861,8 @@ mod tests {
     use k_rust::{
         backend::{
             BackendDiagnosticOutput, BudgetSubjectOutput, ChosenValueOutput, ObservedInOutput,
-            ReadingOutcomeOutput, ResultModalityOutput, SearchStateOutput, UnevaluatedHookOutput,
+            ReadingOutcomeOutput, ResultModalityOutput, SearchStateOutput, UNWRITABLE_ENTRY,
+            UnevaluatedHookOutput, UnwritableOutput,
         },
         kore::{codec::from_value, parser::parse_pattern},
     };
@@ -3818,6 +3898,7 @@ mod tests {
             trace: Vec::new(),
             branch: Vec::new(),
             observations: Vec::new(),
+            unwritable: None,
         }
     }
 
@@ -4287,6 +4368,75 @@ mod tests {
             run(response(vec![], vec![]), &always),
             SearchOutcome::Complete { smt_unknowns: 0 }
         );
+    }
+
+    /// SEARCHUNWRIT: a state k-rust marks `unwritable` is not its KORE (kk:t794: the KORE writes
+    /// a value no symbol of the signature can write with a plain symbol that states another
+    /// value), so a match of it is no hit on either route even where its printed term would
+    /// match, and an end the response holds so marked gives no `no`, since its value may match.
+    /// The same responses without the mark keep their hit and their `no`.
+    #[test]
+    fn a_state_whose_kore_is_not_its_writing_gives_no_answer() {
+        let mark = || UnwritableOutput {
+            sort: "SortMap{}".into(),
+            role: CollectionRoleOutput::Unit,
+            entry: UNWRITABLE_ENTRY.into(),
+        };
+        let marked = |mut state: SearchStateOutput<Pattern>| {
+            state.unwritable = Some(mark());
+            state
+        };
+        let mut found = decided_match();
+        found.state = marked(found.state);
+        let end_run = |response: KorePatternSearchResponse| {
+            end_outcome(
+                Ok(response),
+                0,
+                false,
+                Budget::default(),
+                &lowered(),
+                &configuration(),
+                (&BTreeSet::new(), true),
+                &|_| None,
+            )
+        };
+        // The search route: the first match is refused, naming the mark and its entry.
+        let outcome = run(response(vec![found.clone()], vec![]), &always);
+        incomplete(&outcome, UNWRITABLE);
+        incomplete(&outcome, UNWRITABLE_ENTRY);
+        incomplete(&outcome, "SortMap{}");
+        assert!(matches!(
+            run(response(vec![decided_match()], vec![]), &always),
+            SearchOutcome::Hit(_)
+        ));
+        // The end route: a marked match is refused, and the end k-rust holds marked at the
+        // depth bound leaves the `no` open.
+        incomplete(&end_run(response(vec![found], vec![])), UNWRITABLE);
+        assert!(matches!(
+            end_run(response(vec![decided_match()], vec![])),
+            SearchOutcome::Hit(_)
+        ));
+        let bound = |state| IncompleteSearchOutput::DepthBound { state };
+        let outcome = end_run(response(
+            vec![],
+            vec![bound(marked(reached(configuration(), 0)))],
+        ));
+        incomplete(&outcome, UNWRITABLE);
+        incomplete(&outcome, "the end's value may match");
+        assert_eq!(
+            end_run(response(vec![], vec![bound(reached(configuration(), 0))])),
+            SearchOutcome::Complete { smt_unknowns: 0 }
+        );
+        // Every state a response carries is read for the mark, a breadth bound's frontier
+        // included.
+        let frontier = IncompleteSearchOutput::BreadthBound {
+            states: vec![
+                reached(configuration(), 1),
+                marked(reached(configuration(), 1)),
+            ],
+        };
+        assert!(unwritable_in(&response(vec![], vec![frontier])).is_some());
+        assert!(unwritable_in(&response(vec![decided_match()], vec![])).is_none());
     }
 
     /// kink27 R3-CENSUS-RUNLEVEL (gap G1): a completed exploration whose response lists a value
