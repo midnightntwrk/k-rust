@@ -21,9 +21,9 @@ use super::{
 use crate::{
     builtin::BuiltinEffect,
     definition::BackendDefinition,
-    diagnostic::BackendDiagnostic,
+    diagnostic::{BackendDiagnostic, extend_distinct},
     fresh::{RequestNames, SolutionKey},
-    rewrite::Pattern,
+    rewrite::{OwedCount, Pattern, ask_owed_count},
     smt::SmtSolver,
     stop::StopCause,
     transition::{ObservationLog, ObservationOptions},
@@ -161,20 +161,44 @@ pub(super) enum StateRetention {
 ///
 /// A result dropped as a duplicate gives its path facts (`crate::path_facts`) to the result kept
 /// for its key ([`union_path_facts`]): it is dropped anyway, so this changes no result but the
-/// kept one's marks. Returns, with the retention, the index in `states` of the result that
-/// holds `state`'s path: its own, or the one kept for its key.
+/// kept one's marks.
+///
+/// A new result claims that each element of its pattern is a reached state, and a result bound
+/// reached here (`max_results`) counts the retained patterns as states: both rest on how many
+/// elements the selected applications its path's steps introduced denote (`owed`,
+/// `rewrite::OwedCount`), which is asked before the result is retained
+/// (`rewrite::ask_owed_count`). A default-mode search records the reading on the result; a
+/// strict one with no named reading retains no result here, and reports the state instead as an
+/// [`IncompleteSearch::Indeterminate`] entry at the open point, so that the bound counts only
+/// results whose count is answered; work no search answers with retains it as it is. A
+/// duplicate asks nothing: the result kept for its key already makes its claim, which rests on
+/// the kept one's path alone.
+///
+/// Returns, with the retention, the index in `states` of the result that holds `state`'s path:
+/// its own, or the one kept for its key; `None` where it was not retained.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn retain_state_result(
     states: &mut Vec<SearchState>,
     retained: &mut HashMap<Pattern, usize>,
+    incomplete: &mut Vec<IncompleteSearch>,
     request: &RequestNames,
-    state: SearchState,
+    mut state: SearchState,
+    owed: Option<&OwedCount>,
     max_results: Option<usize>,
     pattern_bound_reached: &mut impl FnMut(&SearchState) -> bool,
-) -> (StateRetention, usize) {
+) -> (StateRetention, Option<usize>) {
     let key = request.state_key(&state.pattern);
     if let Some(&index) = retained.get(&key) {
         union_path_facts(&mut states[index].diagnostics, &state.diagnostics);
-        return (StateRetention::Continue, index);
+        return (StateRetention::Continue, Some(index));
+    }
+    if let Some(owed) = owed {
+        let (stopped, facts) = ask_owed_count(owed);
+        extend_distinct(&mut state.diagnostics, &facts);
+        if let Some(reason) = stopped {
+            incomplete.push(IncompleteSearch::Indeterminate { state, reason });
+            return (StateRetention::Continue, None);
+        }
     }
     let index = states.len();
     retained.insert(key, index);
@@ -187,7 +211,7 @@ pub(super) fn retain_state_result(
     } else {
         StateRetention::Continue
     };
-    (retention, index)
+    (retention, Some(index))
 }
 
 /// Add the path facts among `diagnostics` (`BackendDiagnostic::is_path_fact`), those
@@ -267,7 +291,19 @@ pub(super) fn retain_witness(
         Ok(externalised) => externalised,
         Err(cause) => return WitnessRetention::Stopped(cause),
     };
-    if let Some(state) = externalised {
+    if let Some(mut state) = externalised {
+        // A witness claims that each element of its pattern is reached along its path, which
+        // rests on the count its path owes, asked as for a state result
+        // ([`retain_state_result`]): a strict search with no named reading retains no witness
+        // here and reports the path's state at the open point instead.
+        if let Some(owed) = path.owed.owed.as_ref() {
+            let (stopped, facts) = ask_owed_count(owed);
+            extend_distinct(&mut state.diagnostics, &facts);
+            if let Some(reason) = stopped {
+                incomplete.push(IncompleteSearch::Indeterminate { state, reason });
+                return WitnessRetention::Continue;
+            }
+        }
         let witness = PathWitness {
             id: path.id.to_vec(),
             pattern: state.pattern,

@@ -70,6 +70,9 @@ pub use state_match::{
 };
 #[cfg(test)]
 pub(crate) use step::rewrite_step_all_first_group_for_tests;
+pub(crate) use step::{
+    OwedCount, WrittenSuccessor, ask_owed_count, carry_owed_count, written_successor,
+};
 use step::{rewrite_step_all, rewrite_step_any};
 pub use stop_condition::{
     Arrival as StopArrival, Candidate as SuccessorCandidate, InProcess, StopCondition,

@@ -1564,6 +1564,122 @@ pub(super) fn introduced_count(
     term.introduced_selected_count(written, bound, &followed)
 }
 
+/// What a state owes on kk:t400-ctor-functional's `constructor-term-value-count`: the readings
+/// that fix how many elements the selected applications its path's steps wrote, and that its
+/// term still may hold, denote ([`introduced_count`]), and the rule of the latest step that
+/// added to it. An execution's state carries it (`execute::ExecutionState::owed_count`), and so
+/// does a search's (`search::SearchWorkState::owed`).
+///
+/// A step `a => b` states that each element of `a` has a successor among the elements of `b`,
+/// which holds under `one-value` and `at-least-one` alike, so the step owes nothing on `b`'s
+/// count. What rests on it is a claim that each element of `b` is reached (an end: a final,
+/// depth-bound or terminal leaf, a search's result), or a count of states (a single successor
+/// under `StopAtBranch` or a stop rule, a search's result bound). The count is carried to such
+/// a site and asked there ([`ask_owed_count`]; ruling a8, which sites ask t400: the end, not
+/// the step).
+///
+/// It is carried by reading, not by occurrence: a later step keeps a reading only where the
+/// term it builds still holds a selected application whose count rests on it
+/// ([`carry_owed_count`]). An owed application can reach a later state only through a variable
+/// its rule's match bound, as every other node the step's successor holds is the step's own, so
+/// where none holds the reading the owed occurrence left the term (`a => b`, `b => 1` ends at
+/// `1` owing nothing). Where one does, the debt is kept though that application may be another
+/// one, the configuration's own: an over-ask, conservative, since the reading is then asked of
+/// an end that may not rest on it.
+#[derive(Clone, Debug)]
+pub(crate) struct OwedCount {
+    count: crate::term::WrittenSelectedCount,
+    rule_id: String,
+}
+
+/// A step's rule's right side as written with its match, where the right side writes an
+/// application of a selected symbol ([`written_successor`]).
+pub(crate) type WrittenSuccessor = (Term, Arc<Substitution>);
+
+/// The right side as written of `applied`'s rule with its match, where it writes an application
+/// of a selected symbol (`AppliedRule::written_count`): read beside the successor's normalized
+/// term for what the step adds to the count its successor owes ([`carry_owed_count`]).
+pub(crate) fn written_successor(applied: &AppliedRule) -> Option<WrittenSuccessor> {
+    applied
+        .written_count
+        .and(applied.written_right_side.0.clone())
+        .map(|written| (written, applied.substitution.clone()))
+}
+
+/// The count `pattern` owes ([`OwedCount`]), `pattern` being the successor of a step by
+/// `rule_id` once its normalization shows it defined, `owed` what the state before the step
+/// owed, and `written` the step's rule's right side as written with its match
+/// ([`written_successor`]). The step adds the count of the selected applications it introduced
+/// ([`introduced_count`]); a reading owed before the step is kept only where the successor's
+/// term or constraints still hold a selected application whose count rests on it, an owed one
+/// being able to reach the successor only through a variable the match bound.
+pub(crate) fn carry_owed_count(
+    definition: &BackendDefinition,
+    owed: Option<OwedCount>,
+    pattern: &Pattern,
+    written: Option<&WrittenSuccessor>,
+    rule_id: &str,
+) -> Option<OwedCount> {
+    let fresh = written
+        .and_then(|(written, bound)| introduced_count(definition, written, bound, &pattern.term));
+    let kept = owed.and_then(|owed| {
+        let added = fresh.unwrap_or_default();
+        let beyond = crate::term::WrittenSelectedCount {
+            functional_axiom: owed.count.functional_axiom && !added.functional_axiom,
+            one_value: owed.count.one_value && !added.one_value,
+        };
+        if beyond == crate::term::WrittenSelectedCount::default() {
+            return Some(owed);
+        }
+        let mut held = pattern.term.written_selected_count();
+        for predicate in &pattern.constraints {
+            predicate.visit_terms(&mut |term| {
+                held =
+                    crate::term::WrittenSelectedCount::joined(held, term.written_selected_count());
+            });
+        }
+        let held = held.unwrap_or_default();
+        let count = crate::term::WrittenSelectedCount {
+            functional_axiom: owed.count.functional_axiom && held.functional_axiom,
+            one_value: owed.count.one_value && held.one_value,
+        };
+        (count != crate::term::WrittenSelectedCount::default()).then_some(OwedCount {
+            count,
+            rule_id: owed.rule_id,
+        })
+    });
+    match (fresh, kept) {
+        (Some(fresh), kept) => Some(OwedCount {
+            count: crate::term::WrittenSelectedCount::joined(
+                Some(fresh),
+                kept.map(|kept| kept.count),
+            )
+            .unwrap_or(fresh),
+            rule_id: rule_id.to_owned(),
+        }),
+        (None, kept) => kept,
+    }
+}
+
+/// Ask `owed` where a claim rests on it ([`OwedCount`]: an end, a search's result, a count of
+/// states), with the path facts the asking noted (`open_point::written_successor_count_stop`):
+/// a default-mode run records the readings, which the caller puts on what it reports; a strict
+/// run with no named reading stops there, the reason returned naming the latest rule that added
+/// to the count; work no run answers with takes the claim as it is.
+pub(crate) fn ask_owed_count(
+    owed: &OwedCount,
+) -> (Option<IndeterminateReason>, Vec<BackendDiagnostic>) {
+    let (stopped, facts) =
+        crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
+    (
+        stopped.map(|point| IndeterminateReason::OpenPoint {
+            rule_id: owed.rule_id.clone(),
+            point,
+        }),
+        crate::path_facts::diagnostics(&facts),
+    )
+}
+
 /// [`introduced_count`] of `applied`'s successor once its normalization settles it, where a
 /// decision about the step itself rests on the count: that the candidate is its state's one
 /// successor (`execute`, a single candidate under `StopAtBranch` or a stop rule). `None` where

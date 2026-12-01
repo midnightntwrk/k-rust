@@ -101,6 +101,7 @@ use super::probe::{
     ProbeMark, ProbePath, ProbeState, Watched,
 };
 use super::refutation_memo::RefutationMemo;
+use super::step::{OwedCount, WrittenSuccessor, written_successor};
 use super::stop_condition::{
     self, Arrival as StopArrival, InProcess, StopCondition, StopConditionRefusal, StopDecision,
     StopSide, SuccessorReading,
@@ -5633,122 +5634,38 @@ struct ExecutionState {
     owed_count: Option<OwedCount>,
 }
 
-/// What a state owes on kk:t400-ctor-functional's `constructor-term-value-count`
-/// ([`ExecutionState::owed_count`]): the readings that fix how many elements the selected
-/// applications its path's steps wrote, and that its term still may hold, denote
-/// (`step::introduced_count`), and the rule of the latest step that added to it.
-///
-/// A step `a => b` states that each element of `a` has a successor among the elements of `b`,
-/// which holds under `one-value` and `at-least-one` alike, so the step owes nothing on `b`'s
-/// count. What rests on it is a claim that each element of `b` is reached (an end: a final,
-/// depth-bound or terminal leaf), or a count of states (a single successor under
-/// `StopAtBranch` or a stop rule). The count is carried to such a site and asked there (ruling
-/// a8, which sites ask t400: the end, not the step).
-///
-/// It is carried by reading, not by occurrence: a later step keeps a reading only where the
-/// term it builds still holds a selected application whose count rests on it
-/// ([`Execution::carry_owed_count`]). An owed application can reach a later state only through
-/// a variable its rule's match bound, as every other node the step's successor holds is the
-/// step's own, so where none holds the reading the owed occurrence left the term (`a => b`,
-/// `b => 1` ends at `1` owing nothing). Where one does, the debt is kept though that application
-/// may be another one, the configuration's own: an over-ask, conservative, since the reading is
-/// then asked of an end that may not rest on it.
-#[derive(Clone)]
-struct OwedCount {
-    count: crate::term::WrittenSelectedCount,
-    rule_id: String,
-}
-
-/// A step's rule's right side as written with its match, where the right side writes an
-/// application of a selected symbol ([`Producer::written`]).
-type WrittenSuccessor = (crate::term::Term, Arc<crate::substitution::Substitution>);
-
-/// [`Producer::written`] of `applied`.
-fn written_successor(applied: &AppliedRule) -> Option<WrittenSuccessor> {
-    applied
-        .written_count
-        .and(applied.written_right_side.0.clone())
-        .map(|written| (written, applied.substitution.clone()))
-}
-
-/// Carry `state`'s owed count past the step that built it ([`OwedCount`]), `state` being that
-/// step's successor once its normalization shows it defined, `written` the step's rule's right
-/// side as written with its match, `rule_id` the rule. The step adds the count of the selected
-/// applications it introduced (`step::introduced_count`); a reading owed before the step is
-/// kept only where the successor's term or constraints still hold a selected application whose
-/// count rests on it, an owed one being able to reach the successor only through a variable the
-/// match bound.
+/// Carry `state`'s owed count past the step that built it (`step::carry_owed_count`), `state`
+/// being that step's successor once its normalization shows it defined, `written` the step's
+/// rule's right side as written with its match, `rule_id` the rule.
 fn carry_owed_count(
     definition: &BackendDefinition,
     state: &mut ExecutionState,
     written: Option<&WrittenSuccessor>,
     rule_id: &str,
 ) {
-    let fresh = written.and_then(|(written, bound)| {
-        super::step::introduced_count(definition, written, bound, &state.pattern.term)
-    });
-    let kept = state.owed_count.take().and_then(|owed| {
-        let added = fresh.unwrap_or_default();
-        let beyond = crate::term::WrittenSelectedCount {
-            functional_axiom: owed.count.functional_axiom && !added.functional_axiom,
-            one_value: owed.count.one_value && !added.one_value,
-        };
-        if beyond == crate::term::WrittenSelectedCount::default() {
-            return Some(owed);
-        }
-        let mut held = state.pattern.term.written_selected_count();
-        for predicate in &state.pattern.constraints {
-            predicate.visit_terms(&mut |term| {
-                held =
-                    crate::term::WrittenSelectedCount::joined(held, term.written_selected_count());
-            });
-        }
-        let held = held.unwrap_or_default();
-        let count = crate::term::WrittenSelectedCount {
-            functional_axiom: owed.count.functional_axiom && held.functional_axiom,
-            one_value: owed.count.one_value && held.one_value,
-        };
-        (count != crate::term::WrittenSelectedCount::default()).then_some(OwedCount {
-            count,
-            rule_id: owed.rule_id,
-        })
-    });
-    state.owed_count = match (fresh, kept) {
-        (Some(fresh), kept) => Some(OwedCount {
-            count: crate::term::WrittenSelectedCount::joined(
-                Some(fresh),
-                kept.map(|kept| kept.count),
-            )
-            .unwrap_or(fresh),
-            rule_id: rule_id.to_owned(),
-        }),
-        (None, kept) => kept,
-    };
+    state.owed_count = super::step::carry_owed_count(
+        definition,
+        state.owed_count.take(),
+        &state.pattern,
+        written,
+        rule_id,
+    );
 }
 
 /// The halt of an end leaf of `state` (a final, a depth-bound or a terminal leaf), `halt` where
 /// nothing is owed: the leaf claims each element of its pattern is a reached state, which rests
 /// on how many elements the selected applications its path's steps introduced denote
-/// ([`OwedCount`]). The count is asked there (`open_point::written_successor_count_stop`): a
-/// default-mode run records its readings on the leaf, a strict run with no named reading stops
-/// at the leaf, its pattern kept, naming the latest rule that added to the count; work no run
-/// answers with takes the leaf as it is.
+/// ([`OwedCount`]). The count is asked there (`step::ask_owed_count`): a default-mode run
+/// records its readings on the leaf, a strict run with no named reading stops at the leaf, its
+/// pattern kept, naming the latest rule that added to the count; work no run answers with takes
+/// the leaf as it is.
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
         return halt;
     };
-    let (stopped, facts) =
-        crate::path_facts::owned(|| crate::open_point::written_successor_count_stop(owed.count));
-    state
-        .diagnostics
-        .extend(&crate::path_facts::diagnostics(&facts));
-    match stopped {
-        Some(point) => HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-            rule_id: owed.rule_id,
-            point,
-        }),
-        None => halt,
-    }
+    let (stopped, facts) = super::step::ask_owed_count(&owed);
+    state.diagnostics.extend(&facts);
+    stopped.map_or(halt, HaltReason::Indeterminate)
 }
 
 /// The points of a step a probe observes ([`ExecutionState::probing`]): the rule of its before

@@ -1023,6 +1023,299 @@ fn a_count_introduced_then_discarded_is_owed_at_no_end() {
     );
 }
 
+/// What a search reports, as [`searched`] and [`searched_paths`] give it.
+#[derive(Debug)]
+struct Searched {
+    /// Each result's term, and whether it records `one-value`.
+    results: Vec<(k_rust_backend::term::Term, bool)>,
+    /// Each incomplete entry: the term of a state stopped at an open point with the point's
+    /// name, `None` for an entry of another kind.
+    incomplete: Vec<Option<(k_rust_backend::term::Term, String)>>,
+    /// Whether the search ended at its result bound.
+    result_bound: bool,
+}
+
+fn records_one_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> bool {
+    readings.iter().any(|reading| {
+        (
+            reading.parameter.to_string().as_str(),
+            reading.reading.to_string().as_str(),
+        ) == ONE_VALUE
+    })
+}
+
+fn open_points(
+    incomplete: &[k_rust_backend::search::IncompleteSearch],
+) -> Vec<Option<(k_rust_backend::term::Term, String)>> {
+    incomplete
+        .iter()
+        .map(|entry| match entry {
+            k_rust_backend::search::IncompleteSearch::Indeterminate {
+                state,
+                reason: IndeterminateReason::OpenPoint { point, .. },
+            } => Some((
+                state.pattern.term.clone(),
+                point.parameter_name().to_string(),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+fn search_options(
+    search_type: k_rust_backend::search::SearchType,
+    mode: ReadingMode,
+    named: NamedReadings,
+    max_results: Option<usize>,
+) -> k_rust_backend::search::SearchOptions {
+    k_rust_backend::search::SearchOptions {
+        search_type,
+        max_results,
+        reading_mode: mode,
+        named_readings: named,
+        ..k_rust_backend::search::SearchOptions::default()
+    }
+}
+
+/// The configuration search (`search_graph`) from `start`.
+fn searched(
+    definition: &BackendDefinition,
+    start: &str,
+    options: k_rust_backend::search::SearchOptions,
+) -> Searched {
+    let result = k_rust_backend::search::search_graph(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        options,
+    );
+    Searched {
+        results: result
+            .states
+            .iter()
+            .map(|state| {
+                (
+                    state.pattern.term.clone(),
+                    records_one_value(&state.readings()),
+                )
+            })
+            .collect(),
+        incomplete: open_points(&result.incomplete),
+        result_bound: matches!(
+            result.end,
+            k_rust_backend::search::SearchEnd::ResultBound(_)
+        ),
+    }
+}
+
+/// The path search (`search_paths`) from `start`.
+fn searched_paths(
+    definition: &BackendDefinition,
+    start: &str,
+    options: k_rust_backend::search::SearchOptions,
+) -> Searched {
+    let result = k_rust_backend::search::search_paths(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        options,
+    );
+    Searched {
+        results: result
+            .witnesses
+            .iter()
+            .map(|witness| {
+                (
+                    witness.pattern.term.clone(),
+                    records_one_value(&k_rust_backend::diagnostic::parameter_readings(
+                        &witness.diagnostics,
+                    )),
+                )
+            })
+            .collect(),
+        incomplete: open_points(&result.incomplete),
+        result_bound: matches!(
+            result.end,
+            k_rust_backend::search::SearchEnd::ResultBound(_)
+        ),
+    }
+}
+
+/// A search's result claims that the reached states that match are its pattern's elements, a
+/// `=>*`, `=>+` or `=>1` result as much as a `=>!` one, and that rests on the count the steps of
+/// its path introduced, as a run's final leaf does (ruling a8: search results are ends). From
+/// `a`, the step `a => b` writes `b`: each search's result `b` records `one-value` in default
+/// mode, and a strict search with no named reading retains no result `b` and reports the state
+/// `b` at `open(constructor-term-value-count)` instead; one naming `one-value` retains it. The
+/// `=>*` search's result `a`, the request's own start, owes nothing: it is retained in both
+/// modes recording nothing, beside the open `b`, so the strict stop is the count's alone. The
+/// path search's witnesses ask alike. Contrast, differing only in the step's right side: from
+/// `w(b)`, `w(X) => X` gives `b` through the variable its match bound, which introduces no
+/// count, so every search retains `b` in both modes recording nothing and stops nowhere.
+#[test]
+fn a_search_result_rests_on_the_count_its_path_introduced() {
+    use k_rust_backend::search::SearchType;
+    let definition = definition();
+    let a = internal_term(&definition, "a{}()");
+    let b = internal_term(&definition, "b{}()");
+    let bound = internal_term(&definition, "w{}(b{}())");
+    for search_type in [
+        SearchType::Final,
+        SearchType::Plus,
+        SearchType::One,
+        SearchType::Star,
+    ] {
+        let star = search_type == SearchType::Star;
+        let start: Vec<_> = star.then(|| (a.clone(), false)).into_iter().collect();
+        let default = searched(
+            &definition,
+            "a{}()",
+            search_options(
+                search_type,
+                ReadingMode::Default,
+                NamedReadings::default(),
+                None,
+            ),
+        );
+        let mut expected = start.clone();
+        expected.push((b.clone(), true));
+        assert!(
+            default.results == expected && default.incomplete.is_empty(),
+            "{search_type:?} default: {default:#?}"
+        );
+        let strict = searched(
+            &definition,
+            "a{}()",
+            search_options(
+                search_type,
+                ReadingMode::Strict,
+                NamedReadings::default(),
+                None,
+            ),
+        );
+        assert!(
+            strict.results == start && strict.incomplete == [Some((b.clone(), POINT.to_owned()))],
+            "{search_type:?} strict: {strict:#?}"
+        );
+        let named = searched(
+            &definition,
+            "a{}()",
+            search_options(search_type, ReadingMode::Strict, granted(true), None),
+        );
+        assert!(
+            named.results.last() == Some(&(b.clone(), true)) && named.incomplete.is_empty(),
+            "{search_type:?} named: {named:#?}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let contrast = searched(
+                &definition,
+                "w{}(b{}())",
+                search_options(search_type, mode, NamedReadings::default(), None),
+            );
+            let mut expected: Vec<_> = star.then(|| (bound.clone(), false)).into_iter().collect();
+            expected.push((b.clone(), false));
+            assert!(
+                contrast.results == expected && contrast.incomplete.is_empty(),
+                "{search_type:?} {mode:?} contrast: {contrast:#?}"
+            );
+        }
+    }
+    for (start, mode, results, incomplete) in [
+        (
+            "a{}()",
+            ReadingMode::Default,
+            vec![(b.clone(), true)],
+            vec![],
+        ),
+        (
+            "a{}()",
+            ReadingMode::Strict,
+            vec![],
+            vec![Some((b.clone(), POINT.to_owned()))],
+        ),
+        (
+            "w{}(b{}())",
+            ReadingMode::Strict,
+            vec![(b.clone(), false)],
+            vec![],
+        ),
+    ] {
+        let paths = searched_paths(
+            &definition,
+            start,
+            search_options(SearchType::Final, mode, NamedReadings::default(), None),
+        );
+        assert!(
+            paths.results == results && paths.incomplete == incomplete,
+            "paths {start} {mode:?}: {paths:#?}"
+        );
+    }
+}
+
+/// A result bound (`--bound N`) counts the retained results as states, which rests on each one's
+/// count; every result is asked as it is retained, so the bound counts only results whose count
+/// is answered. The `=>+` search from `w(a)` reaches `a` by `w(X) => X`, owing nothing, then `b`
+/// by `a => b`, owing its count. Under a bound of 2, the default search reaches the bound at
+/// `b`, which records `one-value`; a strict search retains `a` alone, reports `b` at
+/// `open(constructor-term-value-count)`, and does not reach the bound. Contrast, a bound of 1,
+/// reached at `a`, which owes nothing: both modes retain `a` recording nothing, end at the bound
+/// with `a`'s step unexplored, and stop nowhere.
+#[test]
+fn a_result_bound_counts_only_results_whose_count_is_answered() {
+    use k_rust_backend::search::SearchType;
+    let definition = definition();
+    let a = internal_term(&definition, "a{}()");
+    let b = internal_term(&definition, "b{}()");
+    let start = "w{}(a{}())";
+    let default = searched(
+        &definition,
+        start,
+        search_options(
+            SearchType::Plus,
+            ReadingMode::Default,
+            NamedReadings::default(),
+            Some(2),
+        ),
+    );
+    assert!(
+        default.results == [(a.clone(), false), (b.clone(), true)] && default.incomplete.is_empty(),
+        "{default:#?}"
+    );
+    let strict = searched(
+        &definition,
+        start,
+        search_options(
+            SearchType::Plus,
+            ReadingMode::Strict,
+            NamedReadings::default(),
+            Some(2),
+        ),
+    );
+    assert!(
+        strict.results == [(a.clone(), false)]
+            && strict.incomplete == [Some((b, POINT.to_owned()))]
+            && !strict.result_bound,
+        "{strict:#?}"
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let contrast = searched(
+            &definition,
+            start,
+            search_options(SearchType::Plus, mode, NamedReadings::default(), Some(1)),
+        );
+        assert!(
+            contrast.results == [(a.clone(), false)]
+                && contrast.incomplete.is_empty()
+                && contrast.result_bound,
+            "{mode:?}: {contrast:#?}"
+        );
+    }
+}
+
 /// `again(done(z())) => pick(done(z()), pick(z(), done(z())))`, the start `again(mk())`
 /// normalized to `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written `mk()`'s `done(z())`, whose count is the
 /// step's, though its normalization gives it as the very node the match bound to `X` (the

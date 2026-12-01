@@ -66,8 +66,17 @@ fn one_value() -> BackendDiagnostic {
 /// [`one_value`] followed by `diagnostics`: the path facts of a path whose work read it, with
 /// the reading first.
 fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
-    std::iter::once(one_value())
-        .chain(diagnostics)
+    std::iter::once(one_value()).chain(diagnostics).collect()
+}
+
+/// `diagnostics` followed by [`one_value`]: what a result reports whose path's steps wrote a
+/// constructor term of these fixtures, its path's diagnostics and then the count asked as it is
+/// retained, a result claiming each element of its pattern is reached (ruling a8, which sites
+/// ask t400: search results are ends). An incomplete entry claims no end and asks nothing.
+fn owing(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
+    diagnostics
+        .into_iter()
+        .chain(std::iter::once(one_value()))
         .collect()
 }
 
@@ -126,7 +135,7 @@ fn a_final_state_carries_the_budget_exhaustion_of_its_path() {
         panic!("expected one final state, found {:?}", result.states);
     };
     assert_eq!(head(&state.pattern), "held");
-    assert_eq!(state.diagnostics, [term_exhausted(3)]);
+    assert_eq!(state.diagnostics, owing([term_exhausted(3)]));
     assert_eq!(result.incomplete, []);
 }
 
@@ -140,9 +149,9 @@ fn state_search_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     assert_eq!(result.states.len(), 2, "{:?}", result.states);
     assert_eq!(
         state_headed(&result.states, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
-    assert_eq!(state_headed(&result.states, "b").diagnostics, []);
+    assert_eq!(state_headed(&result.states, "b").diagnostics, owing([]));
     assert_eq!(result.incomplete, []);
 }
 
@@ -156,9 +165,12 @@ fn path_search_attributes_a_diagnostic_to_the_witness_that_emitted_it_only() {
     assert_eq!(result.witnesses.len(), 2, "{:?}", result.witnesses);
     assert_eq!(
         witness_headed(&result.witnesses, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
-    assert_eq!(witness_headed(&result.witnesses, "b").diagnostics, []);
+    assert_eq!(
+        witness_headed(&result.witnesses, "b").diagnostics,
+        owing([])
+    );
     assert_eq!(result.incomplete, []);
 }
 
@@ -190,11 +202,11 @@ fn a_collector_around_search_sees_every_diagnostic_of_every_path() {
     assert_eq!(collected_paths, growing);
     assert_eq!(
         state_headed(&states.states, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
     assert_eq!(
         witness_headed(&paths.witnesses, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
 
     let definition = normalizing_definition();
@@ -379,11 +391,7 @@ fn an_undecided_match_reports_its_diagnostics_on_the_incomplete_entry() {
                 panic!("expected an undecided match, found {entry:?}");
             };
             let expected = match head(&state.pattern) {
-                "b" => vec![
-                    one_value(),
-                    stall_predicates.clone(),
-                    stall_rule.clone(),
-                ],
+                "b" => vec![one_value(), stall_predicates.clone(), stall_rule.clone()],
                 "c" => vec![
                     one_value(),
                     stall_predicates.clone(),
@@ -426,10 +434,16 @@ fn a_step_candidates_work_is_on_that_candidates_path_only() {
         limit: 3,
         subject: BudgetSubject::Predicates,
     }];
-    assert_eq!(state_headed(&states.states, "b").diagnostics, condition);
-    assert_eq!(state_headed(&states.states, "c").diagnostics, []);
-    assert_eq!(witness_headed(&paths.witnesses, "b").diagnostics, condition);
-    assert_eq!(witness_headed(&paths.witnesses, "c").diagnostics, []);
+    assert_eq!(
+        state_headed(&states.states, "b").diagnostics,
+        owing(condition.clone())
+    );
+    assert_eq!(state_headed(&states.states, "c").diagnostics, owing([]));
+    assert_eq!(
+        witness_headed(&paths.witnesses, "b").diagnostics,
+        owing(condition)
+    );
+    assert_eq!(witness_headed(&paths.witnesses, "c").diagnostics, owing([]));
 }
 
 /// An incomplete entry reports its state with the diagnostics of that state's path.
@@ -448,7 +462,7 @@ fn an_incomplete_entry_carries_its_states_path_diagnostics() {
 
     assert_eq!(
         state_headed(&result.states, "held").diagnostics,
-        [term_exhausted(3)]
+        owing([term_exhausted(3)])
     );
     let [IncompleteSearch::DepthBound(bounded)] = result.incomplete.as_slice() else {
         panic!(

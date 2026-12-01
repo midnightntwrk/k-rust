@@ -1137,6 +1137,7 @@ fn search_graph_collecting(
             kind: QueuedStateKind::Rewritable,
             rule: None,
             normalization: None,
+            owed: OwedState::default(),
             parent: None,
         };
         let request_readings = match &request_readings {
@@ -1242,6 +1243,7 @@ fn search_graph_collecting(
             kind,
             rule,
             normalization: step_normalization,
+            owed,
             // Taken by `inherit` above.
             parent: _,
         } = work;
@@ -1404,6 +1406,8 @@ fn search_graph_collecting(
             }
             continue;
         }
+        // The state's normalization settled its term: what it owes is read beside it.
+        let owed = owed.settle(definition, rule.as_ref(), &state.pattern);
         // An initial state whose own definedness is refuted is skipped for the same reason: it
         // has no instance either. Otherwise its decided definedness restricts its step.
         let defined_where = match initial_state_definedness(
@@ -1485,12 +1489,14 @@ fn search_graph_collecting(
                     let (retention, held_by) = retain_state_result(
                         &mut states,
                         &mut retained,
+                        &mut incomplete,
                         fresh_counter.request(),
                         result,
+                        owed.as_ref(),
                         options.max_results,
                         &mut pattern_bound_reached,
                     );
-                    kept.results.borrow_mut().push(held_by);
+                    kept.results.borrow_mut().extend(held_by);
                     retention
                 }
                 Ok(None) => StateRetention::Continue,
@@ -1596,12 +1602,14 @@ fn search_graph_collecting(
                         let (retention, held_by) = retain_state_result(
                             &mut states,
                             &mut retained,
+                            &mut incomplete,
                             fresh_counter.request(),
                             result,
+                            owed.as_ref(),
                             options.max_results,
                             &mut pattern_bound_reached,
                         );
-                        kept.results.borrow_mut().push(held_by);
+                        kept.results.borrow_mut().extend(held_by);
                         retention
                     }
                     Ok(None) => StateRetention::Continue,
@@ -1659,6 +1667,7 @@ fn search_graph_collecting(
                         observation_head,
                         diagnostics,
                         state.written,
+                        owed,
                         applied,
                         &mut observation_log,
                         observation,
@@ -1689,6 +1698,7 @@ fn search_graph_collecting(
                             observation_head,
                             diagnostics.clone(),
                             state.written.clone(),
+                            owed.clone(),
                             applied,
                             &mut observation_log,
                             observation,
@@ -1709,6 +1719,7 @@ fn search_graph_collecting(
                         observation_head,
                         diagnostics,
                         state.written,
+                        owed,
                         state.pattern,
                         remainder,
                         &mut observation_log,
@@ -1939,6 +1950,9 @@ struct SearchWorkState {
     /// for it (`SuccessorNormalization::search_phases`); `None` for an initial state and a
     /// remainder, and where the step did none.
     normalization: Option<Arc<SuccessorNormalization>>,
+    /// What the state owes on kk:t400-ctor-functional's count, carried from its path's steps
+    /// ([`OwedState`]).
+    owed: OwedState,
     /// The state this one was derived from by a step, as the deduplication kept it
     /// ([`KeptState`]): the path facts of the duplicates dropped for it are on this state's path
     /// too. `None` for an initial state.
@@ -2030,6 +2044,64 @@ impl KeptState {
 enum QueuedStateKind {
     Rewritable,
     Remaining(Option<UndecidedStep>),
+}
+
+/// What a queued state owes on kk:t400-ctor-functional's `constructor-term-value-count`
+/// (`rewrite::OwedCount`), as an execution's state does: what its path owed before the step that
+/// built it, and that step's rule's right side as written with its match, read beside the
+/// state's term once its normalization settles it ([`Self::settle`]). A remainder carries its
+/// state's term, so it owes what its state owed; an initial state owes nothing.
+///
+/// A step owes nothing on the count: its successors lie among the elements of the term it built
+/// under `one-value` and `at-least-one` alike. A search's result claims that the reached states
+/// that match are its pattern's elements, `=>*`, `=>+` and `=>1` results as much as `=>!` ones,
+/// and its result bound counts them as states: those claims rest on the count, and it is asked
+/// there (`retention::retain_state_result`, `retention::retain_witness`; ruling a8, which sites
+/// ask t400).
+#[derive(Clone, Default)]
+struct OwedState {
+    owed: Option<crate::rewrite::OwedCount>,
+    written: Option<crate::rewrite::WrittenSuccessor>,
+}
+
+impl OwedState {
+    /// What the successor `applied` builds from a state owing `owed` owes, before its
+    /// normalization.
+    fn after_step(owed: Option<crate::rewrite::OwedCount>, applied: &AppliedRule) -> Self {
+        Self {
+            owed,
+            written: crate::rewrite::written_successor(applied),
+        }
+    }
+
+    /// What a remainder of a state owing `owed` owes: the state's own term, no step's.
+    const fn remainder(owed: Option<crate::rewrite::OwedCount>) -> Self {
+        Self {
+            owed,
+            written: None,
+        }
+    }
+
+    /// What the state whose normalization settled `pattern` owes, `rule` the rule whose step
+    /// built it (`None` for an initial state and a remainder, which no step built)
+    /// (`rewrite::carry_owed_count`).
+    fn settle(
+        self,
+        definition: &BackendDefinition,
+        rule: Option<&crate::path_facts::ObservingRule>,
+        pattern: &Pattern,
+    ) -> Option<crate::rewrite::OwedCount> {
+        match rule {
+            Some(rule) => crate::rewrite::carry_owed_count(
+                definition,
+                self.owed,
+                pattern,
+                self.written.as_ref(),
+                &rule.unique_id,
+            ),
+            None => self.owed,
+        }
+    }
 }
 
 impl SearchWorkState {
@@ -2288,11 +2360,13 @@ fn next_search_work_state(
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
     written: Vec<Arc<crate::end_writer::WrittenCondition>>,
+    owed: Option<crate::rewrite::OwedCount>,
     applied: AppliedRule,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
 ) -> SearchWorkState {
     diagnostics.extend(&applied.diagnostics);
+    let owed = OwedState::after_step(owed, &applied);
     let mut observation = observation;
     for simplification in &applied.remainder_simplifications {
         observation = observation_log.append_simplification(
@@ -2322,6 +2396,7 @@ fn next_search_work_state(
         kind: QueuedStateKind::Rewritable,
         rule,
         normalization,
+        owed,
         parent: None,
     }
 }
@@ -2365,6 +2440,7 @@ fn remaining_search_work_state(
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
     written: Vec<Arc<crate::end_writer::WrittenCondition>>,
+    owed: Option<crate::rewrite::OwedCount>,
     before: Pattern,
     remainder: RemainderBranch,
     observation_log: &mut ObservationLog,
@@ -2393,6 +2469,7 @@ fn remaining_search_work_state(
         kind,
         rule: None,
         normalization: None,
+        owed: OwedState::remainder(owed),
         parent: None,
     }
 }
@@ -2548,6 +2625,7 @@ fn search_paths_collecting(
         kind: QueuedStateKind::Rewritable,
         rule: None,
         normalization: None,
+        owed: OwedState::default(),
     };
     let mut pending = VecDeque::with_capacity(1);
     // `pending` holds the initial path unless its state has a surviving macro or alias symbol,
@@ -2765,6 +2843,10 @@ fn search_paths_collecting(
             }
             continue;
         }
+        // The state's normalization settled its term: what it owes is read beside it.
+        let owed =
+            std::mem::take(&mut path.owed).settle(definition, rule.as_ref(), &path.state.pattern);
+        path.owed = OwedState::remainder(owed);
         let defined_where = match initial_state_definedness(
             definition,
             &path.state,
@@ -3030,6 +3112,8 @@ struct PathSearchState {
     rule: Option<crate::path_facts::ObservingRule>,
     /// The step's normalization of this state, as for `SearchWorkState::normalization`.
     normalization: Option<Arc<SuccessorNormalization>>,
+    /// What the path's state owes, as for `SearchWorkState::owed`.
+    owed: OwedState,
 }
 
 impl PathSearchState {
@@ -3070,6 +3154,7 @@ fn next_path_state(
         observation_log.append_applied(path.observation, &applied, observation_options);
     path.rule = Some(applied.observing_rule());
     path.normalization = applied.normalized.0.clone();
+    path.owed = OwedState::after_step(path.owed.owed.take(), &applied);
     let written = std::mem::take(&mut path.state.written);
     path.state = next_state(path.state.depth, &mut path.trace, written, applied);
     path.kind = QueuedStateKind::Rewritable;
@@ -3102,6 +3187,7 @@ fn remaining_path_state(
     path.kind = kind;
     path.rule = None;
     path.normalization = None;
+    path.owed = OwedState::remainder(path.owed.owed.take());
     path
 }
 
@@ -6156,6 +6242,7 @@ mod tests {
             kind: QueuedStateKind::Rewritable,
             rule: None,
             normalization: None,
+            owed: OwedState::default(),
             parent: None,
         };
         let mut frontier = SearchFrontier::with_capacity(4);
