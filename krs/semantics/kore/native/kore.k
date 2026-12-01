@@ -9418,16 +9418,18 @@ module KORE-NATIVE
   // may denote no element, one, or several, and at several the step's successor is any one of them:
   // the text's models disagree on the finals and no list states them (kk:t423-unstated-fact-
   // conditional-end (7)), so the end is undetermined(..) (../SCHEMA.md 2.3; native/controls/c30, c32,
-  // c44, c51, c460-c466, c500, c501). The ticket stays here, under FLOW.toml expectation waivers:
-  // undetermined holds only where (a) no other sentence of the text mentions the \dv, (b) every
-  // successor that holds it is final in every model (a later rule that sends every c(X) to one
-  // state makes one list fit), and (c) the context above the \dv is not constant at it (a hook such
-  // as BOOL.and at false, or an equation that ignores the argument, gives one value whatever the
-  // \dv denotes). (a) is a syntactic test, but litWhy is reached through valuesIn and someIn from
+  // c44, c51, c460-c466, c500, c501). undetermined holds only where (a) no other sentence of the
+  // text mentions the \dv, (b) every successor that holds it is final in every model (a later rule
+  // that sends every c(X) to one state makes one list fit), and (c) the context above the \dv is not
+  // constant at it (a hook such as BOOL.and at false, or an equation that ignores the argument,
+  // gives one value whatever the \dv denotes). litWhy is reached through valuesIn and someIn from
   // every site that asks a one value (a match, a key, an equality, a premise, besides the step's
   // result restriction), with the Facts only: neither which site asks nor the successor's later
-  // steps nor the hook's dependence on the argument is seen here. The alternative reading, the held
-  // \dv taken as one value, is t423-held-dv-one-value-taken.
+  // steps nor the hook's dependence on the argument is seen here, so the missing fact's ticket is
+  // its answer, and the step's result restriction, which sees all three, writes undetermined in its
+  // place where it can show t423 (7)'s pair (section 5a, heldDvEnd, rule t423-held-dv-undetermined;
+  // L3COND). The alternative reading, the held \dv taken as one value, is
+  // t423-held-dv-one-value-taken.
   rule [t423-held-dv-one-value-unstated]: litWhy(dvLitNone) => why(unsupported(ticketUnstated()))
 
   // Two \dv values of one sort matched (match, section 4): one term is matched, as two equal ground
