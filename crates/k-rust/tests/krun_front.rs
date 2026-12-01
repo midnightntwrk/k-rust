@@ -855,6 +855,17 @@ fn depth_zero(
 /// (kk:t400-ctor-functional): a default-mode run records `hookless-token-literal`,
 /// `constructor-term-value-count` and, as `kseq` is declared `functional{}()`,
 /// `functional-attribute-meaning`, and a strict run stops at the first point it meets.
+///
+/// That first point is `hookless-token-literal`, at `initTCell(Init)`: its equation writes `Init`,
+/// bound to the map of `KConfigVar` keys, four times, and those four copies are that instance
+/// only where each key denotes one element (kk:t440-hookless-token-dv, sentence (b)). The
+/// literal is asked before the instance is decided, the constructor counts the instance owes only
+/// on its verdict (ruling a8, the equation-instance site of kk:t400-ctor-functional), and with the
+/// literal unread the instance is used in no reading of the counts. Moved from
+/// `constructor-term-value-count` by the T400 step land (7c1849b94d), which moved the counts'
+/// ask from the instance's classification to its verdict. Where the instance owes a count too,
+/// both points are open at this one instance, and a stop that names every point open at a place
+/// names both.
 #[test]
 fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
     let compiled = streams();
@@ -922,7 +933,7 @@ fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
     assert!(
         !strict_application.is_empty()
             && strict_application.iter().all(|(_, readings, stopped)| {
-                readings.is_empty() && *stopped == Some("constructor-term-value-count")
+                readings.is_empty() && *stopped == Some("hookless-token-literal")
             }),
         "{strict_application:#?}"
     );

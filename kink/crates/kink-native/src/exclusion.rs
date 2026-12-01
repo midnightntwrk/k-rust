@@ -296,7 +296,14 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// among the six). k-rust rel22 removed `FLOAT.sign`: `signFloat` of a NaN is the decided registry
 /// point `nan-literal-identity` (row float-nan-literal-identity, `one-positive-nan`), which a
 /// default-mode run takes and records on the leaf, so no value of it is a class, and it is on
-/// none of kink's lists (a run is judged by its own readings).
+/// none of kink's lists (a run is judged by its own readings). k-rust's T523MINMAX lanes removed
+/// `FLOAT.min` and `FLOAT.max` with both helpers and their classes `float-destination` and
+/// `signed-zero`: over two formats the value is the selected operand, or one of the two data,
+/// unnamed, at one value (kk:t821-float-max-min-formats); at a format's two zeros a zero whose
+/// sign the text does not state (kk:t814-float-max-min-zero (4)). Neither is an open point, and
+/// k-rust leaves such an application unevaluated, defined, picking nothing, so neither hook is on
+/// any list of kink's. Neither was a census hook, so no definition-level status moves; a run that
+/// read one of those values was excluded by its mark and now goes on unmarked.
 /// Pinned against the k-rust source, and the source text of those functions by digest, by the
 /// kink-native test `implementation_chosen_hooks_are_k_rusts`.
 ///
@@ -435,8 +442,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "JSON.json2string",
     "SUBSTITUTION.substOne",
     "IO.read",
-    "FLOAT.min",
-    "FLOAT.max",
 ];
 
 /// The hooks whose value k-rust's prelude text (`k-rust/builtin/domains.md` at 501f18b9) leaves
@@ -887,8 +892,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "JSON.json2string",
     "SUBSTITUTION.substOne",
     "IO.read",
-    "FLOAT.min",
-    "FLOAT.max",
     "STRING.floatFormat",
     "STRING.category",
     "STRING.directionality",

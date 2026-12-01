@@ -1,0 +1,40 @@
+[]
+module C3983-CONDNFGAPS-NG-NOJUNK-EXISTS-INST-NOMODEL
+  sort SortT{} []
+  sort SortP{} []
+  // two sorts apart from every other: D holds a, E holds e1 and e2
+  sort SortD{} []
+  sort SortE{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortT{} [constructor{}()]
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // a constant of D and two of E, none carrying an attribute; f takes D to E, a function
+  symbol Lbla{}() : SortD{} []
+  symbol Lble1{}() : SortE{} []
+  symbol Lble2{}() : SortE{} []
+  symbol Lblf{}(SortD{}) : SortE{} [function{}()]
+  // each symbol but f has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbls{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lble1{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lble2{}())) []
+  // inj{E, D} has one value at every element of E; no subsort attribute is written
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, inj{SortE{}, SortD{}} (K0:SortE{}))) []
+  // f undoes inj{E, D}
+  axiom{R} \equals{SortE{}, R} (Lblf{}(inj{SortE{}, SortD{}} (X:SortE{})), X:SortE{}) []
+  // e1 and e2 are apart
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lble1{}(), Lble2{}())) []
+  // the no-junk sentence at D has one generator, a
+  axiom{} \or{SortD{}} (Lbla{}(), \bottom{SortD{}}()) [constructor{}()]
+  // r1: check(X, X) => found, of priority 40
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  // r2: check(X, Z) => other (no priority attribute: 50), tried only where r1 does not apply
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []

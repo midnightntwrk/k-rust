@@ -312,7 +312,16 @@ fn a_state_set_leaf_finished_before_the_stop_gains_the_diagnostics_of_later_merg
         panic!("one merged leaf expected: {:#?}", unbounded.leaves);
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
-    assert_eq!(leaf.diagnostics, condition);
+    // The step to `c`, a constructor written with its one-value sentence (form F1), rests on
+    // its count, kk:t400's `one-value` (ruling a8 (1)), beside the diagnostics of `norm-c`'s
+    // condition.
+    let mut diagnostics = vec![
+        k_rust_backend::diagnostic::BackendDiagnostic::ParameterReading(
+            crate::support::ONE_VALUE,
+        ),
+    ];
+    diagnostics.extend(condition);
+    assert_eq!(leaf.diagnostics, diagnostics);
     let mut grew = false;
     for k in 0..unbounded.work {
         let bounded = run(Some(k));

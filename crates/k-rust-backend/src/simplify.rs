@@ -5084,13 +5084,9 @@ fn normalize_injection_equality(
         // Separated injections are apart; the caller reads that through `terms_apart`
         // (R-eq), which states the definedness a refutation requires.
         Some(
-            InjectionEquality::Distinct
-            | InjectionEquality::Unknown
-            | InjectionEquality::Withheld,
+            InjectionEquality::Distinct | InjectionEquality::Unknown | InjectionEquality::Withheld,
         )
-        | None => {
-            Predicate::Equals(left, right)
-        }
+        | None => Predicate::Equals(left, right),
     }
 }
 
@@ -7440,9 +7436,7 @@ fn stated_comparison(
                 | InjectionEquality::Unknown
                 | InjectionEquality::Withheld,
             )
-            | None => {
-                Predicate::Equals(left, right)
-            }
+            | None => Predicate::Equals(left, right),
         };
         return Some(if value == equal_when_true {
             equality
@@ -9845,7 +9839,7 @@ fn simplify_root(
         apply_theory_noting_cuts::<FunctionTheory>(
             definition,
             term,
-            known_predicates,
+            assumptions,
             options,
             active_conditions,
             solver,
@@ -9883,7 +9877,7 @@ fn simplify_root(
     let simplification_scan = match apply_theory_noting_cuts::<SimplificationTheory>(
         definition,
         term,
-        known_predicates,
+        assumptions,
         options,
         active_conditions,
         solver,
@@ -9993,7 +9987,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                        point: symbol.attributes.constructor_count_point(),
                         term: term.clone(),
                     }
                     .into());
@@ -10164,7 +10158,27 @@ fn unspecified_function_scan(
         },
     };
     let diagnostics = diagnostic::mark();
+    // The evaluation of the attempt that applied with a result other than the subject.
     let mut opened = None;
+    // Whether an attempt of the scan applied. The scan ends with the equation that applied, but
+    // may first try other equations at the application, each a probe for a decision about it
+    // only: whether a non-executable sibling may apply, the readings of the order, a tie
+    // (`scan::note_tie`). A probe is nested in the attempt that applied, which is still open,
+    // and is removed when it returns, what it read read by that attempt
+    // (`UnspecifiedEvaluation`); it gives an applied result nothing and leaves the evaluation's
+    // history as it was. Its `requires` is decided without the console, as every attempt's is,
+    // and it has no lineage, so it has no console effect to undo.
+    let mut applied = false;
+    // What the probes that did not apply read, and the lowest depth below them an undecided
+    // one was contingent on, as the history notes an attempt's. A probe can keep the scan from
+    // ending applied (a non-executable sibling that may apply blocks it, as may the readings
+    // of the order): the application is then left unevaluated on the probes' outcomes, so
+    // these are added to the history it rests on. Where the scan ends applied they are
+    // dropped: the value rests on the equation that applied, not on a probe.
+    let mut probed = Reads::default();
+    let mut probed_contingent = None;
+    // The equation whose attempt applied, not as a probe.
+    let mut applied_rule: Option<Arc<RewriteRule>> = None;
     // The equations this scan does not try, read before the scan adds to them: those it adds
     // are tried in it.
     let excluded = if crate::coverage::records_guards() {
@@ -10176,8 +10190,9 @@ fn unspecified_function_scan(
         known_predicates,
         options,
         excluded: &excluded,
+        path_condition_empty: assumptions.path_condition.is_empty(),
     };
-    let scan = scan_term_theory::<FunctionTheory>(
+    let mut scan = scan_term_theory::<FunctionTheory>(
         definition,
         term,
         indeterminate,
@@ -10192,6 +10207,7 @@ fn unspecified_function_scan(
             {
                 return Ok(EquationAttempt::Recurred);
             }
+            let probe = applied;
             let evaluation = UnspecifiedEvaluation::enter(term);
             let attempt = apply_equation(
                 definition,
@@ -10204,6 +10220,31 @@ fn unspecified_function_scan(
                 set_aside,
                 applied_instance,
             )?;
+            if probe {
+                return Ok(match attempt {
+                    // The application itself, not stated empty: no value, as below.
+                    EquationAttempt::Applied(result)
+                        if result.term == *term
+                            && !result
+                                .conjoined()
+                                .any(|predicate| *predicate == Predicate::False) =>
+                    {
+                        probed.merge(&evaluation.reads_below(), usize::MAX);
+                        EquationAttempt::Recurred
+                    }
+                    EquationAttempt::Applied(result) => EquationAttempt::Applied(result),
+                    EquationAttempt::Indeterminate(reason) => {
+                        probed_contingent =
+                            min_depth(probed_contingent, evaluation.contingent_cut());
+                        probed.merge(&evaluation.reads_below(), usize::MAX);
+                        EquationAttempt::Indeterminate(reason)
+                    }
+                    attempt => {
+                        probed.merge(&evaluation.reads_below(), usize::MAX);
+                        attempt
+                    }
+                });
+            }
             match attempt {
                 // The `requires` holds, with whatever it reached left as it is, so it holds for
                 // every value of what it reached; the attempt goes on in the lineage, which
@@ -10224,6 +10265,8 @@ fn unspecified_function_scan(
                         history.excluded.push(Arc::clone(rule));
                         return Ok(EquationAttempt::Recurred);
                     }
+                    applied = true;
+                    applied_rule = Some(Arc::clone(rule));
                     Ok(EquationAttempt::Applied(result))
                 }
                 // An undecided `requires` keeps the application unevaluated; if what it reached
@@ -10243,6 +10286,20 @@ fn unspecified_function_scan(
             }
         },
     )?;
+    // A value the scan took from a probe (a non-executable sibling that applies beside the owise
+    // equation under kk:t214-eq-nonexec-owise's `in-order`, `scan::scan_term_theory`) is no
+    // attempt of this evaluation's: the probe's attempt was removed when it returned, and the
+    // open evaluation is the owise equation's, which states nothing there. So the application
+    // is left unevaluated on the probes' outcomes, as where the sibling only may apply: sound,
+    // and weaker than the sibling's value (an evaluation that would carry the sibling's attempt
+    // is not built here).
+    if let TheoryScan::Applied(_, rule) = &scan
+        && !applied_rule
+            .as_ref()
+            .is_some_and(|applied| Arc::ptr_eq(applied, rule))
+    {
+        scan = TheoryScan::Blocked;
+    }
     if let TheoryScan::Applied(result, rule) = scan {
         let step = if term.attributes().variables.is_empty() && result.is_unconditional() {
             RootStep::DeterminedFunctionStep
@@ -10258,6 +10315,8 @@ fn unspecified_function_scan(
         });
         return Ok(ControlFlow::Break((*result, step, Some(rule), unspecified)));
     }
+    history.reads.merge(&probed, usize::MAX);
+    history.contingent = min_depth(history.contingent, probed_contingent);
     // The evaluation ends with the application unevaluated. If an attempt failed in it, it is
     // recorded with what it read, for later evaluations that would read the same.
     if !history.excluded.is_empty() && !history.exhausted {
@@ -10763,8 +10822,10 @@ fn unspecified_reuse() -> bool {
 #[derive(Default)]
 struct UnspecifiedStack {
     entries: Vec<StackEntry>,
-    /// The depth of each entry's application; an application is entered only when it is not on
-    /// the stack, so each has one depth.
+    /// The depth of the innermost entry of each application. Evaluation enters an application
+    /// only when it is not on the stack; the one entry nested in another of its own application
+    /// is a probe of a sibling of the equation that applied there (`scan::note_tie`), which
+    /// hides the outer entry until it is removed ([`StackEntry::shadows`]).
     depths: FxHashMap<Term, usize>,
     /// At each depth, the prefix of the entry last removed there, which an entry for the same
     /// application on the same prefix shares, so that equal prefixes are mostly one object.
@@ -10784,6 +10845,10 @@ struct StackEntry {
     cuts: Vec<(Term, usize)>,
     prefix: Arc<StackPrefix>,
     reads: Reads,
+    /// The depth of the entry below of the same application that this one hides, if any: the
+    /// application's depth again once this entry is removed, so an occurrence the outer
+    /// attempt's lineage reaches later is still found on the stack.
+    shadows: Option<usize>,
 }
 
 /// The applications on the evaluation stack from the bottom up to one entry, as a list sharing
@@ -10859,13 +10924,14 @@ impl UnspecifiedEvaluation {
                     below,
                 }),
             };
+            let shadows = stack.depths.insert(application.clone(), depth);
             stack.entries.push(StackEntry {
                 application: application.clone(),
                 cuts: Vec::new(),
                 prefix,
                 reads: Reads::default(),
+                shadows,
             });
-            stack.depths.insert(application.clone(), depth);
             Self { depth }
         })
     }
@@ -10990,7 +11056,17 @@ impl Drop for UnspecifiedEvaluation {
             let mut reads = Reads::default();
             for (depth, entry) in entries.drain(start..).enumerate() {
                 let depth = start + depth;
-                depths.remove(&entry.application);
+                // The application is at the depth of the entry this one hid, if that entry
+                // stays; an entry hidden that is removed here too was itself handled first.
+                match entry.shadows {
+                    Some(below) if below < start => {
+                        depths.insert(entry.application.clone(), below);
+                    }
+                    Some(_) => {}
+                    None => {
+                        depths.remove(&entry.application);
+                    }
+                }
                 if vacated.len() <= depth {
                     vacated.resize(depth + 1, None);
                 }
@@ -11619,16 +11695,18 @@ fn cacheable_equation_head(definition: &BackendDefinition, term: &Term) -> bool 
 fn apply_theory<K: TermTheory>(
     definition: &BackendDefinition,
     term: &Term,
-    known_predicates: &[Predicate],
+    assumptions: &TermAssumptions<'_>,
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
     indeterminate: &mut IndeterminateAttempts,
 ) -> SimplifyResult<TheoryScan<K>> {
+    let known_predicates = assumptions.predicates;
     let untried = UntriedGuards {
         known_predicates,
         options,
         excluded: &[],
+        path_condition_empty: assumptions.path_condition.is_empty(),
     };
     scan_term_theory::<K>(
         definition,
@@ -11663,7 +11741,7 @@ fn apply_theory<K: TermTheory>(
 fn apply_theory_noting_cuts<K: TermTheory>(
     definition: &BackendDefinition,
     term: &Term,
-    known_predicates: &[Predicate],
+    assumptions: &TermAssumptions<'_>,
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
@@ -11674,17 +11752,19 @@ fn apply_theory_noting_cuts<K: TermTheory>(
         return apply_theory::<K>(
             definition,
             term,
-            known_predicates,
+            assumptions,
             options,
             active_conditions,
             solver,
             indeterminate,
         );
     }
+    let known_predicates = assumptions.predicates;
     let untried = UntriedGuards {
         known_predicates,
         options,
         excluded: &[],
+        path_condition_empty: assumptions.path_condition.is_empty(),
     };
     scan_term_theory::<K>(
         definition,
@@ -11950,7 +12030,8 @@ fn instances_to_scan<'r>(
         (EquationRule<'r>, Vec<Instance>, SetAsideRequires),
     >,
 > {
-    let (rule, instances) = equation_instances(definition, rule, term, known_predicates);
+    let (rule, instances) =
+        equation_instances_counting(definition, rule, term, known_predicates, CountsAsked::Used);
     if !matches!(instances, EquationInstances::NotMatched(_)) {
         // The left-hand side matched, or its matching is undecided: whatever the scan then
         // decides, the equation competed at this application (`crate::coverage`).
@@ -12148,7 +12229,13 @@ fn apply_literal_equation_instance(
             ConditionIndeterminacy::ImplicationIndeterminate,
         ));
     }
-    match classify_equation_instance(rule, term, substitution, Bindings::Forced) {
+    match classify_equation_instance(
+        rule,
+        term,
+        substitution,
+        Bindings::Forced,
+        CountsAsked::Matched,
+    ) {
         Instance::Usable(substitution) => {
             if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
                 return attempt;
@@ -12168,6 +12255,7 @@ fn apply_literal_equation_instance(
                 rule,
                 term,
                 instance,
+                crate::matching::OwedCounts::none(),
                 known_predicates,
                 options,
                 active_conditions,
@@ -12344,7 +12432,8 @@ pub(crate) enum Instance {
     /// (`matching::instance_missing_one_value`, constructor-term-value-count in a strict run):
     /// every use of the equation stops there, naming the point, at the subject, as
     /// [`hookless_equation_attempt`] stops at a hookless literal. Work that withholds the point
-    /// reads [`Self::NonFunctionalBinding`] instead.
+    /// reads [`Self::NonFunctionalBinding`] instead. The function scan asks a constructor's count
+    /// not here but where the instance's outcome rests on it ([`owed_counts_verdict`]).
     Open {
         point: crate::open_point::OpenPoint,
         term: Term,
@@ -12401,6 +12490,33 @@ pub(crate) fn equation_instances<'r>(
     rule: &'r RewriteRule,
     term: &Term,
     known_predicates: &[Predicate],
+) -> (EquationRule<'r>, EquationInstances) {
+    equation_instances_counting(
+        definition,
+        rule,
+        term,
+        known_predicates,
+        CountsAsked::Matched,
+    )
+}
+
+/// Where an instance's constructor counts (`matching::instance_one_value_owing`) are asked.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CountsAsked {
+    /// Where the instance is classified, before anything is decided of it.
+    Matched,
+    /// Where its outcome rests on them, once its `requires` is decided
+    /// ([`apply_equation_instance`]): the function scan's.
+    Used,
+}
+
+/// [`equation_instances`], asking the instances' constructor counts as `counts` says.
+fn equation_instances_counting<'r>(
+    definition: &BackendDefinition,
+    rule: &'r RewriteRule,
+    term: &Term,
+    known_predicates: &[Predicate],
+    counts: CountsAsked,
 ) -> (EquationRule<'r>, EquationInstances) {
     let rule = match rename_apart(rule, &term.attributes().variables, known_predicates) {
         Some((renamed, _)) => EquationRule::Renamed(Box::new(renamed)),
@@ -12465,7 +12581,13 @@ pub(crate) fn equation_instances<'r>(
     let instances = substitutions
         .into_iter()
         .map(|(substitution, collection_bindings)| {
-            classify_equation_instance(&rule, term, substitution, bindings.max(collection_bindings))
+            classify_equation_instance(
+                &rule,
+                term,
+                substitution,
+                bindings.max(collection_bindings),
+                counts,
+            )
         })
         .chain(undecided.then_some(Instance::Undecided))
         .collect();
@@ -12478,6 +12600,7 @@ fn classify_equation_instance(
     term: &Term,
     substitution: Substitution,
     bindings: Bindings,
+    counts: CountsAsked,
 ) -> Instance {
     if substitution
         .keys()
@@ -12508,9 +12631,19 @@ fn classify_equation_instance(
         // evaluator would use: the instance uses a binding twice or in a predicate, and is the
         // equation's instance with the bound pattern written in place of the variable only
         // where that pattern denotes at most one element. Where the run's scope stopped at the
-        // fact, taking no reading, the instance stops there ([`Instance::Open`]).
+        // fact, taking no reading, the instance stops there ([`Instance::Open`]). Where the
+        // counts are asked once the instance is decided ([`CountsAsked::Used`]), only a fact
+        // missing whatever a constructor's reading says is asked here.
         let stops = crate::open_point::stops();
-        if crate::matching::instance_missing_one_value(rule, &substitution).is_none() {
+        let missing = match counts {
+            CountsAsked::Matched => {
+                crate::matching::instance_missing_one_value(rule, &substitution)
+            }
+            CountsAsked::Used => {
+                crate::matching::instance_one_value_owing(rule, &substitution).err()
+            }
+        };
+        if missing.is_none() {
             Instance::Usable(substitution)
         } else if let Some(point) = crate::open_point::stopped_since(&stops) {
             Instance::Open {
@@ -12542,17 +12675,62 @@ fn apply_equation_instance(
     if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
         return attempt;
     }
+    // The constructor counts the instance owes, asked where its outcome rests on them
+    // ([`owed_counts_verdict`]). The classification asked a fact missing whatever their readings
+    // say ([`CountsAsked::Used`]).
+    let owed = crate::matching::instance_counts_owed(rule, &substitution)
+        .unwrap_or_else(|_| crate::matching::OwedCounts::none());
     let instance = equation_instance(definition, rule, term, substitution)?;
     apply_prepared_equation_instance(
         definition,
         rule,
         term,
         instance,
+        owed,
         known_predicates,
         options,
         active_conditions,
         solver,
     )
+}
+
+/// How the verdict of an instance's `requires` answers the constructor counts the instance owes
+/// (`owed`, [`crate::matching::instance_counts_owed`]): a verdict that it holds uses the
+/// instance, and a refutation where `owed.refutation_rests` rests on them, so each asks them: read,
+/// the verdict is kept; a strict run stops at the first not taken, naming `term`; and work that
+/// withholds the point leaves the binding unjustified
+/// ([`ConditionIndeterminacy::NonFunctionalBinding`]). Any other verdict asks nothing: a
+/// refutation that carries to every element of the bound patterns holds in every reading of
+/// their counts, and an undecided verdict decides nothing (ruling a8, the equation-instance site
+/// of kk:t400-ctor-functional).
+#[inline(never)]
+fn owed_counts_verdict(
+    owed: crate::matching::OwedCounts,
+    term: &Term,
+    verdict: EquationCondition,
+) -> SimplifyResult<EquationCondition> {
+    let rests = match verdict {
+        EquationCondition::Satisfied(_) => true,
+        EquationCondition::Refuted => owed.refutation_rests,
+        EquationCondition::Indeterminate(_) => false,
+    };
+    if !rests || owed.resting.is_empty() {
+        return Ok(verdict);
+    }
+    let stops = crate::open_point::stops();
+    if crate::matching::missing_constructor_one_value(&owed.resting).is_none() {
+        Ok(verdict)
+    } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+        Err(SimplificationError::OpenPoint {
+            point,
+            term: term.clone(),
+        }
+        .into())
+    } else {
+        Ok(EquationCondition::Indeterminate(
+            ConditionIndeterminacy::NonFunctionalBinding,
+        ))
+    }
 }
 
 /// The attempt of the equation `rule` at `term` under `substitution` where the instance rests on
@@ -12701,6 +12879,7 @@ fn apply_prepared_equation_instance(
     rule: &RewriteRule,
     term: &Term,
     instance: EquationInstance,
+    owed: crate::matching::OwedCounts,
     known_predicates: &[Predicate],
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
@@ -12726,6 +12905,7 @@ fn apply_prepared_equation_instance(
         active_conditions,
         solver,
     )?;
+    let verdict = owed_counts_verdict(owed, term, verdict)?;
     let matched = match requires_reading_verdict(rule, term, verdict)? {
         EquationCondition::Satisfied(matched) => matched,
         EquationCondition::Refuted => return Ok(EquationAttempt::ContextDependent),

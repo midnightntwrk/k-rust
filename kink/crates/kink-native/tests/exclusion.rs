@@ -631,20 +631,21 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let builtin = std::fs::read_to_string(backend.join("src/builtin.rs")).unwrap();
     let float = std::fs::read_to_string(backend.join("src/builtin/float.rs")).unwrap();
     let chosen = function(&builtin, "chosen_value");
-    let mixed = function(&float, "mixed_destination");
     let of = function(
         &float[float
             .find("impl BinaryOperation {")
             .expect("BinaryOperation")..],
         "of",
     );
-    let zeros = function(&float, "signed_zeros");
     // The decided t143 rows: floatrows' two helpers are gone from `builtin/float.rs`; rel22:
-    // `nan_sign` is gone too.
+    // `nan_sign` is gone too; T523MINMAX: `mixed_destination` and `signed_zeros`
+    // (`K_RUST_MIN_MAX_HOOKS`).
     for gone in [
         "special_operand_outside_domain",
         "zero_difference",
         "nan_sign",
+        "mixed_destination",
+        "signed_zeros",
     ] {
         assert!(!float.contains(&format!("fn {gone}(")), "{gone}");
     }
@@ -655,7 +656,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
     // arm and the `zero_difference` disjunct (`mixed_destination`'s -> 884dd9d7 at FLOATBATCH, its
-    // early return at `MIXED_FORMAT_HOOKS`); -> adce228c at the decided String rows, the
+    // early return at `MIXED_FORMAT_HOOKS`; -> e6f440ba at k-rust's T523MINMAX, which names only
+    // the operands of one value or two NaNs, kk:t523-float-max-min (5): over two that differ
+    // the value is the selected operand, no class; still only `FLOAT.min` and `FLOAT.max`, so
+    // the derived list is unchanged); -> adce228c at the decided String rows, the
     // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
     // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
@@ -677,43 +681,36 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
     // adds `FLOAT.abs` and `FLOAT.neg` of a NaN; -> f7e3a96f again at the decided t143 rows,
     // which removes them: GAP K6's text, `FLOAT.sign` alone; gone at rel22, with `chosen_value`'s
-    // arm that called it); a changed text needs the hook list re-derived from it.
-    let digests = [
-        ("chosen_value", chosen),
-        ("float::mixed_destination", mixed),
-        ("BinaryOperation::of", of),
-        ("float::signed_zeros", zeros),
-    ]
-    .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
+    // arm that called it); a changed text needs the hook list re-derived from it. T523MINMAX
+    // (b65915e6 -> fb83d165): `chosen_value`'s two Float fallthrough arms
+    // (`float::mixed_destination`, `float::signed_zeros`) are gone with their helpers and
+    // classes, and its fallthrough is `_ => None` (`K_RUST_MIN_MAX_HOOKS`); no other arm changed.
+    // INTEG8 (a0fd1509 -> 1f4f3627): ONEVALUE's signature and T523MINMAX's removed arms where
+    // both land; no other arm changed.
+    let digests = [("chosen_value", chosen), ("BinaryOperation::of", of)]
+        .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
         digests,
         [
             (
                 "chosen_value",
-                "a0fd15098f5eb686767245c523f9b3c034faac5cea547cbed749c61cce238ce3".to_owned()
-            ),
-            (
-                "float::mixed_destination",
-                "884dd9d74bf127dd0cf97a405efce98ab5181e2d44f5e11d7f54dc8d212a90e1".to_owned()
+                "1f4f3627b8ba1991083d1f6cc02bcc33bfbd51bac194ea7323d0ea7d4cbcca2e".to_owned()
             ),
             (
                 "BinaryOperation::of",
                 "7d79eac8ebb73ef293b15f4a731b339f576b74f29b3b93de85080b52d0b20eca".to_owned()
             ),
-            (
-                "float::signed_zeros",
-                "4f3a6a28b4aa2a95fb9ef1d2c1b87a638bec25f8f459507ba5d48191a90566ff".to_owned()
-            ),
         ]
     );
-    // The fallthrough arms are exactly the two Float helpers (floatrows added two more, and
-    // the decided t143 rows removed them; rel22 removed `nan_sign`'s).
+    // The fallthrough arm classifies nothing (floatrows added two Float helpers and the decided
+    // t143 rows removed them; rel22 removed `nan_sign`'s; T523MINMAX the last two).
     assert!(
-        chosen.contains("_ if float::mixed_destination(hook, arguments).is_some() =>")
+        chosen.contains("        _ => None,\n    }?;")
+            && !chosen.contains("mixed_destination")
+            && !chosen.contains("signed_zeros")
             && !chosen.contains("nan_sign")
             && !chosen.contains("special_operand_outside_domain")
-            && !chosen.contains("zero_difference")
-            && chosen.contains("            float::signed_zeros(hook, arguments),\n        ),"),
+            && !chosen.contains("zero_difference"),
         "{chosen}"
     );
     // HM-10d: a served outcome's class is the provider's, before any arm, and no arm names a
@@ -750,19 +747,12 @@ fn implementation_chosen_hooks_are_k_rusts() {
         "{hooks:?} {served:?}"
     );
     hooks.extend(served);
-    assert!(mixed.contains("BinaryOperation::of(hook)?"), "{mixed}");
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
-    // FLOATBATCH: `mixed_destination` returns `None` at a hook of `MIXED_FORMAT_HOOKS` before it
-    // reads an operand, so of `BinaryOperation::of`'s six only `FLOAT.min` and `FLOAT.max` are
-    // classified; the other four are `K_RUST_MIXED_FORMAT_ROW_HOOKS`.
-    assert!(
-        mixed.contains(
-            "    BinaryOperation::of(hook)?;\n    if MIXED_FORMAT_HOOKS.contains(&hook) {\n        return None;\n    }\n"
-        ),
-        "{mixed}"
-    );
-    let (row, classified): (BTreeSet<_>, BTreeSet<_>) = operations
+    // FLOATBATCH: of `BinaryOperation::of`'s six, the four of `MIXED_FORMAT_HOOKS` are
+    // `K_RUST_MIXED_FORMAT_ROW_HOOKS`; T523MINMAX: the other two, `minFloat` and `maxFloat`,
+    // are classified nowhere either (`K_RUST_MIN_MAX_HOOKS`).
+    let (row, rest): (BTreeSet<_>, BTreeSet<_>) = operations
         .into_iter()
         .partition(|hook| k_rust_backend::builtin::MIXED_FORMAT_HOOKS.contains(&hook.as_str()));
     assert_eq!(
@@ -773,17 +763,17 @@ fn implementation_chosen_hooks_are_k_rusts() {
             .collect::<BTreeSet<_>>()
     );
     assert_eq!(
-        classified,
-        ["FLOAT.max".to_owned(), "FLOAT.min".to_owned()].into()
+        rest,
+        K_RUST_MIN_MAX_HOOKS
+            .map(str::to_owned)
+            .into_iter()
+            .collect::<BTreeSet<_>>()
     );
-    hooks.extend(classified);
+    for hook in &rest {
+        assert!(!hooks.contains(hook), "{hook}: picks no value");
+    }
     // rel22: `FLOAT.sign` is classified nowhere ([`K_RUST_NAN_LITERAL_HOOKS`]).
     assert!(!chosen.contains("FLOAT.sign"), "{chosen}");
-    assert!(
-        zeros.contains(r#"if !matches!(hook, "FLOAT.min" | "FLOAT.max") {"#),
-        "{zeros}"
-    );
-    hooks.extend(["FLOAT.min".to_owned(), "FLOAT.max".to_owned()]);
     // The decided t143 rows: the hooks floatrows added left the classifier's set again.
     // (`FLOAT.div` and `FLOAT.sub`, whose rows floatrows widened, stay `BinaryOperation::of`'s.)
     for hook in K_RUST_FLOATROWS_HOOKS {
@@ -974,7 +964,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // v11 the byte conversions whose map the registry decides, since rel22 `signFloat`, a
     // decided point a run records, since FLOATBATCH the four mixed-format arithmetic hooks, a
     // decided point a run records, since PENDROWS `Base2String`, whose letter case is a decided
-    // point a run records and which off its radix domain has no value in every model, and no
+    // point a run records and which off its radix domain has no value in every model, since
+    // T523MINMAX `minFloat` and `maxFloat`, which pick no value anywhere, and no
     // other (`RangeMap`'s `choice`, off from the RANGEMAP sweep, is back since rel25 as a k-rust
     // class).
     let census = IMPLEMENTATION_CHOSEN_HOOKS
@@ -993,6 +984,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         .chain(K_RUST_NAN_LITERAL_HOOKS)
         .chain(K_RUST_MIXED_FORMAT_ROW_HOOKS)
         .chain(K_RUST_RADIX_STRING_HOOKS)
+        .chain(K_RUST_MIN_MAX_HOOKS)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
@@ -1321,6 +1313,19 @@ const K_RUST_NAN_LITERAL_HOOKS: [&str; 1] = ["FLOAT.sign"];
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_MIXED_FORMAT_ROW_HOOKS: [&str; 4] =
     ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div"];
+
+/// The hooks k-rust's T523MINMAX lanes took out of `chosen_value`: `minFloat` and `maxFloat`.
+/// Over two formats (kk:t821-float-max-min-formats, settled) the value is the selected operand
+/// where the finite values differ, and one of the two data, unnamed and no open point, at one
+/// value, so the class `float-destination` and `float::mixed_destination` went; at a format's
+/// two zeros (kk:t814-float-max-min-zero (4), settled) the value is a zero whose sign the text
+/// does not state, one datum of the two and no open point, so the class `signed-zero` and
+/// `float::signed_zeros` went. k-rust leaves each such application unevaluated, defined, and
+/// picks nothing. kink re-derived its lists from it: the two are off
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`),
+/// and the census, which never read them (they were k-rust classes, judged by a run's list), is
+/// the 501f18b9 one less them (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_MIN_MAX_HOOKS: [&str; 2] = ["FLOAT.min", "FLOAT.max"];
 
 /// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
 /// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`

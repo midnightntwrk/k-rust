@@ -35,8 +35,28 @@
 #   The count of the c-term, as at c761 (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30): abs
 #   is total and L one element under both t90 readings, so under every assignment of t143 and t90 go
 #   steps to a final c-term c(v); under kk:t400-ctor-functional's at-least-one c's written one-value
-#   axiom keeps its at-least part alone, so c(v) may denote {e1, e2}, and t400 joins the open set. Under
-#   one-value, the registry's decided default, the default end is the one above.
+#   axiom keeps its at-least part alone, and c carries functional{}(): where that attribute states nothing
+#   too (t397's stated-laws-only), c(v) may denote {e1, e2}, in one model go reaching e1 alone and in
+#   another e2 alone, so t397 and t400 join the open set (next paragraph). Under one-value, the
+#   registry's decided default, the default end is the one above.
+#   t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15; T400K2). Under t400's at-least-one
+#   the at-most part of a written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1),
+#   (4)), so the one sentence left that can bound a selected symbol's count from above is its
+#   functional{}() attribute, kk:t397-functional-attribute-alone's point. Here every symbol whose count
+#   can part the end carries functional{}(). Under t397's decided reading functional-axiom (parameter
+#   functional-attribute-meaning) the attribute states that symbol's one value at every argument, as
+#   though that sentence were written, so with t400 at at-least-one the term is one element and the end
+#   is the [default_end]'s; under stated-laws-only the attribute states nothing, and at at-least-one the
+#   pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone moves the end
+#   the same way: one-value states the one value, at-least-one does not. So each point moves the end at
+#   some assignment of the other (the open-set test of
+#   native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
+#   non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
+#   kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value, the
+#   end is the [default_end] below. (An earlier reading here held that functional{}() beside a written
+#   one-value axiom is not t397's point; that holds under one-value only, where the written axiom bounds
+#   the count, and not under at-least-one.) This paragraph is the same in every control T400K2 opens on
+#   both points.
 #   What this control tells. p20x4 has more bits of precision than its largest exponent (N = 20 > emax
 #   = 7), so T = (2^(N+1) - 1) * 2^(emax - N) has a power of a negative exponent: a reader that states
 #   the threshold by 2^(emax - N + 1) as an integer has no T here (FLOATFMT-K: fOverT). One that leaves T

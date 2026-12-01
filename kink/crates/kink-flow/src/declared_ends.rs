@@ -660,6 +660,23 @@ impl KEnds {
             .any(|end| end.incomplete && end.item == item)
     }
 
+    /// Whether the flow declares some end `incomplete`: only then can a run end in a ticket.
+    #[must_use]
+    pub fn declares_incomplete(&self) -> bool {
+        self.ends.iter().any(|end| end.incomplete)
+    }
+
+    /// The ends the flow declares `incomplete`, by item, in the order written: what tier 1's
+    /// context names of the ticket rule (`search::session`), on which every pair at one depends.
+    #[must_use]
+    pub fn incomplete_items(&self) -> Vec<&str> {
+        self.ends
+            .iter()
+            .filter(|end| end.incomplete)
+            .map(|end| end.item.as_str())
+            .collect()
+    }
+
     /// The reason `function` gives at `end`, as a term: its value, where the evaluation ends at a
     /// term that no longer applies the function.
     fn reason_term(&self, end: &Pattern, function: &Function) -> Answer<Pattern> {
@@ -821,6 +838,32 @@ fn variable(sort: &k_rust::kore::ast::Sort, fresh: &mut usize) -> Pattern {
 }
 
 impl crate::admit::AdmittedSpec {
+    /// The ticket a run answers with at `ends`, its ends where no rule applies as the flow's
+    /// second slot projects them (`crate::projected::project`): the first of them, in the order
+    /// given, whose declared class is of an end the flow declares incomplete
+    /// (`crate::expect::incomplete_end`), as `(end, ticket text)`. The classes are this, the
+    /// baseline, definition's own declared-end functions' ([`Self::declared_ends`]): the one
+    /// observer for a baseline's row (`incomplete`), a mutant's ends (`search::waived`) and
+    /// kink-campaign's `TicketJudge` (`crate::results::BaselineRunner`), so an edit of a declared
+    /// end's function changes no class. `None` where the flow declares no incomplete end, or no
+    /// declared end reads them.
+    #[must_use]
+    pub fn ticket(
+        &self,
+        renderer: &crate::evidence::Renderer,
+        ends: &[Pattern],
+    ) -> Option<(String, Option<String>)> {
+        let own = self
+            .ends
+            .as_deref()
+            .filter(|own| own.declares_incomplete())?;
+        let classes = self.declared_ends(renderer, ends, &self.result.not_compared)?;
+        classes.iter().find_map(|class| {
+            crate::expect::incomplete_end(class, &|item| own.incomplete(item))
+                .map(|(end, text)| (end.clone(), text.clone()))
+        })
+    }
+
     /// The declared class of each of `ends` (each where no rule applies, as the slot compares
     /// it, each cell of `not_compared` `\top` of its sort): the front end's renderer's where it
     /// reads declared ends (`FlowManifest::end_renderer`), else the flow's own `[[end]]`'s

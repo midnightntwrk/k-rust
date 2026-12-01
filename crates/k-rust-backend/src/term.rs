@@ -226,6 +226,149 @@ pub enum OneValue {
     AtMost,
 }
 
+/// What fixes how many elements the applications a rewrite rule's right side writes of symbols
+/// kk:t400-ctor-functional's reader's test selects denote ([`Term::written_selected_count`]):
+/// the readings `open_point::value_count_reading` chooses at their symbols, each asked by the
+/// step (`open_point::written_successor_count_stop`).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct WrittenSelectedCount {
+    /// Some application's count rests on kk:t397's `functional-axiom`.
+    pub(crate) functional_axiom: bool,
+    /// Some application's count rests on kk:t400's `one-value`.
+    pub(crate) one_value: bool,
+}
+
+impl WrittenSelectedCount {
+    /// The count of one application of `symbol`, `None` where the reader's test does not select
+    /// it.
+    fn of(symbol: &Symbol) -> Option<Self> {
+        use crate::open_point::ValueCountReading;
+        if !symbol.attributes.t400_selected {
+            return None;
+        }
+        let reading = symbol.attributes.value_count_reading();
+        Some(Self {
+            functional_axiom: reading == Some(ValueCountReading::FunctionalAxiom),
+            one_value: reading == Some(ValueCountReading::ConstructorOneValue),
+        })
+    }
+
+    /// The count of the applications counted by `count` and by `found`.
+    fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
+        match (count, found) {
+            (Some(count), Some(found)) => Some(Self {
+                functional_axiom: count.functional_axiom || found.functional_axiom,
+                one_value: count.one_value || found.one_value,
+            }),
+            (count, None) => count,
+            (None, found) => found,
+        }
+    }
+
+    /// The readings the count rests on, `functional-axiom` first.
+    pub(crate) fn readings(self) -> impl Iterator<Item = crate::open_point::ValueCountReading> {
+        use crate::open_point::ValueCountReading;
+        [
+            self.functional_axiom
+                .then_some(ValueCountReading::FunctionalAxiom),
+            self.one_value
+                .then_some(ValueCountReading::ConstructorOneValue),
+        ]
+        .into_iter()
+        .flatten()
+    }
+}
+
+/// The readings a decision owes where it reads applications of constructors whose at most one
+/// value rests on a reading ([`SymbolAttributes::one_value_rests_on_constructor_reading`]) as
+/// denoting at most one element, gathered by a walk that asks nothing (ruling a8, which sites
+/// ask t400 (3)). A walk that decides whether a term denotes at most one element may still
+/// decline for a reason that rests on no reading: a node further on that is not functional, an
+/// effect, a budget. A decline relies on nothing, so it records nothing and never stops a
+/// strict run. The walk gathers what it owes here and the site asks it ([`Self::read`]) only
+/// where it takes the answer that rests on one value.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ConstructorCountAsks {
+    /// Some application's at most one value rests on kk:t397's `functional-axiom`.
+    functional_axiom: bool,
+    /// Some application's at most one value rests on kk:t400's `one-value`.
+    one_value: bool,
+}
+
+impl ConstructorCountAsks {
+    /// What reading an application of `symbol` read as at most one element owes: nothing where
+    /// its at most one value rests on no constructor reading.
+    #[must_use]
+    pub(crate) fn of_symbol(symbol: &SymbolAttributes) -> Self {
+        use crate::open_point::ValueCountReading;
+        let reading = symbol.constructor_count_reading();
+        Self {
+            functional_axiom: reading == Some(ValueCountReading::FunctionalAxiom),
+            one_value: reading == Some(ValueCountReading::ConstructorOneValue),
+        }
+    }
+
+    /// Whether nothing is owed.
+    #[must_use]
+    pub(crate) fn owes_nothing(self) -> bool {
+        !self.functional_axiom && !self.one_value
+    }
+
+    /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
+    /// `functional-axiom`, a reading of another parameter.
+    #[must_use]
+    pub(crate) fn owes_one_value_alone(self) -> bool {
+        self.one_value && !self.functional_axiom
+    }
+
+    /// What both owe.
+    #[must_use]
+    pub(crate) fn join(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+            one_value: self.one_value || other.one_value,
+        }
+    }
+
+    /// Asks each reading owed, `functional-axiom` first, as
+    /// [`SymbolAttributes::constructor_one_value_read`] asks it of one symbol: a default-mode
+    /// run takes and records it, a strict run stops at the first it does not name, and work
+    /// that must hold in every reading answers no. True, asking nothing, where nothing is owed.
+    /// Called only where the site takes the answer that rests on one value.
+    #[must_use]
+    pub(crate) fn read(self) -> bool {
+        use crate::open_point::{Answer, ValueCountReading, constructor_one_value_answer};
+        [
+            self.functional_axiom
+                .then_some(ValueCountReading::FunctionalAxiom),
+            self.one_value
+                .then_some(ValueCountReading::ConstructorOneValue),
+        ]
+        .into_iter()
+        .flatten()
+        .all(|reading| constructor_one_value_answer(reading) == Answer::Read)
+    }
+
+    /// [`Self::read`] at a site whose weaker statement holds in every reading of the count
+    /// (`open_point::value_count_decides_symbolically`): a default-mode scope takes and records
+    /// each reading owed, and anywhere else (strict, work no run answers with, a named
+    /// `at-least-one`) the answer is no without stopping, the site keeping its weaker statement.
+    /// True, asking nothing, where nothing is owed.
+    #[must_use]
+    pub(crate) fn read_symbolically(self) -> bool {
+        use crate::open_point::{ValueCountReading, value_count_decides_symbolically};
+        [
+            self.functional_axiom
+                .then_some(ValueCountReading::FunctionalAxiom),
+            self.one_value
+                .then_some(ValueCountReading::ConstructorOneValue),
+        ]
+        .into_iter()
+        .flatten()
+        .all(value_count_decides_symbolically)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,
@@ -586,10 +729,33 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// kk:t400-ctor-functional's reader's test selects the symbol ([ruling.kore] (3),
+    /// `definition::t400_scope`): it is declared by a symbol sentence, not a hooked-symbol
+    /// sentence, with a result sort other than `SortK`, and carries none of `function{}()`,
+    /// `sortInjection{}()`, `anywhere{}()`, `macro{}()`, `macro-rec{}()`, `alias{}()` and
+    /// `alias-rec{}()`. Under `one-value`, the registry's default, each of its applications at
+    /// arguments that each denote one element denotes exactly one element; under `at-least-one`
+    /// at least one, a written one-value sentence of it then stating its at-least part alone
+    /// ([ruling.kore] (1), (4)). So how many elements such an application denotes is the
+    /// reading's, and a step whose right side writes one reaches all of them only under
+    /// `one-value` (`Term::written_selected_count`), or, at a symbol also written
+    /// `functional{}()` ([`Self::t400_functional`]), under kk:t397's `functional-axiom`. Not
+    /// part of the declaration: it is read from the definition's sentences once every symbol is
+    /// known, so it is false until then.
+    pub(crate) t400_selected: bool,
+    /// The symbol is [`Self::t400_selected`] and its symbol sentence writes `functional{}()`.
+    /// Under kk:t397-functional-attribute-alone's `functional-axiom` the attribute states
+    /// exactly one value at every argument, as though that sentence were written, so the count
+    /// of its application is fixed whatever kk:t400 reads; under `stated-laws-only` it states
+    /// nothing beyond the written laws, and the count is t400's again. Read with
+    /// `t400_selected`, false until then.
+    pub(crate) t400_functional: bool,
     /// The symbol heads the left side of an equation that carries the axiom attribute
     /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
-    /// every such equation it heads has no requires clause: the scope of
-    /// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` (its (7)). Read by
+    /// every such equation it heads has no requires clause and its sides apply only symbols
+    /// declared with no `function{}()` and with no algebraic or overload attribute (domain
+    /// values allowed): the scope of kk:t818-kore-anywhere-apart's row
+    /// `kore-anywhere-apart` (its (7); `definition::anywhere_equation_in_apart_scope`). Read by
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
@@ -667,6 +833,8 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            t400_selected: false,
+            t400_functional: false,
             anywhere_equated: false,
         }
     }
@@ -677,6 +845,11 @@ impl SymbolAttributes {
     /// attribute, including declarations that also carry `sortInjection`.
     pub(crate) fn declares_constructor(&self) -> bool {
         self.declared_constructor
+    }
+
+    /// The symbol is declared with the KORE `function` attribute, whatever else it carries.
+    pub(crate) fn declares_function(&self) -> bool {
+        self.declared_function
     }
 
     pub fn constructor() -> Self {
@@ -703,6 +876,8 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            t400_selected: false,
+            t400_functional: false,
             anywhere_equated: false,
         }
     }
@@ -815,31 +990,66 @@ impl SymbolAttributes {
             && !self.functional_axiom_alone
     }
 
-    /// The symbol is a declared constructor whose at most one value at every argument no
-    /// written sentence states (form F1): kk:t400-ctor-functional gives its application a value
-    /// in both readings, and at most one only under the default `one-value` (under
-    /// `at-least-one` a constructor term may denote several elements). In a kompiled text
-    /// every constructor but the prelude's `kseq` and `dotk` has its F1 sentence written. A step
-    /// that uses that at most one value asks the reading where it does
-    /// ([`Self::has_one_value`] with [`OneValue::AtMost`],
-    /// `open_point::rests_on_constructor_one_value`); where the symbol is also declared
-    /// `functional{}()` it asks kk:t397's `functional-axiom` beside it.
+    /// The symbol is a declared constructor whose at most one value at every argument nothing
+    /// but kk:t400-ctor-functional's reading states: no written sentence states it (form F1),
+    /// or one does and the row's reader's test selects the symbol ([`Self::t400_selected`]).
+    /// The row gives its application a value in both readings, and at most one only under the
+    /// default `one-value` (under `at-least-one` a constructor term may denote several
+    /// elements). At a selected symbol a written F1 sentence states its at-least part alone
+    /// under `at-least-one` ([ruling.kore] (1), (4)), so its at most one value is the row's
+    /// point whether the sentence is written or not (ruling a8 (ii)). In a kompiled text every
+    /// constructor but the prelude's `kseq` and `dotk` has its F1 sentence written, and every
+    /// one of a sort other than `SortK` is selected. A step that uses that at most one value
+    /// asks the reading where it does ([`Self::has_one_value`] with [`OneValue::AtMost`],
+    /// [`Self::constructor_one_value_answer`]). Which reading is the one choice of
+    /// [`Self::value_count_reading`] (ruling a8, which entry governs): t400's `one-value` where
+    /// a written F1 sentence speaks of a selected constructor or where `functional{}()` is not
+    /// written, kk:t397's `functional-axiom` alone where the constructor is written
+    /// `functional{}()` and no sentence speaks of it. Definedness is not
+    /// asked here: both readings give the value ([`Self::exactly_one_value`]).
     #[must_use]
     pub(crate) fn one_value_rests_on_constructor_reading(&self) -> bool {
-        self.symbol_type == SymbolType::Constructor
-            && self.declared_constructor
-            && !self.stated.one_value
+        self.constructor_count_reading().is_some()
     }
 
-    /// Asks kk:t400-ctor-functional's `one-value` where a step uses this constructor's at most
-    /// one value ([`Self::one_value_rests_on_constructor_reading`]): a default-mode run takes
-    /// it and records it, a strict run stops there (`open(constructor-term-value-count)`), and
-    /// work that must hold in every reading answers no. Elsewhere it answers yes, asking
-    /// nothing.
+    /// The written facts of this symbol that decide which entry governs its application's
+    /// count (`open_point::value_count_reading`).
+    #[must_use]
+    pub(crate) fn written_count_facts(&self) -> crate::open_point::WrittenCountFacts {
+        crate::open_point::WrittenCountFacts {
+            selected: self.t400_selected,
+            constructor: self.symbol_type == SymbolType::Constructor && self.declared_constructor,
+            one_value_written: self.stated.one_value,
+            functional_written: self.functional_constructor || self.t400_functional,
+        }
+    }
+
+    /// The reading a decision that uses this symbol's at most one value records, chosen from
+    /// its written facts (`open_point::value_count_reading`); `None` where it rests on none.
+    #[must_use]
+    pub(crate) fn value_count_reading(&self) -> Option<crate::open_point::ValueCountReading> {
+        crate::open_point::value_count_reading(self.written_count_facts())
+    }
+
+    /// [`Self::value_count_reading`] at a declared constructor, the symbols whose at most one
+    /// value [`Self::has_one_value`] and the decisions by term identity ask
+    /// ([`Self::one_value_rests_on_constructor_reading`]); `None` elsewhere. A symbol the reader's
+    /// test selects without `constructor{}()` is asked by the rewrite step alone
+    /// (`Term::written_selected_count`).
+    #[must_use]
+    fn constructor_count_reading(&self) -> Option<crate::open_point::ValueCountReading> {
+        (self.symbol_type == SymbolType::Constructor && self.declared_constructor)
+            .then(|| self.value_count_reading())
+            .flatten()
+    }
+
+    /// Asks the reading [`Self::value_count_reading`] chooses where a step uses this
+    /// constructor's at most one value ([`Self::one_value_rests_on_constructor_reading`]): a
+    /// default-mode run takes it and records it, a strict run stops at its point, and work that
+    /// must hold in every reading answers no. Elsewhere it answers yes, asking nothing.
     #[must_use]
     pub(crate) fn constructor_one_value_read(&self) -> bool {
-        !self.one_value_rests_on_constructor_reading()
-            || crate::open_point::rests_on_constructor_one_value(self.functional_constructor)
+        self.constructor_one_value_answer() == crate::open_point::Answer::Read
     }
 
     /// [`Self::constructor_one_value_read`]'s answer itself
@@ -847,11 +1057,20 @@ impl SymbolAttributes {
     /// asked), for a caller that reports a stop apart from a withheld decision.
     #[must_use]
     pub(crate) fn constructor_one_value_answer(&self) -> crate::open_point::Answer {
-        if self.one_value_rests_on_constructor_reading() {
-            crate::open_point::constructor_one_value_answer(self.functional_constructor)
-        } else {
-            crate::open_point::Answer::Read
-        }
+        self.constructor_count_reading()
+            .map_or(crate::open_point::Answer::Read, |reading| {
+                crate::open_point::constructor_one_value_answer(reading)
+            })
+    }
+
+    /// The point a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
+    /// kk:t400's where none is chosen.
+    #[must_use]
+    pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoint {
+        self.constructor_count_reading().map_or(
+            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            crate::open_point::ValueCountReading::point,
+        )
     }
 
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
@@ -1010,9 +1229,19 @@ impl SymbolAttributes {
     /// [`Self::has_one_value`] of the symbol's instance at `sort_arguments`, the sort arguments
     /// of an application in hand: a written F1 sentence that states exactly one value at this
     /// instance ([`StatedSymbolFacts::one_value_at`]; kk:t454 (3)) gives both counts and asks
-    /// nothing; elsewhere the instance is asked as every instance is.
+    /// nothing; elsewhere the instance is asked as every instance is. Not the at most one value
+    /// of a constructor kk:t400-ctor-functional's reader's test selects
+    /// ([`Self::t400_selected`]): there a written F1 sentence states its at-least part alone
+    /// under `at-least-one` ([ruling.kore] (1), (4); ruling a8 (ii)), so the instance's sentence
+    /// gives no at most one value and the row's reading is asked as at every instance.
     #[must_use]
     pub fn has_one_value_at(&self, count: OneValue, sort_arguments: &[Sort]) -> bool {
+        if count == OneValue::AtMost
+            && self.t400_selected
+            && self.one_value_rests_on_constructor_reading()
+        {
+            return self.constructor_one_value_read();
+        }
         self.stated.one_value_at(sort_arguments) || self.has_one_value(count)
     }
 
@@ -1216,8 +1445,12 @@ impl SymbolAttributes {
     /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
     /// declared with neither `function{}()` nor `constructor{}()`, an equation head
     /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
-    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause
-    /// (`anywhere_equated`). The declaration's `anywhere{}()` is not the key: it states nothing
+    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause and
+    /// none whose sides apply a function or a symbol with an algebraic or overload attribute,
+    /// this one among them (`anywhere_equated`): the productions its (7) states the readings
+    /// speak of. The row is read only against a free constructor named by no overload attribute
+    /// (`term::head::anywhere_production_clash`). The declaration's `anywhere{}()` is not the
+    /// key: it states nothing
     /// (kk:t490-anywhere-symbol-attribute). Under the row's default `congruence-apart` (K's
     /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
@@ -1319,6 +1552,11 @@ impl SymbolAttributes {
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.
             constructor_equated: _,
+            // Read from the definition's sentences by kk:t400's reader's test, not declared by
+            // this symbol.
+            t400_selected: _,
+            // Read with `t400_selected`.
+            t400_functional: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
         } = self.clone();
@@ -3050,6 +3288,110 @@ impl Term {
             pending.extend(children.into_iter().rev());
         }
         None
+    }
+
+    /// What fixes the count of the applications in this term of symbols kk:t400-ctor-functional's
+    /// reader's test selects (`SymbolAttributes::t400_selected`), asking nothing: `None` where it
+    /// holds none, else the readings `open_point::value_count_reading` chooses at their symbols
+    /// ([`WrittenSelectedCount`]). Read of a rewrite rule's right side as written, not of its
+    /// instance: a variable there denotes one element at each match, whatever the term the match
+    /// bound it to, so only an application the rule writes adds a count of its own to the
+    /// successor. Every application is read, not the first: each one's count rests on its own
+    /// symbol's reading.
+    #[must_use]
+    pub(crate) fn written_selected_count(&self) -> Option<WrittenSelectedCount> {
+        let mut count = None;
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind() {
+                count = WrittenSelectedCount::joined(count, WrittenSelectedCount::of(symbol));
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        count
+    }
+
+    /// [`Self::written_selected_count`] of the applications in this term, a rewrite step's
+    /// normalized successor, that the step introduced, asking nothing. Read by position: this
+    /// term is walked beside `written`, the rule's right side as written, from the root, and
+    /// each position is told by what the right side writes there.
+    ///
+    /// - A position the walk follows is one where `written` and this term apply the same symbol
+    ///   to as many arguments, at the same sort arguments, and `followed` says the normalization
+    ///   rewrites no application of that head at its root (an injection: the same sorts on both
+    ///   sides, and `followed` holds of it). The normalization is a chain of equalities that
+    ///   rewrites a node at its root or rebuilds it from its rewritten arguments, so at a
+    ///   followed position this term's node is the written node rebuilt, and its arguments stand
+    ///   where the written arguments stood. Its application is the step's own, and its count is
+    ///   asked where its symbol is selected, an application equal to one the match bound
+    ///   included: it is another occurrence.
+    /// - A position where `written` holds a variable that `bound`, the step's match, binds, and
+    ///   this term holds the term bound to it, adds no count: below followed positions only, it
+    ///   is the bound term as the state held it, and the variable denotes one element of it at
+    ///   each match. Where the normalization rewrote it there, it is read as below.
+    /// - Every other position (a head `followed` leaves out, a function's application above all,
+    ///   whose equations may give the bound term or a written one; a collection; a head the
+    ///   normalization changed; a variable the match does not bind) is read whole: every selected
+    ///   application in this term there is taken as introduced, the bound ones included. That is
+    ///   an over-ask, where the normalization took apart what the right side wrote: nothing in
+    ///   the normalized term says which of its nodes came from the bound terms, and a node
+    ///   identical to a bound one may still be the step's (an equation's ground right side is
+    ///   its own node at every evaluation, and a recorded normal form is served as recorded).
+    #[must_use]
+    pub(crate) fn introduced_selected_count(
+        &self,
+        written: &Term,
+        bound: &crate::substitution::Substitution,
+        followed: &dyn Fn(&Term) -> bool,
+    ) -> Option<WrittenSelectedCount> {
+        let mut count = None;
+        let mut pending = vec![(written, self)];
+        while let Some((written, term)) = pending.pop() {
+            let found = match (written.kind(), term.kind()) {
+                (TermKind::Variable(variable), _)
+                    if bound.get(variable).is_some_and(|value| value == term) =>
+                {
+                    None
+                }
+                (
+                    TermKind::Application {
+                        symbol: written_symbol,
+                        sort_arguments: written_sorts,
+                        arguments: written_arguments,
+                    },
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        arguments,
+                    },
+                ) if symbol.name == written_symbol.name
+                    && sort_arguments == written_sorts
+                    && arguments.len() == written_arguments.len()
+                    && followed(written) =>
+                {
+                    pending.extend(written_arguments.iter().zip(arguments));
+                    WrittenSelectedCount::of(symbol)
+                }
+                (
+                    TermKind::Injection {
+                        source: written_source,
+                        target: written_target,
+                        term: written_inner,
+                    },
+                    TermKind::Injection {
+                        source,
+                        target,
+                        term: inner,
+                    },
+                ) if source == written_source && target == written_target && followed(written) => {
+                    pending.push((written_inner, inner));
+                    None
+                }
+                _ => term.written_selected_count(),
+            };
+            count = WrittenSelectedCount::joined(count, found);
+        }
+        count
     }
 
     /// Whether work that reads this term as at most one element (a key seen twice, a binding

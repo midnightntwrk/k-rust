@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4135-keysorder6-inj2-term-inj-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: kk:t841-several-sort-injections's (c4134-keysorder5-two-injections-overload's), two symbols
+#   declared with sortInjection{}(), inj2 before inj; the overload family sumEE at (SortE, SortE) and
+#   sumEI at (SortE, SortV), the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) and the no-confusion
+#   of sumEE and sumEI written as kk:t197-overload-ctor's kore.txt:90 and :78; a, c of SortE and v of
+#   SortV, each one element; a and c apart, sumEE and c apart; r = sumEE(X, inj(Y)) => c. One sentence
+#   more than t841's text: the one-value sentence of inj2 at (SortV, SortE), with no subsort attribute,
+#   so that inj2(v) is one element; no sentence relates inj2 to inj. The start is sumEE(a, inj2(v)), a
+#   term written with inj2 against r, a sentence written with inj.
+#   The point. t841 [ruling] (2): r is a sentence about inj, and states its fact of inj's terms only.
+#   Whether r's left side holds sumEE(a, inj2(v)) at some X and Y turns on whether inj2(v) shares an
+#   element with some inj(y) (t841 [ruling] (6), point (3)), which the written sentences state neither
+#   way: any model of the other sentences extends with inj2 read as inj at (SortV, SortE), and with inj2
+#   one element apart from every inj(y) (t841 reason (3); the one-value sentence of inj2 holds in both).
+#   So it is an unstated fact, with no reading, and t841 [ruling] (8) and [ruling.kore] (2) send the end
+#   to kk:t423-unstated-fact-conditional-end's form. Neither t841 point (4) nor the conventions of
+#   kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are read: no subsort pair is asked
+#   of inj2.
+#   The finals (t423 (5)-(7), ../SCHEMA.md 2.3's W1 and W2, as c640-ovl-not-meet-closed writes them).
+#   sumEE(a, inj2(v)) is one element (sumEE's one-value axiom; a's; inj2's one-value sentence; v's).
+#   \exists X Y. sumEE(X, inj(Y)) is a set, so in each model the start is within it or shares no element
+#   with it. Where it shares none, no rule applies (r is the one rewrite axiom) and the start is final:
+#   \and{SortE{}}(sumEE(a, inj2(v)), \not{SortE{}}(\exists X. \exists Y. sumEE(X, inj(Y)))). Where it is
+#   within it, r applies and the successor is c whichever instance it is (r's right side holds no
+#   variable; c is one element); c is apart from every sumEE term (written), so c is final under W2's
+#   predicate: \and{SortE{}}(c, \ceil{SortE{}, SortE{}}(\and{SortE{}}(sumEE(a, inj2(v)), \exists X.
+#   \exists Y. sumEE(X, inj(Y))))). Neither pattern holds \next, \rewrites or \mu; the binders are written
+#   in the order of first occurrence in r's left side, X outermost.
+#   The strict end. t841 [ruling.kore] (1): the written text's meaning turns on kk:t197-overload-ctor's
+#   and kk:t407-overload-uncovered's point, the overload axiom and the no-confusion at every argument
+#   sharing no model as written; under as-written the theory has no model, under overload-equal and under
+#   distinct the conditioned end above (the match reads no overload: r's left side and the start share
+#   the head sumEE). So the strict end is open on both, and the default end is the conditioned list under
+#   their decided defaults (overload-equal; meet-closed-family, whose pick at this meet-closed two-member
+#   family is overload-equal).
+#   What kore.k computes. The match of sumEE(X, inj(Y)) against the start is one head: X takes a, and
+#   inj(Y) against inj2(v) is two heads with no apart fact (apartWhy: neither carries constructor{}(), no
+#   written sentence), the missing fact's ticket unsupported("KK-WAVE0-L3-UNSTATED"); section 5b splits on
+#   it (rule [t423-condnf-var-split]) and writes the two finals. Taking inj2 as inj (a reading of a
+#   sentence written with inj as a statement about inj2, t841 [ruling] (8)) would give {c}.
+
+[inputs]
+DEF = { "$file" = "c4135-keysorder6-inj2-term-inj-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4135-KEYSORDER6-INJ2-TERM-INJ-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"LblsumEE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj2\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Exists`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"LblsumEE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"LblsumEE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj2\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Exists`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"LblsumEE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

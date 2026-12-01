@@ -22,8 +22,20 @@
 #   point 1, settled), the unnamed application, one element, and c of them is final, as c1530's argument
 #   derives. The end is c1530's one final.
 #   What this control tells. t790-by-kywd-taken-json and t790-rest-taken-json read LblJSONnull as no
-#   constructor of JSON-SYNTAX, so the text's JSON is extended and j2s's argument no term kore.k reads:
-#   KK-WAVE0-S2-JSON-ARG. Neither is the final.
+#   constructor of JSON-SYNTAX, so the text declares a constructor of its own at JSON: the extended sort,
+#   of which kk:t475-json-string-conversions (7) states nothing, and LblJSONnull's term is an element no
+#   production of K's text builds (kk:t761-library-constructor-sorts (5)). So no sentence states j2s's
+#   value at any of the three terms (kk:t405-hook-attribute A; kk:t790-hook-constant-recognition (9) at
+#   JSON.json2string), and j2s, declared function{}() alone with no one-value fact written and no
+#   total{}() (t475 (1)), has no existence basis: whether each application has a value is
+#   kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided rest, no value or one. That
+#   is a different reading from by-id's three unnamed applications, each one string (existence, t475 (3)),
+#   but here not a different end: the final c(..) holds the three applications, and a symbol applied to
+#   the empty set denotes the empty set (introduction-to-matching-logic.tex:704-715), so c(..) denotes
+#   nothing exactly where some application has none, and the one final c(..) is the finals in every model
+#   under each reading (lane COLLRESID3; before it, KK-WAVE0-S2-JSON-ARG; a8, EXISTLOSS). So this control
+#   tells neither mutant from by-id. c4319-jsonk-t790-rest-dropped, whose step c(X0, X1, X2) => d drops
+#   the applications, does: there the end under rest is d conditioned on their definedness.
 
 [inputs]
 DEF = { "$file" = "c1781-jsonk-t790-kywd-renamed.kore" }

@@ -1,0 +1,60 @@
+# The end the native kore.k must give the control c3983-condnfgaps-ng-nojunk-exists-inst-nomodel
+# (README.md, "Controls"; CONDNFGAPS): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel's
+# sentences at D and E beside native/controls/c2093-nonground-verdict-varies's text and free start: the
+# pin of the read-forms test at section 4b's split gate (rule [ng-split-verdict-varies]).
+module = "C3983-CONDNFGAPS-NG-NOJUNK-EXISTS-INST-NOMODEL"
+argument = '''
+The text. native/controls/c2093-nonground-verdict-varies's (z and s(T) of T; check(T, T), found and
+other of P; each carrying constructor{}() and stated to have one value at every argument; r1
+check(X, X) => found of priority 40, r2 check(X, Z) => other of priority 50), with two more sorts D
+and E: a constant a of D and constants e1 and e2 of E, carrying no attribute, and f : D -> E carrying
+function{}(); the one-value axioms of a, e1 and e2; the one-value axiom of the injection at E and D,
+axiom{R} \exists{R}(Val:D, \equals{D, R}(Val, inj{E, D}(K0:E))), with no subsort attribute; the
+equation axiom{R} \equals{E, R}(f(inj{E, D}(X:E)), X:E); the apart axiom \not(\and(e1, e2)); and the
+no-junk sentence axiom{} \or{D}(a, \bottom{D}()) [constructor{}()]. The start is check(Y, z), Y an
+element variable of T.
+The theory has no model, by native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel's argument,
+which reads only the sentences at D and E: every element of D is in a's (the no-junk sentence, a
+disjunction denoting the union of its disjuncts, introduction-to-matching-logic.tex:732-736,
+kk:t192-sort-no-constructor (3), settled), inj{E, D}(e1) and inj{E, D}(e2) are each nonempty (its
+one-value axiom, under every reading of kk:t400-ctor-functional) and so all of D, and the equation
+makes f of all of D both an element of e1's and one of e2's, the same element, which the apart axiom
+denies. So no model satisfies the text, at every valuation of Y and under every reading of every
+entry: the end is nomodel. Without the no-junk sentence the text is c2093's beside sentences with a
+model, whose end is c2093's list.
+The readings, and the id (CONDNFDECIDE, 2026-12-02). c3981's argument uses a's one-value axiom's
+at-most part (D one element), which stands under kk:t400-ctor-functional's one-value only, t400's test
+selecting a (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2); under at-least-one the sentences at D
+and E have c3981's model (D = {d1, d2}, a both, inj{E, D}(x_i) = d_i, f(d_i) = {x_i}) beside c2093's.
+So the strict end is open on t400 and the no model is the default end, stated by
+kk:t836-written-facts-no-denotation (written facts demand, at the one application f(d), the subsets
+{x1} and {x2}; its reason (3) and (4a')), not by kk:t192-sort-no-constructor, which states only that a
+carrier is not empty (c3981's end.toml).
+What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
+start is read, at every valuation of Y, and answers nomodel(kk:t836-written-facts-no-denotation), the
+default end; section 4b's gate is not reached, so the gate mutations below answer the same here and this
+control no longer tells them apart (READINGS-BASELINE). Before CONDNFDECIDE:
+What kore.k answered. kore.k did not decide that the text has no model. r1's verdict at check(Y, z)
+varies by valuation, and rule [ng-split-verdict-varies] takes section 5b's gate with the same
+arguments as rule [t423-condnf-var-split], the whole List of sentences among them: the no-junk
+sentence meets nothing of the fact's element closure, has a base and no over-count kore.k can see,
+but inj{E, D}'s one-value axiom, a read sentence at D at sort arguments, is no form the establishment
+covers (rule [t423-condnf-nojunk-readforms]), so the sentence is held as bearing and the ticket
+stands: kore.k answers the non-ground start's interim unsupported("KK-WAVE0-S2-NONGROUND"), which is
+not this end (FLOW.toml's waiver).
+What this control kills. The mutation ng-split-readforms-dropped-taken (MUTATIONS.toml) passes section
+4b's gate no read sentences, so the read-forms test holds there whatever is read: taken, the sentence
+is set aside, the split is made and the answer is c2093's list, found under W2's predicate and other
+under its \not, a value where the end is no model. The mutations that drop the gate at section 4b
+(ng-split-gate-dropped-taken) or drop the read-forms test everywhere
+(t423-condnf-nojunk-readforms-dropped-taken) give the same list here.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { constructor-term-value-count = "one-value" }

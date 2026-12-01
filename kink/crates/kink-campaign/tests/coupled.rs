@@ -257,6 +257,7 @@ impl Symmem {
             module: "SYMMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -329,6 +330,7 @@ impl Guarded {
             module: "GUARDEDMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1067,6 +1069,7 @@ impl GuardedEq {
             module: "GUARDEDEQ",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1319,6 +1322,7 @@ impl EiMemory {
             module: &self.module,
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1558,6 +1562,7 @@ fn unbound_audit(
             module: "UNBOUND",
             observation: &fixture.observation,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -1751,6 +1756,7 @@ fn tv01_audit(
             module: "TV01TERMINAL",
             observation: &fixture.observation,
             classify: &tv01_classify,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -1921,6 +1927,7 @@ fn tv01_fix1_audit(
             module: "TV01TERMINAL",
             observation: &observation,
             classify: &tv01_classify,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -3106,6 +3113,7 @@ fn t11_campaign<'a>(validator: &'a NativeValidator, tests: &'a [TestCase]) -> Ca
         module: "TB02INPUT",
         observation: &[],
         classify: &tv01_classify,
+        tickets: None,
         tests,
         budget: BUDGET,
     }
@@ -3224,6 +3232,7 @@ fn t11_rows(
             module,
             observation,
             classify: &tv01_classify,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -3731,10 +3740,16 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 /// - `A1` (`tb02float.k`, whose own rules apply only `FLOAT.int2float`): the guard `V ==Float 1.0`
 ///   holds on the one value the test reaches, `1.0p53x11`, so the mutant takes the baseline's
 ///   step and Survives.
-/// - `A2` and `M1` (Z3 profile): the respelled literal names the baseline's element, so the mutant
-///   loads to the baseline's backend definition and Survives (M1 determined: `01` is the integer 1,
-///   in range for width 8, domains.md 2878-2880 and 2887). Without Z3 the MInt fixture is not
-///   loadable.
+/// - `A2` and `M1`: the respelled literal names the baseline's element, so the mutant loads to the
+///   baseline's backend definition and Survives (M1 determined: `01` is the integer 1, in range
+///   for width 8, domains.md 2878-2880 and 2887). Re-pin PORTRED: M1 is measured in both
+///   profiles. Until k-rust 4d1fda9c53 the build without Z3 refused to load `z3/t12mint.k`
+///   (`Z3InferenceRequired`), as its sort inference left every tree writing a sort parameter
+///   under a sort head (`MInt{W}`) to Z3. Since then it decides a parametric instance that the
+///   constraints leave one candidate for, and every tree of this fixture has one: `m1c` takes
+///   `MInt{8}`, the one declared instance, so `1p8` and `m1o`'s `_` are `MInt{8}` (measured:
+///   the portable load parses them so). M1's run is ground and asks no solver, so it Survives
+///   in both profiles.
 /// - R3-ADMIT-FLOAT fix round 1: the census refuses the `t12probe.k` rows before any run, so
 ///   they exercise no canonicalization; `census_free_float_spelling_routes_are_not_killed` runs
 ///   F6, F8, F9, F11, F12 and V5b on census-free rows of `floatzero.k`.
@@ -3912,32 +3927,6 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
         };
         let mut rows = Vec::new();
         for (id, fixture, module, label, edit, start, arg) in routes {
-            if id == "M1" && !cfg!(feature = "z3") {
-                let path = support::dir().join(fixture);
-                let mut resolver = |_: &str, required: &str| {
-                    k_rust::builtin::embedded(required)
-                        .ok_or_else(|| format!("{required} is not embedded"))
-                };
-                let error = Baseline::load(
-                    k_rust::outer::ResolvedSource::new(
-                        fixture,
-                        std::fs::read_to_string(path).expect("MInt fixture"),
-                    ),
-                    module,
-                    None,
-                    &mut resolver,
-                    &support::options(),
-                )
-                .expect_err("portable MInt fixture is not loadable");
-                assert!(
-                    format!("{error:?}").contains("Z3InferenceRequired"),
-                    "{error:?}"
-                );
-                for mode in schedules {
-                    eprintln!("TB03 {profile} M1 {mode:?}: NotLoadable(Z3InferenceRequired)");
-                }
-                continue;
-            }
             let validator = shared_validator(fixture, module);
             let baseline = validator.baseline();
             let label = format!("{module}.{label}");
@@ -3953,6 +3942,7 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
                 module,
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -4618,6 +4608,7 @@ mod kink_tier {
                     module: "SYMPARTIAL",
                     observation: &observation,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -5612,6 +5603,7 @@ mod kink_tier {
                 module: "RESIDUE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -5902,6 +5894,7 @@ mod kink_tier {
                 module: "GUARDEDDIV",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -6168,6 +6161,7 @@ mod kink_tier {
                     module: "CONFLATE",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -6210,6 +6204,7 @@ mod kink_tier {
                     module: "CONFLATE3",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -6300,6 +6295,7 @@ mod kink_tier {
                 module: "SCOPEFORGE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -7414,6 +7410,7 @@ mod kink_tier {
                                 module: "CONFLATE",
                                 observation: &[],
                                 classify: &normal,
+                                tickets: None,
                                 tests,
                                 budget: BUDGET,
                             },
@@ -7634,6 +7631,7 @@ mod kink_tier {
                         module: "SYMWRAPTOTAL",
                         observation: &observation,
                         classify: &normal,
+                        tickets: None,
                         tests: std::slice::from_ref(test),
                         budget: BUDGET,
                     };
@@ -7970,6 +7968,7 @@ mod kink_tier {
                 module: "SCOPEFORGE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8093,6 +8092,7 @@ mod kink_tier {
                     module: "CONFLATE",
                     observation: &observation,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8272,6 +8272,7 @@ mod kink_tier {
                 module: "RULECONDFAIL",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8428,6 +8429,7 @@ mod kink_tier {
                     module: "TB02PRED",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8481,6 +8483,7 @@ mod kink_tier {
                     module: "TB02PRED",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8670,6 +8673,7 @@ mod kink_tier {
                         module,
                         observation: &observation,
                         classify: &tv01_classify,
+                        tickets: None,
                         tests: &tests,
                         budget: BUDGET,
                     };
@@ -8745,6 +8749,7 @@ mod kink_tier {
                 module: "TB02PRED",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8862,6 +8867,7 @@ mod kink_tier {
                     module: "TB02BYTES",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8956,6 +8962,7 @@ mod kink_tier {
                     module: "TB02FLOAT",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9028,6 +9035,7 @@ mod kink_tier {
                     module: "T12HOOK",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9112,6 +9120,7 @@ mod kink_tier {
                     module: "T12UNEV",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9213,6 +9222,7 @@ mod kink_tier {
                     module: "T12TOKEN",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9274,6 +9284,7 @@ mod kink_tier {
                 module: "T12HOOK",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9336,6 +9347,7 @@ mod kink_tier {
                 module: "T12HOOK",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9403,6 +9415,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9459,6 +9472,7 @@ mod kink_tier {
                 module: "T12FOLDCLEAN",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9530,6 +9544,7 @@ mod kink_tier {
                     module: "T12INT",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9617,6 +9632,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9698,6 +9714,7 @@ mod kink_tier {
                 module: "FLOATZERO",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9838,6 +9855,7 @@ mod kink_tier {
                     module: "FLOATZERO",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9982,6 +10000,15 @@ mod kink_tier {
     /// an end over a symbolic operand. That is the refusal the meaning calls for: the definition
     /// does not fix whether the baseline reaches `done(7)` or `done(0)`, so no mutant's end can
     /// be compared with it. Before: the same refusal, through `implementation-chosen-value`.
+    ///
+    /// Re-pin PORTRED (path count only): the two leaves above were measured in the Z3 profile,
+    /// where the step from `fchk` of the sum splits into `mpoint` and `mpointow` and the solver
+    /// decides neither side. Without Z3 the choice between the two rules is an SMT query with no
+    /// solver, so the run stops before the split: measured, one leaf at `fchk` of the
+    /// unevaluated sum, `Indeterminate` with cause `Smt { error: Unavailable }`, bridged as one
+    /// incomplete `SolverUnknown` path recording the same reading, unmarked. Both say what the
+    /// meaning says, that the end is undecided; they differ only in how far the run goes before
+    /// saying it. Every other assertion, and the refusal with no exclusion, holds in both.
     #[test]
     #[ignore = "kink"]
     fn folded_float_literals_are_admitted_and_mixed_formats_are_not() {
@@ -10027,6 +10054,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -10072,7 +10100,8 @@ mod kink_tier {
             }
             eprintln!("R3-FLOAT FLOATMIXED baseline paths {mixed_paths:?}");
             let mixed_paths = mixed_paths.expect("the FLOATMIXED row ran");
-            assert_eq!(mixed_paths.len(), 2, "{mixed_paths:?}");
+            let leaves = if cfg!(feature = "z3") { 2 } else { 1 };
+            assert_eq!(mixed_paths.len(), leaves, "{mixed_paths:?}");
             for (complete, stop, readings, marked) in &mixed_paths {
                 assert!(!complete && !marked, "{mixed_paths:?}");
                 assert_eq!(*stop, kink_pattern::PathStop::SolverUnknown);

@@ -1039,8 +1039,9 @@ pub enum KeptSeparation {
     /// heads): the matcher withholds it, naming the entry
     /// ([`crate::term::head::UnvaluedHead`]).
     ConstructorAgainstUnvaluedHead(crate::term::head::UnvaluedHead),
-    /// A free constructor against an application of a production kk:t818-kore-anywhere-apart's
-    /// row speaks of (`term::SymbolAttributes::anywhere_production`): apart under the row's
+    /// A free constructor named by no overload attribute against an application of a production
+    /// kk:t818-kore-anywhere-apart's row speaks of (`term::head::reads_anywhere_row`): apart
+    /// under the row's
     /// default `congruence-apart`, which the matcher reads and records.
     ConstructorAgainstAnywhereProduction,
     /// Two free constructors of one sort with no written no-confusion sentence between them:
@@ -1100,12 +1101,17 @@ impl KeptSeparation {
                     }
                     (false, false) => None,
                 };
-                if let Some((head, _)) = pair {
-                    if head.attributes.anywhere_production() {
+                if let Some((head, constructor)) = pair {
+                    if crate::term::head::reads_anywhere_row(
+                        &head.attributes,
+                        &constructor.attributes,
+                    ) {
                         return Self::ConstructorAgainstAnywhereProduction;
                     }
-                    if let Some(case) = crate::term::head::UnvaluedHead::of_head(&head.attributes)
-                    {
+                    if let Some(case) = crate::term::head::UnvaluedHead::against(
+                        &head.attributes,
+                        &constructor.attributes,
+                    ) {
                         return Self::ConstructorAgainstUnvaluedHead(case);
                     }
                 }
@@ -3886,9 +3892,7 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
         // whose separation from another rests on a reading (`head::ReadingPair`: a zero token,
         // an above-range literal), which takes the same key: a value key covers it and it
         // covers every value key, so the index drops no rule at such a pair.
-        TermKind::DomainValue { .. } if term.holds_reading_pair_value() => {
-            CellIndex::HooklessValue
-        }
+        TermKind::DomainValue { .. } if term.holds_reading_pair_value() => CellIndex::HooklessValue,
         TermKind::DomainValue { value, .. } => CellIndex::Value(value.clone()),
         TermKind::Map { .. } => CellIndex::Map,
         TermKind::List { .. } => CellIndex::List,
@@ -5307,13 +5311,17 @@ impl BinderReading<'_> {
         term: &Term,
         named: bool,
     ) -> Self {
-        let stated = (named && crate::rewrite::is_functional_pattern(term))
-            .then(|| {
+        // The constructor readings `pattern`'s one element owes are asked once both
+        // substitutions are made, where the reading takes `variable = pattern` (ruling a8,
+        // which sites ask t400 (3)): a substitution that fails relies on no reading.
+        let stated = named
+            .then(|| crate::rewrite::functional_pattern_owing(term))
+            .flatten()
+            .and_then(|owed| {
                 let requires = self.requires.substitute_free(variable, pattern)?;
                 let rhs = self.rhs.substitute_free(variable, pattern)?;
-                Some((requires, rhs))
-            })
-            .flatten();
+                owed.read().then_some((requires, rhs))
+            });
         let mut bindings = self.bindings.clone();
         let (left, requires, rhs) = match stated {
             Some((requires, rhs)) => (term.clone(), Cow::Owned(requires), Cow::Owned(rhs)),
@@ -7713,6 +7721,12 @@ mod tests {
     /// alone as the argument. Under a conjunction `P`, the rule binds `X` beside it, as
     /// `\and(P, X)`. An equation whose right-hand side does not name `X` keeps the pattern
     /// alone.
+    ///
+    /// `wrap`, `a` and the other constructors here have no written one-value sentence, so `P`
+    /// holding one denotes at most one element only under kk:t400-ctor-functional's
+    /// `one-value` (ruling a8, which sites ask t400 (3)). Internalized outside any run, that
+    /// reading is withheld, and the rule binds `X` beside such a `P`, which states the equation
+    /// in every reading; `P = Y`, a variable, owes nothing and keeps `P` alone (the contrast).
     #[test]
     fn an_argument_variable_the_right_hand_side_names_is_bound_by_the_left_hand_side() {
         let equation = |binder: &str, right: &str| {
@@ -7752,7 +7766,7 @@ mod tests {
         };
         assert_eq!(
             equation(r"wrap{}(Y:SortS{})", r"wrap{}(X:SortS{})"),
-            [(false, true)]
+            [(true, true)]
         );
         assert_eq!(
             equation(r"Y:SortS{}", r"wrap{}(X:SortS{})"),
@@ -7763,7 +7777,7 @@ mod tests {
                 r"\or{SortS{}}(a{}(), wrap{}(Y:SortS{}))",
                 r"wrap{}(X:SortS{})"
             ),
-            [(false, true), (false, true)]
+            [(true, true), (true, true)]
         );
         assert_eq!(
             equation(

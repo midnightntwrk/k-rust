@@ -610,6 +610,32 @@ fn a_code_point_beyond_a_byte_at_sort_bytes_is_undefined_only_for_the_bytes_kind
     );
 }
 
+/// A `\dv` of `SortBytes` holding a code point above U+00FF is KORE, read wide
+/// (`KoreString::wide`); at the sort hooked `BYTES.Bytes` it names no byte array, so it is
+/// refused at load as an invalid domain value (kk:t405-hook-attribute reason (12), "The \dv"),
+/// as a text that is no literal is at Int. A payload of code points each at most U+00FF still
+/// loads as its bytes; at a `SortBytes` declared without the hook the wide text is a token.
+#[test]
+fn a_bytes_domain_value_above_a_byte_is_refused_only_by_the_bytes_kind() {
+    let source = |declaration: &str| format!("[]\nmodule MAIN\n    {declaration}\nendmodule []");
+    let hooked = load(&source(
+        r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#,
+    ));
+    for text in [r#""ā""#, r#""a\U0001f600""#] {
+        let error = load_error(&hooked, &format!(r"\dv{{SortBytes{{}}}}({text})"));
+        assert!(error.starts_with("Invalid domain value"), "{text}: {error}");
+    }
+    let loaded = term(&hooked, r#"\dv{SortBytes{}}("a\xe9ÿ")"#);
+    assert_eq!(loaded, Term::bytes(vec![b'a', 0xe9, 0xff]));
+
+    let unhooked = load(&source("sort SortBytes{} [hasDomainValues{}()]"));
+    let token = term(&unhooked, r#"\dv{SortBytes{}}("ā")"#);
+    let TermKind::DomainValue { value, .. } = token.kind() else {
+        panic!("{token:?} is no domain value");
+    };
+    assert!(value.is_wide());
+}
+
 /// A machine-integer result sort whose width argument is a sort variable has a width that is
 /// not known yet, so `String2Token` there is not decided; a closed sort hooked `MINT.MInt` that
 /// names no width has no literal, so a partial declaration there is at the open point
@@ -1038,6 +1064,10 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
         load(&scalar_definition(true)),
         load(&scalar_definition(false)),
     );
+    // `widthW` over a variable reads its sort's width by the sort's name, mint-kore-width's
+    // `by-name` (kk:t800-mint-kore-width (5)), which a default-mode scope takes.
+    let _default =
+        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let refused = |pattern: &str| {
         matches!(
             unhooked.internalize_term(&parse_pattern(pattern).expect("pattern should parse"), &[]),
@@ -1530,6 +1560,79 @@ fn an_int_at_a_sort_hooked_int_is_read_and_its_sum_written_there() {
             &definition,
             r#"LblplusT{}(\dv{SortT{}}("1"), \dv{SortT{}}("2"))"#
         ),
+        BuiltinResult::NotApplicable
+    );
+}
+
+/// Two sorts hooked with each builtin domain under names that are not the builtin's
+/// (`SortN`, `SortM` hooked `INT.Int`; `SortY`, `SortY2` hooked `BYTES.Bytes`), `SortBytes`
+/// hooked `BYTES.Bytes`, two token sorts, and `KEQUAL.ite` from each argument sort to another
+/// result sort of the same domain. The condition's sort is hooked `BOOL.Bool` as `SortC`.
+const SECOND_RENAMED_SORT_DEFINITION: &str = indoc! {r#"
+    []
+    module MAIN
+        sort SortT{} [hasDomainValues{}()]
+        sort SortT2{} [hasDomainValues{}()]
+        hooked-sort SortC{} [hook{}("BOOL.Bool")]
+        hooked-sort SortN{} [hook{}("INT.Int")]
+        hooked-sort SortM{} [hook{}("INT.Int")]
+        hooked-sort SortY{} [hook{}("BYTES.Bytes")]
+        hooked-sort SortY2{} [hook{}("BYTES.Bytes")]
+        hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+        hooked-symbol LbliteNM{}(SortC{}, SortN{}, SortN{}) : SortM{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteYY2{}(SortC{}, SortY{}, SortY{}) : SortY2{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteYBytes{}(SortC{}, SortY{}, SortY{}) : SortBytes{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteBytesY{}(SortC{}, SortBytes{}, SortBytes{}) : SortY{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-symbol LbliteTT2{}(SortC{}, SortT{}, SortT{}) : SortT2{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
+    endmodule []
+"#};
+
+/// A value a hook passes through from an argument keeps the argument's sort; where that is a
+/// sort hooked with a builtin domain under another name and the declared result sort is a second
+/// such sort of the same domain, the value is the element the first sort's hook gives it, an
+/// element of the declared sort, and is written there (kk:t405-hook-attribute D): `ite` from
+/// `SortN` to `SortM` gives `\dv{SortM{}}("3")`, the term the literal `03` loads as. A byte
+/// string keeps its octets across the payload encodings of the sorts' names: `\xe9` at `SortY`
+/// (two bytes of UTF-8) is `\xe9` at `SortY2` and at `SortBytes` (one byte), and back. The
+/// condition reads as a Boolean at `SortC`, hooked `BOOL.Bool`. A token's text denotes an element
+/// of its own sort only, so `ite` from `SortT` to `SortT2` has no value there.
+#[test]
+fn a_value_at_a_renamed_sort_is_placed_at_a_second_renamed_sort_of_its_domain() {
+    let definition = load(SECOND_RENAMED_SORT_DEFINITION);
+    let condition = r#"\dv{SortC{}}("true")"#;
+    let ite = |symbol: &str, sort: &str, then: &str, otherwise: &str| {
+        format!(
+            r#"{symbol}{{}}({condition}, \dv{{{sort}{{}}}}("{then}"), \dv{{{sort}{{}}}}("{otherwise}"))"#
+        )
+    };
+    for (pattern, value) in [
+        (ite("LbliteNM", "SortN", "3", "4"), r#"\dv{SortM{}}("03")"#),
+        (
+            ite("LbliteYY2", "SortY", r"\xe9a", ""),
+            r#"\dv{SortY2{}}("\xe9a")"#,
+        ),
+        (
+            ite("LbliteYBytes", "SortY", r"\xe9a", ""),
+            r#"\dv{SortBytes{}}("\xe9a")"#,
+        ),
+        (
+            ite("LbliteBytesY", "SortBytes", r"\xe9a", ""),
+            r#"\dv{SortY{}}("\xe9a")"#,
+        ),
+    ] {
+        assert_eq!(
+            evaluated(&definition, &pattern),
+            BuiltinResult::Value(term(&definition, value)),
+            "{pattern}"
+        );
+    }
+    assert_eq!(
+        evaluated(&definition, &ite("LbliteTT2", "SortT", "a", "b")),
         BuiltinResult::NotApplicable
     );
 }

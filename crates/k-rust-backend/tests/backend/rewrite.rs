@@ -166,6 +166,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // Its empty line is left out: no axiom of these pins' definitions lists
                         // one.
                         | "frontend_readings: [],"
+                        // `SymbolAttributes::t400_selected` and `t400_functional`, added later
+                        // (kk:t400's reader's test): their unset lines are left out, so a pin
+                        // whose symbols the test selects none of keeps its digest. The pins T1,
+                        // T2, T7 and T15, whose constructors the test selects, were re-taken with
+                        // them set; nothing else moved (the step asks no successor count, ruling
+                        // a8, so no t400 reading is on their branches or leaves).
+                        | "t400_selected: false,"
+                        | "t400_functional: false,"
                         // `SymbolAttributes::anywhere_equated`, added later (kk:t818's
                         // `kore-anywhere-apart`): the symbol heads an equation that carries the
                         // axiom attribute `anywhere{}()`, none with a requires clause. Its unset
@@ -176,6 +184,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // The rendering holds each term's `hash`, which hashes a domain value's `KoreString`. That
+    // hash takes in the wide mark (`KoreString::is_wide`, bytesdv), so every pin whose capture
+    // holds a domain value (T1, T2, T7, T8, T9, T12 to T16) was re-taken once with it: nothing
+    // else of those captures moved (the pins hold with the mark left out of the hash).
     let mut actual = String::with_capacity(64);
     for byte in Sha256::digest(rendered.as_bytes()) {
         write!(actual, "{byte:02x}").unwrap();
@@ -888,13 +900,6 @@ fn rewrite_coverage_definition() -> BackendDefinition {
 const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
 const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
 
-/// kk:t400-ctor-functional's `one-value`, as a scope records it.
-const CONSTRUCTOR_ONE_VALUE: k_rust_backend::open_point::ParameterReading =
-    k_rust_backend::open_point::ParameterReading::at(
-        k_rust_backend::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-        "one-value",
-    );
-
 /// kk:t493-injective-attribute-alone's default `injectivity-unless-equated`, as a scope records it.
 const INJECTIVITY_UNLESS_EQUATED: k_rust_backend::open_point::ParameterReading =
     k_rust_backend::open_point::ParameterReading::at(
@@ -1455,6 +1460,11 @@ endmodule []",
             validity: Ok(Validity::Contingent),
         };
         let mut fresh = FreshCounter::default();
+        // The step to `heated(id())` writes a constructor written with its F1 sentence, whose
+        // count rests on kk:t400's `one-value` (ruling a8 (1)), which work outside every run
+        // withholds. That count is not this test's subject, so the step runs in a default-mode
+        // scope, which takes it.
+        let _run = crate::support::default_run();
         let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
         if binds {
             let RewriteResult::Branch { branches, .. } = result else {
@@ -4336,7 +4346,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "ad160ffb90e606cfda18bd9dd2bd9a62cd7d17e32ce280005a63af37689fa40f",
+        "5afe122aff1fd4c90b3465e754d1ffa9dab757780cf2e4cab9e76ec5c9526f0c",
     );
 }
 
@@ -4377,7 +4387,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "b93be8e3cd355016b7408c600374ebb2900e8f6f0cf6858ed70acd952eb6e1d6",
+        "3a4f58b7c4677e105815f0f4365abddbea4e0680e64391b33ac868b5486121cc",
     );
 }
 
@@ -4434,7 +4444,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "e5aeccace7802f6e0da5cf15928a31121269fe5719f2d8983283a70f28e4355f",
+        "de0d4f982cafff1feb34f6f2815d8d09e95f761ad11bb9320d9d90f3311d03e9",
     );
 }
 
@@ -4495,7 +4505,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "ab9bc0dab239f95a465b1deea80876cdc2e92bcc97423445ba16442f882d2d8b",
+        "3b6f45ea5791d39866d8fe4916b68c19d6dc8eec48bcf7d988daee7e6bb67d32",
     );
 }
 
@@ -4568,7 +4578,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "804cea92004f17fde91267715afe8205fa840f803dca91793bdef31b2ad1f8ed",
+        "89417764522668c59c9430bf71d33c75e9b451ee861ce9b116e71b43dcdf1bcd",
     );
 }
 
@@ -4638,7 +4648,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "60c26f7fa566588943a4ea2ea28fa7e62c4dcc110dfeb4867258d80712cd7ffe",
+        "ac2e97b9153a77455fbf0020d2349a43a36bf933633c651b005d6d4a0250c483",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4788,7 +4798,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "8ebcbb113b0ad5b9251b444ab2b72aefbb4b06e76c2eabef1172bdae3f8bfbc6",
+        "f77e8170db068ed156e461e85ed560353a2e7aa1cff0b78fb17eefba8df9ea24",
     );
 }
 
@@ -4852,7 +4862,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "6f9a082bb755c284e0fcd9ffae0134234687b2ac762ad4663821e538f3a2ba03",
+        "9b67fc639ac90aebdcecd7c7d3c1a11ab9c7380fabc7c2f5e1304e8295fdb981",
     );
 }
 
@@ -4914,7 +4924,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "8199a116b46c9af966ab829cbd5bb0ac47fcc645555a72b00f3a6c758fdd4c7c",
+        "ae953dc614268d551d5967bb08e4c144860c381ca0b5d9a07876d5f6be954be7",
     );
 }
 
@@ -4977,7 +4987,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
+        "2e9e21bc1c400dab9b151fa025c536a6a66e9e01d4f23a3f78725fbdeb77fccc",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -8019,10 +8029,35 @@ fn assert_indeterminate_on_unevaluated_prepare(result: &ExecutionResult) {
     );
 }
 
+/// The reading a default run of `equation_requires_budget_definition` records where it decides a
+/// `prepare` instance held: the instance binds `S` to the chain, a term of constructors (`cons`,
+/// `nil`) written with their one-value sentences (form F1), and `S` stands in its `requires`
+/// (`size(S)`), which is decided with the chain written for `S`. Using the instance rests on the
+/// chain denoting one element, kk:t400-ctor-functional's `one-value` (ruling a8 (ii), the
+/// equation-instance site), not on a budget. Where the budget leaves both instances undecided,
+/// no instance is used and nothing rests on the count: the run records no reading
+/// ([`assert_records_no_count`]).
+fn budget_run_reading() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
+}
+
+/// Asserts [`budget_run_reading`] is not among `diagnostics`: an undecided instance asks nothing
+/// of the counts it owes (ruling a8, the equation-instance site). The contrast is
+/// `equation_requires_within_budget_emits_no_exhaustion`, the same chain and equations within
+/// budget, where `prepare-ok`'s instance holds and the run records the reading.
+fn assert_records_no_count(diagnostics: &[BackendDiagnostic]) {
+    assert!(
+        !diagnostics.contains(&budget_run_reading()),
+        "an undecided instance records no t400 reading: {diagnostics:?}"
+    );
+}
+
 /// The diagnostics are exactly one budget exhaustion over `Predicates` for each `prepare`
-/// equation, each qualified by the equation it left unapplied; the repeated attempts on the same
-/// redex report the same fact once.
+/// equation, each qualified by the equation it left unapplied, and no reading
+/// ([`assert_records_no_count`]); the repeated attempts on the same redex report the same fact
+/// once.
 fn assert_only_prepare_exhaustions(run: &EquationRequiresRun, limit: usize) {
+    assert_records_no_count(&run.diagnostics);
     let diagnostics = run.diagnostics.as_slice();
     let exhaustion = BackendDiagnostic::SimplificationBudgetExhausted {
         limit,
@@ -8063,7 +8098,8 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
     assert_eq!(path.len(), 3, "{path:?}");
     // The step that reached it left an undefined sub-case beside it (`leaves[0]`, where
     // `\ceil(prepare(S))` fails), whose right-hand side may have no value and whose instances no
-    // solver refutes: it took `applied-blocks`, recorded first.
+    // solver refutes: it took `applied-blocks`, recorded first. The leaf's path records no
+    // [`budget_run_reading`] either.
     path.insert(0, applied_blocks_reading());
     assert_eq!(run.result.leaves[1].diagnostics, path);
 }
@@ -8095,7 +8131,7 @@ fn equation_requires_within_budget_emits_no_exhaustion() {
     );
 
     assert_prepare_evaluates_to(&run.result, "ok");
-    assert_eq!(run.diagnostics, []);
+    assert_eq!(run.diagnostics, [budget_run_reading()]);
 }
 
 fn assert_prepare_evaluates_to(result: &ExecutionResult, expected: &str) {
@@ -8123,7 +8159,7 @@ fn assert_ground_function_requires_run_to_their_value(depth: usize) {
     );
 
     assert_prepare_evaluates_to(&run.result, "overflow");
-    assert_eq!(run.diagnostics, []);
+    assert_eq!(run.diagnostics, [budget_run_reading()]);
     let bound = 4 * depth as u64 + 64;
     for counter in [Counter::SimplifyRounds, Counter::SimplifyEquationAttempts] {
         let observed = run.counters.get(counter);
@@ -9253,18 +9289,27 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
+    // The path through `norm` decides its condition over constructor terms `search_definition`
+    // writes with their one-value sentences (form F1), so it records `one-value` (ruling a8
+    // (1)), first; the step itself asks no successor count, so the path to `c` records nothing,
+    // and the absorbing leaf holds the reading once.
+    let counted = |diagnostics: &[BackendDiagnostic]| {
+        std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
+    };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
             (1, HaltReason::Stuck, Vec::new()),
-            (2, HaltReason::DepthBound, condition.to_vec()),
+            (2, HaltReason::DepthBound, counted(&condition)),
         ]
     );
     let state_set = run(ResultModality::StateSet);
     assert_eq!(
         state_set.leaves.iter().map(read).collect::<Vec<_>>(),
-        [(1, HaltReason::Stuck, condition.to_vec())]
+        [(1, HaltReason::Stuck, counted(&condition))]
     );
 }
 
@@ -9290,7 +9335,15 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
             constraints: Vec::new(),
         };
         let c = internal_term(&definition, "c{}()");
-        let condition = condition_exhausted(&definition, "norm-c", 3);
+        // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
+        // step introduced), each written with its one-value sentence (form F1), so every path
+        // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
+        let counted = |diagnostics: &[BackendDiagnostic]| {
+            std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
+                .chain(diagnostics.iter().cloned())
+                .collect::<Vec<_>>()
+        };
+        let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
             execute(
                 &definition,
@@ -9337,8 +9390,8 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         assert_eq!(
             paths,
             [
-                ("to-c".to_owned(), Vec::new()),
-                ("to-norm".to_owned(), condition.to_vec()),
+                ("to-c".to_owned(), counted(&[])),
+                ("to-norm".to_owned(), condition.clone()),
             ],
             "{rules:?}"
         );
@@ -14277,6 +14330,10 @@ fn unifies_kequal_operands_when_matching_true() {
         constraints: Vec::new(),
     };
     let mut fresh = FreshCounter::default();
+    // Unifying with `chosen()`, a constructor written with its F1 sentence, uses its one value,
+    // kk:t400's `one-value` (ruling a8 (1)), which work outside every run withholds; the K
+    // equality, not that count, is this test's subject.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("true K equality should unify its operands");
@@ -14429,6 +14486,9 @@ fn negates_kequal_operand_unification_when_matching_false() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
+    // As in `unifies_kequal_operands_when_matching_true`: `chosen()`'s one value is t400's
+    // `one-value`, not this test's subject, so the step runs in a default-mode scope.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Branch {
         branches,
@@ -14473,6 +14533,9 @@ fn constrains_configuration_kequal_operands_when_matching_true() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
+    // As in `unifies_kequal_operands_when_matching_true`: `chosen()`'s one value is t400's
+    // `one-value`, not this test's subject, so the step runs in a default-mode scope.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Branch {
         branches,
@@ -14625,17 +14688,11 @@ fn taking_readings<T>(
 /// (`[anywhere{}(), injective{}()]`, one value by its written functional sentence): no equation
 /// of the fixture has `heat`'s application as its left side (its functional sentence is a stated
 /// fact, and its rule a rewrite), so kk:t493's default `injectivity-unless-equated` states
-/// `heat`'s no confusion with itself, and the step's unification takes it there, beside kk:t400's
-/// `one-value` for the constructor arguments (matching reads no injectivity from the attribute).
+/// `heat`'s no confusion with itself, and the step's unification takes it there (matching reads
+/// no injectivity from the attribute). Binding `HOLE` and `K1` each to one constructor argument
+/// is a lone binding, which asks nothing of kk:t400 (ruling a8, 9d76ec19cb).
 fn taking_hook_carries_and_heat_injectivity<T>(step: impl FnOnce() -> T) -> T {
-    taking_readings(
-        &[
-            CONSTRUCTOR_ONE_VALUE,
-            HOOK_CARRIES,
-            INJECTIVITY_UNLESS_EQUATED,
-        ],
-        step,
-    )
+    taking_readings(&[HOOK_CARRIES, INJECTIVITY_UNLESS_EQUATED], step)
 }
 
 #[test]

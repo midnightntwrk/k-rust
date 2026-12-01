@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1266-kreadctor3-t12-ctor-equation-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts A and K; a constant a of A, constants c and e of K, and k from A to K, no symbol
@@ -14,21 +13,19 @@
 #   (introduction-to-matching-logic.tex:880-885). So the start denotes e's element.
 #   The step. e's rule applies at e's element (kk:t02-step-successors [ruling.kore] (1) and (2)), and
 #   the start steps to c's element. At c no rule applies: e => c is the one rule, and c is apart from e
-#   (written). So c is final, and under kk:t400-ctor-functional's default one-value (below) the end is
-#   {c} in every model. No split is made: the one verdict at the start, e's left side against e, and the
-#   one at c, against c, are each decided.
-#   t400's point (as at native/controls/c1660-kdt493new-injective-equated). a, c, e and k carry no
-#   attribute and are declared by symbol sentences at sorts other than SortK, so the reader's test
-#   selects all four ([ruling.kore] (3)). Under one-value each has exactly one value at every argument,
-#   which the written axioms state as well, and the end is {c}. Under at-least-one the at-most part of
-#   each written one-value axiom is an erratum ((1), (4)), and t423 (7)'s limit is met: the result c is
-#   no longer one element. Two models with A = {0}, K = {1, 2, 3}, a = {0}, k(0) = e = {1}, c = {2, 3}:
-#   in one 1 steps to 2 alone, in the other to 3 alone, and nothing else steps. Each satisfies every
-#   kept sentence (the at-least parts, c apart from e, k(a) = e, the rewrite axiom: 1, all of e, has a
-#   successor in c). From the start the finals are {2} in one and {3} in the other, while every pattern
-#   without \next or \rewrites denotes the same set in both, c denoting {2, 3}. So under at-least-one
-#   no end of t423 (5)'s kind exists, t423 (7) rules no other form, and none is stated here: the strict
-#   end is open on t400, and in default mode it is {c}, the [default_end] below.
+#   (written). So c is final, and the end is {c} in every model. No split is made: the one verdict at
+#   the start, e's left side against e, and the one at c, against c, are each decided.
+#   t400's point does not part the end (T400K3, 2026-12-02; k-rust-a8's ruling of 2026-12-01 23:20,
+#   BYTES2 narrowed). kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects a symbol
+#   sentence at a result sort other than SortK; c, e and k are declared at SortK{}, so it selects a alone.
+#   The written one-value sentences of c, e and k therefore keep their at-most part under both of t400's
+#   readings: c and e each denote one element, and so does k at each argument. Under at-least-one only
+#   a's at-most part is set aside, and a may denote several elements; but k(a) = e is written, so k(a),
+#   the start, denotes e's one element whatever a denotes, e steps to c's one element, and c is final.
+#   Every model of either reading has the finals {c}, so no pair of models parts the end
+#   (kk:t423-unstated-fact-conditional-end (7)'s test), and the strict end is the finals {c}. The earlier
+#   open end on t400 rested on reading c, e and k as declared at sorts other than SortK, which the text
+#   does not write.
 #   What this control kills. kore.k reads k(a) = e as an equality of k (rule [t12-ctor-equation-read];
 #   section 6, ctorEquality) and judges it at k(a) as a constructor's equality: a matches a, so k(a)'s
 #   value is e (section 7, writtenVal), and the run is the step above. The mutation

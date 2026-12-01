@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c3985-condnfgaps-ctor-plain-splits (README.md,
+# "Controls"; CONDNFGAPS): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. The plain twin of
+# native/controls/c3984-condnfgaps-ctor-nojunk-at-s: the constructor shape with no no-junk sentence.
+module = "C3985-CONDNFGAPS-CTOR-PLAIN-SPLITS"
+argument = '''
+The text. Sorts S and F; go, e and d : F -> S carrying constructor{}(), functional{}() and
+injective{}(); constants k and m of F carrying no attribute; the one-value axioms of go, e, every
+d-term, k and m; the apart axioms \not(\and(go, e)), \not(\and(go, d(X0))) and \not(\and(e, d(X0)));
+d's one-way axiom \implies(\and(d(X0), d(Y0)), d(\and(X0, Y0))); and the rewrite axioms go => d(k)
+and d(m) => e. No no-junk sentence is written. The start is go.
+The step at go. go is one element and only go => d(k)'s left side holds it (go is apart from every
+d-term), so go steps to d(k) (kk:t02-step-successors [ruling.kore] (1) and (2)), one element (d's and
+k's one-value axioms). Whether d(m) => e applies at d(k) is whether d(k) is d(m)'s element; d is one
+way, so it is where k and m are one element. No sentence states it: k and m carry no attribute and
+no sentence names one against the other. In the model where F has one element, k and m are it and
+d(k) steps to e; in the model where F = {k, m} two elements and S = {go, e, d(k), d(m)} four, it does
+not, and d(k) is final. e is final in every model: it is apart from every d-term, the only left side
+it could meet besides go, from which it is apart too. So whether d(k) is d(m)'s element is a fact the
+theory does not state (kk:t423-unstated-fact-conditional-end (6)(ii)), the facts beside it written
+(t423 (7)), and under kk:t400-ctor-functional's default one-value the end is one conditioned list
+(../SCHEMA.md 2.3, CONDNF): d(k) cut by d(m); and e under the predicate \ceil(\and(d(m), d(k))).
+t400's point: k and m carry no attribute its reader's test excludes ([ruling.kore] (3)), so it selects
+them. Under at-least-one the at-most part of each one's written one-value axiom is an erratum ((1),
+(4)), t423 (7)'s limit is met, and no end of t423 (5)'s kind is stated, so the strict end is open on
+t400, as at native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits. In default mode the end is
+the conditioned list, the [default_end] below.
+What this control pins. The value native/controls/c3984-condnfgaps-ctor-nojunk-at-s is ended at:
+c3984's text is this one with a no-junk sentence at S, which states nothing this argument reads.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lbld{}(Lblk{}()), \not{SortS{}}(Lbld{}(Lblm{}())))''',
+  '''\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbld{}(Lblk{}()), Lbld{}(Lblm{}()))))''',
+]
+defaults = { constructor-term-value-count = "one-value" }

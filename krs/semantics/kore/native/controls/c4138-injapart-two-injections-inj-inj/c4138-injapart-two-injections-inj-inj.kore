@@ -1,0 +1,23 @@
+[]
+module C4138-INJAPART-TWO-INJECTIONS-INJ-INJ
+  sort SortA{} []
+  sort SortB{} []
+  sort SortT{} []
+  // two symbols declared with sortInjection{}(): inj before inj2 (kk:t841-several-sort-injections's shape)
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortT{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  // the subsort pairs A < T and B < T, written with inj; no sort is below both A and B; no sentence names inj2
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortA{}, SortT{}} (From:SortA{}))) [subsort{SortA{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortB{}, SortT{}} (From:SortB{}))) [subsort{SortB{}, SortT{}}()]
+  // c and a injected into T denote no element in common
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(), inj{SortA{}, SortT{}} (Lbla{}()))) []
+  // r: a injected into T => c
+  axiom{} \rewrites{SortT{}} (inj{SortA{}, SortT{}} (Lbla{}()), Lblc{}()) []
+endmodule []

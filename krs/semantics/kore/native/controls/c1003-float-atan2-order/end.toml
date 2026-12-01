@@ -12,22 +12,31 @@ go => c(eq(atan2(0.0, 1.0), 0.0)), each literal a \dv of F. No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The literals: 1.0 is the datum of binary64 of value 1 (kk:t90-float-literal-forms (2)); 0.0 is a
 zero of binary64, of value 0 under every reading of kk:t290-float-literal-neg-zero.
-The value of atan2(0.0, 1.0) is kk:t532-float-atan2's open point, the order of the arguments
-(registry parameter atan2-argument-order):
+The value of atan2(0.0, 1.0) is kk:t532-float-atan2's point argument-order, which float is the
+ordinate (registry parameter atan2-argument-order):
 - ordinate-first: it is the angle of the point (1, 0), the real 0, a zero of binary64 whose sign no
   sentence names (t532 (4), its reading's answer). ==Float is the equality of the two values and
   0.0 ==Float -0.0 is true (kk:t144-float-comparisons (1), (2), stated under every reading), so eq
   of it with 0.0 is true whichever zero it is; c is a constructor, go's rule has no requires and c-terms are no
-  left side, so the end is {c(true)} (kk:t06-final-configuration).
-- abscissa-first: it is the angle of the point (0, 1), pi/2, irrational, the value of no datum, and
-  no rounding is stated (t532 (4)); atan2 is not total, so the application's value is unstated, one
-  Float or none (the reading's value some-or-none), and so is eq's at it. No sentence states that it is
-  a zero, so {c(true)} is not the end there.
-The readings give different ends, so the strict end is t532's open point,
+  left side, so the end is {c(true)} (kk:t06-final-configuration). t532's point irrational-angle is
+  not met: the angle is 0.
+- abscissa-first: it is the angle of the point (0, 1), pi/2, irrational, the value of no datum
+  (t532 (3a), (4)), and its value is t532's point irrational-angle's, which holds under either order
+  ((3a)): under nearest-even the datum of binary64 nearest pi/2, a positive number, so eq of it with
+  0.0 is false and the end {c(false)}; under rest, atan2 being not total, one Float or none per
+  interpretation, which the text does not name, and so eq's at it. No reading of irrational-angle
+  makes it a zero, so {c(true)} is not the end under abscissa-first.
+The readings of argument-order give different ends, so the strict end is t532's open point,
 open("kk:t532-float-atan2") (../SCHEMA.md 2.3, `open`).
 In default mode the registry's atan2-argument-order is decided ordinate-first, and the end is
-{c(true)}, the [default_end] below. The abscissa-first mutant is killed by exactly this term (t532's
-[default] reason).
+{c(true)}, the [default_end] below; irrational-angle is not met under it, so its parameter is not
+named. The abscissa-first mutant (t532-argument-order-abscissa-first-taken) takes the other order.
+Measured at KDTFROUNDFIX's kore.k it answered KK-WAVE0-S2-HOOK-ARG here, eq at the quarter turn's
+residual; since FLOATROUND kore.k routes the quarter turn to irrational-angle's nearest-even, whose
+datum it cannot compute, and the mutant answers KK-WAVE0-S2-FLOAT-POINT-UNREAD here (FLOATROUND2,
+measured): a ticket either way, no kill by meaning. Its value killer is
+c3937-floatnan3-atan2-quarter-turn-total; this control kills it by value ({c(false)}) once kore.k
+computes the rounded quarter turn.
 '''
 
 [[end]]

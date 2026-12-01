@@ -2957,6 +2957,11 @@ fn declared_algebraic_function_arguments_never_refute_owise() {
 /// discard those bindings and defer the original problem; a complete candidate still succeeds.
 #[test]
 fn algebraic_function_candidate_bindings_cannot_feed_a_later_refutation() {
+    // The complete candidate binds `X` to `a()`, a constructor written with its F1 sentence,
+    // whose one value is kk:t400's `one-value` (ruling a8 (1)) and is withheld outside every
+    // run. The candidate bindings, not that count, are this test's subject, so it runs in a
+    // default-mode scope.
+    let _run = crate::support::default_run();
     let definition = algebraic_argument_definition("function{}(), total{}()", COMMUTATIVITY);
     let pair = Arc::new(Symbol::constructor(
         "pair",
