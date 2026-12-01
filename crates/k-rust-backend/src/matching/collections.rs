@@ -3289,31 +3289,26 @@ impl Way {
                 // it states nothing of (asked too) or on none of kk:t396's readings (a
                 // constructor against a domain value, t396 (13)). Not separated, the way is
                 // left open.
-                // Where either holds a value whose separation rests on a reading, the walk of
-                // `constructor_like_terms_separate` would read it as apart in every reading, so
-                // the ground is the search's own route: reading nothing
-                // (`definedness::constructor_like_apart_ground`), or, apart only by a pair's
-                // reading the arms above did not leave open, that reading and the
-                // decompositions above it (`definedness::reading_pair_apart_read`).
+                // That walk passes over a position apart only by a reading (`0.0` against
+                // `-0.0`, two hookless literals). Where no other position separates them and
+                // the search meets no pair apart reading nothing, two that hold such a value
+                // are apart where the work takes that pair's reading the arms above did not
+                // leave open, on it and on the decompositions above it
+                // (`definedness::reading_pair_apart_read`).
                 Some(old)
                     if old.attributes().constructor_like && value.attributes().constructor_like =>
                 {
-                    let separate = if old.holds_reading_pair_value()
-                        || value.holds_reading_pair_value()
-                    {
-                        match crate::definedness::terms_apart_reading_free_or_pair(None, old, value)
-                        {
-                            Ok(apart) => crate::term::head::ConstructorGround::separates(
-                                apart.constructor_ground(),
-                            ),
-                            Err(Some(pair)) => {
-                                crate::definedness::reading_pair_apart_read(None, old, value, pair)
-                            }
-                            Err(None) => false,
-                        }
-                    } else {
-                        old.constructor_like_terms_separate(value)
-                    };
+                    let separate = old.constructor_like_terms_separate(value)
+                        || ((old.holds_reading_pair_value() || value.holds_reading_pair_value())
+                            && matches!(
+                                crate::definedness::terms_apart_reading_free_or_pair(
+                                    None, old, value
+                                ),
+                                Err(Some(pair))
+                                    if crate::definedness::reading_pair_apart_read(
+                                        None, old, value, pair,
+                                    )
+                            ));
                     if separate {
                         return None;
                     }

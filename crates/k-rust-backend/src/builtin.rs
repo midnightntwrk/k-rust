@@ -5481,6 +5481,65 @@ mod tests {
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
     }
 
+    /// `KEQUAL` on `two(p, 0.0)` and `two(q, z)`, `p` a constructor a written equation equates
+    /// with a variable: `p` against `q` is apart only under `constructors-unless-equated`
+    /// (t396 (4)), `0.0` against `-0.0` only under `written-sign`, and `0.0` against `1.0` in
+    /// every reading. Against `1.0`, `false` reads nothing in either mode: the zero position is
+    /// apart on the stronger ground, so the `p` position asks nothing. Against `-0.0`, both
+    /// positions rest on a reading: a default-mode run answers `false` on `p` against `q`,
+    /// recording `constructors-unless-equated`, while a strict run stops there and leaves the
+    /// comparison unevaluated. The contrast differs only in the second operand's Float.
+    /// Operands holding such a value reach `evaluate_hookless_equality`, never
+    /// `evaluate_equality_by_roots`, whose `constructor_like_terms_separate` passes over a
+    /// position apart only by a reading in any case.
+    #[test]
+    fn equality_of_constructor_terms_apart_at_a_float_rests_on_the_strongest_position() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        use crate::term::DomainKind;
+        let k = Sort::simple("SortK");
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let two = Arc::new(Symbol::constructor("two", vec![k, float_sort], k));
+        let mut equated = Symbol::constructor("equated", vec![], k);
+        equated.attributes.equated_with_variable = true;
+        let constant = |symbol: Symbol| Term::application(Arc::new(symbol), vec![], vec![]);
+        let (p, q) = (
+            constant(equated),
+            constant(Symbol::constructor("q", vec![], k)),
+        );
+        let two_of = |left: &Term, text: &str| {
+            let float = Term::domain_value_of(DomainKind::Float, float_sort, text);
+            Term::application(Arc::clone(&two), vec![], vec![left.clone(), float])
+        };
+        let left = two_of(&p, "0.0");
+        let in_scope = |right: &Term, mode| {
+            let scope = ReadingScope::enter(mode);
+            let equal = evaluate_equality(&left, right, None);
+            (equal, scope.readings().to_vec(), scope.opened())
+        };
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_scope(&two_of(&q, "1.0"), mode),
+                (Some(false), Vec::new(), None),
+                "{mode:?}"
+            );
+        }
+        let zero = two_of(&q, "-0.0");
+        assert_eq!(
+            in_scope(&zero, ReadingMode::Default),
+            (Some(false), vec![CONSTRUCTORS_UNLESS_EQUATED], None)
+        );
+        assert_eq!(
+            in_scope(&zero, ReadingMode::Strict),
+            (
+                None,
+                Vec::new(),
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+            )
+        );
+    }
+
     /// An `Int` term compared with itself takes the comparison's value at equal operands only
     /// where it denotes one integer (ruling a8, which sites ask t400 (3')). A variable does in
     /// every reading: no scope stops or records. A constructor application of sort `Int` whose

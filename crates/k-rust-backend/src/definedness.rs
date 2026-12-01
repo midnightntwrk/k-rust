@@ -1253,32 +1253,6 @@ pub(crate) fn reading_pair_apart_read(
     })
 }
 
-/// The ground on which the constructor-like `left` and `right`, which differ, are apart, for a
-/// reader that holds a refutation resting on it back and asks it when it concludes
-/// (`Term::constructor_like_ground`'s readers). That walk reads two domain values of different
-/// texts as apart in every reading, which they are not where their separation rests on a
-/// reading (`Term::holds_reading_pair_value`: `0.0` against `-0.0` only under `written-sign`,
-/// two hookless literals only under sentence (a) of kk:t440-hookless-token-dv), so such a
-/// position would mask a route resting on `constructor{}()` alone beside it. Where either term
-/// holds such a value, the ground is that of the route the search takes reading nothing
-/// ([`terms_apart_reading_free`]), whose pairs apart only by a reading decide nothing: a reader
-/// of a pair apart only by a reading meets it before this, by its own route
-/// ([`terms_apart_reading_free_or_pair`]). Where that search finds no route, the pair is apart
-/// under no reading it may take here ([`ConstructorGround::Unstated`]).
-pub(crate) fn constructor_like_apart_ground(
-    sorts: Option<&SortGraph>,
-    left: &Term,
-    right: &Term,
-) -> Option<ConstructorGround> {
-    if !left.holds_reading_pair_value() && !right.holds_reading_pair_value() {
-        return left.constructor_like_ground(right);
-    }
-    terms_apart_reading_free(sorts, left, right)
-        .map_or(Some(ConstructorGround::Unstated), |apart| {
-            apart.constructor_ground()
-        })
-}
-
 fn injection_comparison(
     sorts: Option<&SortGraph>,
     left: &Term,

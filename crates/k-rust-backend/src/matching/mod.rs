@@ -2611,8 +2611,8 @@ impl<'a> Matcher<'a> {
 
     /// The refutation `reason` that the constructor-like `term` is none of the constructor-like
     /// `others`, from none of which it is syntactically equal: it rests on `term` being apart
-    /// from each of them, the weakest of their grounds
-    /// (`definedness::constructor_like_apart_ground`), and on
+    /// from each of them, the weakest of their grounds (`Term::constructor_like_ground`, which
+    /// passes over a position apart only by a reading), and on
     /// every decomposition made above the pair, and is held back where that is short of every
     /// reading ([`Self::hold_back`]). A pair apart only by a reading (`absent_only_by_reading`)
     /// is not among `others`: the end of the match lifts it with its own ground.
@@ -2640,10 +2640,7 @@ impl<'a> Matcher<'a> {
         }
         let mut leaf = None;
         for other in others {
-            leaf = ConstructorGround::weakest(
-                leaf,
-                crate::definedness::constructor_like_apart_ground(Some(self.sorts), term, other),
-            );
+            leaf = ConstructorGround::weakest(leaf, term.constructor_like_ground(other));
             if leaf == Some(ConstructorGround::Unstated) {
                 break;
             }
@@ -4688,8 +4685,7 @@ impl<'a> Matcher<'a> {
     /// The refutation `reason` that the constructor-like `term` is none of the constructor-like
     /// `others`, from some of which it is apart only by the reading of `pair`, lifted through
     /// `lifts` ([`Self::absent_only_by_reading`]). It rests also on `term` being apart from
-    /// each other one (`definedness::constructor_like_apart_ground`). Where that holds in every
-    /// reading the
+    /// each other one (`Term::constructor_like_ground`). Where that holds in every reading the
     /// refutation is kept for the end of the match, which asks the reading and lifts its pairs
     /// ([`Self::reading_clash`]). Otherwise it rests on the pair's reading and on a reading of
     /// kk:t396 both, which one held-back refutation cannot ask, so it is left undecided, which
@@ -4709,14 +4705,7 @@ impl<'a> Matcher<'a> {
         let leaf = others
             .filter(|other| !lifted(other))
             .fold(None, |leaf, other| {
-                ConstructorGround::weakest(
-                    leaf,
-                    crate::definedness::constructor_like_apart_ground(
-                        Some(self.sorts),
-                        term,
-                        other,
-                    ),
-                )
+                ConstructorGround::weakest(leaf, term.constructor_like_ground(other))
             });
         if ConstructorGround::every_reading(leaf) {
             self.reading_clash(reason, pair, lifts);
@@ -4785,14 +4774,9 @@ impl<'a> Matcher<'a> {
                     return self.defer(old, term);
                 }
                 // The two bindings name different values on the ground their difference rests
-                // on, which is asked where it is short of every reading; where either holds a
-                // value whose separation rests on a reading, the ground of the search's own route
-                // (`definedness::constructor_like_apart_ground`).
-                let leaf = crate::definedness::constructor_like_apart_ground(
-                    Some(self.sorts),
-                    &old,
-                    &term,
-                );
+                // on, which is asked where it is short of every reading; a position apart only
+                // by a reading separates nothing there (`Term::constructor_like_ground`).
+                let leaf = old.constructor_like_ground(&term);
                 let ground = ConstructorGround::weakest(leaf, self.constructor_decomposed);
                 return self.hold_back(FailReason::VariableConflict(variable, old, term), ground);
             }

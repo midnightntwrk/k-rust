@@ -3358,7 +3358,9 @@ impl Term {
     ///   them under `no-confusion` alone (t396 (11));
     /// - [`head::ConstructorGround::Unstated`] where no position does in any reading: a free
     ///   constructor against a domain value (t396 (13)) or across sorts (t396 (6)). Two equal
-    ///   terms, which no position separates, are given this too.
+    ///   terms, which no position separates, are given this too, and so are two apart only at
+    ///   values whose separation rests on a reading (`0.0` against `-0.0`, two hookless
+    ///   literals), which a reader taking that reading meets by its own route.
     pub(crate) fn constructor_like_ground(&self, other: &Self) -> Option<head::ConstructorGround> {
         use head::ConstructorGround;
         let difference = constructor_like_difference(self, other)?;
@@ -4379,10 +4381,11 @@ struct ConstructorLikeDifference {
 /// of kk:t396-ctor-attribute-alone, so that nothing is read. Walks the differing argument and
 /// operand pairs from the roots: two applications of one symbol outside every ruled family, or
 /// two injections of one source and target, differ where some pair below does; a root of a ruled
-/// family on either side (directly or under one injection) is the row's position; any other
-/// differing pair (two symbols outside every family, two literals, two injections of different
-/// sorts, a collection) is separated in every reading of kk:t407, unless it is a collection
-/// holding an application of a ruled family.
+/// family on either side (directly or under one injection) is the row's position; two domain
+/// values apart only by a reading ([`head::ReadingPair`]) separate nothing and are passed over,
+/// so that they mask no other position; any other differing pair (two symbols outside every
+/// family, two literals, two injections of different sorts, a collection) is separated in every
+/// reading of kk:t407, unless it is a collection holding an application of a ruled family.
 ///
 /// Each position's route carries the weakest ground of the free constructors' no confusion it
 /// rests on ([`head::ConstructorGround`]): the injectivity of every free constructor decomposed
@@ -4526,6 +4529,24 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
                     None => return None,
                 }
             }
+            // Two domain values of one sort whose separation rests on a reading
+            // ([`head::ReadingPair`]: `0.0` against `-0.0` only under `written-sign`, two hookless
+            // literals only under sentence (a) of kk:t440-hookless-token-dv) are apart in no
+            // reading this walk may take, so the position separates nothing here and is passed
+            // over: another position may separate the terms on a stronger ground, which one
+            // that read them apart in every reading would mask. A reader that takes the pair's
+            // reading meets it by its own route
+            // (`definedness::terms_apart_reading_free_or_pair`).
+            (
+                TermKind::DomainValue {
+                    sort: left_sort, ..
+                },
+                TermKind::DomainValue {
+                    sort: right_sort, ..
+                },
+            ) if crate::matching::sort_relation(left_sort, right_sort)
+                != crate::matching::SortRelation::Distinct
+                && head::ReadingPair::of_domain_values(left, right).is_some() => {}
             _ if route_unstated(ConstructorGround::of_differing_roots(left, right)) => {}
             _ if route_silent(ConstructorGround::of_differing_roots(left, right)) => {
                 default_silent = true;
@@ -4608,7 +4629,11 @@ fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::Cons
 fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
     let bound = head::ConstructorGround::of_differing_roots(left, right)
         .max(collection_constructor_ground(left, right));
-    if head::ConstructorGround::every_reading(bound) {
+    // The bound is of the constructors alone: where either holds a value whose separation rests
+    // on a reading ([`Term::holds_reading_pair_value`]), the two may differ only there, so the
+    // bound stands for nothing unless their theory separates them reading nothing (below).
+    let reading_values = left.holds_reading_pair_value() || right.holds_reading_pair_value();
+    if head::ConstructorGround::every_reading(bound) && !reading_values {
         return bound;
     }
     if head::WrittenLists::of(left, right).is_some_and(|lists| !lists.same_length()) {
@@ -4658,6 +4683,11 @@ fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGroun
         && members_apart_reading_nothing(left_members.iter().chain(&right_members))
     {
         return None;
+    }
+    if reading_values {
+        // Apart, if at all, only where a reading of such a value is taken, which this walk
+        // does not take: the position separates nothing here.
+        return Some(head::ConstructorGround::Unstated);
     }
     bound
 }
