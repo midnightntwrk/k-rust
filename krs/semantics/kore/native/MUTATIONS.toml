@@ -5318,8 +5318,16 @@ id = "t454-schema-unread-taken"
 misunderstanding = "A one-value sentence whose symbol is applied at sort variables of its axiom, axiom{R, W} \\exists{R}(V, \\equals(V, f{W}(..))), gives no one-value fact at an instance f{S}: only a sentence written at the instance's own sorts does (against kk:t454-sort-parametric-hook-signature [ruling.kore] (3), an axiom is stated of every instance of the sort variables it binds; kk:t195-ite-other-sort [ruling.kore], of ite's functional axiom{R, SortSort}; kk:t823-mint-no-width (5); k-rust-a8's ruling of 2026-12-01 (1)). The edit makes rule t454-schema-one-value false (kore.k section 16, PARAM6, instHeld). native/controls/c3653-param6-t296-no-width-schema is its intended killer: its three hooks' totality is written by schemas alone, so taken, Int2MInt{W}(5), uvalueMInt{W} and andMInt{W, 8} of it are residuals of unknown definedness (t468, rest) and d is reached only where they have values"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t454-schema-one-value]: instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(Set2List(Fu), F, Ss)'''
-  replace = '''rule [t454-schema-one-value]: instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => false'''
+  find = '''rule [t454-schema-one-value]: instHeld(Fu, At, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(schemasOf(At, F), Ss)'''
+  replace = '''rule [t454-schema-one-value]: instHeld(Fu, _, F:KoreSymbolId, Ss:KoreSorts) => false'''
+
+[[mutation]]
+id = "t823-census-claim-read-taken"
+misunderstanding = "An MInt literal written inside an axiom carrying simplification marks its sort's width, as one in any other axiom does. Against kk:t217-simp-ens and kk:t399-inj-coherence-convention (2): a simplification axiom is a claim and states nothing, so nothing written inside it marks a width (k-rust-a8's ruling of 2026-12-01 for PARAM7 (2)); kk:t823-mint-no-width (2) asks for the literals the text states. The edit reads the claim's pattern in the census (rule t823-census-no-claim, kore.k section 16, PARAM7, mintLitXs). native/controls/c4080-param7-t823-census-no-claim kills it: SortEight's one literal 1p8 is the claim's, so it writes no width and go's final is the unnamed c(round{SortEight, Sort16}(5p16)); taken, SortEight writes 8, round is read at width 8 and the final is c(5p8)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t823-census-no-claim]: mintLitXs(At, ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, L)'''
+  replace = '''  rule [t823-census-no-claim]: mintLitXs(At, ListItem(axiom { _:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, ListItem(P)) |Set mintLitXs(At, L)'''
 
 [[mutation]]
 id = "t468-closure-none-taken-no-width"

@@ -18787,8 +18787,9 @@ module KORE-NATIVE
   // the instance, a schema of which it is an instance, PARAM6, or functional{}() under
   // kk:t397-functional-attribute-alone's decided reading, rule t397-functional-instance) gives one value no sentence names,
   // kk:t296-total-silent-hook (1), (3), (4) (rule t296-no-width-unnamed: its One flag, noWidthValue's
-  // second argument, is exactly that declaration; t823Hook only separates the citation from t823's
-  // own hooks). Otherwise the declaration states function{}() alone, as the library declares
+  // second argument, is oneValueAt's noWhy: that written sentence, or functional{}() under t397's
+  // decided reading, or an injection's value (injValAt), which no MINT or LIST hook is; t823Hook only
+  // separates the citation from t823's own hooks). Otherwise the declaration states function{}() alone, as the library declares
   // LIST.getMInt, updateMInt, sizeMInt, BYTES.getMInt and the MINT hooks without total, so
   // kk:t405-hook-attribute (14) routes the application to kk:t468-rand-uuid-results's point, decided
   // rest (rule t468-no-width-rest).
@@ -18879,42 +18880,44 @@ module KORE-NATIVE
   // functional axiom{R, SortSort}: "it is stated of every instance"; kk:t823-mint-no-width (5)). A
   // sort variable in a valid axiom's pattern is one its axiom binds (kore-syntax.md:145-153), so the
   // written axiom{R, W} ... f{W}(..) gives f's one-value fact at every ground W. factInst keeps the
-  // sentence as written, inst(F, Ss) with the variables, and marks F (instSchema) where Ss holds
-  // one; oneValueAt matches it at an instance (instHeld, rule t454-schema-one-value).
+  // sentence as written, inst(F, Ss) with the variables, and where Ss holds one also lists Ss among
+  // F's schemas, in the attribute map under schemaKey(F), a key no KORE name is (as mintLitsKey,
+  // PARAM7: a List, so no Set is walked); oneValueAt matches them at an instance (instHeld, rule
+  // t454-schema-one-value).
   syntax Inst  ::= inst(KoreSymbolId, KoreSorts) [symbol(inst)]
-                 | instSchema(KoreSymbolId)      [symbol(instSchema)]   // F has a one-value sentence with a sort variable
+  syntax KItem ::= schemaKey(KoreSymbolId) [symbol(schemaKey)]
   syntax Facts ::= factInst(Facts, KorePattern) [function, total, symbol(factInst)]
   rule factInst(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) ) ))
-    => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))) |Set schemaMark(F, `kore'Sorts`(S1, Ss)), Di, In, At, Sy)
+    => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, schemaAt(At, F, `kore'Sorts`(S1, Ss)), Sy)
     requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
   rule factInst(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
-    => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))) |Set schemaMark(F, `kore'Sorts`(S1, Ss)), Di, In, At, Sy)
+    => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, schemaAt(At, F, `kore'Sorts`(S1, Ss)), Sy)
     requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
   rule factInst(Fa, _) => Fa [owise]
-  syntax Set  ::= schemaMark(KoreSymbolId, KoreSorts) [function, total, symbol(schemaMark)]
+  syntax Map  ::= schemaAt(Map, KoreSymbolId, KoreSorts) [function, total, symbol(schemaAt)]
+  syntax List ::= schemasOf(Map, KoreSymbolId)           [function, total, symbol(schemasOf)]
   syntax Bool ::= sortsHoldVar(KoreSorts)             [function, total, symbol(sortsHoldVar)]
-                | instHeld(Set, KoreSymbolId, KoreSorts)       [function, total, symbol(instHeld)]
-                | instSchemaIn(List, KoreSymbolId, KoreSorts)  [function, total, symbol(instSchemaIn)]
-  rule schemaMark(F:KoreSymbolId, Ss:KoreSorts) => SetItem(instSchema(F)) requires sortsHoldVar(Ss)
-  rule schemaMark(_, _) => .Set [owise]
+                | instHeld(Set, Map, KoreSymbolId, KoreSorts)  [function, total, symbol(instHeld)]
+                | instSchemaIn(List, KoreSorts)                [function, total, symbol(instSchemaIn)]
+  rule schemaAt(At:Map, F:KoreSymbolId, Ss:KoreSorts) => At:Map [ schemaKey(F) <- schemasOf(At, F) ListItem(Ss) ] requires sortsHoldVar(Ss)
+  rule schemaAt(At:Map, _, _) => At [owise]
+  rule schemasOf(At:Map, F:KoreSymbolId) => {At:Map [ schemaKey(F) ]}:>List requires schemaKey(F) in_keys(At)
+  rule schemasOf(_, _) => .List [owise]
   rule sortsHoldVar(.KoreSorts) => false
   rule sortsHoldVar(`kore'Sorts`(_:KoreId, _:KoreSorts)) => true
   rule sortsHoldVar(`kore'Sorts`(`kore'Sort'App`(_:KoreId, Ts:KoreSorts), Ss:KoreSorts)) => sortsHoldVar(Ts) orBool sortsHoldVar(Ss)
   // F's one-value sentence at the instance Ss: written at Ss, or a schema of which Ss is an instance
   // (matchSorts: a replacement of the sentence's sort variables at which its sorts are Ss).
-  rule instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => true requires inst(F, Ss) in Fu
-  rule [t454-schema-one-value]: instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(Set2List(Fu), F, Ss)
-    requires notBool inst(F, Ss) in Fu andBool instSchema(F) in Fu
-  rule instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => false
-    requires notBool inst(F, Ss) in Fu andBool notBool instSchema(F) in Fu
-  rule instSchemaIn(.List, _, _) => false
-  rule instSchemaIn(ListItem(inst(G:KoreSymbolId, Ts:KoreSorts)) L, F:KoreSymbolId, Ss:KoreSorts)
-    => (G ==K F andBool matchSorts(Ts, Ss, .Map) =/=K noSortMatch) orBool instSchemaIn(L, F, Ss)
-  rule instSchemaIn(ListItem(_) L, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(L, F, Ss) [owise]
+  rule instHeld(Fu, _, F:KoreSymbolId, Ss:KoreSorts) => true requires inst(F, Ss) in Fu
+  rule [t454-schema-one-value]: instHeld(Fu, At, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(schemasOf(At, F), Ss)
+    requires notBool inst(F, Ss) in Fu
+  rule instSchemaIn(.List, _) => false
+  rule instSchemaIn(ListItem(Ts:KoreSorts) L, Ss:KoreSorts) => (matchSorts(Ts, Ss, .Map) =/=K noSortMatch) orBool instSchemaIn(L, Ss)
+  rule instSchemaIn(ListItem(_) L, Ss:KoreSorts) => instSchemaIn(L, Ss) [owise]
 
   // F an injection at a written pair of the relation: its one-value sentence at those sorts.
   syntax Bool ::= injAt(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(injAt)]
@@ -19030,12 +19033,12 @@ module KORE-NATIVE
     requires notBool injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
-    requires instHeld(Fu, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))   // written at Ss or a schema (PARAM6)
+    requires instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))   // written at Ss or a schema (PARAM6)
   rule [t397-functional-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
-    requires notBool (instHeld(Fu, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+    requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
              andBool symHas(At, F, #token("functional", "KoreId"))
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)
-    requires notBool (instHeld(Fu, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+    requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
              andBool notBool symHas(At, F, #token("functional", "KoreId"))
   syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
   rule unreadAt(true) => why(unsupported(ticketInj()))
