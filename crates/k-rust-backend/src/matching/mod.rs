@@ -296,6 +296,13 @@ pub enum UndecidedReason {
     /// written one is an erratum), and the work took no reading of kk:t396-ctor-attribute-alone:
     /// the scope stopped there or withholds the point.
     ConstructorAttribute,
+    /// The match fails only at a free constructor's application against a root no sentence
+    /// states apart from it and no reading of kk:t396-ctor-attribute-alone reaches
+    /// (`head::ConstructorGround::Unstated`): a domain value or a collection (t396 (13)), an
+    /// application of a symbol that does not carry `constructor{}()` (t396 (6)), or a term of
+    /// another sort (t396 (6), nothing across sorts). The two may share an element, so the pair
+    /// refutes nothing, and nothing is asked.
+    UnstatedApartness,
     /// A range map's writing in the pattern against one in the subject (`.RangeMap`, `R r|-> V`
     /// and their concatenation), not the same ground term, whose maps are neither shown one nor
     /// shown different ([`crate::builtin::same_range_map`]): a writing with a variable, or one
@@ -1830,6 +1837,12 @@ struct Matcher<'a> {
     /// nothing. Matching goes on past it, and a later refutation that rests on no such pair
     /// wins; otherwise the match is undecided and names the fact ([`MissingFact::Apartness`]).
     unvalued_clash: Option<MissingFact>,
+    /// Some pair would refute the problem only through a free constructor's clash with a root
+    /// no sentence states apart from it and no reading of kk:t396 reaches
+    /// (`head::ConstructorGround::Unstated`): it refutes nothing in any scope and asks nothing.
+    /// Matching goes on past it, as past `unvalued_clash`; otherwise the match is undecided
+    /// ([`UndecidedReason::UnstatedApartness`]).
+    unstated_clash: bool,
     /// The first refutation that is a clash of a free constructor's application with the normal
     /// form of a production kk:t818-kore-anywhere-apart speaks of
     /// ([`crate::term::head::anywhere_production_clash`]). It refutes the problem only under
@@ -2005,6 +2018,7 @@ impl<'a> Matcher<'a> {
             attribute_clash: None,
             default_silent_clash: false,
             unvalued_clash: None,
+            unstated_clash: false,
             anywhere_clash: None,
             constructor_decomposed: None,
             split_writings: None,
@@ -2262,6 +2276,17 @@ impl<'a> Matcher<'a> {
                 Bindings::Forced,
             );
         }
+        // So does a constructor against a root no reading of kk:t396 speaks of
+        // (`ConstructorGround::Unstated`), asking nothing.
+        if self.unstated_clash {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return (
+                MatchResult::Undecided(UndecidedReason::UnstatedApartness),
+                Bindings::Forced,
+            );
+        }
         if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
         {
             return (
@@ -2371,6 +2396,12 @@ impl<'a> Matcher<'a> {
                         Some(ConstructorGround::DefaultStatesNothing) => {
                             self.default_silent_clash = true;
                         }
+                        // Only a leaf gives kk:t818's ground, and a clash of a production it
+                        // speaks of is held back above.
+                        Some(ConstructorGround::AnywhereCongruence) => {
+                            self.anywhere_clash.get_or_insert(reason);
+                        }
+                        Some(ConstructorGround::Unstated) => self.unstated_clash = true,
                         None
                         | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
                             return Err(reason);
@@ -2401,7 +2432,7 @@ impl<'a> Matcher<'a> {
             }
             _ => None,
         };
-        leaf.max(self.constructor_decomposed)
+        ConstructorGround::weakest(leaf, self.constructor_decomposed)
     }
 
     /// Whether `reason` is a clash of roots that an overload row separated (ruling a8, case (d)):

@@ -1354,8 +1354,11 @@ fn match_failure_ground(
         | FailReason::VariableConflict(..) => ConstructorGround::of_constructors_within(left)
             .max(ConstructorGround::of_constructors_within(right)),
     };
-    leaf.max(ConstructorGround::of_decompositions_within(left))
-        .max(ConstructorGround::of_decompositions_within(right))
+    ConstructorGround::weakest(
+        leaf,
+        ConstructorGround::of_decompositions_within(left)
+            .max(ConstructorGround::of_decompositions_within(right)),
+    )
 }
 
 thread_local! {

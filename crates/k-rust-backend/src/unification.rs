@@ -355,6 +355,9 @@ impl Unifier<'_> {
                 self.attribute_clash.get_or_insert(failure);
             }
             Some(ConstructorGround::DefaultStatesNothing) => self.default_silent = true,
+            // No reading of kk:t396 reaches the pair, or only kk:t818's row does, which the
+            // unifier does not ask: the pair is kept unsolved, which holds in every reading.
+            Some(ConstructorGround::AnywhereCongruence | ConstructorGround::Unstated) => {}
         }
         self.unsupported.push(pair);
         Ok(())

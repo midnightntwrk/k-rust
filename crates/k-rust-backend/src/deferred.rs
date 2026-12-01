@@ -1471,7 +1471,7 @@ fn set_items_decision_in_scope(
             let Some(apart) = crate::definedness::elements_apart(definition, left, right) else {
                 return (None, false);
             };
-            weakest = weakest.max(apart.constructor_ground());
+            weakest = ConstructorGround::weakest(weakest, apart.constructor_ground());
         }
     }
     (

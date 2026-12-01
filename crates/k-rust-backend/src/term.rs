@@ -3838,6 +3838,15 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
         let route_silent = |leaf: Option<ConstructorGround>| {
             leaf.max(path) == Some(ConstructorGround::DefaultStatesNothing)
         };
+        // A position no reading of kk:t396 reaches (a constructor against a domain value or a
+        // collection, or across sorts) separates nothing, and asks nothing; nor is kk:t818's
+        // row asked here (no constructor-like term holds an anywhere production's normal form).
+        let route_unstated = |leaf: Option<ConstructorGround>| {
+            matches!(
+                leaf.max(path),
+                Some(ConstructorGround::AnywhereCongruence | ConstructorGround::Unstated)
+            )
+        };
         if route_silent(None) {
             default_silent = true;
             continue;
@@ -3921,6 +3930,9 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
             | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
                 let ground = collection_ground(left, right);
+                if route_unstated(ground) {
+                    continue;
+                }
                 if route_silent(ground) {
                     default_silent = true;
                     continue;
@@ -3939,6 +3951,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
                     None => return None,
                 }
             }
+            _ if route_unstated(ConstructorGround::of_differing_roots(left, right)) => {}
             _ if route_silent(ConstructorGround::of_differing_roots(left, right)) => {
                 default_silent = true;
             }

@@ -1279,12 +1279,27 @@ pub(crate) enum ConstructorGround {
     /// readings of kk:t396 part and the default states the separation: the clash or the
     /// decomposition of a free constructor a written sentence equates with a variable of its
     /// sort (`SymbolAttributes::equated_with_variable`; it heads no left side, so the default
-    /// keeps its no confusion), or a free constructor against a root no sentence of the forms
-    /// can name (a
-    /// domain value or a collection), which the no confusion of constructors does not speak of.
-    /// A constructor against an injection is none of these: kk:t401-inj-ctor-distinct and
-    /// kk:t399 are settled (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
+    /// keeps its no confusion). A constructor against a domain value or a collection is not
+    /// one: no reading of kk:t396 speaks of that pair ([`Self::Unstated`]). A constructor
+    /// against an injection is none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled
+    /// (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
     AttributeOnly,
+    /// Not kk:t396's: a free constructor's application against a normal-form application of a
+    /// production kk:t818-kore-anywhere-apart speaks of ([`anywhere_production_clash`]). Its row
+    /// `kore-anywhere-apart` gives the separation under its decided default
+    /// `congruence-apart` (the congruence the anywhere equations generate relates the
+    /// production's normal form to no constructor's term), and `written-only` does not
+    /// ([`crate::open_point::rests_on_congruence_apart`]: recorded in default mode, a stop in
+    /// strict mode, withheld outside a run). A route that also rests on
+    /// [`Self::AttributeOnly`] would need both readings, which one ground cannot ask, so
+    /// [`Self::weakest`] reads it as [`Self::Unstated`]: undecided, which holds in
+    /// every reading.
+    ///
+    /// The scope this reads is [`super::SymbolAttributes::anywhere_production`]'s: equations
+    /// carrying the axiom attribute `anywhere{}()`, none with a requires clause. kk:t818 (7)
+    /// also bounds the symbols of those equations' sides (no function symbol, no
+    /// assoc/comm/idem/unit or overload); that check is not made here yet.
+    AnywhereCongruence,
     /// The readings of kk:t396 part, and the default `constructors-unless-equated` states
     /// nothing: the clash or the decomposition of a constructor that heads the left side of a
     /// sentence that is no claim, the unit law a convention adds at `unit{}()` included
@@ -1295,9 +1310,19 @@ pub(crate) enum ConstructorGround {
     /// default "states neither" of `c` (ruling a8, 2026-12-01). `no-confusion` states the
     /// separation anyway, so the default's withholding rests on the reading it took: a default
     /// run records it and leaves the pair undecided, a strict run stops
-    /// ([`Self::separates`]). The weakest ground: a route through it separates nothing under
-    /// the default.
+    /// ([`Self::separates`]). A route through it separates nothing under the default.
     DefaultStatesNothing,
+    /// No sentence states the separation and no reading of kk:t396 reaches it, so it is made in
+    /// no scope and nothing is asked: a free constructor against a domain value or a collection
+    /// (t396 (13): "Nothing makes a constructor apart from a domain value"; a collection symbol
+    /// carries no `constructor{}()`), against an application of a symbol that does not carry
+    /// `constructor{}()` and is no production kk:t818-kore-anywhere-apart speaks of within its
+    /// scope (t396 (6): "under no reading does the attribute state anything … of a symbol that
+    /// does not carry it"), or two free constructors whose terms are of different sorts (t396
+    /// (6): nothing "across sorts"; injections are kk:t399's and kk:t401's). The weakest ground:
+    /// a route through it separates nothing, and the pair stays undecided unless another step
+    /// decides it.
+    Unstated,
 }
 
 impl ConstructorGround {
@@ -1321,10 +1346,24 @@ impl ConstructorGround {
         match ground {
             None | Some(Self::WrittenAxiom | Self::ReadingFree) => true,
             Some(Self::AttributeOnly) => crate::open_point::rests_on_constructors_unless_equated(),
+            Some(Self::AnywhereCongruence) => crate::open_point::rests_on_congruence_apart(),
             Some(Self::DefaultStatesNothing) => {
                 crate::open_point::constructors_unless_equated_states_nothing();
                 false
             }
+            Some(Self::Unstated) => false,
+        }
+    }
+
+    /// The ground of a decision that rests on both `left` and `right`: the weaker, except that
+    /// [`Self::AttributeOnly`] beside [`Self::AnywhereCongruence`] rests on two rows' readings,
+    /// which one ground cannot ask, so it is [`Self::Unstated`]: undecided, which holds in
+    /// every reading.
+    pub(crate) fn weakest(left: Option<Self>, right: Option<Self>) -> Option<Self> {
+        match (left, right) {
+            (Some(Self::AttributeOnly), Some(Self::AnywhereCongruence))
+            | (Some(Self::AnywhereCongruence), Some(Self::AttributeOnly)) => Some(Self::Unstated),
+            _ => left.max(right),
         }
     }
 
@@ -1335,11 +1374,28 @@ impl ConstructorGround {
         symbol.attributes.unit_law() || symbol.attributes.constructor_equated()
     }
 
-    /// The ground of the distinctness of the free constructors `left` and `right`, of different
-    /// names or sort arguments.
+    /// The ground of the distinctness of the roots `left` and `right`, of different names or
+    /// sort arguments, one of them a free constructor. A written sentence states what it
+    /// states. Otherwise, where one of them does not carry `constructor{}()`, no reading of
+    /// kk:t396 speaks of the pair (t396 (6), "under no reading does the attribute state
+    /// anything … of a symbol that does not carry it"): a production kk:t818's row speaks of
+    /// rests on that row ([`Self::AnywhereCongruence`]), any other symbol on nothing
+    /// ([`Self::Unstated`]).
     fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
+        let carries = |symbol: &super::Symbol| {
+            symbol.attributes.declares_constructor() || k_sequence_constructor(symbol)
+        };
         if left.name != right.name && left.attributes.stated_facts().apart_from(&right.name) {
             Self::WrittenAxiom
+        } else if !carries(left) || !carries(right) {
+            let free =
+                |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+            let production = |symbol: &super::Symbol| symbol.attributes.anywhere_production();
+            if (free(left) && production(right)) || (production(left) && free(right)) {
+                Self::AnywhereCongruence
+            } else {
+                Self::Unstated
+            }
         } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
             Self::DefaultStatesNothing
         } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
@@ -1367,19 +1423,31 @@ impl ConstructorGround {
             return None;
         }
         Self::of_differing_root_symbols(symbol(left), symbol(right))
+            .map(|_| Self::of_constructor_clash(left, right))
     }
 
     /// The ground of the separation of two roots that differ, one of them a free constructor's
-    /// application and neither an injection: the clash of two constructors ([`Self::of_clash`]),
-    /// or a constructor against a domain value or a collection, which only the attribute
-    /// separates (ruling a8, call 3).
+    /// application and neither an injection: the clash of two applications ([`Self::of_clash`])
+    /// where their terms are of one sort. Two terms of sorts that are not one on every instance
+    /// of their sort variables rest on nothing of kk:t396 (t396 (6): under no reading does the
+    /// attribute state anything across sorts), nor does a constructor against a domain value or
+    /// a collection (t396 (13), "Nothing makes a constructor apart from a domain value"; a
+    /// collection symbol carries no `constructor{}()`): both are [`Self::Unstated`].
     fn of_constructor_clash(left: &Term, right: &Term) -> Self {
         match (left.kind(), right.kind()) {
             (
-                TermKind::Application { symbol: left, .. },
-                TermKind::Application { symbol: right, .. },
-            ) => Self::of_clash(left, right),
-            _ => Self::AttributeOnly,
+                TermKind::Application {
+                    symbol: left_symbol,
+                    ..
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    ..
+                },
+            ) if sort_relation(&left.sort(), &right.sort()) == SortRelation::Equal => {
+                Self::of_clash(left_symbol, right_symbol)
+            }
+            _ => Self::Unstated,
         }
     }
 
@@ -1397,7 +1465,7 @@ impl ConstructorGround {
         };
         (free(left) || free(right)).then(|| match (left, right) {
             (Some(left), Some(right)) => Self::of_clash(left, right),
-            _ => Self::AttributeOnly,
+            _ => Self::Unstated,
         })
     }
 
@@ -1691,7 +1759,7 @@ impl Apart {
             | ApartLeaf::StatedSymbols
             | ApartLeaf::Injection => None,
         };
-        leaf.max(self.lifted)
+        ConstructorGround::weakest(leaf, self.lifted)
     }
 
     /// Two fixed roots that differ have disjoint denotations. Where one is a free constructor's
@@ -2581,12 +2649,52 @@ mod tests {
             ConstructorGround::of_differing_roots(&sequence, &empty),
             Some(ConstructorGround::ReadingFree)
         );
-        for (left, right) in [(&another, &one), (&one, &another)] {
-            assert_eq!(
-                ConstructorGround::of_differing_roots(left, right),
-                Some(ConstructorGround::AttributeOnly)
-            );
+        // No reading of kk:t396 reaches a constructor against a domain value (t396 (13)), a
+        // symbol without `constructor{}()` that is no production kk:t818 speaks of (`q`, an
+        // `anywhere{}()` symbol no anywhere equation heads; t396 (6)), or a constructor of
+        // another sort (t396 (6)); a production kk:t818 speaks of (`p`) rests on that row.
+        let production = |name: &str, equated: bool| {
+            symbol(name, 1, |symbol| {
+                symbol.attributes.declared_constructor = false;
+                symbol.attributes.anywhere = true;
+                symbol.attributes.anywhere_equated = equated;
+            })
+        };
+        let in_scope = apply(&production("p", true), vec![one.clone()]);
+        let out_of_scope = apply(&production("q", false), vec![one.clone()]);
+        let elsewhere = Term::application(
+            Arc::new(Symbol::constructor(
+                "e",
+                vec![sort()],
+                Sort::simple("SortOther"),
+            )),
+            Vec::new(),
+            vec![one.clone()],
+        );
+        for (other, ground) in [
+            (&one, ConstructorGround::Unstated),
+            (&out_of_scope, ConstructorGround::Unstated),
+            (&elsewhere, ConstructorGround::Unstated),
+            (&in_scope, ConstructorGround::AnywhereCongruence),
+        ] {
+            for (left, right) in [(&another, other), (other, &another)] {
+                assert_eq!(
+                    ConstructorGround::of_differing_roots(left, right),
+                    Some(ground),
+                    "{left:?} against {right:?}"
+                );
+            }
         }
+        assert!(!ConstructorGround::every_reading(Some(
+            ConstructorGround::Unstated
+        )));
+        assert_eq!(
+            ConstructorGround::weakest(
+                Some(ConstructorGround::AttributeOnly),
+                Some(ConstructorGround::AnywhereCongruence)
+            ),
+            Some(ConstructorGround::Unstated)
+        );
         for (left, right) in [(&another, &injection), (&injection, &another)] {
             assert_eq!(ConstructorGround::of_differing_roots(left, right), None);
             let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {

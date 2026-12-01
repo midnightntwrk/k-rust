@@ -983,6 +983,7 @@ impl ImplicationError {
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
             | UndecidedReason::ConstructorAttribute
+            | UndecidedReason::UnstatedApartness
             | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }

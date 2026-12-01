@@ -615,6 +615,10 @@ impl Display for UndecidedReason {
                  constructor attribute alone states (constructor-attribute-meaning), and no \
                  reading of it was taken",
             ),
+            Self::UnstatedApartness => formatter.write_str(
+                "the match fails only at a free constructor against a root that no sentence \
+                 states apart from it and no reading of the constructor attribute reaches",
+            ),
             Self::RangeMapWriting(pattern, subject) => write!(
                 formatter,
                 "the range map writings {} and {} may denote one map, which was neither shown \
