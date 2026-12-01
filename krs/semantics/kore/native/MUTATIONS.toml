@@ -5302,8 +5302,24 @@ id = "t823-no-value-taken"
 misunderstanding = "kk:t823-mint-no-width (6)'s rejected reading is taken: a MINT hook (MINT.integer, MINT.round, MINT.bitwidth) at an instance of its sort-parametric declaration at which a place the library holds MInt{Width} at is SortMInt{X}, X writing no width, has no value, the library stating its values at widths only. Against t823 (settled) (5), (6): no sentence states that absence, and the written one-value sentence at the instance states exactly one value, which no sentence names, so the application is the unnamed one. The edit is at rule t823-no-width-unnamed (kore.k section 16, PARAM5, noWidthOne). native/controls/c3650-param5-t823-no-width kills it: the unnamed applications c(Int2MInt{W}(5), roundMInt{W, 8}(5p8), roundMInt{8, W}(Int2MInt{W}(5)), bitwidthMInt{W}(Int2MInt{W}(5))) under the ruling; taken, go's right side has no value and go no successor, {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t823-no-width-unnamed]: noWidthOne(_) => hUnnamed'''
-  replace = '''rule [t823-no-width-unnamed]: noWidthOne(_) => hNoValue'''
+  find = '''rule [t823-no-width-unnamed]: noWidthOne(H) => hUnnamed requires t823Hook(H)'''
+  replace = '''rule [t823-no-width-unnamed]: noWidthOne(H) => hNoValue requires t823Hook(H)'''
+
+[[mutation]]
+id = "t296-no-width-no-value-taken"
+misunderstanding = "A MINT hook other than t823's three (msig's: the arithmetic, comparisons, svalue, uvalue, lengthMInt, MInt2bytes, BYTES's MInt variants) or LIST's MInt variants, at an instance of its sort-parametric declaration with a place SortMInt{X} of no width, has no value even where the text writes the application's one value, the library stating its values at widths only. Against kk:t296-total-silent-hook (1), (3), (4) (a hook's silence at an argument is silence about which value, not a statement that there is none; a written one-value sentence states one) and kk:t823-mint-no-width (9) with (4), (5) (one unnamed value wherever the hook's sentence names its value through a width and the text states the application's totality by a sentence). The edit is at rule t296-no-width-unnamed (kore.k section 16, PARAM5/PARAM6, noWidthOne). native/controls/c3653-param6-t296-no-width-schema kills it: uvalueMInt{W}(Int2MInt{W}(5)) and andMInt{W, 8}(Int2MInt{W}(5), 5p8) are one element each by their schemas, go steps to c of them and c to d, {d}; taken, go's right side has no value, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-no-width-unnamed]: noWidthOne(H) => hUnnamed requires notBool t823Hook(H)'''
+  replace = '''rule [t296-no-width-unnamed]: noWidthOne(H) => hNoValue requires notBool t823Hook(H)'''
+
+[[mutation]]
+id = "t454-schema-unread-taken"
+misunderstanding = "A one-value sentence whose symbol is applied at sort variables of its axiom, axiom{R, W} \\exists{R}(V, \\equals(V, f{W}(..))), gives no one-value fact at an instance f{S}: only a sentence written at the instance's own sorts does (against kk:t454-sort-parametric-hook-signature [ruling.kore] (3), an axiom is stated of every instance of the sort variables it binds; kk:t195-ite-other-sort [ruling.kore], of ite's functional axiom{R, SortSort}; kk:t823-mint-no-width (5); k-rust-a8's ruling of 2026-12-01 (1)). The edit makes rule t454-schema-one-value false (kore.k section 16, PARAM6, instHeld). native/controls/c3653-param6-t296-no-width-schema is its intended killer: its three hooks' totality is written by schemas alone, so taken, Int2MInt{W}(5), uvalueMInt{W} and andMInt{W, 8} of it are residuals of unknown definedness (t468, rest) and d is reached only where they have values"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-schema-one-value]: instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(Set2List(Fu), F, Ss)'''
+  replace = '''rule [t454-schema-one-value]: instHeld(Fu, F:KoreSymbolId, Ss:KoreSorts) => false'''
 
 [[mutation]]
 id = "t468-closure-none-taken-no-width"
