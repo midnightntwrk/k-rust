@@ -90,8 +90,8 @@ use kink_native::exclusion::{DefinitionExclusions, Exclusion, allowance_refusal}
 use kink_native::execution::{
     AdaptedExecution, ChainCompletion, ChainPartOutput, ChainRequest, DefinitionTables,
     ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass, MatchedState,
-    ReadingOutput, ResultRun, RunStart, StateMatchRequest, UndecidedMatchReasonOutput,
-    undecided_reading,
+    ReadingOutput, ResultRun, RunStart, StateMatchRequest, StopProposal,
+    UndecidedMatchReasonOutput, undecided_reading, unwritable_reason,
 };
 
 use crate::runner::Stop;
@@ -229,6 +229,14 @@ pub enum MatchUnknown<R = MatchedState> {
     /// The matcher (a chain's, for a chain) stopped for lack of native stack, which leaves its
     /// match undecided and puts the summary outside k-rust's determinism contract.
     MatcherStackStop(usize),
+    /// A leaf of the run holds a state k-rust marks `unwritable` (kink-native
+    /// `unwritable_reason`, which this carries for the first such leaf): its KORE writes a
+    /// collection value with a plain symbol that states another value, so it is not the state.
+    /// Whatever the run reports of its states is refused rather than read: a hit's witness is
+    /// printed from a reached state's KORE and its bindings are read by matching that KORE
+    /// again, and k-rust marks no reached state, so a reach at the marked state cannot be told
+    /// from another; and a `No` would rest on a leaf no KORE states.
+    Unwritable(String),
     /// Some decision the exploration rests on may rest on an undecided solver answer: the run's
     /// own (`run`), the adapter's about the leaves' feasibility (`feasibility`), the matcher's
     /// (`matcher`; a chain's, for a chain).
@@ -265,6 +273,7 @@ impl<R> MatchUnknown<R> {
             Self::Exclusion(exclusion) => exclusion.name(),
             Self::DiagnosedLeaf { .. } => "diagnosed-leaf",
             Self::MatcherStackStop(_) => "matcher-stack-stop",
+            Self::Unwritable(_) => "unwritable",
             Self::UndecidedAnswers { .. } => "undecided-answers",
             Self::Unmatched => "unmatched",
             Self::ExecutionModeRefutation => "execution-mode-refutation",
@@ -518,6 +527,18 @@ fn reached<R: Reached>(
     dirty.map(|reach| MatchAnswer::Unknown(MatchUnknown::DirtyReach(reach.clone())))
 }
 
+/// Why the first leaf of `execution` k-rust marks `unwritable`, or the proposed successor of a
+/// cut-point leaf it marks, is not its KORE (kink-native `unwritable_reason`), or `None`.
+fn unwritable_leaf(execution: &AdaptedExecution) -> Option<String> {
+    execution.leaves().iter().find_map(|leaf| {
+        leaf.unwritable.as_ref().map(unwritable_reason).or_else(|| {
+            leaf.proposal
+                .as_ref()
+                .and_then(StopProposal::unwritable_successor)
+        })
+    })
+}
+
 /// Whether the run left an application unevaluated, as an unsupported hook or a result its
 /// memory allowance refused, in the run or on a leaf.
 fn unevaluated(execution: &AdaptedExecution) -> bool {
@@ -585,6 +606,9 @@ pub fn judge_matches(
     let Some(matches) = execution.state_matches() else {
         return unknown(MatchUnknown::Unmatched);
     };
+    if let Some(why) = unwritable_leaf(execution) {
+        return unknown(MatchUnknown::Unwritable(why));
+    }
     if let Some(answer) = reached(
         matches.first_clean_reach.as_ref(),
         matches.first_dirty_reach.as_ref(),
@@ -665,6 +689,9 @@ pub fn judge_chain_matches(
     else {
         return unknown(MatchUnknown::Unmatched);
     };
+    if let Some(why) = unwritable_leaf(execution) {
+        return unknown(MatchUnknown::Unwritable(why));
+    }
     if let Some(answer) = reached(
         chain.first_clean_completion.as_ref(),
         chain.first_dirty_completion.as_ref(),
@@ -943,6 +970,46 @@ mod tests {
             judge(result),
             MatchAnswer::Unknown(MatchUnknown::DirtyReach(reach))
                 if reach.diagnostics == [chosen(), unsimplified()]
+        ));
+    }
+
+    /// EXECUNWRIT: a run whose final leaf k-rust marks `unwritable` (its KORE writes a list value
+    /// with a plain symbol, kk:t794-collection-sort-keys) gives neither a hit nor a `No`, for a
+    /// pattern or a chain: its answer is `Unknown` naming `unwritable` and the entry. The same
+    /// runs unmarked are judged as before: the clean reach a hit, the refutation a `No`.
+    #[test]
+    fn a_marked_leaf_is_no_hit_and_no_refutation() {
+        use k_rust::backend::{CollectionRoleOutput, UnwritableOutput};
+        let mark = |result: &mut KoreExecutionResult| {
+            result.leaves[0].unwritable = Some(UnwritableOutput {
+                sort: "SortL{}".to_owned(),
+                role: CollectionRoleOutput::Unit,
+                entry: "kk:t794-collection-sort-keys".to_owned(),
+            });
+        };
+        let unwritable = |why: &str| {
+            why.contains("unwritable: kk:t794-collection-sort-keys") && why.contains("SortL{}")
+        };
+        let hit = || {
+            let mut result = refuted();
+            matches(&mut result).first_clean_reach = Some(reach(1, Vec::new()));
+            result
+        };
+        assert!(matches!(judge(hit()), MatchAnswer::Hit(_)));
+        assert_eq!(judge(refuted()), MatchAnswer::No);
+        assert_eq!(judge_chain(chain_refuted()), MatchAnswer::No);
+        for mut result in [hit(), refuted()] {
+            mark(&mut result);
+            assert!(matches!(
+                judge(result),
+                MatchAnswer::Unknown(MatchUnknown::Unwritable(why)) if unwritable(&why)
+            ));
+        }
+        let mut result = chain_refuted();
+        mark(&mut result);
+        assert!(matches!(
+            judge_chain(result),
+            MatchAnswer::Unknown(MatchUnknown::Unwritable(why)) if unwritable(&why)
         ));
     }
 

@@ -77,6 +77,7 @@ pub use k_rust::backend::{
     StateMatchRequest, StopArrival, StopCondition, StopDecision, StopSide,
     UndecidedMatchReasonOutput, UnlessRequest,
 };
+pub use k_rust::backend::{CollectionRoleOutput, UnwritableOutput};
 use k_rust::kore::ast::Pattern;
 use k_rust_backend::stop::{CancellationToken, StopCause, with_poll_budget};
 use k_rust_backend::timeout::StepTimeoutMode;
@@ -817,6 +818,33 @@ pub struct AdaptedLeaf {
     /// lists, on every leaf, the readings the start's content rests on ([`admitted_start`]):
     /// kk:t439-kompiled-start's `initializer-value` where the start writes `<generatedCounter>`.
     pub readings: Vec<String>,
+    /// k-rust's `unwritable` mark of the leaf's state (k-rust `ExecutionLeaf::unwritable`), or
+    /// `None`: where present, `branch.state` is not the state ([`unwritable_reason`]), so no
+    /// reader judges, compares or prints it as one. Its feasibility is `Unknown`, unasked.
+    pub unwritable: Option<UnwritableOutput>,
+}
+
+/// Why a state k-rust marks `unwritable` is not its KORE: the state holds a value of the
+/// collection sort `mark.sort` whose writing needs a role of the sort (`mark.role`) that no symbol
+/// of the signature plays, since a symbol plays a collection role only by the role's hook (the
+/// mark's entry, kk:t794-collection-sort-keys). The KORE writes that value with the plain symbol
+/// the sort's key names for the role, an application that states another value, so a match, a
+/// comparison, a feasibility question or a print of that KORE is of the other value. A state
+/// without the mark is its KORE. The reason names `unwritable` and the entry.
+#[must_use]
+pub fn unwritable_reason(mark: &UnwritableOutput) -> String {
+    let role = match mark.role {
+        CollectionRoleOutput::Unit => "unit",
+        CollectionRoleOutput::Element => "element",
+        CollectionRoleOutput::Concat => "concatenation",
+    };
+    format!(
+        "the state holds a value of the collection sort {} whose writing needs the sort's {role}, \
+         which no symbol of the signature plays (unwritable: {}, a symbol plays a role only by \
+         the role's hook), so its KORE writes that value with a plain symbol that states another \
+         value and is not the state",
+        mark.sort, mark.entry
+    )
 }
 
 /// The reading mode of every request kink sends for a run it judges or stores: k-rust's default
@@ -948,9 +976,17 @@ impl AdaptedLeaf {
             None => (halt, leaf.cause),
         };
         let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
+        // A marked state's KORE is not the state, so nothing judged of it, its feasibility
+        // included, is of the state ([`unwritable_reason`]).
+        let feasibility = if leaf.unwritable.is_some() {
+            LeafFeasibility::Unknown
+        } else {
+            feasibility
+        };
         Ok(Self {
             halt,
             feasibility,
+            unwritable: leaf.unwritable,
             proposal,
             probe: None,
             readings,
@@ -1320,9 +1356,19 @@ pub struct StopProposal {
     pub rule_id: String,
     /// The rule's label, when it has one.
     pub label: Option<String>,
+    /// k-rust's `unwritable` mark of the successor (k-rust `ExecutionCandidateOutput::unwritable`),
+    /// or `None`: where present, `successor` is not the successor ([`unwritable_reason`]), so no
+    /// reader takes it for one ([`Self::unwritable_successor`]).
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 impl StopProposal {
+    /// Why the successor's KORE is not the successor ([`unwritable_reason`]), or `None`.
+    #[must_use]
+    pub fn unwritable_successor(&self) -> Option<String> {
+        self.unwritable.as_ref().map(unwritable_reason)
+    }
+
     /// The proposal of a leaf of halt `halt` whose step candidates are `candidates`: `None` for
     /// every halt but `CutPoint`, whose one candidate it is. A cut-point leaf with another number
     /// of candidates is outside k-rust's contract (a cut point is a step with one successor).
@@ -1338,6 +1384,7 @@ impl StopProposal {
                 successor: candidate.state.clone(),
                 rule_id: candidate.unique_id.clone(),
                 label: candidate.label.clone(),
+                unwritable: candidate.unwritable.clone(),
             })),
             _ => Err(ExecutionAdapterFailure::ContractViolation(halt)),
         }
@@ -1834,6 +1881,8 @@ pub struct BaselineLeaf {
     pub branch: Vec<TransitionIdOutput>,
     pub undefined_rule: Option<UndefinedStepRule>,
     pub contradicted_total: Option<ContradictedTotalOutput<Pattern>>,
+    /// As [`AdaptedLeaf::unwritable`]: where present, `state` is not the state.
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 impl AdaptedExecution {
@@ -1877,6 +1926,7 @@ impl AdaptedExecution {
                     branch: branch.identity,
                     undefined_rule: leaf.undefined_rule.clone(),
                     contradicted_total: leaf.contradicted_total.clone(),
+                    unwritable: leaf.unwritable.clone(),
                 }
             })
             .collect()
@@ -2864,14 +2914,7 @@ impl ExecutionAdapter {
                         .leaves
                         .iter()
                         .map(|leaf| {
-                            leaf_feasibility(
-                                definition,
-                                solver,
-                                inhabitation,
-                                &leaf.state,
-                                &undecided,
-                            )
-                            .map_err(host_stack_refused)
+                            read_feasibility(definition, solver, inhabitation, leaf, &undecided)
                         })
                         .collect::<Result<Vec<_>, _>>()
                 })
@@ -2975,8 +3018,7 @@ impl ExecutionAdapter {
                     .leaves
                     .iter()
                     .map(|leaf| {
-                        leaf_feasibility(definition, solver, &inhabitation, &leaf.state, &undecided)
-                            .map_err(host_stack_refused)
+                        read_feasibility(definition, solver, &inhabitation, leaf, &undecided)
                     })
                     .collect::<Result<Vec<_>, _>>()
             })
@@ -3048,6 +3090,7 @@ impl ExecutionAdapter {
                     branch: leaf.branch,
                     undefined_rule: UndefinedStepRule::of(halt, leaf.rule_id, leaf.rule_label),
                     contradicted_total: leaf.contradicted_total,
+                    unwritable: leaf.unwritable,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -3415,15 +3458,13 @@ fn adapt_marks(
                 let computed = bounded_analysis(|| {
                     let own = Cell::new(0);
                     let feasibility =
-                        leaf_feasibility(definition, solver, inhabitation, &mark.leaf.state, &own)
-                            .map_err(host_stack_refused)?;
+                        read_feasibility(definition, solver, inhabitation, &mark.leaf, &own)?;
                     let listed = Cell::new(0);
                     let leaves = mark
                         .leaves
                         .iter()
                         .map(|leaf| {
-                            leaf_feasibility(definition, solver, inhabitation, &leaf.state, &listed)
-                                .map_err(host_stack_refused)
+                            read_feasibility(definition, solver, inhabitation, leaf, &listed)
                         })
                         .collect::<Result<Vec<_>, _>>()?;
                     Ok::<_, ExecutionAdapterFailure>((
@@ -4417,6 +4458,23 @@ fn host_stack_refused(refused: k_rust_backend::nesting::SegmentRefused) -> Execu
     ExecutionAdapterFailure::Backend(format!("leaf feasibility: {refused}"))
 }
 
+/// The feasibility of `leaf`'s state ([`leaf_feasibility`]), or `Unknown` without a question
+/// where k-rust marks the state `unwritable` ([`unwritable_reason`]): its KORE states another
+/// value, so an answer of the solver about that KORE is no answer about the state.
+fn read_feasibility(
+    definition: &k_rust_backend::definition::BackendDefinition,
+    solver: &dyn k_rust_backend::smt::SmtSolver,
+    inhabitation: &Inhabitation,
+    leaf: &KoreExecutionLeaf,
+    undecided: &Cell<usize>,
+) -> Result<LeafFeasibility, ExecutionAdapterFailure> {
+    if leaf.unwritable.is_some() {
+        return Ok(LeafFeasibility::Unknown);
+    }
+    leaf_feasibility(definition, solver, inhabitation, &leaf.state, undecided)
+        .map_err(host_stack_refused)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4429,7 +4487,10 @@ mod tests {
             SolverProfile::BUILD == SolverProfile::Z3,
             k_rust::backend::z3_version().is_some()
         );
-        assert_eq!(k_rust::Z3_INFERENCE, k_rust::backend::z3_version().is_some());
+        assert_eq!(
+            k_rust::Z3_INFERENCE,
+            k_rust::backend::z3_version().is_some()
+        );
         #[cfg(feature = "z3")]
         assert_eq!(SolverProfile::BUILD, SolverProfile::Z3);
         #[cfg(not(feature = "z3"))]
@@ -5477,8 +5538,39 @@ mod tests {
                 successor: constant("Lblnext"),
                 rule_id: "id-Lblnext".to_owned(),
                 label: Some("Lblnext".to_owned()),
+                unwritable: None,
             })
         );
+        // EXECUNWRIT: a mark k-rust puts on the proposed successor is carried on the proposal, so
+        // no reader takes its KORE for the successor; the leaf's own state stays as it was. A
+        // mark on the leaf's state is carried on the leaf, whose feasibility is then `Unknown`
+        // whatever was computed of its KORE. The unmarked cut point above carries neither.
+        let mark = || UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        };
+        assert_eq!(stopped.leaves()[0].unwritable, None);
+        assert_eq!(stopped.leaves()[0].feasibility, LeafFeasibility::Syntactic);
+        let mut successor_marked = cut();
+        if let Some([candidate]) = successor_marked.candidates.as_deref_mut() {
+            candidate.unwritable = Some(mark());
+        }
+        let marked = adapt(successor_marked, Vec::new(), &before).expect("a cut point");
+        let proposal = marked.leaves()[0].proposal.as_ref().expect("a proposal");
+        assert_eq!(proposal.unwritable, Some(mark()));
+        assert!(
+            proposal
+                .unwritable_successor()
+                .is_some_and(|why| why.contains("unwritable: kk:t794-collection-sort-keys"))
+        );
+        assert_eq!(marked.leaves()[0].unwritable, None);
+        assert_eq!(marked.leaves()[0].feasibility, LeafFeasibility::Syntactic);
+        let mut state_marked = cut();
+        state_marked.unwritable = Some(mark());
+        let marked = adapt(state_marked, Vec::new(), &before).expect("a cut point");
+        assert_eq!(marked.leaves()[0].unwritable, Some(mark()));
+        assert_eq!(marked.leaves()[0].feasibility, LeafFeasibility::Unknown);
         let ended = adapt(terminal(), Vec::new(), &after).expect("a requested terminal leaf");
         assert_eq!(ended.leaves()[0].halt, HaltClass::TerminalRule);
         assert_eq!(ended.leaves()[0].proposal, None);
@@ -6379,6 +6471,7 @@ mod tests {
                     undefined_rule: None,
                     contradicted_total: None,
                     proposal: None,
+                    unwritable: None,
                     probe: None,
                     readings: Vec::new(),
                 })

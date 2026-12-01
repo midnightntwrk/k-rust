@@ -1742,12 +1742,18 @@ impl<'a> BaselineRunner<'a> {
         } else {
             "a path did not end".to_owned()
         };
-        let final_configuration = Some(
-            leaves
-                .iter()
-                .map(|leaf| leaf.branch.state.to_string())
-                .collect::<Vec<_>>(),
-        );
+        // A leaf k-rust marks `unwritable` has no KORE that is its state (kink-native
+        // `unwritable_reason`), so the run's ends are not written at all: a list without it would
+        // state fewer ends than the run has, and one with its KORE would state another value.
+        let final_configuration = leaves
+            .iter()
+            .all(|leaf| leaf.unwritable.is_none())
+            .then(|| {
+                leaves
+                    .iter()
+                    .map(|leaf| leaf.branch.state.to_string())
+                    .collect::<Vec<_>>()
+            });
         // Each open point a leaf stopped at, named as a mutant's executed cause names it
         // (`crate::report::census_clause`): the leaf's `SearchFailureOutput::OpenPoint` cause.
         let mut open_points = BTreeMap::new();

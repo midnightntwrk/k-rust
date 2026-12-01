@@ -124,6 +124,10 @@ fn term(pattern: &Pattern) -> Value {
 }
 
 fn ground_leaf(leaf: &AdaptedLeaf, path: &PathInput) -> bool {
+    // A marked state's KORE is not the state (`execution::unwritable_reason`).
+    if leaf.unwritable.is_some() {
+        return false;
+    }
     let Pattern::Top { sort } = &path.path_predicate else {
         return false;
     };
@@ -400,6 +404,7 @@ mod tests {
             undefined_rule: None,
             contradicted_total: None,
             proposal: None,
+            unwritable: None,
             probe: None,
             readings: Vec::new(),
         };
