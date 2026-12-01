@@ -771,6 +771,11 @@ pub fn open_symbols(leaf: &AdaptedLeaf, functions: &BTreeSet<String>) -> BTreeSe
 /// The state's term conjuncts and its predicate conjuncts, each left to right through its top
 /// conjunctions, of a leaf [`open_applications`] reads; `None` for every other leaf.
 fn final_conjuncts(leaf: &AdaptedLeaf) -> Option<(Vec<&Pattern>, Vec<&Pattern>)> {
+    // A marked state's KORE writes a value with a plain symbol (`execution::unwritable_reason`),
+    // which would read as an application no equation reduces: none is read of it.
+    if leaf.unwritable.is_some() {
+        return None;
+    }
     if !matches!(
         leaf.halt,
         HaltClass::Stuck
@@ -945,6 +950,10 @@ pub fn leaf_terms(
             if discarded(leaf).is_some() {
                 return Ok(LeafTerm::Discarded);
             }
+            // A marked state's KORE is not the state (`execution::unwritable_reason`).
+            if leaf.unwritable.is_some() {
+                return Ok(LeafTerm::Undecided);
+            }
             let split = split_state(&leaf.branch.state, &sorts)?;
             Ok(split
                 .valued_term(split.feasible(leaf.feasibility))
@@ -1044,7 +1053,11 @@ impl<'a, 'e> PathSet<'a, 'e> {
             completed,
             self.context.classify,
         )? {
-            _ if diagnosed(leaf) => LeafPath::Incomplete(PathStop::BackendLimit),
+            // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
+            // no slot takes a term or a witness from it, and its path is no end the run shows.
+            _ if diagnosed(leaf) || leaf.unwritable.is_some() => {
+                LeafPath::Incomplete(PathStop::BackendLimit)
+            }
             LeafPath::Incomplete(_) if halt == HaltClass::Indeterminate => {
                 LeafPath::Incomplete(indeterminate_stop(leaf.cause.as_ref()))
             }
@@ -1340,6 +1353,7 @@ pub fn work_bound_stuck_terminals(
                     | HaltClass::TerminalRule
                     | HaltClass::Trivial
             ) || leaf.contradicted_total.is_some()
+                || leaf.unwritable.is_some()
             {
                 return None;
             }
@@ -1415,7 +1429,13 @@ fn paths_from_judged_steps(
     let mut paths = Vec::new();
     for (leaf, states) in execution.adapted.leaves.iter().zip(&execution.states) {
         halt_stop(leaf.halt)?;
-        let feasibility = decider.shared_leaf_feasibility(&leaf.branch.state);
+        // A marked state's KORE is not the state: no question is asked of it, and it is never
+        // discarded as unsatisfiable on that KORE's word.
+        let feasibility = if leaf.unwritable.is_some() {
+            LeafFeasibility::Unknown
+        } else {
+            decider.shared_leaf_feasibility(&leaf.branch.state)
+        };
         if leaf.halt == HaltClass::Vacuous && !diagnosed(leaf) {
             continue;
         }
@@ -1447,7 +1467,11 @@ fn paths_from_judged_steps(
             completed,
             context.classify,
         )? {
-            _ if diagnosed(leaf) => LeafPath::Incomplete(PathStop::BackendLimit),
+            // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
+            // no slot takes a term or a witness from it, and its path is no end the run shows.
+            _ if diagnosed(leaf) || leaf.unwritable.is_some() => {
+                LeafPath::Incomplete(PathStop::BackendLimit)
+            }
             LeafPath::Incomplete(_) if leaf.halt == HaltClass::Indeterminate => {
                 LeafPath::Incomplete(indeterminate_stop(leaf.cause.as_ref()))
             }
@@ -1630,7 +1654,13 @@ fn tree_from_judged_steps(
     let mut stats = StepTreeStats::default();
     for (leaf, states) in execution.adapted.leaves.iter().zip(&execution.states) {
         halt_stop(leaf.halt)?;
-        let feasibility = decider.shared_leaf_feasibility(&leaf.branch.state);
+        // A marked state's KORE is not the state: no question is asked of it, and it is never
+        // discarded as unsatisfiable on that KORE's word.
+        let feasibility = if leaf.unwritable.is_some() {
+            LeafFeasibility::Unknown
+        } else {
+            decider.shared_leaf_feasibility(&leaf.branch.state)
+        };
         if leaf.halt == HaltClass::Vacuous && !diagnosed(leaf) {
             continue;
         }
@@ -1662,7 +1692,11 @@ fn tree_from_judged_steps(
             completed,
             context.classify,
         )? {
-            _ if diagnosed(leaf) => LeafPath::Incomplete(PathStop::BackendLimit),
+            // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
+            // no slot takes a term or a witness from it, and its path is no end the run shows.
+            _ if diagnosed(leaf) || leaf.unwritable.is_some() => {
+                LeafPath::Incomplete(PathStop::BackendLimit)
+            }
             LeafPath::Incomplete(_) if leaf.halt == HaltClass::Indeterminate => {
                 LeafPath::Incomplete(indeterminate_stop(leaf.cause.as_ref()))
             }
@@ -2160,6 +2194,7 @@ mod tests {
             undefined_rule: None,
             contradicted_total: None,
             proposal: None,
+            unwritable: None,
             probe: None,
             readings: Vec::new(),
         }
@@ -2912,6 +2947,47 @@ mod tests {
         assert_eq!(presence(&bridged), PatternOutcome::Match);
     }
 
+    /// EXECUNWRIT: a stuck leaf whose state k-rust marks `unwritable` (its KORE writes a value
+    /// with a plain symbol, kk:t794-collection-sort-keys) gives no complete path, so no slot takes
+    /// its KORE as an end and neither a match nor a refutation rests on it; the same leaf
+    /// unmarked is the complete path it was. No open application is read of the marked KORE.
+    #[test]
+    fn a_marked_leaf_is_no_end() {
+        let sorts = sorts();
+        let run = |leaf: AdaptedLeaf| AdaptedExecution {
+            leaves: vec![leaf],
+            effects: Vec::new(),
+            timed_out: false,
+            stack_stops: 0,
+            modality: crate::execution::ResultModality::PathSet,
+            work: 0,
+            polls: 0,
+            coverage: None,
+            facts: crate::execution::RunFacts::default(),
+            state_matches: None,
+        };
+        let written = leaf(H::Stuck, GROUND, U, 1);
+        let mut marked = written.clone();
+        marked.unwritable = Some(k_rust::backend::UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: k_rust::backend::CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        });
+        let functions = BTreeSet::from(["Lbla".to_owned()]);
+        assert_eq!(open_symbols(&written, &functions), functions);
+        assert!(open_symbols(&marked, &functions).is_empty());
+        let bridged =
+            paths_from_execution(&run(written), &bridge_context(&sorts), &independent).unwrap();
+        assert!(bridged.paths.iter().all(|path| path.complete));
+        assert_eq!(presence(&bridged), PatternOutcome::Match);
+        assert_eq!(absence(&bridged), PatternOutcome::NoMatch);
+        let bridged =
+            paths_from_execution(&run(marked), &bridge_context(&sorts), &independent).unwrap();
+        assert!(bridged.paths.iter().all(|path| !path.complete));
+        assert_ne!(presence(&bridged), PatternOutcome::Match);
+        assert_ne!(absence(&bridged), PatternOutcome::NoMatch);
+    }
+
     #[test]
     fn halt_stop_rejects_exactly_the_classes_the_adapter_excludes() {
         let unbounded = ExecutionBudget {
@@ -3028,6 +3104,7 @@ mod tests {
             undefined_rule: None,
             contradicted_total: None,
             proposal: None,
+            unwritable: None,
             probe: None,
             readings: Vec::new(),
         };
@@ -3124,6 +3201,7 @@ mod tests {
                     undefined_rule: None,
                     contradicted_total: None,
                     proposal: None,
+                    unwritable: None,
                     probe: None,
                     readings: Vec::new(),
                 },
@@ -3138,6 +3216,7 @@ mod tests {
                     undefined_rule: None,
                     contradicted_total: None,
                     proposal: None,
+                    unwritable: None,
                     probe: None,
                     readings: Vec::new(),
                 },

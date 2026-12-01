@@ -19,7 +19,7 @@ true and the sentence false: the text states two values of one application there
 the text's own false of a hook's values at some argument leaves the text no model
 (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user
 (3)). A theory with no model has no final configuration in any model, whatever the run applies, so
-the end does not depend on the run reaching an application of or: nomodel("kk:t340-hook-eq-values").
+the end does not depend on the run reaching an application of or: nomodel({kk:t340-hook-eq-values}).
 No unsettled entry bears.
 What this control kills (AUDIT4, k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill).
 hook-eq-bool-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQB, decides no hook's own sentence
@@ -30,4 +30,4 @@ no model. c1840 and c1841 tell it apart only by its ticket.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]
