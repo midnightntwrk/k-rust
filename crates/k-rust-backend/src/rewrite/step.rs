@@ -2550,6 +2550,21 @@ fn rewrite_step_any_ranked(
                                 )
                             },
                         )?;
+                        // Whether the candidate is kept, or its instances go to the groups and
+                        // rules after it, may differ between the readings of a point its
+                        // successor's normalization stopped at: the step stops there.
+                        if let Some(point) = checked.opened {
+                            if let Some(guards) = group_guards.take() {
+                                guards.enter(definition, simplification_options);
+                            }
+                            return Ok(RewriteResult::Indeterminate {
+                                pattern: remaining.into_pattern(),
+                                reason: IndeterminateReason::OpenPoint {
+                                    rule_id: application.applied.unique_id.clone(),
+                                    point,
+                                },
+                            });
+                        }
                         let checked = match check_successor_satisfiability(
                             definition,
                             checked,

@@ -16,8 +16,10 @@ use crate::{
     definition::BackendDefinition,
     open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
+    rule::Predicate,
     search::{IncompleteSearch, SearchOptions, SearchType, search_graph},
     simplify::SimplificationError,
+    term::Term,
 };
 
 const DEFINITION: &str = r#"
@@ -33,6 +35,12 @@ const DEFINITION: &str = r#"
     symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]
     symbol j{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]
     symbol wrap{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    symbol box{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    symbol done{}() : SortS{} [constructor{}(), functional{}()]
+    axiom{} \rewrites{SortS{}}(
+        \and{SortS{}}(\top{SortS{}}(), box{}(M:SortC{})),
+        done{}()
+    ) []
 endmodule []
 "#;
 
@@ -45,11 +53,15 @@ fn load() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
 }
 
+fn term(definition: &BackendDefinition, text: &str) -> Term {
+    definition
+        .internalize_term(&parse_pattern(text).expect("the term parses"), &[])
+        .expect("the term internalizes")
+}
+
 fn start(definition: &BackendDefinition) -> Pattern {
     Pattern {
-        term: definition
-            .internalize_term(&parse_pattern(START).expect("the start parses"), &[])
-            .expect("the start internalizes"),
+        term: term(definition, START),
         constraints: Vec::new(),
     }
 }
@@ -144,5 +156,68 @@ fn a_strict_search_stops_where_its_starts_definedness_stopped() {
         default.readings.contains(&CONSTRUCTORS_UNLESS_EQUATED),
         "{:?}",
         default.readings
+    );
+}
+
+/// `box(.Map) ∧ ⌈{k(X) |-> 1, j(Y) |-> 2}⌉`, which the rule `box(M) => done` rewrites: the
+/// loop head's constraint simplification is the first work to meet the keys' apartness, and
+/// records the stop without raising it. Strict: the state stops there, at depth 0 on `box`,
+/// before any step; unpolled, the run stepped to `done` and stopped only at depth 1, where the
+/// leaf's externalisation met the stop again. Default: the run takes the reading and steps.
+#[test]
+fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopped() {
+    let definition = load();
+    let run = |reading_mode| {
+        execute(
+            &definition,
+            Pattern {
+                term: term(&definition, r#"box{}(cUnit{}())"#),
+                constraints: vec![Predicate::Ceil(term(
+                    &definition,
+                    r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+                ))],
+            },
+            ExecutionOptions {
+                reading_mode,
+                assume_initial_defined: true,
+                ..ExecutionOptions::default()
+            },
+        )
+    };
+
+    let raises = || crate::rewrite::PHASE_RAISES.get();
+    let before = raises();
+    let strict = run(ReadingMode::Strict);
+    // The loop head's phase raised the stop (`execute::raise_stopped`), not the start's facts
+    // decision or the leaf's externalisation, which poll their own.
+    assert_eq!(raises(), before + 1);
+    let [leaf] = strict.leaves.as_slice() else {
+        panic!("one leaf: {:#?}", strict.leaves);
+    };
+    let HaltReason::Simplification(error) = &leaf.halt_reason else {
+        panic!("strict: the start stops, {:#?}", leaf.halt_reason);
+    };
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        "{error:?}"
+    );
+    assert_eq!(leaf.depth, 0, "{leaf:#?}");
+    assert_eq!(
+        leaf.pattern.term,
+        term(&definition, r#"box{}(cUnit{}())"#),
+        "{leaf:#?}"
+    );
+
+    let default = run(ReadingMode::Default);
+    let [leaf] = default.leaves.as_slice() else {
+        panic!("one leaf: {:#?}", default.leaves);
+    };
+    assert_eq!(leaf.depth, 1, "default: the step is taken, {leaf:#?}");
+    assert_eq!(leaf.pattern.term, term(&definition, r#"done{}()"#));
+    assert!(
+        leaf.readings().contains(&CONSTRUCTORS_UNLESS_EQUATED),
+        "{:?}",
+        leaf.readings()
     );
 }
