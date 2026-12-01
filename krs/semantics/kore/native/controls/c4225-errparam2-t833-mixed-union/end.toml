@@ -22,7 +22,9 @@ Two no models, each standing on its own.
     set. t100 (4) rules that no model (c106's end, nomodel(kk:t100-ctor-unit)). The variant only
     adds a sentence to it, and a text with more sentences has no model a fortiori.
   - t833's. The variant's fact, beside the unit law, leaves the text no model by t833 (5)'s steps
-    at (4)(a)'s variant: plus(x1, e) is {x1} for x1 of x and e of .E, an element of x, so the
+    at (4)(a)'s variant with d = x, which need an element of an application of x: :19 (x's one
+    value) makes x() have one, x1 (main 8c9519475f's narrowed (5), ruling hash 686c60e2). For e
+    of .E (:9), plus(x1, e) is {x1}, an element of x, so the
     conjunction of plus(X0, X1) and x at X0 = x1, X1 = e is not empty, against the sentence. Those
     steps use the variant, the unit law and the one-value axioms' existence of elements alone, not
     the exchanged sentence; they are c107's (its end nomodel(kk:t833-erratum-parametric-variant)).

@@ -16,10 +16,13 @@ a sentence, so the text has no model.
 The variant states no no model here. kk:t833-erratum-parametric-variant (2) and (3) read it as the
 fact it states, times's no confusion with itself. Beside times's unit law that fact gives no model
 by itself: by t100 (3)'s steps every element of SortT is then one()'s, and a carrier of one element
-u, with one() = {u} and times(u, u) = {u}, meets the unit law and the fact. t833 (4) and (5) state
-the no model by steps that need an element apart from the unit's (x1 of x, not of .E); SortT has
-none, no sentence making any of its symbols apart. So the variant's fact is no step of any no model,
-and t833 states none of this text.
+u, with one() = {u} and times(u, u) = {u}, meets the unit law and the fact. t833 (5) (as narrowed
+on main 8c9519475f, ruling hash 686c60e2) states the no model at (4)(b)'s variant only where the
+steps have an element y of the sort that is no element of e, and states that where nothing gives
+the sort such an element the variant and the unit law have a model, the sort of e's one element
+with c(e1, e1) = {e1}, and the entry states no no model there. Nothing here gives SortT an element
+outside one(): no sentence makes a symbol of SortT apart from one, or states a value of another
+symbol. So the variant's fact is no step of any no model, and t833 states none of this text.
 The end. nomodel {kk:t100-ctor-unit} alone, whatever the start (k-rust-a8's ruling of 2026-12-01
 22:00 names t833 beside t100 only where the variant also states a no model).
 What this control tells. A reader that names t833 wherever a parametric variant stands beside
