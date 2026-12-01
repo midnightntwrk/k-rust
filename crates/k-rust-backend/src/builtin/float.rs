@@ -1599,12 +1599,14 @@ const _: [crate::open_point::ParameterReading; 2] = [
 /// [`RAT2FLOAT_ABOVE_RANGE`], whose default gives the infinity of the sign.
 ///
 /// The format arguments are read first, as `Int2Float`'s: a field that is not positive is the
-/// open point [`nonpositive_field`] whatever `Num` and `Dem` are. The equations apply the hook
-/// at RAT's canonical form, whose denominator is positive, and the sentence describes it at a
-/// rational; a zero denominator names no rational and a negative one no pair the equations
-/// write, and no entry rules the hook there (no registry row names the point either), so the
-/// application is the unsupported-hook outcome, claiming no value and no undefinedness. A
-/// positive denominator not in lowest terms names the same rational, so the same float.
+/// open point [`nonpositive_field`] whatever `Num` and `Dem` are. A pair stands for its
+/// quotient, "a quotient between two integers" (rat.md:8-9), whatever the denominator's sign and
+/// whether or not it is in lowest terms (kk:t827-rat2float-nonpositive-denominator, settled), so
+/// at any nonzero `Dem` the value is the float nearest `Num / Dem`: its sign is the quotient's,
+/// and `Num` 0 is the rational 0, `+0` at a negative `Dem` too. A zero denominator names no
+/// rational and no entry rules the hook there (t827 (7); no registry row names the point
+/// either), so the application is the unsupported-hook outcome, claiming no value and no
+/// undefinedness.
 fn rat_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 4)?;
     let format = match read_format(&arguments[2], &arguments[3]) {
@@ -1616,17 +1618,19 @@ fn rat_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    if !denominator.is_positive() {
+    if denominator.is_zero() {
         return Ok(out_of_range(format!(
-            "this backend does not evaluate {hook} at a denominator that is not positive: no \
-             entry rules the hook there"
+            "this backend does not evaluate {hook} at a zero denominator: no entry rules the \
+             hook there"
         )));
     }
     if format.has_a_field_of_one() {
         return Ok(uncomputed_destination(hook, &format));
     }
+    // The quotient's sign; the rational 0 has none, so its float is `+0`.
+    let negative = !numerator.is_zero() && numerator.is_negative() != denominator.is_negative();
     let rounding = round_to_format(
-        numerator.is_negative(),
+        negative,
         numerator.magnitude().clone(),
         denominator.magnitude().clone(),
         &format,
@@ -5333,9 +5337,9 @@ endmodule []"#;
     /// reading mode, so they read no point: the entry's four points; e5's worked values; a tie each
     /// way; just below max + ½ulp, max; half the least subnormal, `+0`, and a subnormal tie, the
     /// even one; a tiny negative, `-0`; 0, `+0`; a pair not in lowest terms; p11x5. At or above
-    /// max + ½ulp the value is the point [`RAT2FLOAT_ABOVE_RANGE`]. A denominator that is not
-    /// positive is described by nothing; a field that is not positive is
-    /// float-format-nonpositive-field.
+    /// max + ½ulp the value is the point [`RAT2FLOAT_ABOVE_RANGE`]. A field that is not positive
+    /// is float-format-nonpositive-field. A denominator that is not positive is
+    /// `rat2float_reads_the_pair_as_its_quotient`'s.
     #[test]
     fn rat2float_rounds_the_rational_to_nearest_even() {
         let int = |value: i64| int_term(BigInt::from(value));
@@ -5515,17 +5519,70 @@ endmodule []"#;
             other => panic!("a p11x5 value: {other:?}"),
         }
 
-        // A denominator not positive: ruled by no entry, the unsupported-hook outcome.
-        for denominator in [0, -2] {
-            assert!(matches!(
-                apply(n(1), n(denominator), 53, 11),
-                BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. })
-            ));
-        }
         // A field not positive: float-format-nonpositive-field, whatever the rational.
         assert_eq!(
             evaluate("FLOAT.rat2float", &[int(1), int(0), int(0), int(8)]).expect("an evaluation"),
             nonpositive_field(&int(0), &int(8)).expect("an evaluation")
         );
+    }
+
+    /// kk:t827-rat2float-nonpositive-denominator (settled): `#Rat2Float(Num, Dem, P, E)` at a
+    /// nonzero `Dem` is Rat2Float of the quotient `Num / Dem`, whatever `Dem`'s sign and whether
+    /// or not the pair is in lowest terms. Its points: (1, -2, 53, 11) is -0.5, (0, -2, 53, 11)
+    /// is 0.0 (the rational 0 has no sign), (-3, -1, 24, 8) is 3.0f and (2, 4, 53, 11) is 0.5;
+    /// also (1, -3, 24, 8) is -0.33333334f, t537's inexact point negated. A zero denominator
+    /// names no rational and t827 rules nothing there (its (7)): the unsupported-hook outcome,
+    /// with no value, at (1, 0) and (0, 0), against (1, -2) and (0, -2), which differ only in the
+    /// denominator and have values.
+    #[test]
+    fn rat2float_reads_the_pair_as_its_quotient() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        let apply = |numerator: i64, denominator: i64, precision: i64, exponent_bits: i64| {
+            evaluate(
+                "FLOAT.rat2float",
+                &[
+                    int(numerator),
+                    int(denominator),
+                    int(precision),
+                    int(exponent_bits),
+                ],
+            )
+            .expect("an evaluation")
+        };
+        let b64 = |numerator: i64, denominator: i64| match apply(numerator, denominator, 53, 11) {
+            BuiltinResult::Value(value) => match computed(&value) {
+                KFloat::Binary64(value) => value.to_bits(),
+                other => panic!("binary64: {other:?}"),
+            },
+            other => panic!("a value: {other:?}"),
+        };
+        let b32 = |numerator: i64, denominator: i64| match apply(numerator, denominator, 24, 8) {
+            BuiltinResult::Value(value) => match computed(&value) {
+                KFloat::Binary32(value) => value.to_bits(),
+                other => panic!("binary32: {other:?}"),
+            },
+            other => panic!("a value: {other:?}"),
+        };
+
+        // t827's points.
+        assert_eq!(b64(1, -2), (-0.5_f64).to_bits());
+        assert_eq!(b64(0, -2), 0.0_f64.to_bits());
+        assert_eq!(b32(-3, -1), 3.0_f32.to_bits());
+        assert_eq!(b64(2, 4), 0.5_f64.to_bits());
+        // The quotient's sign at an inexact rational, and a negative pair not in lowest terms.
+        assert_eq!(b32(1, -3), (-0.333_333_34_f32).to_bits());
+        assert_eq!(b64(-2, -4), 0.5_f64.to_bits());
+
+        // A zero denominator: no value, the cause being the zero alone (the contrast above).
+        for numerator in [1, 0] {
+            let result = apply(numerator, 0, 53, 11);
+            assert!(
+                matches!(
+                    &result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. })
+                ),
+                "({numerator}, 0): {result:?}"
+            );
+        }
     }
 }
