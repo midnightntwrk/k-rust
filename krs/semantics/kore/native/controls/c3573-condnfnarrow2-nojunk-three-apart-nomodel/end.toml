@@ -14,7 +14,9 @@ whose generators are a and b. The start is ys(z).
 The theory has no model. Each of a, b and c denotes exactly one element (its one-value axiom), and
 the three are pairwise distinct (the apart axioms: \not(\and(x, y)) holds where x and y share no
 element). A disjunction denotes the union of what its disjuncts denote
-(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled; the
+three-operand \or as written, kk:t745-propositional-connectives-quantifiers (3)(a), settled: an
+n-operand \or is the union of its operands), and an axiom
 holds in a model only where it denotes the whole carrier, so every element of D is a's or b's. c's
 element is then a's or b's, which c's apart axioms deny. So no model satisfies the text, whatever the
 other sentences, and under every reading of every entry (the argument reads only written sentences,

@@ -12,13 +12,21 @@
 #   The theory has no model. Each of a, b and c denotes at least one element (its one-value axiom, under
 #   every reading of kk:t400-ctor-functional), and no two of them share one (the apart axioms:
 #   \not(\and(x, y)) holds where x and y share no element). Take x in a's, y in b's and z in c's: three
-#   pairwise distinct elements of D. A disjunction denotes the union of what its disjuncts denote
-#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), \equals(X, Y)
-#   denotes the whole carrier where X and Y are one element and nothing elsewhere, and an axiom holds in
-#   a model only where it denotes the whole carrier at every valuation, so at X := x, Y := y, Z := z two
-#   of x, y and z are one element, which the apart axioms deny. So no model satisfies the text, whatever
-#   the other sentences, and under every reading of every entry (the argument reads only written
-#   sentences, no attribute): the end is nomodel. The sentences at D name no symbol of the run and are at
+#   pairwise distinct elements of D. The three-operand \or denotes the union of its operands
+#   (kk:t745-propositional-connectives-quantifiers (3)(a), settled: an n-operand \or is the union),
+#   \equals(X, Y) denotes the whole carrier where X and Y are one element and nothing elsewhere, and an
+#   axiom holds in a model only where it denotes the whole carrier at every valuation, so at X := x,
+#   Y := y, Z := z two of x, y and z are one element, which the apart axioms deny. So no model satisfies
+#   the text, whatever the other sentences, and under every reading of every entry (the argument reads
+#   only written sentences, no attribute, and of the one-value axioms only their at-least part).
+#   The entry that states this no model is kk:t842-carrier-bound-nomodel (settled; k-rust-a8's ruling of
+#   2026-12-02 on CONDNFDECIDE): its class (i) at n = 2 is this \forall sentence, a written bound of D's
+#   carrier at two elements, beside three patterns a, b and c each given an element by the at-least part
+#   of a written one-value sentence and pairwise apart by written \not(\and) sentences, every one entering
+#   the theory as written. Its derivation uses only the at-least part, so it holds under both readings of
+#   kk:t400-ctor-functional (t842's holds_under) and no reading of any entry parts it (its reason (5)):
+#   the end is strict, nomodel(kk:t842-carrier-bound-nomodel), open on no point. kk:t192-sort-no-constructor,
+#   which this end named before, states no such no model. The sentences at D name no symbol of the run and are at
 #   no sort of its terms; they bear on the run's end only by leaving the text no model. Without the
 #   \forall sentence the text is c3570's without its no-junk sentences, whose end is c3570's conditioned
 #   list.
@@ -36,18 +44,8 @@
 #   which the closure of ys(z) and ys(w) does not reach, so taken it is set aside, the split on whether
 #   ys(z) is ys(w)'s element is made and the answer is c3570's conditioned list, ys(z) cut by ys(w) and q
 #   under their meet, a value where the end is no model.
-#   The id is pending t842 (k-rust-a8's rulings of 2026-12-02 on CONDNFDECIDE). The no model above is
-#   the meaning, but the id that states it is part of the value, and kk:t192-sort-no-constructor does not
-#   state it: t192 rules what a disjunction denotes, not that written sentences bounding the carrier below
-#   what the written apartness and counts need leave no model. a8 ruled that an n-operand \or is the
-#   union of its operands (\bottom at none) and an n-operand \and their intersection (\top at none); e5
-#   settles t745 (3)(a) to say so, and e5's new entry t842 then reaches this text's three-operand \or as
-#   written and states this no model. Once t842's slug is on main, this end's nomodel names kk:t842-...
-#   alone. Until then the id below is held only because no pending-id form exists for a nomodel end:
-#   native/tools/expect.ts admits only a full catalogue id (or a reading id the end is under), and no
-#   control's end.toml, nor tools/check.py, has a convention for an id whose entry is not yet written
-#   (check.py's pending form is for registry rows a default's parameter waits on). FLOW.toml's waiver
-#   keeps kore.k's ticket answer waived meanwhile.
+#   kore.k does not yet decide t842's class, so FLOW.toml's waiver keeps kore.k's ticket answer waived;
+#   a follow-up lane decides t842 in kore.k.
 
 [inputs]
 DEF = { "$file" = "c3980-condnfgaps-unread-apart-nomodel.kore" }
@@ -56,4 +54,4 @@ MODULE = "C3980-CONDNFGAPS-UNREAD-APART-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\")))" } }]

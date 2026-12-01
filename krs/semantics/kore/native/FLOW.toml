@@ -490,15 +490,15 @@ reason = "depends on c3571's waived expectation: taken, the sentence at E is set
 check = "expectation"
 program = "native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X Y Z. X = Y \\/ Y = Z \\/ X = Z at D denies three distinct elements of D: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds every unread sentence as bearing (rule t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED; the end's id is pending t842: kk:t192 does not state this no model, and e5's entry t842 (an n-operand \\or is the union, t745 (3)(a)), which does, replaces it once its slug is on main (k-rust-a8, 2026-12-02)"
+reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X Y Z. X = Y \\/ Y = Z \\/ X = Z at D denies three distinct elements of D: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds every unread sentence as bearing (rule t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED; the end names kk:t842-carrier-bound-nomodel, the entry that states this no model (k-rust-a8, 2026-12-02), and a follow-up lane decides t842 in kore.k"
 
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-unread-apart-set-aside-taken"
 while_waived = ["native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"]
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c3980's waived expectation: taken, the unread sentence at D, which meets nothing of the fact's closure, is set aside, the split on whether ys(z) is ys(w)'s element is made and c3980 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3980's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever an unread sentence keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
