@@ -12,14 +12,16 @@
 //!   those the case already holds identically, which are reported `reused`.
 //! - `markFreeConstructors`: those of `constructor{}()`, `functional{}()` and `injective{}()` it
 //!   lacks are added to each symbol declaration marked neither function nor constructor whose own
-//!   marks show no evaluation, other than one with no attribute at a sort carrying a sort hook.
+//!   marks show no evaluation, other than one whose result sort carries a sort hook.
 //!   This one takes a named hypothesis, "every non-function symbol is a
 //!   free constructor", of which all three marks are statements, and reports it
 //!   (`{ text, hypothesis, applied, left }`).
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
 //!   same declarations as far as their constructors go (marks, functional, injectivity,
-//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis
-//!   (`{ text, applied, skipped, contradictions }`).
+//!   no-confusion and no-junk axioms), which states them itself and takes no hypothesis beyond
+//!   the t397 default reading, recorded in `readings`: for a symbol it leaves at a hooked sort it
+//!   writes only the functional axiom its own `functional{}()` states, read by that default
+//!   (`{ text, applied, skipped, left, contradictions, readings }`).
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
@@ -94,8 +96,9 @@ pub fn add_k_prelude(text: &str) -> Result<String, String> {
 /// - `left`: one object per declaration marked neither function nor constructor and left so:
 ///   `module`, `sentence`, `symbol`, `mark` and `reason` (in words, naming the symbol). `mark` is
 ///   `hooked-symbol` or the name of an attribute of its own (`hook`, `sortInjection`, `anywhere`,
-///   ...), which shows it evaluated, or `result-sort-hook`: it carries no attribute and its
-///   result sort carries a `hook` attribute, which fixes that sort's elements.
+///   ...), which shows it evaluated, or `result-sort-hook`: no mark of its own shows it
+///   evaluated, and its result sort carries a `hook` attribute, which fixes that sort's elements,
+///   whatever other attributes it carries.
 ///
 /// # Errors
 ///
@@ -137,6 +140,17 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///   attribute;
 /// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
 ///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`);
+/// - `left`: one object per symbol declaration marked neither function nor constructor whose
+///   result sort carries a `hook` attribute, left unmarked, as `markFreeConstructors` leaves it,
+///   and per anywhere symbol at such a sort (`markFreeConstructors` leaves it for its `anywhere`
+///   mark): `module`, `sentence`, `symbol`, `mark` (`result-sort-hook`) and `reason`. No axiom is
+///   written for such a symbol but its functional axiom where its declaration carries
+///   `functional{}()` (listed in `applied` as `functional-axiom`, or `functional-attribute`
+///   where the text already states it), and no mark is added to it;
+/// - `readings`: the readings of the input's attributes taken in what was added, each a catalogue
+///   reading id: `["kk:t397-functional-attribute-alone#functional-axiom"]` (functional{}() read
+///   as its functional axiom (t397 default), the entry's default reading) exactly when `applied`
+///   names a symbol of `left`, else `[]`;
 /// - `contradictions`: one object per pair of axioms of the control written that deny each other
 ///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
 ///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
@@ -149,9 +163,11 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///
 /// A text that does not parse; one with other than one module; a symbol of another class than
 /// function, constructor, kompile's sort injection or an anywhere symbol as kompile declares one
-/// (it gets a constructor's axioms and no mark), an axiom whose `symbol-overload` attribute names
+/// (it gets a constructor's axioms and no mark, except at a hooked sort, where it is left), an axiom whose `symbol-overload` attribute names
 /// an anywhere symbol and is not kompile's overload equation, a symbol with an attribute the
-/// classification does not know, a constructor with sort parameters, an axiom equating a
+/// classification does not know, a constructor with sort parameters, a symbol left at a hooked
+/// sort that carries `functional{}()` with a sort parameter that is no sort variable (one named
+/// `R` is no obstacle: its axiom binds its result sort with a fresh name), an axiom equating a
 /// constructor's
 /// applications, or a subsort relation kompile's axioms would not state (a `subsort` attribute
 /// off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named
@@ -161,6 +177,7 @@ pub fn kompile_shape(text: &str) -> Result<String, String> {
     let shaped = form_rewrites::kompile_shape(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = shaped.applied.iter().map(shape_json).collect();
     let skipped: Vec<Value> = shaped.skipped.iter().map(skipped_json).collect();
+    let left: Vec<Value> = shaped.left.iter().map(left_json).collect();
     let contradictions: Vec<Value> = shaped
         .contradictions
         .iter()
@@ -170,7 +187,9 @@ pub fn kompile_shape(text: &str) -> Result<String, String> {
         "text": shaped.text,
         "applied": applied,
         "skipped": skipped,
+        "left": left,
         "contradictions": contradictions,
+        "readings": shaped.readings,
     })
     .to_string())
 }

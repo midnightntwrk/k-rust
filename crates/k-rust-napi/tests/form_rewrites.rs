@@ -399,8 +399,8 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
     }
     eprintln!(
         "{} controls: {changed} changed ({symbols} symbols marked), {unchanged} unchanged, {} \
-         refused {refused:?}, {with_left} with symbols left, {} with a bare symbol left at a \
-         hooked sort {left_at_hooked:?}",
+         refused {refused:?}, {with_left} with symbols left, {} with a symbol left at a hooked \
+         sort {left_at_hooked:?}",
         ids.len(),
         refused.len(),
         left_at_hooked.len()
@@ -466,8 +466,8 @@ fn the_bare_constants_at_a_list_hooked_sort_are_left_in_each_control_that_declar
             let reason = entry["reason"].as_str().unwrap();
             assert!(
                 reason.starts_with(&format!(
-                    "symbol {symbol} carries no attribute and its result sort SortYL{{}} \
-                     carries hook{{}}(\"LIST.List\")"
+                    "symbol {symbol} is marked neither function nor constructor and its result \
+                     sort SortYL{{}} carries hook{{}}(\"LIST.List\")"
                 )),
                 "{id}: {reason}"
             );
@@ -484,8 +484,47 @@ fn the_bare_constants_at_a_list_hooked_sort_are_left_in_each_control_that_declar
     }
 }
 
+/// c246 declares the constant z with `functional{}()` at N, a sort hooked INT.Int, and marks
+/// every other symbol itself (r and k constructors, the LIST symbols hooked functions). z is left
+/// (`result-sort-hook`, the reason naming N and its hook): the hook fixes N's elements, the
+/// integers, and `functional{}()` states only that z denotes one of them, not that z generates a
+/// new one. So nothing is marked, the text is the input's, and no hypothesis is taken. The
+/// contrast, the same `functional{}()` constant at a hookless sort, which is marked, is in
+/// k-rust-kore's `a_symbol_at_a_hooked_sort_is_left_whatever_its_attributes_and_at_a_hookless_sort_is_marked`.
 #[test]
-fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
+fn the_functional_constant_at_an_int_hooked_sort_in_c246_is_left_and_nothing_is_marked() {
+    let input = control_after_meaning_rewrites("c246-collslice-list-index-arg");
+    let result = call(form_rewrites::mark_free_constructors, &input);
+    let left: Vec<(&str, &str)> = result["left"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|left| {
+            (
+                left["symbol"].as_str().unwrap(),
+                left["mark"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(left, [("Lblz", "result-sort-hook")]);
+    let reason = result["left"][0]["reason"].as_str().unwrap();
+    assert!(
+        reason.starts_with(
+            "symbol Lblz is marked neither function nor constructor and its result sort SortN{} \
+             carries hook{}(\"INT.Int\"), which fixes the sort's elements"
+        ),
+        "{reason}"
+    );
+    assert_eq!(result["applied"], json!([]));
+    assert!(result["hypothesis"].is_null());
+    assert_eq!(text_of(&result), input);
+}
+
+/// The text written states each mark and axiom added, so the run takes no hypothesis beyond the
+/// t397 default reading, recorded in `readings`; here no symbol is left, so `readings` is `[]`.
+/// The contrast, a `functional{}()` constant at a hooked sort, takes that reading by its id.
+#[test]
+fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_only_the_readings_it_records() {
     let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
                 [function{}()]\nendmodule []\n";
     let shaped = call(form_rewrites::kompile_shape, text);
@@ -506,6 +545,8 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
     );
     assert_eq!(shaped["skipped"], json!([]));
     assert_eq!(shaped["contradictions"], json!([]));
+    // No symbol is left, so no reading of an attribute is taken.
+    assert_eq!(shaped["readings"], json!([]));
     let written = read(text_of(&shaped));
     let expected = read(
         "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} [constructor{}(), functional{}(), \
@@ -518,6 +559,16 @@ fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
     assert_eq!(again["applied"], json!([]));
     assert_eq!(again["contradictions"], json!([]));
     assert_eq!(text_of(&again), text_of(&shaped));
+
+    let hooked = "[]\nmodule M\n  hooked-sort I{} [hook{}(\"INT.Int\")]\n  symbol z{}() : I{} \
+                  [functional{}()]\nendmodule []\n";
+    let left = call(form_rewrites::kompile_shape, hooked);
+    assert_eq!(left["left"][0]["symbol"], json!("z"));
+    assert_eq!(left["applied"][0]["added"], json!("functional-axiom"));
+    assert_eq!(
+        left["readings"],
+        json!(["kk:t397-functional-attribute-alone#functional-axiom"])
+    );
 }
 
 /// An anywhere symbol overloaded by a constructor of its own sort (the c380-ovl-covered-lower
@@ -547,10 +598,50 @@ fn the_kompile_shape_json_lists_an_overload_contradicting_a_no_confusion_on_ever
     assert_eq!(again["contradictions"], expected);
 }
 
+/// c2251 declares a..e with no attribute at a sort hooked BOOL.Bool: the conversion leaves all
+/// five (`result-sort-hook`, the reason naming the sort's hook) and writes no mark or axiom over
+/// any of them, so no no-confusion axiom sets them apart; whether they are apart is what the
+/// control leaves to its own sentences. The hookless contrast is k-rust-kore's
+/// `kompile_shape_leaves_the_symbols_at_a_hooked_sort_and_shapes_them_at_a_hookless_one`.
+#[test]
+fn the_kompile_shape_of_c2251_leaves_its_constants_at_the_bool_hooked_sort() {
+    let input = control_after_meaning_rewrites("c2251-finfollow-apart-cycle-bool");
+    let shaped = call(form_rewrites::kompile_shape, &input);
+    let left: Vec<(&str, &str)> = shaped["left"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|left| {
+            (
+                left["symbol"].as_str().unwrap(),
+                left["mark"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let constants = ["Lbla", "Lblb", "Lblc", "Lbld", "Lble"];
+    assert_eq!(
+        left,
+        constants.map(|symbol| (symbol, "result-sort-hook")),
+        "{shaped}"
+    );
+    for entry in shaped["left"].as_array().unwrap() {
+        let reason = entry["reason"].as_str().unwrap();
+        assert!(reason.contains("carries hook{}(\"BOOL.Bool\")"), "{reason}");
+    }
+    for entry in shaped["applied"].as_array().unwrap() {
+        for name in ["symbol", "other"] {
+            let symbol = entry[name].as_str().unwrap_or("");
+            assert!(!constants.contains(&symbol), "{entry}");
+        }
+    }
+}
+
 /// A census, not a policy: every native control after the two meaning-preserving rewrites,
 /// converted. Every refusal has a known reason, and every control converted converts to itself a
-/// second time. Counts, and the controls where the refusals differ from where
-/// `markFreeConstructors` refuses or leaves a symbol, are printed for the record, not pinned.
+/// second time, and leaves at a hooked sort exactly the symbols `markFreeConstructors` leaves
+/// there, and besides them only anywhere symbols, which `markFreeConstructors` leaves for their
+/// own `anywhere` mark. Counts, and the controls where the refusals differ from where `markFreeConstructors`
+/// refuses or leaves a symbol for a mark of evaluation, are printed for the record, not pinned.
 #[test]
 fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason() {
     let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -569,6 +660,10 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     let mut mismatched = Vec::new();
     let mut total_functions = Vec::new();
     let mut contradicting = Vec::new();
+    let mut anywhere_left = Vec::new();
+    // Each addition naming a symbol left at a hooked sort, by control: its functional axiom, its
+    // own `functional{}()` read (or that axiom's attribute), and nothing else.
+    let mut left_functional = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -580,22 +675,85 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
         let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
         let rewritten = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
         let input = text_of(&rewritten);
-        let free_stops = match form_rewrites::mark_free_constructors(input) {
-            Ok(json) => {
-                let result: Value = serde_json::from_str(&json).unwrap();
-                !result["left"].as_array().unwrap().is_empty()
-            }
-            Err(_) => true,
-        };
+        // A symbol left at a hooked sort is left by both alike (asserted below), so it is no
+        // stop of markFreeConstructors' that the conversion could differ from.
+        let (free_stops, free_left_at_hooked, free_left_anywhere) =
+            match form_rewrites::mark_free_constructors(input) {
+                Ok(json) => {
+                    let result: Value = serde_json::from_str(&json).unwrap();
+                    let (at_hooked, other): (Vec<Value>, Vec<Value>) = result["left"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .cloned()
+                        .partition(|entry| entry["mark"] == "result-sort-hook");
+                    let anywhere: Vec<String> = other
+                        .iter()
+                        .filter(|entry| entry["mark"] == "anywhere")
+                        .map(|entry| entry["symbol"].as_str().unwrap().to_owned())
+                        .collect();
+                    (!other.is_empty(), Some(at_hooked), anywhere)
+                }
+                Err(_) => (true, None, Vec::new()),
+            };
         match form_rewrites::kompile_shape(input) {
             Ok(json) => {
                 let result: Value = serde_json::from_str(&json).unwrap();
+                // The conversion also leaves an anywhere symbol at a hooked sort, which step 0c
+                // leaves for its own `anywhere` mark.
+                let (anywhere_at_hooked, other_left): (Vec<Value>, Vec<Value>) = result["left"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .cloned()
+                    .partition(|entry| {
+                        entry["mark"] == "result-sort-hook"
+                            && entry["reason"]
+                                .as_str()
+                                .unwrap()
+                                .starts_with("anywhere symbol ")
+                    });
+                if let Some(at_hooked) = &free_left_at_hooked {
+                    assert_eq!(&json!(other_left), &json!(at_hooked), "{id}");
+                    for entry in &anywhere_at_hooked {
+                        assert!(
+                            free_left_anywhere
+                                .iter()
+                                .any(|symbol| entry["symbol"] == symbol.as_str()),
+                            "{id}: {entry}"
+                        );
+                    }
+                }
+                for entry in &anywhere_at_hooked {
+                    anywhere_left.push(format!("{id} {}", entry["symbol"]));
+                }
                 let applied = result["applied"].as_array().unwrap();
                 if applied.is_empty() {
                     unchanged += 1;
                 } else {
                     shaped += 1;
                 }
+                let left = result["left"].as_array().unwrap();
+                let is_left = |name: &Value| left.iter().any(|entry| entry["symbol"] == *name);
+                let naming_left: Vec<&Value> = applied
+                    .iter()
+                    .filter(|entry| is_left(&entry["symbol"]) || is_left(&entry["other"]))
+                    .collect();
+                for entry in &naming_left {
+                    let added = entry["added"].as_str().unwrap();
+                    assert!(
+                        entry["other"].is_null()
+                            && ["functional-axiom", "functional-attribute"].contains(&added),
+                        "{id}: {entry}"
+                    );
+                    left_functional.push(format!("{id} {} {added}", entry["symbol"]));
+                }
+                let readings = if naming_left.is_empty() {
+                    json!([])
+                } else {
+                    json!(["kk:t397-functional-attribute-alone#functional-axiom"])
+                };
+                assert_eq!(result["readings"], readings, "{id}");
                 for entry in applied {
                     *added
                         .entry(entry["added"].as_str().unwrap().to_owned())
@@ -638,6 +796,7 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                 }
                 let again = call(form_rewrites::kompile_shape, text_of(&result));
                 assert_eq!(again["applied"], json!([]), "{id}");
+                assert_eq!(again["readings"], json!([]), "{id}");
                 assert_eq!(again["contradictions"], result["contradictions"], "{id}");
                 assert_eq!(text_of(&again), text_of(&result), "{id}");
                 if free_stops {
@@ -697,8 +856,9 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
     eprintln!(
         "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
          no-junk skipped {skipped:?}; refused {refused:?}; total functions shaped in \
-         {total_functions:?}; contradictions in {contradicting:?}; differing from \
-         markFreeConstructors' stops {mismatched:?}",
+         {total_functions:?}; contradictions in {contradicting:?}; anywhere symbols left at a \
+         hooked sort {anywhere_left:?}; functional axioms of symbols left \
+         {left_functional:?}; differing from markFreeConstructors' stops {mismatched:?}",
         ids.len(),
         refused.values().map(Vec::len).sum::<usize>(),
         counts.join(", ")

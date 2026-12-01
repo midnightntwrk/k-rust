@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c4226-errparam2-t833-variant-no-step (README.md,
+# "Controls"; ERRPARAM2): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4226-ERRPARAM2-T833-VARIANT-NO-STEP"
+argument = '''
+The text: c106-kerr-t100-b-swapped's sentences (:5-:20), with a second sort SortT of its own: a
+constant one (:24), a symbol times declared with unit{}(one()) (:25), and kk:t100-ctor-unit's
+(4)(b) sentence at times written axiom{R} (:26), the parametric variant. No other sentence speaks of
+SortT. The start is plus(x, x).
+t100's no model. The theory without the variant is c106's text and the bare declarations of SortT,
+one and times; c106's steps (t100 (3): .E and x one element each and apart, plus(x, .E) and
+plus(.E, x) both x, the exchanged one-way sentence putting x within plus at the empty set) read
+SortExp alone, so it has no model, ruled by kk:t100-ctor-unit (4) as at c106. The variant only adds
+a sentence, so the text has no model.
+The variant states no no model here. kk:t833-erratum-parametric-variant (2) and (3) read it as the
+fact it states, times's no confusion with itself. Beside times's unit law that fact gives no model
+by itself: by t100 (3)'s steps every element of SortT is then one()'s, and a carrier of one element
+u, with one() = {u} and times(u, u) = {u}, meets the unit law and the fact. t833 (5) (as narrowed
+on main 8c9519475f, ruling hash 686c60e2) states the no model at (4)(b)'s variant only where the
+steps have an element y of the sort that is no element of e, and states that where nothing gives
+the sort such an element the variant and the unit law have a model, the sort of e's one element
+with c(e1, e1) = {e1}, and the entry states no no model there. Nothing here gives SortT an element
+outside one(): no sentence makes a symbol of SortT apart from one, or states a value of another
+symbol. So the variant's fact is no step of any no model, and t833 states none of this text.
+The end. nomodel {kk:t100-ctor-unit} alone, whatever the start (k-rust-a8's ruling of 2026-12-01
+22:00 names t833 beside t100 only where the variant also states a no model).
+What this control tells. A reader that names t833 wherever a parametric variant stands beside
+t100's no model, whether or not its fact is a step (mutation errparam2-t833-any-variant), gives
+nomodel {kk:t100-ctor-unit, kk:t833-erratum-parametric-variant}; this end's Set tells it apart (a
+different decided nomodel id Set is a different value, a8, 2026-12-01).
+What kore.k computes. The end (ERRPARAM2: rules t100-unit-no-model-ids and t833-mixed-not-step, no
+meeting of NOMODEL's check at times holding the variant's one-way fact).
+'''
+
+[[end]]
+nomodel = ["kk:t100-ctor-unit"]
