@@ -4439,7 +4439,7 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is t
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I'''
-  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decStop(evStop(unsupported(ticketHook()))) requires J <=Int I'''
+  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decStop(evRangeRest) requires J <=Int I'''
 
 [[mutation]]
 id = "t355-rest-taken"
@@ -4447,15 +4447,15 @@ misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exc
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decNone'''
-  replace = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+  replace = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decStop(evRangeRest)'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => vals(.List)'''
-  replace = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => evRangeRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => vals(.List)'''
-  replace = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => evRangeRest'''
 
 [[mutation]]
 id = "t469-contiguous-split-writing-as-written-taken"
@@ -4481,13 +4481,13 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is t
   find = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
     => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)'''
   replace = '''rule [t469-contiguous-split-merged-right]: rmJoinR(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
-    => rStop(evStop(unsupported(ticketHook())))'''
+    => rStop(evRangeRest)'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
     => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
   replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
-    => rStop(evStop(unsupported(ticketHook())))'''
+    => rStop(evRangeRest)'''
 
 [[mutation]]
 id = "t717-update-improper-range-update-unchanged-taken"
@@ -4503,7 +4503,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
-  replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evStop(unsupported(ticketHook())) requires J <=Int I'''
+  replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
 
 [[mutation]]
 id = "t717-remove-rest-taken"
@@ -4543,7 +4543,7 @@ misunderstanding = "kk:t736-rangemap-keys-size's reading rest is taken: whether 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))'''
-  replace = '''rule [t736-merged]: rmMergeJoin(_, _, _:RItem, _:RItem, _, kSame) => decStop(evStop(unsupported(ticketHook())))'''
+  replace = '''rule [t736-merged]: rmMergeJoin(_, _, _:RItem, _:RItem, _, kSame) => decStop(evRangeRest)'''
 
 [[mutation]]
 id = "t469-choice-key-or-range-choice-range-taken"

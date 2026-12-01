@@ -16156,16 +16156,52 @@ module KORE-NATIVE
     => rmStand(rmDec(Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps))
     requires collRole(collRMap, H) =/=K roleOther
   rule rmAt("RANGEMAP.in_keys", true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(K:KorePattern, `kore'Patterns`(M:KorePattern, .KorePatterns)))
-    => rmBy("RANGEMAP.in_keys", Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
+    => rmByAt("RANGEMAP.in_keys", Cx, Sg, Stk, Th, F, M, evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
   rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, Ps:KorePatterns))
-    => rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, Ps))
+    => rmByAt(H, Cx, Sg, Stk, Th, F, M, evArgs(Cx, Sg, Stk, Th, Ps))
     requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys" andBool notBool rmOnOp(H)
   rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => rmOn(H, Cx, Sg, Stk, Th, F, evArgs(Cx, Sg, Stk, Th, Ps))
     requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys" andBool rmOnOp(H)
   rule rmAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // the places agree with the signature: none reaches it
   rule rmStand(decItems(_), Cx, Sg, Stk, Th, P:KorePattern) => vals(ListItem(standTerm(collRMap, Cx, Sg, Stk, Th, P)))
   rule rmStand(decNone, _, _, _, _, _) => vals(.List)
-  rule rmStand(decStop(E), _, _, _, _, _) => E
+  rule rmStand(decStop(E), _, _, _, _, _) => E requires E =/=K evRangeRest
+  rule rmStand(decStop(evRangeRest), Cx, Sg, Stk, Th, P:KorePattern) => rmResidOf(Sg, standTerm(collRMap, Cx, Sg, Stk, Th, P))
+  // A point read rest (lane COLLRESID2) gives the marker evRangeRest, as at rmOn's hooks (below): at a
+  // unit, element or concatenation term (rmStand), at a query or an update over the map M (rmRestBy).
+  // The text fixes no value and no absence there, so F(Vs) is none or one element, as each
+  // interpretation gives (kk:t13-fn-no-equation's rest at a hook): the run carries the application
+  // itself, a residual of unknown definedness (residual, section 7), as rmOn, hookRestBy at H1's and
+  // collRestBy at LIST's do. The application is F at M's term as it stands (standTerm, as rmStand
+  // writes a value) and the other arguments' values, in F's own order (rmRestPs: in_keys takes the
+  // key first), built by rmResidOf alone, so that the mark's key is one term on both runs. The fork
+  // that residual asks for marks the application (pResid in Sg); on the rerun the same point gives
+  // evRangeRest again, at the same values, and rmResidBy gives the marked application as its own
+  // value. No decided reading of a RANGEMAP point gives the marker today: it is the value of the
+  // "-rest-taken" readings of kk:t355-rangemap-off-domain, kk:t469-rangemap-element-choice-writings,
+  // kk:t717-rangemap-update-improper-range and kk:t736-rangemap-keys-size (MUTATIONS.toml), so those
+  // readings give an end by value where they gave a ticket before. An argument with no known answer
+  // beside the marker answers its own answer (the worse of two at rmBy, kk:t30-hooks-strict).
+  syntax EvRes ::= rmByAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, EvArgs)            [function, total, symbol(rmByAt)]
+                 | rmRestBy(EvRes, Ctx, Map, List, Map, String, KoreSymbolId, KorePattern, EvArgs) [function, total, symbol(rmRestBy)]
+                 | rmResidOf(Map, KorePattern)                                                     [function, total, symbol(rmResidOf)]
+                 | rmResidBy(Bool, KoreSymbolId, KorePatterns)                                     [function, total, symbol(rmResidBy)]
+  syntax KorePatterns ::= rmRestPs(String, KorePattern, KorePatterns) [function, total, symbol(rmRestPs)]
+  rule rmByAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, M:KorePattern, A:EvArgs)
+    => rmRestBy(rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), A), Cx, Sg, Stk, Th, H, F, M, A)
+  rule rmRestBy(E, _, _, _, _, _, _, _, _) => E requires E =/=K evRangeRest
+  rule rmRestBy(evRangeRest, Cx, Sg, Stk, Th, H, F:KoreSymbolId, M:KorePattern, argVals(Vs:KorePatterns))
+    => rmResidOf(Sg, `kore'App`(F, .KoreSorts, rmRestPs(H, standTerm(collRMap, Cx, Sg, Stk, Th, M), Vs)))
+  rule rmRestBy(evRangeRest, _, _, _, _, _, _, _, argStop(E)) => E
+  rule rmRestBy(evRangeRest, _, _, _, _, _, _, _, argNone) => vals(.List)   // rmBy gives no value at argNone: none reaches it
+  rule rmRestBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evArgs's three forms: none reaches it
+  rule rmRestPs("RANGEMAP.in_keys", M:KorePattern, `kore'Patterns`(K:KorePattern, .KorePatterns)) => `kore'Patterns`(K, `kore'Patterns`(M, .KorePatterns))
+  rule rmRestPs(H, M:KorePattern, Vs:KorePatterns) => `kore'Patterns`(M, Vs) requires H =/=String "RANGEMAP.in_keys"
+  rule rmRestPs(_, M:KorePattern, Vs:KorePatterns) => `kore'Patterns`(M, Vs) [owise]   // in_keys has one key: none reaches it
+  rule rmResidOf(Sg, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => rmResidBy(pResid(`kore'App`(F, .KoreSorts, Ps)) in_keys(Sg), F, Ps)
+  rule rmResidOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm of an application is an application: none reaches it
+  rule rmResidBy(true, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+  rule rmResidBy(false, F:KoreSymbolId, Ps:KorePatterns) => residual(F, Ps, resUnknown)
   rule rmBy(_, _, _, _, _, argNone) => vals(.List)
   rule rmBy(_, _, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
   rule rmBy(_, _, _, _, decStop(E), argVals(_)) => E
