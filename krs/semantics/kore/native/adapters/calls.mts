@@ -12,8 +12,9 @@
 // answers `{"continue": true}` or a stop; then the call's reply is stated as `{"raw": ..}`.
 //
 // Nothing here reads, compares or rewrites a request or a reply: they are passed through as kink
-// hashes and records them. A reply is handed to the leg's logic as its JSON round trip, so the leg
-// reads the same value whether it was recorded or made now.
+// hashes and records them. A reply made live is handed to the leg's logic as its JSON round trip
+// with each object's keys in kink's canonical order (sortedKeys), so the leg reads the same value
+// whether it was recorded or made now.
 
 import * as readline from "node:readline";
 
@@ -46,6 +47,21 @@ export class Lines {
 
 const say = (value: unknown) => process.stdout.write(JSON.stringify(value) + "\n");
 
+// kink records a reply as its canonical JSON (serde_json's, each object's keys in the byte order of
+// their UTF-8) and serves it as recorded. A reply made live is handed to the leg in that same form,
+// each object's keys in that order, so that the leg reads the same value, key order included,
+// whether the reply was recorded or made now: a later request the leg builds from a reply (a
+// server's state passed on to `execute`), or a reason that quotes one, then has the same bytes on
+// every compare, and is served from its record. Before this, the first fill built such a request
+// from the server's own key order and every later fill from the record's, so it was never served.
+// A JSON.parse reviver, so the reordering is no deeper recursion than the parse itself.
+function sortedKeys(_key: string, value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  const object = value as Record<string, unknown>;
+  const keys = Object.keys(object).sort((a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8")));
+  return Object.fromEntries(keys.map((k) => [k, object[k]]));
+}
+
 // One call to a session's live backend, kept to replay it.
 type Earlier = { send: () => Promise<unknown> };
 
@@ -69,11 +85,11 @@ export class Calls {
     throw new Stopped(`kink answered no JSON object: ${line.slice(0, 200)}`);
   }
 
-  // Makes `send` live and returns its reply as JSON reads it back; a missing tool is stated as no
-  // reply and stops.
+  // Makes `send` live and returns its reply as kink would serve it from its record; a missing
+  // tool is stated as no reply and stops.
   private async live(send: () => Promise<unknown>): Promise<unknown> {
     try {
-      return JSON.parse(JSON.stringify(await send()));
+      return JSON.parse(JSON.stringify(await send()), sortedKeys);
     } catch (e) {
       if (e instanceof Unavailable) {
         say({ unavailable: e.message });
