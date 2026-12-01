@@ -601,18 +601,11 @@ reason = "ruling (A): the hook gives size(nil) the empty sequence's number of it
 # equalitiesOf, eqDefines), and c600 reaches its end {c(3, 0)} (krust krun, answer.ts --expect), so the
 # waiver is gone; mutation equation-read-as-right-head-equality restores the equality.
 
-# A sentence equating two hooks over Int, the run applying only one (KDEQOFF): plus(X, Y) = minus(X, Y)
-# is false of INT.add and INT.sub, so the text has no model (kk:t340-hook-eq-values), whatever the run
-# applies. plus carries a hook, so kore.k holds the sentence also as an equality of minus (section 6,
-# eqDefines), and decides no sentence over Int's values against the hooks (hbKeep reads Bool's alone):
-# minus's application answers INT.sub's interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1289-kdeqoff-hook-eq-hook-only-g/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t340-hook-eq-values"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "t340 (settled, no-model): plus(0, 1) = 1 and minus(0, 1) = -1 are distinct integers (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not decide a sentence over Int's values against the hooks and answers INT.sub's interim hook-equation ticket at minus(3, 1)"
+# c1289-kdeqoff-hook-eq-hook-only-g (plus(X, Y) = minus(X, Y) under INT.add and INT.sub, KDEQOFF) had
+# an expectation waiver here at KK-WAVE0-S2-HOOK-EQ: dropped by HOOKEQ2, which reads a total INT hook's
+# own sentence at a few integers per Int variable (kore.k section 9, rules t340-hook-eq-int-witnesses
+# and t340-hook-eq-witness-not-proof); at X = 0, Y = 1 the hooks give 1 and -1, a witness, so c1289
+# reaches its end nomodel(kk:t340-hook-eq-values) (krust krun on mac-worker, answer.ts --expect).
 
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
