@@ -78,7 +78,8 @@
 #     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
 #     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
 #     ruling (a), 2026-11-25)
-#   silent: at an uncovered application whose one-value fact is written the end holds the
+#   silent: at an uncovered application whose one-value fact is written, or of a function symbol
+#     carrying total{}() (kk:t465-total-with-function: exactly one value), the end holds the
 #     application itself where nothing inspects its value, and is conditioned where a match reads
 #     which element it is; with no one-value fact it is kk:t13-fn-no-equation's point; never open
 #     (NORTH-STAR, the silent point; ../SCHEMA.md 2.3, "A value the text names none of";
@@ -847,6 +848,18 @@ misunderstanding = "kk:t13-fn-no-equation's reading closure-none is taken: an ap
   replace = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => vals(.List)"
 
 [[mutation]]
+id = "t465-no-value-taken"
+misunderstanding = "total{}() beside function{}() is read as adding nothing, and an application of such a symbol at which no equation states a value is read as denoting nothing (against kk:t465-total-with-function, settled, form means: function{}() states at most one value and total{}() at least one, so the symbol has exactly one value at every argument, unnamed where no sentence names it, and a sentence giving it no value would leave the text no model, t465 (5)). The edits are the two rules that read t465: oneValueWhy's rule [t465-total-function-one-value], whose right side becomes the unstated fact, and uncoveredBy's rule [t465-total-with-function], whose right side becomes no value. native/controls/c4070-t465-total-uninspected kills it (start h(c), h with function{}() and total{}(), its one equation at a: the end {h(c)}, the unnamed value; taken, the start has no value and the end is {})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t465-total-function-one-value]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy"
+  replace = "rule [t465-total-function-one-value]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t465-total-with-function]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, true) => unnamedValue(F, Vs)"
+  replace = "rule [t465-total-with-function]: uncoveredBy(_, _, false, false, false, true) => vals(.List)"
+
+[[mutation]]
 id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
@@ -1131,7 +1144,7 @@ misunderstanding = "of two unsupported verdicts that meet in the matcher's facts
 
 [[mutation]]
 id = "worseev-t12-text-alone-taken"
-misunderstanding = "a no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so the no model of an equation against an applying equality, kk:t836-written-facts-no-denotation's (kk:t12-eq-priority-owise's before NOMODELSET), dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; that one is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) kills it: the mutant answers nomodel(kk:t836-written-facts-no-denotation) where the text has a model under t493's attribute-only"
+misunderstanding = "a no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so the no model of an equation against an applying equality, kk:t836-written-facts-no-denotation's (kk:t12-eq-priority-owise's before NOMODELSET), dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; that one is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) killed it while kore.k answered that ticket there: the mutant answers nomodel(kk:t836-written-facts-no-denotation) where the text has a model under t493's attribute-only, a ticket against the [default_end] and so no kill by meaning (READINGS-BASELINE.toml [code_mutant]). Since T465 (2026-12-01) h(go) has kk:t465-total-with-function's one value, no ticket stands beside the no model, and c2206 answers nomodel([kk:t836-written-facts-no-denotation]) under kore.k and under the mutant alike (krust krun 48414cea98 of each one's own kcompile over kdt465 merged with main at 2200662f70, answer.ts --expect equal on both, T465RESTACK): no control tells it apart; a value killer is still owed (READINGS-BASELINE.toml [code_mutant], behind KK-NOMODEL-BESIDE-TICKET)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues())"
@@ -1900,11 +1913,11 @@ id = "t174-some-value-evidence"
 misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar has some value at a number that is no code point, and ordChar some value at a string that is not one code point, neither named. kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30): chrChar(1114112), chrChar(-1) and ordChar(\"ab\") have no value (its reasons (4) and (5)), and its reason (6) names some value there a probe, a string or an integer no sentence names; the entry records no implementation that gives one. kore.k carries no value no sentence names, so the edit answers KK-WAVE0-S2-STR-UNNAMED there. Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: with no value at chr(-1), go's rule, whose right side has none, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, unsupported(KK-WAVE0-S2-STR-UNNAMED). native/controls/c202-strslice-t174-ord-no-value kills it at ordChar, ord(\"ab\"), the same way (both measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRKRS)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111'''
+  find = '''chrDom(ListItem(hInt(V))) => h2NoneStated requires V <Int 0 orBool V >Int 1114111'''
   replace = '''chrDom(ListItem(hInt(V))) => h2Open(ticketStrUnnamed()) requires V <Int 0 orBool V >Int 1114111'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
+  find = '''ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1'''
   replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
@@ -1912,7 +1925,7 @@ id = "t802-rest-taken"
 misunderstanding = "kk:t802-string-surrogate-characters's reading rest is taken: the text does not choose whether a surrogate code point (U+D800 to U+DFFF) is a character of a String, so each interpretation decides whether chrChar(55296) names a character, and kore.k can state no value there: the application stays a residual of unknown definedness (h2Rest) (against the registry's decided default, row string-surrogate-code-points, scalar-values-only: no String holds a surrogate, so no character has a surrogate's number and chrChar, not total, has no value there, t712's no-value). The edit is at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), where t802's point meets chrChar. It is the one edit of this reading: kk:t712-chrchar-surrogate's readings are aliases of t802's (a8, 2026-11-30) and carry no mutant of their own. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under the defaults {d}; taken, {c(chr(55296)), d}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
+  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2NoneDecided'''
   replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2Rest'''
 
 [[mutation]]
@@ -1920,7 +1933,7 @@ id = "t712-fffd-substitution-evidence"
 misunderstanding = "An evidence mutant of kk:t712-chrchar-surrogate, no reading of its text: chrChar at a surrogate's number (55296 to 57343) gives the String of the one code point U+FFFD, the replacement character. That is the Haskell backend's measured behaviour (PROBE10 cases 062 and 063, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129), an implementation alternative and no reading: no sentence of K's text names U+FFFD at chrChar (t712 (3)), and under t802's decided scalar-values-only (row string-surrogate-code-points) chrChar has no value there. The edits are at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), which lets the host compute there, and at the host rule of STRING.chr, which computes chrChar(65533) at such a number. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: under no-value {d}; under the edit c of the one-character String U+FFFD stands beside d, {c(\"\\ufffd\"), d}; c820 kills it too, {} against {c(\"\\ufffd\")} (both measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRKRS)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
+  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2NoneDecided'''
   replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2In'''
   [[mutation.edit]]
   file = "kore.k"
@@ -1932,12 +1945,28 @@ id = "t174-rest-evidence"
 misunderstanding = "An evidence mutant of kk:t174-chr-off-range, no reading of its text: chrChar at a number that is no code point, and ordChar at a string that is not one code point, are left to each interpretation, some value or none, and kore.k answers the point's ticket KK-WAVE0-S2-CHR-ORD. Its support is the prelude's plain wording at an undefined input, \"the behavior is undefined\" and an interpreter \"may crash\" (domains.md:14-17), which t174's reason (3) reads as loosening what an implementation must do, grounding no reading; kk:t174-chr-off-range is settled (a8's re-read, 2026-11-30), no value at chrChar(1114112), chrChar(-1) and ordChar(\"ab\"). Two edits, one per rule of t174. native/controls/c201-strslice-t174-chr-no-value kills it at chrChar: with no value at chr(-1), go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, unsupported(KK-WAVE0-S2-CHR-ORD). native/controls/c202-strslice-t174-ord-no-value kills it at ordChar the same way"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111'''
+  find = '''chrDom(ListItem(hInt(V))) => h2NoneStated requires V <Int 0 orBool V >Int 1114111'''
   replace = '''chrDom(ListItem(hInt(V))) => h2Open(ticketChrOrd()) requires V <Int 0 orBool V >Int 1114111'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
+  find = '''ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1'''
   replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketChrOrd()) requires lengthString(S) =/=Int 1'''
+
+[[mutation]]
+id = "t836-hook-no-value-no-model-unread"
+misunderstanding = "A hook's no value that the text states (kk:t174-chr-off-range, settled, through kk:t405-hook-attribute [ruling] (B)), at a symbol whose one value a written one-value sentence states too, is read as no value: the application denotes nothing and the rule that holds it gives no successor. Against the model definition (introduction-to-matching-logic.tex:704-713, 960-964) as kk:t836-written-facts-no-denotation rules it: the hook's stated absence leaves chr(-1) the empty set and the written sentence requires exactly one element, no subset is both, so the text has no model (t836's construct, written value facts that leave an application no allowed denotation, its reason (4a'); its clause (c) is the shape with an equation's empty right side). The edit is at rule t836-hook-no-value-no-model (kore.k section 9, hookNoValueBy), whose right side becomes the no value's. native/controls/c4110-chrrec-t174-chr-written-one-value kills it: chr declared function{}(), total{}() and hook{}(\"STRING.chr\") with its one-value sentence written, go => c(chr(-1)), nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))'''
+  replace = '''rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => vals(.List)'''
+
+[[mutation]]
+id = "t802-decided-no-value-unnamed-unread"
+misunderstanding = "A hook's no value that a registry row decides (a decided reading's, the text leaving the point open), at a symbol whose one value a written one-value sentence states, is kept: the application denotes nothing and the rule that holds it gives no successor. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30), at the key of kk:t495-bytes-foreign-enum-value's existence ruling (a written one-value sentence): the sentence gives the application exactly one element in every interpretation of the text, so the decided reading's interpretations, where it has none, are no interpretations of it; the text names no element there (kk:t296-total-silent-hook (1), (3) and (4)), and the value is the unnamed application. The case in point is kk:t802-string-surrogate-characters's row string-surrogate-code-points, scalar-values-only, at chrChar(55296). The edit is at rule t802-decided-no-value-unnamed (kore.k section 9, hookNoValueDecBy), whose right side becomes the no value's. native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value kills it: chr with its one-value sentence written, go => c(chr(55296)), under the decided default {c(chr(55296))}; taken, {} (measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRREC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => evHookUnnamed'''
+  replace = '''rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => vals(.List)'''
 
 [[mutation]]
 id = "t175-some-value-taken"
@@ -2115,8 +2144,8 @@ id = "t713-utf8-bytes-evidence"
 misunderstanding = "An evidence mutant of kk:t713-string-code-point-above-255, no reading of its text: a measured implementation's sense at ordChar (LLVM, PROBE13 cases 004-013: a String read as its UTF-8 bytes, so a code point above U+00FF is at least two bytes, a string of length at least 2, where ordChar aborts). The edit gives ordChar no value at a one-code-point string above U+00FF, as at a string of length other than 1 (t174's no-value rule; its added operand is defined at every S, the first character of S +String \"a\"). It is no reading of the text: kk:t713-string-code-point-above-255 is settled, a String a sequence of code points, so ordChar(\"\\u0100\") is 256. native/controls/c1307-strslice-t713-ord-above-255 kills it: go => c(ord(U+0100's string)) ends {c(256)}; taken, go's one rule applies with no result and gives no successor, {} (measured by krust krun of the mutant's definition, KDVALUE2D)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
-  replace = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1 orBool ordChar(substrString(S +String "a", 0, 1)) >Int 255'''
+  find = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1'''
+  replace = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1 orBool ordChar(substrString(S +String "a", 0, 1)) >Int 255'''
 
 [[mutation]]
 id = "t186-rest-taken"

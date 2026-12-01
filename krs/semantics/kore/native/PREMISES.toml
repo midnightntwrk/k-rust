@@ -70,6 +70,7 @@ t425-priority-owise-taken = ["ends"]
 open-wherever-a-parameter-forks = ["ends"]
 eq-false-ensures-unblocks = ["equations"]
 t13-closure-none-taken = ["defaults"]
+t465-no-value-taken = ["silent"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -225,6 +226,13 @@ t400-at-least-one-taken = ["defaults"]
 # `hooks`.
 t174-some-value-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
+# CHRREC (from CHRTOTALFIX): a hook's no value the text states (t174), against a written one-value
+# sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
+# no value, a hook's stated value broken, so `hooks`.
+t836-hook-no-value-no-model-unread = ["hooks"]
+# CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
+# sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
+t802-decided-no-value-unnamed-unread = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]
