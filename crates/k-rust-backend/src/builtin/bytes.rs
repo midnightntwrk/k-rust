@@ -157,7 +157,7 @@ pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     match hook {
         "BYTES.empty" => empty(arguments),
@@ -179,7 +179,7 @@ pub(super) fn evaluate(
         "BYTES.padLeftMInt" => pad_mint(arguments, true, Allowance::of_process()),
         "BYTES.reverse" => reverse(arguments),
         "BYTES.length" => length(arguments),
-        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total),
+        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total.read()),
         "BYTES.concat" => concatenate(arguments),
         "BYTES.int2bytes" => int_to_bytes(arguments, Allowance::of_process()),
         "BYTES.bytes2int" => bytes_to_int(arguments),
@@ -1327,7 +1327,12 @@ mod tests {
     /// The dispatch at an application with no declared result sort, of a symbol not declared
     /// `total`.
     fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
-        super::evaluate(hook, arguments, None, false)
+        super::evaluate(
+            hook,
+            arguments,
+            None,
+            crate::builtin::Totality::Stated(false),
+        )
     }
 
     /// `memsetBytes` writes `v`'s byte over a run inside `dest`, the end at the length included
@@ -1544,7 +1549,12 @@ mod tests {
                 Ok((BuiltinResult::Value(m(98)), vec![]))
             );
             assert_eq!(
-                super::evaluate("BYTES.lengthMInt", &[abc()], Some(&mint_sort(width)), true),
+                super::evaluate(
+                    "BYTES.lengthMInt",
+                    &[abc()],
+                    Some(&mint_sort(width)),
+                    crate::builtin::Totality::Stated(true)
+                ),
                 Ok(BuiltinResult::Value(m(3)))
             );
         }
@@ -1787,7 +1797,12 @@ mod tests {
             )) if readings.is_empty()
         ));
         assert!(matches!(
-            super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
+            super::evaluate(
+                "BYTES.lengthMInt",
+                &[zeros(300)],
+                Some(&mint_sort(8)),
+                crate::builtin::Totality::Stated(true)
+            ),
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,

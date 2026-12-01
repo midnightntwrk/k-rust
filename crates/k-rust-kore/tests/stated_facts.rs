@@ -1,7 +1,7 @@
 //! The fact reader (`stated_facts`): each form, the variants that state the same sentence, and
 //! the variants that state a weaker one, each labelled in the fixture with the case it is.
 
-use k_rust_kore::kore::ast::{Definition, Sentence};
+use k_rust_kore::kore::ast::{Definition, Sentence, Sort};
 use k_rust_kore::kore::errata::{Declarations, Erratum, matching_in};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{attribute_string, sentence_attributes};
@@ -41,10 +41,71 @@ fn one_value(name: &str) -> Option<StatedFact> {
     Some(StatedFact::OneValue(name.to_owned()))
 }
 
+fn sort(name: &str, arguments: Vec<Sort>) -> Sort {
+    Sort::Application {
+        name: name.to_owned(),
+        arguments,
+    }
+}
+
+fn variable(name: &str) -> Sort {
+    Sort::Variable(name.to_owned())
+}
+
+/// An F1 written at one instance states one value at that instance and at no other: `pin` at
+/// `SortS{}` but not at `SortT{}`, nor at a sort variable of the caller, which may be any sort.
+/// The contrast `par`, written at every instance as well, has one value at each, so the instance
+/// written is the cause. A partial instance `SortL{P}` covers each `SortL{_}`, and `pair{P, P}`
+/// the instances with equal sort arguments.
+#[test]
+fn an_instance_limited_f1_states_one_value_at_its_instances_only() {
+    let facts = stated_facts(&definition(), "MAIN");
+    let (s, t) = (sort("SortS", vec![]), sort("SortT", vec![]));
+    assert!(facts.one_value_at("pin", std::slice::from_ref(&s)));
+    assert!(!facts.one_value_at("pin", std::slice::from_ref(&t)));
+    assert!(!facts.one_value_at("pin", &[variable("Q")]));
+    assert!(!facts.one_value("pin"));
+    assert!(facts.one_value_at("par", std::slice::from_ref(&t)));
+    assert!(facts.one_value_at("par", &[variable("Q")]));
+    assert!(facts.one_value_at("pinl", &[sort("SortL", vec![t.clone()])]));
+    assert!(facts.one_value_at("pinl", &[sort("SortL", vec![variable("Q")])]));
+    assert!(!facts.one_value_at("pinl", std::slice::from_ref(&s)));
+    assert!(facts.one_value_at("pair", &[s.clone(), s.clone()]));
+    assert!(!facts.one_value_at("pair", &[s, t]));
+}
+
 #[test]
 fn each_form_and_its_same_sentence_variants_are_read() {
     let definition = definition();
     assert_eq!(fact(&definition, "f1"), one_value("a"));
+    // A parametric axiom holds at every instance of its sort variables: written at `par{P}` for
+    // its own `P`, it states one value at every instance of `par`. Written at one instance
+    // (`f1-parametric`, `par{SortS{}}`), or at some of them (`SortL{P}`, or `P` at two
+    // positions), it states one value at the instances written, and is read as such
+    // (kk:t454 (3); the a8 ruling of 2026-12-01).
+    assert_eq!(fact(&definition, "f1-every-instance"), one_value("par"));
+    let one_value_at = |name: &str, sort_arguments: Vec<Sort>| {
+        Some(StatedFact::OneValueAt {
+            symbol: name.to_owned(),
+            sort_arguments,
+        })
+    };
+    assert_eq!(
+        fact(&definition, "f1-parametric"),
+        one_value_at("par", vec![sort("SortS", vec![])])
+    );
+    assert_eq!(
+        fact(&definition, "f1-ground-instance"),
+        one_value_at("pin", vec![sort("SortS", vec![])])
+    );
+    assert_eq!(
+        fact(&definition, "f1-partial-instance"),
+        one_value_at("pinl", vec![sort("SortL", vec![variable("P")])])
+    );
+    assert_eq!(
+        fact(&definition, "f1-repeated-sort-variable"),
+        one_value_at("pair", vec![variable("P"), variable("P")])
+    );
     assert_eq!(fact(&definition, "f1-swapped-renamed"), one_value("g"));
     assert_eq!(fact(&definition, "f1-with-attributes"), one_value("h"));
     let apart = |f: &str, g: &str| Some(StatedFact::Apart(f.to_owned(), g.to_owned()));
@@ -67,7 +128,7 @@ fn weaker_and_unread_variants_state_no_fact() {
         "f1-argument-is-v",
         "f1-set-variable",
         "f1-other-variable",
-        "f1-parametric",
+        "f1-undeclared-sort-variable",
         "f1-forall",
         "f2-shared-variable",
         "f2-same-symbol",
