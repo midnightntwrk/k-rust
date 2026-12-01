@@ -78,6 +78,16 @@ fn holds_rewrites(pattern: &Pattern) -> bool {
 fn fact_json(fact: &StatedFact) -> Value {
     match fact {
         StatedFact::OneValue(symbol) => json!({ "form": "one-value", "symbols": [symbol] }),
+        // One value at the instances of the written sort arguments only, each printed as KORE
+        // by the k-rust printer; the axiom's sort variables stand for any sort.
+        StatedFact::OneValueAt {
+            symbol,
+            sort_arguments,
+        } => json!({
+            "form": "one-value",
+            "symbols": [symbol],
+            "instance": sort_arguments.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        }),
         StatedFact::Apart(f, g) => json!({ "form": "apart", "symbols": [f, g] }),
         StatedFact::OneWay(symbol) => json!({ "form": "one-way", "symbols": [symbol] }),
     }

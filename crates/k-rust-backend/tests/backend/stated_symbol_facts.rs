@@ -160,8 +160,8 @@ fn an_anywhere_head_has_one_value_exactly_when_a_sentence_states_it() {
 /// kk:t397 reason (2)), so its applications owe no definedness. A sort-parametric function's F1
 /// written at the axiom's own sort variable holds at every instance of it, so the instance
 /// `g{SortS{}}` has one value too. The contrasts differ only in the sentence: without it the
-/// function owes definedness, and an F1 written at one instance (`SortS{}`) is not read, since
-/// it states one value at that instance only, and the symbol's facts hold of every instance.
+/// function owes definedness, and an F1 written at one instance (`SortS{}`) states one value at
+/// that instance only (the a8 ruling of 2026-12-01, kk:t454 (3)).
 #[test]
 fn a_written_one_value_sentence_makes_a_partial_function_total_at_every_instance() {
     let load = |sentence: &str| {
@@ -201,18 +201,28 @@ fn a_written_one_value_sentence_makes_a_partial_function_total_at_every_instance
             "{name}"
         );
     }
-    let syntax = parse_definition(&text(&format!(
-        "symbol g{{T}}(T) : T [function{{}}()]\n        {at_one_instance}"
-    )))
-    .expect("the text parses");
-    let one_instance = k_rust_kore::kore::errata::Declarations::scanning(&syntax);
-    let sentence = syntax.modules[0]
-        .sentences
-        .last()
-        .expect("the instance sentence");
-    assert_eq!(
-        k_rust_kore::kore::stated_facts::stated_fact(&one_instance, sentence),
-        None
+    // Written at the one instance `SortS{}`, the sentence states one value there and nowhere
+    // else (kk:t454 (3)): `g{SortS{}}(..)` owes no definedness, while `g{SortT{}}(..)`, which
+    // differs only in the instance, owes it, and so does every instance at once.
+    let one_instance = load(&format!(
+        "sort SortT{{}} []\n        \
+         symbol b{{}}() : SortT{{}} [constructor{{}}(), functional{{}}()]\n        \
+         {at_one_instance}"
+    ));
+    let g = &one_instance.symbols()["g"].attributes;
+    assert!(!g.stated_facts().one_value() && !g.exactly_one_value());
+    assert!(g.exactly_one_value_at(&[Sort::simple("SortS")]));
+    assert!(!g.exactly_one_value_at(&[Sort::simple("SortT")]));
+    assert!(!g.exactly_one_value_at(&[Sort::variable("Q")]));
+    assert!(
+        internal_term(&one_instance, "g{SortS{}}(c{}(a{}()))")
+            .attributes()
+            .ceil_free()
+    );
+    assert!(
+        !internal_term(&one_instance, "g{SortT{}}(b{}())")
+            .attributes()
+            .ceil_free()
     );
 }
 

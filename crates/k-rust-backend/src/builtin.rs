@@ -1037,7 +1037,9 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
 /// `STRING.string2token` at its open point, `string::names_no_element`).
 pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return None;
@@ -1047,7 +1049,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        Totality::of(&symbol.attributes),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -1072,7 +1074,9 @@ pub fn withheld_in_proof(
     definition: &BackendDefinition,
 ) -> Stoppable<Option<ChosenValue>> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(None);
@@ -1097,10 +1101,13 @@ pub fn withheld_in_proof(
     else {
         return Ok(None);
     };
-    Ok(
-        chosen_value(hook, arguments, outcome, Totality::of(&symbol.attributes))
-            .filter(|chosen| chosen.withheld_in_proof),
+    Ok(chosen_value(
+        hook,
+        arguments,
+        outcome,
+        Totality::of(&symbol.attributes, sort_arguments),
     )
+    .filter(|chosen| chosen.withheld_in_proof))
 }
 
 /// An application an evaluation outside an execution withholds ([`withheld_in_proof`]), as a
@@ -1433,7 +1440,9 @@ fn evaluate_with_context(
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(BuiltinResult::NotApplicable);
@@ -1449,7 +1458,7 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        Totality::of(&symbol.attributes),
+        Totality::of(&symbol.attributes, sort_arguments),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,
@@ -2949,16 +2958,18 @@ pub enum Totality {
 }
 
 impl Totality {
-    /// The totality of an application of a symbol with `attributes`, read from them without
-    /// asking anything: a computed symbol with exactly one value is total, and one whose one
-    /// value rests on `functional{}()` alone is total under kk:t397's reading.
+    /// The totality of an application of a symbol with `attributes` at its instance
+    /// `sort_arguments`, read from them without asking anything: a computed symbol with exactly
+    /// one value at this instance is total (`SymbolAttributes::exactly_one_value_at`: a written
+    /// F1 sentence counts where it is written at this instance or at every one), and one whose
+    /// one value rests on `functional{}()` alone is total under kk:t397's reading.
     #[must_use]
-    pub fn of(attributes: &crate::term::SymbolAttributes) -> Self {
+    pub fn of(attributes: &crate::term::SymbolAttributes, sort_arguments: &[Sort]) -> Self {
         if !attributes.is_computed() {
             Self::Stated(false)
-        } else if attributes.exactly_one_value() {
+        } else if attributes.exactly_one_value_at(sort_arguments) {
             Self::Stated(true)
-        } else if attributes.one_value_rests_on_functional_axiom() {
+        } else if attributes.one_value_rests_on_functional_axiom_at(sort_arguments) {
             Self::RestsOnFunctionalAttribute
         } else {
             Self::Stated(false)

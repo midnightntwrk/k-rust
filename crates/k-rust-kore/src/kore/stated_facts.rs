@@ -20,7 +20,7 @@ use super::query::{attribute, sentence_attributes};
 use super::silence::Silence;
 
 /// A fact one sentence states of its symbols, each named by its KORE name.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum StatedFact {
     /// Form F1: `\exists{R}(V:S, \equals{S, R}(V:S, f(X1:S1, ..., Xn:Sn)))`, or with the
     /// `\equals` operands exchanged. `f(x̄)` is exactly one element at every argument
@@ -29,6 +29,17 @@ pub enum StatedFact {
     /// a sort-parametric symbol applied at the axiom's own sort variables, and then the fact
     /// holds at every instance of `f` ([`stated_fact`]).
     OneValue(String),
+    /// Form F1 written at an instance of a sort-parametric `f` that is not every instance: some
+    /// sort argument is no sort variable (`par{SortS{}}`, `par{SortList{P}}`), or one variable
+    /// of the axiom is at two positions (`pair{P, P}`). An axiom holds at every instance of its
+    /// own sort variables, so `f` has exactly one value at every argument at each instance of
+    /// `f` that these sort arguments give with sorts for the axiom's variables
+    /// ([`StatedFacts::one_value_at`]), and nothing is stated at the others. Every sort
+    /// variable in `sort_arguments` is one of the axiom's.
+    OneValueAt {
+        symbol: String,
+        sort_arguments: Vec<Sort>,
+    },
     /// Form F2: `\not{S}(\and{S}(f(X1, ..., Xm), g(Y1, ..., Yn)))`, `f` and `g` different, in
     /// either operand order: no element is in both images (tex:1011-1027, quoted at kk:t396).
     /// The two names are in the order the sentence writes them.
@@ -47,10 +58,12 @@ pub enum StatedFact {
 /// of the match: a predicate pattern's meaning does not depend on its result sort. The
 /// applied symbols are applied with no sort arguments and declared once without sort
 /// parameters, but for F1's symbol, which may also be one declared once with sort parameters
-/// and applied at pairwise different sort variables of the axiom. An axiom with sort parameters
-/// holds at every instance of them, so F1 written at the symbol's instance at the axiom's own
-/// sort variables states one value at every instance of the symbol: `f{T̄}(X̄)` is `f{S̄}(X̄)`
-/// with `T̄` for the axiom's `S̄`. Every `Xi`, `Yi` and `V` is an element variable; the `Xi` are pairwise different
+/// and applied at sort arguments whose sort variables are the axiom's. An axiom with sort
+/// parameters holds at every instance of them, so F1 written at the symbol's instance at
+/// pairwise different sort variables of the axiom states one value at every instance of the
+/// symbol (`f{T̄}(X̄)` is `f{S̄}(X̄)` with `T̄` for the axiom's `S̄`; [`StatedFact::OneValue`]),
+/// and F1 written at any other instance states it at the instances that instance gives
+/// ([`StatedFact::OneValueAt`]; kk:t454 (3)). Every `Xi`, `Yi` and `V` is an element variable; the `Xi` are pairwise different
 /// and different from `V` (F1), from every `Yi` (F2, F3), the `Yi` pairwise different too,
 /// by name. Renaming the variables and exchanging the operands of `\equals` (symmetric) or of
 /// `\and` (an intersection, tex:732-736) give the same sentence, so each counts.
@@ -58,10 +71,7 @@ pub enum StatedFact {
 /// A variant that states a weaker sentence is not read, since reading it as the fact would be
 /// stronger than the text: a repeated variable, an argument that is no variable, a variable
 /// shared between F2's operands, a set variable, a symbol applied with sort arguments (F2,
-/// F3), or at sort arguments of which some is no sort variable of the axiom or two are the same
-/// variable (F1: such an axiom states one value only at some instances, which this reader, that
-/// records one value for every instance, does not record; a named limit, and the conservative
-/// absence of a fact). Three
+/// F3), or at sort arguments that name a sort variable the axiom does not declare (F1). Three
 /// equivalent spellings are not read either, a named limit of this reader: F2 written as
 /// `\implies(\and(f(X̄), g(Ȳ)), \bottom)`, an `\and` of more than two operands, a form inside
 /// `\forall`.
@@ -127,10 +137,18 @@ fn form(
                 }
                 _ => return None,
             };
-            let (symbol, xs) = plain_application(declarations, application)
-                .or_else(|| every_instance_application(declarations, parameters, application))?;
+            let (symbol, xs, instance) = match plain_application(declarations, application) {
+                Some((symbol, xs)) => (symbol, xs, None),
+                None => instance_application(declarations, parameters, application)?,
+            };
             let mut seen = BTreeSet::from([variable.name.as_str()]);
-            all_new(&mut seen, &xs).then(|| StatedFact::OneValue(symbol.to_owned()))
+            all_new(&mut seen, &xs).then(|| match instance {
+                None => StatedFact::OneValue(symbol.to_owned()),
+                Some(sort_arguments) => StatedFact::OneValueAt {
+                    symbol: symbol.to_owned(),
+                    sort_arguments: sort_arguments.to_vec(),
+                },
+            })
         }
         Pattern::Not { argument, .. } => {
             let [left, right] = two_conjuncts(argument)?;
@@ -209,33 +227,38 @@ fn plain_application<'p>(
     Some((symbol.name.as_str(), variables))
 }
 
-/// The name and the element-variable arguments of `pattern` when it applies a symbol declared
-/// once with sort parameters at pairwise different sort variables of the axiom (`parameters`),
-/// one for each of the declaration's, to element variables only: an axiom with sort parameters
-/// holds at every instance of them, so what it states of this application it states of the
-/// symbol at every instance. Read for F1 only ([`stated_fact`]).
-fn every_instance_application<'p>(
+/// The name, the element-variable arguments and the instance of `pattern` when it applies a
+/// symbol declared once with sort parameters, at one sort argument for each of the
+/// declaration's, every sort variable of which is one of the axiom's (`parameters`), to element
+/// variables only. An axiom with sort parameters holds at every instance of them, so what it
+/// states of this application it states of the symbol at every instance the sort arguments give
+/// with sorts for the axiom's variables: at every instance where they are pairwise different
+/// variables (the instance `None`), and at the instances of the sort arguments (`Some`)
+/// otherwise. Read for F1 only ([`stated_fact`]).
+fn instance_application<'p>(
     declarations: &Declarations<'_>,
     parameters: &[String],
     pattern: &'p Pattern,
-) -> Option<(&'p str, Vec<&'p Variable>)> {
+) -> Option<(&'p str, Vec<&'p Variable>, Option<&'p [Sort]>)> {
     let Pattern::Application { symbol, arguments } = pattern else {
         return None;
     };
     let (declared, ..) = declarations.sole(&symbol.name)?;
     if declared.sort_parameters.is_empty()
         || symbol.sort_parameters.len() != declared.sort_parameters.len()
+        || !symbol
+            .sort_parameters
+            .iter()
+            .all(|sort| variables_declared(sort, parameters))
     {
         return None;
     }
     let mut instance = BTreeSet::new();
-    let at_axiom_variables = symbol.sort_parameters.iter().all(|sort| match sort {
-        Sort::Variable(name) => parameters.contains(name) && instance.insert(name.as_str()),
+    let every_instance = symbol.sort_parameters.iter().all(|sort| match sort {
+        Sort::Variable(name) => instance.insert(name.as_str()),
         Sort::Application { .. } => false,
     });
-    if !at_axiom_variables {
-        return None;
-    }
+    let instance = (!every_instance).then_some(symbol.sort_parameters.as_slice());
     let variables = arguments
         .iter()
         .map(|argument| match argument {
@@ -243,7 +266,53 @@ fn every_instance_application<'p>(
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    Some((symbol.name.as_str(), variables))
+    Some((symbol.name.as_str(), variables, instance))
+}
+
+/// Whether every sort variable of `sort` is one of `parameters`.
+fn variables_declared(sort: &Sort, parameters: &[String]) -> bool {
+    match sort {
+        Sort::Variable(name) => parameters.contains(name),
+        Sort::Application { arguments, .. } => arguments
+            .iter()
+            .all(|argument| variables_declared(argument, parameters)),
+    }
+}
+
+/// Whether `instance` is an instance of `written`, sort arguments of an axiom whose sort
+/// variables stand for any sort: some sort for each variable of `written`, the same at each of
+/// its positions, makes the two equal. One-sided: a sort variable of `instance` is one sort
+/// the caller does not know, equal only to itself, so only a variable of `written` covers it.
+fn instance_of(written: &[Sort], instance: &[Sort]) -> bool {
+    fn bind<'s>(
+        written: &'s Sort,
+        instance: &'s Sort,
+        bound: &mut BTreeMap<&'s str, &'s Sort>,
+    ) -> bool {
+        match written {
+            Sort::Variable(name) => *bound.entry(name.as_str()).or_insert(instance) == instance,
+            Sort::Application { name, arguments } => match instance {
+                Sort::Application {
+                    name: other,
+                    arguments: others,
+                } => {
+                    name == other
+                        && arguments.len() == others.len()
+                        && arguments
+                            .iter()
+                            .zip(others)
+                            .all(|(written, instance)| bind(written, instance, bound))
+                }
+                Sort::Variable(_) => false,
+            },
+        }
+    }
+    let mut bound = BTreeMap::new();
+    written.len() == instance.len()
+        && written
+            .iter()
+            .zip(instance)
+            .all(|(written, instance)| bind(written, instance, &mut bound))
 }
 
 /// Whether every name of `variables` is new to `seen`, recording each.
@@ -257,6 +326,9 @@ fn all_new<'v>(seen: &mut BTreeSet<&'v str>, variables: &[&'v Variable]) -> bool
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct StatedFacts {
     one_value: BTreeSet<String>,
+    /// For each symbol, the instances an F1 sentence is written at that are not every instance
+    /// ([`StatedFact::OneValueAt`]), each as its sort arguments over the axiom's variables.
+    one_value_at: BTreeMap<String, BTreeSet<Vec<Sort>>>,
     /// Each pair with the lesser name first: apartness is symmetric.
     apart: BTreeSet<(String, String)>,
     one_way: BTreeSet<String>,
@@ -270,6 +342,31 @@ impl StatedFacts {
     #[must_use]
     pub fn one_value(&self, symbol: &str) -> bool {
         self.one_value.contains(symbol)
+    }
+
+    /// The instances of `symbol` at which an F1 sentence written at less than every instance
+    /// states one value ([`StatedFact::OneValueAt`]), each as sort arguments whose sort
+    /// variables are its axiom's and stand for any sort: the facts hold at every instance these
+    /// give. Empty where none is written; [`Self::one_value`] covers every instance.
+    pub fn one_value_instances(&self, symbol: &str) -> impl Iterator<Item = &[Sort]> {
+        self.one_value_at
+            .get(symbol)
+            .into_iter()
+            .flatten()
+            .map(Vec::as_slice)
+    }
+
+    /// Whether a sentence states that `symbol` has one value at its instance `sort_arguments`:
+    /// at every instance (F1, [`Self::one_value`]), or at an instance written that gives
+    /// `sort_arguments` with some sort for each of its axiom's variables
+    /// ([`Self::one_value_instances`]). A sort variable of `sort_arguments` is a sort the
+    /// caller does not know, so only an axiom variable covers it.
+    #[must_use]
+    pub fn one_value_at(&self, symbol: &str, sort_arguments: &[Sort]) -> bool {
+        self.one_value(symbol)
+            || self
+                .one_value_instances(symbol)
+                .any(|written| instance_of(written, sort_arguments))
     }
 
     /// Whether a sentence states that `f` and `g` share no element (F2).
@@ -308,6 +405,15 @@ impl StatedFacts {
         match fact {
             StatedFact::OneValue(symbol) => {
                 self.one_value.insert(symbol);
+            }
+            StatedFact::OneValueAt {
+                symbol,
+                sort_arguments,
+            } => {
+                self.one_value_at
+                    .entry(symbol)
+                    .or_default()
+                    .insert(sort_arguments);
             }
             StatedFact::Apart(f, g) => {
                 self.apart.insert(if f <= g { (f, g) } else { (g, f) });
