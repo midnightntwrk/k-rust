@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c3661-ffifree-t207-below-kitem-unwritable (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3661-FFIFREE-T207-BELOW-KITEM-UNWRITABLE"
+argument = '''
+Lane FFIFREE: c3579-ffifree-t207-free-below-kitem-unit's text without the empty sequence's symbol
+(../SCHEMA.md 2.3, unwritable; k-rust-a8's ruling of 2026-11-30).
+The text: sorts S, K, KItem and N, N declared below KItem (the subsort{SortN{}, SortKItem{}}()
+axiom), a constant a of N, fr declared with hook{}("FFI.free") at (N) : K, function{}() and no
+total{}(), and the rewrite axiom go => c(fr(a)). It declares no dotk{}() : SortK{} and no other
+symbol of result sort K but fr. Its sentences are c3579's less the ones that name dotk: no no-junk
+axiom at K is written, since one with no constructor of K would leave K empty and the text with no
+model, which is not the text read here. The names read are the sorts SortK{} and SortKItem{}, which
+K's text names (kk:t405-hook-attribute [ruling.kore] (2)); no other.
+The point. (N) : K is not #free's signature (KItem) : K (kk:t778-ffi-hooks-ffitype (2),
+ffi.md:178), so the symbol convention adds nothing at fr by t405 A: a production of the text's own at
+sorts at which K's text does not state its hook is kk:t207-hook-result-sort's point (7).
+The strict end. t207's readings part at fr(a), as at c3579: under rest each interpretation gives
+fr(a) an element of K or none, and where it is none go's right side denotes nothing
+(kk:t10-fn-innermost), where kk:t03-applied-rule-blocks's readings part as well; under hook-carries
+fr(a) is .K. No one end follows from the text: the end is open on kk:t207-hook-result-sort and
+kk:t03-applied-rule-blocks.
+The end under the registry's decided defaults, hook-at-declared-sort's hook-carries
+(kcore/open-points.toml; its reason, at FFI.free: "where the text declares N below SortKItem, an
+element of N is a KItem and the application is .K") and rule-blocks-with-undefined-result's
+applied-blocks. a is one element of N, so a KItem, and the library operation takes it to .K
+(kk:t778-ffi-hooks-ffitype (2)), the empty sequence, an element of K (kk:t104-kseq-attributes), the
+same in every model under that reading. go's rule applies at go, and c(.K) is its one successor. .K's
+one writing in a text's symbols is dotk{}(), which this text does not declare, so no final can be
+written: the end is unwritable at sort SortK{} and entry t778, the settled entry that states the
+operation's value, which hook-carries carries to (N) : K. Not a ticket.
+What this control tells. t207-free-below-kitem-rest-taken's second edit, rest's reading at (7) here
+(rule t207-free-below-kitem-unwritable), gives the residual c(fr(a)), a final the text's symbols
+write; that is not the unwritable end. Before this change kore.k answered the ticket
+KK-T207-FFI-FREE-SIG here (freeArgs at fsNoDotk).
+'''
+
+[[end]]
+open = ["kk:t207-hook-result-sort", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+unwritable = { sort = "SortK{}", entry = "kk:t778-ffi-hooks-ffitype" }
+defaults = { hook-at-declared-sort = "hook-carries", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -1,0 +1,28 @@
+[]
+module C3580-FFIFREE-T207-FREE-NOT-KITEM-NONE
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  sort SortN{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the empty sequence, as every text declares it (prelude.kore:9)
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortN{} [constructor{}(), functional{}(), injective{}()]
+  // fr is FFI.free, by its hook, a function and not total, at (N) : K; no sentence puts N below KItem
+  hooked-symbol Lblfr{}(SortN{}) : SortK{} [function{}(), hook{}("FFI.free")]
+  // dotk, a, go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}))) []
+  // go steps to c of fr at a
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfr{}(Lbla{}()))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}), Lblc{}(Y0:SortK{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))) [constructor{}()]
+  axiom{} \or{SortK{}}(dotk{}(), \bottom{SortK{}}()) [constructor{}()]
+  axiom{} \or{SortN{}}(Lbla{}(), \bottom{SortN{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, Lblc{}(X0:SortK{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

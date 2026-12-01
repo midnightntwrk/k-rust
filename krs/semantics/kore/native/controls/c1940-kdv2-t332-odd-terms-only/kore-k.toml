@@ -34,9 +34,10 @@
 #   What this control tells. Beside c1881 (the even n, {done(0)} under both readings) it pins the odd n,
 #   where t332's readings part. A reader that takes rest leaves the end open on t332; a reader that applies (1) wherever its left side's head is
 #   dblExp's family, inverting dblInt as if every Int were even, gives {done(0)}. Neither is {done(1)}.
-#   kore.k answers KK-WAVE0-L3-UNSTATED today (krust krun of the KDV2 branch's kore.k plus answer.ts,
-#   2026-11-30), as at c1881: its matcher cannot decide whether run(dblExp(V)) meets run(inj(3)), section 3b
-#   not reading a family with a function production, so FLOW.toml waives this expectation.
+#   Since T332READ kore.k gives {done(1)} (krust krun of the T332READ branch's kore.k plus answer.ts,
+#   2026-11-30): its matcher reads the overload axiom with dblInt's equation, finds no i with 2 *Int i = 3,
+#   and reads terms-only from Exp's no-junk axiom (kore.k section 3b, ovlInvRecord; section 4, rule
+#   [t332-terms-only]). KK-WAVE0-L3-UNSTATED, its answer before, is gone, and so is its FLOW.toml waiver.
 
 [inputs]
 DEF = { "$file" = "c1940-kdv2-t332-odd-terms-only.kore" }
