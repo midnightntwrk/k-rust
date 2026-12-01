@@ -5304,8 +5304,16 @@ id = "t725-nan-builtin-total-taken"
 misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at binary64's NaN are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (5)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's ruling (b) of 2026-12-01: no sentence names a value at a NaN, so the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. The edit is at the rule t725-nan-declared (kore.k, fTot). native/controls/c3936-floatnan3-exp-nan-not-total kills it: exp declared function and not total, under rest the conditioned final d where exp(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile on mac-worker, answer.ts --expect, FLOATNAN3) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t725-nan-declared]: fTot(_, fNaN(N, M)) => hDeclSilent requires N ==Int 53 andBool M ==Int 11'''
-  replace = '''rule [t725-nan-declared]: fTot(_, fNaN(N, M)) => hUnnamed requires N ==Int 53 andBool M ==Int 11'''
+  find = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent'''
+  replace = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t725-total-builtin-total-taken"
+misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (4)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's ruling (1) of 2026-12-01 (FLOATNAN4, the premise of its ruling (b)): the real value is irrational and no sentence names a rounding, so no sentence states which Float the result is, the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. The edit is at the rule t725-total-declared (kore.k, fTotAt). native/controls/c3938-floatnan4-exp-number-not-total kills it: exp declared function and not total, under rest the conditioned final d where exp(1.0) is defined; taken, {d} (MEASURE-PENDING) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t725-total-declared]: fTotAt(_, false, _) => hDeclSilent'''
+  replace = '''rule [t725-total-declared]: fTotAt(_, false, _) => hUnnamed'''
 
 [[mutation]]
 id = "t532-quarter-turn-builtin-rest-taken"

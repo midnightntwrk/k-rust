@@ -16947,9 +16947,10 @@ module KORE-NATIVE
   rule fHeldDat(fNaN(_, _)) => true
   rule fHeldDat(fInf(_, _, _)) => true
   rule fHeldDat(_) => false [owise]
-  // A NaN literal beside a held datum of the same format (FLOATNAN3): the premise of the NaN rules of
-  // +Float, -Float, *Float, /Float, ^Float and %Float, whose pairs of two formats are
-  // kk:t145-float-arith-two-formats's. fDatP and fDatE give a held datum's precision and exponent
+  // A NaN literal beside a held datum of the same format (FLOATNAN3): the premise of %Float's NaN rule
+  // (t809-nan-operand-nan, whose reading names "the operands' format"); the declaration readings at a
+  // NaN take fNaNPair, no format premise (FLOATNAN4, k-rust-a8's ruling (2) of 2026-12-01). fDatP and
+  // fDatE give a held datum's precision and exponent
   // width, 0 at any other, so the test is defined at every pair.
   syntax Bool ::= fNaNOne(FDat, FDat) [function, total, symbol(fNaNOne)]
   syntax Int ::= fDatP(FDat) [function, total, symbol(fDatP)]
@@ -17330,7 +17331,9 @@ module KORE-NATIVE
   // absolute value, the four operations of finite operands and a nonzero divisor, rounding, a root,
   // conversions, max and min), none of which is a NaN, and dvValue hands the writer fVal data alone;
   // every NaN kore.k answers is its own (hNaNAny, hNaNLit, hDeclSilent). So the arm is a guard of the
-  // writer against a host defect, and its ticket stands.
+  // writer against a host defect, and its ticket stands. k-rust-a8's ruling (FLOATNAN4, 2026-12-01):
+  // every producer takes finite data, so no NaN reaches floatDv. Do not add a NaN rule here: a NaN
+  // point of the text is read where its operation is (the rules named above), never at the writer.
   rule floatDvBy(_, _, true, _, _) => evStop(unsupported(ticketFloatNaN()))
   rule floatDvBy(_, _, false, true, _) => evStop(unsupported(ticketFloatInfinity()))
   rule floatDvBy(R:KoreSort, F, false, false, true) => vals(ListItem(fZeroDv(R, precisionFloat(F), exponentBitsFloat(F)))) requires notBool signFloat(F)
@@ -17585,7 +17588,7 @@ module KORE-NATIVE
   // overflow an infinity, an underflow a zero, neither F), and from the narrower one is F itself.
   // Dispatched by Bool (fRoundZ, fRoundBy), so each case is apart by its pattern.
   rule fRoundAt(fldNone, _, _, _) => hNoValue
-  rule fRoundAt(fldTk(T), _, _, _) => hTicket(T)
+  rule fRoundAt(fldTk(T), D, _, _) => fRoundTk(fNaNLit(D), T)
   rule fRoundAt(fldHost, fVal(F), P, E) => fRoundZ(F ==Float 0.0, F, P, E)
   rule fRoundAt(fldHost, D, _, _) => hTicket(fTk(D)) [owise]
   // A NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): "Round a floating-point number"
@@ -17597,7 +17600,15 @@ module KORE-NATIVE
   // declSilentEv). K declares roundFloat a function, not total (1609): at such a text t468's point
   // (kk:t405-hook-attribute reason (14)), decided rest, the residual. Alternative: t468's any-member
   // there, the unnamed application (t468-any-member-taken-round).
+  //   A declaration reading needs no format premise (FLOATNAN4, k-rust-a8's ruling (2) of 2026-12-01):
+  // at a NaN no sentence states the value whatever the target format, so a target format of positive
+  // fields the host does not compute (fldTk) takes the same reading at a NaN literal
+  // (t142-round-nan-declared-unhosted); a field of 0 or less is kk:t442's no value (fldNone, stated,
+  // above), and at any other operand the format's ticket stays.
+  syntax HVal ::= fRoundTk(Bool, String) [function, total, symbol(fRoundTk)]   // a NaN literal, the format's ticket
   rule [t142-round-nan-declared]: fRoundAt(fldHost, fNaN(_, _), _, _) => hDeclSilent
+  rule [t142-round-nan-declared-unhosted]: fRoundTk(true, _) => hDeclSilent
+  rule fRoundTk(false, T) => hTicket(T)
   rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, F, P, E) => fZeroOf(signFloat(F), P, E)
   // The zero of a sign (negative) at a format the host computes, as kore.k writes a zero result whose
   // sign a rule decides: the positive one by kore.k (hPosZero), the negative one built on the host as
@@ -17802,10 +17813,13 @@ module KORE-NATIVE
                 | fArithCls(FCls, FOp, Float, Float)   [function, total, symbol(fArithCls)]
   rule fArith(Op, fVal(X), fVal(Y))
     => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
-  rule fArith(_, A, B) => fArithNan(fNaNOne(A, B), A, B) [owise]
+  rule fArith(_, A, B) => fArithNan(fNaNPair(A, B), A, B) [owise]
   // FLOATNAN3 (k-rust-a8's ruling (a) of 2026-12-01): a NaN literal as either operand, the other a datum
-  // kore.k holds of the same format (fNaNOne), but a NaN dividend at a zero divisor of its format
-  // (t143-zero-divisor-nan-dividend, decided, below). No sentence states the sum, difference, product
+  // kore.k holds (fNaNPair), of its format or of another (FLOATNAN4, k-rust-a8's ruling (2) of
+  // 2026-12-01: a declaration-reading answer needs no format premise, since no sentence states the
+  // value at a NaN whatever the other operand's format), but a NaN dividend at a zero divisor of its
+  // format (t143-zero-divisor-nan-dividend, decided, below: a value the zero-divisor row states, of
+  // that format). No sentence states the sum, difference, product
   // or quotient at a NaN: the four sentences (1556-1559) compute values of numbers and a NaN is none
   // (1541); kk:t143-float-special-operands lists what a NaN gives among the values the text states
   // none of, and no decided row reads +Float, -Float, *Float or /Float at a NaN but the zero divisor's;
@@ -17816,10 +17830,12 @@ module KORE-NATIVE
   // A coherent second reading, a NaN of the operands' format (the propagation the registry's
   // float-zero-divisor and float-rem-nan-operand rows take at /Float by a zero and at %Float), is no
   // row yet: it is reported to KCore as one, and kept as the mutation t143-arith-nan-propagates-taken.
-  // At two formats the pair is kk:t145-float-arith-two-formats's ("every pair of operands of two
-  // formats"), which kore.k does not read at a NaN: the lesser ticket of the operands, as at any
-  // other pair.
-  syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum of its format, the operands
+  // At two formats the registry's some-value (parameter float-arith-mixed-formats) rests on each pair
+  // having "a result to compute", the format alone open; at a NaN the sentences compute nothing (1541),
+  // so no sentence states the value there either, and the pair takes the same declaration reading
+  // (k-rust-a8's ruling (2): two-format NaN pairs that answer by declaration take the same reading). Any other
+  // pair (a literal kore.k does not hold) keeps the lesser ticket of its operands.
+  syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum, the operands
   rule [t143-arith-nan-declared]: fArithNan(true, _, _) => hDeclSilent
   rule fArithNan(false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
   rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed
@@ -18216,27 +18232,31 @@ module KORE-NATIVE
   // kk:t725-float-exp-sin-cos-atan (settled), at binary64 alone (its (8)). At either zero exp and cos
   // are 1.0, the one datum of binary64 of value 1 (its (3); rule t725-exp-cos-zero-one), sin and atan
   // a zero of binary64 whose sign no sentence names (t725-sin-atan-zero-sign-unnamed). At a finite
-  // nonzero datum (every fVal is finite) and at a NaN the value is no datum and no rounding is named,
-  // and the operation, total, has one value the text names none of (its (4), (5);
-  // kk:t296-total-silent-hook): the unnamed application (t725-total-unnamed, t725-nan-unnamed). A
-  // token is not ruled (which value it names is t144's point): its ticket; another format,
-  // ticketFloatPointUnread; a literal kore.k does not compute, its ticket.
+  // nonzero datum (every fVal is finite) and at a NaN the value is no datum and no rounding is named
+  // (its (4), (5)), so no sentence states a value, and t725 reads one value there from K's declaration,
+  // total. The text kore.k evaluates may declare the symbol otherwise, and its own declaration is what
+  // constrains the application (k-rust-a8's rulings (b) and (1) of 2026-12-01): rules
+  // t725-total-declared and t725-nan-declared answer hDeclSilent, decided by the text's one-value fact
+  // (section 9's declSilentEv): where it writes the functional axiom kompile writes for K's
+  // declaration, the unnamed application, as t725 (4) and (5) read it (kk:t296-total-silent-hook);
+  // where it writes none, t468's point (kk:t405-hook-attribute reason (14)), decided rest.
+  // A declaration reading needs no format premise (k-rust-a8's ruling (2)): at a finite nonzero datum
+  // of any binary format the real value is irrational (a datum's value is rational, 1478-1490, and
+  // t725 (4)'s argument is the format's no more than binary64's), and a NaN of any format is no number
+  // (1541), so both rules take every format. The zeros of another format stay
+  // ticketFloatPointUnread: there the sentence names the real value (1 or 0), and whether a datum of
+  // the format has it is t725 (8)'s further question. Alternatives: the unnamed application whatever
+  // the text declares (t725-total-builtin-total-taken, t725-nan-builtin-total-taken). A token is not
+  // ruled (which value it names is t144's point): its ticket; a literal kore.k does not compute, its
+  // ticket.
   syntax HVal ::= fTot(Bool, FDat)           [function, total, symbol(fTot)]     // exp or cos, the operand
                 | fTotAt(Bool, Bool, Bool)   [function, total, symbol(fTotAt)]   // binary64, a zero, exp or cos
   rule fTot(One, fVal(F)) => fTotAt(fB64(F), F ==Float 0.0, One)
   rule [t725-exp-cos-zero-one]: fTotAt(true, true, true) => hFloat(1.0)
   rule [t725-sin-atan-zero-sign-unnamed]: fTotAt(true, true, false) => hZeroAny(53, 11)
-  rule [t725-total-unnamed]: fTotAt(true, false, _) => hUnnamed
-  rule fTotAt(false, _, _) => hTicket(ticketFloatPointUnread())
-  //   A NaN (FLOATNAN3, k-rust-a8's ruling (b) of 2026-12-01): t725 (5) states no value at a NaN and
-  // reads one value from K's declaration, total. The text kore.k evaluates may declare the symbol
-  // otherwise, and its own declaration is what constrains the application: rule t725-nan-declared
-  // answers hDeclSilent, decided by the text's one-value fact (section 9's declSilentEv): where it
-  // writes the functional axiom kompile writes for K's declaration, the unnamed application, as t725
-  // (5) reads it; where it writes none, t468's point (kk:t405-hook-attribute reason (14)), decided rest.
-  // Alternative: the unnamed application whatever the text declares (t725-nan-builtin-total-taken).
-  rule [t725-nan-declared]: fTot(_, fNaN(N, M)) => hDeclSilent requires N ==Int 53 andBool M ==Int 11
-  rule fTot(_, fNaN(N, M)) => hTicket(ticketFloatPointUnread()) requires notBool (N ==Int 53 andBool M ==Int 11)
+  rule [t725-total-declared]: fTotAt(_, false, _) => hDeclSilent
+  rule fTotAt(false, true, _) => hTicket(ticketFloatPointUnread())
+  rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent
   rule fTot(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
   rule fTot(_, fSome(T)) => hTicket(T)
   rule fTot(_, fMaybe(T)) => hTicket(T)
@@ -18290,7 +18310,7 @@ module KORE-NATIVE
   syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
   rule fAtan2Pt(O, A)
     => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
-                fB64(O) andBool fB64(A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+                fOneFmt(O, A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
   rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
   // The quarter turn (FLOATNAN3, k-rust-a8's ruling (b) of 2026-12-01): pi/2 is no datum and no
   // sentence names a rounding, so no sentence states a value, and whether there is one is the
@@ -18299,7 +18319,13 @@ module KORE-NATIVE
   // such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the residual, the
   // reading ordinate-first's some-or-none; where the text writes atan2's functional axiom, one Float
   // none names, the unnamed application. Alternative: the residual whatever the text declares
-  // (t532-quarter-turn-builtin-rest-taken).
+  // (t532-quarter-turn-builtin-rest-taken). A declaration reading needs no format premise (FLOATNAN4,
+  // k-rust-a8's ruling (2) of 2026-12-01): pi/2 is the value of no datum of any binary format (a
+  // datum's value is rational, 1478-1490), so the quarter turn takes every format, not binary64 alone.
+  // Two formats are not this reading's: there the registry's some-value (parameter
+  // float-arith-mixed-formats, which names atan2Float) states that a value exists, a pair kore.k does
+  // not read yet (fOneFmt; the ticket below). The angle zero keeps binary64: its value, a zero of the
+  // format, is the sentence's, and t532 reads it at binary64 operands.
   rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hDeclSilent
   rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
   // Float2String (1806-1808, 1813), total: kk:t471-float2string-spelling (settled), exactly one
@@ -18571,21 +18597,29 @@ module KORE-NATIVE
   syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
   syntax String ::= fGapTk(FGap) [function, total, symbol(fGapTk)]
   rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G)
-  rule fGap(G, A, B) => fGapNan(G, fNaNOne(A, B), A, B) [owise]
-  // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne;
-  // FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01), by the operation:
+  rule fGap(G, A, B) => fGapNan(G, fGapNanAt(G, A, B), A, B) [owise]
+  // A NaN literal as either operand, the other a datum kore.k holds (FLOATNAN3, k-rust-a8's ruling (a)
+  // of 2026-12-01), by the operation; the premise on the formats is what decides the value requires
+  // (FLOATNAN4, k-rust-a8's ruling (2) of 2026-12-01), fGapNanAt:
   //   - %Float: kk:t809-float-rem-special-operands's point nan-operand, decided nan-operand-nan
-  //     (registry parameter float-rem-nan-operand): a NaN of the operands' format whose datum no
-  //     sentence names, hNaNAny (rule t809-nan-operand-nan). Alternative: nan-operand-no-value
-  //     (t809-nan-operand-no-value-taken).
+  //     (registry parameter float-rem-nan-operand): "a NaN of the operands' format" whose datum no
+  //     sentence names, hNaNAny (rule t809-nan-operand-nan). The reading's words name one format, the
+  //     operands', so the rule needs the two of one format (fNaNOne); at two formats the pair is
+  //     kk:t145-float-arith-two-formats's, which the reading does not reach: the lesser ticket.
+  //     Alternative: nan-operand-no-value (t809-nan-operand-no-value-taken).
   //   - ^Float: no sentence states the power at a NaN (kk:t535-float-pow-exact rules positive values;
   //     the sentence, 1555, computes a power of numbers), and no decided row reads it, so only the
   //     declaration constrains the application: hDeclSilent, decided by the text's own one-value fact
   //     (section 9's declSilentEv); K declares ^Float a function, not total (1563): t468's point
-  //     (kk:t405-hook-attribute reason (14)), decided rest (rule t535-pow-nan-declared). The second
-  //     reading, a NaN of the format, is reported to KCore with +Float's (t535-pow-nan-propagates-taken).
-  // Any other pair, two formats among them (kk:t145-float-arith-two-formats's), keeps the lesser ticket.
-  syntax HVal ::= fGapNan(FGap, Bool, FDat, FDat) [function, total, symbol(fGapNan)]   // the operation, a NaN beside a held datum of its format, the operands
+  //     (kk:t405-hook-attribute reason (14)), decided rest (rule t535-pow-nan-declared). A declaration
+  //     reading needs no format premise: beside a held datum of any format (fNaNPair), two formats
+  //     among them (as at fArith). The second reading, a NaN of the format, is reported to KCore with
+  //     +Float's (t535-pow-nan-propagates-taken).
+  // Any other pair keeps the lesser ticket.
+  syntax Bool ::= fGapNanAt(FGap, FDat, FDat) [function, total, symbol(fGapNanAt)]   // the operation's NaN premise at the operands
+  rule fGapNanAt(fgRem, A, B) => fNaNOne(A, B)
+  rule fGapNanAt(fgPow, A, B) => fNaNPair(A, B)
+  syntax HVal ::= fGapNan(FGap, Bool, FDat, FDat) [function, total, symbol(fGapNan)]   // the operation, its NaN premise (fGapNanAt), the operands
   rule [t809-nan-operand-nan]: fGapNan(fgRem, true, A, _) => hNaNAny(fDatP(A), fDatE(A))
   rule [t535-pow-nan-declared]: fGapNan(fgPow, true, _, _) => hDeclSilent
   rule fGapNan(_, false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
