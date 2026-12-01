@@ -5320,3 +5320,19 @@ misunderstanding = "A probe, no reading: ~MInt is read as the negation --MInt, a
   file = "kore.k"
   find = '''rule mintAt8("MINT.not", A, _)  => hMInt(8, MInt2Unsigned(~MInt A))'''
   replace = '''rule mintAt8("MINT.not", A, _)  => hMInt(8, MInt2Unsigned(--MInt A))'''
+
+[[mutation]]
+id = "t524-returnsunit-unit-probe-taken"
+misunderstanding = "A probe, no reading (kk:t524-io-log-string (5): the step most open to reversal): returnsUnit, which #logToFile and #trace also carry, is read as stating #log's value .K, against t524 (settled): neither impure nor returnsUnit is described by any sentence, .K is stated of #logToFile and #trace in words and not of #log, so #log(S) is one K no sentence names. The edit is at the labelled rule t524-log-string-unnamed (kore.k section 11, LOGSTRING), whose value becomes .K (hDotK), as IOUNIT's t740-log-trace-unit gives IO.log. native/controls/c1121-world-t524-log-remove-unnamed kills it: c(lg(\"hello\"), rm(\"f\"), rm(\"\")), the unnamed applications, under the ruling; taken, .K at the first place [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t524-log-string-unnamed]: logStrValue(true) => hUnnamed'''
+  replace = '''rule [t524-log-string-unnamed]: logStrValue(true) => hDotK'''
+
+[[mutation]]
+id = "t468-closure-none-taken-logstring"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at IO.logString declared a function and not total in an object text, with no one-value fact written (kk:t524-io-log-string states no value of #log; kk:t405-hook-attribute (14)): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results): a residual of unknown definedness. The edit is at the labelled rule t468-log-string-rest (kore.k section 11, LOGSTRING); the id is t468's reading's mutant name with the site word logstring. native/controls/c4000-hook-t524-log-string-rest kills it: under rest go's one final is c(lg(\"hello\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-log-string-rest]: logStrValue(false) => hRest'''
+  replace = '''rule [t468-log-string-rest]: logStrValue(false) => hNoValue'''

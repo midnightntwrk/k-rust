@@ -8239,7 +8239,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F) orBool logStrSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -10059,13 +10059,14 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => printArgs(valuesInAll(Fa, Vs)) requires printHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H)   // PRINTKORE, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => logStrArgs(valuesInAll(Fa, Vs)) requires logStrHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)   // LOGSTRING, section 11
   // The arguments of the hooked symbol F, its hook H, at every caller (hookApp, headHValAt,
   // hookUnnamedAt, silentAt, mintParamAt, printHeadAt): hookArgs reads them by H alone, except for
   // FFI.free, whose answer turns on F's declaration (section 11, KKWORLD, freeSig: the argument sort,
@@ -11007,6 +11008,51 @@ module KORE-NATIVE
   syntax HVal ::= printValue(Bool) [function, total, symbol(printValue)]
   rule [t296-printkore-unnamed]: printValue(true) => hUnnamed
   rule [t741-unparsekore-any-member]: printValue(false) => hUnnamed
+
+  // ---------------------------------------------------------------- LOGSTRING: IO.logString, one unnamed K at each string
+  //
+  // kk:t524-io-log-string (settled): #log(S) (IO.logString, domains.md:2678) is declared function and
+  // total, and no sentence of K's text names its value at any string: the paragraph says how a string
+  // is logged, an effect, and .K is stated of #logToFile and #trace (IOUNIT, above), not of #log; neither
+  // impure nor returnsUnit is described by any sentence (t524 (2)-(5)). So the attribute states nothing
+  // beyond the declaration (kk:t405-hook-attribute A), and, the value being unstated at every argument,
+  // the symbol convention adds nothing at any sort: no signature is tested, the answer the same at every
+  // declaration with no sort parameter and function{}() (logStrSym, read by h1Sym and hookArgs), as at
+  // PRINTKORE. Two cases, by the Bool hookApp gives unnTotal (oneValueWhy: a written one-value fact, as
+  // the functional axiom kompile writes for a symbol declared total; the attribute total{}() alone is
+  // not read):
+  //   one value stated: exactly one K, which no sentence names (t524's statement;
+  //     kk:t296-total-silent-hook (1), (3)): the unnamed application, hUnnamed (rule
+  //     t524-log-string-unnamed);
+  //   none stated, the symbol a function: at most one value, and the text's own declaration does not
+  //     say it has one, so whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute
+  //     (14)), decided rest by the registry row random-and-uuid-results: a residual of unknown
+  //     definedness, hRest (rule t468-log-string-rest), as at [t468-foreign-rest].
+  // The value is the same at every string, so the argument is not read as a literal: it must be one
+  // element (valuesIn), else valuesIn's answer stops the run (hargsStop); an argument with no value
+  // leaves none (hookApp at argNone); a sentence of the text that applies the symbol is eqTicket's
+  // (hookBy). A declaration with sort parameters, or without function{}(), keeps the gate's ticket.
+  // The alternative, a probe (MUTATIONS.toml): t524-returnsunit-unit-probe-taken, returnsUnit read as
+  // stating .K, t524 (5)'s step most open to reversal. Controls: c1121-world-t524-log-remove-unnamed,
+  // c4000-hook-t524-log-string-rest.
+  syntax Bool ::= logStrHook(String)                [function, total, symbol(logStrHook)]
+                | logStrSym(Map, Map, KoreSymbolId) [function, total, symbol(logStrSym)]
+  rule logStrHook(H) => H ==String "IO.logString"
+  rule logStrSym(Sy, At, F:KoreSymbolId)
+    => logStrHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
+    requires F in_keys(Sy)
+  rule logStrSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  syntax HArgs ::= "hargsLogStrIn"     [symbol(hargsLogStrIn)]   // IO.logString's argument, one element
+                 | hargsLogStr(Bool)   [symbol(hargsLogStr)]     // that, and whether its one value is stated
+                 | logStrArgs(Why)     [function, total, symbol(logStrArgs)]
+  rule logStrArgs(noWhy) => hargsLogStrIn
+  rule logStrArgs(why(A:Answer)) => hargsStop(A)
+  rule unnTotal(B, hargsLogStrIn) => hargsLogStr(B)
+  rule hookBy(true, _, R:KoreSort, hargsLogStr(B)) => encodeH(R, logStrValue(B))
+  rule hookUnnamedBy(_, hargsLogStr(B)) => logStrValue(B) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= logStrValue(Bool) [function, total, symbol(logStrValue)]
+  rule [t524-log-string-unnamed]: logStrValue(true) => hUnnamed
+  rule [t468-log-string-rest]: logStrValue(false) => hRest
 
   // ---------------------------------------------------------------- JSONK: JSON.json2string at the terms of K's JSON sort
   //
