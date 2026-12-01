@@ -9,6 +9,9 @@
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 fn main() -> std::process::ExitCode {
+    // Every front-end hook of this binary is kink-flow's own, so its records are functions of the
+    // code the evaluation identity describes (kink_flow::evaluation, "Front ends").
+    kink_flow::evaluation::declare_own_front_end();
     std::process::ExitCode::from(kink_flow::cli::execute(
         std::env::args_os().skip(1).collect(),
     ))

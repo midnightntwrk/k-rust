@@ -448,7 +448,7 @@ fn a_grammar_mutation_is_read_under_each_projection() {
     let dir = corpus_of("grammar-projected", manifest, PATTERNS);
     fs::write(
         dir.join("steps.k"),
-        include_str!("../../../testdata/flow/steps/steps.k"),
+        kink_patch::repo::repo_text("kink/testdata/flow/steps/steps.k"),
     )
     .unwrap();
     fs::write(

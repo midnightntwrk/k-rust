@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use k_rust::{
     backend::{Backend, BackendOptions},
     kompile::{CompileOptions, ConfigurationError, ProgramGrammar, program_start_position},
@@ -18,7 +16,7 @@ fn load(entry: &str, main: &str) -> LoadedSource {
 
 fn load_with_syntax(entry: &str, main: &str, syntax: &str) -> LoadedSource {
     load_source(&CorpusSource {
-        root: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/corpus"),
+        root: kink_patch::repo::kink_root().join("testdata/corpus"),
         entry: entry.into(),
         include_dirs: vec![],
         main_module: main.into(),

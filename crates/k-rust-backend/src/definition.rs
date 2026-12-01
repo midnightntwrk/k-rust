@@ -80,7 +80,7 @@ use crate::{
         AliasDefinition, UnfoldingBudget, collect as collect_aliases, expand as expand_aliases,
         expand_within as expand_aliases_within,
     },
-    builtin::KVarSorts,
+    builtin::{CollectionRole, KVarSorts},
     claim::{ClaimError, ReachabilityClaim, internalize_reachability_claim},
     externalize,
     matching::{ClosedSort, SortError, SortGraph},
@@ -475,12 +475,32 @@ pub fn execution_digest(
     Ok(ExecutionDigest(hasher.finalize().into()))
 }
 
+/// A collection sort whose key names a symbol that carries no hook, so that the sort has no
+/// symbol of that role ([`BackendDefinition::unwritten_collection_roles`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnwrittenCollectionRole {
+    /// The collection sort.
+    pub sort: Name,
+    /// The first role, in unit, element, concatenation order, whose named symbol carries no
+    /// hook.
+    pub role: CollectionRole,
+    /// That named symbol, a plain symbol of its own declaration.
+    pub symbol: Name,
+    /// Every hooked symbol whose result sort is the sort, each of which builds a value of it.
+    pub builders: BTreeSet<Name>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SortInfo {
     pub parameters: Vec<Name>,
     pub hook: Option<Name>,
     pub has_domain_values: bool,
     collection: Option<CollectionSort>,
+    /// At a collection sort, the collection it is and of what (`attach_collection_metadata`),
+    /// whichever symbols play its roles: the sort's hook makes it a collection sort, and the
+    /// argument sorts of the symbol its `element{}()` key names are its element sorts
+    /// (kk:t794-collection-sort-keys (3)), hooked or not.
+    collection_description: Option<CollectionMetadata>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
     /// A range map has no other term: it is written with these symbols, its normal form.
@@ -1528,6 +1548,29 @@ fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
         body = inner;
     }
     equated_body_left_heads(body, heads);
+}
+
+/// Whether the equation `pattern` (an axiom's pattern, its `\forall` prefix read through as
+/// [`equation_left_heads`] reads it) states its equality under a condition beyond the sorts of
+/// its arguments: the premise of its `\implies`, read as a conjunction, has a conjunct other
+/// than `\top` and a membership `\in`. kompile writes an equation with no requires clause with
+/// `\top` there beside the arguments' memberships. An equation that is no `\implies` has none.
+fn equation_has_requires(pattern: &kore::Pattern) -> bool {
+    fn conditions(premise: &kore::Pattern) -> bool {
+        match premise {
+            kore::Pattern::Top { .. } | kore::Pattern::In { .. } => false,
+            kore::Pattern::And { arguments, .. } => arguments.iter().any(conditions),
+            _ => true,
+        }
+    }
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    match body {
+        kore::Pattern::Implies { left, .. } => conditions(left),
+        _ => false,
+    }
 }
 
 /// [`equation_left_heads`] below the axiom's `\forall` prefix.
@@ -3798,6 +3841,7 @@ impl BackendDefinition {
                     has_domain_values: attributes.has(KoreAttribute::HasDomainValues),
                     collection,
                     range_map,
+                    collection_description: None,
                     cell_collection: None,
                     instance_of: None,
                 };
@@ -3932,7 +3976,7 @@ impl BackendDefinition {
             }
         }
 
-        attach_collection_metadata(definition, &sorts, &mut symbols)?;
+        attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
@@ -4124,7 +4168,7 @@ impl BackendDefinition {
                     .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
             }
         }
-        reject_collection_hook_misfits(ordered, &symbols, &sort_graph)?;
+        reject_collection_hook_misfits(ordered, &sorts, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
             if !symbols.contains_key(greater) {
                 return Err(DefinitionError::UnknownSymbol(greater.to_string()));
@@ -4188,6 +4232,10 @@ impl BackendDefinition {
         // it, the sentences read as stated facts, whose forms (`k_rust_kore::kore::stated_facts`)
         // equate no two applications of a symbol, and the simplifications.
         let mut equated = BTreeSet::new();
+        // The heads of the equations that carry the axiom attribute `anywhere{}()`, and those of
+        // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
+        let mut anywhere_heads = BTreeSet::new();
+        let mut conditioned_anywhere_heads = BTreeSet::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4202,12 +4250,22 @@ impl BackendDefinition {
                     && !attributes.has(KoreAttribute::Simplification)
                 {
                     equation_left_heads(pattern, &mut equated);
+                    if attributes.has(KoreAttribute::Anywhere) {
+                        if equation_has_requires(pattern) {
+                            equation_left_heads(pattern, &mut conditioned_anywhere_heads);
+                        } else {
+                            equation_left_heads(pattern, &mut anywhere_heads);
+                        }
+                    }
                 }
             }
         }
         for (name, symbol) in &mut symbols {
             if symbol.attributes.declares_injective() && !equated.contains(name) {
                 Arc::make_mut(symbol).attributes.injective_unequated = true;
+            }
+            if anywhere_heads.contains(name) && !conditioned_anywhere_heads.contains(name) {
+                Arc::make_mut(symbol).attributes.anywhere_equated = true;
             }
             if symbol.attributes.declares_constructor()
                 && symbol.attributes.is_constructed()
@@ -4428,6 +4486,11 @@ impl BackendDefinition {
             .map(|(index, _)| index.clone())
             .collect();
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
+        // A hooked symbol declared `total`: its hook's stated `\bottom` refutes the claim
+        // (`simplify::ContradictingAxiom::Hook`).
+        result.declares_claims |= result.symbols.values().any(|symbol| {
+            symbol.attributes.hook.is_some() && symbol.attributes.is_total_function()
+        });
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
         // all loaded. The sentence's open literals and the rows its `requires` reads are the
@@ -4723,13 +4786,93 @@ impl BackendDefinition {
         let SortNode::Application { name, .. } = sort.node() else {
             return None;
         };
-        let Some(CollectionSort::List(names)) = &self.sorts.get(name)?.collection else {
+        let played = played_roles(self.sorts.get(name)?.collection.as_ref()?, name, &self.symbols);
+        let CollectionSort::List(names) = &played else {
             return None;
         };
-        match &self.symbols.get(&names.unit)?.attributes.collection {
-            Some(CollectionMetadata::List(list)) => Some(list.clone()),
-            _ => None,
+        // Each symbol that plays a role carries the description; one that plays none carries
+        // nothing ([`played_roles`]).
+        [&names.unit, &names.element, &names.concat]
+            .into_iter()
+            .find_map(
+                |role| match &self.symbols.get(role)?.attributes.collection {
+                    Some(CollectionMetadata::List(list)) => Some(list.clone()),
+                    _ => None,
+                },
+            )
+    }
+
+    /// The `LIST.List`, `SET.Set` and `MAP.Map` collection sorts with a role that no symbol
+    /// plays: its key names a symbol that carries no hook, and no symbol at the sort carries
+    /// the role's hook ([`played_roles`]). Each comes with the hooked symbols whose application
+    /// builds a value of it ([`UnwrittenCollectionRole`]), in the sorts' order.
+    ///
+    /// A symbol plays a role only by the role's hook (kk:t794-collection-sort-keys), so the
+    /// named symbol is a plain symbol and the sort has no symbol of that role: a value that
+    /// needs the role (the empty collection, one item, or two) has no writing in the text's
+    /// symbols, though a hook builds it.
+    pub fn unwritten_collection_roles(&self) -> Vec<UnwrittenCollectionRole> {
+        let mut found = Vec::new();
+        for (sort, info) in self.sorts.iter() {
+            let Some(collection) = &info.collection else {
+                continue;
+            };
+            let played = played_roles(collection, sort, &self.symbols);
+            let names = match &played {
+                CollectionSort::List(names)
+                | CollectionSort::Set(names)
+                | CollectionSort::Map(names) => names,
+            };
+            let roles = [
+                (CollectionRole::Unit, &names.unit),
+                (CollectionRole::Element, &names.element),
+                (CollectionRole::Concat, &names.concat),
+            ];
+            let Some((role, symbol)) = roles.into_iter().find(|(_, name)| {
+                self.symbols
+                    .get(*name)
+                    .is_some_and(|symbol| symbol.attributes.hook.is_none())
+            }) else {
+                continue;
+            };
+            let builders = self
+                .symbols
+                .iter()
+                // The sort's hooked role symbols (R2 gives them the sort as result) and every
+                // other hooked symbol at the sort; an unhooked symbol builds no collection value.
+                .filter(|(_, built)| {
+                    built.attributes.hook.is_some()
+                        && matches!(
+                            built.result_sort.node(),
+                            SortNode::Application { name, .. } if name == sort
+                        )
+                })
+                .map(|(name, _)| name.clone())
+                .collect();
+            found.push(UnwrittenCollectionRole {
+                sort: sort.clone(),
+                role,
+                symbol: symbol.clone(),
+                builders,
+            });
         }
+        found
+    }
+
+    /// The first collection value `pattern` holds that has no writing in the text's symbols: a
+    /// role its writing needs is played by no symbol of the signature
+    /// ([`externalize::unwritable_value`]). A role's symbol plays it only where it carries a
+    /// hook ([`played_roles`]: the role's own, since `reject_collection_role_misfits` refuses
+    /// another), so a name the collection keeps for a role carrying no hook is a plain symbol.
+    pub fn unwritable_value(
+        &self,
+        pattern: &crate::rewrite::Pattern,
+    ) -> Option<externalize::UnwritableValue> {
+        externalize::unwritable_value(pattern, &|name| {
+            self.symbols
+                .get(name)
+                .is_some_and(|symbol| symbol.attributes.hook.is_some())
+        })
     }
 
     /// The symbols a range map of `sort` is written with, where `sort` is hooked
@@ -4805,8 +4948,9 @@ impl BackendDefinition {
 
     /// Whether the definition makes a claim that evaluation can find contradicted
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
-    /// an equation of a symbol declared `total`, whose result is the only place a `total`
-    /// claim can be refuted, or a ceil equation that may state an application it matches defined
+    /// an equation of a symbol declared `total` or a hooked symbol declared `total` (an
+    /// equation's result and the hook's stated `\bottom` are the only places a `total` claim can
+    /// be refuted), or a ceil equation that may state an application it matches defined
     /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
     /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {
@@ -6564,18 +6708,71 @@ fn range_map_sort(
     )
 }
 
+/// `collection` with each role's symbol replaced by the symbol that plays it at `sort`. The keys
+/// `unit`, `element` and `concat` state no sentence of their own, and a collection's unit,
+/// element and concatenation are the symbols at the sort hooked with the role's hook
+/// (kk:t794-collection-sort-keys; kk:t34-collection-values [ruling.kore] (2)). So a named symbol
+/// that carries a hook plays its role (`reject_collection_role_misfits` refuses another hook
+/// than the role's own); where it carries none, the one symbol whose result sort is `sort` and
+/// whose hook is the role's own plays it. Where there is no such symbol, or more than one, the
+/// named symbol is kept, carrying no hook: it plays no role, and the sort has no symbol to write
+/// that role's values with ([`BackendDefinition::unwritten_collection_roles`]).
+fn played_roles(
+    collection: &CollectionSort,
+    sort: &Name,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> CollectionSort {
+    let (kind, names) = match collection {
+        CollectionSort::List(names) => (crate::builtin::CollectionKind::List, names),
+        CollectionSort::Set(names) => (crate::builtin::CollectionKind::Set, names),
+        CollectionSort::Map(names) => (crate::builtin::CollectionKind::Map, names),
+    };
+    let played = |named: &Name, role: CollectionRole| -> Name {
+        if symbols
+            .get(named)
+            .is_none_or(|symbol| symbol.attributes.hook.is_some())
+        {
+            return named.clone();
+        }
+        let own = format!("{}.{}", kind.namespace(), role.name());
+        let mut hooked = symbols.iter().filter(|(_, symbol)| {
+            symbol.attributes.hook.as_deref() == Some(own.as_str())
+                && matches!(
+                    symbol.result_sort.node(),
+                    SortNode::Application { name, .. } if name == sort
+                )
+        });
+        match (hooked.next(), hooked.next()) {
+            (Some((name, _)), None) => name.clone(),
+            _ => named.clone(),
+        }
+    };
+    let names = CollectionSymbols {
+        unit: played(&names.unit, CollectionRole::Unit),
+        element: played(&names.element, CollectionRole::Element),
+        concat: played(&names.concat, CollectionRole::Concat),
+    };
+    match collection {
+        CollectionSort::List(_) => CollectionSort::List(names),
+        CollectionSort::Set(_) => CollectionSort::Set(names),
+        CollectionSort::Map(_) => CollectionSort::Map(names),
+    }
+}
+
 /// Builds each collection sort's description from its declaration, the one place a collection's
 /// shape is constructed, and gives it to the sort's unit, element and concatenation symbols
 /// (`collection`) and to every hooked symbol whose result sort is that sort
 /// (`result_collection`): a value of the sort is built from its own symbols, whatever computes it.
+/// The sort keeps its description (`SortInfo::collection_description`) whether or not any symbol
+/// plays a role.
 fn attach_collection_metadata(
     definition: &kore::Definition,
-    sorts: &BTreeMap<Name, SortInfo>,
+    sorts: &mut BTreeMap<Name, SortInfo>,
     symbols: &mut BTreeMap<Name, Arc<Symbol>>,
 ) -> Result<(), DefinitionError> {
     let mut metadata = BTreeMap::new();
     let mut by_sort = BTreeMap::new();
-    for (sort_name, info) in sorts {
+    for (sort_name, info) in sorts.iter() {
         let Some(collection) = &info.collection else {
             continue;
         };
@@ -6586,6 +6783,7 @@ fn attach_collection_metadata(
                 "collection sort {sort_name} must have no sort parameters"
             )));
         }
+        let collection = &played_roles(collection, sort_name, symbols);
         let (names, collection) = match collection {
             CollectionSort::Map(names) => {
                 let element = symbols.get(&names.element).ok_or_else(|| {
@@ -6655,7 +6853,15 @@ fn attach_collection_metadata(
         let symbol = symbols.get_mut(&name).ok_or_else(|| {
             DefinitionError::MalformedCollection(format!("missing collection symbol {name}"))
         })?;
-        Arc::make_mut(symbol).attributes.collection = Some(collection);
+        // A sort's `unit`, `element` and `concat` keys state no sentence of their own: a symbol
+        // plays a role, and its applications are built as values of the collection, only by its
+        // own hook (kk:t794-collection-sort-keys; kk:t34-collection-values [ruling.kore] (2)
+        // takes the unit, element and concatenation as the symbols hooked with the role's
+        // hook). An unhooked symbol a key names is a plain symbol of its own declaration. A
+        // hook that is not the role's own is refused (`reject_collection_role_misfits`).
+        if symbol.attributes.hook.is_some() {
+            Arc::make_mut(symbol).attributes.collection = Some(collection);
+        }
     }
     for symbol in symbols.values_mut() {
         let SortNode::Application { name, .. } = symbol.result_sort.node() else {
@@ -6665,6 +6871,11 @@ fn attach_collection_metadata(
             && let Some(collection) = by_sort.get(name)
         {
             Arc::make_mut(symbol).attributes.result_collection = Some(collection.clone());
+        }
+    }
+    for (sort_name, collection) in by_sort {
+        if let Some(info) = sorts.get_mut(&sort_name) {
+            info.collection_description = Some(collection);
         }
     }
     Ok(())
@@ -6685,13 +6896,7 @@ fn attach_cell_collections(
 ) {
     let mut marked = Vec::new();
     for (sort_name, info) in sorts.iter() {
-        let (
-            Some(
-                CollectionSort::Set(names) | CollectionSort::Map(names) | CollectionSort::List(names),
-            ),
-            true,
-        ) = (&info.collection, info.parameters.is_empty())
-        else {
+        let (Some(keyed), true) = (&info.collection, info.parameters.is_empty()) else {
             continue;
         };
         let Some(parts) = k_rust_kore::kore::query::cell_collection_parts(definition, sort_name)
@@ -6701,8 +6906,16 @@ fn attach_cell_collections(
         if !parts.passes() {
             continue;
         }
+        // The collection's element is the symbol that plays the role, by its hook, not the one
+        // the key names (kk:t794-collection-sort-keys; [`played_roles`]); only a symbol that
+        // plays a role carries the collection's description. Where none plays it, no cell is an
+        // instance of the collection.
+        let played = played_roles(keyed, sort_name, symbols);
+        let (CollectionSort::Set(played)
+        | CollectionSort::Map(played)
+        | CollectionSort::List(played)) = &played;
         let Some(collection) = symbols
-            .get(&names.element)
+            .get(&played.element)
             .and_then(|element| element.attributes.collection.clone())
         else {
             continue;
@@ -6789,7 +7002,7 @@ fn reject_collection_role_misfits(
     sorts: &BTreeMap<Name, SortInfo>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
 ) -> Result<(), DefinitionError> {
-    use crate::builtin::{CollectionKind, CollectionRole, RoleDeclaration};
+    use crate::builtin::{CollectionKind, RoleDeclaration};
     for (sort_name, info) in sorts {
         let (kind, names) = match &info.collection {
             Some(CollectionSort::List(names)) => (CollectionKind::List, names),
@@ -6856,28 +7069,21 @@ fn declared_position(
 /// Rejects a symbol hooked to a collection hook under whose declaration the hook gives no value
 /// of the symbol's result sort (`builtin::collection_hook_misfit`): the declaration has no model
 /// in which the hook computes the symbol. Reported where the symbol is declared.
+///
+/// Which sorts are collections, and of what, is each sort's own description
+/// (`SortInfo::collection_description`), not read off the symbols that play its roles: whether a
+/// symbol plays a role decides how the collection's values are written
+/// (kk:t794-collection-sort-keys), not whether the sort is a collection sort.
 fn reject_collection_hook_misfits(
     ordered: &[&kore::Module],
+    sorts: &BTreeMap<Name, SortInfo>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     sort_graph: &SortGraph,
 ) -> Result<(), DefinitionError> {
-    let collections = symbols
-        .values()
-        .filter_map(|symbol| symbol.attributes.collection.as_ref())
-        .map(|collection| {
-            let sort = match collection {
-                CollectionMetadata::List(definition) | CollectionMetadata::Set(definition) => {
-                    &definition.list_sort
-                }
-                CollectionMetadata::Map(definition) => &definition.map_sort,
-            };
-            (sort.clone(), collection)
-        })
-        .collect::<BTreeMap<_, _>>();
     let collection = |sort: &Sort| match sort.node() {
-        SortNode::Application { name, arguments } if arguments.is_empty() => {
-            collections.get(name).copied()
-        }
+        SortNode::Application { name, arguments } if arguments.is_empty() => sorts
+            .get(name)
+            .and_then(|info| info.collection_description.as_ref()),
         SortNode::Application { .. } | SortNode::Variable(_) => None,
     };
     let facts = crate::builtin::LoadedSorts {

@@ -1,0 +1,22 @@
+[]
+module C2205-WORSEEV-T340-NOMODEL-BESIDE-TICKET
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortS{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // or is BOOL.or by its hook, at the library's signature (Bool, Bool) : Bool
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  // h carries function{}() and total{}(), with no one-value axiom and no equation axiom
+  symbol Lblh{}(SortS{}) : SortS{} [function{}(), total{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortS{}, X1:SortB{}))) []
+  // a sentence of the text's own that applies or, in kompile's form of B orBool true => B: false of
+  // the hook at B = false, where or(false, true) is true
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("true")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (VarB:SortB{}, \top{SortB{}}()))) []
+  // go steps to c(h(go), false orBool false)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblh{}(Lblgo{}()), Lblor{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+endmodule []

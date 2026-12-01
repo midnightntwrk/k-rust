@@ -36,7 +36,10 @@ pub use programs::{
 pub(crate) use programs::{
     prepared_bison_program_sentences, program_lexeme_view, program_start_sort,
 };
-pub use rules::{RuleError, RuleParseError, parse_rule_content, resolve_rule_bubbles};
+pub use rules::{
+    RuleError, RuleParseError, Z3Pick, Z3RequiredAmbiguity, Z3RequiredSentence, parse_rule_content,
+    resolve_rule_bubbles,
+};
 pub(crate) use rules::{
     grammar_injectable_sentences, grammar_injected_sentences, helper_productions,
     resolve_rule_bubbles_with_resolved, rule_language_productions,

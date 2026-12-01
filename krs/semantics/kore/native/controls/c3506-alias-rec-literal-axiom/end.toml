@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c3506-alias-rec-literal-axiom (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3506-ALIAS-REC-LITERAL-AXIOM"
+argument = '''
+The text: one module, a sort S, constants a and b of S with their one-value and no-confusion axioms; an
+alias loop(S) : S where loop(X:S) := loop(X:S), recursive; the axiom axiom{} "abc" [], its pattern the
+string literal alone; and one rewrite axiom a => loop(b). The start is a.
+Validity. The text is valid: a string literal is a <pattern> and axiom{} "abc" [] an axiom sentence
+meeting every validity condition (kk:t751-string-literal-pattern (1)-(2)); loop is declared in scope
+where its right side applies it (kk:t417-undeclared-use (2)), and its left side and right side meet
+kk:t419-alias-sentence's conditions; every application is well sorted.
+The theory. The theory of the module is made of the axioms in scope in it
+(kk:t462-requested-module-absent (2)), and the literal axiom is one of them. The literal is no pattern
+of matching logic at any sort, so that theory would hold as an axiom something that is not a pattern,
+and no theory is this module's (t751 (3)); the axiom is not left out with the other sentences read
+(t751 (3)-(4)). That holds under every reading of kk:t481-recursive-alias's point, whatever loop(b)
+stands for: under undefined the axiom a => loop(b) stands for no pattern either, and under
+least-fixpoint it is a pattern, but the literal axiom alone leaves the module no theory. The request, a
+run from a, has no answer.
+Which refusal. Under t481's reading undefined both entries refuse the request. By k-rust-a8's ruling (3)
+on ASSOCSTR, of two refusals that both stand the one resting on the fewest unsettled readings is named:
+t751 is settled (refuses = true) and refuses under every reading of t481's point, while t481 is
+unsettled and refuses only under its default reading undefined. So the answer names t751:
+refused("kk:t751-string-literal-pattern") (t751 (7)).
+What this control tells. Naming the recursive alias's refusal where both stand, by the order of the
+entries' ids, answers refused("kk:t481-recursive-alias").
+'''
+
+[[end]]
+refused = "kk:t751-string-literal-pattern"

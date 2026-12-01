@@ -13,8 +13,9 @@ use napi_derive::napi;
 /// `maxBreadth` states of its frontier, in reading mode `readingMode` (`"strict"`, the default,
 /// or `"default"`), as the JSON of
 /// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings,
-/// parameter?, picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`,
-/// `nomodel`, `could-not-apply` (below); each final a KORE
+/// parameter?, sort?, picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`,
+/// `nomodel`, `could-not-apply` (below), `unwritable` (`sort` the collection sort as KORE text,
+/// `reason` the entry, the two members `EndKind::Unwritable` reads); each final a KORE
 /// JSON v1 document (a string); `reason` (of `refused`, `unsupported` and `nomodel`) the
 /// entry's full id or the ticket as
 /// `{value, kast, text}` (the K `String` token kore.k's answer holds, as KAST JSON v4 and as K

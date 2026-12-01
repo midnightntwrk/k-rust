@@ -107,9 +107,11 @@ alternative killed or recorded-no-mutation, at least one recorded, is covered-wi
 status of its own that lists the recorded alternatives. A mutant takes a reading
 where its id is the reading's mutant name (--mutant-name), or that name and `-<site>`, one
 hyphen-free word (a8, KDINTEG Q1); a reading so taken is killed, for every rule above, only where
-every mutant that takes it is killed. One mutant alone takes its reading by its misunderstanding
-(eq-nonexec-in-order, kk:t214-eq-nonexec-owise#in-order: the restricted prose route, which the
-DECIDE4 slice deletes). An evidence mutant, `<tNNN>-<what>-evidence`, takes no reading and is listed
+every mutant that takes it is killed. The mutants PROSE_ROUTE names alone take a reading by their
+misunderstanding, each the one id it names (the restricted prose route): eq-nonexec-in-order,
+kk:t214-eq-nonexec-owise#in-order, which the DECIDE4 slice deletes; t13-closure-none-taken,
+kk:c11-fn-no-equation#closure-none+applied-blocks (a8, NOMUT, option (b): c11's reading is t13's
+closure-none with t03's default applied-blocks kept, which that mutant's edit is). An evidence mutant, `<tNNN>-<what>-evidence`, takes no reading and is listed
 apart, covered iff killed. A READINGS.toml row covers nothing. A reading alias (`same_as`, a8,
 2026-11-28) keeps its own id, and its status is exactly its target's, passed through from the
 report; no record or behind-ticket row is of an alias.
@@ -324,7 +326,8 @@ ALIAS_KEYS = {'name', SAME_AS}
 # reading's finals. An alias at a text entry holds none: there its answer is its target's (ALIAS_KEYS)
 ALIAS_FINALS = ('finals', 'finals_canonical')
 # or, in their place, `kore` (k-rust-a8, 2026-11-29): [reading.kore.end] nomodel = "kk:<target entry>",
-# where the target's reading leaves the case's text no model (alias_faults, reading_end_faults)
+# or the target's reading id itself (k-rust-a8, 2026-11-30), where the target's reading leaves the
+# case's text no model (alias_faults, reading_end_faults)
 CASE_ALIAS_KEYS = ALIAS_KEYS | set(ALIAS_FINALS) | {'kore'}
 ALIAS_FORM = re.compile(r'kk:([^/#\s]+)(?:/([^/#\s]+))?#([^/#\s]+)\Z')
 # a [[reading]]'s value (SCHEMA.md 2.4, "A reading's value"; k-rust-a8, READVALUE): the reading's own
@@ -345,8 +348,12 @@ READING_KORE_KEYS = {'end'}
 # k-rust-a8's ruling, 2026-11-30). A case alias's kore stays end alone (alias_nomodel_end).
 READING_KORE_DEFAULT_KEYS = READING_KORE_KEYS | {'default_end'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
-# [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
-END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
+# [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3); `undetermined` (k-rust-a8's
+# ruling, 2026-11-30) is the terminal end where the text's models disagree on the finals
+END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported', 'unwritable', 'undetermined')
+# the one entry an undetermined end names: the part ruling that no other form holds there, the
+# full id, a space and the part in parentheses, as an unwritable end's entry (k-rust-a8's ruling)
+UNDETERMINED_ENTRY = 'kk:t423-unstated-fact-conditional-end (7)'
 # [ruling.kore.default_end], the end under the registry's default readings, beside an open end: one
 # of END_KEYS and this table of parameter = reading (SCHEMA.md, section 2.3, "The default-mode end")
 READINGS = 'readings'
@@ -1615,7 +1622,7 @@ def end_faults(entry, directory, index):
 
 def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at=None,
                     open_rule='an id of ruling.kore.end whose entry decides no default',
-                    alias_nomodel=None):
+                    alias_nomodel=None, taken=None):
     """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
@@ -1640,7 +1647,12 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     (reading_end_faults): its nomodel names that entry, the one whose ruling yields the no model,
     settled or not, and no other, the case's own included (k-rust-a8, 2026-11-29); every other end
     keeps the settled
-    rule."""
+    rule.
+    `taken` is the set of reading ids the end is under, at a reading's end only (reading_end_faults:
+    a case alias's target, a reading's own ids): its nomodel may name one of them, the reading under
+    which the text has no model (k-rust-a8, 2026-11-30); an existing reading, since each is the
+    alias's target (alias_faults checks it is a reading id of the catalogue) or one of
+    reading_ids. A nomodel naming a reading id elsewhere is a fault."""
     ruling = entry['ruling']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
         return [f'{where} has exactly one of {", ".join(END_KEYS)}']
@@ -1650,7 +1662,7 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     rests = entry.get('rests_on', [])
     rests = rests if is_texts(rests) else []
     own = f'kk:{entry.get("id")}'
-    if key in ('finals', 'nomodel') and status != 'settled':
+    if key in ('finals', 'nomodel', 'undetermined') and status != 'settled':
         # an answer at an unsettled entry is settled at the KORE level: its one key names no open
         # id, and its derivation uses no reading of an unsettled entry (SCHEMA.md 2.2, 2.3 "Which
         # end"); that no pair of readings parts it is the reason's claim, not tested here. The
@@ -1680,7 +1692,19 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
             elif one != own and one not in rests:
                 out.append(f'{where}.open: {one} is neither this entry nor one of rests_on')
     elif key == 'nomodel':
-        if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
+        m = ALIAS_FORM.match(value) if is_text(value) else None
+        if m is not None:
+            # a taken reading's no model (k-rust-a8, 2026-11-30): under a reading under which the
+            # text has no model, the end names that reading's id, kk:<id>[/<point>]#<reading>; only
+            # an end under that reading names it (`taken`: at a case alias's end its target, at a
+            # reading's end the reading's own ids), never a strict or a default-mode end
+            if m.group(1) not in index:
+                out.append(f'{where}.nomodel: {value} names no entry by its full id')
+            elif not taken or value not in taken:
+                out.append(f'{where}.nomodel: {value} is a reading id, and the end is not under that '
+                           'reading' + (f' (it is under {", ".join(sorted(taken))})' if taken else
+                                        ': a strict or default-mode end names an entry'))
+        elif not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
         elif alias_nomodel is not None:
             # a case alias's end (k-rust-a8, 2026-11-29): a nomodel end names the entry whose ruling
@@ -1705,6 +1729,24 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
         elif value == own and not refuses_itself(ruling):
             out.append(f'{where}.refused names this entry, whose form is not invalid, '
                        f'nor means with {REFUSES} = true')
+    elif key == 'unwritable':
+        # a table of exactly sort (a KORE sort, kept as a string, not read here) and entry, the full
+        # id of the entry stating the value, alone or with a part " (N)" (SCHEMA.md 2.3)
+        if not isinstance(value, dict) or set(value) != {'sort', 'entry'} \
+                or not is_text(value.get('sort')) or not is_text(value.get('entry')):
+            out.append(f'{where}.unwritable is a table of exactly sort and entry, each a string')
+        else:
+            named = value['entry'].split(' (', 1)[0]
+            if not named.startswith('kk:') or named[3:] not in index:
+                out.append(f'{where}.unwritable.entry: {value["entry"]!r} names no entry by its full id')
+    elif key == 'undetermined':
+        # the text's models disagree on the finals under every reading in play, so the text
+        # determines no finals list (k-rust-a8's ruling, 2026-11-30): a table of the one key entry,
+        # the entry that rules no other form holds, kk:t423-unstated-fact-conditional-end (7)
+        if not isinstance(value, dict) or set(value) != {'entry'} or not is_text(value['entry']):
+            out.append(f'{where}.undetermined is a table of the one key entry, a string')
+        elif value['entry'] != UNDETERMINED_ENTRY:
+            out.append(f'{where}.undetermined.entry is {value["entry"]!r}, not {UNDETERMINED_ENTRY}')
     elif not is_text(value) or value.startswith('kk:'):
         out.append(f'{where}.unsupported is not the name of a ticket')
     if ruling.get('form') == 'invalid' and key != 'refused':
@@ -1714,7 +1756,7 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     if entry.get('kind') == 'text':
         if not hand_written_kore(entry):
             out.append('an end at a text entry is of a hand-written KORE text only')
-        elif key in ('finals', 'open', 'nomodel') and not os.path.isfile(os.path.join(directory, START)):
+        elif key in ('finals', 'open', 'nomodel', 'undetermined') and not os.path.isfile(os.path.join(directory, START)):
             out.append(f'an end of {key} needs its start, {START}, in the entry')
     return out
 
@@ -1850,8 +1892,9 @@ def reading_end_faults(entry, directory, index):
     under a reading"): a table holding end alone, beside an open [ruling.kore].end that names the
     entry, its one end key of the forms of ruling.kore.end, answered under the reading (so finals
     and nomodel stand at an unsettled entry), an open naming only the strict end's other ids. A case
-    alias's end is nomodel naming its target entry, beside a strict end open on that entry
-    (alias_nomodel; k-rust-a8, 2026-11-29). Beside an open reading end, kore may also hold
+    alias's end is nomodel naming its target entry, or its target's reading id, beside a strict end
+    open on that entry (alias_nomodel; k-rust-a8, 2026-11-29, 2026-11-30); a reading's own end may
+    name the reading's own id in nomodel (taken). Beside an open reading end, kore may also hold
     default_end (reading_default_end_faults; SCHEMA.md 2.3, "The default-mode end under a reading",
     k-rust-a8, 2026-11-30); carrying none is no fault. And
     the reading default_end restates (restated_readings) carries one: without it expect.ts's
@@ -1872,7 +1915,8 @@ def reading_end_faults(entry, directory, index):
         if is_alias(r):
             # a case alias's end (k-rust-a8, 2026-11-29): nomodel alone (its form is alias_faults'),
             # the end of the case under its target's reading, which fixes the target entry's point,
-            # so the strict end is open on that entry; its id is that entry's (alias_nomodel)
+            # so the strict end is open on that entry; its id is that entry's (alias_nomodel), or
+            # the target's reading id, the reading the alias takes (taken; k-rust-a8, 2026-11-30)
             m = ALIAS_FORM.match(r[SAME_AS]) if isinstance(r[SAME_AS], str) else None
             if entry.get('kind') != 'case' or not alias_nomodel_end(r) or m is None:
                 continue
@@ -1882,7 +1926,8 @@ def reading_end_faults(entry, directory, index):
                            f'target entry, {target}, whose point the alias fixes')
                 continue
             out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
-                                   open_at=strict - {target}, alias_nomodel=target)
+                                   open_at=strict - {target}, alias_nomodel=target,
+                                   taken={r[SAME_AS]})
             continue
         if not isinstance(value, dict) or set(value) not in (READING_KORE_KEYS, READING_KORE_DEFAULT_KEYS):
             out.append(f'{where} is a table holding end alone, or end and default_end')
@@ -1890,8 +1935,9 @@ def reading_end_faults(entry, directory, index):
         if own not in strict:
             out.append(f'{where}.end stands beside an open ruling.kore.end that names the entry only')
             continue
+        mine = {h for h, _, name in reading_ids(entry) if name == r.get('name')}
         out += end_form_faults(entry, directory, index, value['end'], f'{where}.end',
-                               open_at=strict - {own},
+                               open_at=strict - {own}, taken=mine,
                                open_rule='an id of ruling.kore.end other than the entry, whose point the reading fixes')
         if 'default_end' in value:
             out += reading_default_end_faults(entry, directory, index, value['default_end'],
@@ -1947,7 +1993,7 @@ def mutation_ids(package):
 # reading it never picks has its mutants all killed, and each pick has a control in the row
 # (pick-without-control otherwise); a pick's own mutant covers nothing. A mutant takes a reading
 # where its id is the reading's mutant name (mutant_name) or that name and one site (takes), or, for
-# the one id PROSE_ROUTE keeps, where the restricted prose route says so (prose_route). A READINGS
+# the ids PROSE_ROUTE keeps, where the restricted prose route says so (prose_route). A READINGS
 # row covers nothing: it is reported for the ids a control's hypothesis block names.
 # That the labels of a DEFAULTS.toml row are rules of kore.k is checked through the napi binding by
 # native/tools/defaults.ts, never here: the coverage is a function of the TOML alone.
@@ -2686,20 +2732,24 @@ def evidence_entry(mid, numbers):
     return f'kk:{ids[0]}' if len(ids) == 1 else None
 
 
-# --- the prose route, restricted (to be deleted by the DECIDE4 slice) -----------------------------
-# a8, KDINTEG Q1 (a): one mutant still takes its reading by its misunderstanding text, not its name:
-# eq-nonexec-in-order takes kk:t214-eq-nonexec-owise#in-order. The DECIDE4 slice makes that reading
-# t214's decided default and deletes this route when it lands; until then the route reads that one
-# mutant's text for that one id, and no other mutant claims anything but by its name. A claim:
-# `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id or its number, with no id
-# character before <ref> (t10's is not inside t410's).
-PROSE_ROUTE = {'eq-nonexec-in-order': 'kk:t214-eq-nonexec-owise#in-order'}
+# --- the prose route, restricted ------------------------------------------------------------------
+# a8, KDINTEG Q1 (a): eq-nonexec-in-order takes kk:t214-eq-nonexec-owise#in-order by its
+# misunderstanding text, not its name; the DECIDE4 slice makes that reading t214's decided default
+# and deletes that row when it lands. a8, NOMUT, option (b) (2026-11-30): t13-closure-none-taken
+# takes kk:c11-fn-no-equation#closure-none+applied-blocks beside its own reading by name, c11's
+# reading being t13's closure-none at c11's text with t03's default applied-blocks kept, which is
+# exactly that mutant's edit (a second mutant with the same edit would be that mutant again). The
+# route reads each named mutant's text for its one id, and no other mutant claims anything but by
+# its name. A claim: `<ref>'s reading <name>` then one of CLAIM_ENDS, <ref> the entry's kk: id or its
+# number, with no id character before <ref> (t10's is not inside t410's).
+PROSE_ROUTE = {'eq-nonexec-in-order': 'kk:t214-eq-nonexec-owise#in-order',
+               't13-closure-none-taken': 'kk:c11-fn-no-equation#closure-none+applied-blocks'}
 CLAIM_ENDS = (' taken as the ruling', ' is taken')
 ID_CHARACTERS = '-:/'
 
 
 def prose_route(mutations, reading_refs):
-    """mutant id -> the reading ids its text claims, for PROSE_ROUTE's mutant and id alone.
+    """mutant id -> the reading ids its text claims, for PROSE_ROUTE's mutants and their ids alone.
     `reading_refs` lists (reading id, refs, reading name)."""
     claims = {}
 
@@ -3333,7 +3383,8 @@ def reading_coverage(package, registry=None):
         claimed = taken_by.get(mid, [])
         base = taken_base(mid)
         if base is not None:
-            names = sorted({expected[h] for h in claimed})
+            # a routed claim is by the text, not the name: it puts no name off the rule
+            names = sorted({expected[h] for h in claimed if h != PROSE_ROUTE.get(mid)})
             if names != [base]:
                 mismatched.append({'mutant': mid, 'claims': claimed, 'rule_names': names})
         elif claimed:

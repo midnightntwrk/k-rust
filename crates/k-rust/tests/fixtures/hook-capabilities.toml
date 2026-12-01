@@ -73,6 +73,7 @@ implemented = [
   "FLOAT.neg",
   "FLOAT.pow",
   "FLOAT.precision",
+  "FLOAT.rem",
   "FLOAT.round",
   "FLOAT.root",
   "FLOAT.sign",
@@ -273,9 +274,11 @@ hooks = [
 ]
 
 # FLOAT.root evaluates IEEE 754 rootn of every integer degree for binary32 and
-# binary64, correctly rounded.
+# binary64, correctly rounded; FLOAT.rem evaluates f - n*g (n the integer nearest
+# f/g) exactly at one format; FLOAT.pow evaluates the exact power at one format
+# where it is a datum of that format (kk:t535-float-pow-exact).
 [[unsupported]]
-reason = "WASM-unused arbitrary-precision, transcendental, remainder, and exponent hooks are not implemented"
+reason = "WASM-unused arbitrary-precision, transcendental, and exponent hooks are not implemented"
 hooks = [
   "FLOAT.acos",
   "FLOAT.asin",
@@ -285,7 +288,6 @@ hooks = [
   "FLOAT.exp",
   "FLOAT.exponent",
   "FLOAT.log",
-  "FLOAT.rem",
   "FLOAT.sin",
   "FLOAT.tan",
 ]

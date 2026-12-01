@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2202-fnargs-bare-beside.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds h's
+#   functional{}() mark and one-value axiom, which states what kk:t465-total-with-function reads from h's
+#   attributes and removes the point this control's interim end names.
+#   The text: at the one sort SortS{}, constants a, b, d, each one element and no two sharing one; h of
+#   one argument declared with function{}(), function{}("x") and total{}(), the second function
+#   attribute written with a string argument; k declared with function{}(), with the one equation axiom
+#   k(a) = h(a); the rewrite axiom d => k(a).
+#   h's attribute function{}("x") is kk:t811-function-attribute-arguments's point, and here it stands
+#   beside function{}(). Under by-name (the registry's decided default, KCore) both are the function
+#   attribute; under exact-pattern function{}() is, and function{}("x") states nothing. Either way h
+#   carries the function attribute and total{}(), kk:t465-total-with-function's case: h(a) is exactly
+#   one element, and no sentence names it. The two readings give one end, so t811's point does not bear
+#   here (the single-point test).
+#   The end by meaning. d steps to k(a), whose equation k(a) = h(a) gives it h(a)'s one element, which
+#   no sentence names and no run inspects: the final is that element, the unnamed application h(a)
+#   (kk:t14-total-no-equation's shape), the end the finals {h(a)}.
+#   The end, an interim. kore.k does not yet give a symbol carrying the function attribute and total{}()
+#   its one value from the attributes (t465's reader): h(a) is an uncovered application with total{}()
+#   and no one-value fact, and kore.k answers unsupported("KK-EQ-TOTAL-ATTR") (README.md, "Tickets"),
+#   as at c2200-fnargs-string-total and c28-and-total-first.
+#   What this control tells. A reader that read the attribute both by its name and as function{}()
+#   alone answered alike here, both holding. Before FNARGS the run ended with no successor where h's
+#   attributes were indexed: the Set of h's attribute names was written as a concatenation holding
+#   function twice (attrNames); FNARGS's |Set holds it once.
+
+[inputs]
+DEF = { "$file" = "c2202-fnargs-bare-beside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2202-FNARGS-BARE-BESIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }]

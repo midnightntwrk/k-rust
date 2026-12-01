@@ -715,7 +715,7 @@ def sortLocAttrs (p : Presentation) (X : Srt) : List Kore.AppPattern :=
 K infers it from a token production; another sort's are its place. -/
 def userSortAttrs (c : Semantics) (p : Presentation) (X : Srt) : List Kore.AppPattern :=
   if c.lib.tokenSorts.contains X then
-    sortAttrs ([attr "hasDomainValues"] ++ sortLocAttrs p X ++ (if (p.sortLocs.find? (·.1 == X)).isSome then [attr "token"] else []))
+    sortAttrs ([attr "hasDomainValues"] ++ (if c.lib.isKVar X then [attrStr "hook" "KVAR.KVar"] else []) ++ sortLocAttrs p X ++ (if (p.sortLocs.find? (·.1 == X)).isSome then [attr "token"] else []))
   else sortLocAttrs p X
 
 /-- A user sort's no-junk axiom: `⊤ ∨ ⊥` for a token sort and a sort hooked to a library carrier,
@@ -730,7 +730,9 @@ The tie compares the KORE with these blocks a slice at a time (`KoreAML.Blocks`)
 def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   let U := helperSorts c
   libBlocks c p
-  ++ [U.map (fun X => Kore.Sentence.sort { sort := ⟨⟨"Sort" ++ c.sortName X⟩⟩, sortVars := [], attributes := userSortAttrs c p X })]
+  ++ [U.map (fun X =>
+    let decl : Kore.SentenceSort := { sort := ⟨⟨"Sort" ++ c.sortName X⟩⟩, sortVars := [], attributes := userSortAttrs c p X }
+    if c.lib.isKVar X then Kore.Sentence.hookedSort { decl with } else Kore.Sentence.sort decl)]
   ++ (prods c p).map (prodSymbol c p)
   ++ [paramDecls c p, U.flatMap (fun X => (helperDecls c X).1),
       (U.filter fun X => !p.libProjs.contains X && (uidsOf c p X).proj != "").map (fun X => (helperDecls c X).2)]

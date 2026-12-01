@@ -682,10 +682,7 @@ mod kink_tier {
     fn equation_edits_are_ordered_by_the_tests_that_reach_them() {
         with_stack(|| {
             let validator = NativeValidator::bind(
-                support::load_path(
-                    &std::path::Path::new(support::DIR).join("l2/coveq.k"),
-                    "COVEQ",
-                ),
+                support::load_path(&support::dir().join("l2/coveq.k"), "COVEQ"),
                 CompileOptions::default(),
             );
             let b = validator.baseline();
@@ -965,7 +962,7 @@ mod kink_tier {
         with_stack(|| {
             let validator = NativeValidator::bind(
                 support::load_path(
-                    &std::path::Path::new(support::DIR).join("symbolic-claim-survivor.k"),
+                    &support::dir().join("symbolic-claim-survivor.k"),
                     "SYMPARTIAL",
                 ),
                 CompileOptions::default(),

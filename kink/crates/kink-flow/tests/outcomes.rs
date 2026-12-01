@@ -36,8 +36,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -1156,12 +1156,12 @@ fn macro_after_cold(test: &str) -> (PathBuf, Value) {
 /// name the load's stack-stop counts of either definition.
 #[test]
 fn the_known_stack_gap_names_the_load_counts_beside_stack_stops() {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest = kink_patch::repo::kink_crate("kink-flow");
     // Re-pin R0b deliverable 10: the text says what closes the gap for execute comparisons and
     // names the residuals (the Z3 profile, where tier 1 is off; the non-execute calls, B-13(a)).
     for (readme, anchor) in [
         (
-            manifest.join("../../trust.md"),
+            kink_patch::repo::kink_root().join("trust.md"),
             "Stack dependence (k-rust KINK-06/4",
         ),
         (manifest.join("README.md"), "The Execute promise of k-rust"),
@@ -2604,7 +2604,7 @@ endmodule
     #[test]
     #[ignore = "kink"]
     fn hand_edited_contexts_and_records_are_ignored() {
-        // (c): a hand-changed context field (kink_build, and the k_rust_revision and result_schema
+        // (c): a hand-changed context field (evaluation, and the k_rust_revision and result_schema
         // of the context's kink identity, packet CACHE-ID), a hand-changed baseline run digest
         // (record digest recomputed), a record whose digest does not recompute and a record whose
         // outcome contradicts its slots each miss. One forgery per mutation file, so one run checks
@@ -2615,7 +2615,7 @@ endmodule
         for (id, field, value) in [
             (
                 "add-becomes-sub",
-                "/context/kink_build",
+                "/context/evaluation",
                 json!("0".repeat(64)),
             ),
             (
@@ -2868,7 +2868,7 @@ endmodule
     fn identity_equality_is_patch_digest_equality_on_every_fixture() {
         // Stop rule 2 (README 7.5.4): within one specification, two mutations have equal
         // identities exactly when they have equal patch digests.
-        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/imp");
+        let examples = kink_patch::repo::kink_root().join("examples/imp");
         let lists = [
             (
                 flow("calc").join("FLOW.toml"),

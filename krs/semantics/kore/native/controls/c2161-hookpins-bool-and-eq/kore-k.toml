@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2161-hookpins-bool-and-eq.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+#   values of conj and same, which the stated values are; none names another value.
+#   The text: a sort B declared with hook{}("BOOL.Bool"); symbols conj and same declared with
+#   hook{}("BOOL.and") and hook{}("BOOL.eq") at (B, B) : B; constants go and c of six arguments at B; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X5))); and the
+#   rewrite axiom go => c(conj(true, true), conj(true, false), conj(false, true), conj(false, false),
+#   same(true, false), same(false, false)), each argument a \dv{B}. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. K's text states BOOL.and and BOOL.eq at (Bool, Bool) : Bool (domains.md:1121, 1128);
+#   every sort of the two symbols is declared with BOOL.Bool's sort hook, so each passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the hook's value, one element,
+#   at every argument (t405 [ruling.kore] (2)).
+#   The values of same, by kk:t33-string-bool-compare, settled, its points: true ==Bool false = false and
+#   false ==Bool false = true (B1 ==Bool B2 is true where the two Bool values are the same, its
+#   statement; domains.md:1112).
+#   The values of conj, derived by hand (H). No hook-value entry of the catalogue states worked points for
+#   BOOL.and (kk:t714-bool-andthen-orelse-implies-xor-ne (7) leaves it out; native/HOOK-PLAN.md section 4
+#   (b) lists no entry). kk:t405-hook-attribute [ruling] (A) gives a production declared with hook(H) the
+#   operation K's text states: "AND two boolean values" (domains.md:1107), which BOOL-COMMON's two rules
+#   that are not simplifications implement, "an implementation in K of the operations listed above"
+#   (1134-1135): true andBool B is B (1141) and false andBool B is false (1143). So conj(true, true) =
+#   true, conj(true, false) = false, conj(false, true) = false and conj(false, false) = false. Each value
+#   is the element its literal denotes (t405 [ruling] (D); domains.md:1084, 1093-1094).
+#   The step. go steps to c(true, false, false, false, false, true), one element by c's one-value axiom,
+#   and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the
+#   apart axiom, so it is final (kk:t06-final-configuration).
+#   The end: that finals pattern, each value its Bool literal. No unsettled entry bears: every argument
+#   has a value, so kk:t30-hooks-strict's point (an argument with no value) is not met, and the end is
+#   the same in every model.
+
+[inputs]
+DEF = { "$file" = "c2161-hookpins-bool-and-eq.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2161-HOOKPINS-BOOL-AND-EQ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]

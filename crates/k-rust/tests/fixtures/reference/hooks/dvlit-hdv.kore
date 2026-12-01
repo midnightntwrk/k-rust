@@ -1,0 +1,7 @@
+[]
+module DVLIT
+  // SortT carries hasDomainValues and no hook: the written form of a token sort with no hook
+  sort SortT{} [hasDomainValues{}()]
+  symbol Lbla{}() : SortT{} [function{}(), total{}()]
+  axiom{R} \equals{SortT{}, R}(Lbla{}(), \dv{SortT{}}("x")) []
+endmodule []
