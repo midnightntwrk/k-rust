@@ -1650,11 +1650,18 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # a final's `metrics` counts them. A vacuous start (c08, c10) ends with no final. The binding
 # (KORE_K_BINDING, the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built from main
 # 9bca8260cf, which kink's refill at main 2ca4957978 ran all three legs on) makes both rewrites and reads
-# every term. Its identity is the two adapter files,
-# the pin, kore-syntax.k, whose grammar reads each final at KorePattern (through
-# KORE_K_KRUST_DEFINITION), so the answer's text is a function of it, and `env` KORE_K_BINDING,
-# whose file kink digests (as krust-direct's row does), so a rebuilt binding is another build of the
-# leg and its answers are asked again; kore.k's own sentences do not enter the answer. time_ms is
+# every term. Its backend calls are memoized one by one (`calls`; kink-flow README, "Memoized backend
+# calls"): the server's start, each simplify and each execute, and each kore-exec search, are each a
+# write-once record in answers-l2/, keyed by `calls.identity` (adapters/reference-k-direct-run.mts,
+# the run side that starts each process and shapes its reply, and the pin), by the bytes of the
+# call's session (DEF as run, MODULE, and the host's memory guard and stack limit, on which a reply
+# depends) and by the bytes of its session's requests up to it. The leg's own work runs live on every
+# compare and derives the answer from those replies. Its `identity`, the two adapter files, the pin
+# and kore-syntax.k, whose grammar reads each final at KorePattern (through KORE_K_KRUST_DEFINITION),
+# keys the answer note kink keeps beside the calls, which lists an answer that moved and decides no
+# status. The binding (KORE_K_BINDING) is in no key: a rebuilt binding derives the answers again from
+# the same records, and a call is made again only where the text run or a request changed; kore.k's
+# own sentences do not enter the answer. time_ms is
 # 300000: a reference run of a kompiled case takes
 # minutes. It is given the inputs as every implementation here is: DEF is the text the
 # case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
@@ -1764,13 +1771,20 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # exits 1 is could-not-apply backend-refused only by a signature (a8, 2026-11-29: the abort's site
 # in the matching log, and the arm's shape in DEF as written, read through the binding;
 # MATCHING_REFUSALS: t421, c651, c450-c452, c652, c27, c28, c18, c403, c93, c94, c36, c680); any
-# other matching abort still gives no answer. Its identity is the two adapter files,
-# the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
-# the binding's .node file (the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built
-# from main 9bca8260cf, as KORE_K_BINDING's: kink's refill at main 2ca4957978 ran the leg on it, and
-# it carries e1's identity functions the leg's tests need), apart from KORE_K_BINDING
-# and KRUST_DIRECT_BINDING so that the L2 and L3 identities
-# do not move. Its answers are committed records (answers-llvm/). Measured 2026-11-29: a control
+# other matching abort still gives no answer. Its backend calls are memoized one by one (`calls`, as
+# L2's): the build (llvm-kompile-matching, then llvm-kompile) and the interpreter's run from the
+# start, one session started from the text built under the host's memory guard and the run's stack
+# limit, are each a write-once record in answers-llvm/, keyed by `calls.identity`
+# (adapters/llvm-direct-run.mts, the run side that starts each process and shapes its reply, and the
+# pin), by the session's bytes and by the bytes of its requests up to the call. The leg's own work
+# runs live on every compare and derives the answer from those replies. Its `identity`, the two
+# adapter files, the pin and kore-syntax.k (as L2's), keys the answer note kink keeps beside the
+# calls. The binding is LLVM_DIRECT_BINDING, this leg's own variable naming the binding's .node file
+# (the pinned copy k-rust-bind/9bca8260cf, sha256 e2f94d1a..09a75, built from main 9bca8260cf, as
+# KORE_K_BINDING's: kink's refill at main 2ca4957978 ran the leg on it, and it carries e1's identity
+# functions the leg's tests need), apart from KORE_K_BINDING and KRUST_DIRECT_BINDING; it is in no
+# key: a rebuilt binding derives the answers again from the same records, and a call is made again
+# only where its rewrites change the text built or the start. Measured 2026-11-29: a control
 # answers in about 3 s (codegen included). memory_mb is 2048, from the same measurement as L2's.
 [[implementation]]
 name = "llvm-direct"
