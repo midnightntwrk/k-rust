@@ -57,7 +57,8 @@ pub enum TermOutput {
     Kast,
     /// The `krs-exec` JSON report (`parse` prints the KAST JSON envelope, as `kast --output json` does).
     Json,
-    /// One `krs-exec/9` JSON document per line: a proof report as each claim ends, then a summary
+    /// One proof JSON document per line (`krs-exec/9`, or the version the claims' reports call
+    /// for, [`krs_exec::ProofVersion`]): a proof report as each claim ends, then a summary
     /// (`prove` only).
     JsonLines,
     /// KORE text.

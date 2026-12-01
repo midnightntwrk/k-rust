@@ -150,7 +150,8 @@ pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_OPEN_TOGETHER: &str = "krs-exec/17";
 /// reading of them (`open_points`, [`SearchReport::open_points`]), is not `complete`, which a
 /// `krs-exec/1` reader reads as a bound a larger one could pass. So such a document is a format
 /// of its own version; one that took no reading and stopped at none keeps
-/// [`SEARCH_REPORT_SCHEMA`], and its bytes.
+/// [`SEARCH_REPORT_SCHEMA`], and its bytes. A state stopped at several parameters together makes
+/// a document of [`SEARCH_REPORT_SCHEMA_OPEN_TOGETHER`].
 pub const SEARCH_REPORT_SCHEMA_READINGS: &str = "krs-exec/12";
 
 /// The schema name of a search document a state of whose search stopped at a step open at
@@ -176,8 +177,8 @@ pub const SEARCH_REPORT_SCHEMA_OPEN_TOGETHER: &str = "krs-exec/18";
 /// [`ProofReport::readings`]) is reached under that reading; under another it may or may not
 /// differ, and a `krs-exec/9` reader, which ignores `readings`, reads it as the definition's. A
 /// strict proof whose leaves stopped at steps whose successors depend on parameters, taking no
-/// reading of them (`open_points` on the claim, `open_point` on each such leaf stopped at one),
-/// is `indeterminate`, which a `krs-exec/9` reader reads as an engine's failure to decide. So
+/// reading of them (`open_point` on each such leaf stopped at one, and the claim's `open_points`
+/// listing them), is `indeterminate`, which a `krs-exec/9` reader reads as an engine's failure to decide. So
 /// such a document is a format of its own version; one none of whose claims took a reading or
 /// stopped at one keeps [`PROVE_REPORT_SCHEMA`], and its bytes. A leaf stopped at several
 /// parameters together makes a document of [`PROVE_REPORT_SCHEMA_OPEN_TOGETHER`].
@@ -185,13 +186,14 @@ pub const PROVE_REPORT_SCHEMA_READINGS: &str = "krs-exec/13";
 
 /// The schema name of a proof document a leaf of one of whose claims stopped at a step open at
 /// several parameters together, taking no reading of any (`open_together` on the leaf,
-/// [`ProofLeaf::open_together`]).
+/// [`ProofLeaf::open_together`], and the claim's `open_together` listing such sets,
+/// [`ProofReport::open_together`]).
 ///
-/// A `krs-exec/13` reader knows a leaf's stop only as its one `open_point`: it would read such a
-/// leaf as stopped at no parameter, its `indeterminate` outcome as an engine's failure to decide,
-/// while the claim's `open_points`, which lists every parameter some leaf stopped at, alone or
-/// together, would name parameters no leaf it knows stopped at. So such a document is a format of
-/// its own version, the number after the highest any kind uses (`krs-exec/18`,
+/// A `krs-exec/13` reader knows a leaf's stop only as its one `open_point`, and a claim's stops
+/// only as its `open_points`, the parameters a leaf stopped at alone: it would read such a leaf as
+/// stopped at no parameter, its `indeterminate` outcome as an engine's failure to decide, and a
+/// claim whose only stops are such leaves as one that stopped at none. So such a document is a
+/// format of its own version, the number after the highest any kind uses (`krs-exec/18`,
 /// [`SEARCH_REPORT_SCHEMA_OPEN_TOGETHER`]); one each of whose leaves stopped at one parameter at
 /// most keeps [`PROVE_REPORT_SCHEMA_READINGS`] or [`PROVE_REPORT_SCHEMA`], and its bytes.
 pub const PROVE_REPORT_SCHEMA_OPEN_TOGETHER: &str = "krs-exec/19";
@@ -200,7 +202,8 @@ pub const PROVE_REPORT_SCHEMA_OPEN_TOGETHER: &str = "krs-exec/19";
 /// ([`ProofVersion::schema`]): whether one of them has a [`ProofReport::reading_mode`], and
 /// whether a leaf of one stopped at several parameters together
 /// ([`ProofReport::stops_open_together`]). The JSON outputs of `krs prove` join it over the
-/// claims they print.
+/// claims they print; the supervisor reads `together` back from each claim's serialized report
+/// ([`ProofVersion::stops_open_together_in`]) and refuses a worker's word that disagrees.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ProofVersion {
     /// A claim's report has a [`ProofReport::reading_mode`].
@@ -228,9 +231,29 @@ impl ProofVersion {
         }
     }
 
+    /// Whether the claim report serialized as `report` (as [`ProofReport`] serializes) names a
+    /// set of parameters a leaf stopped at together (its `open_together`,
+    /// [`ProofReport::open_together`]). Only the report's own members are read; its leaves,
+    /// whose KAST JSON may nest deeper than any fixed limit, are skipped without recursion.
+    ///
+    /// # Errors
+    ///
+    /// When `report` is not a JSON object.
+    pub fn stops_open_together_in(report: &str) -> serde_json::Result<bool> {
+        #[derive(serde::Deserialize)]
+        struct Members {
+            #[serde(default)]
+            open_together: Option<serde::de::IgnoredAny>,
+        }
+        Ok(serde_json::from_str::<Members>(report)?
+            .open_together
+            .is_some())
+    }
+
     /// The schema name of the document: [`PROVE_REPORT_SCHEMA_OPEN_TOGETHER`] where a leaf
-    /// stopped at several parameters together (whose report has a reading mode then, since it
-    /// stopped), [`PROVE_REPORT_SCHEMA_READINGS`] where a report has a reading mode otherwise,
+    /// stopped at several parameters together (whose claim's report names its reading mode,
+    /// since a leaf of it stopped, [`ProofReport::reading_mode`]),
+    /// [`PROVE_REPORT_SCHEMA_READINGS`] where a report has a reading mode otherwise,
     /// [`PROVE_REPORT_SCHEMA`] else.
     #[must_use]
     pub const fn schema(self) -> &'static str {
@@ -1215,8 +1238,8 @@ pub struct SearchReport {
     pub open_points: Vec<String>,
     /// Every set of parameters, two or more, at all of which together a state of the search
     /// stopped at a step, taking no reading of any (the step parts only where every one takes
-    /// another reading than the one that restores it): each set in the registry's row order, the
-    /// sets sorted and each once. The search is then not `complete`, and no reading of one
+    /// another reading than the one that restores it): the list sorted by name and each set
+    /// once, each set's members in the registry's row order. The search is then not `complete`, and no reading of one
     /// parameter of a set decides what lies past such a step. A search document has no member
     /// per state, so this list, beside [`Self::open_points`], is where a reader learns that the
     /// parameters were met together; the document is then of
@@ -1456,14 +1479,22 @@ pub struct ProofReport {
     /// How the proof process ended, for a [`Verdict::Crashed`] claim; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crash: Option<Crash>,
-    /// Every parameter P such that a leaf of the proof stopped at a step depending on P, alone
-    /// or together with others, taking no reading of it (strict mode, or an undecided
-    /// parameter), sorted and each once: the claim's verdict is then `indeterminate`, and what
-    /// lies past such a step may or may not differ between P's readings. Each leaf says whether
-    /// it stopped at P alone ([`ProofLeaf::open_point`]) or together with others
-    /// ([`ProofLeaf::open_together`]), which this list does not. Omitted when none.
+    /// Every parameter P such that a leaf of the proof stopped at a step depending on P alone,
+    /// taking no reading of it (strict mode, or an undecided parameter), sorted and each once
+    /// ([`ProofLeaf::open_point`]): the claim's verdict is then `indeterminate`, and what lies
+    /// past such a step may or may not differ between P's readings. A leaf that stopped at
+    /// several parameters together is in [`Self::open_together`], not here. Omitted when none
+    /// stopped so.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open_points: Vec<String>,
+    /// Every set of parameters, two or more, at all of which together a leaf of the proof
+    /// stopped at a step, taking no reading of any ([`ProofLeaf::open_together`]): the list
+    /// sorted by name and each set once, each set's members in the registry's row order. The
+    /// claim's verdict is then `indeterminate`, and no reading of one parameter of a set decides
+    /// what lies past such a step; the document is then of [`PROVE_REPORT_SCHEMA_OPEN_TOGETHER`].
+    /// Omitted when none stopped so.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub open_together: Vec<Vec<String>>,
     /// The reading mode and registry of a proof that took a reading or stopped at such a step
     /// ([`ReadingModeReport`]), whose document is of a readings version
     /// ([`prove_report_schema`]); omitted otherwise.
@@ -1487,16 +1518,17 @@ impl ProofReport {
             leaves: Vec::new(),
             crash: Some(crash),
             open_points: Vec::new(),
+            open_together: Vec::new(),
             reading_mode: None,
         }
     }
 
-    /// Whether a leaf of the claim's proof stopped at several parameters together
-    /// ([`ProofLeaf::open_together`]), which makes its document one of
+    /// Whether a leaf of the claim's proof stopped at several parameters together: the claim
+    /// names such a set ([`Self::open_together`]), which makes its document one of
     /// [`PROVE_REPORT_SCHEMA_OPEN_TOGETHER`] ([`ProofVersion`]).
     #[must_use]
-    pub fn stops_open_together(&self) -> bool {
-        self.leaves.iter().any(|leaf| leaf.open_together.is_some())
+    pub const fn stops_open_together(&self) -> bool {
+        !self.open_together.is_empty()
     }
 
     /// Whether the claim's verdict depends on a provided hook's value: its proof evaluated one

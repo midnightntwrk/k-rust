@@ -1596,6 +1596,7 @@ fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
         leaves: Vec::new(),
         crash: None,
         open_points: Vec::new(),
+        open_together: Vec::new(),
         reading_mode: None,
     };
     assert!(report.depends_on_provided_hooks());
@@ -1789,6 +1790,7 @@ fn report_versions_follow_readings_and_open_points() {
         leaves: Vec::new(),
         crash: None,
         open_points: Vec::new(),
+        open_together: Vec::new(),
     };
     let unread = proof(Vec::new());
     assert_eq!(
@@ -1809,9 +1811,10 @@ fn report_versions_follow_readings_and_open_points() {
 /// A search or proof stopped at a step open at several parameters together (built here: no run
 /// stops so yet) keeps the set whole and is of a version of its own; one each of whose stops is
 /// at one parameter keeps the readings version and its bytes. A search lists each set under
-/// `open_together` (in the registry's row order, sets sorted and each once) and its one-point
-/// stops alone under `open_points`; a proof leaf names its set under `open_together`, with no
-/// `open_point`, and the claim's `open_points` lists every parameter a leaf stopped at.
+/// `open_together` (the list sorted by name and each set once, each set's members in the
+/// registry's row order) and its one-point stops alone under `open_points`; a proof leaf names
+/// its set under `open_together`, with no `open_point`, and the claim's keys mean what the
+/// search's do.
 #[test]
 fn a_stop_at_several_parameters_together_keeps_its_set_and_takes_its_version() {
     use super::ReadingModeArg::Strict;
@@ -1860,8 +1863,9 @@ fn a_stop_at_several_parameters_together_keeps_its_set_and_takes_its_version() {
         open_point: open_point.map(str::to_owned),
         open_together,
     };
+    // The claim's stops and reading mode as the proof derives them ([`super::proof_stops`]).
     let proof = |leaves: Vec<super::ProofLeaf>| {
-        let open_points = super::proof_open_points(&leaves);
+        let (open_points, open_together, reading_mode) = super::proof_stops(Strict, &[], &leaves);
         super::ProofReport {
             claim: "SPEC.c".into(),
             modality: super::Modality::AllPath,
@@ -1869,11 +1873,12 @@ fn a_stop_at_several_parameters_together_keeps_its_set_and_takes_its_version() {
             verdict: super::Verdict::Indeterminate,
             trusted_claims: Vec::new(),
             provided_hooks: None,
-            reading_mode: super::ReadingModeReport::of(Strict, &[], !open_points.is_empty()),
+            reading_mode,
             readings: Vec::new(),
             leaves,
             crash: None,
             open_points,
+            open_together,
         }
     };
     let one = proof(vec![leaf(Some(p), None)]);
@@ -1882,8 +1887,42 @@ fn a_stop_at_several_parameters_together_keeps_its_set_and_takes_its_version() {
         super::prove_report_schema([&one]),
         super::PROVE_REPORT_SCHEMA_READINGS
     );
+    // A one-point claim keeps the bytes of its readings version: `open_points` before
+    // `reading_mode`, and no `open_together`.
+    assert_eq!(
+        serde_json::to_string(&super::ProofReport {
+            leaves: Vec::new(),
+            ..one.clone()
+        })
+        .unwrap(),
+        format!(
+            r#"{{"claim":"SPEC.c","modality":"all-path","origin":null,"verdict":"indeterminate","leaves":[],"open_points":["{p}"],"reading_mode":{{"mode":"strict","registry_sha256":"{}"}}}}"#,
+            k_rust::k_rust_backend::open_point::registry_sha256()
+        )
+    );
+    // A claim whose only stop is at several parameters together stopped as much as a one-point
+    // one: it names its reading mode, and its document is of its own version. A claim with no
+    // stop and no reading names none (the contrast: only the stop differs).
+    let joint_only = proof(vec![leaf(None, Some(vec![p.to_owned(), q.to_owned()]))]);
+    assert!(joint_only.open_points.is_empty());
+    assert_eq!(joint_only.open_together, [[p, q]]);
+    assert_eq!(
+        joint_only.reading_mode.as_ref().map(|mode| mode.mode),
+        Some("strict")
+    );
+    assert_eq!(
+        super::prove_report_schema([&joint_only]),
+        super::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
+    );
+    let unstopped = proof(vec![leaf(None, None)]);
+    assert_eq!(unstopped.reading_mode, None);
+    assert_eq!(
+        super::prove_report_schema([&unstopped]),
+        super::PROVE_REPORT_SCHEMA
+    );
     let joint = proof(vec![
         leaf(Some(q), None),
+        leaf(None, Some(vec![p.to_owned(), q.to_owned()])),
         leaf(None, Some(vec![p.to_owned(), q.to_owned()])),
     ]);
     assert!(joint.stops_open_together());
@@ -1898,14 +1937,100 @@ fn a_stop_at_several_parameters_together_keeps_its_set_and_takes_its_version() {
         super::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
     );
     let document = serde_json::to_value(&joint).unwrap();
-    // The claim's list is sorted by name, each once.
-    assert_eq!(document["open_points"], serde_json::json!([q, p]));
+    // One meaning per key: the claim's `open_points` names the parameters a leaf stopped at
+    // alone, and its `open_together` the sets leaves stopped at together, each set once, its
+    // members in the registry's row order; a set is not spread into `open_points`.
+    assert_eq!(document["open_points"], serde_json::json!([q]));
+    assert_eq!(document["open_together"], serde_json::json!([[p, q]]));
     assert_eq!(document["leaves"][0]["open_point"], q);
     assert!(document["leaves"][0].get("open_together").is_none());
     assert!(document["leaves"][1].get("open_point").is_none());
     assert_eq!(
         document["leaves"][1]["open_together"],
         serde_json::json!([p, q])
+    );
+}
+
+/// A run whose path stopped at one parameter keeps its readings version (`krs-exec/10`, or
+/// `/11` with declared ends) and its bytes: its document holds `open_point` just before
+/// `reading_mode`, and no `open_together` or `open_points`. Its contrast, the same run stopped
+/// at that parameter together with another, is of `krs-exec/16` (`/17`) and differs in the
+/// stop's member only.
+#[test]
+fn a_one_point_run_keeps_its_bytes() {
+    let (p, q) = ("overload-uncovered-arguments", "int-pow-negative");
+    let state = super::Term::new(
+        k_rust::kore::ast::Pattern::Top {
+            sort: k_rust::kore::ast::Sort::Application {
+                name: "SortS".into(),
+                arguments: Vec::new(),
+            },
+        },
+        k_rust::kast::Term::Sequence(Vec::new()),
+    );
+    let kast = serde_json::to_string(&state).unwrap();
+    let (open_point, open_together, reading_mode) = super::run_stop(
+        super::ReadingModeArg::Strict,
+        &[],
+        Some(
+            &k_rust::backend::SearchFailureOutput::<k_rust::kore::ast::Pattern>::OpenPoint {
+                parameter: Some(p.to_owned()),
+                parameters: None,
+                rule: None,
+                term: None,
+            },
+        ),
+    );
+    let mut run = super::RunReport {
+        halt: super::Halt::Indeterminate,
+        steps: 2,
+        state,
+        trace: Vec::new(),
+        stdout: None,
+        exit_code: None,
+        log: Vec::new(),
+        implementation_chosen_values: Vec::new(),
+        readings: Vec::new(),
+        open_point,
+        open_together,
+        reading_mode,
+        valueless: Vec::new(),
+        coverage: None,
+        stop: None,
+        stops: 0,
+        stops_reported: None,
+        arrivals: None,
+        undecided: None,
+        passed_stops: Vec::new(),
+        observations: None,
+        end: None,
+        refusals: Vec::new(),
+        end_undecided: None,
+        resume: None,
+        start_readings: Vec::new(),
+    };
+    let sha = k_rust::k_rust_backend::open_point::registry_sha256();
+    assert_eq!(
+        (run.schema(false), run.schema(true)),
+        ("krs-exec/10", "krs-exec/11")
+    );
+    assert_eq!(
+        serde_json::to_string(&run).unwrap(),
+        format!(
+            r#"{{"halt":"indeterminate","steps":2,"state":{kast},"trace":[],"stdout":null,"exit_code":null,"open_point":"{p}","reading_mode":{{"mode":"strict","registry_sha256":"{sha}"}}}}"#
+        )
+    );
+    run.open_point = None;
+    run.open_together = Some(vec![p.to_owned(), q.to_owned()]);
+    assert_eq!(
+        (run.schema(false), run.schema(true)),
+        ("krs-exec/16", "krs-exec/17")
+    );
+    assert_eq!(
+        serde_json::to_string(&run).unwrap(),
+        format!(
+            r#"{{"halt":"indeterminate","steps":2,"state":{kast},"trace":[],"stdout":null,"exit_code":null,"open_together":["{p}","{q}"],"reading_mode":{{"mode":"strict","registry_sha256":"{sha}"}}}}"#
+        )
     );
 }
 
@@ -2002,6 +2127,70 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
     let (alone, sets) = super::search_open_points(&joint[..1]);
     assert!(alone.is_empty());
     assert_eq!(sets, [[p, q]]);
+
+    // A search every stop of which is at several points together stopped as much as one with a
+    // one-point stop: the search names its reading mode ([`super::search_stops`]), and its
+    // document is of `krs-exec/18` with `open_together` and no `open_points`. The contrast, a
+    // search with no stop and no reading, differs only in the stop and names none.
+    let strict = super::ReadingModeArg::Strict;
+    let search = |incomplete: &[IncompleteSearchOutput<k_rust::kore::ast::Pattern>]| {
+        let (open_points, open_together, reading_mode) =
+            super::search_stops(strict, &[], incomplete);
+        super::SearchReport {
+            complete: incomplete.is_empty(),
+            solutions: Vec::new(),
+            log: Vec::new(),
+            implementation_chosen_values: Vec::new(),
+            readings: Vec::new(),
+            open_points,
+            open_together,
+            reading_mode,
+        }
+    };
+    let joint_only = search(&joint[..1]);
+    assert_eq!(
+        joint_only.reading_mode.as_ref().map(|mode| mode.mode),
+        Some("strict")
+    );
+    assert_eq!(joint_only.schema(), "krs-exec/18");
+    let document = serde_json::to_value(&joint_only).unwrap();
+    assert!(document.get("open_points").is_none(), "{document}");
+    assert_eq!(document["open_together"], serde_json::json!([[p, q]]));
+    assert_eq!(document["reading_mode"]["mode"], "strict");
+    let unstopped = search(&[]);
+    assert_eq!(unstopped.reading_mode, None);
+    assert_eq!(unstopped.schema(), super::SEARCH_REPORT_SCHEMA);
+    // The list of sets is sorted by name, each set's members as the stop names them.
+    let (m, r) = ("mint-literal-out-of-range", "rule-with-two-priorities");
+    let (_, sets) = super::search_open_points(&[
+        IncompleteSearchOutput::Indeterminate {
+            state: state(),
+            reason: together(&[p, q]),
+        },
+        IncompleteSearchOutput::Indeterminate {
+            state: state(),
+            reason: together(&[m, r]),
+        },
+    ]);
+    assert_eq!(sets, [[m, r], [p, q]]);
+
+    // A run's path stopped at several points together likewise names its reading mode
+    // ([`super::run_stop`]), with `open_together` and no `open_point`; one stopped at one point
+    // names it with `open_point`; one that stopped at none and read nothing names none.
+    let (open_point, open_together, reading_mode) =
+        super::run_stop(strict, &[], Some(&together(&[p, q])));
+    assert_eq!(open_point, None);
+    assert_eq!(open_together, Some(vec![p.to_owned(), q.to_owned()]));
+    assert_eq!(reading_mode.map(|mode| mode.mode), Some("strict"));
+    let (open_point, open_together, reading_mode) = super::run_stop(strict, &[], Some(&open(p)));
+    assert_eq!((open_point.as_deref(), open_together), (Some(p), None));
+    assert!(reading_mode.is_some());
+    let (open_point, open_together, reading_mode) =
+        super::run_stop::<k_rust::kore::ast::Pattern>(strict, &[], None);
+    assert_eq!(
+        (open_point, open_together, reading_mode),
+        (None, None, None)
+    );
 }
 
 /// A builtin domain is the sort its hook names (`kk:t405-hook-attribute`, [ruling.kore] (3)):

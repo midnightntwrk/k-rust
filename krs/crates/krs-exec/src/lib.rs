@@ -3535,19 +3535,8 @@ impl Semantics {
             None
         };
         let (state, resume) = self.reported(reached, start_readings, proposal, options.end_kast)?;
-        let (open_point, open_together) = match &leaf.cause {
-            Some(k_rust::backend::SearchFailureOutput::OpenPoint {
-                parameter,
-                parameters,
-                ..
-            }) => (parameter.clone(), parameters.clone()),
-            _ => (None, None),
-        };
-        let reading_mode = ReadingModeReport::of(
-            options.reading_mode,
-            &readings,
-            open_point.is_some() || open_together.is_some(),
-        );
+        let (open_point, open_together, reading_mode) =
+            run_stop(options.reading_mode, &readings, leaf.cause.as_ref());
         Ok(RunReport {
             halt,
             steps: taken_steps,
@@ -4322,12 +4311,8 @@ impl Semantics {
             incomplete,
             ..
         } = response;
-        let (open_points, open_together) = search_open_points(&incomplete);
-        let reading_mode = ReadingModeReport::of(
-            options.reading_mode,
-            &readings,
-            !open_points.is_empty() || !open_together.is_empty(),
-        );
+        let (open_points, open_together, reading_mode) =
+            search_stops(options.reading_mode, &readings, &incomplete);
         let solutions = states
             .into_iter()
             .map(|solution| {
@@ -5172,8 +5157,7 @@ fn prove_claim_within(
         .map(|evaluated| provided_hook_reports(provided, &evaluated))
         .transpose()?;
     let readings = readings.into_iter().collect::<Vec<_>>();
-    let open_points = proof_open_points(&leaves);
-    let reading_mode = ReadingModeReport::of(reading_mode, &readings, !open_points.is_empty());
+    let (open_points, open_together, reading_mode) = proof_stops(reading_mode, &readings, &leaves);
     Ok(ProofReport {
         claim: claim.label,
         modality: claim.modality,
@@ -5183,31 +5167,119 @@ fn prove_claim_within(
         provided_hooks,
         readings,
         open_points,
+        open_together,
         reading_mode,
         leaves,
         crash: None,
     })
 }
 
-/// The parameters at which leaves of a proof stopped at a step depending on them, taking no
-/// reading of them (a leaf open at several together names each), sorted and each once
-/// ([`ProofReport::open_points`]).
-fn proof_open_points(leaves: &[ProofLeaf]) -> Vec<String> {
-    leaves
-        .iter()
-        .flat_map(ProofLeaf::stopped_open_at)
-        .map(str::to_owned)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
+/// The reading mode a document of a result computed in `mode` names ([`ReadingModeReport::of`]):
+/// where it took `readings`, or where anything of it stopped at a step depending on parameters,
+/// taking no reading of them, at one parameter (`alone`) or at several together (`together`).
+/// A result whose only stops are at several parameters together stopped as much as one stopped
+/// at one, so its document names its reading mode too.
+fn stopped_reading_mode(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    alone: bool,
+    together: bool,
+) -> Option<ReadingModeReport> {
+    ReadingModeReport::of(mode, readings, alone || together)
+}
+
+/// Where a run's path stopped at a step depending on parameters, taking no reading of them
+/// (`cause`, its leaf's cause, an `open-point` one), and the reading mode its document names
+/// ([`stopped_reading_mode`]): the one parameter of a stop at one ([`RunReport::open_point`]),
+/// the parameters, in the registry's row order, of a stop at several together
+/// ([`RunReport::open_together`]).
+fn run_stop<K>(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    cause: Option<&k_rust::backend::SearchFailureOutput<K>>,
+) -> (
+    Option<String>,
+    Option<Vec<String>>,
+    Option<ReadingModeReport>,
+) {
+    let (open_point, open_together) = match cause {
+        Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        }) => (parameter.clone(), parameters.clone()),
+        _ => (None, None),
+    };
+    let reading_mode = stopped_reading_mode(
+        mode,
+        readings,
+        open_point.is_some(),
+        open_together.is_some(),
+    );
+    (open_point, open_together, reading_mode)
+}
+
+/// Where leaves of a proof stopped at a step depending on parameters, taking no reading of them,
+/// and the reading mode its claim's report names ([`stopped_reading_mode`]): the parameters a
+/// leaf stopped at alone, sorted and each once ([`ProofReport::open_points`]), and the sets of
+/// parameters a leaf stopped at together, the list sorted by name and each set once, each set's
+/// members in the registry's row order as the leaf names them ([`ProofReport::open_together`]).
+fn proof_stops(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    leaves: &[ProofLeaf],
+) -> (Vec<String>, Vec<Vec<String>>, Option<ReadingModeReport>) {
+    let (open_points, open_together) = proof_open_points(leaves);
+    let reading_mode = stopped_reading_mode(
+        mode,
+        readings,
+        !open_points.is_empty(),
+        !open_together.is_empty(),
+    );
+    (open_points, open_together, reading_mode)
+}
+
+/// Where leaves of a proof stopped at a step depending on parameters, taking no reading of them:
+/// the parameters a leaf stopped at alone ([`ProofLeaf::open_point`]), sorted and each once
+/// ([`ProofReport::open_points`]), and the sets a leaf stopped at together
+/// ([`ProofLeaf::open_together`]), the list sorted by name and each set once, each set's members
+/// in the registry's row order ([`ProofReport::open_together`]). A set is never spread into its
+/// parameters.
+fn proof_open_points(leaves: &[ProofLeaf]) -> (Vec<String>, Vec<Vec<String>>) {
+    let mut alone = BTreeSet::new();
+    let mut together = BTreeSet::new();
+    for leaf in leaves {
+        alone.extend(leaf.open_point.iter().cloned());
+        together.extend(leaf.open_together.iter().cloned());
+    }
+    (alone.into_iter().collect(), together.into_iter().collect())
+}
+
+/// Where states of a search stopped at a step depending on parameters, taking no reading of them
+/// (`incomplete`, the search's incomplete entries), and the reading mode its document names
+/// ([`stopped_reading_mode`]), as [`search_open_points`] gathers them.
+fn search_stops(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
+) -> (Vec<String>, Vec<Vec<String>>, Option<ReadingModeReport>) {
+    let (open_points, open_together) = search_open_points(incomplete);
+    let reading_mode = stopped_reading_mode(
+        mode,
+        readings,
+        !open_points.is_empty(),
+        !open_together.is_empty(),
+    );
+    (open_points, open_together, reading_mode)
 }
 
 /// Where states of a search stopped at a step depending on parameters, taking no reading of them
 /// (`incomplete`, the search's incomplete entries whose cause is `open-point`): the parameters
 /// some state stopped at alone, sorted and each once ([`SearchReport::open_points`]), and the
-/// sets of parameters some state stopped at together, each in the registry's row order as the
-/// stop names it, sorted and each once ([`SearchReport::open_together`]). A set is never spread
-/// into its parameters: a stop at P and Q together is no stop at P and none at Q.
+/// sets of parameters some state stopped at together, the list sorted by name and each set once,
+/// each set's members in the registry's row order as the stop names them
+/// ([`SearchReport::open_together`]). A set is never spread into its parameters: a stop at P and
+/// Q together is no stop at P and none at Q.
 fn search_open_points(
     incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
 ) -> (Vec<String>, Vec<Vec<String>>) {

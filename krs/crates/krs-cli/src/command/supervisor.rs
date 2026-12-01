@@ -15,8 +15,11 @@
 //!   evaluated a provided hook ([`ProofReport::depends_on_provided_hooks`]; absent otherwise),
 //!   `reads: true` and `together: true` when its report holds what makes a proof document one of
 //!   a version of its own ([`ProofVersion`]; each absent otherwise),
-//!   its `report` (a `krs-exec/9` proof report) when the output is JSON, the `text` the text
-//!   outputs print for it and the `warnings` its prints raised;
+//!   its `report` (a claim's proof report, as [`ProofReport`] serializes) when the output is JSON,
+//!   the `text` the text outputs print for it and the `warnings` its prints raised. A `finished`
+//!   event whose `together` disagrees with its report's own `open_together` is refused: the
+//!   document the supervisor writes would name a version its report is not of
+//!   ([`ProofVersion::stops_open_together_in`]);
 //! - `end`: every selected claim finished and the worker's checks passed.
 //!
 //! A report's leaves are KAST JSON, which nests about two levels per term level, so a report can
@@ -740,6 +743,23 @@ fn event(
             if printed.wants_report() && event.report.is_none() {
                 return Err(malformed("a finish without its report"));
             }
+            // The document's version follows its report: a report that names a set of
+            // parameters a leaf stopped at together is of `krs-exec/19`, and one that names none
+            // is not, whatever the event says.
+            if let Some(report) = &event.report {
+                let together =
+                    ProofVersion::stops_open_together_in(report.get()).map_err(|error| {
+                        malformed(&format!("a finish whose report does not parse ({error})"))
+                    })?;
+                if together != event.together {
+                    return Err(malformed(&format!(
+                        "a finish whose `together` ({}) disagrees with its report, which {} \
+                         parameters a leaf stopped at together",
+                        event.together,
+                        if together { "names" } else { "names no" }
+                    )));
+                }
+            }
             printed
                 .finished(
                     event.report,
@@ -895,34 +915,78 @@ mod tests {
         );
     }
 
+    /// The serialized report of an `indeterminate` claim `SPEC.deep` with no leaves: plain, one
+    /// that stopped at one parameter (its `open_points` and `reading_mode`), or one a leaf of
+    /// which stopped at two together (its `open_together` and `reading_mode`).
+    fn stopped_report(stop: &str) -> String {
+        const MODE: &str = r#""reading_mode":{"mode":"strict","registry_sha256":"0"}"#;
+        match stop {
+            "one" => format!(
+                r#"{{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate","open_points":["int-pow-negative"],{MODE}}}"#
+            ),
+            "together" => format!(
+                r#"{{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate","open_together":[["overload-uncovered-arguments","int-pow-negative"]],{MODE}}}"#
+            ),
+            _ => r#"{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate"}"#.to_owned(),
+        }
+    }
+
+    /// A worker's `finished` event of `SPEC.deep` with the event members `members` and the
+    /// report `report`.
+    fn finished_line(members: &str, report: &str) -> String {
+        format!(
+            r#"{{"event":"finished","claim":"SPEC.deep","verdict":"indeterminate"{members},"report":{report},"text":"","warnings":""}}"#
+        )
+    }
+
     /// A worker's `finished` event says what of a proof document's version its claim's report
     /// holds (`reads`, `together`), and the supervisor names that version: a claim one of whose
-    /// leaves stopped at several parameters together is of `krs-exec/19`, one that only read is
-    /// of `krs-exec/13`, one that did neither of `krs-exec/9`, line by line in `--output jsonl`.
+    /// leaves stopped at several parameters together is of `krs-exec/19`, one that only read or
+    /// stopped at one parameter of `krs-exec/13`, one that did neither of `krs-exec/9`. Under
+    /// `--output json` the closed batch is one document of that version holding the report
+    /// unchanged; under `--output jsonl` the claim's line and the summary line are both of it.
     #[test]
     fn a_finished_claim_s_version_crosses_from_the_worker() {
-        let schema = |members: &str| {
-            let report = r#"{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate"}"#;
-            let line = format!(
-                r#"{{"event":"finished","claim":"SPEC.deep","verdict":"indeterminate"{members},"report":{report},"text":"","warnings":""}}"#
-            );
+        let solver = krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT);
+        let solver_json = serde_json::to_string(&solver).unwrap();
+        let printed = |output: TermOutput, line: &str| {
             let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-            let mut printed = ProveOutput::new(
-                TermOutput::JsonLines,
-                false,
-                krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
-                &mut stdout,
-                &mut stderr,
-            );
+            let mut printed =
+                ProveOutput::new(output, false, solver.clone(), &mut stdout, &mut stderr);
             let (mut done, mut ended) = (BTreeSet::new(), ended());
-            assert!(event(&line, &mut printed, &mut done, &mut ended).is_ok());
-            drop(printed);
-            let printed: serde_json::Value = serde_json::from_slice(&stdout).unwrap();
-            printed["schema"].as_str().unwrap().to_owned()
+            assert!(event(line, &mut printed, &mut done, &mut ended).is_ok());
+            assert_eq!(printed.close().unwrap(), exit_status::UNANSWERED);
+            String::from_utf8(stdout).unwrap()
         };
-        assert_eq!(schema(""), "krs-exec/9");
-        assert_eq!(schema(r#","reads":true"#), "krs-exec/13");
-        assert_eq!(schema(r#","reads":true,"together":true"#), "krs-exec/19");
+        for (members, stop, schema) in [
+            ("", "none", "krs-exec/9"),
+            (r#","reads":true"#, "one", "krs-exec/13"),
+            (
+                r#","reads":true,"together":true"#,
+                "together",
+                krs_exec::PROVE_REPORT_SCHEMA_OPEN_TOGETHER,
+            ),
+        ] {
+            let report = stopped_report(stop);
+            let line = finished_line(members, &report);
+            assert_eq!(
+                printed(TermOutput::Json, &line),
+                format!(r#"{{"prove":[{report}],"schema":"{schema}","solver":{solver_json}}}"#)
+                    + "\n",
+                "{stop}"
+            );
+            let lines = printed(TermOutput::JsonLines, &line);
+            let lines: Vec<&str> = lines.lines().collect();
+            assert_eq!(lines.len(), 2, "{lines:?}");
+            assert_eq!(
+                lines[0],
+                format!(r#"{{"proof":{report},"schema":"{schema}"}}"#)
+            );
+            let summary: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
+            assert_eq!(summary["schema"], schema, "{stop}");
+            assert_eq!(summary["summary"]["claims"], 1, "{stop}");
+            assert_eq!(summary["summary"]["verdicts"]["indeterminate"], 1, "{stop}");
+        }
         // The worker's side writes them from the report.
         assert_eq!(
             ProofVersion {
@@ -933,6 +997,53 @@ mod tests {
             .schema(),
             krs_exec::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
         );
+    }
+
+    /// The supervisor does not take the worker's word for a document's version: a `finished`
+    /// event whose `together` disagrees with its report's own `open_together`, either way, is an
+    /// error of the batch, and the claim is not counted finished. The events that agree (above,
+    /// `a_finished_claim_s_version_crosses_from_the_worker`) differ from these only in that
+    /// member. A finish with no report (a text output) has no document to disagree with.
+    #[test]
+    fn a_finish_whose_together_disagrees_with_its_report_is_refused() {
+        for (members, stop) in [
+            (r#","reads":true,"together":true"#, "one"),
+            (r#","together":true"#, "none"),
+            (r#","reads":true"#, "together"),
+        ] {
+            for output in [TermOutput::Json, TermOutput::JsonLines] {
+                let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+                let mut printed = ProveOutput::new(
+                    output,
+                    false,
+                    krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+                    &mut stdout,
+                    &mut stderr,
+                );
+                let (mut done, mut ended) = (BTreeSet::new(), ended());
+                let line = finished_line(members, &stopped_report(stop));
+                let outcome = event(&line, &mut printed, &mut done, &mut ended);
+                assert!(
+                    matches!(&outcome, Err(Stop::Error(message)) if message.contains("disagrees with its report")),
+                    "{stop}: {members}"
+                );
+                assert!(done.is_empty() && ended.finished == 0, "{stop}: {members}");
+                drop(printed);
+                assert!(stdout.is_empty(), "{stop}: {members}");
+            }
+        }
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let mut printed = ProveOutput::new(
+            TermOutput::Pretty,
+            false,
+            krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+            &mut stdout,
+            &mut stderr,
+        );
+        let (mut done, mut ended) = (BTreeSet::new(), ended());
+        let line = r#"{"event":"finished","claim":"SPEC.deep","verdict":"indeterminate","reads":true,"together":true,"text":"SPEC.deep: indeterminate\n","warnings":""}"#;
+        assert!(event(line, &mut printed, &mut done, &mut ended).is_ok());
+        assert_eq!(ended.finished, 1);
     }
 
     /// A line that begins as an event and does not parse fails the batch instead of being taken
