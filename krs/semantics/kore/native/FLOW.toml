@@ -537,6 +537,139 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c27-and-silent-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under the decided defaults rest, applied-blocks and one-value the end is the W3 split on e's premise f(c) = b and h(c) = b: b under the premise, k(a) cut by d under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at the premise's unnamed value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c28-and-total-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "c27's end, the premise's conjuncts swapped: under the decided defaults rest, applied-blocks and one-value, b under the premise and k(a) cut by d under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2200-fnargs-string-total/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-TOTAL-ATTR"
+reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2202-fnargs-bare-beside/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-TOTAL-ATTR"
+reason = "h(a) is one element by t465, unnamed and not stated apart from d, so under t400's decided default one-value the end is W1's h(a) cut by d (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+
+# The ends by meaning of the dropped and kept residuals (e5 lane A2, k-rust-a8's rulings of
+# 2026-12-01: a ticket is never an end; at t13's decided default rest the end conditions on
+# definedness). Each control's end.toml states the conditioned end; kore.k answers KK-EQ-SILENT there
+# until it writes it.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c790-resid-dropped-by-list-size/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, r(1) under the definedness of the residual f(c) that LIST.size drops (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at size's value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c790-resid-dropped-by-list-size/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two conditioned finals, r(1) under the definedness of f(c) and go under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c792-resid-dropped-by-map-lookup/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(b) under the definedness of the residual f(c) that MAP.lookup drops (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at the lookup's value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c794-resid-dropped-by-ite/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, r(a) under the definedness of the residual f(c) that KEQUAL.ite's branch not taken holds (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at ite's value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c794-resid-dropped-by-ite/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two conditioned finals, r(a) under the definedness of f(c) and go under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c741-resid-dropped-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "under t03's undefined-rhs-does-not-block the end is two conditioned finals, d under the definedness of root(2.0, 2) and go under its negation (end.toml's argument; kk:t522-float-root gives the root some-or-none); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c742-resid-kept-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "under t03's undefined-rhs-does-not-block the end is two finals, the e-term holding root(2.0, 2), its definedness carried, and go under the negation of that definedness (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c791-resid-kept-by-list-get/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two finals, q(f(c)), its definedness carried, and go under the negation of f(c)'s definedness (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1935-two-tickets-unsplit/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "under t400's decided default one-value the end is four conditioned finals, T = g(f(c)) and a each cut by g(b) and by the bound h(X), split on whether T meets g(b) and whether it meets h's instances (end.toml's argument, c26's shape); kore.k splits on a left side with a variable only where it is the one open verdict, so it splits on neither and answers the lesser ticket KK-EQ-SILENT"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c402-setvar-rhs-both-sides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
+cites = "kk:t411-rewrite-free-set-variable"
+ticket = "KK-SETVAR-RHS"
+reason = "under t411's decided default model-condition the closure admits a cross step a(z) to b(m) at {z, m} that the text does not fix, so two models alike in every pattern without \\next have different finals: undetermined by t423 (7) (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c403-setvar-rhs-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
+cites = "kk:t91-set-variable-lemmas"
+ticket = "KK-SETVAR-RHS"
+reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's range including the empty set (t91), where it asks a's element for a successor in no set: the text has no model under every reading (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-TOTAL-ATTR"
+reason = "h(go) is one element by t465 (settled), so no ticket is the end, and under the decided defaults one-value and injectivity-unless-equated the text has no model, nomodel(kk:t12-eq-priority-owise) (end.toml's argument); kore.k answers KK-EQ-TOTAL-ATTR at h(go) and keeps it beside a t12 no model (rule worseev-other-id-not-text)"
+
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
 # (while_waived). KDADDLIT dropped both: kk:t815-dv-outside-domain's decided default no-sentence
@@ -577,6 +710,25 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t35-set-concat-overlap"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
+
+# Written value facts that leave an application with no allowed denotation (k-rust-a8's ruling Q1,
+# 2026-12-01): kk:t836-written-facts-no-denotation rules the no model and names it. kore.k answers
+# the interim KK-EQ-NO-MODEL (TICKETS.toml) until it names the id there.
+[[waiver]]
+check = "expectation"
+program = "texts/t836-written-facts-no-denotation/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "clauses (a), (b) and (c) of the ruling: f's tie of b and c, g's right side b or c under g's one-value sentence, and h's empty right side beside h's one-value sentence each leave the text with no model; kore.k answers its interim no-model ticket at the start's applications"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c180-tie-empty-beside-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
 
 # c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
@@ -641,6 +793,67 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t207-hook-result-sort"
 ticket = "KK-HOOK-DECLARED-SORT-UNREAD"
 reason = "hook-carries (row hook-at-declared-sort, decided): a production of the text's own at sorts at which K's text does not state its hook is the library operation at its declared signature, so elem([0, 1), 1) and elem([0, 1), 2) are the range maps binding 0 to 1 and to 2 by kk:t469-rangemap-element-choice-writings (1), two range maps, g(X, X) => b does not apply and the start is final; kore.k does not read RANGEMAP.elementRng at this declared signature and answers KK-WAVE0-S2-HOOK (krust krun and answer.ts, T469PSIG)"
+
+# A rewrite axiom whose left side holds a free set variable under \not, \and(a, \not(@X)) => b (e5,
+# lane B2): under the registry's decided model-condition (kk:t411-rewrite-free-set-variable) r's left
+# side at @X = V is a's element less V, which at V = {b's element} is a's element and is never more,
+# so a steps to b alone and the default end is {b} (end.toml's argument). kore.k section 2a reads an
+# occurrence reached through applications and \and only, and answers KK-SETVAR-LHS here. The work that
+# closes it is reading an occurrence under \not as the union of the left side over the valuations.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c652-setvar-lhs-negative/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-LHS\\\"\",\"String\"))" } }] }
+cites = "kk:t411-rewrite-free-set-variable"
+ticket = "KK-SETVAR-LHS"
+reason = "model-condition (row rewrite-free-set-variable, decided): a step is an instance of r at some valuation of @X; \\not is complement, so the left side at V is a's element less V, equal to a's element at V = {b's element} (kk:t02-step-successors [ruling.kore] (2): r holds at every set @X can denote) and contained in it at every V, and the right side b is the same at every V: a steps to b alone and b is final; kore.k section 2a does not read an occurrence under \\not and answers KK-SETVAR-LHS"
+
+# Two injections into T from A and B with a common lower sort C, inj{A,T}(a) => c at inj{B,T}(b)
+# (e5, lane B2b): kk:t831-inj-ctor-common-lower adds the apartness of inj{A,T}(a), a a constructor
+# term of A, from every inj{B,T}(y), A not being at or below B, so no rule applies and the start is
+# final. kore.k section 16 decides injections apart only with no common lower sort and keeps the
+# injection's ticket here. The work that closes it is reading t831's sentence.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c702-inj-inj-common-lower/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t831-inj-ctor-common-lower"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "settled (kk:t831-inj-ctor-common-lower): Lbla{}() passes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s test and A is not below or equal to B, so t831 [ruling.kore] (1) states inj{A,T}(a) apart from every inj{B,T}(y); the start inj{B,T}(b) is outside r's left side and final, the end {inj{B,T}(b)}; kore.k section 16 (matchOther, injInjBy) does not read the sentence at a pair with a common lower sort and answers KK-WAVE0-S2-INJ"
+
+# An alias whose right side is \mu{}(@Z:SortS{}, X:SortS{}), applied by no pattern (e5, lane B2b):
+# kk:t832-alias-fixpoint-right-side rules the text valid, the fixpoint being of its variable's sort,
+# the declared one (kk:t690-mu-nu-meaning (1)), and the unapplied alias adds no sentence: a steps to
+# b, the end {b}. kore.k does not read a fixpoint's sort and answers that 4c is undecided. The work
+# that closes it is reading \mu and \nu's sort by the implicits' signature.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c95-alias-validity-undecided/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-VALIDITY-UNDECIDED-4C\\\"\",\"String\"))" } }] }
+cites = "kk:t832-alias-fixpoint-right-side"
+ticket = "KK-VALIDITY-UNDECIDED-4C"
+reason = "settled (kk:t832-alias-fixpoint-right-side): the right side \\mu{}(@Z:SortS{}, X:SortS{}) is a valid pattern of SortS{}, the declared result sort, so definition condition 4c holds and the text is valid; no pattern applies fix, so it adds no sentence, a => b steps a to b and b is final; kore.k does not read a fixpoint's sort and answers KK-VALIDITY-UNDECIDED-4C"
+
+# kk:t100-ctor-unit's erratum sentences written axiom{R}, R unused (e5, lane B2b): the parametric
+# variant states its pattern as a fact (kk:t833-erratum-parametric-variant), which beside the unit
+# law at plus leaves the text no model. kore.k names t100's silence with KK-ERRATUM-PARAMETRIC. The
+# work that closes it is reading a sentence whose pattern uses none of its sort variables as the
+# sentence with an empty list.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c103-kerr-t100-parametric/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }] }
+cites = "kk:t833-erratum-parametric-variant"
+ticket = "KK-ERRATUM-PARAMETRIC"
+reason = "settled (kk:t833-erratum-parametric-variant): axiom{R} with R unused states its pattern, (4)(b)'s no confusion of plus with itself, which is no erratum and stays; with the unit law plus(x1, e) and plus(e, x1) are both {x1} while the sentence puts their conjunction within plus at the empty set, so the text has no model; kore.k answers KK-ERRATUM-PARAMETRIC"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c107-kerr-t100-a-parametric/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }] }
+cites = "kk:t833-erratum-parametric-variant"
+ticket = "KK-ERRATUM-PARAMETRIC"
+reason = "settled (kk:t833-erratum-parametric-variant): axiom{R} with R unused states its pattern, (4)(a)'s plus and x apart, which is no erratum and stays; with the unit law plus(x1, e) is {x1}, an element of x, against the sentence, so the text has no model; kore.k answers KK-ERRATUM-PARAMETRIC"
 
 # A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
 # every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
@@ -744,7 +957,46 @@ program = "native/controls/c1430-world-t788-ffi-bytes-rest/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
 cites = "kk:t788-ffi-world-results"
 ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "the end is open on t788, and c(ad(emp()), nr(0, emp()), nw(0, emp())), the residuals, under t468's decided default rest and t03's applied-blocks; each residual's argument is .Bytes, a Bytes value, which kore.k carries in its internal spelling and does not write in an end (gap G10), so it answers the Bytes-end ticket; the end's emp() is the text's own pattern for that value, pending G10's written form"
+reason = "the end is open on t788, and c(ad(.Bytes), nr(0, .Bytes), nw(0, .Bytes)), the residuals, under t468's decided default rest and t03's applied-blocks; each residual's argument is .Bytes, a Bytes value, written as its \\dv, \\dv{SortBytes{}}(\"\") (kk:t835-bytes-end-written-form, settled; gap G10), which kore.k carries in its internal spelling and does not write in an end yet, so it answers the Bytes-end ticket"
+
+# G10 (e5-g10, kk:t835-bytes-end-written-form, settled): a Bytes value in an end is written as the \dv
+# of its sort, its string the bytes' code points, which denotes exactly that value
+# (kk:t405-hook-attribute [ruling.kore] (3)); a \dv needs no symbol of the text, so no Bytes value is
+# unwritable. The ends of c301, c521, c796 and c799 move from KK-WAVE0-S2-BYTES-END to those finals.
+# kore.k's end writer does not write a Bytes value yet (canonP stops at it with the ticket), so each
+# is waived under KK-WAVE0-S2-BYTES-END, kore.k's answer as each control's earlier expected end
+# recorded it, until the end writer writes the \dv. Each waiver goes when it does.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c301-bytesslice-g10-bytes-end/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t835-bytes-end-written-form"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "i2b(1, 5, LE) is the one byte 5 (t180), so the end is k(\\dv{SortB{}}(\"\\x05\")), the value written as its \\dv (t835, settled; gap G10); kore.k carries the value in its internal spelling and does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c521-mintslice-t473-mint2bytes-host/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t835-bytes-end-written-form"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "MInt2Bytes(258p256) is thirty bytes 0x00 and then 0x01, 0x02 (t473), so the end is c of that value written as its \\dv (t835, settled; gap G10); kore.k applies the host's MINT.MInt2bytes and does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c796-kd790-t790-endian-swapped/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t835-bytes-end-written-form"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "the end is open on t790, and c(\\dv{SortB{}}(\"\\x01\\x02\")) under its decided default by-id (the symbol is BE, Int2Bytes(2, 258, BE), t180), the value written as its \\dv (t835, settled; gap G10); kore.k does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c799-kd790-t790-kywd-renamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
+cites = "kk:t835-bytes-end-written-form"
+ticket = "KK-WAVE0-S2-BYTES-END"
+reason = "the end is open on t790, and c(\\dv{SortB{}}(\"\\x02\\x01\")) under its decided default by-id (the symbol is LE, Int2Bytes(2, 258, LE), t180), the value written as its \\dv (t835, settled; gap G10); kore.k does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
 
 # An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
 # the text settles a value through which data an unnamed value can be, the control states the text's
@@ -793,19 +1045,22 @@ program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
 cites = "kk:t535-float-pow-exact"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); krust, kore.k's host, evaluates none of FLOAT.pow, FLOAT.rem and FLOAT.rat2float, so each application inside its ruled domain answers its host ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, -REM, -RAT2FLOAT), and the run answers the first, pow's. The waiver goes when krust evaluates all three"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); krust, kore.k's host, evaluates neither FLOAT.pow nor FLOAT.rat2float, and evaluates FLOAT.rem (since FLOATBATCH) though no rule of kore.k applies it yet (fGapBy answers its ticket without asking the host), so each application inside its ruled domain answers its ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, -REM, -RAT2FLOAT), and the run answers the first, pow's. The waiver goes when krust evaluates FLOAT.pow and FLOAT.rat2float and kore.k applies each of the three hooks inside its ruled domain (for FLOAT.rem, kore.k's own rule with t146's tie test)"
 
 # FLOATHOST2 (2026-11-29): %Float and #Rat2Float each in a control of its own, on the MINT host-gap
 # shape (c1101-c1104), so that each host ticket is reached and named by a run: `reaches` is kore.k's
 # answer by krust krun on the control's text and start (READINGS readings{}()), of kore.k at
-# kdfloathost 8175e42ca5, read with answer.ts. Each waiver goes when krust evaluates its hook.
+# kdfloathost 8175e42ca5, read with answer.ts. c1569's waiver goes when krust evaluates FLOAT.rat2float
+# and kore.k applies it; krust evaluates FLOAT.rem since FLOATBATCH (main d8946b7fab), so c1568's
+# waiver now waits on kore.k alone: its rule applying FLOAT.rem inside the ruled domain (CLEAN1,
+# 2026-12-01).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1568-float-rem-host-unevaluated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM\\\"\",\"String\"))" } }] }
 cites = "kk:t536-float-rem-non-tie"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
-reason = "t536 (settled) makes F %Float G f - n*g with n the integer nearest f/g, at quotients no tie: the end is c(-1.0, 1.0); kore.k answers the host ticket of FLOAT.rem, which its host krust does not evaluate"
+reason = "t536 (settled) makes F %Float G f - n*g with n the integer nearest f/g, at quotients no tie: the end is c(-1.0, 1.0); kore.k answers the ticket of FLOAT.rem (fGapBy, which never asks the host). Its host krust evaluates FLOAT.rem since FLOATBATCH, so what is missing is kore.k's: the rule that applies FLOAT.rem inside t536's domain, with a labelled tie test citing kk:t146-float-rem-tie and a zero result kept off the host (kk:t809-float-rem-special-operands's zero-result-sign). The waiver goes when that rule stands"
 
 [[waiver]]
 check = "expectation"
@@ -814,6 +1069,41 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t537-rat2float-nearest"
 ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
 reason = "t537 makes Rat2Float the one float of the format nearest the rational, under every reading of its one open point, above-range, which this control does not meet: the end is c(0.33333334f's datum, 0.5); kore.k answers the host ticket of FLOAT.rat2float, which its host krust does not evaluate"
+
+# e5-floatformat (2026-12-01): c323's end by meaning, {c(1.5p20x8)}; `reaches` is the answer its
+# kore-k.toml stated before (the ticket kore.k's fFmtTk raises at p20x8). The waiver goes when kore.k
+# admits the format, which waits on krust's *Float and /Float at it (branch krust-float-format).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c323-floatslice-host-format/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "t90 (2) makes 1.5p20x8 the datum 3/2 of p20x8 (20 bits of precision and 8 of exponent, domains.md:1484-1490), and absFloat keeps it: the end is c(1.5p20x8); kore.k reads a literal at binary32 and binary64 alone and answers the host-format ticket, since its reader and writer scale by *Float and /Float, which main's krust does not compute at p20x8 (it computes the exact operations there, absFloat among them)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1565-float-pow-negative-base/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t826-float-pow-negative-base"
+ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+reason = "t826 (settled) makes F ^Float G at a negative base and a positive integer exponent the real power f^g where it is a datum: the end is c(-8.0); kore.k's ^Float domain (fGapDom) is still t535's, both operands positive, so it answers the unread-point ticket; then the host ticket of FLOAT.pow until krust evaluates it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t827-rat2float-nonpositive-denominator"
+ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at the pair's quotient: 1 / -2 is -1/2, the end c(-0.5); kore.k's fR2f admits a positive denominator only, so it answers the unread-point ticket; then the host ticket of FLOAT.rat2float until krust evaluates it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c348-mintslice-signed-neg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-SIGNED-NEG\\\"\",\"String\"))" } }] }
+cites = "kk:t828-mint-signed-division-negative"
+ticket = "KK-WAVE0-S2-MINT-SIGNED-NEG"
+reason = "t828 (settled) makes /sMInt at a negative signed reading the quotient rounded towards zero: -7 by 2 is -3, the end under the residue and one-value defaults c(253p8); kore.k still answers the ticket of that point at a negative operand"
 
 [[waiver]]
 check = "expectation"
@@ -1045,6 +1335,159 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "under t815's decided no-sentence the Float \\dv is constrained by no sentence, so it may denote none, one or several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the held \\dv's one value"
+
+# L3-COND, lane e5-l3cond-a (owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end):
+# controls whose end.toml stated a ticket now state the end by meaning, undetermined by t423 (7) or
+# finals by t423 (5), which kore.k does not reach yet (the L3-COND rule). `reaches` is kore.k's
+# answer today, the ticket each end.toml stated before, copied in the written form above; not
+# re-measured by a run when written.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c132-kd400-t493-injective-unselected/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "under t493's default injectivity-unless-equated k(b) has no stated value count, so it may denote none, one or two elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): the default end is undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks k(b)'s one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c135-kd400-one-value-unselected/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "no sentence bounds how many elements d denotes (it is outside t400's test), so it may denote none, one or several and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks d's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c442-param-inj-unwritten-pair/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "off the subsort relation inj{S,T} is a symbol no sentence bounds (t413 (2)), so inj(b) may denote several elements and the finals differ across the text's models under every reading of t03 (end.toml's argument): undetermined by t423 (7); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks inj(b)'s one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c445-inj-ctor-cycle/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the fixed theory (t399's and t401's conventions at the cycle, t711 not reached) does not decide whether c is inj{A,B}(a)'s element; where it is, c steps to itself endlessly, so the end is c cut by r's left side, one conditioned final by t423 (5) and W1; kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c446-inj-ctor-overload/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "c and e are out of t401's scope by the overload attribute, so whether c's and e's elements are inj{S,T}(a)'s is unstated; under t400's default the end is c cut by r's left side and e under W2's predicate cut by it, a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c447-inj-ctor-idem/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "c is out of t401's scope by idem, so whether c(d, d)'s element is inj{S,T}(a)'s is unstated; under t400's default the end is c(d, d) cut by r's left side and d under W2's predicate (d apart from it by t401), a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c59-h3-keq-undecided/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "whether a and e are one element is unstated, and KEQUAL.eq's value turns on it (t32); under t400's default the end is c(true) under the \\ceil of their meet and c(false) under its \\not, a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the hook's value rests on the unstated apart fact"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c66-c1-map-key-undecided/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "whether the keys a and b are one element is unstated, and MAP.concat has a value exactly where they are not; under t400's and t03's defaults the end is c(a) under the \\not of the \\ceil of their meet, a conditioned list by t423 (5) conditioned on definedness; kore.k answers KK-WAVE0-L3-UNSTATED where the hook rests on the unstated apart fact"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1265-str2tok-t529-off-literal-unstated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "s2n carries function{}() (at most one value, t244 (5)) and no sentence states whether s2n(\"abc\") has one; under t400's and t03's defaults the end is c(s2n(\"abc\")), the unnamed application held, its definedness absorbed, by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the off-literal token's one value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c245-collslice-list-index-lit/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-HOOK-LIT"
+reason = "the text writes no rewrite axiom, so the finals are exactly what the start denotes in every model, the held \\dv{N}(\"one\") whatever it denotes (t405 (11)): the end is the start pattern, one list by t423 (5); kore.k answers the hook's literal ticket where LIST.get meets a \\dv that is no Int literal"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c246-collslice-list-index-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-HOOK-ARG"
+reason = "the text writes no rewrite axiom, so the finals are exactly what the start denotes in every model, whichever integer z is: the end is the start pattern, one list by t423 (5); kore.k answers the hook's argument ticket where LIST.get meets an index that is no \\dv"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c309-bytesslice-t477-bytes2hex-letter/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-STR-UNNAMED"
+reason = "t477 (4) gives Bytes2Hex at 0xab one String no sentence names, and nothing inspects it; under t400's default the end is c(bh(i2b(1, 171, LE))), the unnamed application held, by t423 (5); kore.k answers KK-WAVE0-S2-STR-UNNAMED, carrying no unnamed String"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c522-mintslice-t473-mint2bytes-unnamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-UNNAMED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-BYTES-UNNAMED"
+reason = "t473 (2) gives MInt2Bytes at 1p64 one Bytes no sentence names, and nothing inspects it; under t400's default the end is c(m2b(1p64)), the unnamed application held, by t423 (5); kore.k answers KK-WAVE0-S2-BYTES-UNNAMED, carrying no unnamed Bytes"
+
+# The mutations whose only named killer is one of the controls just waived (MUTATIONS.toml): each
+# mutant decides the unstated fact and answers a plain final, against the end by meaning; not
+# measured by a run when written. t493-unique-output-taken (c116), t401-relation-written-pairs-only
+# (c448) and t399-closure-unread (c700) keep another named killer and get no waiver.
+[[waiver]]
+check = "mutation"
+mutation = "h3-keq-false-without-apart-fact"
+while_waived = ["native/controls/c59-h3-keq-undecided/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c59's waived expectation: the mutant reads a and e apart by spelling and answers {c(false)}, against the conditioned list; once kore.k answers that list and the waiver goes, c59 kills it again"
+
+[[waiver]]
+check = "mutation"
+mutation = "c1-keys-by-spelling"
+while_waived = ["native/controls/c66-c1-map-key-undecided/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c66's waived expectation: the mutant reads a and b as two keys by spelling and answers {c(a)} unconditioned, against the list conditioned on their apart fact; once the waiver goes c66 kills it again"
+
+[[waiver]]
+check = "mutation"
+mutation = "t401-overload-unread"
+while_waived = ["native/controls/c446-inj-ctor-overload/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c446's waived expectation: the mutant keeps c in t401's scope, takes c and inj{S,T}(a) apart and answers {c}, against the conditioned list; once the waiver goes c446 kills it again"
+
+[[waiver]]
+check = "mutation"
+mutation = "t401-idem-unit-in-scope"
+while_waived = ["native/controls/c447-inj-ctor-idem/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c447's waived expectation: the mutant keeps c in t401's scope, takes c's terms and inj{S,T}(a) apart and answers {c(d, d)}, against the conditioned list; once the waiver goes c447 kills it again"
+
+[[waiver]]
+check = "mutation"
+mutation = "t413-off-relation-as-written-pair"
+while_waived = ["native/controls/c442-param-inj-unwritten-pair/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c442's waived expectation: the mutant gives inj{S,T} a written pair's sentences, one element each, and answers a plain final, against the end undetermined; once the waiver goes c442 kills it again"
 
 [[waiver]]
 check = "mutation"

@@ -4855,6 +4855,7 @@ fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
         .push(k_rust::backend::UnevaluatedHookOutput {
             hook: "X.y".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: k_rust::backend::ObservedInOutput::Run,
         });
     let exclusions = DefinitionExclusions::default();
