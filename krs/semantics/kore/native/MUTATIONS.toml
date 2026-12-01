@@ -337,25 +337,43 @@ misunderstanding = "kk:t492-raw-non-ascii-literal (1) and (5) are not taken: a s
   find = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)'''
   replace = '''rule [t492-raw-character-invalid]: rawFrom(T, I) => rawFrom(T, I +Int 1)'''
 
-[[mutation]]
-id = "t691-one-operand-alias-head-ticket-taken"
-misunderstanding = "kk:t691-assoc-chain (1)(e) is taken at a symbol head only: a one-operand chain at an alias declared binary, at sort arguments that match its declaration, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(d), which gives the chain's reading at every binary head, and (3)(a), which treats a symbol and an alias head alike: the fold of one operand has no application of the head, so it does not depend on the head being a symbol). The edit is rule [t691-one-operand-alias-head], which gives noBinHead. c1920-kdt691alias-assoc-one-operand-alias-head (go => r(\\left-assoc{}(pal(b))), r(\\right-assoc{}(pal(b))) => done, pal(S, S) : S an alias: {done} against the ticket), c1921-kdt691alias-assoc-one-operand-alias-unapplied ({b} against the ticket) and c1922-kdt691alias-assoc-one-operand-alias-param-count (pal{S}(b), pal with no sort parameter, judged as the bare application by assocHeadInst: refused naming kk:t412-ill-sorted-application against the ticket) kill it"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t691-one-operand-alias-head]: assocHeadAt(F:KoreSymbolId, ali(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort), Ss:KoreSorts, pass)
-    => assocHeadInst(F, Ss, instOf(Vs, Ss, .Map), A1, A2, R)'''
-  replace = '''rule [t691-one-operand-alias-head]: assocHeadAt(_:KoreSymbolId, ali(_:KoreSortVars, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _:KoreSort), _:KoreSorts, pass)
-    => noBinHead'''
-
-[[mutation]]
-id = "t691-one-operand-alias-bare-ticket-taken"
-misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head only: a one-operand chain at an alias declared binary, written with sort arguments that name an undeclared sort or a sort at another arity, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (against (1)(e) with (1)(d) and (3)(a): the chain is its operand at an alias head as at a symbol head, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-alias-bare], which gives noBinHead. c1923-kdt691alias-assoc-one-operand-alias-undeclared-sort (pal{U}(b), U undeclared: refused naming kk:t417-undeclared-use against the ticket) kills it; sort arguments of another number than the parameters pass sortsKnown and reach rule [t691-one-operand-alias-head] (c1922)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t691-one-operand-alias-bare]: assocHeadAt(F:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), Ss:KoreSorts, C:Check)
-    => bareHead(F, Ss)'''
-  replace = '''rule [t691-one-operand-alias-bare]: assocHeadAt(_:KoreSymbolId, ali(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), _), _:KoreSorts, C:Check)
-    => noBinHead'''
+# t691-one-operand-alias-head-ticket-taken and t691-one-operand-alias-bare-ticket-taken are retired
+#   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
+#   only kills, c1920 {done}, c1921 {b}, c1922 refused naming kk:t412-ill-sorted-application and c1923
+#   refused naming kk:t417-undeclared-use, were each kore.k's answer against the mutant's
+#   KK-WAVE0-S2-ASSOC). Each edit made assocHeadAt give noBinHead at an alias declared binary, the
+#   first where its written sort arguments pass sortsKnown (rule [t691-one-operand-alias-head]), the
+#   second where they fail it (rule [t691-one-operand-alias-bare]). Read against kore.k:
+#   - assocHead has two callers. sortOf (section 2, validity) at a \left-assoc or \right-assoc of one
+#     or more operands (oneSort, chainSort), and oneReadAt (section 15) at the verdict. At noBinHead
+#     sortOf is unsorted(partial(KK-WAVE0-S2-ASSOC) &&C the operands' checks), where kore.k has the
+#     chain's own SortOf: the operands' checks with, at most, ill (the chain's applications, or the
+#     context's sort, at the head) or a fault of the written sort arguments (bareHead: ill or
+#     undeclared). The expansion's stop (sugarStop, oneAtBinAlias, chainAtBinAlias) reads the alias
+#     definition's left side, not assocHead, so no lazy stop is added or removed.
+#   - That SortOf is read eagerly: every module's axiom and claim patterns (checkPatterns) and every
+#     alias's right side (aliasBodiesCheck, where unsorted adds KK-VALIDITY-UNDECIDED-4C) are folded
+#     into the module verdict before $MODULE's theory is read (checkModules, modulesChecked), whatever
+#     sort or module holds the chain; at the start stepFrom's sortChecked answers an unsorted partial
+#     as the ticket. lazyRead's stopsAll at an unsorted start only adds tickets. resultIs(unsorted, _)
+#     is true, so the mutant can only lose an alias-sentence fault (4c), and its body then answers
+#     KK-VALIDITY-UNDECIDED-4C. No other consumer reads the SortOf.
+#   - So the mutant's verdict is kore.k's with partial(KK-WAVE0-S2-ASSOC) in place of pass, ill or a
+#     sort-argument fault at the chain. Where a fault elsewhere in the text dominates it (&&C:
+#     undeclared over ill over partial), the mutant refuses as kore.k does, or names another
+#     refusal that stands in the same text (kore.k names kk:t417 or kk:t412 at the chain, the mutant
+#     the other text's kk:t412 or kk:t419-alias-sentence): of two refusals that both stand on settled
+#     entries either is right (k-rust-a8's ruling (3) on ASSOCSTR), so none differs by meaning.
+#     Otherwise the partial reaches verdict(partial(T)), which answers unsupported(T) before any run
+#     (t462's, t481's and t751's refusals need their own id to be the lesser ticket, and a KK-
+#     ticket sorts first, or wins over KK-WAVE0-L2). oneReadAt is reached only after verdict(pass),
+#     so never with the mutant's partial standing.
+#   On every input each mutant agrees with kore.k, answers a ticket, or names another standing
+#   refusal: no value, no model or refusal by meaning kills it. Their PREMISES.toml rows (validity)
+#   and READINGS-BASELINE.toml [code_mutant] rows went with them. The discriminating case asked of
+#   them (a chain at a binary alias in an ill-sorted context, inside a rewrite axiom at a sort the
+#   run never reads) is refused naming kk:t412-ill-sorted-application by kore.k and answers the
+#   ticket under either mutant, both eagerly: no lazy ticket is involved.
 
 # t691-one-operand-alias-expansion-stop-taken is retired (KDBATCH3; k-rust-a8's rule of 2026-11-30:
 #   its only kill, c1920, was a ticket). It made sugarStop hold at a one-operand chain at a binary
@@ -365,8 +383,16 @@ misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head 
 #   (&&C, lesserTicket) with another construct's ticket or t481's partial; at a rewrite axiom at a
 #   sort with no sort variable, a lazy stop, left out of the theory and bearing only where the run
 #   reads that sort, where it is again the ticket. No reading of the stop gives a value or a no
-#   model, so no site exists where it changes a value: it can only change which ticket is answered;
-#   unkillable by value by construction. Its PREMISES.toml row (validity) went with it.
+#   model, so no site exists where it changes a value: it can only change which ticket is answered,
+#   or give the run's value against kore.k's ticket (below); unkillable by value by construction. Its PREMISES.toml row (validity) went with it.
+#   The step left unstated (AUDIT, checked against kore.k section 15, axiomRead and lazyRead,
+#   2026-12-01): where the run does not read S, the lazy branch drops the stopped \rewrites{S}
+#   axiom, which kore.k keeps expanded, so the mutant's answer is the run's own value. It is the
+#   same value only because a rewrite axiom at a sort the run never reads constrains only that
+#   sort's transitions: it is a rule at S alone (kk:t02-step-successors (2)), no rule and no
+#   competitor of a run at another sort, and states no fact or equation, which only stated axioms
+#   do (section 3). Where kore.k's own expanded axiom adds a ticket (its check, constructsOf), the
+#   mutant can give the run's value against that ticket: again a ticket, no kill by meaning.
 
 [[mutation]]
 id = "t691-one-operand-alias-applied-taken"
@@ -620,15 +646,18 @@ misunderstanding = "a set variable named more than once in a rule's left side is
   find = '''freeIndex(U, I) +Int 1)'''
   replace = '''freeIndex(U, I))'''
 
-[[mutation]]
-id = "t481-least-fixpoint-taken"
-misunderstanding = "kk:t481-recursive-alias's reading least-fixpoint is taken: an alias reached again in its own expansion is defined as the least solution of its defining equation, so a pattern applying it is a pattern (loop(X) the empty set) and the theory keeps an axiom that applies it (against the registry's decided default undefined, parameter recursive-alias-application: the definition by := names a pattern only where the replacement ends, so such a pattern stands for none, an axiom applying it leaves the module no theory, and the request is refused naming the entry; KDALSET, kore.k section 15). kore.k computes no least fixpoint, so the reading taken answers the construct ticket KK-WAVE0-S2-ALIAS-REC, its answer before KDALSET. The edit is rule [t481-undefined], whose refusal becomes that ticket. native/controls/c92-alias-recursive kills it (a => loop(b) read by the run: refused against the ticket), as do c96-alias-recursive-unread (the axiom at another sort than the start's, never read) and c650-alias-recursive-start (the start applies loop, no axiom does)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
-       <answer> _ => refused(recursiveAlias()) </answer>'''
-  replace = '''rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
-       <answer> _ => unsupported("KK-WAVE0-S2-ALIAS-REC") </answer>'''
+# t481-least-fixpoint-taken is retired by construction (AUDIT2; k-rust-a8's ruling of 2026-12-01:
+#   its only kills, c92-alias-recursive, c96-alias-recursive-unread and c650-alias-recursive-start,
+#   were the refusal naming kk:t481-recursive-alias against the mutant's ticket). Its one edit
+#   turned rule [t481-undefined]'s answer, refused(recursiveAlias()), into unsupported
+#   KK-WAVE0-S2-ALIAS-REC (kore.k section 15, aliasVerdict), and that rule is the one place the
+#   refusal is set. So on every input the mutant either agrees with kore.k (where the rule does not
+#   apply) or answers a ticket (where kore.k refuses): it never gives a value or a no model that
+#   kore.k does not, and no value can kill it. The edit never computed the reading it was named
+#   for: least-fixpoint gives values (an application of a recursive alias is a pattern, its least
+#   solution), and kore.k computes no least fixpoint. If kore.k later computes least fixpoints, that
+#   new site gets its own mutants then. Its PREMISES.toml row (defaults) and its [code_mutant] row
+#   in READINGS-BASELINE.toml went with it.
 
 [[mutation]]
 id = "t481-named-before-t751-taken"
@@ -767,7 +796,7 @@ misunderstanding = "a simplification axiom of the equation form is an equation a
 
 [[mutation]]
 id = "t214-outside-order-taken"
-misunderstanding = "kk:t214-eq-nonexec-owise's reading outside-order is taken: a non-executable equation stands outside the priority order, neither restricting f's other equations nor restricted by them (against the registry's decided default in-order, parameter equation-nonexecutable-beside-owise: non-executable{}() gives the equation no other place in the theory, and kk:t12-eq-priority-owise's restriction reaches it by its number; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is valued's choice, rule [t214-in-order], which sends the walk to ordered's outside branch. It replaces eq-nonexec-in-order, whose edit took in-order where t214's point forked; in-order is now the default kore.k computes. native/controls/c16-t214-nonexec kills it (n (non-executable, 50) f(a) = b beside e (owise) f(X0) = c: the default gives f(a) = b and the end {b}; taken, n and e both state f(a), b and c are apart, and the text has no model there, unsupported KK-EQ-NO-MODEL)"
+misunderstanding = "kk:t214-eq-nonexec-owise's reading outside-order is taken: a non-executable equation stands outside the priority order, neither restricting f's other equations nor restricted by them (against the registry's decided default in-order, parameter equation-nonexecutable-beside-owise: non-executable{}() gives the equation no other place in the theory, and kk:t12-eq-priority-owise's restriction reaches it by its number; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edit is valued's choice, rule [t214-in-order], which sends the walk to ordered's outside branch. It replaces eq-nonexec-in-order, whose edit took in-order where t214's point forked; in-order is now the default kore.k computes. native/controls/c16-t214-nonexec tells it apart only by a ticket (n (non-executable, 50) f(a) = b beside e (owise) f(X0) = c: the default gives f(a) = b and the end {b}; taken, n and e both state f(a), b and c are apart, and the text has no model there, unsupported KK-EQ-NO-MODEL), which is no kill (a8, 2026-12-01); c4050-audit2-t214-owise-unvalued answers the default end and c4051-audit2-t214-owise-both-read KK-WAVE0-L3-UNSTATED (AUDIT3, measured): owed a value killer (READINGS-BASELINE.toml [code_mutant])"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t214-in-order]: nonExecInOrder() => true"
@@ -1031,7 +1060,7 @@ misunderstanding = "kk:c11-fn-no-equation's reading any-member is taken: half(3)
 
 [[mutation]]
 id = "match-keeps-first-ticket"
-misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) kills it; c26-t14-inspected did until KDC26 gave it a conditioned end"
+misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) told it apart by its ticket KK-WAVE0-L3-UNSTATED against kore.k's KK-EQ-SILENT, which is no kill (a8, 2026-12-01), and c1935 now ends by meaning under a FLOW waiver; c26-t14-inspected did until KDC26 gave it a conditioned end, which the mutant now also gives (AUDIT3, measured). Owed a value killer (READINGS-BASELINE.toml [code_mutant])"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1"
@@ -4832,13 +4861,38 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
     => ectx(Fa, E, ccKeep(hbKeep(Eq, .Map, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
 
-[[mutation]]
-id = "hook-eq-coll-order-ticket-kept"
-misunderstanding = "a collection concatenation's own associativity and unit sentences (as kompile writes them in every text's prelude for _List_, _Map_ and _Set_) are not decided against the hook, kore.k before HOOKEQC: every application of the concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each is one of kk:t34-collection-values [ruling.kore] (2)(b)'s sentences, which the hook attribute adds at the sort (kk:t405-hook-attribute (D)), true of the hook at every element, and for SET.Set and MAP.Map also where one side has no value, the other then having none; a sentence true of the hook adds no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-order-sifted (kore.k, section 9, HOOKEQC). native/controls/c1617-hookeqc-t34-list-order-eqs kills it: the final b(1, elem(2)) against the ticket; native/controls/c1618-hookeqc-t34-set-order-eqs too: the finals b(1, elem(2)) and b(2, elem(1)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t34-hook-eq-order-sifted]: ccKeepAt(true, E, At, Sy, F:KoreSymbolId) => ccSet(E, F, ccSift(At, Sy, F, eqsAt(E, F)))'''
-  replace = '''rule [t34-hook-eq-order-sifted]: ccKeepAt(true, E, _, _, _) => E'''
+# hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
+#   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
+#   only kills, c1617-hookeqc-t34-list-order-eqs {b(1, elem(2))}, c1618-hookeqc-t34-set-order-eqs and
+#   c1620-hookeqc2-t34-map-order-eqs (two finals each), were kore.k's finals against the mutant's
+#   KK-WAVE0-S2-HOOK-EQ). The first edit made rule [t34-hook-eq-order-sifted] keep a concatenation's
+#   list as written (ccKeepAt(true, E, ..) => E); the second left MAP.concat out of
+#   [t34-hook-eq-concat-hooks], so ccConcat is false at a Map concatenation and ccKeepAt(false, ..)
+#   keeps its list as written. Read against kore.k:
+#   - ccConcatHook is read by ccConcat alone, and ccConcat by ccKeepKeys alone. ccKeep is applied
+#     twice, in ctxBy (the equation axioms, after hbKeep) and in ctxSens (the equalities): so the one
+#     effect of either edit is that a concatenation F's entries in the context's two maps stay as
+#     written where kore.k drops the order sentences (unit and associativity of t34 [ruling.kore]
+#     (2)(b)). Nothing else changes: the sentences themselves, the facts (factsOf, equatedOf, the
+#     SPLITGATE sets unreadSens and readSens) and the matcher (collValues, collMatch over the facts)
+#     read the text, not these maps.
+#   - The maps are read by cxEqs and cxEqualities. Their readers: fnBoundOf (fnBoundEq requires
+#     fnSym, no hook, so a hooked concatenation gives no item either way); hbFalseText and hookApp's
+#     hbFalseIn (they look for hbKeep's hookEqFalse, which ccKeep never writes); applyEqs (reached by
+#     evApp(fnKind) only, and fnSym excludes a hooked symbol); and plainHook, false where F's lists
+#     are not empty. At a concatenation F every reader of plainHook(Cx, F) answers at once
+#     evStop(unsupported(eqTicket(H))) on false (decHead at roleConcat, roleUnit and roleElem;
+#     hookApp's hookBy(false, ..)); the other plainHook readers ask it of another symbol.
+#   - Where kore.k computes the concatenation's value the mutant stops on KK-WAVE0-S2-HOOK-EQ there,
+#     and that stop is combined by worseEv, where an unsupported answer stands beside every value,
+#     open and no model but one on the text alone (kk:t340-hook-eq-values, hbKeep's, which the edits
+#     do not touch and kore.k answers before the start); a fork (evNeeds) re-evaluates the operands
+#     under each reading and meets the stop again. unwrAt turns only the unwritten tickets into an
+#     end, not eqTicket.
+#   On every input each mutant agrees with kore.k or answers a ticket: no value, no model or refusal
+#   kills it. The sift's guards keep their own mutants (hook-eq-coll-unit-unchecked,
+#   hook-eq-coll-unit-left-unchecked, hook-eq-coll-assoc-places-unchecked), which drop a false
+#   sentence. Their PREMISES.toml rows (hooks) went with them.
 
 [[mutation]]
 id = "hook-eq-coll-unit-unchecked"
@@ -4880,13 +4934,8 @@ misunderstanding = "a sentence of a collection concatenation's associativity sha
                                    `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
     => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
 
-[[mutation]]
-id = "hook-eq-coll-map-unread-taken"
-misunderstanding = "MAP.concat's own associativity and unit sentences (as kompile writes them for _Map_ in every text's prelude) are not decided against the hook, as if kk:t34-collection-values [ruling.kore] (2)(b) wrote its order sentences for LIST.List and SET.Set only: every application of a Map concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though (2)(b) names MAP.Map among the sorts whose unit and concatenation hooks the sentences are written at, true of the hook also where one side has no value (the other then having none, kk:t36-map-concat), so they add no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-concat-hooks (kore.k, section 9, HOOKEQC), which leaves MAP.concat out. native/controls/c1620-hookeqc2-t34-map-order-eqs kills it: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"'''
-  replace = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat"'''
+# hook-eq-coll-map-unread-taken is retired by construction with hook-eq-coll-order-ticket-kept
+#   (AUDIT3; the argument is written above, at that mutant's place).
 
 [[mutation]]
 id = "t34-collection-values-unread-taken"
