@@ -1,0 +1,81 @@
+id = "t829-mint-literal-suffix-against-marks"
+kind = "text"
+family = "integers"
+subject = '''A \dv{SortMInt{X}}("…pM") whose suffix M differs from the width N that X's own marks write (kk:t800-mint-kore-width (2): X's name and the key nat), here \dv{SortMInt{Sort64{}}}("5p8") at sort Sort64{} [nat{}("64")], whose two marks both write 64: which width the sort is, and what the \dv denotes. kk:t800-mint-kore-width (8) and kk:t427-mint-literal-width (4) leave it unruled, and their decided defaults do not reach it ((1)). Two literals of different suffixes at one sort, t427 (4)'s other unruled case, are not ruled here.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t427-mint-literal-width", "kk:t454-sort-parametric-hook-signature", "kk:t800-mint-kore-width", "kk:t815-dv-outside-domain"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)", quote = '''/*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+(1) Why the entries read so far, with their decided defaults, do not decide it. kk:t800-mint-kore-width's readings, its decided by-name included, are each stated "where no MInt literal is written at SortMInt{X}" (its (3a)); here one is written, so none of them applies. Its (3a) gives a literal's suffix as its sort's width only "where the sort's own marks write no other width"; here they write 64 and the suffix 8, so (3a) does not apply either, and its (8) names this \dv (\dv{SortMInt{Sort64{}}}("0p8")) as not ruled. kk:t427-mint-literal-width's point is a literal whose integer is beyond its own width, N its suffix's (its (5)); 5 at width 8 is no such literal, so its decided residue does not bear, and its (4) names "a \dv whose suffix differs from the width its sort's own marks are read to write" as not ruled. The registry's own reason for t800's by-name says the same: "5p8 at sort Sort64{} [nat{}("8")] is a literal of MInt{8} at MInt{64}, which its (8) leaves unruled" (the registry's row mint-kore-width). So no default reaches the point, and it is open.
+What is stated, under every reading.
+(2) A literal's sort is its suffix's. "machine integers always end in a suffix `pN` where `N` is an integer indicating the width in bits of the integer. The `MInt` sort is parametric, and this is reflected in the literals. For example, the sort of `0p8` is `MInt{8}`" (2878-2882); the token production's sentence is "Machine integer of bit width and value" (2890-2891). The string of a \dv of an MInt sort is read as a literal of that token syntax, suffix included (kk:t427-mint-literal-width (3)). So "5p8" is the literal of width 8 and value 5, and K's text gives it the sort MInt{8}; 0 <= 5 < 2^7, so it is one machine integer of 8 bits under every reading of t427.
+(3) The \dv is written at SortMInt{Sort64{}}: KORE gives it that sort, \dv{S}(#String) : S (kore-implicits.md:59-62). Sort64 carries both marks of t800 (2), its name and nat{}("64"), and both write 64. So two things the text holds each speak of the sort's width: the sort's marks say 64, the literal's sentence says the literal's sort is MInt{8}. K's text never writes such a \dv: a K term 5p8 has the sort MInt{8} and stands nowhere MInt{64} is asked; the text is hand-written or edited KORE.
+Where the readings part.
+(4) No sentence says which of the two governs. The literal's sentence is the one sentence of K's text that ties a width to a sort (t800 (5), t427 (4), kk:t454-sort-parametric-hook-signature reason (6)); the sort's marks are tied to a width by no sentence of K's text, but t800 (3) finds that a reader must take a mark, and t800 (3a) already ranks the marks first where they write a width, making the literal's mark the one that yields. Read with t800, the marks write MInt{64} and the literal is of another sort; read with the literal's sentence alone, the literal makes the sort MInt{8}. Each is a reading of written sentences, and neither sentence is said of this case.
+(5) marks-width. The sort is MInt{N}, N the width its own marks write (64 here, under every reading of t800, since both marks agree; where they part, the width t800's reading takes). The literal is a token of MInt{M}, M = 8, not of MInt{N}: it is no literal of the sort it is written at, so its string lies outside the literal language of that sort's hook, which is the case kk:t815-dv-outside-domain (a) names, there for a string of no MInt literal's form, here for a literal of another width. What the \dv denotes is then t815's point: under its no-sentence a pattern of MInt{64} that no convention constrains, under its not-valid no valid text.
+(6) literal-width. The literal's sentence gives its sort's width wherever the literal is written, and X's own marks, which no sentence of K's text describes, yield to it: SortMInt{Sort64{}} is MInt{8} in this text, and the \dv is the machine integer of 8 bits and value 5. Every MINT hook at SortMInt{Sort64{}} is then at width 8, the sort's name and nat notwithstanding.
+(7) Not a reading: the machine integer of the sort's width N and value v (5 at 64 bits), the suffix read for nothing. No sentence reads a literal's integer apart from its suffix, and the suffix is the sentence's width; that is an alternative of an implementation, not of the text (SCHEMA.md 2.2, "unsettled"). Nor is invalid: KORE's validity conditions (kore-syntax.md:299-331) state nothing of a \dv's string, and whether such a text is invalid is t815's not-valid, which marks-width reaches.
+(8) The step most open to reversal is (4)'s finding that t800 (3a)'s ranking states no order of the two here: (3a) is stated where the marks write no other width, and read as a rule it would make marks-width the text's, leaving only t815's point open. This entry does not take that step, because (3a) is written as the condition of the literal's mark, not as a sentence on a literal that the marks contradict.
+(9) Not ruled here: two literals of different suffixes at one sort (kk:t427-mint-literal-width (4)); a sort with no mark and no literal (kk:t800-mint-kore-width (8), kk:t207-hook-result-sort (7)). A declaration entry: no [ruling.kore].
+(10) Coverage. Read: domains.md 2869-2935 (the MINT section's opening and MINT-SYNTAX); kk:t800-mint-kore-width and kk:t427-mint-literal-width whole; kk:t815-dv-outside-domain (2b); the registry's rows mint-kore-width and mint-literal-out-of-range.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2888 (K 7.1.337)"
+quote = '''syntax {Width} MInt{Width} [hook(MINT.MInt)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''/*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ... \dv{S}(#String) : S'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[[reading]]
+name = "marks-width"
+statement = "Where an MInt literal of suffix M is written at SortMInt{X} and X's own marks write a width N other than M, the sort is MInt{N}; the literal, of sort MInt{M} by K's text, is no literal of MInt{N}, so its \\dv's string lies outside that sort's literal language, and what it denotes is kk:t815-dv-outside-domain's point."
+answer = '''\dv{SortMInt{Sort64{}}}("5p8") at sort Sort64{} [nat{}("64")] is at MInt{64} and is no literal of it: under kk:t815-dv-outside-domain's no-sentence it is a pattern of MInt{64} no convention constrains, so MInt2Unsigned of it, and &MInt of it and \dv{SortMInt{Sort64{}}}("6p8"), have no value the text fixes; under t815's not-valid the text is not a valid definition.'''
+consequence = "A sort's own marks fix its width whether or not a literal is written at it; a literal of another suffix is never read at that sort, and the hooks at the sort keep the marks' width."
+value = "some-or-none"
+
+[[reading]]
+name = "literal-width"
+statement = "The literal's sentence gives its sort's width wherever the literal is written: where an MInt literal of suffix M is written at SortMInt{X}, X writes M, whatever X's own marks write, and the \\dv is the machine integer of M bits its literal names."
+answer = '''\dv{SortMInt{Sort64{}}}("5p8") is the machine integer of 8 bits and value 5, and SortMInt{Sort64{}} is MInt{8}: MInt2Unsigned of it is 5, and &MInt of it and \dv{SortMInt{Sort64{}}}("6p8") is the machine integer of 8 bits and value 4.'''
+consequence = "A literal overrides its sort's name and nat: every MINT hook at SortMInt{Sort64{}} in such a text is at width 8."
+value = "some"
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured: llvm-backend/src/main/native/llvm-backend/lib/codegen/CreateStaticTerm.cpp:307-318 (K 7.1.337's checkout) builds an MInt token as an integer constant of the suffix's width where the token has one, and of the sort's width only where it has none, while CreateTerm.cpp:91-92 gives the sort's values the type of the sort's width; at a suffix other than the sort's width the two types differ, which no reading's value is. Evidence only."
+
+[default]
+parameter = "mint-literal-suffix-against-marks"
+reading = "marks-width"
+decided_by = "KCore"
+reason = '''A KORE text declares its sorts and writes its patterns at them, and \dv{S}(#String) states its own sort S (kore-implicits.md:59-62): the string is read in S's literal language, it does not choose S. Under row mint-kore-width's by-name, SortMInt{Sort64{}} is MInt{64} by its name, a mark that every occurrence of the sort shares, and kk:t800-mint-kore-width (3a) lets a literal give the width only where the sort's own marks write none; Sort64's name writes one. K's literal sentence, "the sort of `0p8` is `MInt{8}`" (domains.md:2878-2882), says which sort a literal belongs to, and that is what makes 5p8 a literal of MInt{8} and so no literal of MInt{64} (kk:t829-mint-literal-suffix-against-marks (2), (5)). literal-width would let one pattern's string change the width of every symbol, variable and \dv the text writes at SortMInt{Sort64{}}, its name notwithstanding, and a second \dv with suffix p16 at the same sort would give it two widths, which no reading resolves (kk:t427-mint-literal-width (4)): the meaning of a declared sort would rest on where a value happens to be written. So the sort keeps its marks' width, and the \dv's string lies outside MInt{64}'s literals, which is row dv-outside-domain's point: under its no-sentence the \dv is a pattern of MInt{64} that only the text's own sentences constrain.'''
