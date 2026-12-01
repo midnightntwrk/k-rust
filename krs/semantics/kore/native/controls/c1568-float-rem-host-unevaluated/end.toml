@@ -22,13 +22,13 @@ reached either, nor are its other points (no operand is a zero, an infinity or a
 c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
 final (kk:t06-final-configuration). The end is {c(-1.0p53x11, 1.0p53x11)}, settled: the value the
 host gives at these operands, wherever a host evaluates FLOAT.rem as t536 states it.
-What kore.k answers today. Main's krust backend, kore.k's host, does not evaluate FLOAT.rem
-(crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED); krust evaluates it from FLOATREM on
-(branch krust-float-rem). Such a gap is a kore.k ticket at that hook, never a reason to compute the
-hook in K: inside the ruled domain (one format, the divisor nonzero) kore.k answers
-KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM (fGap), the waiver of this control in native/FLOW.toml. That
-is open work; this end is the text's. The waiver goes once FLOATREM is on main and kore.k's rule
-applying FLOAT.rem inside the ruled domain, with t146's tie test, stands (a later lane's work). Once
+What kore.k answers today. Main's krust backend, kore.k's host, evaluates FLOAT.rem since
+FLOATBATCH (main d8946b7fab; crates/k-rust-backend/src/builtin/float.rs, remainder), but no rule of
+kore.k applies the hook yet, and a missing rule is never a reason to compute the hook in K: inside
+the ruled domain (one format, the divisor nonzero) kore.k answers
+KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM (fGap, fGapBy, which never asks the host), the waiver of this
+control in native/FLOW.toml. That is kore.k's open work; this end is the text's. The waiver goes once
+kore.k's rule applying FLOAT.rem inside the ruled domain, with t146's tie test, stands. Once
 reached the end tells the nearest integer from truncation (5.0 %Float 3.0 is 2.0 under fmod's
 truncated quotient) and the operand order.
 '''
