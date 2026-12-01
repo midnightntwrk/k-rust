@@ -2160,7 +2160,7 @@ mod tests {
                 "MAP.choice",
                 &[map],
                 &Sort::simple("SortKey"),
-                false,
+                super::super::Totality::Stated(false),
                 None,
                 super::super::Loaded::default(),
                 Some(mode),

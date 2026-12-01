@@ -603,12 +603,14 @@ pub(crate) fn deferred_obligations(
                 children.extend([left, right]);
             }
             TermKind::Application {
-                symbol, arguments, ..
+                symbol,
+                sort_arguments,
+                arguments,
             } => {
                 children.extend(arguments);
                 if !symbol
                     .attributes
-                    .has_one_value(crate::term::OneValue::Exactly)
+                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)
                 {
                     match console_domain(definition, term) {
                         Some(true) => {}
@@ -1492,12 +1494,14 @@ fn at_most_one_element(term: &Term) -> bool {
         }
         TermKind::Injection { term, .. } => at_most_one_element(term),
         TermKind::Application {
-            symbol, arguments, ..
+            symbol,
+            sort_arguments,
+            arguments,
         } => {
             arguments.iter().all(at_most_one_element)
                 && symbol
                     .attributes
-                    .has_one_value(crate::term::OneValue::AtMost)
+                    .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments)
         }
         TermKind::Variable(_)
         | TermKind::And(..)
@@ -1660,18 +1664,22 @@ fn hook_arithmetic(definition: &BackendDefinition, term: &Term) -> bool {
             TermKind::DomainValue { .. } => {}
             TermKind::Variable(variable) if variable.kind == VariableKind::Element => {}
             TermKind::Injection { term, .. } => pending.push(term),
+            // The one value is read last, at the application's instance: where the symbol is no
+            // pure hooked function the answer does not depend on it (kk:t400's rule).
             TermKind::Application {
-                symbol, arguments, ..
+                symbol,
+                sort_arguments,
+                arguments,
             } if symbol.attributes.is_computed()
-                && symbol
-                    .attributes
-                    .has_one_value(crate::term::OneValue::Exactly)
                 && symbol
                     .attributes
                     .hook
                     .as_deref()
                     .is_some_and(|hook| !hook.starts_with("IO."))
-                && !definition.is_impure(&symbol.name) =>
+                && !definition.is_impure(&symbol.name)
+                && symbol
+                    .attributes
+                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments) =>
             {
                 pending.extend(arguments);
             }
