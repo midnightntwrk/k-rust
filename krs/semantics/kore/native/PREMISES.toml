@@ -732,6 +732,9 @@ t340-hook-eq-int-samples-proof-taken = ["hooks"]
 t31-hook-eq-int-division-unread = ["hooks"]
 t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
 t340-hook-eq-int-degree-bound-short = ["hooks"]
+# HOOKSUP2: a division hook's application at a zero divisor has no value inside a hook's own sentence
+# (kk:t31-int-division), and a sentence false there against an integer names t31's no model.
+t31-hook-eq-int-div-zero-unread = ["hooks"]
 # KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
 # [ruling.kore], the priority restriction of equations).
 hook-eq-false-rank-blind = ["hooks"]
