@@ -1748,6 +1748,9 @@ impl ChainStepMatch {
             depth,
             state,
             bindings,
+            // k-rust's marks of a state or binding with no writing (kk:t794); not read yet.
+            unwritable: _,
+            bindings_unwritable: _,
         } = output;
         Self {
             step,
@@ -1774,6 +1777,8 @@ impl ChainUndecided {
             count,
             first,
             bindings,
+            // k-rust's mark of a binding with no writing (kk:t794); not read yet.
+            bindings_unwritable: _,
         } = output;
         Self {
             part,
@@ -1794,6 +1799,8 @@ impl MatchedState {
             diagnostics,
             readings,
             term_conjunction,
+            // k-rust's mark of a state with no writing (kk:t794); not read yet.
+            unwritable: _,
         } = output;
         Self {
             depth,
@@ -4747,6 +4754,8 @@ mod tests {
             before,
             after: state.clone(),
             effects: Vec::new(),
+            before_unwritable: None,
+            after_unwritable: None,
         };
         let mut leaf = KoreExecutionLeaf {
             state: state.clone(),

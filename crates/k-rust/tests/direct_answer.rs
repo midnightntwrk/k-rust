@@ -9,9 +9,11 @@ use std::path::{Path, PathBuf};
 
 use k_rust::{
     backend::{
-        Backend, BackendOptions, CollectionRoleOutput, ExecuteRequest, HeldExecutionResult,
-        InProcess, KoreExecutionResult, KoreSearchResponse, ObservedRequest, PickOutput,
-        ProbeRules, ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse,
+        Backend, BackendOptions, ChainRequest, ChainStepRequest, CollectionRoleOutput,
+        ExecuteRequest, HeldExecutionMark, HeldExecutionResult, InProcess, KoreExecutionMark,
+        KoreExecutionResult, KoreSearchResponse, ObservationEventOutput, ObservedRequest,
+        PickOutput, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeMark, ProbeRules,
+        ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse, StateMatchRequest,
         UnwritableOutput,
     },
     builtin::embedded,
@@ -716,6 +718,350 @@ fn the_run_drivers_execution_refuses_a_final_holding_an_unwritable_list() {
     if let Err(error) = run_driver(EVERY_ROLE, None) {
         panic!("the execution of the written list is refused: {error}");
     }
+}
+
+/// A probe that latches at every point it is asked and converts each mark it is told of with
+/// [`KoreExecutionMark::of`] and [`HeldExecutionMark::held`], as a caller whose request may end
+/// without a result keeps its marks.
+#[derive(Default)]
+struct LatchingProbe {
+    marks: Vec<KoreExecutionMark>,
+    held: Vec<HeldExecutionMark>,
+}
+
+impl Probe for LatchingProbe {
+    fn observe(&mut self, _: &ProbeArrival<'_>) -> ProbeDecision {
+        ProbeDecision::Latch("latched".to_owned())
+    }
+
+    fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+    fn latched(&mut self, mark: &ProbeMark) {
+        self.marks
+            .push(KoreExecutionMark::of(mark, false, false).unwrap());
+        self.held
+            .push(HeldExecutionMark::held(mark, false, false).unwrap());
+    }
+}
+
+/// The marks of a probe that latches after `mk`, the step that builds the empty list, from `a`
+/// on the text with `roles` hooked: the result's, and those the probe converted when it was
+/// told of them.
+fn latched_marks(roles: &[&str]) -> (KoreExecutionResult, LatchingProbe) {
+    let mut backend = Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST_AS_MK, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap();
+    let mut probe = LatchingProbe::default();
+    let result = backend
+        .execute_kore_with_probe(
+            ExecuteRequest::new(start()),
+            ProbeRules {
+                before: Default::default(),
+                after: ["mk".to_owned()].into(),
+            },
+            InProcess {
+                probe: Some(&mut probe),
+                ..InProcess::default()
+            },
+        )
+        .unwrap();
+    (result, probe)
+}
+
+/// A mark made after `mk` observes the successor that holds the empty list: converted inside the
+/// probe's `latched` callback by `ExecutionMark::of` and `ExecutionMark::held`, which are given no
+/// definition, its leaf and its listed leaves carry the mark `unwritable` where no symbol plays
+/// the unit, as the result's own mark does, and none where the unit is played, the leaf's KORE
+/// the same text in both: the cause of the mark is the unplayed role alone.
+#[test]
+fn a_probes_mark_converted_in_its_callback_marks_an_unwritable_list() {
+    let (result, probe) = latched_marks(UNIT_UNPLAYED);
+    let [mark] = probe.marks.as_slice() else {
+        panic!("one mark: {:?}", probe.marks);
+    };
+    // The conversion in the callback is the result's own: the same JSON, marks included.
+    assert_eq!(
+        serde_json::to_value(&result.marks).unwrap(),
+        serde_json::to_value(&probe.marks).unwrap()
+    );
+    assert_eq!(mark.leaf.unwritable, Some(unit_mark()), "{mark:?}");
+    assert!(!mark.leaves.is_empty());
+    for leaf in &mark.leaves {
+        assert_eq!(leaf.unwritable, Some(unit_mark()), "{leaf:?}");
+    }
+    let [held] = probe.held.as_slice() else {
+        panic!("one held mark");
+    };
+    assert_eq!(held.leaf.unwritable, Some(unit_mark()));
+    assert!(
+        held.leaves
+            .iter()
+            .all(|leaf| leaf.unwritable == Some(unit_mark()))
+    );
+
+    let (written_result, written) = latched_marks(EVERY_ROLE);
+    let [written_mark] = written.marks.as_slice() else {
+        panic!("one mark: {:?}", written.marks);
+    };
+    assert_eq!(
+        serde_json::to_value(&written_result.marks).unwrap(),
+        serde_json::to_value(&written.marks).unwrap()
+    );
+    assert_eq!(written_mark.leaf.unwritable, None);
+    let unmarked = |leaf: &k_rust::backend::KoreExecutionLeaf| leaf.unwritable.is_none();
+    assert!(written_mark.leaves.iter().all(unmarked));
+    assert!(
+        written
+            .held
+            .iter()
+            .all(|held| held.leaf.unwritable.is_none())
+    );
+    assert_eq!(
+        printed(std::slice::from_ref(&mark.leaf.state)),
+        printed(std::slice::from_ref(&written_mark.leaf.state))
+    );
+}
+
+/// An observation event's kind and the marks of its `before` and `after`.
+type EventMarks = (
+    &'static str,
+    Option<UnwritableOutput>,
+    Option<UnwritableOutput>,
+);
+
+/// The kind and the `before` and `after` marks of each transition and evaluation event `events`
+/// holds, in order.
+fn observed_marks(events: &[ObservationEventOutput<Pattern>]) -> Vec<EventMarks> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            ObservationEventOutput::Transition {
+                before_unwritable,
+                after_unwritable,
+                ..
+            } => Some((
+                "transition",
+                before_unwritable.clone(),
+                after_unwritable.clone(),
+            )),
+            ObservationEventOutput::Evaluation {
+                before_unwritable,
+                after_unwritable,
+                ..
+            } => Some((
+                "evaluation",
+                before_unwritable.clone(),
+                after_unwritable.clone(),
+            )),
+            ObservationEventOutput::Uncommitted { .. } => None,
+        })
+        .collect()
+}
+
+/// `BUILDS_AN_EMPTY_LIST` and a rule that drops the list: `a => wrap(make(0, 1))` and
+/// `wrap(L) => b`, so the run passes through the empty list and ends at `b`.
+const BUILDS_AND_DROPS_AN_EMPTY_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) []
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblwrap{}(VarL:SortL{}), \top{SortS{}}()), Lblb{}()) []"#;
+
+/// A backend of the text whose run from `a` passes through `wrap(make(0, 1))`, the empty list,
+/// and ends at `b`, with `roles` hooked.
+fn passes_an_empty_list_backend(roles: &[&str]) -> Backend {
+    Backend::new(
+        &hooked(BUILDS_AND_DROPS_AN_EMPTY_LIST, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap()
+}
+
+/// An observed run `a => wrap(make(0, 1)) => b` passes through the empty list: the evaluation
+/// that normalizes `make(0, 1)` to it carries the mark on its `after` (`afterUnwritable`) where
+/// no symbol plays the unit, and the transition `wrap(L) => b` on its `before`
+/// (`beforeUnwritable`); the transition from `a` leaves `wrap(make(0, 1))`, an application of
+/// the hooked `make`, which states its value, and carries none, as the final `b` does. Where the
+/// unit is played, no event carries a mark, the events' states the same text. The KORE form, the
+/// JSON form and an observed search's state mark them alike.
+#[test]
+fn an_observation_events_state_holding_an_unwritable_list_is_marked() {
+    let observed = |roles: &[&str]| -> KoreExecutionResult {
+        passes_an_empty_list_backend(roles)
+            .execute_observed_kore(ObservedRequest {
+                request: ExecuteRequest::new(start()),
+                rules: None,
+            })
+            .unwrap()
+    };
+    let unwritable = observed(UNIT_UNPLAYED);
+    let written = observed(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1);
+    assert_eq!(unwritable.leaves[0].unwritable, None);
+    let marks = observed_marks(&unwritable.leaves[0].observations);
+    let transitions: Vec<_> = marks
+        .iter()
+        .filter(|(kind, _, _)| *kind == "transition")
+        .collect();
+    assert_eq!(
+        transitions,
+        [
+            &("transition", None, None),
+            &("transition", Some(unit_mark()), None)
+        ],
+        "{marks:?}"
+    );
+    assert!(
+        marks
+            .iter()
+            .any(|(kind, _, after)| *kind == "evaluation" && *after == Some(unit_mark())),
+        "{marks:?}"
+    );
+    let plain = observed_marks(&written.leaves[0].observations);
+    assert_eq!(plain.len(), marks.len());
+    assert!(
+        plain
+            .iter()
+            .all(|(_, before, after)| before.is_none() && after.is_none()),
+        "{plain:?}"
+    );
+    let state = |events: &[ObservationEventOutput<Pattern>]| {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                ObservationEventOutput::Transition { before, .. } => Some(before.clone()),
+                ObservationEventOutput::Evaluation { .. }
+                | ObservationEventOutput::Uncommitted { .. } => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        printed(&state(&unwritable.leaves[0].observations)),
+        printed(&state(&written.leaves[0].observations))
+    );
+
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let json = |roles: &[&str]| {
+        let mut backend = passes_an_empty_list_backend(roles);
+        let execute = parse(
+            backend
+                .execute_observed_json(ObservedRequest {
+                    request: ExecuteRequest::new(start()),
+                    rules: None,
+                })
+                .unwrap(),
+        );
+        let search = parse(
+            backend
+                .search_observed_json(ObservedRequest {
+                    request: SearchRequest::new(start()),
+                    rules: None,
+                })
+                .unwrap(),
+        );
+        [
+            execute["leaves"][0]["observations"].clone(),
+            search["states"][0]["observations"].clone(),
+        ]
+    };
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    for (events, plain) in json(UNIT_UNPLAYED).iter().zip(json(EVERY_ROLE)) {
+        let transitions: Vec<_> = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["kind"] == "transition")
+            .collect();
+        assert_eq!(transitions.len(), 2, "{events}");
+        assert!(transitions[0].get("beforeUnwritable").is_none(), "{events}");
+        assert_eq!(transitions[1]["beforeUnwritable"], mark, "{events}");
+        assert!(
+            events
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|event| event["kind"] == "evaluation" && event["afterUnwritable"] == mark),
+            "{events}"
+        );
+        for event in plain.as_array().unwrap() {
+            assert!(event.get("afterUnwritable").is_none(), "{plain}");
+            assert!(event.get("beforeUnwritable").is_none(), "{plain}");
+        }
+    }
+}
+
+/// An execution from `a` on the text with `roles` hooked that matches its states against
+/// `wrap(X)`, also as the one-step chain `wrap(X)`.
+fn matched_wrap(roles: &[&str]) -> KoreExecutionResult {
+    let pattern = parse_pattern("Lblwrap{}(VarX:SortL{})").unwrap();
+    empty_list_backend(roles)
+        .execute_kore(ExecuteRequest {
+            match_states: Some(StateMatchRequest {
+                pattern: pattern.clone(),
+                proof_agreement: false,
+                chain: Some(ChainRequest {
+                    steps: vec![ChainStepRequest {
+                        pattern,
+                        imports: Vec::new(),
+                        exports: Vec::new(),
+                        unless: None,
+                    }],
+                    partial_cap: 256,
+                }),
+            }),
+            ..ExecuteRequest::new(start())
+        })
+        .unwrap()
+}
+
+/// The state that reaches `wrap(X)` holds the empty list: where no symbol plays the unit, the
+/// reach carries the mark `unwritable`, and so do the chain completion's step, for its state and
+/// for its binding of `X` to the empty list (`bindingsUnwritable`). Where the unit is played,
+/// none carries a mark, the states and the binding the same text.
+#[test]
+fn a_state_match_and_a_chain_step_holding_an_unwritable_list_are_marked() {
+    let unwritable = matched_wrap(UNIT_UNPLAYED);
+    let written = matched_wrap(EVERY_ROLE);
+    let matches = unwritable.state_matches.as_ref().unwrap();
+    let plain = written.state_matches.as_ref().unwrap();
+    let reach = matches.first_clean_reach.as_ref().unwrap();
+    let plain_reach = plain.first_clean_reach.as_ref().unwrap();
+    assert_eq!(reach.unwritable, Some(unit_mark()));
+    assert_eq!(plain_reach.unwritable, None);
+    assert_eq!(
+        printed(std::slice::from_ref(&reach.state)),
+        printed(std::slice::from_ref(&plain_reach.state))
+    );
+    let first_step = |found: &k_rust::backend::StateMatchesOutput<Pattern>| {
+        let chain = found.chain.as_ref().unwrap();
+        chain.first_clean_completion.as_ref().unwrap().steps[0].clone()
+    };
+    let step = first_step(matches);
+    let plain_step = first_step(plain);
+    assert_eq!(step.unwritable, Some(unit_mark()));
+    assert_eq!(step.bindings_unwritable, Some(unit_mark()), "{step:?}");
+    assert_eq!(plain_step.unwritable, None);
+    assert_eq!(plain_step.bindings_unwritable, None);
+    assert_eq!(step.bindings.len(), 1, "{step:?}");
+    assert_eq!(
+        printed(&[step.bindings[0].value.clone()]),
+        printed(&[plain_step.bindings[0].value.clone()])
+    );
+    let json = serde_json::to_value(&unwritable).unwrap();
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    assert_eq!(json["stateMatches"]["firstCleanReach"]["unwritable"], mark);
+    let step = &json["stateMatches"]["chain"]["firstCleanCompletion"]["steps"][0];
+    assert_eq!(step["unwritable"], mark);
+    assert_eq!(step["bindingsUnwritable"], mark);
+    let plain = serde_json::to_value(&written).unwrap();
+    assert!(
+        plain["stateMatches"]["firstCleanReach"]
+            .get("unwritable")
+            .is_none()
+    );
+    let plain_step = &plain["stateMatches"]["chain"]["firstCleanCompletion"]["steps"][0];
+    assert!(plain_step.get("unwritable").is_none());
+    assert!(plain_step.get("bindingsUnwritable").is_none());
 }
 
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
