@@ -9422,6 +9422,7 @@ module KORE-NATIVE
   syntax Bool ::= hbHookSym(Map, Map, KoreSymbolId) [function, total, symbol(hbHookSym)]   // symbols, attributes
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | intTotalHook(String)                [function, total, symbol(intTotalHook)]
+                | intDivHook(String)                  [function, total, symbol(intDivHook)]
                 | hbListHook(String)                  [function, total, symbol(hbListHook)]
                 | hbSetHook(String)                   [function, total, symbol(hbSetHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
@@ -9433,6 +9434,19 @@ module KORE-NATIVE
                 | hbVarsOwn(Map, List)                [function, total, symbol(hbVarsOwn)]   // the sentence's own: Bool's or Int's
   syntax Int ::= hbIntVars(Map, List) [function, total, symbol(hbIntVars)]   // how many are of a sort hooked INT.Int
   syntax HbEq ::= hbSeed(Int)         [function, total, symbol(hbSeed)]
+  // A polynomial sentence read by a degree bound (HOOKSUP, below hbEqnBy).
+  syntax HbEq ::= hpBy(Bool, Map, Map, HbRk, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)            [function, total, symbol(hpBy)]   // whether read by the bound, .., the variables
+                | hpProof(HbEq, Map, Map, HbRk, List, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hpProof)]   // the written sentence's verdict on the grid, .., the grid, .., the variables
+                | hpRaw(Map, Map, List, KorePattern, KorePattern, HbEq)                                          [function, total, symbol(hpRaw)]   // the valuations left, F(T1..Tn), the right side
+  syntax Bool ::= hpTop(KorePattern)   [function, total, symbol(hpTop)]
+                | hpGridOk(List, Int)  [function, total, symbol(hpGridOk)]   // the counts, the grid's size so far
+  syntax List ::= hpNs(Map, Map, KorePattern, KorePattern, List) [function, total, symbol(hpNs)]   // attributes, symbols, F(T1..Tn), the right side, the variables
+                | hpRhos(List, List)                             [function, total, symbol(hpRhos)]   // the variables, their counts
+                | hpPts(Int, Int)                                [function, total, symbol(hpPts)]
+  syntax Int ::= hpN(Int, Int)                                   [function, total, symbol(hpN)]   // the larger degree, the smaller
+               | hpDeg(Map, Map, KorePattern, KorePattern)        [function, total, symbol(hpDeg)]   // attributes, symbols, the variable, the term
+               | hpLit(HVal)                                     [function, total, symbol(hpLit)]
+               | hpDegApp(String, Int, Int)                      [function, total, symbol(hpDegApp)]
   syntax HbSift ::= hbSiftOf(Map, Map, Map, List, List, Bool)              [function, total, symbol(hbSiftOf)]   // attributes, symbols, the equation axioms, to read, kept, one false
                   | hbSiftBy(HbEq, EqAx, Map, Map, Map, List, List, Bool)  [function, total, symbol(hbSiftBy)]
   syntax HbEq ::= hbEqn(Map, Map, HbRk, EqAx)                                                          [function, total, symbol(hbEqn)]
@@ -9479,13 +9493,27 @@ module KORE-NATIVE
   // The total INT hooks (HOOKEQ1): hookValue's INT rows of section 11, each with a value at every
   // integer argument (domains.md's prose; kk:t452-int-bitwise-twos-complement for not, and, xor
   // and or), at hookSig's signatures. INT's partial hooks (h2Value's rows: tdiv, pow, shl, ...) are
-  // not here: a sentence applying one stays on its eqTicket.
+  // not here; since HOOKSUP t31's four division hooks are read beside them (intDivHook, below), and a
+  // sentence applying another partial one stays on its eqTicket.
   rule [t405-hook-eq-int-total]: intTotalHook(H) => H ==String "INT.not" orBool H ==String "INT.mul" orBool H ==String "INT.add"
        orBool H ==String "INT.sub" orBool H ==String "INT.and" orBool H ==String "INT.xor" orBool H ==String "INT.or"
        orBool H ==String "INT.min" orBool H ==String "INT.max" orBool H ==String "INT.abs" orBool H ==String "INT.le"
        orBool H ==String "INT.lt" orBool H ==String "INT.ge" orBool H ==String "INT.gt" orBool H ==String "INT.eq"
        orBool H ==String "INT.ne"
-  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
+  // INT's four division hooks (HOOKSUP): kk:t31-int-division, settled, form hook-value, states each
+  // one's value at every pair of integers whose divisor is not 0 (the quotient by t-division or by
+  // Euclidean division, and the remainder), and no value at a zero divisor. So inside a hook's own
+  // sentence an application of one is read by its hook too (hookValue's rows, h2Value at divDom):
+  // an integer where the divisor is not 0, and hNoValue at 0, which no comparison of hbAtBy reads, so
+  // the sentence is open at that valuation (hbAtBy's owise) and is decided by its other valuations
+  // alone: false at one of them is a witness (kk:t340-hook-eq-values (1), (2)); holding at every one
+  // read never drops a sentence with a valuation left open. Which entry would name a no model where
+  // one side has no value at the zero divisor and the other one is not ruled here (no entry puts
+  // kk:t35-set-concat-overlap's reading there). INT.pow and INT.powmod are not here: their value at
+  // B < 0 is a registry default (powNeg), which a no model of the text must not rest on.
+  rule [t31-hook-eq-int-division]: intDivHook(H) => H ==String "INT.tdiv" orBool H ==String "INT.tmod"
+       orBool H ==String "INT.ediv" orBool H ==String "INT.emod"
+  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
        orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
   // SET's unit, element and concatenation (HOOKEQSET), each at the library's signature alone (libSig:
@@ -9539,7 +9567,74 @@ module KORE-NATIVE
   rule hbEqnVs(At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
     => hbEqnBy(hbVarsOwn(At, Vs) andBool hbIntVars(At, Vs) <=Int 4, At, Sy, Rk, F, Ts, P, Q, Vs)
   rule hbEqnBy(false, _, _, _, _, _, _, _, _) => hbOpen
-  rule hbEqnBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, hbRhos(At, Vs), F, Ts, P, Q, hbSeed(hbIntVars(At, Vs)))
+  rule hbEqnBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hpBy(hpTop(P) andBool hpGridOk(hpNs(At, Sy, `kore'App`(F, .KoreSorts, Ts), Q, Vs), 1), At, Sy, Rk, F, Ts, P, Q, Vs)
+  rule hpBy(false, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, hbRhos(At, Vs), F, Ts, P, Q, hbSeed(hbIntVars(At, Vs)))
+  // A polynomial sentence read by a degree bound (HOOKSUP). Where the premise is \top and both
+  // F(T1..Tn) and the right side are built from variables of a sort hooked INT.Int, Int literals and
+  // applications of INT.add, INT.sub and INT.mul (hbHookSym's, at hookSig's signature), each side is,
+  // at every valuation, the value of a polynomial with integer coefficients in the variables, the
+  // hooks giving the sum, the difference and the product at every pair (kk:t405-hook-attribute A; the
+  // variables range over every integer, (D)). The sentence states the two sides one integer at every
+  // valuation (kk:t340-hook-eq-values (1)), so it holds everywhere exactly where their difference D is
+  // the zero polynomial. A polynomial whose degree in each variable x_i is at most d_i and that is 0
+  // at every point of a grid S_1 x .. x S_n of integers, each S_i of more than d_i points, is the zero
+  // polynomial (in one variable a nonzero polynomial of degree d has at most d roots; in n, by
+  // induction on n, each coefficient, a polynomial in the others, vanishes on the smaller grid). So
+  // the sentence is read on such a grid (hpNs: d_i bounds both sides' degree in x_i, hpDeg; each x_i
+  // at max(d_i + 1, 4) integers, hpPts): holding at every point it holds at every integer and is
+  // dropped, adding nothing to the hook (kk:t193-hook-eq-user (3), rule
+  // t340-hook-eq-int-polynomial-proof); false at one it is false there, a witness of no model as
+  // before. Holding is read from the written sentence itself (hpRaw: no smaller-numbered sibling is
+  // read, as hbRanked would read one, so a point it covers is never taken for a root); a verdict
+  // other than holds goes through hbAll on the grid, so the priority restriction is read as before.
+  // The grid is bounded (hpGridOk: at most 256 valuations); a larger one is read by the few integers
+  // of rule t340-hook-eq-int-witnesses alone, a witness and never a proof, as before.
+  rule [t340-hook-eq-int-degree-bound]: hpBy(true, At, Sy, Rk, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hpProof(hpRaw(At, Sy, hpRhos(Vs, hpNs(At, Sy, `kore'App`(F, .KoreSorts, Ts), Q, Vs)), `kore'App`(F, .KoreSorts, Ts), Q, hbHolds),
+               At, Sy, Rk, hpRhos(Vs, hpNs(At, Sy, `kore'App`(F, .KoreSorts, Ts), Q, Vs)), F, Ts, P, Q, Vs)
+  rule [t340-hook-eq-int-polynomial-proof]: hpProof(hbHolds, _, _, _, _, _, _, _, _, _) => hbHolds
+  rule hpProof(R, At, Sy, Rk, G, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs) => hbAll(At, Sy, Rk, G, F, Ts, P, Q, hbSeed(hbIntVars(At, Vs)))
+    requires R =/=K hbHolds
+  rule hpRaw(_, _, .List, _, _, R) => R
+  rule hpRaw(At, Sy, ListItem(Rho:Map) L, A:KorePattern, Q:KorePattern, R)
+    => hpRaw(At, Sy, L, A, Q, hbJoin(R, hbAtBy(hBool(true), hbTerm(At, Sy, Rho, A), hbTerm(At, Sy, Rho, Q))))
+  rule hpRaw(_, _, ListItem(_) _, _, _, _) => hbOpen [owise]
+  rule hpTop(\top { _:KoreSort } ( )) => true
+  rule hpTop(_) => false [owise]
+  // Per variable, the number of integers it is read at: d + 1 for d the larger of the two sides'
+  // degrees in it, and at least the four of rule t340-hook-eq-int-witnesses; -1 where a side is no
+  // polynomial (hpDeg's -1).
+  rule hpNs(_, _, _, _, .List) => .List
+  rule hpNs(_, _, _, _, ListItem(_) _) => ListItem(-1) [owise]   // an item that is no pattern: no grid (hpGridOk)
+  rule hpNs(At, Sy, A:KorePattern, Q:KorePattern, ListItem(V:KorePattern) L)
+    => ListItem(hpN(maxInt(hpDeg(At, Sy, V, A), hpDeg(At, Sy, V, Q)), minInt(hpDeg(At, Sy, V, A), hpDeg(At, Sy, V, Q)))) hpNs(At, Sy, A, Q, L)
+  rule hpN(D, M) => #if M <Int 0 #then -1 #else maxInt(D +Int 1, 4) #fi
+  rule hpGridOk(.List, N) => N <=Int 256
+  rule hpGridOk(ListItem(C:Int) L, N) => C >Int 0 andBool N *Int C <=Int 256 andBool hpGridOk(L, N *Int C)
+  rule hpGridOk(ListItem(_) _, _) => false [owise]
+  // The degree of a term in the variable V: 1 at V, 0 at another variable of a sort hooked INT.Int
+  // and at an Int literal, the larger of the two at INT.add and INT.sub, the sum at INT.mul; -1 at
+  // any other term (no polynomial read here).
+  rule hpDeg(At, _, V, `kore'ElemVar`(X:KoreId, S:KoreSort)) => #if `kore'ElemVar`(X, S) ==K V #then 1 #else 0 #fi
+    requires domainSort(At, S, "INT.Int")
+  rule hpDeg(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hpLit(hbLit(litOf(At, S, L)))
+  rule hpDeg(At, Sy, V, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => hpDegApp(#if hbHookSym(Sy, At, G) #then hookOf(At, G) #else "" #fi, hpDeg(At, Sy, V, A), hpDeg(At, Sy, V, B))
+  rule hpDeg(At, Sy, V, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hpDeg(At, Sy, V, T)
+  rule hpDeg(_, _, _, _) => -1 [owise]
+  rule hpLit(hInt(_)) => 0
+  rule hpLit(_) => -1 [owise]
+  rule hpDegApp(H, A, B)
+    => #if A <Int 0 orBool B <Int 0 #then -1
+       #else #if H ==String "INT.mul" #then A +Int B
+       #else #if H ==String "INT.add" orBool H ==String "INT.sub" #then maxInt(A, B) #else -1 #fi #fi #fi
+  // The grid's valuations: each variable at its first N integers of 0, 1, -1, 2, -2, ...
+  rule hpRhos(.List, _) => ListItem(.Map)
+  rule hpRhos(ListItem(V) L, ListItem(N:Int) Ns) => hbExtend(V, hpPts(0, N), hpRhos(L, Ns))
+  rule hpRhos(_, _) => ListItem(.Map) [owise]   // reached by no grid hpGridOk admits; a valuation of no variable reads every side open (hbVar), never a proof
+  rule hpPts(I, N) => .List requires I >=Int N
+  rule hpPts(I, N) => ListItem(hInt(#if I %Int 2 ==Int 1 #then (I +Int 1) /Int 2 #else 0 -Int (I /Int 2) #fi)) hpPts(I +Int 1, N) requires I <Int N
   // The verdict before any valuation is read (HOOKEQ2). Where every variable is of Bool's sort the
   // valuations are all of them, so a sentence that holds at each holds (t193). Where one is of Int's
   // sort, the valuations read are a few integers (hbDomOf) out of infinitely many: one at which the
