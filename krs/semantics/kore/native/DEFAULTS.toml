@@ -664,6 +664,16 @@ parameter = "mint-kore-width"
 reading = "kk:t800-mint-kore-width#by-name"
 labels = ["KORE-NATIVE.t800-mint-width-by-name", "KORE-NATIVE.t800-result-width-by-name"]
 
+# kdmintwidth2 (kore.k section 11, MINTSLICE, mintMarked): a literal whose suffix differs from the
+# width the sort's name writes is no literal of the sort (t829 (5); t815 (a)), read as dvLitNone and
+# held under t815's no-sentence. Alternative: literal-width, t829-literal-width-taken, killed by value
+# by c1582, c1583 and c1584 (measured 2026-12-02).
+[[default]]
+entry = "kk:t829-mint-literal-suffix-against-marks"
+parameter = "mint-literal-suffix-against-marks"
+reading = "kk:t829-mint-literal-suffix-against-marks#marks-width"
+labels = ["KORE-NATIVE.t829-marks-width-no-literal"]
+
 # MINTSLICE: the four MInt divisions at a zero divisor (kore.k section 11, MINTSLICE, mintDivZero).
 # Default no-value at all four. Alternatives: rest, t441-rest-taken; some-value,
 # t441-some-value-taken; modulus-dividend, t441-modulus-dividend-taken. Controls:
