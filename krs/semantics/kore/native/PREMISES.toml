@@ -116,16 +116,37 @@ t423-condnf-var-cut-carry-dropped = ["silent"]
 # symbol's, which the hook convention's equations may state), not one the theory leaves undecided.
 t423-condnf-unread-split-taken = ["ends"]
 # SPLITGATE3: an unread sentence written at a sort of the split's terms, applying none of their
-# symbols, not counted as bearing on the fact (rule t423-condnf-unread's clause (ii) dropped).
+# symbols, not counted as bearing on the fact (rule t423-condnf-unread made to count only a sentence
+# that applies a symbol of the closure; clause (ii) dropped, before CONDNFGAPS).
 t423-condnf-unread-sort-dropped = ["ends"]
-# SPLITGATE4: the set an unread sentence is tested against left unclosed over the read sentences
-# (rule t423-condnf-closure: L's and T's symbols and sorts alone).
-t423-condnf-unread-closure-dropped = ["ends"]
 # CONDNFNARROW: a no-junk sentence apart from the fact's element closure set aside with no base among
 # its disjuncts (rule t423-condnf-nojunk-apart's base test dropped).
 t423-condnf-nojunk-base-dropped = ["ends"]
 # CONDNFNARROW2: the base taken as enough to set the sentence aside (no over-count test).
 t423-condnf-nojunk-base-only-taken = ["ends"]
+# CONDNFGAPS (a): an unread sentence apart from the fact's closure set aside, as before (rule
+# t423-condnf-unread's closure test restored), though it may leave the text no model.
+t423-condnf-unread-apart-set-aside-taken = ["ends"]
+# CONDNFGAPS (b): a no-junk sentence set aside whatever the read sentences at its sort (rule
+# t423-condnf-nojunk-apart's read-forms test dropped), and a one-value sentence at sort arguments
+# counted among the forms the establishment covers.
+t423-condnf-nojunk-readforms-dropped-taken = ["ends"]
+t423-condnf-nojunk-exists-inst-taken = ["ends"]
+# CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
+# (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
+t423-condnf-nojunk-inj-passed-taken = ["ends"]
+# CONDNFDECIDE: rule t192-nojunk-one-collapse finding nothing (kore.k before CONDNFDECIDE), and its
+# apartness step taking two valued symbols for two elements with no written apart sentence.
+t192-nojunk-one-collapse-unread = ["ends"]
+t192-nojunk-one-collapse-apart-dropped = ["ends"]
+# CARRIERBOUND: rule t842-carrier-bound-nomodel answering no model where the apart count reaches the
+# bound (not exceeds it), and counting the valued patterns with no written apartness.
+t842-carrier-bound-count-reached-taken = ["ends"]
+t842-carrier-bound-apart-dropped-taken = ["ends"]
+# CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
+# the gate's read-forms test given no read sentences.
+ng-split-gate-dropped-taken = ["ends"]
+ng-split-readforms-dropped-taken = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 # NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
 c11-any-member-taken = ["defaults"]
@@ -178,6 +199,7 @@ nomodel-fork-drops-settled-id = ["ends"]
 nomodel-union-drops-id = ["ends"]
 t210-owise-tie-named-t836 = ["ends"]
 t836-tie-named-t12 = ["equations"]
+t836-tie-nonexec-not-axiom-taken = ["equations"]
 t836-equality-named-t12 = ["equations"]
 dd-assume-ignored = ["readings"]
 dd-assume-t03-swapped = ["readings"]
@@ -605,6 +627,27 @@ t795-syntax-taken-injected = ["defaults"]
 # JSONK (kore.k section 11, NOMUT-MISC): t795's reading rest, the residual at both of t795's sites,
 # off converted (json2string-non-json-term); c1880 tells it apart, where c(X) => d drops it.
 t795-rest-taken = ["defaults"]
+# JSONS2J (kore.k section 11, kdjson1, kdjsonk): String2JSON's domain (json.md:34-35) ignored, each way,
+# against the settled kk:t475-json-string-conversions (2), (4), (6), kk:t838 and kk:t805: a hook's stated
+# value; and one per grammar clause of kk:t838-string2json-valid-text-grammar (settled), at jsonValid.
+t475-string2json-every-string-valid-taken = ["hooks"]
+t475-string2json-every-string-invalid-taken = ["hooks"]
+# a8 2026-12-02: String2JSON in t803's subsort-only text read as at an unextended text; the ticket
+# reading's mutant (owed a value killer, READINGS-BASELINE.toml [code_mutant]).
+t803-string2json-subsort-only-aside-taken = ["hooks"]
+t838-2-one-value-prefix-taken = ["hooks"]
+t838-3-nbsp-whitespace-taken = ["hooks"]
+t838-4-bom-whitespace-taken = ["hooks"]
+t838-5-array-trailing-comma-taken = ["hooks"]
+t838-5-object-trailing-comma-taken = ["hooks"]
+t838-6-leading-zero-taken = ["hooks"]
+t838-6-fraction-digit-optional-taken = ["hooks"]
+t838-6-exponent-digit-optional-taken = ["hooks"]
+t838-7-control-unescaped-taken = ["hooks"]
+t838-7-any-escape-taken = ["hooks"]
+t838-7-hex-lowercase-only-taken = ["hooks"]
+t838-9-infinity-value-taken = ["hooks"]
+t838-10-literal-case-taken = ["hooks"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]
@@ -847,8 +890,19 @@ t837-unit-power-one-taken = ["defaults"]
 t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
 t471-round-trip-nan-some-nan-taken = ["hooks"]
 t725-nan-builtin-total-taken = ["hooks"]
-# FLOATNAN4: expFloat at a finite nonzero datum read from K's declaration rather than the text's own.
-t725-total-builtin-total-taken = ["hooks"]
+# FLOATROUND: t725's unnamed and t532's irrational-angle rest, read through the text's declaration as
+# FLOATNAN4 and FLOATNAN3/H2NONE2 read them, against the decided nearest-even.
+# t725-total-builtin-total-taken: t725's unnamed with existence read from K's declaration whatever
+# the text declares (retired by FLOATROUND2, restored by COLAND1; killed by value at c4266, its unnamed
+# half; the existence half is t725-nan-builtin-total-taken's, killed at c3936).
+t725-total-builtin-total-taken = ["defaults"]
+t725-unnamed-taken = ["defaults"]
+t532-irrational-angle-rest-taken = ["defaults"]
+# FLOATROUND2 (c4271): an unnamed-datum NaN result (hNaNAny) read by isNaN as unnamed, against isNaN's
+# sentence (true at every NaN, 1541), and by signFloat as the NaN literal of its format, naming a sign
+# no row giving hNaNAny names.
+t141-isnan-unnamed-nan-unnamed = ["hooks"]
+t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
 # KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.

@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4231-condnfdecide-one-elem-not-apart-model.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c4230-condnfdecide-one-elem-collapse-nomodel's text without its apart axiom
+#   \not(\and(e1, e2)): no sentence names e1 against e2. The start is ys(w).
+#   The theory has a model under every reading of kk:t400-ctor-functional. D = {d}, E = {x}, a = {d}, e1 =
+#   e2 = {x}, inj{E, D}(x) = {d}, f(d) = {x}, and on the run's sorts c3570's model: the one-value axioms
+#   hold (one element each), the \equals sentence holds at the one valuation of X (f(inj{E, D}(x)) = {x}),
+#   the no-junk sentence holds (a is all of D), and no other sentence names D or E. Under t400's
+#   at-least-one the same model satisfies the at-least parts. So the sentences at D and E leave the run its
+#   models, and the run from ys(w) steps by the rewrite axiom ys(w) => q (no other rewrite axiom), and q
+#   steps by none: under the default the end is the finals q. Whether ys(w), under at-least-one, has more
+#   elements than one bears on the run's sorts as at c3570, whose strict end is open on t400; this
+#   control's is too.
+#   What kore.k answers. Rule [t192-nojunk-one-collapse] finds the no-junk sentence's one generator and the
+#   \equals sentence, and no written apart pair at E: it does not answer nomodel, and the run steps to q.
+#   What this control kills. The mutation t192-nojunk-one-collapse-apart-dropped (MUTATIONS.toml) takes
+#   any two valued symbols at E for two elements, as if two names were two elements without a sentence
+#   that keeps them apart: taken, e1 and e2 make E two elements and the answer is
+#   nomodel(kk:t836-written-facts-no-denotation), at a text with a model whose end is q.
+
+[inputs]
+DEF = { "$file" = "c4231-condnfdecide-one-elem-not-apart-model.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4231-CONDNFDECIDE-ONE-ELEM-NOT-APART-MODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

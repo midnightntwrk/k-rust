@@ -719,16 +719,46 @@ labels = ["KORE-NATIVE.t797-floatformat-hex-leading-digit-rest"]
 # FLOATZERO (kore.k, fAtan2): atan2Float(Y, X) is the angle of the point (X, Y), the ordinate first;
 # at (0.0, X), X positive, a zero of binary64 whose sign is unnamed, at (Y, 0.0) pi/2 and the
 # application a residual. Alternative: abscissa-first, t532-argument-order-abscissa-first-taken
-# (t532 has two points since TFROUND; this row is of argument-order). At its killer
-# native/controls/c1003-float-atan2-order it answers KK-WAVE0-S2-HOOK-ARG against {c(true)}
-# (KDTFROUNDFIX, krust krun of the mutant): no kill by meaning, so it is owed a value killer
-# (READINGS-BASELINE [code_mutant]), c1003 itself once FLOATROUND rounds the quarter turn ({c(false)}).
+# (t532 has two points since TFROUND; this row is of argument-order). At
+# native/controls/c1003-float-atan2-order it answers a ticket against {c(true)} (KDTFROUNDFIX:
+# KK-WAVE0-S2-HOOK-ARG; since FLOATROUND KK-WAVE0-S2-FLOAT-POINT-UNREAD, the quarter turn's rounding):
+# no kill by meaning. Its value killer is native/controls/c3937-floatnan3-atan2-quarter-turn-total
+# (FLOATROUND2, krust krun of the mutant): the zero of the point (1, 0) against the quarter turn rounded.
 [[default]]
 entry = "kk:t532-float-atan2"
 parameter = "atan2-argument-order"
 point = "argument-order"
 reading = "kk:t532-float-atan2/argument-order#ordinate-first"
 labels = ["KORE-NATIVE.t532-ordinate-first"]
+
+# FLOATROUND (kore.k, fAtan2By; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): atan2Float at
+# an irrational angle of t532 (3a) (a positive ordinate beside a positive abscissa or the positive
+# zero, one format: the quarter turn and (1.0, 1.0)'s pi/4 among them) is the datum nearest the
+# angle, ties to even. kore.k computes no transcendental value (krust evaluates FLOAT.atan2 nowhere,
+# NOT_EVALUATED, and K has no arctangent), so rule t532-irrational-angle-rounding-unread answers
+# KK-WAVE0-S2-FLOAT-POINT-UNREAD there, as fPart does at logFloat(2.0); the controls' ends are the
+# rounded data under FLOW.toml expectation waivers. Alternative: rest, t532-irrational-angle-rest-taken
+# (the text's declaration, hDeclSilent), killed by value by native/controls/c4270-floatround-atan2-one-one
+# and c3937-floatnan3-atan2-quarter-turn-total.
+[[default]]
+entry = "kk:t532-float-atan2"
+parameter = "float-atan2-irrational-rounding"
+point = "irrational-angle"
+reading = "kk:t532-float-atan2/irrational-angle#nearest-even"
+labels = ["KORE-NATIVE.t532-irrational-angle-rounding-unread"]
+
+# FLOATROUND (kore.k, fTotAt; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): expFloat,
+# sinFloat, cosFloat and atanFloat at a finite nonzero datum (kk:t725-float-exp-sin-cos-atan (4))
+# are the datum nearest the real value, ties to even. kore.k computes no transcendental value, so
+# rule t725-nonzero-rounding-unread answers KK-WAVE0-S2-FLOAT-POINT-UNREAD there, as at
+# logFloat(2.0), under FLOW.toml expectation waivers. Alternative: unnamed, t725-unnamed-taken (the
+# text's declaration, hDeclSilent), killed by value by native/controls/c4266-floatround-exp-one
+# (c4267-c4269 likewise) and c3938-floatnan4-exp-number-not-total.
+[[default]]
+entry = "kk:t725-float-exp-sin-cos-atan"
+parameter = "float-exp-sin-cos-atan-rounding"
+reading = "kk:t725-float-exp-sin-cos-atan#nearest-even"
+labels = ["KORE-NATIVE.t725-nonzero-rounding-unread"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
