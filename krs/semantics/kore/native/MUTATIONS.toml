@@ -220,7 +220,7 @@ misunderstanding = "an application may have more or fewer arguments than its sym
 
 [[mutation]]
 id = "validity-1a-unchecked"
-misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown"
+misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown. malformed/n20-arity-sorts, its killer before, no longer kills it: there the ill application b{SortA{}}() is a rewrite axiom's left side, and under the mutant the run meets it as a sort-parameter construct and answers KK-WAVE0-S2-PARAM, a ticket, which is no kill (a8's OVERASK ruling). native/controls/c4370-valid1a-claim-sort-param-count kills it by value: its one ill application, go{S}() where go declares no sort parameter, stands in a claim, which kk:t412-ill-sorted-application (3) makes the text's no-meaning as an axiom's would and which kk:t692-claim-sentence (2) keeps out of the theory, so kore.k refuses the text (kk:t412-ill-sorted-application) and the mutant, reading the claim at no sort, runs the axioms to the finals {c} (krust 48414cea98 krun on mac-worker of the mutant's own kcompile, 18 s; answer.ts --expect differs; VALID1A). What the kill shows: 1a is checked in every sentence the text holds as a pattern, not only in those a run reads"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))"
@@ -1084,35 +1084,111 @@ misunderstanding = "a verdict that answers the missing fact's ticket KK-WAVE0-L3
 
 [[mutation]]
 id = "t423-condnf-unread-sort-dropped"
-misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it applies a symbol of the left side or the state, so a sentence that applies none of their symbols but is written at a sort of their terms, which can constrain how many elements the sort has and so which of their terms are one element, does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE2 ruling: an unread sentence blocks the split wherever it could bear on the fact). The edit drops clause (ii), sortsTouch, from the labelled rule t423-condnf-unread (kore.k section 5b). native/controls/c1221-ksplitgate3-t423-unread-sort-bears tells it apart from kore.k: its unread axiom, S has at most two elements, applies no symbol and decides by the pigeonhole that e is b's element, so the end is {a}; kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the split on whether e is b's element is made and the answer is the conditioned list of e cut by b and a under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE3). c1221's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c1221"
+misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it applies a symbol of the left side or the state, so a sentence that applies none of their symbols but is written at a sort of their terms, which can constrain how many elements the sort has and so which of their terms are one element, does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE2 ruling: an unread sentence blocks the split wherever it could bear on the fact). The edit makes the labelled rule t423-condnf-unread (kore.k section 5b) count an unread sentence as bearing only where it applies a symbol of the fact's closure (before CONDNFGAPS it dropped clause (ii), sortsTouch, from the rule's closure test; since CONDNFGAPS every unread sentence bears). native/controls/c1221-ksplitgate3-t423-unread-sort-bears tells it apart from kore.k: its unread axiom, S has at most two elements, applies no symbol and decides by the pigeonhole that e is b's element, so the end is {a}; kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the split on whether e is b's element is made and the answer is the conditioned list of e cut by b and a under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE3). c1221's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c1221"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool sortsTouch(Sy, P, Ss)\n       orBool unreadBears(Us, Sy, Fs, Ss)"
+  find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) _, _, _, _)\n    => true"
   replace = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool unreadBears(Us, Sy, Fs, Ss)"
 
 [[mutation]]
-id = "t423-condnf-unread-closure-dropped"
-misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it meets the symbols and sorts of the left side and the state themselves, so an unread sentence that meets them only through sentences kore.k reads does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE4 ruling: bearing travels through read sentences, so the set an unread sentence is tested against is closed over them). The edit is the labelled rule t423-condnf-closure (kore.k section 5b), which gives L's and T's symbols and sorts unclosed, the gate from SPLITGATE3 to SPLITGATE4. native/controls/c1222-ksplitgate4-t423-unread-bears-through-read tells it apart from kore.k: read p(d1) = k(a) and p(d2) = k(b) with unread d1 = d2 at D make k(b) k(a)'s element, so k(a) => c applies and the end is {c}; kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the split on whether k(b) is k(a)'s element is made and the answer is the conditioned list of k(b) cut by k(a) and c under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE4). c1222's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c1222"
+id = "t423-condnf-unread-apart-set-aside-taken"
+misunderstanding = "a sentence no reader takes is taken to bear on the end only through the fact a split rests on, so one that applies no symbol of the fact's closure and is written at none of its sorts is set aside and the split taken, as if a sentence apart from the split's terms could not leave the text no model (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (a): no model is its own end, distinct from every finals list, ruling (5) of 2026-11-30, and kore.k does not decide whether a sentence it does not read keeps a model, so every unread sentence left in the gate's List bears). The edit restores the labelled rule t423-condnf-unread (kore.k section 5b) as it was before CONDNFGAPS, its closure test (i) and (ii). native/controls/c4281-carrierbound-class-ii-ticket tells it apart from kore.k: a, b and c at D each have one value and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (kk:t842-carrier-bound-nomodel's class (ii)) makes every element of D a's or b's, so the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel); kore.k holds the sentence as bearing and answers KK-WAVE0-L3-UNSTATED, and taken, the sentence applies a and b and is written at D, which the closure of ys(z) and ys(w) does not reach, so it is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CARRIERBOUND). c4281's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c4281. c3980 (class (i)) killed it the same way until rule t842-carrier-bound-nomodel decided c3980's no model before the start is read (CONDNFGAPS measured that kill)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-closure]: factRel(Cx, L:KorePattern, T:KorePattern)\n    => elemClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T)))"
-  replace = "rule [t423-condnf-closure]: factRel(Cx, L:KorePattern, T:KorePattern)\n    => rel(symsIn(L) |Set symsIn(T), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T))"
+  find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) _, _, _, _)\n    => true"
+  replace = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool sortsTouch(Sy, P, Ss)\n       orBool unreadBears(Us, Sy, Fs, Ss)"
 
 [[mutation]]
 id = "t423-condnf-nojunk-base-dropped"
 misunderstanding = "a no-junk sentence that meets nothing of the fact's element closure is taken to bear on the fact a split rests on nowhere, as if a sentence at a sort apart from the split's terms could constrain none of their values, so one whose disjunction holds no generator that yields an element is set aside too (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), and k-rust-a8's ruling of 2026-11-30, CONDNFNARROW: a no-junk sentence at S with no ground generator for S empties S's carrier, every carrier being non-empty, kk:t192-sort-no-constructor (1), settled, and then the text has no model whatever the split's terms; the block is narrowed only where S is known to keep an element). The edit makes rule t423-condnf-nojunk-apart (kore.k section 5b) set the sentence aside with no base test, its over-count test (njOnlyGens, CONDNFNARROW2) kept. native/controls/c3571-condnfnarrow-nojunk-no-base-nomodel tells it apart from kore.k: its sentence \\or{E}(\\bottom{E}()) leaves E empty, so the end is nomodel(kk:t192-sort-no-constructor); kore.k holds the sentence as bearing and answers KK-WAVE0-L3-UNSTATED, and taken (E has no symbol, so the over-count test passes), the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of the mutant's own kcompile and answer.ts, CONDNFNARROW, re-measured at CONDNFNARROW2). c3571's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3571"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
-  replace = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+  find = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+  replace = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
 
 [[mutation]]
 id = "t423-condnf-nojunk-base-only-taken"
 misunderstanding = "a no-junk sentence that meets nothing of the fact's element closure is taken to bear on the fact a split rests on nowhere once one of its disjuncts is a base, as if keeping S's carrier non-empty were all a no-junk sentence apart from the split's terms could do, so a text where the read sentences need more distinct elements of S than the generators supply is split on (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), and k-rust-a8's ruling (5) of 2026-11-30, CONDNFNARROW2: a base is not enough; no model is its own end, distinct from every finals list, so finals for a text with no model are wrong, not vacuous; the sentence is set aside only where kore.k establishes no over-count). The edit makes rule t423-condnf-nojunk-apart (kore.k section 5b) test the base alone, the rule as CONDNFNARROW wrote it. native/controls/c3573-condnfnarrow2-nojunk-three-apart-nomodel tells it apart from kore.k: a, b and c at D each have one value and are pairwise apart (written), and \\or{D}(a, b, \\bottom{D}()) makes c's element a's or b's, so the text has no model and the end is nomodel; kore.k holds the sentence as bearing (c is no generator) and answers KK-WAVE0-L3-UNSTATED, and taken, a is a base, the sentence is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of the mutant's own kcompile and answer.ts, CONDNFNARROW2). c3573's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3573"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
-  replace = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+  find = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+  replace = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+
+[[mutation]]
+id = "t423-condnf-nojunk-readforms-dropped-taken"
+misunderstanding = "a no-junk sentence that meets nothing of the fact's element closure, with a base and every symbol of its sort a generator, is taken to keep a model whatever the sentences kore.k reads at its sort, as if the generators' elements were a carrier for S at which every read sentence holds (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), and k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (b): the establishment covers only one-value sentences of symbols with no sort arguments, equations, equalities and apart sentences at S; any other read sentence at S fails the set-aside, and no model is its own end, ruling (5) of 2026-11-30). The edit makes rule t423-condnf-nojunk-apart (kore.k section 5b) set the sentence aside on its base and count alone, the rule as it was before CONDNFGAPS. native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel tells it apart from kore.k: \\or{D}(a, \\bottom{D}()) makes a's every element of D, inj{E, D}'s read one-value sentence puts inj(e1) and inj(e2) in D, and the read equation f(inj{E, D}(X)) = X then makes e1 and e2 share an element, which their apart axiom denies, so the end is nomodel; kore.k holds the sentence as bearing (inj{E, D}'s one-value sentence is at sort arguments) and answers KK-WAVE0-L3-UNSTATED, and taken, the sentence is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS; native/controls/c3983-condnfgaps-ng-nojunk-exists-inst-nomodel, its free-start twin, answers c2093's list). c3981's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3981"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+  replace = "rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))\n    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))"
+
+[[mutation]]
+id = "t423-condnf-nojunk-exists-inst-taken"
+misunderstanding = "a one-value sentence of a symbol applied at sort arguments, \\exists V:S. V = g{..}(X1, .., Xn), is taken to be among the forms the no-junk sentence's establishment covers at S, as if its symbol were a generator of S whenever its result is S, though an injection inj{E, S} is no generator (it is left to the written subsort relation) and its one-value sentence puts an element of S at each element of E whether or not it lies in a generator's image (against k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (b): an existential at S takes the block; kk:t423-unstated-fact-conditional-end, settled, (6)(ii)). The edit makes the first one-value rule of njFormOk (kore.k section 5b) take any sort arguments. native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel tells it apart from kore.k: the end is nomodel (inj{E, D}(e1) and inj{E, D}(e2) within a's, and f(inj{E, D}(X)) = X making e1 and e2 share an element); kore.k answers KK-WAVE0-L3-UNSTATED, and taken, the sentence is set aside and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS). c3981's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3981. Since CONDNFINJ this kill is lost: rule t423-condnf-nojunk-inj holds the sentence as bearing wherever a read sentence applies inj at S, inj{E, D}'s one-value sentence and the equation at c3981 among them, so taken, the mutant answers kore.k's KK-WAVE0-L3-UNSTATED at c3981, c3983 and c4190 (krust krun of a kcompile of the edit over CONDNFINJ's kore.k, binding comparison). Where it still differs, a one-value sentence of a generator of S applied at sort arguments, every element the sentence names is a generator's value and its set-aside keeps a model; no value kill is known, and its fate (retired as subsumed, or the njFormOk restriction relaxed) is owed k-rust-a8's ruling"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule njFormOk(\\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,\n                  \\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) ) )) => true"
+  replace = "rule njFormOk(\\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,\n                  \\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns) ) )) => true"
+
+[[mutation]]
+id = "t423-condnf-nojunk-inj-passed-taken"
+misunderstanding = "an injection applied at S in a sentence kore.k reads is taken to put no element in S's carrier that the no-junk sentence's generators do not build, as if inj's values at S were left to the written subsort relation alone, so a read sentence of a covered form that applies inj{E, S} lets the sentence be set aside where no pair is written below S (against k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a soundness hole; kk:t399-inj-coherence-convention [ruling.kore] (4): the subsort relation is what the subsort attributes write, and inj{E, S} applied off it is a symbol at S all the same; kk:t423-unstated-fact-conditional-end, settled, (6)(ii); no model is its own end, k-rust-a8's ruling (5) of 2026-11-30). The edit makes the labelled rule t423-condnf-nojunk-inj (kore.k section 5b) find no such application, kore.k before CONDNFINJ. native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel tells it apart from kore.k: \\or{D}(a, \\bottom{D}()) makes a's, one element, all of D, the read equation f(inj{E, D}(X)) = X alone makes inj{E, D}(x) nonempty at every x of E (a symbol applied to the empty set is empty), so inj{E, D}(e1) and inj{E, D}(e2) are a's and f makes e1 and e2 share an element, which their apart axiom denies, so the end is nomodel; kore.k holds the sentence as bearing (the equation applies inj{E, D} at D) and answers KK-WAVE0-L3-UNSTATED, and taken, the sentence is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFINJ). c4190's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c4190"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)\n    => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)"
+  replace = "rule [t423-condnf-nojunk-inj]: njInjAt(_:KoreSort, _:SymDecl, _:KoreSorts)\n    => false"
+
+[[mutation]]
+id = "t192-nojunk-one-collapse-unread"
+misunderstanding = "a no-junk sentence of one one-value nullary generator is taken to leave a text its models whatever a written sentence maps from its sort, as if a sort the disjunction makes one element could still carry a written f(A) = X onto two apart elements (against the model definition, introduction-to-matching-logic.tex:704-715, a symbol applied to the empty set being empty, as kk:t399-inj-coherence-convention [ruling.kore] (5) reads it, and :732-736, a disjunction the union of its disjuncts; the no model kk:t836-written-facts-no-denotation states, its reason (3) and (4a'): written facts demand at the one application f(d) two subsets, which no subset is). The edit makes the labelled rule t192-nojunk-one-collapse (kore.k, the nomodel checks) find nothing, kore.k before CONDNFDECIDE. native/controls/c4230-condnfdecide-one-elem-collapse-nomodel tells it apart from kore.k by value: under t400's default one-value D is a's one element d, the written \\equals sentence f(inj{E, D}(X)) = X makes f(d) {x} at every x of E, and e1 and e2 are written apart, so the default end is nomodel(kk:t836-written-facts-no-denotation), which kore.k answers; taken, the start ys(w) steps by the rewrite axiom with no split and the answer is the finals q, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFDECIDE)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( Ds:KorePatterns ), As:List)) L)
+    => njOneSort(Fa, St, D, njOneGens(Ds)) orBool njOneScan(Fa, St, L)'''
+  replace = '''
+rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( _:KorePatterns ), As:List)) L)
+    => njOneScan(Fa, St, L)'''
+
+[[mutation]]
+id = "t192-nojunk-one-collapse-apart-dropped"
+misunderstanding = "two valued symbols at a sort are taken to give two elements without a sentence that keeps them apart, as if two names were two elements (against the model definition, introduction-to-matching-logic.tex:704-713: an interpretation may give two symbols one element, and a text with no apart sentence of them has such models; kk:t836-written-facts-no-denotation's narrowing: the apartness written or settled by an entry). The edit makes rule t192-nojunk-one-collapse's step (3) (njTwoApartOf) read any two distinct valued symbols of result sort E as a written apart pair. native/controls/c4231-condnfdecide-one-elem-not-apart-model tells it apart from kore.k by value: c4230's text without the apart axiom of e1 and e2 has a model (D = {d}, E = {x}, e1 = e2 = {x}, f(d) = {x}) and its default end is the finals q, which kore.k answers; taken, e1 and e2 make E two elements and the answer is nomodel(kk:t836-written-facts-no-denotation) at a text with a model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFDECIDE)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => (dpair(G, H) in Di andBool njValuedIn("
+  replace = "    => (G =/=K H andBool njValuedIn("
+
+[[mutation]]
+id = "t842-carrier-bound-count-reached-taken"
+misunderstanding = "a written bound of n elements on a sort's carrier is taken to leave no model as soon as n patterns with an element each are written pairwise apart, as if n distinct elements already exceeded a carrier of at most n (against the model definition, introduction-to-matching-logic.tex:704-707 and 880-885: a carrier of exactly n elements satisfies \\forall X0 .. Xn the \\or of every \\equals(Xi, Xj), and n pairwise apart patterns can take its n elements one each; kk:t842-carrier-bound-nomodel, settled, states no model only where n + 1 such patterns are written, its reason (4)(i)). The edit makes the labelled rule t842-carrier-bound-nomodel (kore.k, the nomodel checks) compare the count with the bound by >=Int. native/controls/c4280-carrierbound-count-equals-bound-model tells it apart from kore.k by value: the bound is two and the largest set of a, b and c written pairwise apart is {a, b}, two, so the text has a model (D = {1, 2}, a = {1}, b = c = {2}) and the default end is the finals q, which kore.k answers; taken, two reaches two and the answer is nomodel(kk:t842-carrier-bound-nomodel) at a text with a model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CARRIERBOUND)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => cbBest(cbAparts(D, St), cbHeads(Sy, D, St), 0, 0, N +Int 1) >Int N"
+  replace = "    => cbBest(cbAparts(D, St), cbHeads(Sy, D, St), 0, 0, N +Int 1) >=Int N"
+
+[[mutation]]
+id = "t842-carrier-bound-apart-dropped-taken"
+misunderstanding = "patterns with an element each are taken to give as many distinct elements as there are patterns, with no written sentence that keeps them apart, as if two names were two elements (against the model definition, introduction-to-matching-logic.tex:704-713: an interpretation may give two symbols one element, and a text with no apart sentence of them has such models; kk:t842-carrier-bound-nomodel, settled, counts only patterns each two of which a written \\not(\\and(P, Q)) keeps apart, its class and reason (4)). The edit makes cbPick (rule t842-carrier-bound-nomodel's count) keep every later pattern, apart or not. native/controls/c4280-carrierbound-count-equals-bound-model tells it apart from kore.k by value: no sentence names b against c, so the text has a model (D = {1, 2}, a = {1}, b = c = {2}) and the default end is the finals q, which kore.k answers; taken, a, b and c count three against the bound two and the answer is nomodel(kk:t842-carrier-bound-nomodel) at a text with a model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CARRIERBOUND)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    requires cbAp(C, E) in Ap:Set"
+  replace = "    requires C =/=K E"
+
+[[mutation]]
+id = "ng-split-gate-dropped-taken"
+misunderstanding = "section 4b's split on a verdict that varies by valuation is taken to need none of section 5b's gate on the sentences kore.k does not read, as if at a start with free variables no unread sentence could bear on the end (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), which section 4b's split takes at each valuation, and k-rust-a8's rulings of 2026-11-30, CONDNFNARROW and CONDNFNARROW2, and 2026-12-01, CONDNFGAPS: a no-junk sentence with no base, an over-count not excluded or a read sentence at its sort the establishment does not cover, and any other unread sentence, may leave the text no model whatever the valuation). The edit drops the unread-sentence conjunct from the labelled rule ng-split-verdict-varies (kore.k section 4b). native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel tells it apart from kore.k: c3573's sentences at D (a, b and c pairwise apart, \\or{D}(a, b, \\bottom{D}())) beside c2093's text, so the end is nomodel; kore.k holds the sentence as bearing (c is no generator) and answers the run's ticket, and taken, the split is made and the answer is c2093's list, found under W2's predicate and other under its \\not, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS; c3983 answers the same list). c3982's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3982"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [ng-split-verdict-varies]: ngSplitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern, undecided(A:Answer))\n    => ngSplitTake(A ==K unsupported(ticketNonGround())\n                   andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)\n                   andBool splitRead(Cx, lhsTerm(L), T)\n                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),\n                   Cx, Sg, lhsTerm(L), T, A)"
+  replace = "rule [ng-split-verdict-varies]: ngSplitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern, undecided(A:Answer))\n    => ngSplitTake(A ==K unsupported(ticketNonGround())\n                   andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)\n                   andBool splitRead(Cx, lhsTerm(L), T),\n                   Cx, Sg, lhsTerm(L), T, A)"
+
+[[mutation]]
+id = "ng-split-readforms-dropped-taken"
+misunderstanding = "section 4b's split on a verdict that varies by valuation is taken to set a no-junk sentence aside on its base and count alone, the read sentences at its sort left unasked, as if the gate's whole List were section 5b's business only (against k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (b), which section 4b's split takes with the same arguments as rule t423-condnf-var-split, and kk:t423-unstated-fact-conditional-end, settled, (6)(ii), taken at each valuation). The edit passes the labelled rule ng-split-verdict-varies's njKeep no read sentences (kore.k section 4b), so njReadsAt holds there whatever is read. native/controls/c3983-condnfgaps-ng-nojunk-exists-inst-nomodel tells it apart from kore.k: c3981's sentences at D and E beside c2093's text, so the end is nomodel; kore.k holds the no-junk sentence as bearing (inj{E, D}'s one-value sentence is at sort arguments) and answers the run's ticket, and taken, the sentence is set aside, the split is made and the answer is c2093's list, found under W2's predicate and other under its \\not, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS). c3983's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3983"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [ng-split-verdict-varies]: ngSplitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern, undecided(A:Answer))\n    => ngSplitTake(A ==K unsupported(ticketNonGround())\n                   andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)\n                   andBool splitRead(Cx, lhsTerm(L), T)\n                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),\n                   Cx, Sg, lhsTerm(L), T, A)"
+  replace = "rule [ng-split-verdict-varies]: ngSplitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern, undecided(A:Answer))\n    => ngSplitTake(A ==K unsupported(ticketNonGround())\n                   andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)\n                   andBool splitRead(Cx, lhsTerm(L), T)\n                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), .List, cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),\n                   Cx, Sg, lhsTerm(L), T, A)"
 
 [[mutation]]
 id = "c11-closure-none+undefined-rhs-does-not-block-taken"
@@ -1481,6 +1557,14 @@ misunderstanding = "a tie of applying equations of one number whose one-element 
   file = "kore.k"
   find = "rule [t836-apart-tie-no-model]: apartTieBy(true, evNoModel, _) => evNoModelAt(SetItem(writtenFactsNoDen()))"
   replace = "rule [t836-apart-tie-no-model]: apartTieBy(true, evNoModel, _) => evNoModelAt(SetItem(\"kk:t12-eq-priority-owise\"))"
+
+[[mutation]]
+id = "t836-tie-nonexec-not-axiom-taken"
+misunderstanding = "an equation axiom carrying non-executable{}() is read as no sentence of the theory, so it is no member of the tie at its number and the other member's value stands (against k-rust-a8's ruling of 2026-12-01, NOMODELSET2: an apart tie with a non-executable member that is an axiom is still kk:t836-written-facts-no-denotation's no model; non-executable{}() is about a backend's use and no sentence gives it meaning in the theory, kk:t214-eq-nonexec-owise's registry reason; kore.k rule t836-tie-nonexec-axiom). The edit judges only the executable equations at each number (execOnly). native/controls/c4180-nomodelset2-t836-tie-nonexec-axiom kills it by value: e1 f(a) = b and e2 f(a) = c, e2 non-executable, both of 50, b and c apart; its end is nomodel(kk:t836-written-facts-no-denotation), and the mutant answers the finals {b} (d steps to f(a), read as b by e1 alone). Measured (RULINGS2, 2026-12-01: krust 48414cea98 krun of the mutant's kcompile, scratch branch m-rulings2-1 at 1ed3dbd5bf on mac-worker, answer.ts --expect): c4180 {b} against its end; native/controls/c16-t214-nonexec ({c} against {b}) and c4051-audit2-t214-owise-both-read (p(g(a), ..) against p(b, ..)) differ by value too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds))"
+  replace = "judgeLevel(Cx, Sg, Stk, Vs, execOnly(eqsNumbered(Es, Sg, N)), lv(.List, jHolds))"
 
 [[mutation]]
 id = "t836-equality-named-t12"
@@ -2710,7 +2794,7 @@ misunderstanding = "kk:t728-float-exponent's reading field is taken: exponentFlo
 
 [[mutation]]
 id = "t532-argument-order-abscissa-first-taken"
-misunderstanding = "kk:t532-float-atan2's reading abscissa-first of point argument-order (kk:t532-float-atan2/argument-order#abscissa-first; named t532-abscissa-first-taken while t532 had one point) is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. At native/controls/c1003-float-atan2-order atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, the application a residual at c1003's declaration (t532-quarter-turn-declared, FLOATNAN3), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile, KDTFROUNDFIX 2026-12-02): a ticket against a value, no kill by meaning, so the mutant is owed a value killer (READINGS-BASELINE.toml [code_mutant]); once FLOATROUND rounds the quarter turn to the datum nearest pi/2 (t532 (3a), nearest-even), c1003 under it ends {c(false)}"
+misunderstanding = "kk:t532-float-atan2's reading abscissa-first of point argument-order (kk:t532-float-atan2/argument-order#abscissa-first; named t532-abscissa-first-taken while t532 had one point) is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. At native/controls/c1003-float-atan2-order atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, the application a residual at c1003's declaration (t532-quarter-turn-declared, FLOATNAN3), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile, KDTFROUNDFIX 2026-12-02): a ticket against a value, no kill by meaning. Since FLOATROUND the quarter turn is irrational-angle's decided nearest-even (rule t532-irrational-angle-rounding-unread), whose datum kore.k cannot compute, so at c1003 the mutant answers KK-WAVE0-S2-FLOAT-POINT-UNREAD (FLOATROUND2, krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that c1003's text does not reach, desktop, answer.ts --expect): still a ticket, and c1003 is no value killer while kore.k cannot round. native/controls/c3937-floatnan3-atan2-quarter-turn-total kills it by value (FLOATROUND2, the same measurement): its end is at2(1.0, 0.0) under ordinate-first, the quarter turn rounded, {c(1.5707963267948965579989817342720925807952880859375p53x11)}; taken, at2(1.0, 0.0) is the angle of the point (1, 0), a zero of binary64 whose sign no sentence names (rule t532-angle-zero-sign-unnamed, hZeroAny), written as the application, {c(at2(1.0p53x11, 0.0p53x11))}: a zero against a positive number"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)'''
@@ -4306,6 +4390,143 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading rest is taken: t
   find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
   replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hRest'''
 
+# --- JSONS2J (kore.k section 11, kdjson1, kdjsonk): String2JSON's domain ignored, each way. kk:t475-json-
+# string-conversions (settled) states one value at a String written in valid JSON and none at any other
+# (t475 (2), (4), (6)), the strings decided by kk:t838-string2json-valid-text-grammar and
+# kk:t805-json-valid-text-edges (settled); kore.k decides which by jsonValid, its own recogniser of t838's
+# grammar written in K.
+[[mutation]]
+id = "t475-string2json-every-string-valid-taken"
+misunderstanding = "String2JSON is read as having a value at every String, its domain json.md:34-35 (\"Given a string written in valid JSON\") ignored: the unnamed application at a String not written in valid JSON too (against kk:t475-json-string-conversions (6), settled: no value there, \"not defined\", domains.md:14-15; kk:t838-string2json-valid-text-grammar (2), (5), (9)). The edit is at the labelled rule t475-t838-string2json-invalid-no-value (kore.k section 11, JSONS2J, s2jValue), which hookBy and hookUnnamedBy both read. native/controls/c1304-depart-t475-string2json-invalid kills it: s2j(\"NaN\") has no value and the end is {d}; taken, go also steps to c(s2j(\"NaN\")), {c(s2j(\"NaN\")), d}. So do c4103-kdjson1-t838-nested-nan-invalid (\"[NaN]\"), c4104-kdjson1-t838-trailing-comma-invalid (\"[1,]\") and c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), each {d} against {c(s2j(S)), d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue'''
+  replace = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hUnnamed'''
+
+[[mutation]]
+id = "t475-string2json-every-string-invalid-taken"
+misunderstanding = "String2JSON is read as having no value at any String, its domain json.md:34-35 ignored the other way: no value at a String written in valid JSON either (against kk:t475-json-string-conversions (2), (4), settled: one value there, a term no sentence names; kk:t805-json-valid-text-edges (2)-(4)). The edit is at the labelled rule t475-t838-string2json-valid-unnamed (kore.k section 11, JSONS2J, s2jValue), which hookBy and hookUnnamedBy both read. native/controls/c1321-json-string-conversions kills it: s2j(\"null\") is the unnamed application and the end is {c(j2s(null), s2j(\"null\"))}; taken, c of it has no value and go's one rule gives no successor. So do c4100-kdjson1-t805-repeated-names-valid, c4101-kdjson1-t805-lone-surrogate-escape-valid and c4102-kdjson1-t805-past-binary64-valid, each {c(s2j(S)), d} against {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-t838-string2json-valid-unnamed]: s2jValue(true) => hUnnamed'''
+  replace = '''rule [t475-t838-string2json-valid-unnamed]: s2jValue(true) => hNoValue'''
+
+[[mutation]]
+id = "t803-string2json-subsort-only-aside-taken"
+misunderstanding = "String2JSON is read as set aside in kk:t803-json-sort-subsort-only's text, a subsort production Foo < JSON from a sort with a constructor of its own counted as an extension, so the ticket KK-WAVE0-S2-JSON-ARG (against a8's ruling of 2026-12-02: json.md's assumption stands in JSON2String's sentence, 35-37, and String2JSON's, 34-35, carries none, t803 (5); kk:t475-json-string-conversions (7) set both hooks aside only through it, so String2JSON answers as at an unextended text, t475 (2), (4), (6)). The edit is at the labelled rule t475-t803-string2json-subsort-only-unextended (kore.k section 11, JSONS2J, s2jAside). native/controls/c4275-kdjsonk-t803-subsort-only-string2json tells it apart only by a ticket ({c(s2j(\"[1,2]\")), d} against unsupported KK-WAVE0-S2-JSON-ARG), which is no kill: owed a value killer (READINGS-BASELINE.toml [code_mutant]); the reading answers a ticket wherever it differs, so none is in sight"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false'''
+  replace = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => true'''
+
+# --- JSONS2J's recogniser (kore.k section 11, kdjsonk, jsonValid): one mutant per grammar clause of
+# kk:t838-string2json-valid-text-grammar (settled), each a reader that accepts or refuses what t838's
+# clause decides the other way; each killed by value at one of c4170-c4179 (or c4104), where the String
+# the clause decides gains or loses s2j's one value.
+[[mutation]]
+id = "t838-2-one-value-prefix-taken"
+misunderstanding = "A String is read as written in valid JSON when a JSON text begins it, whatever follows: the first value is read and the rest left unread (against kk:t838-string2json-valid-text-grammar (2), settled: a JSON text is whitespace, one value, whitespace, and a value followed by any code point that is not whitespace is none; String2JSON(\"1 2\") has no value). The edit is at the labelled rule t838-2-one-value (jvTop). native/controls/c4173-kdjsonk-t838-one-value kills it: s2j(\"1 2\") has no value and the end is {c(s2j(V)), d}; taken, c(s2j(\"1 2\")) is a final too. So does c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-2-one-value]: jvTop(S, J) => J ==Int lengthString(S)'''
+  replace = '''rule [t838-2-one-value]: jvTop(S, J) => J >=Int 0 andBool J <=Int lengthString(S)'''
+
+[[mutation]]
+id = "t838-3-nbsp-whitespace-taken"
+misunderstanding = "U+00A0 (no-break space) is read as JSON whitespace (against kk:t838-string2json-valid-text-grammar (3), settled: whitespace is U+0020, U+0009, U+000A and U+000D only; String2JSON(\"\\u00A0null\") has no value). The edit is at the labelled rule t838-3-whitespace (jvIsWs). native/controls/c4170-kdjsonk-t838-whitespace kills it: s2j of U+00A0 followed by null has no value and the end is {c(s2j(V)), d}; taken, it has one and c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13'''
+  replace = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13 orBool C ==Int 160'''
+
+[[mutation]]
+id = "t838-4-bom-whitespace-taken"
+misunderstanding = "A byte order mark U+FEFF is read as ignorable before a JSON text, as whitespace (RFC 8259's permission to a parser read as the grammar; against kk:t838-string2json-valid-text-grammar (4), settled: U+FEFF is no whitespace and begins no token; String2JSON(\"\\uFEFFnull\") has no value). The edit is at the labelled rule t838-3-whitespace (jvIsWs). native/controls/c4171-kdjsonk-t838-byte-order-mark kills it: s2j of U+FEFF followed by null has no value and the end is {c(s2j(V)), d}; taken, it has one and c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13'''
+  replace = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13 orBool C ==Int 65279'''
+
+[[mutation]]
+id = "t838-5-array-trailing-comma-taken"
+misunderstanding = "A comma after an array's last value is read as allowed (a parser's extension; against kk:t838-string2json-valid-text-grammar (5), settled: values separated by single commas, none after the last; String2JSON(\"[1,]\") has no value). The edit is at the labelled rule t838-5-array-comma (jvArrSepAt): after a comma, ] closes the array. native/controls/c4104-kdjson1-t838-trailing-comma-invalid kills it: s2j(\"[1,]\") has no value and the end is {d}; taken, {c(s2j(\"[1,]\")), d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-5-array-comma]: jvArrSepAt(S, J, C) => jvArrItems(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+  replace = '''rule [t838-5-array-comma]: jvArrSepAt(S, J, C) => jvArr(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+
+[[mutation]]
+id = "t838-5-object-trailing-comma-taken"
+misunderstanding = "A comma after an object's last member is read as allowed (against kk:t838-string2json-valid-text-grammar (5), settled: members separated by single commas, none after the last; String2JSON(\"{\\\"a\\\":1,}\") has no value). The edit is at the labelled rule t838-5-object-comma (jvObjSepAt): after a comma, } closes the object. native/controls/c4172-kdjsonk-t838-object-commas kills it: s2j({\"a\":1,}) has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-5-object-comma]: jvObjSepAt(S, J, C) => jvMembers(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+  replace = '''rule [t838-5-object-comma]: jvObjSepAt(S, J, C) => jvObj(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+
+[[mutation]]
+id = "t838-6-leading-zero-taken"
+misunderstanding = "A leading zero is read as allowed before further digits (against kk:t838-string2json-valid-text-grammar (6), settled: the integer component is 0 or a digit 1-9 followed by digits, \"Leading zeros are not allowed\"; String2JSON(\"01\") has no value). The edit is at the labelled rule t838-6-int-zero (jvInt): digits are read after a 0. native/controls/c4174-kdjsonk-t838-leading-zero kills it: s2j(\"01\") has no value and the end is {c(s2j(\"-0\")), d}; taken, c(s2j(\"01\")) is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-6-int-zero]: jvInt(S, I, C) => jvFrac(S, I +Int 1) requires C ==Int 48'''
+  replace = '''rule [t838-6-int-zero]: jvInt(S, I, C) => jvFrac(S, jvDigits(S, I +Int 1)) requires C ==Int 48'''
+
+[[mutation]]
+id = "t838-6-fraction-digit-optional-taken"
+misunderstanding = "A fraction is read as a decimal point and any number of digits, none included (against kk:t838-string2json-valid-text-grammar (6), settled: a point and one or more digits; \"1.\" is no JSON text). The edit is at the labelled rule t838-6-fraction (jvFrac). native/controls/c4175-kdjsonk-t838-fraction-exponent kills it: s2j(\"1.\") has no value and the end is {c(s2j(V)), d}; taken, c(s2j(\"1.\")) is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-6-fraction]: jvFrac(S, I) => jvExp(S, jvDigits1(S, I +Int 1))'''
+  replace = '''rule [t838-6-fraction]: jvFrac(S, I) => jvExp(S, jvDigits(S, I +Int 1))'''
+
+[[mutation]]
+id = "t838-6-exponent-digit-optional-taken"
+misunderstanding = "An exponent is read as e or E, an optional sign and any number of digits, none included (against kk:t838-string2json-valid-text-grammar (6), settled: one or more digits; \"1e+\" is no JSON text). The edit is at the labelled rule t838-6-exponent-digits (jvExpDigits). native/controls/c4175-kdjsonk-t838-fraction-exponent kills it: s2j(\"1e+\") has no value and the end is {c(s2j(V)), d}; taken, c(s2j(\"1e+\")) is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-6-exponent-digits]: jvExpDigits(S, I) => jvDigits1(S, I)'''
+  replace = '''rule [t838-6-exponent-digits]: jvExpDigits(S, I) => jvDigits(S, I)'''
+
+[[mutation]]
+id = "t838-7-control-unescaped-taken"
+misunderstanding = "A control character U+0000 to U+001F is read as allowed unescaped in a string (against kk:t838-string2json-valid-text-grammar (7), settled: those code points MUST be escaped; String2JSON(\"\\\"a\\tb\\\"\") has no value). The edit is at the labelled rule t838-7-control-escaped (jvStrAt). native/controls/c4176-kdjsonk-t838-control-character kills it: s2j of a string holding a tab has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-7-control-escaped]: jvStrAt(_, _, C) => -1 requires C >=Int 0 andBool C <Int 32'''
+  replace = '''rule [t838-7-control-escaped]: jvStrAt(S, I, C) => jvStr(S, I +Int 1) requires C >=Int 0 andBool C <Int 32'''
+
+[[mutation]]
+id = "t838-7-any-escape-taken"
+misunderstanding = "A reverse solidus followed by any code point is read as an escape (against kk:t838-string2json-valid-text-grammar (7), settled: only \" \\ / b f n r t and u with four hexadecimal digits; String2JSON(\"\\\"\\\\a\\\"\") has no value). The edit is at the labelled rule t838-7-escape-other (jvEsc). native/controls/c4177-kdjsonk-t838-escapes kills it: s2j of the string \\a has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-7-escape-other]: jvEsc(_, _, C) => -1 requires notBool jvEscLetter(C) andBool C =/=Int 117'''
+  replace = '''rule [t838-7-escape-other]: jvEsc(S, J, C) => jvStr(S, J +Int 1) requires notBool jvEscLetter(C) andBool C =/=Int 117'''
+
+[[mutation]]
+id = "t838-7-hex-lowercase-only-taken"
+misunderstanding = "A \\u escape's hexadecimal digits are read in lowercase only (against kk:t838-string2json-valid-text-grammar (7), settled: hexadecimal digits of either case; String2JSON(\"\\\"\\u007f\\\\u00E9\\\\/\\\"\") has one value). The edit is at the labelled rule t838-7-hex-either-case (jvHex). native/controls/c4176-kdjsonk-t838-control-character kills it: s2j of the string with \\u00E9 has one value and the end is {c(s2j(V)), d}; taken, it has none and the end is {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-7-hex-either-case]: jvHex(C) => jvDigit(C) orBool (C >=Int 65 andBool C <=Int 70) orBool (C >=Int 97 andBool C <=Int 102)'''
+  replace = '''rule [t838-7-hex-either-case]: jvHex(C) => jvDigit(C) orBool (C >=Int 97 andBool C <=Int 102)'''
+
+[[mutation]]
+id = "t838-9-infinity-value-taken"
+misunderstanding = "Infinity is read as a value of the grammar (a parser's extension; against kk:t838-string2json-valid-text-grammar (6), (9), settled: Infinity is no number and no value at any depth; String2JSON(\"{\\\"a\\\":Infinity}\") has no value). The edit is at the labelled rule t838-9-no-other-value (jvValueAt's owise). native/controls/c4179-kdjsonk-t838-nested-infinity kills it: s2j({\"a\":Infinity}) has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-9-no-other-value]: jvValueAt(_, _, _) => -1 [owise]'''
+  replace = '''rule [t838-9-no-other-value]: jvValueAt(S, I, _) => jvLit(S, I, "Infinity") [owise]'''
+
+[[mutation]]
+id = "t838-10-literal-case-taken"
+misunderstanding = "The literal name true is read capitalized, True (against kk:t838-string2json-valid-text-grammar (10), settled: true, false and null, lowercase, and no other; String2JSON(\"True\") has no value). The edit is at the labelled rule t838-10-literal-true (jvValueAt). native/controls/c4178-kdjsonk-t838-literal-names-nesting kills it: the end is {c(s2j(\"[true,false,null]\")), c(s2j(N)), d}; taken, s2j(\"True\") has a value and s2j(\"[true,false,null]\") none"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-10-literal-true]: jvValueAt(S, I, C) => jvLit(S, I, "true") requires C ==Int 116'''
+  replace = '''rule [t838-10-literal-true]: jvValueAt(S, I, C) => jvLit(S, I, "True") requires C ==Int 84'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-no-value since KCore's rel58), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
@@ -5607,7 +5828,7 @@ misunderstanding = "A probe, no reading: String2Float of Float2String's string o
 
 [[mutation]]
 id = "t725-nan-builtin-total-taken"
-misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at binary64's NaN are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (5)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's ruling (b) of 2026-12-01: no sentence names a value at a NaN, so the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. The edit is at the rule t725-nan-declared (kore.k, fTot). native/controls/c3936-floatnan3-exp-nan-not-total kills it: exp declared function and not total, under rest the conditioned final d where exp(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile on the desktop, its edit over e5f5c48117, answer.ts --expect, FLOATNAN3; again over 8d6b1629ca, FLOATNAN4) [premise: hooks]"
+misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at binary64's NaN are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (5)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's ruling (b) of 2026-12-01: no sentence names a value at a NaN, so the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. K's declaration is a sentence about the K production; an unnamed value at a KORE symbol needs an existence basis that reaches the text, here basis (e), function{}() together with total{}() written on the text's own declaration (k-rust-a8's ruling of 2026-12-02 05:00, kk:t465), which c3936's text does not write: this kill shows that existence half. The edit is at the rule t725-nan-declared (kore.k, fTot). native/controls/c3936-floatnan3-exp-nan-not-total kills it: exp declared function and not total, under rest the conditioned final d where exp(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile on the desktop, its edit over e5f5c48117, answer.ts --expect, FLOATNAN3; again over 8d6b1629ca, FLOATNAN4) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent'''
@@ -5615,11 +5836,51 @@ misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at binary64's NaN
 
 [[mutation]]
 id = "t725-total-builtin-total-taken"
-misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (4)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's ruling (1) of 2026-12-01 (FLOATNAN4, the premise of its ruling (b)): the real value is irrational and no sentence names a rounding, so no sentence states which Float the result is, the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. The edit is at the rule t725-total-declared (kore.k, fTotAt). native/controls/c3938-floatnan4-exp-number-not-total kills it: exp declared function and not total, under rest the conditioned final d where exp(1.0) is defined; taken, {d} (measured: krust krun of the mutant's own kcompile on the desktop, its edit over 8d6b1629ca, answer.ts --expect: differs, {d}, FLOATNAN4) [premise: hooks]"
+misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum are the unnamed application whatever the evaluated text declares: kk:t725-float-exp-sin-cos-atan's reading unnamed at its point (4), with the one value's existence read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against the decided nearest-even (registry parameter float-exp-sin-cos-atan-rounding; k-rust-a8's ruling of 2026-12-02, FLOATROUND: rounding a computed irrational result is one question across FLOAT): the value is the datum nearest the real value, as at logFloat(2.0). Its kill shows the unnamed half: a decided datum read as a value none names. The existence half (K's declaration read as the text's) is shown by t725-nan-builtin-total-taken's kill (k-rust-a8, 2026-12-02). (Retired by FLOATROUND2 on FLOATNAN4's premise, superseded; restored by COLAND1, 2026-12-02: the edit differs from the end value against value, so it is neither retired nor Unknown.) The edit is at the rule t725-nonzero-rounding-unread (kore.k, fTotAt). native/controls/c4266-floatround-exp-one kills it by value: ex declared total, the end the datum nearest e, {c(2.718281828459045090795598298427648842334747314453125p53x11)}; taken, {c(ex(1.0p53x11))}, the application standing for a value none names (kore.k itself answers KK-WAVE0-S2-FLOAT-POINT-UNREAD there, waived); c4267-c4269 likewise at sin, cos and atan. Where the text declares exp not total (native/controls/c3938-floatnan4-exp-number-not-total) it answers {d}, c3938's end: nearest-even gives the value whatever the declaration says, so the existence half of the reading has no effect at this point; at a NaN, where no rounding row decides, the same reading is t725-nan-builtin-total-taken's, killed by value at native/controls/c3936-floatnan3-exp-nan-not-total (COLAND1: krust 48414cea98 krun of the mutant's own kcompile over the batch's merged kore.k, desktop, answer.ts --expect: differs at c4266, equal at c3938) [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t725-total-declared]: fTotAt(_, false, _) => hDeclSilent'''
-  replace = '''rule [t725-total-declared]: fTotAt(_, false, _) => hUnnamed'''
+  find = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hTicket(ticketFloatPointUnread())'''
+  replace = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hUnnamed'''
+
+[[mutation]]
+id = "t725-unnamed-taken"
+misunderstanding = "kk:t725-float-exp-sin-cos-atan's reading unnamed is taken at its point (4): expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum have the value the declaration gives and no sentence names, read through the evaluated text's own declaration as FLOATNAN4 read them (k-rust-a8's ruling (1) of 2026-12-01, superseded): hDeclSilent, the unnamed application where the text writes the functional axiom, t468's rest (kk:t405-hook-attribute reason (14)) where it writes none, against the decided nearest-even (registry parameter float-exp-sin-cos-atan-rounding; k-rust-a8's ruling of 2026-12-02, FLOATROUND), the datum nearest the real value, as at logFloat(2.0). The edit is at the rule t725-nonzero-rounding-unread (kore.k, fTotAt), which then answers hDeclSilent, the rule t725-total-declared's right side before FLOATROUND. native/controls/c4266-floatround-exp-one kills it by value: ex declared total, the end the datum nearest e; taken, {c(ex(1.0))}, the unnamed application (c4267-c4269 likewise at sin, cos and atan). native/controls/c3938-floatnan4-exp-number-not-total kills it by value too: ex declared function and not total, the end {d} (e rounded is a datum, so c(ex(1.0)) => d applies); taken, rest's conditioned final d under the definedness of ex(1.0), \\and(d, \\ceil(ex(1.0))) (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs at c4266 and c3938) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hTicket(ticketFloatPointUnread())'''
+  replace = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hDeclSilent'''
+
+[[mutation]]
+id = "t532-irrational-angle-rest-taken"
+misunderstanding = "kk:t532-float-atan2's reading rest is taken at its point irrational-angle ((3a)): atan2Float at an irrational angle of the operands t532 rules (a positive ordinate beside a positive abscissa or the positive zero, ordinate-first: pi/2, and arctan(O/A), (1.0, 1.0)'s pi/4 among them) is decided by the evaluated text's own declaration, as FLOATNAN3 read the quarter turn (rule t532-quarter-turn-declared, k-rust-a8's ruling (b) of 2026-12-01) and H2NONE2 read (1.0, 1.0) (its ruling of 2026-12-02 01:40), both superseded: hDeclSilent, the unnamed application where the text writes atan2's functional axiom, t468's rest (kk:t405-hook-attribute reason (14)) where it writes none, against the decided nearest-even (registry parameter float-atan2-irrational-rounding; k-rust-a8's ruling of 2026-12-02, FLOATROUND), the datum nearest the angle, as at logFloat(2.0). The edit is at the rule t532-irrational-angle-rounding-unread (kore.k, fAtan2By). native/controls/c4270-floatround-atan2-one-one kills it by value: at2 not total, the end the datum nearest pi/4; taken, the residual c(at2(1.0, 1.0)) under its definedness. native/controls/c3937-floatnan3-atan2-quarter-turn-total kills it by value too: at2 declared total with its functional axiom, the end the quarter turn rounded, {c(1.5707963267948965579989817342720925807952880859375p53x11)}; taken, the unnamed application {c(at2(1.0p53x11, 0.0p53x11))} (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs at c4270 and c3937) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hTicket(ticketFloatPointUnread())'''
+  replace = '''rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hDeclSilent'''
+
+[[mutation]]
+id = "t141-isnan-unnamed-nan-unnamed"
+misunderstanding = "isNaN at an unnamed-datum NaN result (hNaNAny: t809's decided nan-operand-nan, t837's NaN propagation, t143's abs-nan and zero-divisor NaN) is one Bool no sentence names, the unnamed application, as if leaving the datum (sign and payload) unnamed left its being a NaN unstated too, against isNaN's sentence (domains.md:1541; kk:t141-float-thin-formats (4)): true at every NaN, whichever datum, and the result is stated a NaN of its format (k-rust-a8 2026-12-02, after e1's FLOATNAN-K-2). The edits are at the rule t141-isnan-unnamed-nan-true (kore.k, section 15, unnNaNReadBy), which then reads nothing, and at unnamedThrough (section 11), which then lets isNaN through an unnamed argument as the unnamed application. native/controls/c4271-floatround-rem-nan-isnan-sign kills it by value: {c(true, sg(rm(NaN, 3.0p53x11)))}; taken, {c(isn(rm(NaN, 3.0p53x11)), sg(rm(NaN, 3.0p53x11)))}, isNaN's application in place of true (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs). native/controls/c1340-floatnan-rem-nan-probes (e5) kills it by value too: {c(true, false, sign(rm(NaN, 3.0p53x11)))} against {c(isNaN(rm(NaN, 3.0p53x11)), false, sign(rm(NaN, 3.0p53x11)))} (same measurement) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t141-isnan-unnamed-nan-true]: unnNaNReadBy(false, true, N, M) => hFl(fNaN(N, M))'''
+  replace = '''rule [t141-isnan-unnamed-nan-true]: unnNaNReadBy(false, true, _, _) => hNoRead'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule unnamedThrough(H) => H ==String "FLOAT.sign" orBool H ==String "FLOAT.neg" orBool H ==String "BOOL.not" orBool isKequal(H)'''
+  replace = '''rule unnamedThrough(H) => H ==String "FLOAT.sign" orBool H ==String "FLOAT.neg" orBool H ==String "BOOL.not" orBool isKequal(H) orBool H ==String "FLOAT.isNaN"'''
+
+[[mutation]]
+id = "t296-nan-sign-literal-read"
+misunderstanding = "signFloat at an unnamed-datum NaN result (hNaNAny) reads it as the NaN literal of its format, whose written sign is positive (rule t90-nan-literal-sign-positive), so its value is false, as if the result were that literal, against what the rows giving hNaNAny state (t809's decided nan-operand-nan: a NaN of the operands' format whose sign and payload no sentence names): signFloat names the datum's sign bit (domains.md:1532-1536), which no sentence names there, and signFloat is declared total, so its value is one Bool none names, the unnamed application (kk:t296-total-silent-hook; rule t296-hook-arg-unnamed). The edits are at the rule t296-nan-datum-unread (kore.k, section 15, unnNaNReadBy), which then reads the NaN literal, and at readsUnn, which then reads signFloat's argument back. native/controls/c4271-floatround-rem-nan-isnan-sign kills it by value: {c(true, sg(rm(NaN, 3.0p53x11)))}; taken, {c(true, false)}, a named sign in place of the unnamed one (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs). native/controls/c1340-floatnan-rem-nan-probes (e5) kills it by value too: {c(true, false, sign(rm(NaN, 3.0p53x11)))} against {c(true, false, false)} (same measurement) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-nan-datum-unread]: unnNaNReadBy(false, false, _, _) => hNoRead'''
+  replace = '''rule [t296-nan-datum-unread]: unnNaNReadBy(false, false, N, M) => hFl(fNaN(N, M))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float" orBool H ==String "FLOAT.isNaN"'''
+  replace = '''rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float" orBool H ==String "FLOAT.isNaN" orBool H ==String "FLOAT.sign"'''
 
 [[mutation]]
 id = "t794-role-by-sort-key-taken"

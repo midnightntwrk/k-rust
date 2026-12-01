@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c4170-kdjsonk-t838-whitespace (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4170-KDJSONK-T838-WHITESPACE"
+argument = '''
+Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+nothing of s2j(S). The text's three rewrite axioms are of one priority, none with a requires:
+(1) go => c(s2j(V)), V the String " \t[ 1 ,\n2 ]\r\n" (a space, a tab, [, a space, 1, a space, a comma,
+a line feed, 2, a space, ], a carriage return, a line feed); (2) go => c(s2j(N)), N the String of
+U+00A0 followed by null; (3) go => d. The sorts and symbols are read as at c1304: SortJSON{} by its
+whole name (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), SortString{} by its sort hook,
+and the text's JSON the unextended sort kk:t475-json-string-conversions reads.
+The values. By kk:t838-string2json-valid-text-grammar (3) (settled), JSON's whitespace is U+0020,
+U+0009, U+000A and U+000D, at the text's two ends and before or after a structural character: V is
+whitespace, the array [1,2] with whitespace around each bracket and comma, and whitespace, a JSON text
+(t838 (3) names " \t[ 1 ,\n2 ]\r\n" as one). So s2j(V) is one term no sentence names (t475 (2), (4)),
+and c of it one element. U+00A0 is no whitespace and begins no value, so N is no JSON text (t838's
+statement names String2JSON("\u00A0null"), no value): s2j(N) denotes nothing (t475 (6)), c of it
+nothing (kk:t10-fn-innermost (2)), and (2) gives go no successor (kk:t03-applied-rule-blocks (2)).
+The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors); each is a constructor
+term no left side matches, final (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
+What this control tells. A reader that takes U+00A0 as whitespace (the mutation
+t838-3-nbsp-whitespace-taken) gives s2j(N) a value and ends {c(s2j(V)), c(s2j(N)), d}; one that refuses
+a whitespace code point of the four gives {d} or {c(s2j(N)), d}.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}(" \t[ 1 ,\n2 ]\r\n")))', 'Lbld{}()']

@@ -1,0 +1,75 @@
+# The end the native kore.k must give the control c4190-condnfinj-nojunk-inj-equation-nomodel
+# (README.md, "Controls"; CONDNFINJ, k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a
+# soundness hole, fixed with a witness): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+# native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel's text without inj{E, D}'s one-value
+# sentence: the equation alone puts the injection's values in D.
+module = "C4190-CONDNFINJ-NOJUNK-INJ-EQUATION-NOMODEL"
+argument = '''
+The text. native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel's text without its one-value
+axiom of the injection at E and D: sorts D and E apart from every sort of the run, a constant a of D and
+constants e1 and e2 of E, carrying no attribute, and f : D -> E carrying function{}(); the one-value
+axioms of a, e1 and e2; the equation axiom{R} \equals{E, R}(f(inj{E, D}(X:E)), X:E), inj the symbol
+declared with sortInjection{}(), with no subsort attribute written for any pair; the apart axiom
+\not(\and(e1, e2)); and the no-junk sentence axiom{} \or{D}(a, \bottom{D}()) [constructor{}()]. The
+start is ys(z).
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+holds in a model only where it denotes the whole carrier, so every element of D is in a's, and a's is
+one element (its one-value axiom): D has exactly one element, call it d. No sentence states how many
+values inj{E, D} has at an element of E, and the argument needs none: a symbol applied to the empty
+set denotes the empty set (introduction-to-matching-logic.tex:704-715, kk:t399-inj-coherence-convention
+[ruling.kore] (5) reads the same clause), so where inj{E, D}(x) were empty f(inj{E, D}(x)) would be
+empty, and the equation at X := x, which holds at every valuation, makes it {x}, an element. So
+inj{E, D}(x) is a nonempty set of D's elements at every x of E, that is {d}. At X := x1 in e1's and
+X := x2 in e2's (each one element, their one-value axioms), f applied to {d} is {x1} and is {x2}: x1 =
+x2, an element of e1's and of e2's, which the apart axiom denies. So no model satisfies the text,
+whatever the other sentences, and under every reading of every entry (the argument reads only written
+sentences and no attribute; t399's injectivity convention adds sentences only along a written subsort
+pair, of which there is none, kk:t399-inj-coherence-convention [ruling.kore] (3)-(4)): the end is
+nomodel. Without the no-junk sentence the text has a model (D with an element for each x of E,
+inj{E, D} that element, f its inverse), and its end is c3570's conditioned list.
+The readings, and the id (CONDNFDECIDE, 2026-12-02). "Under every reading" above does not stand: the
+argument uses a's one-value axiom's at-most part (D one element), and kk:t400-ctor-functional's test
+selects a (a symbol sentence, result sort not SortK, no excluded attribute), so that part stands under
+one-value only (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2). Under at-least-one the text has a
+model: D = {d1, d2}, a both, inj{E, D}(x_i) = {d_i}, f(d_i) = {x_i}, e1 = {x1}, e2 = {x2}, and c3570's
+model on the run's sorts (c3570's strict end is itself open on t400). So the strict end is open on t400
+and the no model is the default end. The entry that states it is kk:t836-written-facts-no-denotation:
+written facts demand at one application, f(d), the subsets {x1} and {x2}, which no subset is (its
+reason (3), the construct, and (4a'), the clauses its instances, not its boundary; the apartness
+written, as its narrowing asks; a written one-value sentence's at-most part at a symbol t400 selects
+needed, so under one-value only, as (4a') says). kk:t192-sort-no-constructor states that a carrier is
+not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no model,
+so it is no id of this end (ids are part of the value, NOMODELSET).
+What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] (kore.k, the nomodel checks
+before the start is read) decides this no model by value and answers
+nomodel(kk:t836-written-facts-no-denotation), the default end, before the split gate is reached. The
+gate's history, which no longer reaches this text's answer, follows.
+What kore.k answered before. kore.k did not decide that the text has no model. Before CONDNFINJ its split
+gate (rule [t423-condnf-nojunk-apart]) set the no-junk sentence aside: apart from the fact's element
+closure, a base (a, a valued nullary symbol), no over-count it could see (njNoOther passed inj over as
+a symbol whose result sort is D, and no pair of the subsort relation is written below D), and the one
+read sentence at D, the equation, of a covered form (rule [t423-condnf-nojunk-readforms]); so it split
+on whether ys(z) is ys(w)'s element and answered c3570's conditioned list, a value at a text with no
+model, unsound (krust krun of the CONDNFGAPS kore.k merged with main, CONDNFINJ). Since CONDNFINJ the
+read-forms test also asks that no read sentence apply an injection whose result sort is the no-junk
+sentence's sort (rule [t423-condnf-nojunk-inj]): the equation applies
+inj{E, D}, whose values must lie in D's carrier though no generator need build them, so the sentence is
+held as bearing and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"),
+which is not this end (FLOW.toml's waiver).
+What this control kills. Before CONDNFDECIDE the mutation t423-condnf-nojunk-inj-passed-taken
+(MUTATIONS.toml), which lets an injection into the sort pass the over-count test, answered c3570's
+conditioned list here. Since CONDNFDECIDE the no model is decided before the gate, so that mutation
+answers the default end here too and this control no longer tells it apart (READINGS-BASELINE). It
+kills t192-nojunk-one-collapse-unread only against a ticket (taken, the gate holds the sentence and
+the answer is KK-WAVE0-L3-UNSTATED), which is no kill; c4230 kills it by value.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { constructor-term-value-count = "one-value" }
