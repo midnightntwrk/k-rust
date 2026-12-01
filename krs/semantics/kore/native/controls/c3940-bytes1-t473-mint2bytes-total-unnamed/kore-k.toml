@@ -23,9 +23,6 @@
 #   bear. go, c and d are selected by kk:t400-ctor-functional's test, which reads no constructor{}();
 #   each carries functional{}(), which under kk:t397-functional-attribute-alone's decided
 #   functional-axiom bounds it to one value under either t400 reading (a8's t400 parting test, point 4).
-#   Whether t400's at-least-one together with t397's stated-laws-only parts this end, as it would part
-#   every control whose right side is a kompiled constructor term, is put to k-rust-a8 (BYTES2,
-#   2026-12-01).
 #   What this control tells. The silent point read as having no value even where the one-value axiom is
 #   written (t296-silent-none-unread) gives go no successor under kk:t03-applied-rule-blocks's decided
 #   applied-blocks, {}. c3941 is the same text without the axiom.
