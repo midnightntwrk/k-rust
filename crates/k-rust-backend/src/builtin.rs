@@ -6855,6 +6855,28 @@ mod tests {
         );
     }
 
+    /// `minFloat` or `maxFloat` (`hook`) at `arguments`, two data of one value of which the text
+    /// names neither (`cause`, the entry and clause that say so): left unevaluated, defined, no
+    /// open point, in a default-mode run reading nothing, and the same in no scope.
+    fn assert_min_max_names_neither(hook: &str, arguments: &[Term], cause: &str) {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let check = |outcome: Stoppable<Result<BuiltinResult, BuiltinError>>| match outcome {
+            Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                detail,
+                defined: true,
+                defined_at_defined_arguments: true,
+                point: None,
+            }))) => assert!(detail.contains(cause), "{hook}{arguments:?}: {detail}"),
+            other => panic!("{hook}{arguments:?}: {other:?}"),
+        };
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            check(evaluate_hook(hook, arguments));
+            assert!(scope.readings().is_empty(), "{hook}{arguments:?}");
+        }
+        check(evaluate_hook(hook, arguments));
+    }
+
     /// `hook` at `arguments`, whose value rests on which zero a zero token among them names
     /// (float-zero-literal-sign, kk:t290-float-literal-neg-zero): a default-mode run takes
     /// `written-sign`, records it and gives `expected`, and work in no scope leaves the
@@ -7382,16 +7404,21 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
-        // Were both tokens to name one zero, min and max would be that zero: the evaluator's
-        // -0 and +0 rest on the written signs.
-        for (hook, left, right, expected) in [
-            ("FLOAT.min", "-0.0f", "0.0f", "-0e+00p24x8"),
-            ("FLOAT.max", "-0.0", "0.0", "0e+00p53x11"),
-        ] {
-            assert_written_sign(
+        // A format's two zeros: a zero whose sign the text does not state
+        // (kk:t814-float-max-min-zero (4)), left unevaluated, defined, reading no zero token's
+        // sign. The contrast differs only in the operands being one term twice: that datum, as
+        // written.
+        for (hook, left, right) in [("FLOAT.min", "-0.0f", "0.0f"), ("FLOAT.max", "-0.0", "0.0")] {
+            assert_min_max_names_neither(
                 hook,
                 &[float_term(left), float_term(right)],
-                BuiltinResult::Value(float_term(expected)),
+                "kk:t814-float-max-min-zero (4)",
+            );
+            let twice = [float_term(left), float_term(left)];
+            assert_eq!(
+                evaluate_hook(hook, &twice),
+                Ok(Ok(BuiltinResult::Value(float_term(left)))),
+                "{hook}({left}, {left})"
             );
         }
 
@@ -7418,23 +7445,20 @@ mod tests {
         }
     }
 
-    /// Over a binary32 and a binary64 operand min/max round the exact result once to binary64,
-    /// the operand format that contains the other, whichever operand is the binary32 one. The
-    /// evaluator computes this value in every mode; only the root evaluation outside an execution
-    /// withholds it (`implementation_chosen`). A hook of `MIXED_FORMAT_HOOKS` (the arithmetic
-    /// hooks, kk:t145-float-arith-two-formats) there is the registry's point
-    /// float-arith-mixed-formats instead (`float::mixed_formats`; its cases moved from this
-    /// binary64 value, which no text names: the registry decides `some-value`).
+    /// Over a binary32 and a binary64 operand whose values differ, min/max are the operand of
+    /// smaller (larger) value itself, as written, in its own format, whichever operand is the
+    /// binary32 one (kk:t821-float-max-min-formats (3)). Two operands of one value are two data
+    /// of which the text names neither (t821 (4)): unevaluated, defined, reading nothing, the
+    /// zero beside the other format's zero among them (t821 (5)). A hook of `MIXED_FORMAT_HOOKS`
+    /// (the arithmetic hooks, kk:t145-float-arith-two-formats) there is the registry's point
+    /// float-arith-mixed-formats instead (`float::mixed_formats`).
     #[test]
-    fn float_arithmetic_over_two_formats_rounds_to_the_wider_format() {
+    fn float_min_max_over_two_formats_is_an_operand_in_its_own_format() {
         let cases = [
-            ("FLOAT.max", "0.5f", "0.5", "5.0000000000000000e-01p53x11"),
-            ("FLOAT.max", "0.5", "0.5f", "5.0000000000000000e-01p53x11"),
-            ("FLOAT.max", "0.1f", "2.0", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.max", "2.0", "0.1f", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
-            ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
-            ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
+            ("FLOAT.max", "0.1f", "2.0", "2.0"),
+            ("FLOAT.max", "2.0", "0.1f", "2.0"),
+            ("FLOAT.min", "0.1f", "2.0", "0.1f"),
+            ("FLOAT.min", "2.0", "0.1f", "0.1f"),
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
@@ -7443,15 +7467,16 @@ mod tests {
                 "{hook}({left}, {right})"
             );
         }
-        // Results that rest on which zero a zero token names: the minimum of the two zeros.
-        for (hook, left, right, expected) in [
-            ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
-            ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
+        for (hook, left, right) in [
+            ("FLOAT.max", "0.5f", "0.5"),
+            ("FLOAT.max", "0.5", "0.5f"),
+            ("FLOAT.min", "-0.0f", "0.0"),
+            ("FLOAT.min", "0.0", "-0.0f"),
         ] {
-            assert_written_sign(
+            assert_min_max_names_neither(
                 hook,
                 &[float_term(left), float_term(right)],
-                BuiltinResult::Value(float_term(expected)),
+                "kk:t821-float-max-min-formats (4)",
             );
         }
         // Comparisons need no destination: they compare the exact values.
@@ -8563,13 +8588,20 @@ mod tests {
     /// determined (kk:t821-float-max-min-formats (3), (4); `float::min_max_two_formats`).
     #[test]
     fn min_and_max_choose_no_value() {
+        const ONE_FORMAT: &str = "kk:t814-float-max-min-zero (4)";
+        const TWO_FORMATS: &str = "kk:t821-float-max-min-formats (4)";
+        for (hook, left, right, cause) in [
+            ("FLOAT.min", "0.0", "-0.0", ONE_FORMAT),
+            ("FLOAT.min", "-0.0", "0.0", ONE_FORMAT),
+            ("FLOAT.max", "-0.0", "0.0", ONE_FORMAT),
+            ("FLOAT.max", "0.0", "-0.0", ONE_FORMAT),
+            ("FLOAT.min", "0.0f", "-0.0f", ONE_FORMAT),
+            ("FLOAT.max", "-0.0f", "0.0f", ONE_FORMAT),
+            ("FLOAT.min", "0.0f", "-0.0", TWO_FORMATS),
+        ] {
+            assert_min_max_names_neither(hook, &[float_term(left), float_term(right)], cause);
+        }
         for (hook, left, right) in [
-            ("FLOAT.min", "0.0", "-0.0"),
-            ("FLOAT.min", "-0.0", "0.0"),
-            ("FLOAT.max", "-0.0", "0.0"),
-            ("FLOAT.max", "0.0", "-0.0"),
-            ("FLOAT.min", "0.0f", "-0.0f"),
-            ("FLOAT.max", "-0.0f", "0.0f"),
             ("FLOAT.min", "1.0", "-0.0"),
             ("FLOAT.min", "NaN", "0.0"),
             ("FLOAT.max", "0.0", "0.0"),
@@ -8593,13 +8625,11 @@ mod tests {
                 "FLOAT.add(0.0, -0.0) = {zero}"
             );
         }
-        for (left, right) in [("0.0f", "-0.0"), ("0.0f", "1.0")] {
-            assert_eq!(
-                chosen_class("FLOAT.min", &[float_term(left), float_term(right)]),
-                None,
-                "minFloat({left}, {right})"
-            );
-        }
+        assert_eq!(
+            chosen_class("FLOAT.min", &[float_term("0.0f"), float_term("1.0")]),
+            None,
+            "minFloat(0.0f, 1.0)"
+        );
     }
 
     /// GAP A1: how many characters a `#read` returns is the file's, as the characters are: the

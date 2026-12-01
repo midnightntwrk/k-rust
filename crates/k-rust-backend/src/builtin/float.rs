@@ -472,9 +472,12 @@ fn min_max_two_formats(
 ///   no open point. No value to compute, so the application is left unevaluated, defined, in
 ///   every mode, as [`min_max_two_formats`] leaves two operands of one value. (Was class
 ///   `signed-zero`, k-rust's `-0.0` for `minFloat` and `+0.0` for `maxFloat` in an execution.)
+/// - One finite term twice (`minFloat(0.0, 0.0)`): one datum under every reading of
+///   kk:t290-float-literal-neg-zero, and the result is that datum (t814 (4), (5)), the operand
+///   as written, so no zero literal's sign is read.
 ///
 /// `None` for every other pair (a NaN or an infinite operand, which t523 (5) and t814 (7) leave
-/// unruled, or two operands of one value that are one datum as read), which [`binary`] and
+/// unruled, or two different terms of one value that are one datum as read), which [`binary`] and
 /// [`generic_binary`] read as before. Nothing here is particular to a format, so every format
 /// the backend reads exactly takes it: binary32 and binary64 from [`binary`], the others from
 /// [`generic_binary`].
@@ -504,6 +507,13 @@ fn min_max_one_format<V: Datum>(
     let smaller_first = match left.order(right)? {
         Ordering::Less => true,
         Ordering::Greater => false,
+        // One term twice names one datum under every reading of which zero a zero literal
+        // names (kk:t814-float-max-min-zero (5)), and the maximum and the minimum of one datum
+        // and itself is that datum (t814 (4), its first case): the operand as written, reading
+        // nothing.
+        Ordering::Equal if arguments[0] == arguments[1] => {
+            return Some(BuiltinResult::Value(arguments[0].clone()));
+        }
         Ordering::Equal => return None,
     };
     let index = usize::from(smaller_first != minimum);
@@ -5908,8 +5918,6 @@ mod tests {
             ("FLOAT.sub", ["1.0p3x4", "1.75p3x4"], "-0.75p3x4"),
             ("FLOAT.add", ["Infinityp3x4", "1.0p3x4"], "Infinityp3x4"),
             ("FLOAT.div", ["1.0p113x15", "4.0p113x15"], "0.25p113x15"),
-            ("FLOAT.min", ["1.5p3x4", "-2.0p3x4"], "-2.0p3x4"),
-            ("FLOAT.max", ["1.5p3x4", "-2.0p3x4"], "1.5p3x4"),
             ("FLOAT.max", ["NaNp3x4", "1.5p3x4"], "1.5p3x4"),
             ("FLOAT.min", ["1.0p11x5", "NaNp11x5"], "1.0p11x5"),
         ];
@@ -5920,6 +5928,19 @@ mod tests {
                     in_mode(mode, || evaluate(hook, &arguments)),
                     Ok((datum(expected), Vec::new())),
                     "{hook}({left}, {right}) {mode:?}"
+                );
+            }
+        }
+        // `minFloat` and `maxFloat` of two values that differ are the operand itself, as written
+        // (kk:t523-float-max-min (2), kk:t814-float-max-min-zero (3)), at this format as at
+        // binary64.
+        for (hook, index) in [("FLOAT.min", 1), ("FLOAT.max", 0)] {
+            let arguments = [float("1.5p3x4"), float("-2.0p3x4")];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((BuiltinResult::Value(arguments[index].clone()), Vec::new())),
+                    "{hook}(1.5p3x4, -2.0p3x4) {mode:?}"
                 );
             }
         }
@@ -5967,8 +5988,8 @@ mod tests {
         }
         // minFloat of the two zeros of a format: a zero whose sign the text does not state
         // (kk:t814-float-max-min-zero (4)), left unevaluated, defined, with no point, in every
-        // mode, as at binary32 and binary64; of two zeros of one sign it is that zero (read at
-        // the zero token's sign, as at binary64).
+        // mode, as at binary32 and binary64; of one zero token twice it is that operand, one datum
+        // whichever zero the token names (t814 (4), (5)), reading nothing.
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             match in_mode(mode, || {
                 evaluate("FLOAT.min", &[float("0.0p3x4"), float("-0.0p3x4")])
@@ -5998,18 +6019,16 @@ mod tests {
             in_mode(ReadingMode::Strict, || evaluate("FLOAT.min", &arguments)),
             Ok((BuiltinResult::Value(arguments[0].clone()), Vec::new()))
         );
+        // Re-expected from the zero read at its token's sign under float-zero-literal-sign's
+        // `written-sign`: one term twice needs no reading.
         let arguments = [float("-0.0p3x4"), float("-0.0p3x4")];
-        let (result, readings) =
-            in_mode(ReadingMode::Default, || evaluate("FLOAT.min", &arguments))
-                .expect("a default-mode run");
-        assert_eq!(result, datum("-0.0p3x4"));
-        assert!(
-            readings
-                .iter()
-                .any(|reading| reading.parameter
-                    == OpenPoint::FLOAT_ZERO_LITERAL_SIGN.parameter_name()),
-            "{readings:?}"
-        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, || evaluate("FLOAT.min", &arguments)),
+                Ok((BuiltinResult::Value(arguments[0].clone()), Vec::new())),
+                "{mode:?}"
+            );
+        }
     }
 
     /// `floorFloat`, `ceilFloat` and `truncFloat` at a format other than binary32 and binary64:
