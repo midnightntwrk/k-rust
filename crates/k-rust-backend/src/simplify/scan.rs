@@ -158,6 +158,10 @@ fn owise_beside_readings(
     Ok(readings)
 }
 
+/// An attempt of one equation at the application [`note_tie`] decides a tie of.
+type SiblingAttempt<'a> = dyn FnMut(&Arc<RewriteRule>) -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>>
+    + 'a;
+
 /// Where `applied`, an equation of the function group `group`, applied at `term` with `result`,
 /// try the siblings after it in `group` with `attempt`, and record a tie when one applies with
 /// a value that shares no element with `result`, one of the two having an element
@@ -209,10 +213,7 @@ fn note_tie(
     result: &Simplification,
     untried: &UntriedGuards<'_>,
     from: crate::path_facts::Marker,
-    attempt: &mut dyn FnMut(
-        &Arc<RewriteRule>,
-    )
-        -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>>,
+    attempt: &mut SiblingAttempt<'_>,
 ) -> SimplifyResult<()> {
     let ground = |value: &Simplification| {
         value.is_unconditional() && value.term.attributes().variables.is_empty()
@@ -1353,6 +1354,7 @@ mod tests {
                             known_predicates: &[],
                             options: SimplificationOptions::default(),
                             excluded,
+                            path_condition_empty: true,
                         },
                     );
                 },
