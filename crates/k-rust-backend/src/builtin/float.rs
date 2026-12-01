@@ -2234,7 +2234,8 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// operand they read float-arith-nan-operand after it ([`at_two_formats`]), which needs no
 /// power computed. At one format a NaN operand is that row's point too
 /// (kk:t837-float-arith-nan-operand), read as [`nan_operand_at_one_format`] says: under the
-/// default `nan-propagates` the power is the format's NaN, at the unit pairs `NaN ^Float 0.0`,
+/// default `nan-propagates` the power is a NaN of the format, its datum unnamed, at the unit
+/// pairs `NaN ^Float 0.0`,
 /// `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason). Every other
 /// application is one t535 and t826 rule nothing of (their reasons (5)) and no registry parameter
 /// names: a zero operand, a negative exponent, a negative base at an exponent that is no integer
