@@ -1752,7 +1752,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `signed-zero`,
+/// values": `order`, `item`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `rangemap-order`, `float-spelling`, `json-term`, `json-edge-term`, `json-text`, `literal`). For
 /// `fresh-association`, the
@@ -6222,8 +6222,6 @@ mod tests {
         let classes = [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::FloatDestination,
-            ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
             ChosenClass::FreshAssociation,

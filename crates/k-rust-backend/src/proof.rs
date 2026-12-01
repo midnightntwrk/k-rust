@@ -71,11 +71,11 @@ use crate::{
         HaltReason, IndeterminateReason, Pattern, RecoveredMatch, Refutation, RemainderBranch,
         RewriteResult, Sibling, TraceEntry, TraceKind, Truth, UndecidedCause, UndecidedStep,
         UndefinedDecision, UndefinedGroup, UndefinedPart, collection_unification_definedness,
-        conjunctively_contains_alpha_equivalent, decide_undefined_step, entry_undefined_part,
-        predicates_truth, quantify_introduced_variables, recover_indeterminate_match,
-        rewrite_step_sequential_tracking_dropped, rewrite_step_sequential_with_options,
-        rewrite_step_with_options, sibling_undefined_parts, simplify_leaf_pattern,
-        solver_refutation, substitute_predicates, successor_undefinedness,
+        conjoins_bottom, conjunctively_contains_alpha_equivalent, decide_undefined_step,
+        entry_undefined_part, polled_phase, predicates_truth, quantify_introduced_variables,
+        recover_indeterminate_match, rewrite_step_sequential_tracking_dropped,
+        rewrite_step_sequential_with_options, rewrite_step_with_options, sibling_undefined_parts,
+        simplify_leaf_pattern, solver_refutation, substitute_predicates, successor_undefinedness,
     },
     simplify::{
         ContradictedTotal, DEFAULT_MAX_SIMPLIFICATION_ITERATIONS, SimplificationError,
@@ -905,12 +905,21 @@ fn search_claim(
             }};
         }
         finish_if_interrupted!();
-        let simplified_constraints = match simplify_predicates_with_solver(
-            definition,
-            &state.pattern.constraints,
-            &[],
-            SimplificationOptions::keep_partial(options.max_simplification_iterations),
-            solver,
+        // A point either phase stopped at without raising it is polled (`polled_phase`): the
+        // state's normal form may differ between the readings, so the state stops there unless
+        // the phase refutes it, which holds in every reading.
+        let simplified_constraints = match polled_phase(
+            &state.pattern.term,
+            || {
+                simplify_predicates_with_solver(
+                    definition,
+                    &state.pattern.constraints,
+                    &[],
+                    SimplificationOptions::keep_partial(options.max_simplification_iterations),
+                    solver,
+                )
+            },
+            |constraints| predicates_truth(constraints) == Truth::False,
         ) {
             Ok(simplified_constraints) => simplified_constraints,
             Err(stop) => publish_stop!(stop.into_cause()),
@@ -928,12 +937,18 @@ fn search_claim(
         if predicates_truth(&state.pattern.constraints) == Truth::False {
             record_bottom!(None);
         }
-        let simplified = match simplify_with_solver(
-            definition,
+        let simplified = match polled_phase(
             &state.pattern.term,
-            &state.pattern.constraints,
-            SimplificationOptions::keep_partial(options.max_simplification_iterations),
-            solver,
+            || {
+                simplify_with_solver(
+                    definition,
+                    &state.pattern.term,
+                    &state.pattern.constraints,
+                    SimplificationOptions::keep_partial(options.max_simplification_iterations),
+                    solver,
+                )
+            },
+            conjoins_bottom,
         ) {
             Ok(simplified) => simplified,
             Err(stop) => publish_stop!(stop.into_cause()),
@@ -2529,16 +2544,41 @@ fn apply_claim(
 ) -> Stoppable<ClaimApplication> {
     let mut instance = None;
     let mut overloaded = None;
-    let application = apply_claim_noting_instance(
-        definition,
-        claim,
-        subject,
-        options,
-        solver,
-        fresh_counter,
-        &mut instance,
-        &mut overloaded,
-    )?;
+    // A point the application's work stopped at without raising it (a definedness fold, a
+    // solver's domain, an apartness not taken) is polled, as a rule attempt's is
+    // (`rewrite::apply::apply_rule_reporting`): what the application decided may differ between
+    // the readings, so it is withheld at the point, except a claim that does not apply, which
+    // rests on the rest of the work and holds in every reading.
+    let (application, stopped) = crate::open_point::polled(
+        || {
+            apply_claim_noting_instance(
+                definition,
+                claim,
+                subject,
+                options,
+                solver,
+                fresh_counter,
+                &mut instance,
+                &mut overloaded,
+            )
+        },
+        |application| matches!(application, Ok(ClaimApplication::NotApplicable)),
+    );
+    let application = match (application?, stopped) {
+        (
+            raised @ ClaimApplication::Indeterminate(ClaimIndeterminateReason::Simplification(
+                SimplificationError::OpenPoint { .. },
+            )),
+            _,
+        ) => raised,
+        (_, Some(point)) => ClaimApplication::Indeterminate(
+            ClaimIndeterminateReason::Simplification(SimplificationError::OpenPoint {
+                point,
+                term: subject.term.clone(),
+            }),
+        ),
+        (application, None) => application,
+    };
     Ok(match (application, instance, overloaded) {
         (ClaimApplication::NotApplicable, Some(head), _) => ClaimApplication::Indeterminate(
             ClaimIndeterminateReason::UnstatedFact(crate::matching::MissingFact::Injectivity(head)),

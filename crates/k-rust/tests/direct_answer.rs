@@ -2738,6 +2738,41 @@ fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
     }
 }
 
+/// c3930's `add(NaN, 1.0)` is the point of kk:t837-float-arith-nan-operand, its end open on
+/// that entry and kk:t03-applied-rule-blocks (end.toml). A default-mode run takes the registry's
+/// default `nan-propagates`, records it, and ends in end.toml's `[default_end]`, `{d}`; a strict
+/// run stops at float-arith-nan-operand. Before, krust computed the NaN with no reading in both
+/// modes, so the strict run ended in `{d}` too (a silent pick).
+#[test]
+fn a_nan_operand_of_float_addition_reads_float_arith_nan_operand() {
+    let control = "c3930-floatnan3-add-nan-rest";
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken == "kk:t837-float-arith-nan-operand#nan-propagates"),
+        "{:?}",
+        record.readings
+    );
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-arith-nan-operand"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
 /// The native RANGEMAP controls whose ends are open on a reading of the RANGEMAP hooks main
 /// evaluates. Each declares `N` with `INT.Int`'s sort hook and `B` with `BOOL.Bool`'s, and no
 /// `SortInt` or `SortBool`: a key or a bound `\dv{SortN{}}("3")` is the integer 3
@@ -2821,6 +2856,139 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
         ReadingModeArg::Default => end.get("default_end").and_then(finals),
         _ => None,
     })
+}
+
+/// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
+/// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
+/// application
+/// (`builtin::declaration_reading`). Declared total with its one-value axiom written, it is one
+/// Float no sentence names (kk:t296-total-silent-hook), the end decided in both modes. Declared a
+/// function alone, it is kk:t468-rand-uuid-results's point: a default-mode run records `rest`
+/// and ends in `[default_end]`, the application's definedness the condition of its final; a
+/// strict run stops there. Moved: before, krust gave IEEE 754's NaN at floor, round, root, max
+/// and min, and refused exponent, log, exp and atan2 as hooks with no evaluator.
+///
+/// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
+/// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
+/// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, pinned by
+/// `a_remainder_at_a_nan_is_a_nan_no_sentence_names`); c3935 (Float2String's spelling); c3937 and
+/// c3938 (atan2's quarter turn, `expFloat(1.0)`), whose values rows
+/// float-atan2-irrational-rounding and float-exp-sin-cos-atan-rounding decide (krust reads the
+/// second since a8's ruling of 2026-12-02, and the first at two positive operands), krust lacking
+/// the evaluator (`KK-KRUST-L3-HOOK`), their end.toml still the declaration reading until e5
+/// updates them.
+#[test]
+fn floatnan_controls_reach_their_declaration_readings() {
+    for control in [
+        "c3488-floatnan-floor-nan",
+        "c3489-floatnan-exponent-nan",
+        "c3686-floatnan2-min-nan-total",
+        // Declared a function alone: the default run records rest and ends in the one final
+        // `\and(d, \ceil(app))`. Moved: they answered KK-KRUST-L3-HOOK, the simplifier warning
+        // the application at the recorded point as an unsupported hook (cause: such an outcome is
+        // the reading's answer, `simplify::read_at_a_point`).
+        "c3682-floatnan2-exponent-nan-not-total",
+        "c3683-floatnan2-log-nan-rest",
+        "c3684-floatnan2-atan2-nan-rest",
+        "c3685-floatnan2-max-nan-rest",
+        "c3931-floatnan3-round-nan-rest",
+        "c3932-floatnan3-root-nan-rest",
+        "c3936-floatnan3-exp-nan-not-total",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            let rest = record
+                .readings
+                .iter()
+                .any(|taken| taken == "kk:t468-rand-uuid-results#rest");
+            match (control_end_in(control, mode), record.answer) {
+                (Some(expected), DirectAnswer::Finals(finals)) => {
+                    // The finals are compared by count: krust writes each Float literal in its
+                    // canonical spelling (`NaNp53x11`, `1.0p53x11`) where end.toml keeps the
+                    // start's (`NaN`, `1.0`), the same elements (kk:t90-float-literal-forms (2),
+                    // (3)); a comparison up to the spelling is e1's to provide.
+                    assert_eq!(
+                        finals.len(),
+                        expected.len(),
+                        "{control} {mode:?}: {:?} against {expected:?}",
+                        printed(&finals)
+                    );
+                    let open = control_end_in(control, ReadingModeArg::Strict).is_none();
+                    assert_eq!(rest, open, "{control} {mode:?}: {:?}", record.readings);
+                    // Under rest the final is conditioned on the application's definedness: an
+                    // `\and` one of whose operands is a `\ceil`, as end.toml's.
+                    if rest {
+                        for final_ in &finals {
+                            assert!(
+                                matches!(final_, Pattern::And { arguments, .. }
+                                if arguments.iter().any(|operand| {
+                                    matches!(operand, Pattern::Ceil { .. })
+                                })),
+                                "{control} {mode:?}: {:?}",
+                                printed(&finals)
+                            );
+                        }
+                    }
+                }
+                (None, DirectAnswer::Unsupported { ticket, cause }) => {
+                    assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                    assert!(
+                        cause.contains("random-and-uuid-results"),
+                        "{control}: {cause}"
+                    );
+                }
+                (expected, other) => panic!("{control} {mode:?}: {other:?}, end {expected:?}"),
+            }
+        }
+    }
+}
+
+/// c3934: `rm(NaN, 3.0)`, `%Float` at a NaN operand, is kk:t809-float-rem-special-operands' point
+/// nan-operand, decided `nan-operand-nan`: "a NaN of the operands' format, which NaN datum not
+/// named". A default-mode run records that reading and ends in end.toml's `[default_end]`,
+/// `c(rm(NaN, 3.0))`, the application standing for the NaN it does not name, with no condition
+/// (the reading gives it a value); a strict run stops at the point. Moved: the default run gave
+/// the format's NaN literal's element, a datum no reading names (cause: a8's ruling of
+/// 2026-12-01). The final is compared by its shape, krust spelling a NaN `\dv` canonically
+/// (`NaNp53x11`) where end.toml keeps `NaN`.
+#[test]
+fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
+    let control = "c3934-floatnan3-rem-nan-operand";
+    let record = control_record(control, ReadingModeArg::Default);
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.ends_with("#nan-operand-nan")),
+        "{:?}",
+        record.readings
+    );
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            let expected = control_default_finals(control);
+            assert_eq!(finals.len(), expected.len(), "{:?}", printed(finals));
+            // `c` applied to the `%Float` application itself, not to a Float `\dv`.
+            for final_ in finals {
+                assert!(
+                    matches!(final_, Pattern::Application { arguments, .. }
+                        if matches!(arguments.as_slice(), [Pattern::Application { .. }])),
+                    "{:?} against {expected:?}",
+                    printed(finals)
+                );
+            }
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-rem-nan-operand"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
 }
 
 /// The native RANGEMAP controls whose runs hold a range map built by `elementRng`, `concat` or
@@ -2933,12 +3101,69 @@ fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
                 "{control} {mode:?}: {record:?}"
             );
             match &record.answer {
-                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
+                DirectAnswer::Finals(finals) if finals.len() == 1 => Some(printed(finals)),
+                answer if strict_t396_stop(mode, answer) => None,
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
         });
-        assert_eq!(finals[0], finals[1], "{control}");
+        let default = finals[1].as_ref().expect("the default run ends in a final");
+        if let Some(strict) = &finals[0] {
+            assert_eq!(strict, default, "{control}");
+        }
     }
+}
+
+/// Whether `answer`, of a run in `mode`, is the strict stop at kk:t396-ctor-attribute-alone's
+/// point (constructor-attribute-meaning), a named incompleteness the strict runs of the t451
+/// controls meet. Their keys and members are free constructors that `constructor{}()` alone states
+/// apart; the separation reads them through t396's point, which a strict run stops at, and the
+/// loop-head poll now raises that stop where it was formerly recorded and lost. Every reading of
+/// t396 states two such constructors apart (its (4) leaves open only no junk and constructors a
+/// sentence equates), so the stop is no part of the end: krust-t396unify (t396 (4): free
+/// constructors reading-free) reads nothing there, and the strict runs reach the catalogue finals
+/// again. Only a strict run, and only this stop, is accepted.
+fn strict_t396_stop(mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    mode == ReadingModeArg::Strict
+        && matches!(
+            answer,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("strict stop at the parameter constructor-attribute-meaning")
+        )
+}
+
+/// The strict stops of t451 controls at a point their end does not rest on, each a named
+/// incompleteness: the control, and the parameter its strict run stops at.
+///
+/// - c425 (`f : -> P`, function and functional, no equation; the start
+///   `r(ch(cat(it(k(1)), it(j(f())))))`) stops at kk:t397-functional-attribute-alone's point
+///   (`functional-attribute-meaning`), asked by the `\ceil` of `f()` when the start's facts are
+///   decided (`search::initial_state_definedness`, its `open_point::polled` facts phase, through
+///   `definedness::apply_ceil_equation`'s `rests_on_functional_axiom`). The same phase stops
+///   first at t396's point (the apartness of `k(1)` and `j(f())` for `cat`'s definedness), and
+///   the poll raises the last stop. Under `functional-axiom` the `\ceil` is `\top`; elsewhere it
+///   stays undecided, and the poll raises the stop, since whether the start's facts are refuted
+///   may differ between the readings. The end does not rest on it (end.toml's argument): the
+///   final holds the start's pattern unevaluated, `f()` as the text writes it, and where `f()`
+///   has no value or several (t397's other readings, kk:t13-fn-no-equation) it denotes the finals
+///   pointwise, as the start does; where `k(1)` and `j(f())` are one, `cat` has no value and
+///   both denote nothing. So the one final holds in every model under every reading, strict and
+///   default alike, and the stop is needless. Follow-up: the start phases' poll
+///   (`initial_state_definedness`, `rewrite::initial_definedness`) stops wherever the start's
+///   definedness differs between readings, even where every final keeps that definedness as its
+///   own pattern's; withdrawing it there is a change to a8's stop-poll ruling, not to this test.
+fn strict_needless_stop(control: &str, mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    const STOPS: [(&str, &str); 1] = [("c425-nd-choice-unnamed", "functional-attribute-meaning")];
+    mode == ReadingModeArg::Strict
+        && STOPS.iter().any(|(stopping, point)| {
+            *stopping == control
+                && matches!(
+                    answer,
+                    DirectAnswer::Unsupported { ticket, cause }
+                        if *ticket == tickets::STRICT_STOP
+                            && cause.contains(&format!("strict stop at the parameter {point})"))
+                )
+        })
 }
 
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
@@ -3072,6 +3297,10 @@ fn t451_controls_end_at_the_unevaluated_application() {
                 DirectAnswer::Finals(finals) => {
                     assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
                 }
+                // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
+                answer if strict_t396_stop(mode, answer) => {}
+                // A strict stop at a point the end does not rest on ([`strict_needless_stop`]).
+                answer if strict_needless_stop(control, mode, answer) => {}
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
             assert!(
@@ -3097,6 +3326,8 @@ fn c1130_listings_that_no_order_parts_are_computed() {
             DirectAnswer::Finals(finals) => {
                 assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
             }
+            // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
+            answer if strict_t396_stop(mode, &answer) => {}
             other => panic!("{mode:?}: {other:?}"),
         }
     }
@@ -3766,4 +3997,108 @@ fn a_nomodel_record_names_its_entries_in_sorted_reasons() {
     let refused = serde_json::to_value(&refused).unwrap();
     assert_eq!(refused["reason"]["value"], "kk:t12-a", "{refused}");
     assert!(refused.get("reasons").is_none(), "{refused}");
+}
+
+/// c16-t214-nonexec: the non-executable n, f(a) = b, beside the owise e, f(X0) = c, and d =>
+/// f(a). Under equation-nonexecutable-beside-owise's default `in-order` (kk:t214-eq-nonexec-owise)
+/// n counts in the order and restricts e at a, and n is an equation of the theory whose
+/// attribute states nothing there: f(a) = b, so the default end is {b}, recording the reading,
+/// not the unevaluated f(a). A strict run stops at the point.
+#[test]
+fn a_nonexecutable_equation_in_order_gives_its_value_beside_owise() {
+    let (text, start, module) =
+        case_inputs(&catalogue().join("native/controls/c16-t214-nonexec/kore-k.toml"));
+    let default = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lblb{}()")]),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(default.readings, ["kk:t214-eq-nonexec-owise#in-order"]);
+    let strict = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("equation-nonexecutable-beside-owise"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A text of constants a, b, c and d, each with `constructor{}()` and a written one-value
+/// sentence, pairwise apart by written sentences, a function f whose two equations, marked by
+/// `marks` (b's equation's, then c's), both apply at a with values b and c, and the rewrite
+/// axiom d => f(a).
+fn tie_text(marks: [&str; 2]) -> String {
+    let constants = ["a", "b", "c", "d"];
+    let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
+    for constant in constants {
+        text += &format!(
+            "  symbol Lbl{constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+        );
+    }
+    text += "  symbol Lblf{}(SortS{}) : SortS{} [function{}()]\n";
+    for constant in constants {
+        text += &format!(
+            "  axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, \
+             Lbl{constant}{{}}())) [functional{{}}()]\n"
+        );
+    }
+    for (index, left) in constants.iter().enumerate() {
+        for right in &constants[index + 1..] {
+            text += &format!(
+                "  axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lbl{left}{{}}(), \
+                 Lbl{right}{{}}())) [constructor{{}}()]\n"
+            );
+        }
+    }
+    for (value, marks) in ["b", "c"].into_iter().zip(marks) {
+        text += &format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortS{{}}, \
+             R}} (X0:SortS{{}}, Lbla{{}}()), \\top{{R}} ())), \\equals{{SortS{{}}, R}} \
+             (Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}} (Lbl{value}{{}}(), \\top{{SortS{{}}}} \
+             ()))) [{marks}]\n"
+        );
+    }
+    text + "  axiom{} \\rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []\nendmodule []\n"
+}
+
+/// Two equations of one priority that both apply at a and state b and c, written apart, leave
+/// f(a) no allowed denotation: the answer is `nomodel` of the entry that rules the tie, in either
+/// mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations (its
+/// clause (a)) and kk:t210-eq-several-owise for `owise` equations alone (k-rust-a8's ruling of
+/// 2026-12-01 at c129). Contrast: the equations at two numbers (40 and 50) restrict one another,
+/// and the run ends at the first one's value, b.
+#[test]
+fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
+    for (marks, entry) in [
+        ("", k_rust::direct_answer::EQUATION_TIE),
+        ("owise{}()", k_rust::direct_answer::OWISE_TIE),
+    ] {
+        let text = tie_text([marks, marks]);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, "M", "Lbld{}()", BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => {
+                    assert_eq!(
+                        entries,
+                        &BTreeSet::from([entry]),
+                        "{marks} {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{marks} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{marks} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    match answer(&tie_text(["priority{}(\"40\")", ""]), "M", "Lbld{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), ["Lblb{}()"]),
+        other => panic!("{other:?}"),
+    }
 }

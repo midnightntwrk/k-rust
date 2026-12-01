@@ -4,11 +4,13 @@
 //! float-arith-mixed-formats, decided some-value: the result is a Float of a format no text
 //! names, so a run takes that reading and leaves the application unevaluated as a defined value,
 //! in either evaluation mode, and work in no scope withholds. (Moved: `/Float` was k-rust's
-//! binary64 pick inside an execution, class float-destination, which now names `minFloat` and
-//! `maxFloat` only.)
+//! binary64 pick inside an execution, class float-destination.) `minFloat` and `maxFloat` over two
+//! finite formats' values that differ are the operand they select, in its own format
+//! (kk:t821-float-max-min-formats (3)); at one value they are one of the two data, unnamed (t821
+//! (4)), and at a NaN or an infinity no entry rules them (t821 (7)): unevaluated, no class.
 
 use k_rust_backend::{
-    builtin::UnsupportedHookReason,
+    builtin::{HookOutcome, UnsupportedHookReason, chosen_value},
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
@@ -34,6 +36,8 @@ module MAIN
     [function{}(), hook{}("FLOAT.add")]
   hooked-symbol maxFloat{}(SortFloat{}, SortFloat{}) : SortFloat{}
     [function{}(), hook{}("FLOAT.max")]
+  hooked-symbol minFloat{}(SortFloat{}, SortFloat{}) : SortFloat{}
+    [function{}(), hook{}("FLOAT.min")]
   hooked-symbol gtFloat{}(SortFloat{}, SortFloat{}) : SortBool{}
     [function{}(), hook{}("FLOAT.gt")]
 endmodule []"#;
@@ -84,8 +88,7 @@ fn mixed_pairs() -> Vec<(&'static str, &'static str)> {
 /// records it, in either evaluation mode: it stays unevaluated (no binary64 quotient, not even
 /// inside an execution), without the unsupported-hook warning, and is a defined value: its
 /// `\ceil` holds. Every spelling of each format is read as that format, so none slips past to
-/// be evaluated. Outside a run, `minFloat`'s and `maxFloat`'s binary64 pick, an execution's
-/// only, is not taken either.
+/// be evaluated. Outside a run a mixed `+Float` is not evaluated either.
 #[test]
 fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
     let definition = definition();
@@ -100,10 +103,7 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
                 internal_term(&definition, &source),
                 "{mode:?} {source}: {term:?}"
             );
-            assert!(
-                diagnostics.is_empty(),
-                "{mode:?} {source}: {diagnostics:?}"
-            );
+            assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
             let ceil = with_evaluation(mode, || {
                 unstopped::simplify_predicate_with_solver(
                     &definition,
@@ -124,11 +124,94 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
             );
         }
     }
-    for symbol in ["addFloat", "maxFloat"] {
-        let source = apply(symbol, "0.1f", "0.2");
-        let (term, _) = simplified(&definition, &source);
-        assert_eq!(term, internal_term(&definition, &source), "{source}");
+    let source = apply("addFloat", "0.1f", "0.2");
+    let (term, _) = simplified(&definition, &source);
+    assert_eq!(term, internal_term(&definition, &source), "{source}");
+}
+
+/// kk:t821-float-max-min-formats (3): `maxFloat(1.5f, 1.0)` is `1.5f` and `minFloat(1.5f, 1.0)`
+/// is `1.0`, the operand itself in its own format, in either order and in every evaluation mode,
+/// with no diagnostic: no text leaves it open. (Moved: outside an execution it stayed
+/// unevaluated, k-rust's binary64 widening, class float-destination.) The contrast differs only
+/// in the values: `maxFloat(1.0f, 1.0)`, two data of one value of which the text names neither
+/// (t821 (4)), stays unevaluated as a defined value in every mode, while `maxFloat(Infinityf,
+/// 1.0)` and `maxFloat(NaNf, 1.0)`, which no entry rules (t821 (7)), take the declaration
+/// reading, t468's point.
+/// (Moved: the first was class float-destination, the NaN the operand `1.0`.)
+#[test]
+fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
+    let definition = definition();
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        for (symbol, expected) in [
+            ("maxFloat", "1.50000000e+00p24x8"),
+            ("minFloat", "1.0000000000000000e+00p53x11"),
+        ] {
+            for (left, right) in [("1.5f", "1.0"), ("1.0", "1.5f")] {
+                let source = apply(symbol, left, right);
+                let (term, diagnostics) =
+                    with_evaluation(mode, || simplified(&definition, &source));
+                assert_eq!(
+                    term,
+                    internal_term(&definition, &float(expected)),
+                    "{mode:?} {source}"
+                );
+                assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
+            }
+        }
     }
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        // One value, two data (t821 (4)): unevaluated, defined, so no warning.
+        let source = apply("maxFloat", "1.0f", "1.0");
+        let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+        assert_eq!(
+            term,
+            internal_term(&definition, &source),
+            "{mode:?} {source}"
+        );
+        assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
+        // A NaN or an infinity at two formats, unruled (t821 (7)): the declaration reading
+        // (`builtin::declaration_reading`), kk:t468-rand-uuid-results's point at `maxFloat`,
+        // declared not `total`, which work in no reading scope withholds. (The infinity
+        // re-pinned, cause: a8's ruling (3), 2026-12-02, one format first, where no entry states
+        // min or max at an infinity: it was left unevaluated at no open point.)
+        for source in [
+            apply("maxFloat", "Infinityf", "1.0"),
+            apply("maxFloat", "NaNf", "1.0"),
+        ] {
+            let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+            assert_eq!(
+                term,
+                internal_term(&definition, &source),
+                "{mode:?} {source}"
+            );
+            assert!(
+                !diagnostics.is_empty()
+                    && diagnostics.iter().all(|diagnostic| matches!(
+                        diagnostic,
+                        BackendDiagnostic::UnsupportedHookUnevaluated {
+                            reason: UnsupportedHookReason::Unspecified {
+                                point: Some(point),
+                                ..
+                            },
+                            ..
+                        } if point.parameter_name() == "random-and-uuid-results"
+                    )),
+                "{mode:?} {source}: {diagnostics:?}"
+            );
+        }
+    }
+    // No class at two formats, whatever the values: no execution picks a datum there.
+    let class = |left: &str, right: &str| {
+        let arguments = [
+            internal_term(&definition, &float(left)),
+            internal_term(&definition, &float(right)),
+        ];
+        chosen_value("FLOAT.max", &arguments, HookOutcome::Unknown, false)
+            .map(|chosen| chosen.class)
+    };
+    assert_eq!(class("1.0f", "1.0"), None);
+    assert_eq!(class("1.5f", "1.0"), None);
+    assert_eq!(class("NaNf", "NaN"), None);
 }
 
 /// Work in no reading scope withholds at a mixed `/Float`, in either evaluation mode: the
@@ -213,6 +296,8 @@ module MAIN
   hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
   hooked-symbol addFloat{{}}(SortFloat{{}}, SortFloat{{}}) : SortFloat{{}}
     [function{{}}(), hook{{}}("FLOAT.add")]
+  hooked-symbol maxFloat{{}}(SortFloat{{}}, SortFloat{{}}) : SortFloat{{}}
+    [function{{}}(), hook{{}}("FLOAT.max")]
   hooked-symbol int2Float{{}}(SortInt{{}}, SortInt{{}}, SortInt{{}}) : SortFloat{{}}
     [function{{}}(), hook{{}}("FLOAT.int2float")]
   hooked-symbol rootFloat{{}}(SortFloat{{}}, SortInt{{}}) : SortFloat{{}}
@@ -284,7 +369,9 @@ fn the_load_reads_the_formats_of_a_deep_float_chain_in_linear_time() {
 /// A degree of 0 or below, an even root of a negative value or of `-0.0`, a degree the form does
 /// not fix and an even root of a radicand whose sign the form does not fix are outside-domain in
 /// some model, where every `Float`, of either format, is a value, so their sum with a binary64
-/// operand is not named.
+/// operand is not named. So is a root of a NaN (`rootFloat(NaNf, 2)`): no sentence states a value
+/// there, only the declaration constrains the application, and the Float it is may be of any
+/// format (`builtin::evident_format`; moved, cause FLOATNAN-K-3: it was named, binary32).
 #[test]
 fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
     let unknown = format!("int2Float{{}}(seed{{}}(), {}, {})", int("24"), int("8"));
@@ -319,5 +406,36 @@ fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
         })
         .collect::<Vec<_>>();
     named.sort();
-    assert_eq!(named, ["even", "evennan", "evenzero", "odd", "oddunknown"]);
+    assert_eq!(named, ["even", "evenzero", "odd", "oddunknown"]);
+}
+
+/// The load names no `maxFloat` over two formats: its declaration takes every pair of floats and
+/// its value is one of the operands (kk:t523-float-max-min (2)), so it is no ill-formed use, and
+/// its result has no evident format, which one of the two is not fixed by the form (`mixed`,
+/// `sum`). (Moved: `maxFloat` over two evident formats was named.) The contrast differs only in
+/// the formats agreeing: `maxFloat` of two binary32 operands is binary32, so its sum with a
+/// binary64 operand is named (`one`).
+#[test]
+fn the_load_names_no_max_over_two_formats() {
+    let max = |left: &str, right: &str| format!("maxFloat{{}}({}, {})", float(left), float(right));
+    let equations = [
+        ("mixed", max("1.0f", "2.0")),
+        (
+            "sum",
+            format!("addFloat{{}}({}, {})", max("1.0f", "2.0"), float("1.0")),
+        ),
+        (
+            "one",
+            format!("addFloat{{}}({}, {})", max("1.0f", "2.0f"), float("1.0")),
+        ),
+    ];
+    let definition = equations_definition(&equations);
+    assert_eq!(
+        named_mixed(&definition),
+        [(
+            "one".to_owned(),
+            FloatFormat::of(24, 8),
+            FloatFormat::of(53, 11)
+        )]
+    );
 }

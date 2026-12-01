@@ -1174,7 +1174,7 @@ export interface ShortCircuitReading {
 
 /**
  * A claim of the definition an evaluation found contradicted by the definition's own equations,
- * one of three kinds told apart by `claim`:
+ * one of five kinds told apart by `claim`:
  * - `claim: 'total'`: a symbol declared total (or functional) whose equation reduced an
  *   application to defined arguments to bottom, with the fields of `ContradictedTotal`;
  * - `claim: 'preserves-definedness'`: a rule declared so (`ruleId`, `ruleLabel`, `origin`) whose
@@ -1185,12 +1185,27 @@ export interface ShortCircuitReading {
  *   `ruleLabel`, `origin`) that states an application defined (`application`) which an equation
  *   of the definition, applied to it, reduced to bottom (`undefined`: where), with no `symbol` or
  *   `kLabel`.
+ * - `claim: 'equation-tie'`: two function equations of one priority group (`ruleId`,
+ *   `ruleLabel`, `origin`: the first; `tie`: the sibling and both values) that both apply at an
+ *   application (`application`, also `undefined`: it has no allowed denotation) with values that
+ *   share no element, one of them non-empty, with no `symbol` or `kLabel`;
+ * - `claim: 'owise-tie'`: the same, where every equation of the group is marked owise alone.
  * The other fields are `ContradictedClaimFields`.
  */
 export type ContradictedClaim =
   | ({ claim: 'total'; symbol: string; kLabel?: string } & ContradictedClaimFields)
   | ({ claim: 'preserves-definedness' } & ContradictedClaimFields)
   | ({ claim: 'ceil-equation' } & ContradictedClaimFields)
+  | ({ claim: 'equation-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+  | ({ claim: 'owise-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+
+/** The sibling equation of a tie record and the two values: the first equation's, then its. */
+export interface ContradictedTie {
+  otherRuleId: string
+  otherRuleLabel?: string
+  otherOrigin?: RuleOrigin
+  values: Kore[]
+}
 
 /**
  * The fields of a `ContradictedClaim` of any kind. `rewriteRule*` name the rewrite rule whose
@@ -1238,8 +1253,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'float-destination'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'
@@ -4232,7 +4245,8 @@ export interface KoreConstructorMarked {
 
 /**
  * One symbol declaration marked neither function nor constructor that `markFreeConstructors`
- * left so, because a mark of its own shows its applications are evaluated.
+ * left so: a mark of its own shows its applications are evaluated, or its result sort carries a
+ * sort hook, which fixes that sort's elements, whatever other attributes it carries.
  */
 export interface KoreSymbolLeft {
   module: string
@@ -4241,10 +4255,13 @@ export interface KoreSymbolLeft {
   /** The symbol's name. */
   symbol: string
   /**
-   * What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`, `sortInjection`,
-   * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`, `alias-rec`).
+   * What shows it: `hooked-symbol` (the keyword), the name of an attribute of its own (`hook`,
+   * `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`,
+   * `alias-rec`), or `result-sort-hook` (its result sort's `hook` attribute).
    */
   mark: string
+  /** Why it is left, in words, naming the symbol (and for `result-sort-hook` the sort and hook). */
+  reason: string
 }
 
 /**
@@ -4271,7 +4288,8 @@ export interface KoreHypothesisRewrite {
  * distinct elements (`injective`). A declaration with the `hooked-symbol` keyword, or an attribute
  * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
  * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
- * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing
+ * `functional`, `injective`, `cell` (kk:t759-cell-attribute: it states nothing of the symbol) or
+ * marks of how it is written is marked. A second run marks nothing
  * and returns `hypothesis: null`. Only the inserted bytes are new. Throws, naming the sentence,
  * where the text does not parse, where an unmarked declaration carries an attribute the
  * classification does not know, and where a symbol to be marked heads an operand of an `\equals`
@@ -4372,11 +4390,24 @@ export interface KoreShapeConversion {
   applied: KoreShapeAdded[]
   skipped: KoreNoJunkSkipped[]
   /**
+   * Each symbol marked neither function nor constructor, or anywhere symbol, whose result sort
+   * carries a sort hook, left unmarked (mark `result-sort-hook`), in sentence order. No axiom is
+   * written for it but its functional axiom where its declaration carries `functional{}()`.
+   */
+  left: KoreSymbolLeft[]
+  /**
    * The control's contradicting axiom pairs, reported on every run, a run on `kompileShape`'s own
    * output included (where `applied` is empty): a consumer must not take the control as consistent
    * before they are ruled on.
    */
   contradictions: KoreShapeContradiction[]
+  /**
+   * The readings of the input's attributes taken in what was added, each a catalogue reading id:
+   * `['kk:t397-functional-attribute-alone#functional-axiom']` (functional{}() read as its
+   * functional axiom (t397 default), the entry's default reading) exactly when `applied` names a
+   * symbol of `left` (its functional axiom or that axiom's attribute), else `[]`.
+   */
+  readings: string[]
 }
 
 /**
@@ -4387,7 +4418,8 @@ export interface KoreShapeConversion {
  * and kompile's functional, injectivity, no-confusion and no-junk axioms for it, and for each
  * function marked `total{}()` (hooked or not) the `functional{}()` mark and kompile's functional
  * axiom, in declaration order with the constructors' (a function not marked total is left as it
- * is), so no hypothesis is taken;
+ * is), so no hypothesis is taken beyond the t397 default reading, which `readings` records where
+ * a symbol left at a hooked sort gets the functional axiom its own `functional{}()` states;
  * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
  * marked neither function nor constructor and carrying only attributes a free constructor is
  * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an

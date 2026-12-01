@@ -897,7 +897,7 @@ export interface ShortCircuitReading {
 
 /**
  * A claim of the definition an evaluation found contradicted by the definition's own equations,
- * one of three kinds told apart by `claim`:
+ * one of five kinds told apart by `claim`:
  * - `claim: 'total'`: a symbol declared total (or functional) whose equation reduced an
  *   application to defined arguments to bottom, with the fields of `ContradictedTotal`;
  * - `claim: 'preserves-definedness'`: a rule declared so (`ruleId`, `ruleLabel`, `origin`) whose
@@ -908,12 +908,27 @@ export interface ShortCircuitReading {
  *   `ruleLabel`, `origin`) that states an application defined (`application`) which an equation
  *   of the definition, applied to it, reduced to bottom (`undefined`: where), with no `symbol` or
  *   `kLabel`.
+ * - `claim: 'equation-tie'`: two function equations of one priority group (`ruleId`,
+ *   `ruleLabel`, `origin`: the first; `tie`: the sibling and both values) that both apply at an
+ *   application (`application`, also `undefined`: it has no allowed denotation) with values that
+ *   share no element, one of them non-empty, with no `symbol` or `kLabel`;
+ * - `claim: 'owise-tie'`: the same, where every equation of the group is marked owise alone.
  * The other fields are `ContradictedClaimFields`.
  */
 export type ContradictedClaim =
   | ({ claim: 'total'; symbol: string; kLabel?: string } & ContradictedClaimFields)
   | ({ claim: 'preserves-definedness' } & ContradictedClaimFields)
   | ({ claim: 'ceil-equation' } & ContradictedClaimFields)
+  | ({ claim: 'equation-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+  | ({ claim: 'owise-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+
+/** The sibling equation of a tie record and the two values: the first equation's, then its. */
+export interface ContradictedTie {
+  otherRuleId: string
+  otherRuleLabel?: string
+  otherOrigin?: RuleOrigin
+  values: Kore[]
+}
 
 /**
  * The fields of a `ContradictedClaim` of any kind. `rewriteRule*` name the rewrite rule whose
@@ -961,8 +976,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'float-destination'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'

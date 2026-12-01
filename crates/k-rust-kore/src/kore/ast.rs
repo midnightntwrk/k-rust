@@ -21,15 +21,19 @@ use smallvec::SmallVec;
 #[derive(Clone)]
 pub struct KoreString {
     bytes: Arc<[u8]>,
-    /// `None` for a value whose literal wrote no raw character, or that was not read from KORE
-    /// text; one pointer, so the common case costs no more than a flag.
+    /// `None` for a value whose literal wrote no raw character and that is not wide, or that was
+    /// not read from KORE text; one pointer, so the common case costs no more than a flag.
     raw: Option<Arc<RawWritten>>,
 }
 
 /// The characters outside printable ASCII a literal wrote as themselves, in the order of the
 /// literal, each as (the offset in the payload of the first byte that stores its code point, the
-/// character). Never empty.
-struct RawWritten(Box<[(usize, char)]>);
+/// character), and whether the value is wide ([`KoreString::is_wide`]). Present only when the
+/// first is not empty or the second holds.
+struct RawWritten {
+    written: Box<[(usize, char)]>,
+    wide: bool,
+}
 
 impl KoreString {
     pub fn from_bytes(value: impl Into<Arc<[u8]>>) -> Self {
@@ -46,10 +50,41 @@ impl KoreString {
         if written.is_empty() {
             return self;
         }
+        let wide = self.is_wide();
         Self {
-            raw: Some(Arc::new(RawWritten(written.into_boxed_slice()))),
+            raw: Some(Arc::new(RawWritten {
+                written: written.into_boxed_slice(),
+                wide,
+            })),
             ..self
         }
+    }
+
+    /// The literal of a domain value of `SortBytes` holding a code point above U+00FF, whose
+    /// code points `text` is: its payload is their UTF-8, marked wide. A `Bytes` payload stores
+    /// one byte per code point, and a code point above U+00FF names no byte, so such a text has
+    /// no payload of that encoding; it is still a string, and a `\dv` of any string is KORE.
+    /// The mark takes part in equality, order and hashing, so a wide value is never equal to
+    /// the `Bytes` payload of the same bytes (`"Ā"` is not `"\xc4\x80"`), and every
+    /// reader and printer of a `Bytes` payload reads a wide one as UTF-8
+    /// (`string::LiteralEncoding::code_points`). No byte array is spelled so, so the `BYTES`
+    /// domain names no element by it (kk:t405-hook-attribute reason (12), "The \dv").
+    #[must_use]
+    pub fn wide(text: &str) -> Self {
+        Self {
+            bytes: Arc::<[u8]>::from(text.as_bytes()),
+            raw: Some(Arc::new(RawWritten {
+                written: Box::new([]),
+                wide: true,
+            })),
+        }
+    }
+
+    /// Whether this value is a wide `Bytes` literal ([`Self::wide`]): its payload is the UTF-8
+    /// of its code points, one of them above U+00FF.
+    #[must_use]
+    pub fn is_wide(&self) -> bool {
+        self.raw.as_deref().is_some_and(|raw| raw.wide)
     }
 
     /// Each character outside printable ASCII (U+0020 to U+007E) that the literal this value was
@@ -59,7 +94,7 @@ impl KoreString {
     /// (JSON, binary KORE, or built).
     #[must_use]
     pub fn raw_written(&self) -> &[(usize, char)] {
-        self.raw.as_deref().map_or(&[], |written| &written.0)
+        self.raw.as_deref().map_or(&[], |raw| &raw.written)
     }
 
     pub fn as_bytes(&self) -> &[u8] {
@@ -86,7 +121,7 @@ impl KoreString {
 
 impl PartialEq for KoreString {
     fn eq(&self, other: &Self) -> bool {
-        self.bytes == other.bytes
+        self.bytes == other.bytes && self.is_wide() == other.is_wide()
     }
 }
 
@@ -100,13 +135,16 @@ impl PartialOrd for KoreString {
 
 impl Ord for KoreString {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.bytes.cmp(&other.bytes)
+        self.bytes
+            .cmp(&other.bytes)
+            .then_with(|| self.is_wide().cmp(&other.is_wide()))
     }
 }
 
 impl std::hash::Hash for KoreString {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.bytes.hash(state);
+        self.is_wide().hash(state);
     }
 }
 

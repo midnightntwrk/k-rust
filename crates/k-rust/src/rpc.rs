@@ -4367,8 +4367,7 @@ endmodule
     /// unevaluated. With `"evaluation-mode": "execution"` it is still unevaluated: `/Float` is a
     /// hook kk:t145-float-arith-two-formats names, so the run takes and records the registry's
     /// some-value of float-arith-mixed-formats, a Float of a format no text names. (Moved: the
-    /// execution rounded it to binary64, class float-destination, which now names `minFloat` and
-    /// `maxFloat` only.)
+    /// execution rounded it to binary64, class float-destination, since removed.)
     #[test]
     fn execute_leaves_a_mixed_format_float_operation_unevaluated_in_either_mode() {
         let mut service = mixed_float_service();

@@ -296,6 +296,7 @@ mod kink_tier {
                 module: "CONV",
                 observation: &[],
                 classify: &crash_is_a_crash,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -379,6 +380,7 @@ mod kink_tier {
                 module: "CONV",
                 observation: &[],
                 classify: &crash_is_a_crash,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -464,6 +466,7 @@ mod kink_tier {
                 module: "ABSORB",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget,
             };
@@ -544,6 +547,7 @@ mod kink_tier {
                 module: "REMAINDER-RECORD",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -600,6 +604,7 @@ mod kink_tier {
                     module: "GUARDS",
                     observation: &[],
                     classify: &crash_is_a_crash,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };

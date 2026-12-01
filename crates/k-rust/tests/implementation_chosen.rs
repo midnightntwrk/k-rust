@@ -507,29 +507,38 @@ module MAIN
   imports SUBSTITUTION
   syntax Exp ::= KVar | lam(KVar, Exp) [binder] | app(Exp, Exp) | Int
   syntax Pgm ::= mixed(Float) | nan(Float) | b2s(Int) | mz(Float) | sub(Exp, Exp, KVar)
-               | done(KItem)
+               | f2i(Float) | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule mixed(F) => done(minFloat(F, 2.0))
   rule nan(F) => done(signFloat(F /Float F))
   rule b2s(I) => done(Base2String(I, 16))
   rule mz(F) => done(minFloat(F, --Float F))
   rule sub(T, V, X) => done(T[V / X])
+  rule f2i(F) => done(Float2Int(F))
 endmodule
 "#;
 
+/// Values an execution computes at run time from operands the rule binds, and marks.
+///
+/// `sub(..)` (class fresh-name) is the run-time mark. `minFloat` marks nothing:
+/// `mz(0.0)`, `minFloat(0.0, -0.0)`, the format's two zeros, is a zero whose sign the text does
+/// not state, one datum of the two and no open point (kk:t814-float-max-min-zero (4)), left
+/// unevaluated, no pick (moved: class signed-zero, k-rust's `-0.0`, a class since removed);
+/// over two formats (kk:t821-float-max-min-formats) `mixed(0.1f)`, `minFloat(0.1f, 2.0)`, is
+/// `0.1f`, the operand itself (t821 (3)), and `mixed(2.0f)`, `minFloat(2.0f, 2.0)`, two data of
+/// one value, is one of the two, which the text does not name (t821 (4)), left unevaluated, no
+/// pick. (Moved: `mixed(2.0f)` was marked float-destination, k-rust's binary64 operand, a class
+/// since removed.)
 #[test]
 fn float_and_substitution_values_computed_at_run_time_are_marked() {
-    assert_marked(
-        VALUES,
-        "mixed(0.1f)",
-        &[mark("FLOAT.min", "float-destination")],
-    );
+    assert_marked(VALUES, "mixed(2.0f)", &[]);
+    assert_marked(VALUES, "mixed(0.1f)", &[]);
+    assert_marked(VALUES, "mz(0.0)", &[]);
     // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
     // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that
     // NaN is the decided point nan-literal-sign, recorded as `one-positive-nan`, no mark
     // either.
     assert_marked(VALUES, "nan(0.0)", &[]);
-    assert_marked(VALUES, "mz(0.0)", &[mark("FLOAT.min", "signed-zero")]);
     assert_marked(
         VALUES,
         "sub(lam(y, app(x, y)), 1, x)",
@@ -605,9 +614,15 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>()
     };
     for (program, row) in [
-        // `minFloat` of the two zeros is the class signed-zero, whose row is signed-zero.
-        ("mz(0.0)", "signed-zero"),
-        ("mixed(0.1f)", "float-destination"),
+        // `Float2Int` at a tie, "rounds to the nearest integer" naming two there and no tie
+        // rule, is the class float-rounding, whose row is float-rounding (pending). (Moved from
+        // `mz(0.0)`, class signed-zero, since removed: kk:t814-float-max-min-zero (4) leaves
+        // no point there.)
+        ("f2i(2.5)", "float-rounding"),
+        // `substOne` under a binder is the class fresh-name, whose row is fresh-name. (Moved
+        // from `mixed(2.0f)`, class float-destination, since removed: kk:t821-float-max-min-
+        // formats (4) leaves no point there.)
+        ("sub(lam(y, app(x, y)), 1, x)", "fresh-name"),
     ] {
         let (kore, initial) = compile(VALUES, program);
         let result = execute(&kore, &initial, ResultModalityOutput::PathSet);

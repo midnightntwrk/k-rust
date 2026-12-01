@@ -409,6 +409,7 @@ fn tier_one_follows_the_record() {
         difference: Value::Null,
         cause: None,
         open_application: false,
+        ticket: false,
         smt_unknowns: 0,
         decider_smt_unknowns: 0,
         allowance_bytes: None,
@@ -1626,7 +1627,7 @@ mod jobs {
 fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
     let restated = |row: Value| {
         let mut row = row;
-        session::on_selection(&mut row, true);
+        session::on_selection(&mut row);
         row
     };
     let ran = json!([{"program": "p", "outcome": "unknown", "cause": "stack-stop"}]);

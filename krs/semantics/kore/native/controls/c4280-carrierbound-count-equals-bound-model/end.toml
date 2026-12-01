@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c4280-carrierbound-count-equals-bound-model
+# (README.md, "Controls"; CARRIERBOUND): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+# native/controls/c3980-condnfgaps-unread-apart-nomodel's text without the apart axiom of b and c, its
+# start ys(w): the near miss of rule [t842-carrier-bound-nomodel], whose count equals the bound here.
+module = "C4280-CARRIERBOUND-COUNT-EQUALS-BOUND-MODEL"
+argument = '''
+The text. native/controls/c3980-condnfgaps-unread-apart-nomodel's text without its apart axiom
+\not(\and(b, c)): a is written apart from b and from c, and no sentence names b against c. The bound
+axiom{R} \forall{R}(X:D, \forall{R}(Y:D, \forall{R}(Z:D, \or{R}(\equals(X, Y), \equals(Y, Z),
+\equals(X, Z))))) stays: of any three elements of D two are one. The start is ys(w), as at
+native/controls/c4231-condnfdecide-one-elem-not-apart-model.
+The theory has a model under every reading of kk:t400-ctor-functional. D = {1, 2}, a = {1}, b = c =
+{2}, and on the run's sorts c4231's model: the one-value axioms of a, b and c hold (one element each),
+\not(\and(a, b)) and \not(\and(a, c)) hold (a shares no element with b or with c), and the bound holds
+(of any three elements of a two-element carrier two are one: the three-operand \or denotes the union
+of its operands, kk:t745-propositional-connectives-quantifiers (3)(a), settled, and at every valuation
+one equality denotes the whole carrier). No other sentence names D. Under t400's at-least-one the same
+model satisfies the at-least parts. So the sentences at D leave the run its models (they name no
+symbol of the run, and their sort parameter R is that of predicates), and the run from ys(w) steps by
+the rewrite axiom ys(w) => q (no other rewrite axiom), and q steps by none: under the default the end
+is the finals q. Whether ys(w), under at-least-one, has more elements than one bears on the run's sorts
+as at c4231 and c3570, whose strict ends are open on t400; this control's is too.
+kk:t842-carrier-bound-nomodel states no model where more pairwise apart patterns with an element than
+the bound allows are written; here the largest set of a, b and c written pairwise apart is {a, b} (or
+{a, c}), two, which equals the bound, so t842's class is not met, as the model above shows.
+What kore.k answers. Rule [t842-carrier-bound-nomodel] reads the bound (n = 2) and counts the largest
+set of written pairwise apart patterns with a written one-value sentence at D: two, not above two, so
+it does not answer nomodel, and the run steps to q (no split: ys(w) is the rule's left side).
+What this control kills. The mutation t842-carrier-bound-count-reached-taken (MUTATIONS.toml) answers
+no model where the count reaches the bound, as if n apart patterns already exceeded a carrier of n
+elements: taken, two apart patterns against the bound two answer nomodel(kk:t842-carrier-bound-nomodel)
+at a text with a model whose end is q. The mutation t842-carrier-bound-apart-dropped-taken counts every
+pattern with a written one-value sentence, apart or not, as if three names were three elements: taken,
+a, b and c count three, above two, and the answer is nomodel(kk:t842-carrier-bound-nomodel), again at a
+text with a model whose end is q.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+finals = ["Lblq{}()"]
+defaults = { constructor-term-value-count = "one-value" }
