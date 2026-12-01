@@ -21,8 +21,8 @@ at B, declared with hook BYTES.Bytes, \dv{B}("\x05") denotes exactly the byte 5
 (kk:t405-hook-attribute [ruling.kore] (3)), so k(\dv{B}("\x05")) denotes the final in every model,
 and the end is that one final. A \dv needs no symbol of the text, so the value is not unwritable
 although the text declares no symbol hooked BYTES.empty or BYTES.concat (t835 (6)).
-What this control tells. Until kore.k's end writer writes a Bytes value it answers
-KK-WAVE0-S2-BYTES-END here (native/FLOW.toml's waiver of this control). A kore.k that wrote the byte
+What this control tells. kore.k writes the value as its \dv (rule t835-bytes-end-dv; before
+BYTESEND it answered the retired KK-WAVE0-S2-BYTES-END here). A kore.k that wrote the byte
 in another form than its \dv (the bytes of a UTF-8 reading, or the residual i2b(1, 5, LE)) would part
 from this end.
 '''

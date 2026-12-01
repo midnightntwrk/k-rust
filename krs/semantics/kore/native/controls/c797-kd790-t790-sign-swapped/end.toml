@@ -33,8 +33,8 @@ parameter hook-constant-recognition). The symbol is the constant its id names, S
 has no requires, so it applies at go; c(-2) is go's one successor, a c-term no rule rewrites: the
 one final (kk:t06-final-configuration). It holds an Int, written as a \dv of N.
 What this control tells. t790-by-kywd-taken gives {c(65534)}. t790-rest-taken leaves the
-application a residual whose argument holds the Bytes <FF FE>, an end with no written form,
-KK-WAVE0-S2-BYTES-END (G10). Neither is {c(-2)}.
+application a residual whose argument holds the Bytes <FF FE>, written as its \dv since BYTESEND
+(kk:t835-bytes-end-written-form; KK-WAVE0-S2-BYTES-END before). Neither is {c(-2)}.
 The count of the c-term (T400REGEN; a8's t400 parting test 3(a) and 5, 2026-11-30). Under by-id and
 by-kywd go steps to a final c-term, c(-2) or c(65534); under kk:t400-ctor-functional's at-least-one
 c's written one-value axiom keeps its at-least part alone (BE and the two G constants, carrying
