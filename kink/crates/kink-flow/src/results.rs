@@ -1724,6 +1724,13 @@ impl<'a> BaselineRunner<'a> {
                 "the run reached max_depth = {}",
                 self.budget.max_depth.unwrap_or_default()
             )
+        } else if let Some(mark) = leaves.iter().find_map(|leaf| leaf.unwritable.as_ref()) {
+            // A marked leaf is no end the run shows (kink-native `unwritable_reason`), whatever
+            // its halt: the cause names the mark, not a value read of its KORE.
+            format!(
+                "a leaf of the run is not its KORE: {}",
+                kink_native::execution::unwritable_reason(mark)
+            )
         } else if !leaves.is_empty()
             && leaves.iter().all(|leaf| {
                 matches!(
