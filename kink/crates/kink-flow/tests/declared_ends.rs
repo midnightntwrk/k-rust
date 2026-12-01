@@ -2194,11 +2194,11 @@ mod kink_tier {
     /// states no end; the mutant `todo-answers` gives it one, ending `finished` with `<out>` 7.
     /// `todo` stays in O, and kink-campaign's ticket rule makes its pair unknown: no other program
     /// reaches `defer`, so the row is `unknown` (not `survived`), its reason naming the ticket,
-    /// under the default projection and under `accepts` alike; an unknown is no answer
-    /// (`EXIT_UNANSWERED`). Value against value still kills: `print-more` changes what
-    /// `print 3 ;` prints, and `print` kills it. The same ticket on both sides agrees:
-    /// `todo-same` defers `todo 7` to `later(7 +Int 0)`, the same end at the same ticket `KK-7`,
-    /// and every other program agrees, so it is `survived` (a8's ruling, 2026-12-01).
+    /// under the default projection and under `accepts` alike. Value against value still kills:
+    /// `print-more` changes what `print 3 ;` prints, and `print` kills it. The same ticket on both
+    /// sides agrees: `todo-same` defers `todo 7` to `later(7 +Int 0)`, the same end at the same
+    /// ticket `KK-7`, and every other program agrees, so it is `survived` (a8's ruling,
+    /// 2026-12-01); a survivor is a finding (`EXIT_NO`), which outranks the unknown.
     #[test]
     #[ignore = "kink"]
     fn a_ticket_baseline_kills_nothing() {
@@ -2255,7 +2255,8 @@ mod kink_tier {
             (&json!("survived"), &Value::Null),
             "{row:#}"
         );
-        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+        // A survivor is a finding, which outranks an unknown (`exit_join`).
+        assert_eq!(status, EXIT_NO, "{document:#}");
     }
 
     /// A ticket answer is never a kill, on the mutant's side too (a8's ruling, 2026-12-01): the
