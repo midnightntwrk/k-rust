@@ -1570,11 +1570,11 @@ misunderstanding = "t100 (4)'s parametric variant (its (a) or (b) sentence but f
   [[mutation.edit]]
   file = "kore.k"
   find = '''requires Vs =/=K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
-  replace = '''requires false andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
+  replace = '''requires Vs =/=K .KoreSortVars andBool false andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone'''
-  replace = '''requires false andBool unitMark(Sy, At, F) =/=K markNone'''
+  replace = '''requires Vs =/=K .KoreSortVars andBool false andBool unitMark(Sy, At, F) =/=K markNone'''
 
 # --- the order of the errata filter and alias reading (JUDGE) ------------------------------------
 
