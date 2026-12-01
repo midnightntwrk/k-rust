@@ -636,7 +636,12 @@ fn int2mint_and_bitwidth_read_the_width_by_name() {
     use crate::open_point::{NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope};
     // The hooks' evaluator itself, whose failure is the open point's halt.
     let hook = |hook: &str, arguments: &[Term], sort: Option<&Sort>| {
-        crate::builtin::mint::evaluate(hook, arguments, sort, false)
+        crate::builtin::mint::evaluate(
+            hook,
+            arguments,
+            sort,
+            crate::builtin::Totality::Stated(false),
+        )
     };
     let point = OpenPoint::MINT_KORE_WIDTH;
     let by_name = ParameterReading::of(point, "by-name");
@@ -793,7 +798,12 @@ fn a_partial_conversion_at_a_sort_without_a_width_is_random_and_uuid_results_res
     let five = mint_term(8, "5p8");
     // The hooks' evaluator itself, at a symbol not declared `total`.
     let hook = |hook: &str, arguments: &[Term], sort: Option<&Sort>| {
-        crate::builtin::mint::evaluate(hook, arguments, sort, false)
+        crate::builtin::mint::evaluate(
+            hook,
+            arguments,
+            sort,
+            crate::builtin::Totality::Stated(false),
+        )
     };
     let cases: [(&str, &[Term], Option<Sort>); 4] = [
         ("MINT.integer", &[int(5)], Some(no_width)),
