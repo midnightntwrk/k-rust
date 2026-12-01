@@ -665,8 +665,10 @@ id = "t411-outside-step-taken-positive"
 misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is taken at a left side whose set variable occurrences are under symbols and \\and alone: such a rewrite axiom is no rule of K's step and gives no step (against the registry's decided default model-condition, parameter rewrite-free-set-variable: the axiom is a rule of the step, a step an instance of it at some valuation, and its left side's union over the valuations is the left side with each occurrence a fresh element variable; KDALSET, kore.k section 2a). The edit is rule [t411-model-condition-positive], which drops the axiom. native/controls/c404-setvar-lhs-under-symbol kills it (r = c(@X, @X) => b alone, start c(a, b): the default ends {b}; taken, c(a, b) has no rule and ends {c(a, b)}), and so does c653-setvar-lhs-symbol-guard (r beside q = c(X, Y) => e at 60: the default ends {b}, q guarded by r; taken, q steps c(a, b) to e)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => ListItem(nrule(N, renOf(occRen(elemNames(L) |Set elemNames(R), L, 0)), R))'''
-  replace = '''    => .List'''
+  find = '''rule [t411-model-condition-positive]: setVarRule(nrule(N:Num, L:KorePattern, R:KorePattern))
+    => ListItem(nrule(N, renOf(occRen(elemNames(L) |Set elemNames(R), L, 0)), R))'''
+  replace = '''rule [t411-model-condition-positive]: setVarRule(nrule(_:Num, L:KorePattern, R:KorePattern))
+    => .List'''
 
 [[mutation]]
 id = "t411-outside-step-taken-negative"
