@@ -5252,12 +5252,20 @@ misunderstanding = "A probe, no reading: String2Float at a NaN literal's string 
 
 # --- FLOATNAN3 (2026-12-01): the remaining NaN sites (k-rust-a8's rulings (a), (b) and 4).
 [[mutation]]
-id = "t143-arith-nan-propagates-taken"
-misunderstanding = "A second reading, no row yet (reported to KCore): +Float, -Float, *Float and /Float at a NaN literal beside a datum of its format are a NaN of that format whose datum no sentence names (hNaNAny), the propagation the registry's float-zero-divisor and float-rem-nan-operand rows take at /Float by a zero and at %Float, against the declaration reading k-rust-a8 ruled (a) for a point no sentence states: the sum sentence (domains.md:1559) computes values of numbers, a NaN is none (1541), kk:t143-float-special-operands lists what a NaN gives among the values the text states none of, and naming IEEE 754 states no value (kk:t140-float-ieee-references); K declares the four functions and not total (1563-1566), so whether the application has a value is kk:t468-rand-uuid-results's point, decided rest. The edit is at the rule t143-arith-nan-declared (kore.k, fArithNan). native/controls/c3930-floatnan3-add-nan-rest kills it: under rest the conditioned final d where add(NaN, 1.0) is defined; taken, {d} (krust krun of the mutant's own kcompile on mac-worker, answer.ts --expect, FLOATNAN3) [premise: silent]"
+id = "t837-arith-declaration-taken"
+misunderstanding = "+Float, -Float, *Float and /Float at a NaN literal beside a datum of its format are read by the declaration alone (hDeclSilent: the unnamed application where the text writes the symbol's one-value fact, else kk:t468-rand-uuid-results's point, decided rest), the reading FLOATNAN3 took before kk:t837-float-arith-nan-operand had a row, against that entry's decided default nan-propagates (registry parameter float-arith-nan-operand): a NaN of the operands' format, which NaN datum not said. The edit is at the rule t837-arith-nan-propagates (kore.k, fArithNan). native/controls/c3930-floatnan3-add-nan-rest kills it: add declared function and not total, under nan-propagates add(NaN, 1.0) has a value and the end is {d}; taken, rest, the conditioned final d where add(NaN, 1.0) is defined (MEASURE-PENDING) [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-arith-nan-declared]: fArithNan(true, _, _) => hDeclSilent'''
-  replace = '''rule [t143-arith-nan-declared]: fArithNan(true, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  find = '''rule [t837-arith-nan-propagates]: fArithNan(true, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  replace = '''rule [t837-arith-nan-propagates]: fArithNan(true, _, _) => hDeclSilent'''
+
+[[mutation]]
+id = "t837-arith-nan-no-value-taken"
+misunderstanding = "kk:t837-float-arith-nan-operand's reading nan-no-value is taken: +Float, -Float, *Float and /Float have no value at a NaN operand, the operations read as operations of numbers and a NaN outside what each sentence describes (domains.md:1541, 14-15), against the registry's decided default nan-propagates (parameter float-arith-nan-operand): a NaN of the operands' format. The edit is at the rule t837-arith-nan-propagates (kore.k, fArithNan). native/controls/c3930-floatnan3-add-nan-rest kills it: under the default {d}; taken, go's right side denotes nothing and go has no successor (t03's decided applied-blocks), {} (MEASURE-PENDING) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t837-arith-nan-propagates]: fArithNan(true, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  replace = '''rule [t837-arith-nan-propagates]: fArithNan(true, _, _) => hNoValue'''
 
 [[mutation]]
 id = "t468-any-member-taken-round"
@@ -5276,12 +5284,20 @@ misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at r
   replace = '''rule [t522-root-nan-declared]: fRoot(fNaN(_, _), _) => hUnnamed'''
 
 [[mutation]]
-id = "t535-pow-nan-propagates-taken"
-misunderstanding = "A second reading, no row yet (reported to KCore with t143-arith-nan-propagates-taken): ^Float at a NaN literal beside a datum of its format is a NaN of that format whose datum no sentence names (hNaNAny), against the declaration reading k-rust-a8 ruled (a): the sentence (domains.md:1555) computes a power of numbers, kk:t535-float-pow-exact rules positive values only, and no decided row reads ^Float at a NaN; K declares ^Float a function and not total (1563), so whether the application has a value is kk:t468-rand-uuid-results's point, decided rest. The edit is at the rule t535-pow-nan-declared (kore.k, fGapNan). native/controls/c3933-floatnan3-pow-nan-rest kills it: under rest the conditioned final d where pow(NaN, 2.0) is defined; taken, {d} (krust krun of the mutant's own kcompile on mac-worker, answer.ts --expect, FLOATNAN3) [premise: silent]"
+id = "t837-pow-declaration-taken"
+misunderstanding = "^Float at a NaN literal beside a datum of its format is read by the declaration alone (hDeclSilent: the unnamed application where the text writes the symbol's one-value fact, else kk:t468-rand-uuid-results's point, decided rest), the reading FLOATNAN3 took before kk:t837-float-arith-nan-operand had a row, against that entry's decided default nan-propagates (registry parameter float-arith-nan-operand): a NaN of the operands' format, the unit pairs included. The edit is at the rule t837-pow-nan-propagates (kore.k, fGapNan), before the unit pairs are told apart. native/controls/c3933-floatnan3-pow-nan-rest kills it: pow declared function and not total, under nan-propagates pow(NaN, 2.0) has a value and the end is {d}; taken, rest, the conditioned final d where pow(NaN, 2.0) is defined (MEASURE-PENDING) [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t535-pow-nan-declared]: fGapNan(fgPow, true, _, _) => hDeclSilent'''
-  replace = '''rule [t535-pow-nan-declared]: fGapNan(fgPow, true, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  find = '''rule [t837-pow-nan-propagates]: fGapNan(fgPow, true, A, B) => fPowNan(fPowUnit(A, B), A)'''
+  replace = '''rule [t837-pow-nan-propagates]: fGapNan(fgPow, true, _, _) => hDeclSilent'''
+
+[[mutation]]
+id = "t837-unit-power-one-taken"
+misunderstanding = "kk:t837-float-arith-nan-operand's reading unit-power-one is taken: at ^Float's unit pairs (NaN ^Float 0.0, NaN ^Float -0.0, 1.0 ^Float NaN) the power is 1.0 of the operands' format, the value every number in the NaN's place would give, against the registry's decided default nan-propagates (parameter float-arith-nan-operand), which holds at the unit pairs too: no number stands in the NaN's place (the row's reason). The edit is at the rule t837-pow-unit-pair-nan-propagates (kore.k, fPowNan). native/controls/c3939-floatnan4-pow-nan-unit-pair kills it: under the default pow(NaN, 0.0) is a NaN of binary64, not 1.0's element, and c(pow(NaN, 0.0)) is final; taken, it is 1.0, the rule c(1.0) => e meets it, {e} (MEASURE-PENDING) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t837-pow-unit-pair-nan-propagates]: fPowNan(true, A) => hNaNAny(fDatP(A), fDatE(A))'''
+  replace = '''rule [t837-pow-unit-pair-nan-propagates]: fPowNan(true, A) => hFloat(roundFloat(1.0, fDatP(A), fDatE(A)))'''
 
 [[mutation]]
 id = "t809-nan-operand-nan-operand-no-value-taken"

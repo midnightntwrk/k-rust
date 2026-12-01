@@ -16943,9 +16943,10 @@ module KORE-NATIVE
   rule fHeldDat(fNaN(_, _)) => true
   rule fHeldDat(fInf(_, _, _)) => true
   rule fHeldDat(_) => false [owise]
-  // A NaN literal beside a held datum of the same format (FLOATNAN3): the premise of %Float's NaN rule
-  // (t809-nan-operand-nan, whose reading names "the operands' format"); the declaration readings at a
-  // NaN take fNaNPair, no format premise (FLOATNAN4, k-rust-a8's ruling (2) of 2026-12-01). fDatP and
+  // A NaN literal beside a held datum of the same format (FLOATNAN3): the premise of the NaN rules of
+  // +Float, -Float, *Float, /Float and ^Float (kk:t837-float-arith-nan-operand's nan-propagates) and of
+  // %Float (t809's nan-operand-nan), each reading naming "the operands' format" (k-rust-a8's ruling (2)
+  // of 2026-12-01); the declaration readings at a NaN take fNaNPair, no format premise. fDatP and
   // fDatE give a held datum's precision and exponent
   // width, 0 at any other, so the test is defined at every pair.
   syntax Bool ::= fNaNOne(FDat, FDat) [function, total, symbol(fNaNOne)]
@@ -17809,30 +17810,20 @@ module KORE-NATIVE
                 | fArithCls(FCls, FOp, Float, Float)   [function, total, symbol(fArithCls)]
   rule fArith(Op, fVal(X), fVal(Y))
     => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
-  rule fArith(_, A, B) => fArithNan(fNaNPair(A, B), A, B) [owise]
-  // FLOATNAN3 (k-rust-a8's ruling (a) of 2026-12-01): a NaN literal as either operand, the other a datum
-  // kore.k holds (fNaNPair), of its format or of another (FLOATNAN4, k-rust-a8's ruling (2) of
-  // 2026-12-01: a declaration-reading answer needs no format premise, since no sentence states the
-  // value at a NaN whatever the other operand's format), but a NaN dividend at a zero divisor of its
-  // format (t143-zero-divisor-nan-dividend, decided, below: a value the zero-divisor row states, of
-  // that format). No sentence states the sum, difference, product
-  // or quotient at a NaN: the four sentences (1556-1559) compute values of numbers and a NaN is none
-  // (1541); kk:t143-float-special-operands lists what a NaN gives among the values the text states
-  // none of, and no decided row reads +Float, -Float, *Float or /Float at a NaN but the zero divisor's;
-  // naming IEEE 754 states no value (kk:t140-float-ieee-references). So only the declaration constrains
-  // the application: rule t143-arith-nan-declared answers hDeclSilent, decided by the text's own
-  // one-value fact (section 9's declSilentEv). K declares the four functions, not total (1563-1566): at
-  // such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the residual.
-  // A coherent second reading, a NaN of the operands' format (the propagation the registry's
-  // float-zero-divisor and float-rem-nan-operand rows take at /Float by a zero and at %Float), is no
-  // row yet: it is reported to KCore as one, and kept as the mutation t143-arith-nan-propagates-taken.
-  // At two formats the registry's some-value (parameter float-arith-mixed-formats) rests on each pair
-  // having "a result to compute", the format alone open; at a NaN the sentences compute nothing (1541),
-  // so no sentence states the value there either, and the pair takes the same declaration reading
-  // (k-rust-a8's ruling (2): two-format NaN pairs that answer by declaration take the same reading). Any other
-  // pair (a literal kore.k does not hold) keeps the lesser ticket of its operands.
-  syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum, the operands
-  rule [t143-arith-nan-declared]: fArithNan(true, _, _) => hDeclSilent
+  rule fArith(_, A, B) => fArithNan(fNaNOne(A, B), A, B) [owise]
+  // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), but a
+  // NaN dividend at a zero divisor of its format (t143-zero-divisor-nan-dividend, below: t143's
+  // zero-divisor point, which kk:t837-float-arith-nan-operand (5) leaves those two quotients to):
+  // kk:t837-float-arith-nan-operand's point, decided nan-propagates (registry parameter
+  // float-arith-nan-operand; FLOATNAN4, 2026-12-01): a NaN of the operands' format whose datum no
+  // sentence names, hNaNAny (rule t837-arith-nan-propagates). That reading's words name "the
+  // operands' format", two operands of one format, so the rule needs one format (k-rust-a8's ruling (2)
+  // of 2026-12-01: the format premise is what the deciding sentence's words require); operands of two
+  // formats are kk:t145-float-arith-two-formats's (t837 (5)), not read at a NaN here: the lesser ticket.
+  // Alternatives: nan-no-value (t837-arith-nan-no-value-taken), and the declaration reading FLOATNAN3
+  // took before t837's row, hDeclSilent (t837-arith-declaration-taken).
+  syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum of its format, the operands
+  rule [t837-arith-nan-propagates]: fArithNan(true, A, _) => hNaNAny(fDatP(A), fDatE(A))
   rule fArithNan(false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
   rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed
   rule fArithFmt(true, Op, X, Y) => fArithBy(Op ==K fDiv andBool Y ==Float 0.0, Op, X, Y)
@@ -18596,31 +18587,39 @@ module KORE-NATIVE
   syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
   syntax String ::= fGapTk(FGap) [function, total, symbol(fGapTk)]
   rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G)
-  rule fGap(G, A, B) => fGapNan(G, fGapNanAt(G, A, B), A, B) [owise]
-  // A NaN literal as either operand, the other a datum kore.k holds (FLOATNAN3, k-rust-a8's ruling (a)
-  // of 2026-12-01), by the operation; the premise on the formats is what decides the value requires
-  // (FLOATNAN4, k-rust-a8's ruling (2) of 2026-12-01), fGapNanAt:
+  rule fGap(G, A, B) => fGapNan(G, fNaNOne(A, B), A, B) [owise]
+  // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), by
+  // the operation. Each value below is a decided reading whose words name "the operands' format", so
+  // each rule needs one format (k-rust-a8's ruling (2) of 2026-12-01: the format premise is what the
+  // deciding sentence's words require); two formats are kk:t145-float-arith-two-formats's, not read at
+  // a NaN here: the lesser ticket.
   //   - %Float: kk:t809-float-rem-special-operands's point nan-operand, decided nan-operand-nan
-  //     (registry parameter float-rem-nan-operand): "a NaN of the operands' format" whose datum no
-  //     sentence names, hNaNAny (rule t809-nan-operand-nan). The reading's words name one format, the
-  //     operands', so the rule needs the two of one format (fNaNOne); at two formats the pair is
-  //     kk:t145-float-arith-two-formats's, which the reading does not reach: the lesser ticket.
-  //     Alternative: nan-operand-no-value (t809-nan-operand-no-value-taken).
-  //   - ^Float: no sentence states the power at a NaN (kk:t535-float-pow-exact rules positive values;
-  //     the sentence, 1555, computes a power of numbers), and no decided row reads it, so only the
-  //     declaration constrains the application: hDeclSilent, decided by the text's own one-value fact
-  //     (section 9's declSilentEv); K declares ^Float a function, not total (1563): t468's point
-  //     (kk:t405-hook-attribute reason (14)), decided rest (rule t535-pow-nan-declared). A declaration
-  //     reading needs no format premise: beside a held datum of any format (fNaNPair), two formats
-  //     among them (as at fArith). The second reading, a NaN of the format, is reported to KCore with
-  //     +Float's (t535-pow-nan-propagates-taken).
+  //     (registry parameter float-rem-nan-operand): a NaN of the operands' format whose datum no
+  //     sentence names, hNaNAny (rule t809-nan-operand-nan). Alternative: nan-operand-no-value
+  //     (t809-nan-operand-no-value-taken).
+  //   - ^Float: kk:t837-float-arith-nan-operand's point, decided nan-propagates (registry parameter
+  //     float-arith-nan-operand; FLOATNAN4): a NaN of the operands' format whose datum no sentence
+  //     names, hNaNAny (rule t837-pow-nan-propagates), the unit pairs NaN ^Float 0.0, NaN ^Float -0.0
+  //     and 1.0 ^Float NaN included (t837 (4); the default's reason: no number stands in the NaN's
+  //     place), dispatched apart by fPowUnit so that the reading unit-power-one, 1.0 of the format
+  //     there, has a rule of its own to take (t837-unit-power-one-taken; rule
+  //     t837-pow-unit-pair-nan-propagates). Alternative at every pair: the declaration reading FLOATNAN3
+  //     took before t837's row (t837-pow-declaration-taken).
   // Any other pair keeps the lesser ticket.
-  syntax Bool ::= fGapNanAt(FGap, FDat, FDat) [function, total, symbol(fGapNanAt)]   // the operation's NaN premise at the operands
-  rule fGapNanAt(fgRem, A, B) => fNaNOne(A, B)
-  rule fGapNanAt(fgPow, A, B) => fNaNPair(A, B)
-  syntax HVal ::= fGapNan(FGap, Bool, FDat, FDat) [function, total, symbol(fGapNan)]   // the operation, its NaN premise (fGapNanAt), the operands
+  syntax HVal ::= fGapNan(FGap, Bool, FDat, FDat) [function, total, symbol(fGapNan)]   // the operation, a NaN beside a held datum of its format, the operands
+                | fPowNan(Bool, FDat) [function, total, symbol(fPowNan)]   // a unit pair of ^Float, an operand
+  syntax Bool ::= fPowUnit(FDat, FDat) [function, total, symbol(fPowUnit)]   // NaN ^ a zero, or 1.0 ^ NaN
+                | fZeroDat(FDat)      [function, total, symbol(fZeroDat)]
+                | fOneDat(FDat)       [function, total, symbol(fOneDat)]
+  rule fPowUnit(A, B) => (fNaNLit(A) andBool fZeroDat(B)) orBool (fOneDat(A) andBool fNaNLit(B))
+  rule fZeroDat(fVal(F)) => F ==Float 0.0
+  rule fZeroDat(_) => false [owise]
+  rule fOneDat(fVal(F)) => F ==Float 1.0
+  rule fOneDat(_) => false [owise]
   rule [t809-nan-operand-nan]: fGapNan(fgRem, true, A, _) => hNaNAny(fDatP(A), fDatE(A))
-  rule [t535-pow-nan-declared]: fGapNan(fgPow, true, _, _) => hDeclSilent
+  rule [t837-pow-nan-propagates]: fGapNan(fgPow, true, A, B) => fPowNan(fPowUnit(A, B), A)
+  rule [t837-pow-unit-pair-nan-propagates]: fPowNan(true, A) => hNaNAny(fDatP(A), fDatE(A))
+  rule fPowNan(false, A) => hNaNAny(fDatP(A), fDatE(A))
   rule fGapNan(_, false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
   rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0
   rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
