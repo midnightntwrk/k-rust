@@ -4875,6 +4875,29 @@ impl BackendDefinition {
         copy
     }
 
+    /// Test builds: this definition with each constructor of `names` marked as one a written
+    /// sentence equates with a variable of its sort (`SymbolAttributes::equated_with_variable`),
+    /// as the load marks it, so that a clash of two of them rests on
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`
+    /// (`head::ConstructorGround::AttributeOnly`). No text the backend loads writes that sentence
+    /// (`X = c(..)` is no axiom it classifies, ruling a8 2026-12-02: reachable once the
+    /// constructor-headed equation loader is complete), so the path is built here. Only the
+    /// symbol table is marked: a term internalized afterwards carries the mark, while the
+    /// definition's own rules and equations keep the symbols they were loaded with.
+    #[cfg(test)]
+    pub(crate) fn with_constructors_equated_with_variable(&self, names: &[&str]) -> Self {
+        let mut copy = self.clone();
+        for name in names {
+            let symbol = copy
+                .symbols
+                .get_mut(*name)
+                .unwrap_or_else(|| panic!("no symbol {name}"));
+            assert!(symbol.attributes.declares_constructor(), "{name}");
+            Arc::make_mut(symbol).attributes.equated_with_variable = true;
+        }
+        copy
+    }
+
     /// The cells of a configuration whose content no step of the definition reads
     /// (`rewrite::unread_cells`), computed once, on first use.
     pub(crate) fn unread_cells(&self) -> &crate::rewrite::unread_cells::UnreadCells {

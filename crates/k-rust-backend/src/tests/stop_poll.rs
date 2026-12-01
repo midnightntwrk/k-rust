@@ -4,11 +4,18 @@
 //! there, at `open(<parameter>)`. A default-mode run takes the reading, records it, and goes on.
 //!
 //! The probe: a start holding a map whose two keys `k(X)` and `j(Y)` are apart only by the
-//! clash of two constructors that `constructor{}()` alone declares (no written no-confusion
-//! sentence), so whether the map is defined rests on kk:t396-ctor-attribute-alone's reading
-//! `constructors-unless-equated` (`definedness::elements_are_apart_read`). Without it the
-//! definedness walk states the keys' disequality, which holds in every reading, and records a
-//! stop that it raises nowhere.
+//! clash of two constructors a written sentence equates with a variable of their sort
+//! (`SymbolAttributes::equated_with_variable`), so whether the map is defined rests on
+//! kk:t396-ctor-attribute-alone's reading `constructors-unless-equated`
+//! (`head::ConstructorGround::AttributeOnly`, `definedness::elements_are_apart_read`). Without
+//! it the definedness walk states the keys' disequality, which holds in every reading, and
+//! records a stop that it raises nowhere. No text the backend loads writes such a sentence, so
+//! the mark is set on the loaded symbol table
+//! (`BackendDefinition::with_constructors_equated_with_variable`; ruling a8 2026-12-02 keeps
+//! the path, reachable once the constructor-headed equation loader is complete). Over the text
+//! as loaded, `k` and `j` are free constructors no sentence equates, apart in every reading
+//! (t396 (4)): nothing stops and nothing is read
+//! ([`a_clash_of_free_constructors_stops_nothing_and_reads_nothing`]).
 
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -45,12 +52,37 @@ endmodule []
 "#;
 
 /// `wrap({k(X) |-> 1, j(Y) |-> 2})`: the map is defined exactly where its keys differ, which
-/// the clash of `k` and `j` decides only under `constructors-unless-equated`.
+/// the clash of `k` and `j`, equated with a variable ([`load`]), decides only under
+/// `constructors-unless-equated`.
 const START: &str = r#"wrap{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#;
 
-fn load() -> BackendDefinition {
+/// [`DEFINITION`] as the backend loads it: `k` and `j` free constructors (t396 (4)).
+fn load_free() -> BackendDefinition {
     let syntax = parse_definition(DEFINITION).expect("the definition parses");
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+}
+
+/// [`DEFINITION`] with `k` and `j` equated with a variable of their sort, so that their clash
+/// rests on `constructors-unless-equated` alone.
+fn load() -> BackendDefinition {
+    let definition = load_free().with_constructors_equated_with_variable(&["k", "j"]);
+    let start = start(&definition);
+    let crate::term::TermKind::Application { arguments, .. } = start.term.kind() else {
+        panic!("wrap(..): {:?}", start.term);
+    };
+    let crate::term::TermKind::Map { entries, .. } = arguments[0].kind() else {
+        panic!("a map: {:?}", arguments[0]);
+    };
+    let keys = entries.iter().map(|(key, _)| key).collect::<Vec<_>>();
+    let [k, j] = keys.as_slice() else {
+        panic!("two keys: {keys:?}");
+    };
+    assert_eq!(
+        crate::term::head::ConstructorGround::of_differing_roots(k, j),
+        Some(crate::term::head::ConstructorGround::AttributeOnly),
+        "the keys' clash rests on the attribute alone"
+    );
+    definition
 }
 
 fn term(definition: &BackendDefinition, text: &str) -> Term {
@@ -220,4 +252,70 @@ fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopp
         "{:?}",
         leaf.readings()
     );
+}
+
+/// The contrast of the three tests above, the cause of their stops: over [`DEFINITION`] as
+/// loaded, `k` and `j` are free constructors no sentence equates, whose clash holds in every
+/// reading of kk:t396-ctor-attribute-alone (t396 (4)). The start's definedness and the loop
+/// head's constraint are decided reading nothing: in either mode the execution ends stuck on
+/// the start, the search reaches it as a final state, and the loop head steps to `done`, with
+/// no stop and no reading.
+#[test]
+fn a_clash_of_free_constructors_stops_nothing_and_reads_nothing() {
+    let definition = load_free();
+    for reading_mode in [ReadingMode::Strict, ReadingMode::Default] {
+        let executed = execute(
+            &definition,
+            start(&definition),
+            ExecutionOptions {
+                reading_mode,
+                assume_initial_defined: false,
+                ..ExecutionOptions::default()
+            },
+        );
+        let [leaf] = executed.leaves.as_slice() else {
+            panic!("{reading_mode:?}: one leaf: {:#?}", executed.leaves);
+        };
+        assert!(
+            matches!(leaf.halt_reason, HaltReason::Stuck),
+            "{reading_mode:?}: {:#?}",
+            leaf.halt_reason
+        );
+        assert_eq!(leaf.readings(), Vec::new(), "{reading_mode:?}");
+
+        let searched = search_graph(
+            &definition,
+            start(&definition),
+            SearchOptions {
+                search_type: SearchType::Final,
+                reading_mode,
+                ..SearchOptions::default()
+            },
+        );
+        assert!(searched.incomplete.is_empty(), "{:#?}", searched.incomplete);
+        assert_eq!(searched.states.len(), 1, "{:#?}", searched.states);
+        assert_eq!(searched.readings, Vec::new(), "{reading_mode:?}");
+
+        let stepped = execute(
+            &definition,
+            Pattern {
+                term: term(&definition, r#"box{}(cUnit{}())"#),
+                constraints: vec![Predicate::Ceil(term(
+                    &definition,
+                    r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+                ))],
+            },
+            ExecutionOptions {
+                reading_mode,
+                assume_initial_defined: true,
+                ..ExecutionOptions::default()
+            },
+        );
+        let [leaf] = stepped.leaves.as_slice() else {
+            panic!("{reading_mode:?}: one leaf: {:#?}", stepped.leaves);
+        };
+        assert_eq!(leaf.depth, 1, "{reading_mode:?}: {leaf:#?}");
+        assert_eq!(leaf.pattern.term, term(&definition, r#"done{}()"#));
+        assert_eq!(leaf.readings(), Vec::new(), "{reading_mode:?}");
+    }
 }

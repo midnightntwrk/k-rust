@@ -621,8 +621,8 @@ mod tests {
             ) [constructor{}()]
         endmodule []"#;
 
-    /// Two free constructors with no written no-confusion sentence (F2): `a` against `b` is
-    /// apart only by what `constructor{}()` states, kk:t396-ctor-attribute-alone.
+    /// Two free constructors with no written no-confusion sentence (F2) and none that equates
+    /// them: `a` against `b` is apart in every reading of kk:t396-ctor-attribute-alone (t396 (4)).
     const UNWRITTEN: &str = r#"[]
         module MAIN
             sort SortK{} []
@@ -630,28 +630,25 @@ mod tests {
             symbol b{}() : SortK{} [constructor{}(), functional{}()]
         endmodule []"#;
 
-    /// `a => b` over [`UNWRITTEN`]: the consequent's match fails only on the constructor
-    /// attribute's reading `constructors-unless-equated`. `implies_kore` opens no reading scope,
-    /// so it cannot record the reading and withholds the check under the ticket
-    /// KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS (ruling a8); a default-mode scope takes and reports
-    /// the reading, answering `invalid`. The same check over [`CHAIN`], whose written sentence
-    /// states `c(z)` apart from `z`, answers `invalid` with no scope: the cause of the withhold is
-    /// the missing sentence.
+    /// `a => b` over [`UNWRITTEN`]: the consequent's match fails at a clash of two free
+    /// constructors no sentence equates, which holds in every reading (t396 (4)), so a check no
+    /// reading scope encloses answers `invalid` as one in a default-mode scope does, and neither
+    /// reads anything; so does the check over [`CHAIN`], whose written sentence states `c(z)`
+    /// apart from `z`. The withhold under KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS is for a clash
+    /// resting on `constructors-unless-equated` alone, which no text the backend loads reaches
+    /// yet (ruling a8 2026-12-02 keeps the path): the backend pins the withhold
+    /// (`implication::tests::a_scopeless_check_withholds_a_clash_resting_on_the_attribute_alone`)
+    /// and [`the_attribute_only_withhold_is_named_by_its_ticket`] its naming here.
     #[test]
-    fn a_scopeless_check_withholds_an_attribute_only_clash_under_its_ticket() {
+    fn a_scopeless_check_of_two_free_constructors_answers_reading_nothing() {
         let a = parse_pattern("a{}()").expect("antecedent should parse");
         let b = parse_pattern("b{}()").expect("consequent should parse");
         let mut backend = Backend::new(UNWRITTEN, "MAIN", BackendOptions::DEFAULT)
             .expect("the definition should internalize");
-        let error = backend
+        let (verdict, _) = backend
             .implies_kore(None, &a, &b, Admission::Verified)
-            .expect_err("no scope records the reading the refutation rests on");
-        assert!(
-            error
-                .message()
-                .contains(crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS),
-            "{error}"
-        );
+            .expect("the clash holds in every reading");
+        assert_eq!(verdict.status(), ImplicationStatus::Invalid);
         let RequestAnswer::Answered {
             value: (verdict, _),
             readings,
@@ -659,18 +656,31 @@ mod tests {
             .implies_kore_reading(None, &a, &b, Admission::Verified, ReadingMode::Default)
             .expect("a default-mode check answers")
         else {
-            panic!("a default-mode check takes the reading");
+            panic!("a default-mode check answers");
         };
         assert_eq!(verdict.status(), ImplicationStatus::Invalid);
-        assert!(
-            readings.iter().any(|reading| {
-                reading.parameter == "constructor-attribute-meaning"
-                    && reading.reading == "constructors-unless-equated"
-            }),
-            "{readings:?}"
-        );
+        assert!(readings.is_empty(), "{readings:?}");
         let (_, _, verdict, _) = chain_implication(&chain(1), &chain(0));
         assert_eq!(verdict.status(), ImplicationStatus::Invalid);
+    }
+
+    /// A check the backend withholds because its match fails only under
+    /// `constructors-unless-equated`, outside any reading scope
+    /// (`UndecidedMatch(ConstructorAttribute)`), is reported under the ticket
+    /// KK-KRUST-L3-ATTRIBUTE-ONLY-APARTNESS (ruling a8); another undecided match is not.
+    #[test]
+    fn the_attribute_only_withhold_is_named_by_its_ticket() {
+        use k_rust_backend::matching::UndecidedReason;
+        let ticket = crate::direct_answer::tickets::ATTRIBUTE_ONLY_APARTNESS;
+        let named = |reason| {
+            implication_error("could not check implication")(ImplicationError::UndecidedMatch(
+                reason,
+            ))
+            .message()
+            .contains(ticket)
+        };
+        assert!(named(UndecidedReason::ConstructorAttribute));
+        assert!(!named(UndecidedReason::UnstatedApartness));
     }
 
     /// `c^depth(z{}())` as KORE text.
