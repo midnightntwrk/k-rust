@@ -1,0 +1,24 @@
+[]
+module C4252-H2NONE3-T562-ROUND-SAME-WIDTH-REST
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Sort8 has no attribute
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort8{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{Sort8{}}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // rsame is hooked MINT.round from width 8 to width 8, declared function only: no total{}(), no functional{}(), no one-value axiom
+  hooked-symbol Lblrsame{}(SortM{Sort8{}}) : SortM{Sort8{}} [function{}(), hook{}("MINT.round")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{Sort8{}}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{Sort8{}}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortM{Sort8{}}), Lbld{}())) []
+  // go steps to c of rsame at 5p8
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrsame{}(\dv{SortM{Sort8{}}}("5p8")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortM{Sort8{}}), Lbld{}()) []
+endmodule []

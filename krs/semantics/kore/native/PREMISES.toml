@@ -246,6 +246,16 @@ t203-powmod-zero-stated-unread = ["hooks"]
 # `defaults` (the decided reading's interpretations excluded, as t802-decided-no-value-unnamed-unread).
 t202-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t208-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+# H2NONE3: H2NONE2's sorted sites, stated (hooks) and decided (hooks, defaults), as H2NONE's; t562's
+# existence basis and FLOAT145's three readings (hooks: what a hook's application denotes).
+t466-string2int-off-syntax-stated-unread = ["hooks"]
+t177-get-stated-unread = ["hooks"]
+t175-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t450-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t562-round-same-width-basis-unread = ["hooks"]
+t145-nan-two-formats-no-value-taken = ["hooks", "defaults"]
+t532-origin-no-value-taken = ["hooks"]
+t532-quarter-turn-unnamed-taken = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]

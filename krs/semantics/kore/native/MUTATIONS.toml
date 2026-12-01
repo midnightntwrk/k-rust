@@ -2047,6 +2047,72 @@ misunderstanding = "INT.powmod's no value at B < 0, C not 0 and |A| not 1, the r
   find = '''powmodNeg(h2NoneDecided, _) => h2NoneDecided'''
   replace = '''powmodNeg(h2NoneDecided, _) => h2None'''
 
+# --- H2NONE3 (a8's CHRREC ruling, 2026-12-01; H2NONE2's sorted sites): one stated-unread or
+# decided-unsorted mutation per family H2NONE3 has a control for; FLOAT145's three; t562 (a8 2026-12-02).
+[[mutation]]
+id = "t466-string2int-off-syntax-stated-unread"
+misunderstanding = "STRING.string2int's no value at a string that is no numeral of INT's syntax, which K's text states (kk:t466-string-int-conversions-off-syntax (8)(a), settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with s2i's one-value sentence written, s2i(\"abc\") has no allowed denotation and the text has no model. native/controls/c4241-h2none3-t466-string2int-off-syntax-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t466-string2int-off-syntax-no-value]: string2IntBy(noIntLit) => h2NoneStated'''
+  replace = '''rule [t466-string2int-off-syntax-no-value]: string2IntBy(noIntLit) => h2None'''
+
+[[mutation]]
+id = "t177-get-stated-unread"
+misunderstanding = "BYTES.get's no value at an index outside 0 up to the length less one, which K's text states (kk:t177-bytes-valid-index, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with get's one-value sentence written, get of two bytes at 5 has no allowed denotation and the text has no model. native/controls/c4242-h2none3-t177-bytes-get-past-end-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t177-get-stated-no-value]: bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2NoneStated requires I <Int 0 orBool I >=Int lengthBytes(S)'''
+  replace = '''rule [t177-get-stated-no-value]: bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2None requires I <Int 0 orBool I >=Int lengthBytes(S)'''
+
+[[mutation]]
+id = "t175-decided-no-value-unsorted-taken"
+misunderstanding = "STRING.replace's no value at a negative count, the registry's decided pick (parameter replace-negative-count, kk:t175-replace-negative-count#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives rep(\"aaa\", \"a\", \"b\", -1) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4240-h2none3-t175-replace-negative-written-one-value kills it: under the default {c(rep(\"aaa\", \"a\", \"b\", -1))}; taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneDecided'''
+  replace = '''rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None'''
+
+[[mutation]]
+id = "t450-decided-no-value-unsorted-taken"
+misunderstanding = "BYTES.memset's no value at a value outside -128 to 127, the registry's decided pick (parameter memset-value-range, letter: kk:t450-memset-value-range), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): the written sentence gives mset(i2b(2, 0, bigEndianBytes), 0, 1, 200) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4243-h2none3-t450-memset-value-written-one-value kills it: under the default {c(mset(...))}; taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2NoneDecided'''
+  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None'''
+
+[[mutation]]
+id = "t562-round-same-width-basis-unread"
+misunderstanding = "roundMInt at one width is read as the unnamed value whatever the text writes, on K's declaration \"total\" alone. Against k-rust-a8's existence ruling of 2026-12-01 23:50 and its ruling of 2026-12-02 01:40 (t562 via mintParamAt): K's \"total\" reaches a KORE symbol only through a written functional axiom (basis (a)) or functional{}() alone (basis (d)); where the text writes neither, only the declaration constrains the application, t468's point, decided rest (t405 (14)). native/controls/c4252-h2none3-t562-round-same-width-rest kills it: rsame declared function only, go => c(rsame(5p8)), c(X) => d; under the defaults \\and(d, \\ceil(rsame(5p8))); taken, {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hDeclSilent requires W ==Int N'''
+  replace = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N'''
+
+[[mutation]]
+id = "t145-nan-two-formats-no-value-taken"
+misunderstanding = "A NaN literal beside a datum of another format under +Float, -Float, *Float or /Float is read as no value. Against kk:t145-float-arith-two-formats's decided some-value (the sum has a value exactly where the one-format sum does; t145's reason, last paragraph: 1.0f +Float NaN is a NaN of a format the text does not name) with kk:t837-float-arith-nan-operand's decided nan-propagates. native/controls/c4253-h2none3-t145-single-plus-nan-unnamed kills it: go => c(add(1.0f, NaN)), c(X) => d; under the defaults {d}; taken, {} (go's rule applied with no successor, applied-blocks)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t145-nan-two-formats-unnamed]: fArithNan(false, A, B) => hUnnamed requires fNaNPair(A, B)'''
+  replace = '''rule [t145-nan-two-formats-unnamed]: fArithNan(false, A, B) => hNoValue requires fNaNPair(A, B)'''
+
+[[mutation]]
+id = "t532-origin-no-value-taken"
+misunderstanding = "atan2Float at the origin is read as no value, as if the text stated the absence. Against kk:t532-float-atan2 (3) (a silence under both readings, kept at two formats by t145's reason) and k-rust-a8's existence ruling of 2026-12-01 23:50: no sentence states a value or its absence, so only the declaration constrains the application, t468's point, decided rest where the text writes no one-value fact (t405 (14)). native/controls/c4250-h2none3-t532-atan2-origin-rest kills it: under the defaults \\and(d, \\ceil(at2(0.0, 0.0))); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t532-origin-declared]: fAtan2Pt(O, A) => hDeclSilent requires O ==Float 0.0 andBool A ==Float 0.0'''
+  replace = '''rule [t532-origin-declared]: fAtan2Pt(O, A) => hNoValue requires O ==Float 0.0 andBool A ==Float 0.0'''
+
+[[mutation]]
+id = "t532-quarter-turn-unnamed-taken"
+misunderstanding = "atan2Float's quarter turn, pi/2, is read as the unnamed value whatever the text declares. Against k-rust-a8's ruling (b) of 2026-12-01 (FLOATNAN3) and its existence ruling of 2026-12-01 23:50: pi/2 is no datum and no sentence names a rounding, so whether there is a value is the declaration's, t468's rest where the text writes no one-value fact of atan2 (t405 (14)). native/controls/c4251-h2none3-t532-quarter-turn-rest kills it: under the defaults \\and(d, \\ceil(at2(1.0, 0.0))); taken, {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hDeclSilent'''
+  replace = '''rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hUnnamed'''
+
 [[mutation]]
 id = "t175-some-value-taken"
 misunderstanding = "kk:t175-replace-negative-count's reading some-value is taken: replace has some value at a negative count, not named; kore.k carries no value no sentence names, so it answers KK-WAVE0-S2-STR-UNNAMED there (against the registry's decided default, parameter replace-negative-count, default no-value: replace has no value at a negative count). native/controls/c203-strslice-t175-replace-no-value kills it: under the default rep(\"aaa\", \"a\", \"b\", -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-STR-UNNAMED"
@@ -5481,7 +5547,7 @@ id = "t562-round-same-width-identity-taken"
 misunderstanding = "roundMInt where the result's width is the argument's is read as the identity, the machine integer with the same bits, the value a host gives there, though kk:t562-mint-round (4) states that neither of the text's two sentences (a smaller result, a larger one) speaks at one width: the text states exactly one value of MInt{N} there and names none (kk:t14-total-no-equation's shape), so the value is the unnamed one. The edit is at rule t562-round-same-width-unnamed (kore.k section 11, MINTSLICE, MINTHOST), which then writes the argument's own value. native/controls/c2152-minthost-t562-round kills it: rsame(5p8) at M{Sort8}, the application itself (unnamed) under the ruling; taken, 5p8 (measured by krust krun of the mutant's own kcompile and answer.ts --expect, MINTHOST). native/controls/c3440-param1-t454-round-instance kills it too, at an instance of roundMInt's {Width1, Width2} declaration: rr{Sort8, Sort8}(5p8) is the application itself under the ruling; taken, 5p8 at c's fourth place (measured 2026-11-30, PARAM1: krust 48414cea98 krun of the mutant's own kcompile, answer.ts --expect differs; the branch's kore.k gives the end) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hUnnamed requires W ==Int N'''
+  find = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, _) => hDeclSilent requires W ==Int N'''
   replace = '''rule [t562-round-same-width-unnamed]: mintRound(W, N, U) => hMInt(W, U) requires W ==Int N'''
 
 [[mutation]]

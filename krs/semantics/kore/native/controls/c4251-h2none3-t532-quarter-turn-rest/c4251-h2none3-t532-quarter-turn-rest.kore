@@ -1,0 +1,23 @@
+[]
+module C4251-H2NONE3-T532-QUARTER-TURN-REST
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // at2 is hooked FLOAT.atan2, a function and not total, as K's text declares atan2Float (domains.md:1621): no one-value axiom
+  hooked-symbol Lblat2{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.atan2")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}())) []
+  // go steps to c of at2 at 1.0 and 0.0, the angle pi/2
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblat2{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("0.0")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}()) []
+endmodule []

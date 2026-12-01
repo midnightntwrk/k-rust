@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4250-h2none3-t532-atan2-origin-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane H2NONE3, from c3684-floatnan2-atan2-nan-rest's text at the origin); it
+# has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4250-H2NONE3-T532-ATAN2-ORIGIN-REST"
+argument = '''
+The text: c3684-floatnan2-atan2-nan-rest's, with go => c(at2(0.0, 0.0)), both 0.0 \dv's of F. at2 is
+declared with hook{}("FLOAT.atan2"), function{}() and no total{}(), as K's text declares atan2Float
+(domains.md:1621), and the text writes no one-value axiom of at2. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of at2(0.0, 0.0). The point is the origin, whose angle the mathematics atan2's sentence names
+does not define, and no sentence states a value there or its absence (kk:t532-float-atan2 (3): a silence
+under both of its readings; the decided ordinate-first fixes only which float is the ordinate). So only
+the declaration's attributes constrain the application (k-rust-a8's existence ruling of 2026-12-01 23:50:
+an unnamed value needs a basis that reaches the text, and this text writes neither a functional axiom of
+at2 (basis (a)) nor functional{}() (basis (d)); t405 reason (14)): at2 is a function and not total, so
+at2(0.0, 0.0) is one Float or nothing, kk:t468-rand-uuid-results's point (closure-none, any-member, rest).
+The steps, per interpretation: {d} where the application has a value; where it has none, no final under
+kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. The strict end is
+open on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks, and on kk:t400-ctor-functional for d's
+count (as at c3684).
+The end under the registry's decided defaults (rest, applied-blocks, one-value): the one conditioned
+final \and(d, \ceil(at2(0.0, 0.0))), d not holding the application, so the condition is not absorbed
+(../SCHEMA.md 2.3, CONDNF). kore.k reads it at rule t532-origin-declared (hDeclSilent, section 9's
+declSilentEv with no one-value fact: t468's rest).
+What this control kills. t532-origin-ticket-taken: the ticket the origin answered before FLOAT145. And
+an unnamed reading of the origin with no basis (hUnnamed): {d}.
+'''
+
+[[end]]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblat2{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p53x11"))))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

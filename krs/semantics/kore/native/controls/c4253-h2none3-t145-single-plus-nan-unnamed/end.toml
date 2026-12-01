@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4253-h2none3-t145-single-plus-nan-unnamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane H2NONE3, c3930-floatnan3-add-nan-rest's text with a binary32 operand);
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4253-H2NONE3-T145-SINGLE-PLUS-NAN-UNNAMED"
+argument = '''
+The text: c3930-floatnan3-add-nan-rest's, with go => c(add(1.0f, NaN)): 1.0f a \dv of F of binary32,
+NaN the NaN literal, of binary64. add is declared with hook{}("FLOAT.add"), function{}() and no
+total{}(), as K's text declares +Float (domains.md:1565), with no one-value axiom. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of add(1.0f, NaN). The operands are of two formats, kk:t145-float-arith-two-formats's point,
+decided some-value (registry float-arith-mixed-formats): the sum has a value exactly where the
+one-format sum does, and t145 leaves only the result's format open. At one format a NaN operand is
+kk:t837-float-arith-nan-operand's point, decided nan-propagates: a NaN. t145's reason, last paragraph,
+says it of this very sum: "1.0f +Float NaN is a NaN by kk:t837-float-arith-nan-operand's nan-propagates,
+of a format the text does not name". So add(1.0f, NaN) is one element, a NaN whose format and datum no
+sentence names: the unnamed value, the application (../SCHEMA.md 2.3). Its existence rests on decided
+readings (basis (c) of k-rust-a8's existence ruling of 2026-12-01 23:50), so the strict end is open on
+both entries; under t837's nan-no-value or t145's other readings the sum may have no value, and then
+kk:t03-applied-rule-blocks decides whether go's rule blocks: open on t03 too.
+The default end: go's rule gives the one successor c(add(1.0f, NaN)), one element; c(X) => d gives d,
+which holds no application, so no condition: {d}. kore.k reads it at rule t145-nan-two-formats-unnamed.
+What this control kills. t145-nan-two-formats-no-value-taken: the two-format NaN sum read as no value,
+go's rule applied with no successor (applied-blocks), {}.
+'''
+
+[[end]]
+open = ["kk:t837-float-arith-nan-operand", "kk:t145-float-arith-two-formats", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-arith-nan-operand = "nan-propagates", float-arith-mixed-formats = "some-value" }

@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4252-h2none3-t562-round-same-width-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane H2NONE3, c2152-minthost-t562-round's rsame with no basis written, in
+# c3684-floatnan2-atan2-nan-rest's frame); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4252-H2NONE3-T562-ROUND-SAME-WIDTH-REST"
+argument = '''
+The text: c3684-floatnan2-atan2-nan-rest's frame (go, c, d, each stated to denote one element, apart),
+with M a sort hooked MINT.MInt at one parameter and Sort8 a plain sort; rsame from M{Sort8} to M{Sort8}
+declared function{}() and hook{}("MINT.round"), with no total{}(), no functional{}() and no one-value
+axiom; go => c(rsame(5p8)) and c(X) => d. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+(3)).
+The value of rsame(5p8). MINT.round at one width is the argument's value (kk:t562-mint-round (4)) only
+under K's declaration "total", a sentence about K's production. k-rust-a8's existence ruling of
+2026-12-01 23:50 lets it reach a KORE symbol only through a written functional axiom (basis (a)) or
+functional{}() alone (basis (d)); this text writes neither, and no hook-domain sentence states a value
+at every argument (basis (b)). So only the declaration's attributes constrain the application (t405
+reason (14); a8's ruling of 2026-12-02 01:40: mintParamAt reads t562's site as hDeclSilent): rsame is a
+function and not total, rsame(5p8) one element of M{Sort8} or nothing, kk:t468-rand-uuid-results's
+point (closure-none, any-member, rest).
+The steps, per interpretation: {d} where the application has a value; where it has none, no final under
+kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. The strict end is
+open on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks, and on kk:t400-ctor-functional for d's
+count (as at c3684).
+The end under the registry's decided defaults (rest, applied-blocks, one-value): the one conditioned
+final \and(d, \ceil(rsame(5p8))), d not holding the application, so the condition is not absorbed
+(../SCHEMA.md 2.3, CONDNF). kore.k reads it at rule t562-round-same-width-unnamed (hDeclSilent) through
+mintParamAt's declSilentEv, with no one-value fact at the instance: t468's rest.
+What this control kills. t562-round-same-width-basis-unread: the unnamed application whatever the text
+writes (hUnnamed, before H2NONE3), {d}.
+'''
+
+[[end]]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortM{Sort8{}}, SortS{}}(Lblrsame{}(\dv{SortM{Sort8{}}}("5p8"))))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
