@@ -111,7 +111,16 @@ impl<'a> Builder<'a> {
 
     #[cfg(any(feature = "z3", test))]
     pub fn of(&mut self, term: &Term) -> Stoppable<Option<Arc<Reading>>> {
-        self.node(term, 0)
+        // The walk reads each node's purity as structure alone ([`Self::purity`]); the
+        // constructor readings the root owes, its subterms' among them, are asked once the
+        // reading is built, where the caller takes it (ruling a8, which sites ask t400 (3)).
+        let Some(reading) = self.node(term, 0)? else {
+            return Ok(None);
+        };
+        Ok(self
+            .purity(term)?
+            .is_some_and(crate::term::ConstructorCountAsks::read)
+            .then_some(reading))
     }
 
     #[cfg(any(feature = "z3", test))]
@@ -129,9 +138,6 @@ impl<'a> Builder<'a> {
         let (Some(left_owed), Some(right_owed)) = (self.purity(left)?, self.purity(right)?) else {
             return Ok(None);
         };
-        if !left_owed.join(right_owed).read() {
-            return Ok(None);
-        }
         let views = self
             .maps
             .entry(left.sort())
@@ -139,14 +145,17 @@ impl<'a> Builder<'a> {
         let (Some(a), Some(b)) = (views.of_pure(left)?, views.of_pure(right)?) else {
             return Ok(None);
         };
-        super::map_equality::consequence(
+        // Both sides' constructor readings are asked once the consequence is found, where the
+        // caller takes it (ruling a8, which sites ask t400 (3)): a decline before relies on none.
+        let consequence = super::map_equality::consequence(
             self.definition,
             operations,
             left,
             right,
             [a, b],
             &mut self.remaining,
-        )
+        )?;
+        Ok(consequence.filter(|_| left_owed.join(right_owed).read()))
     }
 
     #[cfg(any(feature = "z3", test))]
@@ -159,7 +168,7 @@ impl<'a> Builder<'a> {
             return Ok(None);
         }
         self.remaining -= 1;
-        if !self.pure(term)? {
+        if self.purity(term)?.is_none() {
             return Ok(None);
         }
         let mut result = stored_reconstruction(self.definition, term)
@@ -290,13 +299,6 @@ impl<'a> Builder<'a> {
         }
         self.memo.insert(term.clone(), result.clone());
         Ok(result)
-    }
-
-    /// Whether `root` is pure ([`Self::purity`]), asking the constructor readings it owes.
-    pub(crate) fn pure(&mut self, root: &Term) -> Stoppable<bool> {
-        Ok(self
-            .purity(root)?
-            .is_some_and(crate::term::ConstructorCountAsks::read))
     }
 
     /// Whether `root` is a functional pattern without binders, macros or console effects,

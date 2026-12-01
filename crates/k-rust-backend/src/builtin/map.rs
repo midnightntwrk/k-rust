@@ -898,11 +898,10 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option
                 rest: right_rest,
                 ..
             },
-            // A map holds its own bindings, read as the same keys and values, only where each
-            // denotes at most one element (`Term::at_most_one_element_read`: a hookless
-            // literal's sentence (b), a constructor's `one-value`).
+            // A map holds its own bindings: the same term on both sides
+            // (`self_inclusion_read`).
         ) if left_entries == right_entries && left_rest == right_rest => {
-            Ok(left.at_most_one_element_read().then(|| bool_term(true)))
+            Ok(self_inclusion_read(left).then(|| bool_term(true)))
         }
         (
             TermKind::Map {
@@ -928,9 +927,19 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option
             expect_sort("MAP.inclusion", right, &map_sort(definition))?;
             Ok(Some(bool_term(true)))
         }
-        _ if left == right => Ok(left.at_most_one_element_read().then(|| bool_term(true))),
+        _ if left == right => Ok(self_inclusion_read(left).then(|| bool_term(true))),
         _ => Ok(None),
     }
+}
+
+/// Whether `M <=Map M`, a map term compared with itself, takes `true`. The term is the same on
+/// both sides, so the count of the values a constructor in it denotes is the same on both:
+/// that `true` asks nothing of kk:t400-ctor-functional (ruling a8, which sites ask t400: a term
+/// compared with itself does not ask), as `KEQUAL`'s `true` on one term does not. A hookless
+/// literal in it is still asked kk:t440-hookless-token-dv's sentence (b), as
+/// [`Term::at_most_one_element_read`] asks it.
+fn self_inclusion_read(map: &Term) -> bool {
+    !map.holds_hookless_literal() || crate::hookless::decides().is_some()
 }
 
 /// Whether each binding of a closed left map is a binding of the right one, or `None` when that
@@ -1231,9 +1240,14 @@ mod tests {
         // reading two of their terms as one key rests on no reading of kk:t400.
         let application = |name, variable| {
             let mut symbol = crate::term::Symbol::constructor(name, vec![int], key_sort);
-            symbol.attributes = symbol.attributes.with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
             Term::application(
                 Arc::new(symbol),
                 Vec::new(),
@@ -1664,6 +1678,65 @@ mod tests {
             }
             .into())
         );
+    }
+
+    /// `M <=Map M`, a map term holding constructors no written sentence states one value of
+    /// compared with itself, is `true` asking nothing of kk:t400-ctor-functional (ruling a8,
+    /// which sites ask t400: a term compared with itself does not ask), so a strict run does not
+    /// stop there. Its contrast differs only in comparing `M` with another term, a map holding
+    /// `M`'s binding and one more: its `true` reads `M`'s binding as the other's, which rests on
+    /// `one-value`, and a strict run stops at it.
+    #[test]
+    fn a_map_included_in_itself_asks_no_constructor_count() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let int = Sort::simple("SortInt");
+        let constructor = |name: &str, sort: &str, argument: &str| {
+            Term::application(
+                Arc::new(crate::term::Symbol::constructor(
+                    name,
+                    vec![int],
+                    Sort::simple(sort),
+                )),
+                Vec::new(),
+                vec![Term::raw_domain_value(int, argument)],
+            )
+        };
+        let map = Term::map(
+            definition("SortMap"),
+            vec![(
+                constructor("c", "SortKey", "1"),
+                constructor("d", "SortValue", "2"),
+            )],
+            None,
+        );
+        let larger = Term::map(
+            definition("SortMap"),
+            vec![
+                (
+                    constructor("c", "SortKey", "1"),
+                    constructor("d", "SortValue", "2"),
+                ),
+                (key("b"), value("two")),
+            ],
+            None,
+        );
+        let truth = Ok(Some(bool_term(true)));
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert_eq!(strict.opened(), None);
+        assert_ne!(inclusion(&[map.clone(), larger.clone()], None), truth);
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        );
+        drop(strict);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert!(default.readings().is_empty());
+        assert_eq!(inclusion(&[map, larger], None), truth);
+        assert_eq!(default.readings(), [ONE_VALUE]);
     }
 
     #[test]

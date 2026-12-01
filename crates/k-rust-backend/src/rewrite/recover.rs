@@ -1337,14 +1337,34 @@ pub(super) fn recover_equality_matches(
     one_state: bool,
     overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Option<Vec<PartialRuleMatch>> {
-    let (index, split) = remainder
-        .iter()
-        .enumerate()
-        .find_map(|(index, (left, right))| {
-            let left = substitute(left, &substitution);
-            let right = substitute(right, &substitution);
-            split_equality_pair(definition, &left, &right).map(|split| (index, split))
-        })?;
+    // The first pair that splits. Reading the equality as its operands' equation rests on
+    // each operand denoting at most one element (`equality_arguments`); the constructor
+    // readings that owes are asked once the pair splits and the strategy does not decline for
+    // a cause resting on no reading (an operand's definedness `ceil_term` cannot state), where
+    // the strategy takes the split (ruling a8, which sites ask t400 (3)). Not read, the pair
+    // does not split.
+    let mut found = None;
+    for (index, (left, right)) in remainder.iter().enumerate() {
+        let left = substitute(left, &substitution);
+        let right = substitute(right, &substitution);
+        let Some((split, owed)) = split_equality_pair(definition, &left, &right) else {
+            continue;
+        };
+        let obligations = if matches!(split.side, SplitSide::Subject) {
+            let left = substitute(&split.left, &substitution);
+            let right = substitute(&split.right, &substitution);
+            let mut obligations = ceil_term(definition, &left).ok()?;
+            extend_unique(&mut obligations, ceil_term(definition, &right).ok()?);
+            obligations
+        } else {
+            Vec::new()
+        };
+        if owed.read() {
+            found = Some((index, split, obligations));
+            break;
+        }
+    }
+    let (index, split, obligations) = found?;
     let mut untouched = remainder
         .iter()
         .enumerate()
@@ -1397,13 +1417,7 @@ pub(super) fn recover_equality_matches(
     };
     let left = substitute(&split.left, &substitution);
     let right = substitute(&split.right, &substitution);
-    let mut conditions = if matches!(split.side, SplitSide::Subject) {
-        let mut obligations = ceil_term(definition, &left).ok()?;
-        extend_unique(&mut obligations, ceil_term(definition, &right).ok()?);
-        obligations
-    } else {
-        Vec::new()
-    };
+    let mut conditions = obligations;
     let equality = Predicate::Equals(left, right);
     let condition = if split.value {
         equality
@@ -1426,27 +1440,36 @@ fn split_equality_pair(
     definition: &BackendDefinition,
     left: &Term,
     right: &Term,
-) -> Option<EqualitySplit> {
-    if let Some((operand1, operand2)) = equality_arguments(left)
+) -> Option<(EqualitySplit, ConstructorCountAsks)> {
+    if let Some((operand1, operand2, owed)) = equality_arguments(left)
         && let Some(value) = bool_domain_value(definition, right)
     {
-        return Some(EqualitySplit {
-            side: SplitSide::Pattern,
-            value,
+        return Some((
+            EqualitySplit {
+                side: SplitSide::Pattern,
+                value,
+                left: operand1,
+                right: operand2,
+            },
+            owed,
+        ));
+    }
+    let (operand1, operand2, owed) = equality_arguments(right)?;
+    Some((
+        EqualitySplit {
+            side: SplitSide::Subject,
+            value: bool_domain_value(definition, left)?,
             left: operand1,
             right: operand2,
-        });
-    }
-    let (operand1, operand2) = equality_arguments(right)?;
-    Some(EqualitySplit {
-        side: SplitSide::Subject,
-        value: bool_domain_value(definition, left)?,
-        left: operand1,
-        right: operand2,
-    })
+        },
+        owed,
+    ))
 }
 
-fn equality_arguments(term: &Term) -> Option<(Term, Term)> {
+/// The operands of a hooked equality whose application is a functional pattern, with the
+/// constructor readings that reading owes, asked by the caller where it takes the split
+/// ([`functional_pattern_owing`]).
+fn equality_arguments(term: &Term) -> Option<(Term, Term, ConstructorCountAsks)> {
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
@@ -1456,14 +1479,14 @@ fn equality_arguments(term: &Term) -> Option<(Term, Term)> {
     if !matches!(
         symbol.attributes.hook.as_deref(),
         Some("INT.eq" | "STRING.eq" | "KEQUAL.eq")
-    ) || !is_functional_pattern(term)
-    {
+    ) {
         return None;
     }
+    let owed = functional_pattern_owing(term)?;
     let [left, right] = arguments.as_slice() else {
         return None;
     };
-    Some((left.clone(), right.clone()))
+    Some((left.clone(), right.clone(), owed))
 }
 
 /// The Boolean of a domain value of a sort the definition hooks `BOOL.Bool`
@@ -1740,6 +1763,12 @@ mod tests {
     /// literal's sort: the same text at a sort with an unknown hook (outside the point) is
     /// functional in every scope with no reading. A strict "no" asked first leaves no trace a
     /// default-mode scope then reuses: it still answers yes and records the reading.
+    ///
+    /// The constructors `c` and `o` take their arguments to `SortK`, which kk:t400-ctor-functional's
+    /// reader's test does not select, so their written one-value sentences state their count
+    /// whatever t400 reads and no t400 reading enters the answer: the literal's sort alone
+    /// differs between the two terms. (At another result sort the test selects them, and their
+    /// one element rests on t400's `one-value` too, `open_point::value_count_reading`.)
     #[test]
     fn a_hookless_literal_is_a_functional_pattern_only_where_a_default_scope_reads_the_point() {
         use crate::open_point::{ReadingMode, ReadingScope, stopped_since, stops};
@@ -1748,11 +1777,11 @@ mod tests {
             module MAIN
                 sort SortKey{} [hasDomainValues{}()]
                 hooked-sort SortOdd{} [hook{}("ODD.Odd"), hasDomainValues{}()]
-                sort SortC{} []
-                symbol c{}(SortKey{}) : SortC{} [constructor{}()]
-                symbol o{}(SortOdd{}) : SortC{} [constructor{}()]
-                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, c{}(K0:SortKey{}))) []
-                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, o{}(K0:SortOdd{}))) []
+                sort SortK{} []
+                symbol c{}(SortKey{}) : SortK{} [constructor{}()]
+                symbol o{}(SortOdd{}) : SortK{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, c{}(K0:SortKey{}))) []
+                axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, o{}(K0:SortOdd{}))) []
             endmodule []"#,
         )
         .expect("the definition parses");
@@ -1811,9 +1840,14 @@ mod tests {
         let set = Term::variable(Variable::set("Y", sort));
         // An ordinary constructor, its one value stated (form F1) as a kompiled text states it.
         let mut pair_symbol = Symbol::constructor("pair", vec![sort, sort], sort);
-        pair_symbol.attributes = pair_symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
-        );
+        pair_symbol.attributes =
+            pair_symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    BTreeSet::new(),
+                ));
         let pair_symbol = Arc::new(pair_symbol);
         let pair = |left: Term, right: Term| {
             Term::application(Arc::clone(&pair_symbol), Vec::new(), vec![left, right])

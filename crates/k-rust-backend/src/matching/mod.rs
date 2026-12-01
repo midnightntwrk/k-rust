@@ -101,8 +101,7 @@ use crate::{
         head::{
             Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms, Open, PatternReading,
             ReadingPair, RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape,
-            classify_pattern,
-            classify_value, compare_roots, rigid_occurrence,
+            classify_pattern, classify_value, compare_roots, rigid_occurrence,
         },
     },
 };
@@ -391,7 +390,7 @@ fn missing_one_value_owing(
 /// The first of `resting`, constructors a decision owes the readings of
 /// ([`missing_one_value_owing`]), whose reading the work does not take, asking each until one
 /// is not taken; asked only where the decision takes the answer that rests on one value.
-fn missing_constructor_one_value(
+pub(crate) fn missing_constructor_one_value(
     resting: &[std::sync::Arc<crate::term::Symbol>],
 ) -> Option<MissingFact> {
     resting
@@ -421,22 +420,47 @@ pub(crate) fn instance_missing_one_value(
     rule: &crate::rule::RewriteRule,
     substitution: &Substitution,
 ) -> Option<MissingFact> {
+    match instance_one_value_owing(rule, substitution) {
+        Err(fact) => Some(fact),
+        Ok(resting) => missing_constructor_one_value(&resting),
+    }
+}
+
+/// [`instance_missing_one_value`] asking no constructor reading: the fact some binding misses
+/// whatever those readings say, else the constructors every such binding owes, one per
+/// reading. A fact missing at one binding decides the answer whatever another binding's
+/// constructor reading says, so the readings are asked ([`missing_constructor_one_value`])
+/// only once no binding misses one otherwise (ruling a8, which sites ask t400 (3)).
+pub(crate) fn instance_one_value_owing(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
     let mut in_predicates = None::<BTreeSet<Variable>>;
-    substitution
-        .iter()
-        .filter(|(variable, value)| {
-            variable.kind == crate::term::VariableKind::Element
-                && !matches!(value.kind(), TermKind::Variable(_))
-        })
-        .filter(|(variable, _)| {
-            rule.computed_attributes
+    let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
+    for (variable, value) in substitution.iter() {
+        if variable.kind != crate::term::VariableKind::Element
+            || matches!(value.kind(), TermKind::Variable(_))
+            || !(rule
+                .computed_attributes
                 .hookless_repeated
-                .contains(*variable)
+                .contains(variable)
                 || in_predicates
                     .get_or_insert_with(|| predicate_variables(rule))
-                    .contains(*variable)
-        })
-        .find_map(|(_, value)| missing_one_value(value))
+                    .contains(variable))
+        {
+            continue;
+        }
+        for symbol in missing_one_value_owing(value)? {
+            let reading = symbol.attributes.value_count_reading();
+            if !resting
+                .iter()
+                .any(|seen| seen.attributes.value_count_reading() == reading)
+            {
+                resting.push(symbol);
+            }
+        }
+    }
+    Ok(resting)
 }
 
 /// The variables of `rule`'s predicates: its `requires`, its `ensures`, the `ensures` of each
@@ -776,13 +800,10 @@ impl SortGraph {
     /// the other operand.
     pub(crate) fn meets_cell_collection(&self, left: &Sort, right: &Sort) -> bool {
         let meets = |instance: &Sort, other: &Sort| {
-            self.cell_collections
-                .iter()
-                .any(|(cell, collection)| {
-                    cell == instance
-                        && (collection == other
-                            || self.known_overlap(collection, other) != Some(false))
-                })
+            self.cell_collections.iter().any(|(cell, collection)| {
+                cell == instance
+                    && (collection == other || self.known_overlap(collection, other) != Some(false))
+            })
         };
         !self.cell_collections.is_empty() && (meets(left, right) || meets(right, left))
     }
@@ -2158,19 +2179,6 @@ impl<'a> Matcher<'a> {
                 Bindings::Forced,
             );
         }
-        // So does a success that binds a variable twice to a term holding a constructor whose
-        // at most one value only kk:t400-ctor-functional's `one-value` gives: asked here, where
-        // the match rests on it; not read, the term may denote several elements and the two
-        // bindings need not name one.
-        let shared = std::mem::take(&mut self.constructor_shared);
-        if self.undecided.is_none()
-            && let Some(fact) = missing_constructor_one_value(&shared)
-        {
-            return (
-                MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
-                Bindings::Forced,
-            );
-        }
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
         }
@@ -2210,6 +2218,17 @@ impl<'a> Matcher<'a> {
         // kk:t330-ovl-fun-ctor): it stands only where their reading `overload-equal` is taken.
         if self.indeterminate.is_empty() && !self.takes_overload_equations(&self.overload_lifts) {
             return tentative();
+        }
+        // So does a match that binds a variable twice to a term holding a constructor whose at
+        // most one value only kk:t400-ctor-functional's `one-value` gives: asked last, where the
+        // match is otherwise settled and rests on it (ruling a8, which sites ask t400 (3)): a
+        // refutation or an undecided pair above relies on no reading. Not read, the term may
+        // denote several elements and the two bindings need not name one.
+        if let Some(fact) = missing_constructor_one_value(&self.constructor_shared) {
+            return (
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                Bindings::Forced,
+            );
         }
         if self.indeterminate.is_empty() {
             let bindings = if self.tentative_arguments {
@@ -2829,7 +2848,10 @@ impl<'a> Matcher<'a> {
             // under the registry row `cell-below-its-collection` the instance's injection is the
             // collection's injection of its one-instance collection, which may be the other
             // operand's value whatever its root ([`SortGraph::meets_cell_collection`]).
-            if self.sorts.meets_cell_collection(pattern_source, subject_source) {
+            if self
+                .sorts
+                .meets_cell_collection(pattern_source, subject_source)
+            {
                 return self.defer(pattern, subject);
             }
             // Neither source is below the other on any instance of their sort variables, so a

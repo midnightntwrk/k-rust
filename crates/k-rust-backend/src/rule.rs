@@ -3609,9 +3609,7 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
         // whose separation from another rests on a reading (`head::ReadingPair`: a zero token,
         // an above-range literal), which takes the same key: a value key covers it and it
         // covers every value key, so the index drops no rule at such a pair.
-        TermKind::DomainValue { .. } if term.holds_reading_pair_value() => {
-            CellIndex::HooklessValue
-        }
+        TermKind::DomainValue { .. } if term.holds_reading_pair_value() => CellIndex::HooklessValue,
         TermKind::DomainValue { value, .. } => CellIndex::Value(value.clone()),
         TermKind::Map { .. } => CellIndex::Map,
         TermKind::List { .. } => CellIndex::List,
@@ -5030,13 +5028,17 @@ impl BinderReading<'_> {
         term: &Term,
         named: bool,
     ) -> Self {
-        let stated = (named && crate::rewrite::is_functional_pattern(term))
-            .then(|| {
+        // The constructor readings `pattern`'s one element owes are asked once both
+        // substitutions are made, where the reading takes `variable = pattern` (ruling a8,
+        // which sites ask t400 (3)): a substitution that fails relies on no reading.
+        let stated = named
+            .then(|| crate::rewrite::functional_pattern_owing(term))
+            .flatten()
+            .and_then(|owed| {
                 let requires = self.requires.substitute_free(variable, pattern)?;
                 let rhs = self.rhs.substitute_free(variable, pattern)?;
-                Some((requires, rhs))
-            })
-            .flatten();
+                owed.read().then_some((requires, rhs))
+            });
         let mut bindings = self.bindings.clone();
         let (left, requires, rhs) = match stated {
             Some((requires, rhs)) => (term.clone(), Cow::Owned(requires), Cow::Owned(rhs)),

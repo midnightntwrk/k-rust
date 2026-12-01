@@ -33,9 +33,10 @@ use apply::{
 };
 use execute::execute_using;
 pub(crate) use execute::{
-    SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup, UndefinedPart, decide_undefined_step,
-    entry_undefined_part, note_undefined_result, sibling_undefined_parts, simplify_leaf_pattern,
-    simplify_result_pattern, successor_undefinedness,
+    SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
+    UndefinedPart, decide_undefined_step, entry_undefined_part, note_undefined_result,
+    sibling_undefined_parts, simplify_leaf_pattern, simplify_result_pattern,
+    successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
@@ -58,7 +59,7 @@ use recover::{
 };
 pub(crate) use recover::{
     RecoveredMatch, collection_unification_definedness, functional_pattern_node_owing,
-    is_functional_pattern, recover_indeterminate_match,
+    functional_pattern_owing, is_functional_pattern, recover_indeterminate_match,
 };
 use roles::{Applicability, Remainder};
 pub use state_match::{
