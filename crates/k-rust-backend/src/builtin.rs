@@ -309,6 +309,15 @@ pub enum UnsupportedHookReason {
     },
 }
 
+impl UnsupportedHookReason {
+    /// Whether the application has a value the backend declines to build only because a
+    /// resource bound of the build is below it ([`Self::ResultTooLarge`]): the value exists, so
+    /// a run that meets it was stopped by a resource limit, not by a lack of meaning (ruling a8).
+    pub fn is_resource_bound(&self) -> bool {
+        matches!(self, Self::ResultTooLarge { .. })
+    }
+}
+
 impl fmt::Display for UnsupportedHookReason {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -7359,12 +7368,13 @@ mod tests {
         );
     }
 
-    /// A format argument names a format when both its fields are positive: binary32 and
-    /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
-    /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
-    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float`, `maxValueFloat` and
-    /// `minValueFloat`,
-    /// whatever the value, even a symbolic one or one of a format the backend does not compute.
+    /// A format argument names a format when both its fields are positive: every format whose
+    /// fields are at least 2 is computed, a field of 1 is the uncomputed format's outcome
+    /// (`ArgumentOutOfRange`) naming it, and a format whose arithmetic is beyond
+    /// `MAX_FLOAT_CANONICAL_BITS` is a resource bound (`ResultTooLarge`). A field of zero or below
+    /// is the open point float-format-nonpositive-field for `roundFloat`, `Int2Float`,
+    /// `maxValueFloat` and `minValueFloat`, whatever the value, even a symbolic one or one of a
+    /// format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
         let int = |value: i64| int_term(BigInt::from(value));
@@ -7447,11 +7457,6 @@ mod tests {
                 vec![float_term("1.0"), int(24), int(1)],
                 "p24x1",
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("1.0"), int(1 << 40), int(8)],
-                "p1099511627776x8",
-            ),
             ("FLOAT.int2float", vec![int(1), int(11), int(1)], "p11x1"),
             ("FLOAT.maxValue", vec![int(2), int(1)], "p2x1"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
@@ -7462,6 +7467,26 @@ mod tests {
                 &[hook, format],
                 &case(hook, &arguments),
             );
+        }
+        // A precision of 2^40 names a format, at which 1.0 is a value; rounding to it needs exact
+        // arithmetic beyond MAX_FLOAT_CANONICAL_BITS, a resource bound of the build (ruling a8),
+        // so the outcome is a result above a size bound, not an argument out of range.
+        let beyond = vec![float_term("1.0"), int(1 << 40), int(8)];
+        let outcome = evaluate_hook("FLOAT.round", &beyond);
+        let Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { detail }))) =
+            &outcome
+        else {
+            panic!(
+                "{}: expected ResultTooLarge, got {outcome:?}",
+                case("FLOAT.round", &beyond)
+            );
+        };
+        for needle in [
+            "FLOAT.round",
+            "p1099511627776x8",
+            "MAX_FLOAT_CANONICAL_BITS",
+        ] {
+            assert!(detail.contains(needle), "{detail:?} lacks {needle:?}");
         }
         let undefined = [
             ("FLOAT.round", vec![float_term("1.0"), int(0), int(8)]),
