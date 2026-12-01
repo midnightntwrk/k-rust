@@ -607,6 +607,19 @@ reason = "ruling (A): the hook gives size(nil) the empty sequence's number of it
 # and t340-hook-eq-witness-not-proof); at X = 0, Y = 1 the hooks give 1 and -1, a witness, so c1289
 # reaches its end nomodel(kk:t340-hook-eq-values) (krust krun on mac-worker, answer.ts --expect).
 
+# c1289's text with plus at INT.add replaced by quot at INT.tdiv (HOOKEQ2): quot(X, Y) = minus(X, Y) is
+# false of INT.tdiv and INT.sub at X = 0, Y = 1, so the text has no model (kk:t340-hook-eq-values).
+# INT.tdiv is no total hook (intTotalHook), so kore.k decides neither quot's own sentence nor its
+# equality of minus (section 9, hbKeep): minus's application answers INT.sub's interim ticket
+# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; eqTicket). The control kills equation-of-hook-read-as-definition.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3950-hookeq2-t340-undecided-hook-equated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "t340 (settled, no-model): quot(0, 1) = 0 and minus(0, 1) = -1 are distinct integers (kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k does not read INT.tdiv inside a sentence and answers INT.sub's interim hook-equation ticket at minus(3, 1)"
+
 # KEQUAL.ite where a sentence of the text applies it (KEQSLICE; a8's ruling of 2026-11-28): the
 # sentence ite{N}(true, X, Y) = X is true of the hook's value and adds no value (kk:t336-ite-own-hook),
 # so the end is ruled, c(1). kore.k reads no sentence a hook's symbol is applied in and answers the
