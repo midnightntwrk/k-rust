@@ -217,7 +217,14 @@ fn misplaced_elements(collection: &CollectionMetadata, value: &Term) -> Vec<Stri
         .collect()
 }
 
+/// `source` simplified in a default-mode scope: the fixture's constructors `v` and `w` are
+/// selected by kk:t400's reader's test with their one-value sentences (form F1) written, so a hook
+/// that compares their terms rests on t400's `one-value` (ruling a8 (1)), which work outside
+/// every run withholds. The subject here is the hooks' result sorts, not that count.
 fn simplified(definition: &BackendDefinition, source: &str) -> Term {
+    let _scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let term = internal_term(definition, source);
     unstopped::simplify(definition, &term, SimplificationOptions::default())
         .expect("a concrete hooked application should simplify")

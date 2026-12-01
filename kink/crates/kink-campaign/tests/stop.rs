@@ -85,6 +85,7 @@ fn campaign<'a>(validator: &'a NativeValidator, tests: &'a [TestCase]) -> Campai
         module: "CLOCK",
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time: NO_CLOCK,

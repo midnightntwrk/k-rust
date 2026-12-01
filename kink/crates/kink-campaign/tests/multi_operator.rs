@@ -154,6 +154,7 @@ fn mixed_generations(schedule: ScheduleMode, replay_rows: bool, singles: &'stati
             module: "COUNTER",
             observation: &events,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -371,6 +372,7 @@ fn catalogue_census_for_fixture(
         module: &module,
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests: &[],
         budget: BUDGET,
     };
@@ -690,6 +692,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &events,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -766,6 +769,7 @@ mod kink_tier {
                 module: "T13OWK",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -853,6 +857,7 @@ mod kink_tier {
                 module: "SYMPARTIAL",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
