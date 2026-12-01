@@ -132,6 +132,7 @@ fn search(dir: &Path, list: &str, workers: usize, schedule: ScheduleMode) -> (Va
             schedule,
             lock: Some(dir.join(list).with_extension("lock")),
             locked: false,
+            from: Vec::new(),
         },
     )
 }

@@ -5,8 +5,9 @@
 // 26) and determined at I = 9 (0.9, no tie); since kink27 R3-CENSUS-RUNLEVEL decision 1's census
 // does not read k-rust's classes, so the list alone excludes the runs that read an open value.
 // Moved for k-rust's collection-member-order (`58cf0652cf`): every rule here listed a map's two
-// keys, class `order`, which an execution no longer marks (a strict run stops at the open point
-// `collection-member-order` instead); the shapes are the same, at 255 where they listed two
+// keys, class `order`, which an execution no longer marks (a strict run stopped at the open point
+// `collection-member-order` instead; since k-rust T451RESID every run leaves such a listing
+// unevaluated); the shapes are the same, at 255 where they listed two
 // keys and at 9 where they listed one.
 // Moved for k-rust's base2string-letter-case: the rules read `Base2String(I, 16)` (class
 // `letter-case`), whose letter case is now that decided open point, a recorded reading and no

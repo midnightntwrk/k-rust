@@ -107,6 +107,15 @@ impl PatternCompiler {
             pattern_attributes(pattern),
         )
         .map_err(|error| relocate_positions(&error.to_string()))?;
+        // The fuzz run's match records no readings, so a pattern that is its text's only under a
+        // macro rule's reading is refused rather than matched under it unrecorded.
+        if let Some(reading) = search.readings.first() {
+            return Err(format!(
+                "the pattern is its macro expansion only under the reading {}={} a macro rule's \
+                 parse took, which this match records nowhere",
+                reading.parameter, reading.reading
+            ));
+        }
         let unbound = unbound_condition_variables(&search);
         if !unbound.is_empty() {
             let names = unbound
@@ -280,6 +289,7 @@ impl CompiledPattern {
                 },
                 generated_anonymous_variables,
                 token_shadowing_variables: self.search.token_shadowing_variables.clone(),
+                readings: self.search.readings.clone(),
             },
         })
     }

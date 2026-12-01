@@ -182,6 +182,7 @@ mod kink_tier {
                 k_rust::kompile::CompileOptions::default(),
             );
             let tests = ["true", "false"].map(|value| TestCase {
+                start_readings: Vec::new(),
                 id: format!("choose-{value}"),
                 initial_state: support::initial_state(
                     support::app(

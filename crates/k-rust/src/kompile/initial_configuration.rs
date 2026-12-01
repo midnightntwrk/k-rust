@@ -168,6 +168,13 @@ pub enum ConfigurationError {
     /// A value bound without the parser ([`ConfigurationAssembler::bind_term`]) whose sort is
     /// not at most the variable's declared sort.
     ValueSort(Box<ValueSortMismatch>),
+    /// A value whose parse or expansion rests on `reading` (`ExpandedProgram::readings`), given where
+    /// nothing records the readings it rests on ([`ConfigurationAssembler::program_kore`]): it
+    /// is refused rather than given under the reading silently.
+    UnrecordedReading {
+        variable: String,
+        reading: ParameterReading,
+    },
 }
 
 /// A value bound without the parser whose sort is not at most its variable's declared sort.
@@ -269,6 +276,13 @@ impl fmt::Display for ConfigurationError {
                     "configuration variable `{variable}` is declared at sort {declared}, but its value has sort {actual}"
                 )
             }
+            Self::UnrecordedReading { variable, reading } => write!(
+                f,
+                "the value of `{variable}` is its macro expansion only under the reading \
+                 {}={} a macro rule's parse took, and this output records no reading: it is \
+                 refused rather than given under that reading unrecorded",
+                reading.parameter, reading.reading
+            ),
         }
     }
 }
@@ -442,17 +456,45 @@ impl<'g> ConfigurationAssembler<'g> {
     ///
     /// # Errors
     ///
-    /// As [`Self::program_file`], but for [`ConfigurationError::Duplicate`].
+    /// As [`Self::program_file`], but for [`ConfigurationError::Duplicate`];
+    /// [`ConfigurationError::UnrecordedReading`] where the expansion rests on a reading
+    /// (`ExpandedProgram::readings`: the program's own parse's or an instantiated macro rule's):
+    /// the pattern carries no list of readings, so it is not given under one silently
+    /// ([`Self::program_kore_with_readings`] gives it with them).
     pub fn program_kore(
         &mut self,
         start_sort: &KastSort,
         text: &str,
         file: &str,
     ) -> Result<Pattern, ConfigurationError> {
+        let (pattern, readings) = self.program_kore_with_readings(start_sort, text, file)?;
+        if let Some(&reading) = readings.first() {
+            return Err(ConfigurationError::UnrecordedReading {
+                variable: "$PGM".to_owned(),
+                reading,
+            });
+        }
+        Ok(pattern)
+    }
+
+    /// [`Self::program_kore`]'s pattern with the readings it rests on, each once
+    /// (`ExpandedProgram::readings`): the readings the program's parse took, then those of the
+    /// macro rules its expansion instantiated. The pattern is the program's only under them, so
+    /// a caller that takes it takes them too.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::program_kore`], but for [`ConfigurationError::UnrecordedReading`].
+    pub fn program_kore_with_readings(
+        &mut self,
+        start_sort: &KastSort,
+        text: &str,
+        file: &str,
+    ) -> Result<(Pattern, Vec<ParameterReading>), ConfigurationError> {
         let (program, denoted) = self.expanded_program(start_sort, text, file)?;
         self.ensure_program_injector()?;
         let injector = self.reset_program_injector();
-        ConfigurationValue::kore_at(
+        let pattern = ConfigurationValue::kore_at(
             injector,
             self.grammar.resolved(),
             &self.main_module,
@@ -460,7 +502,8 @@ impl<'g> ConfigurationAssembler<'g> {
             &program,
             "$PGM",
             &denoted,
-        )
+        )?;
+        Ok((pattern, program.readings().to_vec()))
     }
 
     /// The program `text`, read from `file`, parsed with the syntax module at `start_sort` and
@@ -870,17 +913,50 @@ impl<'g> ConfigurationAssembler<'g> {
     }
 
     /// Return the `initGeneratedTopCell` application, `$PGM` first, then the variables in the
-    /// order they were bound, as a [`KompiledStart`] that has taken no content reading; a run
-    /// starts from its admission ([`KompiledStart::admit`]).
+    /// order they were bound, as a [`KompiledStart`]; a run starts from its admission
+    /// ([`KompiledStart::admit`]).
+    ///
+    /// The start's content rests, at its root, on the readings the parse of a value it holds
+    /// took and those of the macro rules its expansion instantiated
+    /// (`ExpandedProgram::readings`): that value is the value
+    /// its text denotes only under them, so the start is the start only under them
+    /// ([`KompiledStart::content_readings`]). A value a nullary initializer discards adds none.
     ///
     /// Every declared variable must be bound, `$PGM` by [`Self::program`] and the others by
     /// [`Self::bind`] or [`Self::bind_stream_defaults`]; otherwise nothing changes and the
     /// error names the unbound ones. On success the assembler is empty again.
     pub fn finish(&mut self) -> Result<KompiledStart, ConfigurationError> {
-        self.finish_application().map(KompiledStart::application)
+        let (pattern, readings) = self.finish_application()?;
+        Ok(KompiledStart {
+            pattern,
+            content_readings: readings
+                .into_iter()
+                .map(|reading| ContentReading {
+                    path: Vec::new(),
+                    symbols: Vec::new(),
+                    parameter: reading.parameter,
+                    reading: reading.reading,
+                })
+                .collect(),
+        })
     }
 
-    fn finish_application(&mut self) -> Result<Pattern, ConfigurationError> {
+    /// The readings the values held by the start being assembled rest on, each once.
+    fn value_readings(&self) -> Vec<ParameterReading> {
+        let mut readings = Vec::new();
+        for binding in self.program.iter().chain(&self.bindings) {
+            for reading in binding.value.readings() {
+                if !readings.contains(reading) {
+                    readings.push(*reading);
+                }
+            }
+        }
+        readings
+    }
+
+    fn finish_application(
+        &mut self,
+    ) -> Result<(Pattern, Vec<ParameterReading>), ConfigurationError> {
         let mut missing = Vec::new();
         if self.variables.contains_key("PGM") && self.program.is_none() {
             missing.push("$PGM".to_owned());
@@ -924,7 +1000,7 @@ impl<'g> ConfigurationAssembler<'g> {
         if !takes_map {
             let initial = kore_application("LblinitGeneratedTopCell", Vec::new(), Vec::new());
             self.clear();
-            return Ok(initial);
+            return Ok((initial, Vec::new()));
         }
         if self.injector.is_none() {
             self.injector = Some(SortInjector::new(resolved, &self.main_module)?);
@@ -942,8 +1018,9 @@ impl<'g> ConfigurationAssembler<'g> {
                 sort: KastSort::builtin(BuiltinSort::KConfigVar),
             })?;
         let initial = top_cell_initializer(self.program.as_ref(), &self.bindings, &key);
+        let readings = self.value_readings();
         self.clear();
-        Ok(initial)
+        Ok((initial, readings))
     }
 
     /// Discard the program and every binding without assembling them.
@@ -1058,8 +1135,11 @@ pub struct ContentReading {
 
 /// The start of a run of a kompiled definition as [`ConfigurationAssembler::finish`] assembles
 /// it: the application of the top cell's initializer to the configuration map, the variables'
-/// values keyed on their names, with no content reading taken
-/// ([`Self::content_readings`] is empty).
+/// values keyed on their names, with the readings those values rest on
+/// ([`Self::content_readings`], at the root: the readings their own parses took and those of
+/// the macro rules their expansion instantiated, `ExpandedProgram::readings`; empty where none
+/// rests on one). Its admission
+/// keeps them ([`Self::admit`]).
 ///
 /// That application names the start only through the initializers' equations, and evaluating
 /// it compares the map's keys, domain values of the hookless sort `KConfigVar`, which reads
@@ -1185,11 +1265,16 @@ pub(super) const MAP_ELEMENT: &str = "Lbl'UndsPipe'-'-GT-Unds'";
 const MAP_LOOKUP_HOOK: &str = "MAP.lookup";
 
 impl KompiledStart {
-    fn application(pattern: Pattern) -> Self {
-        Self {
-            pattern,
-            content_readings: Vec::new(),
+    /// `admitted`, with this start's own content readings (those its values rest on,
+    /// [`Self::content_readings`]) added after its own, each once: the admission is the start
+    /// written otherwise, so it rests on them as the start does.
+    fn keeping_readings(&self, mut admitted: AdmittedStart) -> AdmittedStart {
+        for reading in &self.content_readings {
+            if !admitted.content_readings.contains(reading) {
+                admitted.content_readings.push(reading.clone());
+            }
         }
+        admitted
     }
 
     /// The start a run of `definition` in reading mode `mode` begins at.
@@ -1253,7 +1338,7 @@ impl KompiledStart {
         mode: ReadingMode,
     ) -> Result<(AdmittedStart, Vec<ValueSite>), ConfigurationError> {
         match self.constructor(definition) {
-            Ok(admitted) => Ok(admitted),
+            Ok((admitted, sites)) => Ok((self.keeping_readings(admitted), sites)),
             Err(Unfolded::Missing(names)) => Err(ConfigurationError::Missing { names }),
             Err(Unfolded::Refused(refusal)) => {
                 // The application is the start only where the run reads the evaluation of its
@@ -1267,10 +1352,10 @@ impl KompiledStart {
                 );
                 if reads_keys {
                     Ok((
-                        AdmittedStart {
+                        self.keeping_readings(AdmittedStart {
                             pattern: self.pattern.clone(),
                             content_readings: Vec::new(),
-                        },
+                        }),
                         Vec::new(),
                     ))
                 } else {
@@ -1558,9 +1643,7 @@ fn form_a<'p>(
 /// readings (`k_rust_backend::open_point::FRONTEND_PARAMETERS`): readings the frontend's parse
 /// took, which a start may rest on as a whole and a run takes at its start. `None` where the
 /// list does not read or names another row's reading, whose point a run meets in its steps.
-fn frontend_readings_only(
-    readings: &Option<Vec<ParameterReading>>,
-) -> Option<&[ParameterReading]> {
+fn frontend_readings_only(readings: &Option<Vec<ParameterReading>>) -> Option<&[ParameterReading]> {
     let readings = readings.as_deref()?;
     readings
         .iter()
@@ -1611,9 +1694,7 @@ impl<'d> Unfolder<'d> {
                 equation_parts(&axiom.pattern).map(|parts| (parts, axiom.listed_readings()))
             })
             .filter(|((head, ..), _)| head.name == symbol)
-            .map(|((_, arguments, premise, right), readings)| {
-                (arguments, premise, right, readings)
-            })
+            .map(|((_, arguments, premise, right), readings)| (arguments, premise, right, readings))
             .collect()
     }
 
@@ -1855,6 +1936,10 @@ mod value {
     #[derive(Debug)]
     pub(super) struct ConfigurationValue {
         pattern: Pattern,
+        /// The readings the value rests on: those its parse took and those of the macro rules
+        /// its expansion instantiated ([`ExpandedProgram::readings`]); none for a value built
+        /// otherwise.
+        readings: Vec<ParameterReading>,
     }
 
     impl ConfigurationValue {
@@ -1876,6 +1961,18 @@ mod value {
                 sort,
                 variable,
             )
+            .map(|value| value.resting_on(program))
+        }
+
+        /// This value, resting on the readings `program`'s expansion rests on.
+        fn resting_on(mut self, program: &ExpandedProgram) -> Self {
+            self.readings = program.readings().to_vec();
+            self
+        }
+
+        /// The readings the value rests on ([`Self::readings`]).
+        pub(super) fn readings(&self) -> &[ParameterReading] {
+            &self.readings
         }
 
         /// [`Self::from_expanded`] for a value whose sort the parser did not establish: the
@@ -1906,6 +2003,7 @@ mod value {
                 sort,
                 variable,
             )
+            .map(|value| value.resting_on(program))
         }
 
         /// The KORE pattern of sort `target` that `program` denotes: typed as [`Self::from_expanded`]
@@ -1986,7 +2084,10 @@ mod value {
                 token_module,
                 &term,
             )?;
-            Ok(Self { pattern })
+            Ok(Self {
+                pattern,
+                readings: Vec::new(),
+            })
         }
 
         /// A KORE value already of the variable's declared sort `declared`
@@ -2010,6 +2111,7 @@ mod value {
             {
                 return Ok(Self {
                     pattern: placement.apply_kore(inner.clone(), &[]),
+                    readings: Vec::new(),
                 });
             }
             let placement = injector.placement(declared, &k).ok_or_else(|| {
@@ -2020,6 +2122,7 @@ mod value {
             })?;
             Ok(Self {
                 pattern: placement.apply_kore(pattern, &[]),
+                readings: Vec::new(),
             })
         }
 
@@ -2065,6 +2168,7 @@ mod value {
                 })?;
             Ok(Self {
                 pattern: placement.apply_kore(string_domain_value(text), &[]),
+                readings: Vec::new(),
             })
         }
 
