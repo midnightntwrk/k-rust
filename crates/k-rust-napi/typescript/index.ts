@@ -4412,12 +4412,18 @@ export function kompileShape(definitionText: string): KoreShapeConversion {
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */
 export interface KoreStatedFact {
   /**
-   * `one-value`: the symbol has one value at every argument; `apart`: the two symbols share no
-   * element; `one-way`: the symbol is injective ("no confusion, same constructor").
+   * `one-value`: the symbol has one value at every argument, at every instance; `one-value-at`:
+   * the same at the instances `instance` gives only; `apart`: the two symbols share no element;
+   * `one-way`: the symbol is injective ("no confusion, same constructor").
    */
-  form: 'one-value' | 'apart' | 'one-way'
+  form: 'one-value' | 'one-value-at' | 'apart' | 'one-way'
   /** The one symbol, or for `apart` the two in the order the axiom writes them. */
   symbols: string[]
+  /**
+   * For `one-value-at` only: the sort arguments the axiom applies the symbol at, each printed as
+   * KORE; the axiom's sort variables in them stand for any sort.
+   */
+  instance?: string[]
 }
 
 /** One axiom of `statedFactAxioms`. */

@@ -446,11 +446,12 @@ pub fn evaluate_declared(
     hook: &str,
     arguments: &[Term],
     result_sort: &Sort,
-    total: bool,
+    total: impl Into<Totality>,
     facts: &dyn DeclarationFacts<Sort = Sort>,
     mode: EvaluationMode,
     result_bound: Option<u64>,
 ) -> Stoppable<Result<BuiltinResult, BuiltinError>> {
+    let total = total.into();
     if !matches!(
         HookName::parse(hook).map(HookName::kind),
         Some(
@@ -679,8 +680,9 @@ impl ChosenClass {
     /// ([`ChosenValue::defined`]). Application is pointwise: at an argument that denotes nothing
     /// the application denotes nothing too, whatever the class and the declaration, so this
     /// decides the application's definedness only where every argument is defined.
-    pub(crate) fn defined_at_defined_arguments(self, total: bool) -> bool {
-        total || !self.may_be_undefined()
+    /// The declaration is read only where the class may give no value ([`Totality::read`]).
+    pub(crate) fn defined_at_defined_arguments(self, total: impl Into<Totality>) -> bool {
+        !self.may_be_undefined() || total.into().read()
     }
 }
 
@@ -719,7 +721,11 @@ impl ChosenValue {
 
     /// The value of class `class` of an application of `hook`, whose symbol is declared `total`
     /// exactly when `total` holds.
-    pub(crate) fn of_application(hook: Arc<str>, class: ChosenClass, total: bool) -> Self {
+    pub(crate) fn of_application(
+        hook: Arc<str>,
+        class: ChosenClass,
+        total: impl Into<Totality>,
+    ) -> Self {
         Self {
             hook,
             class,
@@ -880,8 +886,9 @@ pub fn chosen_value(
     hook: &str,
     arguments: &[Term],
     outcome: HookOutcome<'_>,
-    total: bool,
+    total: impl Into<Totality>,
 ) -> Option<ChosenValue> {
+    let total = total.into();
     if let HookOutcome::Served(class) = outcome {
         return class.map(|class| ChosenValue::of_application(hook.into(), class, total));
     }
@@ -1035,7 +1042,9 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
 /// `STRING.string2token` at its open point, `string::names_no_element`).
 pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return None;
@@ -1045,10 +1054,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -1073,7 +1079,9 @@ pub fn withheld_in_proof(
     definition: &BackendDefinition,
 ) -> Stoppable<Option<ChosenValue>> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(None);
@@ -1102,10 +1110,7 @@ pub fn withheld_in_proof(
         hook,
         arguments,
         outcome,
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof))
 }
@@ -1440,7 +1445,9 @@ fn evaluate_with_context(
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(BuiltinResult::NotApplicable);
@@ -1456,10 +1463,7 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,
@@ -1544,7 +1548,7 @@ fn evaluate_composed(
     hook: &str,
     arguments: &[Term],
     result_sort: &Sort,
-    total: bool,
+    total: Totality,
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     loaded: Loaded<'_>,
     mode: Option<EvaluationMode>,
@@ -1562,8 +1566,14 @@ fn evaluate_composed(
         Some(definition) => definition.hook_host(),
         None => crate::hook_table::context_free(),
     };
-    let evaluation =
-        crate::provided_hooks::Evaluation::enter(hooks, hook, total && arguments_defined());
+    // Declared defined where every argument is defined and the symbol is total; the totality is
+    // read only at the exit whose recording depends on it (`Evaluation::exit`).
+    let declared_defined = if arguments_defined() {
+        total
+    } else {
+        Totality::Stated(false)
+    };
+    let evaluation = crate::provided_hooks::Evaluation::enter(hooks, hook, declared_defined);
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
     // of `SortInt` for an integer, one of `SortBool` for a Boolean, one of `SortFloat` for a
     // Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and `bitwidthMInt` takes 8 for any
@@ -1657,7 +1667,8 @@ fn evaluate_composed(
     // pointwise, so it is defined only where every argument is (`arguments_defined`): a
     // provider's evaluator may answer `Undescribed` over an argument it reads as opaque, a
     // residual partial application among them.
-    if total && result == BuiltinResult::Bottom(Undefinedness::Undescribed) {
+    // The declaration is read only here, at the outcome it decides ([`Totality::read`]).
+    if result == BuiltinResult::Bottom(Undefinedness::Undescribed) && declared_total() {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(
@@ -1693,7 +1704,8 @@ fn evaluate_composed(
                 hook,
                 arguments,
                 HookOutcome::Bottom(Undefinedness::Undescribed),
-                total
+                // The class does not depend on the declaration, which is not asked here.
+                false
             )
             .is_some_and(|chosen| chosen.class == ChosenClass::OutsideDomain),
         "{hook}: an undescribed \\bottom that chosen_value does not classify"
@@ -1701,7 +1713,9 @@ fn evaluate_composed(
     // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`],
     // `HookOutcome::Served`); every other hook's is `chosen_value`'s reading of its evaluator's
     // outcome.
-    let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
+    // The declaration as this application's sites left it: asked once, if any asked it.
+    let chosen =
+        outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, DECLARED_TOTAL.get()));
     if let Some(chosen) = chosen {
         // An execution leaves the member and the order of a collection of two or more items
         // unevaluated at the open point collection-member-order above, and answers the key `choice` gives of a range
@@ -2112,9 +2126,10 @@ fn evaluate_hook_with_context(
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     definition: Option<&BackendDefinition>,
     execution: Option<&mut ExecutionEvaluationContext>,
-    total: bool,
+    total: impl Into<Totality>,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
+    let total = total.into();
     let _application = Application::enter(total, arguments);
     crate::stop::check()?;
     // A name the hook table serves is its provider's, before any namespace of the dispatch.
@@ -2227,15 +2242,9 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
-                Some(HookNamespace::String) => string::evaluate(
-                    hook,
-                    arguments,
-                    string::Declaration {
-                        result_sort,
-                        facts,
-                        total,
-                    },
-                ),
+                Some(HookNamespace::String) => {
+                    string::evaluate(hook, arguments, string::Declaration { result_sort, facts })
+                }
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
@@ -2922,10 +2931,68 @@ fn int_pow(arguments: &[Term]) -> HookResult<BuiltinResult> {
     int_pow_within(arguments, bounded_floor(MAX_INT_RESULT_BITS))
 }
 
+/// Whether a hook application's symbol is declared `total`, that is has exactly one value at
+/// every argument (`SymbolAttributes::exactly_one_value`), as the dispatch hands it to the
+/// evaluation: stated by the symbol's attributes or written sentences, or resting on
+/// `functional{}()` alone (`SymbolAttributes::one_value_rests_on_functional_axiom`), a reading
+/// of kk:t397-functional-attribute-alone.
+///
+/// The reading is not asked when the application is dispatched, since most outcomes of most hooks
+/// do not depend on the declaration: it is asked by [`Self::read`] at the site whose outcome the
+/// declaration decides ([`declared_total`], [`ChosenClass::defined_at_defined_arguments`], an
+/// undescribed `\bottom` in [`evaluate_composed`]), so that a default-mode run records it only on
+/// a result that rests on it, and a strict run stops only there and nowhere else.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Totality {
+    /// The attributes or a written sentence state it (`true`), or nothing does (`false`).
+    Stated(bool),
+    /// Only `functional{}()` states it, under kk:t397's reading `functional-axiom`.
+    RestsOnFunctionalAttribute,
+}
+
+impl Totality {
+    /// The totality of an application of a symbol with `attributes` at its instance
+    /// `sort_arguments`, read from them without asking anything: a computed symbol with exactly
+    /// one value at this instance is total (`SymbolAttributes::exactly_one_value_at`: a written
+    /// F1 sentence counts where it is written at this instance or at every one), and one whose
+    /// one value rests on `functional{}()` alone is total under kk:t397's reading.
+    #[must_use]
+    pub fn of(attributes: &crate::term::SymbolAttributes, sort_arguments: &[Sort]) -> Self {
+        if !attributes.is_computed() {
+            Self::Stated(false)
+        } else if attributes.exactly_one_value_at(sort_arguments) {
+            Self::Stated(true)
+        } else if attributes.one_value_rests_on_functional_axiom_at(sort_arguments) {
+            Self::RestsOnFunctionalAttribute
+        } else {
+            Self::Stated(false)
+        }
+    }
+
+    /// Whether the symbol is total, asking kk:t397's reading where only `functional{}()` states
+    /// it (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it,
+    /// a strict run stops here, and work that must hold in every reading answers no.
+    #[must_use]
+    pub fn read(self) -> bool {
+        match self {
+            Self::Stated(total) => total,
+            Self::RestsOnFunctionalAttribute => crate::open_point::rests_on_functional_axiom(),
+        }
+    }
+}
+
+impl From<bool> for Totality {
+    fn from(total: bool) -> Self {
+        Self::Stated(total)
+    }
+}
+
 thread_local! {
     /// Whether the symbol of the innermost hook application under evaluation on this thread is
-    /// declared `total` ([`Application`]).
-    static DECLARED_TOTAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// declared `total` ([`Application`]), its reading asked once where it is read
+    /// ([`declared_total`]).
+    static DECLARED_TOTAL: std::cell::Cell<Totality> =
+        const { std::cell::Cell::new(Totality::Stated(false)) };
     /// Whether every argument of the innermost hook application under evaluation on this thread
     /// is defined by its own construction ([`Application`]).
     static ARGUMENTS_DEFINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -2943,12 +3010,13 @@ thread_local! {
 /// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: (bool, bool),
+    enclosing: (Totality, bool),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
 impl Application {
-    pub(crate) fn enter(total: bool, arguments: &[Term]) -> Self {
+    pub(crate) fn enter(total: impl Into<Totality>, arguments: &[Term]) -> Self {
+        let total = total.into();
         // `ceil_free`: no node of the argument owes definedness (its constructors, total
         // functions, domain values and element variables each denote exactly one element), so
         // it has a value in every model, whatever the path condition. An argument defined only
@@ -3019,9 +3087,24 @@ impl Drop for HookSorts {
 }
 
 /// Whether the symbol of the hook application under evaluation on this thread is declared `total`
-/// ([`Application`]); `false` outside one, where no declaration is read.
+/// ([`Application`]); `false` outside one, where no declaration is read. A totality that rests on
+/// `functional{}()` alone is asked here ([`Totality::read`]), at the first site of the application
+/// that reads it, and its answer kept for the application's other sites.
 pub(crate) fn declared_total() -> bool {
-    DECLARED_TOTAL.get()
+    let total = DECLARED_TOTAL.get().read();
+    DECLARED_TOTAL.set(Totality::Stated(total));
+    total
+}
+
+/// [`declared_total`] without asking: `Some` where the declaration is stated or a site of this
+/// application asked kk:t397's reading already, `None` where it rests on `functional{}()` alone
+/// and no site asked. A nested application's scope keeps its own answer, so a site of the inner
+/// scope that asked leaves the outer one `None`.
+pub(crate) fn declared_total_as_asked() -> Option<bool> {
+    match DECLARED_TOTAL.get() {
+        Totality::Stated(total) => Some(total),
+        Totality::RestsOnFunctionalAttribute => None,
+    }
 }
 
 /// Whether every argument of the hook application under evaluation on this thread is defined by
@@ -3040,7 +3123,7 @@ pub(crate) fn arguments_defined() -> bool {
 /// partial application in particular, the application's definedness is that argument's, which
 /// the declaration does not decide.
 fn total_at_defined_arguments() -> bool {
-    declared_total() && arguments_defined()
+    arguments_defined() && declared_total()
 }
 
 /// What the reading an open point's choice takes states of the hook application at the
@@ -3145,7 +3228,7 @@ fn at_open_points(
             },
         ));
     }
-    if declared_total() && readings.iter().all(|(_, reading)| reading.is_some()) {
+    if readings.iter().all(|(_, reading)| reading.is_some()) && declared_total() {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
@@ -3206,7 +3289,7 @@ fn at_open_points(
 /// as at a step that reads the value.
 fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bool {
     let holds = crate::path_facts::suspended()
-        && (declared_total() || !crate::open_point::some_reading_gives_no_value(point));
+        && (!crate::open_point::some_reading_gives_no_value(point) || declared_total());
     if holds {
         crate::open_point::holds_in_every_reading();
     }
@@ -3219,14 +3302,19 @@ fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bo
 /// elsewhere its definedness is unknown. An argument holding a repeated set element (`set`'s
 /// repeat, `\bottom` under `hook-carries`) is not defined by its construction, so the
 /// declaration decides nothing there.
+///
+/// The declaration is read only where the application is left unevaluated, the one answer whose
+/// definedness it decides: a reading's value is the answer whatever the declaration, and a stop
+/// at `point` is one whatever it, so neither asks a totality that rests on `functional{}()` alone
+/// (kk:t397; kk:t400's rule, a reading is asked only where the answer changes with it).
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
     at: &Term,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
-    let defined = total_at_defined_arguments();
     let unknown = || {
+        let defined = total_at_defined_arguments();
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             detail: if defined {
                 format!(

@@ -95,7 +95,6 @@ impl Class {
             return Self::Collection;
         }
         let role = attributes.head_role();
-        let total = attributes.has_one_value(crate::term::OneValue::Exactly);
         match role {
             HeadRole::FreeConstructor => return Self::Constructor,
             HeadRole::EquationHead => return Self::EquationHead,
@@ -104,6 +103,9 @@ impl Class {
             | HeadRole::Plain
             | HeadRole::Residual => {}
         }
+        // Read past the classes it does not decide (kk:t400's rule: a one value that rests on
+        // `functional{}()` alone is asked only where the class depends on it).
+        let total = attributes.has_one_value(crate::term::OneValue::Exactly);
         if attributes.hook.is_some() {
             return Self::Hooked { total };
         }

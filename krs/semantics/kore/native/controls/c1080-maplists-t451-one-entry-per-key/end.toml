@@ -14,10 +14,14 @@ concatenations, elements and units of M, T and L by their hooks. kl at (M) : L i
 vals at (M) : L is MAP.values, each function{}() and not total, as K's text declares them
 (domains.md:349, 365); s2l at (T) : L is SET.set2list, function{}() and total{}() (domains.md:1069);
 so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. No name is read (t405 [ruling.kore]
-(1)). r and k are constructors, K-shaped (one value each, injective, no confusion, no junk), so k(1),
-k(2) and k(5) are three elements, pairwise apart. Write a|->b for bind(k(a), k(b)).
+(1)). r and k are constructors, K-shaped, and the text writes their sentences: each one's one-value
+sentence (:32, :34), each one's no confusion with itself (:33, :35) and the no junk of S and KItem
+(:44, :45), each the one constructor of its sort. By :35, k is injective, so k(1), k(2) and k(5) are
+three elements, pairwise apart, by a written sentence; no reading of kk:t396-ctor-attribute-alone is
+used. The text's other axioms are the one-value sentences of the hooked symbols bind, empty, el, nil,
+lcat, li, lnil and s2l (:36-43). Write a|->b for bind(k(a), k(b)).
 The start is r(kl(1|->5), kl(empty), vals((1|->5)(2|->5)), vals(empty), s2l(el(k(1))), s2l(nil)), and
-there is no axiom.
+the text has no rewrite axiom and no equation.
 The collections (kk:t34-collection-values). 1|->5 is the map of the one pair (k(1), k(5)); empty the
 map of none; merge(1|->5, 2|->5) the map of the two pairs (k(1), k(5)) and (k(2), k(5)), its keys
 apart, so the concatenation has its value (kk:t36-map-concat not reached). el(k(1)) is the set of k(1),

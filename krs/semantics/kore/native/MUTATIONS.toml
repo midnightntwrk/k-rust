@@ -1827,7 +1827,7 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading no-confusion is taken
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))'''
   replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
 
 [[mutation]]
@@ -5440,7 +5440,7 @@ misunderstanding = "kk:t710-ctor-terms-finite's reading one-step is taken: being
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))'''
   replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
 
 [[mutation]]
