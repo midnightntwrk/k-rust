@@ -135,6 +135,10 @@ t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
 t423-condnf-nojunk-inj-passed-taken = ["ends"]
+# CONDNFDECIDE: rule t192-nojunk-one-collapse finding nothing (kore.k before CONDNFDECIDE), and its
+# apartness step taking two valued symbols for two elements with no written apart sentence.
+t192-nojunk-one-collapse-unread = ["ends"]
+t192-nojunk-one-collapse-apart-dropped = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
 ng-split-gate-dropped-taken = ["ends"]

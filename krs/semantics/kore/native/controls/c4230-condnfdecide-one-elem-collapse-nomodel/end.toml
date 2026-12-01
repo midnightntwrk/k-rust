@@ -26,7 +26,14 @@ elements, {d}, and f(d) is {x}, at every x of E. e1 and e2 each have an element 
 axioms' at-least part) and share none (the apart axiom), so f(d) is {x1} and {x2} with x1 not x2: no
 interpretation of f satisfies the text. t399's convention adds sentences only along a written subsort
 pair, of which there is none ([ruling.kore] (3)-(4)), and adds sentences only, which give no model to
-sentences that have none. So the default end is nomodel, whatever the start.
+sentences that have none. So the default end is nomodel, whatever the start. The entry that states
+it is kk:t836-written-facts-no-denotation: written facts (the \equals sentence at two valuations, the
+one-value sentences, the written apart axiom) demand at one application, f(d), two subsets, {x1} and
+{x2}, which no subset is (its reason (3), the construct; (4a'), the clauses are its instances, not its
+boundary; the apartness written; a written one-value sentence's at-most part at a symbol t400's test
+selects, a's, needed, so under one-value only). kk:t192-sort-no-constructor states only that a carrier
+is not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no
+model.
 Under t400's at-least-one, a's at-most part is set aside ([ruling.kore] (1), (4)) and the text has a
 model: D = {d1, d2}, a both, inj{E, D}(x_i) = {d_i}, f(d_i) = {x_i}, E = {x1, x2} with e1 = {x1}, e2 =
 {x2}, and c3570's model on the run's sorts (where c3570's no-junk sentences, which this text does not
@@ -37,7 +44,7 @@ What kore.k answers. Rule [t192-nojunk-one-collapse] (kore.k, the nomodel checks
 read) reads the no-junk sentence of one nullary generator a with exactly one value (oneValueWhy, which
 under the default counts a's written one-value sentence), the written \equals of f applied at D and
 the element variable X of E, and the written apart pair e1, e2 at E, each valued: it answers
-nomodel(kk:t192-sort-no-constructor), the default end.
+nomodel(kk:t836-written-facts-no-denotation), the default end.
 What this control kills. The mutation t192-nojunk-one-collapse-unread (MUTATIONS.toml) gives the rule
 false, kore.k before CONDNFDECIDE: taken, no check finds the no model, the start ys(w) steps by the
 rewrite axiom with no split and no gate, and the answer is the finals q, a value at a text with no
@@ -48,5 +55,5 @@ model. t400-at-least-one-taken also answers q here (a's one value is unstated un
 open = ["kk:t400-ctor-functional"]
 
 [default_end]
-nomodel = ["kk:t192-sort-no-constructor"]
+nomodel = ["kk:t836-written-facts-no-denotation"]
 defaults = { constructor-term-value-count = "one-value" }

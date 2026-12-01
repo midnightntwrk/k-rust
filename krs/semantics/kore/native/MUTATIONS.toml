@@ -1139,6 +1139,26 @@ misunderstanding = "an injection applied at S in a sentence kore.k reads is take
   replace = "rule [t423-condnf-nojunk-inj]: njInjAt(_:KoreSort, _:SymDecl, _:KoreSorts)\n    => false"
 
 [[mutation]]
+id = "t192-nojunk-one-collapse-unread"
+misunderstanding = "a no-junk sentence of one one-value nullary generator is taken to leave a text its models whatever a written sentence maps from its sort, as if a sort the disjunction makes one element could still carry a written f(A) = X onto two apart elements (against the model definition, introduction-to-matching-logic.tex:704-715, a symbol applied to the empty set being empty, as kk:t399-inj-coherence-convention [ruling.kore] (5) reads it, and :732-736, a disjunction the union of its disjuncts; the no model kk:t836-written-facts-no-denotation states, its reason (3) and (4a'): written facts demand at the one application f(d) two subsets, which no subset is). The edit makes the labelled rule t192-nojunk-one-collapse (kore.k, the nomodel checks) find nothing, kore.k before CONDNFDECIDE. native/controls/c4230-condnfdecide-one-elem-collapse-nomodel tells it apart from kore.k by value: under t400's default one-value D is a's one element d, the written \\equals sentence f(inj{E, D}(X)) = X makes f(d) {x} at every x of E, and e1 and e2 are written apart, so the default end is nomodel(kk:t836-written-facts-no-denotation), which kore.k answers; taken, the start ys(w) steps by the rewrite axiom with no split and the answer is the finals q, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFDECIDE)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( Ds:KorePatterns ), As:List)) L)
+    => njOneSort(Fa, St, D, njOneGens(Ds)) orBool njOneScan(Fa, St, L)'''
+  replace = '''
+rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( _:KorePatterns ), As:List)) L)
+    => njOneScan(Fa, St, L)'''
+
+[[mutation]]
+id = "t192-nojunk-one-collapse-apart-dropped"
+misunderstanding = "two valued symbols at a sort are taken to give two elements without a sentence that keeps them apart, as if two names were two elements (against the model definition, introduction-to-matching-logic.tex:704-713: an interpretation may give two symbols one element, and a text with no apart sentence of them has such models; kk:t836-written-facts-no-denotation's narrowing: the apartness written or settled by an entry). The edit makes rule t192-nojunk-one-collapse's step (3) (njTwoApartOf) read any two distinct valued symbols of result sort E as a written apart pair. native/controls/c4231-condnfdecide-one-elem-not-apart-model tells it apart from kore.k by value: c4230's text without the apart axiom of e1 and e2 has a model (D = {d}, E = {x}, e1 = e2 = {x}, f(d) = {x}) and its default end is the finals q, which kore.k answers; taken, e1 and e2 make E two elements and the answer is nomodel(kk:t836-written-facts-no-denotation) at a text with a model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFDECIDE)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => (dpair(G, H) in Di andBool njValuedIn("
+  replace = "    => (G =/=K H andBool njValuedIn("
+
+[[mutation]]
 id = "ng-split-gate-dropped-taken"
 misunderstanding = "section 4b's split on a verdict that varies by valuation is taken to need none of section 5b's gate on the sentences kore.k does not read, as if at a start with free variables no unread sentence could bear on the end (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii), which section 4b's split takes at each valuation, and k-rust-a8's rulings of 2026-11-30, CONDNFNARROW and CONDNFNARROW2, and 2026-12-01, CONDNFGAPS: a no-junk sentence with no base, an over-count not excluded or a read sentence at its sort the establishment does not cover, and any other unread sentence, may leave the text no model whatever the valuation). The edit drops the unread-sentence conjunct from the labelled rule ng-split-verdict-varies (kore.k section 4b). native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel tells it apart from kore.k: c3573's sentences at D (a, b and c pairwise apart, \\or{D}(a, b, \\bottom{D}())) beside c2093's text, so the end is nomodel; kore.k holds the sentence as bearing (c is no generator) and answers the run's ticket, and taken, the split is made and the answer is c2093's list, found under W2's predicate and other under its \\not, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFGAPS; c3983 answers the same list). c3982's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c3982"
   [[mutation.edit]]

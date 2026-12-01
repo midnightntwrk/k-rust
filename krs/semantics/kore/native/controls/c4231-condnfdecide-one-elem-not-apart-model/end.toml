@@ -22,7 +22,7 @@ What kore.k answers. Rule [t192-nojunk-one-collapse] finds the no-junk sentence'
 What this control kills. The mutation t192-nojunk-one-collapse-apart-dropped (MUTATIONS.toml) takes
 any two valued symbols at E for two elements, as if two names were two elements without a sentence
 that keeps them apart: taken, e1 and e2 make E two elements and the answer is
-nomodel(kk:t192-sort-no-constructor), at a text with a model whose end is q.
+nomodel(kk:t836-written-facts-no-denotation), at a text with a model whose end is q.
 '''
 
 [[end]]
