@@ -137,8 +137,16 @@ fn form(
                 }
                 _ => return None,
             };
-            let (symbol, xs, instance) = match plain_application(declarations, application) {
-                Some((symbol, xs)) => (symbol, xs, None),
+            let VariableApplication {
+                symbol,
+                arguments: xs,
+                instance,
+            } = match plain_application(declarations, application) {
+                Some((symbol, arguments)) => VariableApplication {
+                    symbol,
+                    arguments,
+                    instance: None,
+                },
                 None => instance_application(declarations, parameters, application)?,
             };
             let mut seen = BTreeSet::from([variable.name.as_str()]);
@@ -227,6 +235,16 @@ fn plain_application<'p>(
     Some((symbol.name.as_str(), variables))
 }
 
+/// An application of a symbol to element variables, as an F1 sentence writes it
+/// ([`plain_application`], [`instance_application`]).
+struct VariableApplication<'p> {
+    symbol: &'p str,
+    arguments: Vec<&'p Variable>,
+    /// The instances the application states its symbol at: `None` for every instance, else
+    /// the sort arguments written, over the axiom's sort variables.
+    instance: Option<&'p [Sort]>,
+}
+
 /// The name, the element-variable arguments and the instance of `pattern` when it applies a
 /// symbol declared once with sort parameters, at one sort argument for each of the
 /// declaration's, every sort variable of which is one of the axiom's (`parameters`), to element
@@ -239,7 +257,7 @@ fn instance_application<'p>(
     declarations: &Declarations<'_>,
     parameters: &[String],
     pattern: &'p Pattern,
-) -> Option<(&'p str, Vec<&'p Variable>, Option<&'p [Sort]>)> {
+) -> Option<VariableApplication<'p>> {
     let Pattern::Application { symbol, arguments } = pattern else {
         return None;
     };
@@ -266,7 +284,11 @@ fn instance_application<'p>(
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    Some((symbol.name.as_str(), variables, instance))
+    Some(VariableApplication {
+        symbol: symbol.name.as_str(),
+        arguments: variables,
+        instance,
+    })
 }
 
 /// Whether every sort variable of `sort` is one of `parameters`.
