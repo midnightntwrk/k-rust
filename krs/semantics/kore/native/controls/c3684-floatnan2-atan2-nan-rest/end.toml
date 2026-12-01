@@ -11,7 +11,8 @@ F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of at2.
 The value of at2(1.0, NaN). No sentence of K's text states atan2Float's value at a NaN operand
 (kk:t532-float-atan2 (6) lists it as not ruled; which float is the ordinate, its decided
-ordinate-first, does not bear: the NaN is not ruled as either). So only the declaration's attributes
+ordinate-first, does not bear: the NaN is not ruled as either; nor does its point irrational-angle,
+which is of finite operands ((3a)), a NaN naming no angle to round). So only the declaration's attributes
 constrain the application (k-rust-a8's ruling of 2026-11-30; t405 reason (14)): at2 is a function and
 not total, so at2(1.0, NaN) is one Float or nothing, and whether it has a value is
 kk:t468-rand-uuid-results's point, with its readings closure-none, any-member and rest.

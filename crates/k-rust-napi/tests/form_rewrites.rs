@@ -231,7 +231,14 @@ fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_on
     );
     assert_eq!(
         marked["left"],
-        json!([{ "module": "M", "sentence": 3, "symbol": "inj", "mark": "sortInjection" }])
+        json!([{
+            "module": "M",
+            "sentence": 3,
+            "symbol": "inj",
+            "mark": "sortInjection",
+            "reason": "symbol inj carries sortInjection, which shows its applications are \
+                       evaluated, so it is no free constructor",
+        }])
     );
     assert_eq!(
         text_of(&marked),
@@ -346,6 +353,7 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
     ids.sort();
     let (mut changed, mut unchanged, mut symbols, mut with_left) = (0, 0, 0, 0);
     let mut refused = Vec::new();
+    let mut left_at_hooked = Vec::new();
     for dir in &ids {
         let id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let case: toml::Value =
@@ -367,8 +375,17 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
                     changed += 1;
                     symbols += marked;
                 }
-                if !result["left"].as_array().unwrap().is_empty() {
+                let left = result["left"].as_array().unwrap();
+                if !left.is_empty() {
                     with_left += 1;
+                }
+                let at_hooked: Vec<&str> = left
+                    .iter()
+                    .filter(|entry| entry["mark"] == "result-sort-hook")
+                    .map(|entry| entry["symbol"].as_str().unwrap())
+                    .collect();
+                if !at_hooked.is_empty() {
+                    left_at_hooked.push(format!("{id} {at_hooked:?}"));
                 }
             }
             Err(error) => {
@@ -382,10 +399,125 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
     }
     eprintln!(
         "{} controls: {changed} changed ({symbols} symbols marked), {unchanged} unchanged, {} \
-         refused {refused:?}, {with_left} with symbols left",
+         refused {refused:?}, {with_left} with symbols left, {} with a symbol left at a hooked \
+         sort {left_at_hooked:?}",
         ids.len(),
-        refused.len()
+        refused.len(),
+        left_at_hooked.len()
     );
+}
+
+/// The DEF text of the native control `id`, after the two meaning-preserving rewrites.
+fn control_after_meaning_rewrites(id: &str) -> String {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls")
+        .join(id);
+    let case: toml::Value =
+        toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+    let text = match &case["inputs"]["DEF"] {
+        toml::Value::String(text) => text.clone(),
+        other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+    };
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    text_of(&added).to_owned()
+}
+
+/// The controls that declare the constants z and w with no attribute at YL, a sort hooked
+/// LIST.List: both are left (`result-sort-hook`, the reason naming each), while the bare constant
+/// q at the hookless S, and the cell symbols, are marked, so the hook is what leaves z and w.
+#[test]
+fn the_bare_constants_at_a_list_hooked_sort_are_left_in_each_control_that_declares_them() {
+    for (id, extra) in [
+        ("c2774-listcell-t446-list-nojunk-dropped", &[][..]),
+        ("c3570-condnfnarrow-cell-nojunk-apart-splits", &[][..]),
+        ("c3571-condnfnarrow-nojunk-no-base-nomodel", &[][..]),
+        (
+            "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+            &["Lbla", "Lblb", "Lblc"][..],
+        ),
+    ] {
+        let result = call(
+            form_rewrites::mark_free_constructors,
+            &control_after_meaning_rewrites(id),
+        );
+        let left: Vec<(&str, &str)> = result["left"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|left| {
+                (
+                    left["symbol"].as_str().unwrap(),
+                    left["mark"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            left,
+            [
+                ("inj", "sortInjection"),
+                ("Lblz", "result-sort-hook"),
+                ("Lblw", "result-sort-hook"),
+            ],
+            "{id}"
+        );
+        for entry in &result["left"].as_array().unwrap()[1..] {
+            let symbol = entry["symbol"].as_str().unwrap();
+            let reason = entry["reason"].as_str().unwrap();
+            assert!(
+                reason.starts_with(&format!(
+                    "symbol {symbol} is marked neither function nor constructor and its result \
+                     sort SortYL{{}} carries hook{{}}(\"LIST.List\")"
+                )),
+                "{id}: {reason}"
+            );
+        }
+        let applied: Vec<&str> = result["applied"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|marked| marked["symbol"].as_str().unwrap())
+            .collect();
+        let mut expected = vec!["Lbly", "Lblys", "Lblq"];
+        expected.extend_from_slice(extra);
+        assert_eq!(applied, expected, "{id}");
+    }
+}
+
+/// c246 declares the constant z with `functional{}()` at N, a sort hooked INT.Int, and marks
+/// every other symbol itself (r and k constructors, the LIST symbols hooked functions). z is left
+/// (`result-sort-hook`, the reason naming N and its hook): the hook fixes N's elements, the
+/// integers, and `functional{}()` states only that z denotes one of them, not that z generates a
+/// new one. So nothing is marked, the text is the input's, and no hypothesis is taken. The
+/// contrast, the same `functional{}()` constant at a hookless sort, which is marked, is in
+/// k-rust-kore's `a_symbol_at_a_hooked_sort_is_left_whatever_its_attributes_and_at_a_hookless_sort_is_marked`.
+#[test]
+fn the_functional_constant_at_an_int_hooked_sort_in_c246_is_left_and_nothing_is_marked() {
+    let input = control_after_meaning_rewrites("c246-collslice-list-index-arg");
+    let result = call(form_rewrites::mark_free_constructors, &input);
+    let left: Vec<(&str, &str)> = result["left"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|left| {
+            (
+                left["symbol"].as_str().unwrap(),
+                left["mark"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(left, [("Lblz", "result-sort-hook")]);
+    let reason = result["left"][0]["reason"].as_str().unwrap();
+    assert!(
+        reason.starts_with(
+            "symbol Lblz is marked neither function nor constructor and its result sort SortN{} \
+             carries hook{}(\"INT.Int\"), which fixes the sort's elements"
+        ),
+        "{reason}"
+    );
+    assert_eq!(result["applied"], json!([]));
+    assert!(result["hypothesis"].is_null());
+    assert_eq!(text_of(&result), input);
 }
 
 #[test]
@@ -451,10 +583,49 @@ fn the_kompile_shape_json_lists_an_overload_contradicting_a_no_confusion_on_ever
     assert_eq!(again["contradictions"], expected);
 }
 
+/// c2251 declares a..e with no attribute at a sort hooked BOOL.Bool: the conversion leaves all
+/// five (`result-sort-hook`, the reason naming the sort's hook) and writes no mark or axiom over
+/// any of them, so no no-confusion axiom sets them apart; whether they are apart is what the
+/// control leaves to its own sentences. The hookless contrast is k-rust-kore's
+/// `kompile_shape_leaves_the_symbols_at_a_hooked_sort_and_shapes_them_at_a_hookless_one`.
+#[test]
+fn the_kompile_shape_of_c2251_leaves_its_constants_at_the_bool_hooked_sort() {
+    let input = control_after_meaning_rewrites("c2251-finfollow-apart-cycle-bool");
+    let shaped = call(form_rewrites::kompile_shape, &input);
+    let left: Vec<(&str, &str)> = shaped["left"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|left| {
+            (
+                left["symbol"].as_str().unwrap(),
+                left["mark"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let constants = ["Lbla", "Lblb", "Lblc", "Lbld", "Lble"];
+    assert_eq!(
+        left,
+        constants.map(|symbol| (symbol, "result-sort-hook")),
+        "{shaped}"
+    );
+    for entry in shaped["left"].as_array().unwrap() {
+        let reason = entry["reason"].as_str().unwrap();
+        assert!(reason.contains("carries hook{}(\"BOOL.Bool\")"), "{reason}");
+    }
+    for entry in shaped["applied"].as_array().unwrap() {
+        for name in ["symbol", "other"] {
+            let symbol = entry[name].as_str().unwrap_or("");
+            assert!(!constants.contains(&symbol), "{entry}");
+        }
+    }
+}
+
 /// A census, not a policy: every native control after the two meaning-preserving rewrites,
 /// converted. Every refusal has a known reason, and every control converted converts to itself a
-/// second time. Counts, and the controls where the refusals differ from where
-/// `markFreeConstructors` refuses or leaves a symbol, are printed for the record, not pinned.
+/// second time, and leaves at a hooked sort exactly the symbols `markFreeConstructors` leaves
+/// there. Counts, and the controls where the refusals differ from where `markFreeConstructors`
+/// refuses or leaves a symbol for a mark of evaluation, are printed for the record, not pinned.
 #[test]
 fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason() {
     let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -484,16 +655,27 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
         let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
         let rewritten = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
         let input = text_of(&rewritten);
-        let free_stops = match form_rewrites::mark_free_constructors(input) {
+        // A symbol left at a hooked sort is left by both alike (asserted below), so it is no
+        // stop of markFreeConstructors' that the conversion could differ from.
+        let (free_stops, free_left_at_hooked) = match form_rewrites::mark_free_constructors(input) {
             Ok(json) => {
                 let result: Value = serde_json::from_str(&json).unwrap();
-                !result["left"].as_array().unwrap().is_empty()
+                let (at_hooked, other): (Vec<Value>, Vec<Value>) = result["left"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .cloned()
+                    .partition(|entry| entry["mark"] == "result-sort-hook");
+                (!other.is_empty(), Some(at_hooked))
             }
-            Err(_) => true,
+            Err(_) => (true, None),
         };
         match form_rewrites::kompile_shape(input) {
             Ok(json) => {
                 let result: Value = serde_json::from_str(&json).unwrap();
+                if let Some(at_hooked) = &free_left_at_hooked {
+                    assert_eq!(&result["left"], &json!(at_hooked), "{id}");
+                }
                 let applied = result["applied"].as_array().unwrap();
                 if applied.is_empty() {
                     unchanged += 1;
@@ -748,10 +930,21 @@ fn the_identities_touch_only_the_controls_they_were_admitted_for() {
 /// The six admitted cases (a8, 2026-11-29), and c18, whose premise names the membership variable:
 /// the identity holds there too, and c18 stays outside the backend's fragment by its non-Bool
 /// premise.
-const TOUCHED: [(&str, &str); 7] = [
+///
+/// Admitted 2026-12-01, each at a site of its identity's form, where the identity holds for
+/// every pattern: c2200's equation for k ends its argument conjunction with a bare `\in`
+/// (`terminate`, `\and{R}(φ, \top{R}()) = φ`); c1339's and c2206's equation f(X0) = j(X0) and
+/// c4050's and c4051's owise equation f(X0) = g(X0) have the argument conjunct `\in(X0, P)` with
+/// `X0` free in the right operand (`bind`, `X ∈ P` exactly where `X ∈ P ∩ {X}`).
+const TOUCHED: [(&str, &str); 12] = [
     ("c10-t211-owise-premise", "terminate"),
+    ("c1339-worseev-t493-equated-and-form", "bind"),
     ("c18-undefined-premise", "bind"),
+    ("c2200-fnargs-string-total", "terminate"),
+    ("c2206-worseev-t12-default-nomodel-beside-ticket", "bind"),
     ("c24-self-equation", "bind"),
+    ("c4050-audit2-t214-owise-unvalued", "bind"),
+    ("c4051-audit2-t214-owise-both-read", "bind"),
     ("c705-lhs-top-step", "tops"),
     ("c706-lhs-top-and-apart", "tops"),
     ("c840-selfcyc-self-application-final", "bind"),

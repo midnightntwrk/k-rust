@@ -2927,18 +2927,38 @@ fn c1130_listings_that_no_order_parts_are_computed() {
 /// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than
 /// `SortBool`. The library's value `true` is a Boolean, an element of `B` (kk:t405-hook-attribute
 /// D), so it stands at the declared sort as `\dv{SortB{}}("true")` (kk:t207-hook-result-sort
-/// (1)), and the end is end.toml's in both modes. Before, the evaluator's `\dv{SortBool{}}` was
-/// dropped as of another sort, and the run stopped at an unevaluated `KEQUAL.eq`.
+/// (1)). Before, the evaluator's `\dv{SortBool{}}` was dropped as of another sort, and the run
+/// stopped at an unevaluated `KEQUAL.eq`.
+///
+/// `true` identifies the element `kseq(k(7), dotk)` denotes with the one `kseq(k(07), dotk)`
+/// denotes, the same term once the literals are one integer. `k` is a constructor
+/// kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3): a symbol sentence at
+/// `SortKItem`, no `function{}()`), so its written one-value axiom states its at most one value
+/// only under `one-value` ([ruling.kore] (1), (4); ruling a8 (ii)). Under `at-least-one`, `k(7)`
+/// may denote two elements, which `KEQUAL.eq` also compares with each other, so `true` rests on
+/// the count (ruling a8, which sites ask t400 (3')): a default-mode run records `one-value` and
+/// ends in end.toml's finals, and a strict run stops at constructor-term-value-count. c57 (the
+/// literals apart, `false` by apartness) asks nothing there and is the contrast. end.toml's
+/// argument still says no unsettled entry bears on c56's end (reported to e1 and a8 for
+/// c57's shape: open on kk:t400-ctor-functional, `[default_end]` `c(true)`), so the finals are
+/// read as a default-mode run's.
 #[test]
 fn c56_keq_at_a_bool_sort_of_another_name_answers_its_end() {
     let control = "c56-h3-keq-true";
-    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        match control_record(control, mode).answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
-            }
-            other => panic!("{mode:?}: {other:?}"),
+    let default = control_record(control, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_mode_finals(control));
         }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("constructor-term-value-count"), "{cause}");
+        }
+        other => panic!("{other:?}"),
     }
 }
 
@@ -2995,9 +3015,10 @@ fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
 /// is end.toml's `c(false, true)`. Where end.toml's strict end is open on kk:t400-ctor-functional
 /// (the final's `c(..)` reaching one element in one model and two in another, t400's
 /// at-least-one), krust's strict run still answers the default's finals, recording no reading
-/// of constructor-term-value-count there. This pins that answer; it is a krust finding to
-/// triage (likely the part of the row parked at the load's claims, blocked_rows item 1), after
-/// which the strict run stops there instead.
+/// of constructor-term-value-count there. An ordinary step does not ask the count (ruling a8,
+/// which sites ask t400): the end it writes is the same under both readings, and a `false`
+/// equality is no decision by identity. This pins that answer. Whether the end, read as a single
+/// end, is a site that asks is left to a8.
 #[test]
 fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
     let control = "c57-h3-keq-literals-apart";
@@ -3013,8 +3034,7 @@ fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
 
 /// c58-h3-keq-ctors-apart: `KEQUAL.eq` of `kseq(a, dotk)` and `kseq(b, dotk)`, where the text writes
 /// that `a` and `b` are apart and that `kseq` is one way, so the sequences are different elements.
-/// The default-mode end is end.toml's `c(false)`; the strict run answers it too, the finding noted
-/// at c57.
+/// The default-mode end is end.toml's `c(false)`; the strict run answers it too, as at c57.
 #[test]
 fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
     let control = "c58-h3-keq-ctors-apart";

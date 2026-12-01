@@ -75,6 +75,7 @@ fn campaign<'a>(
         module,
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time: Duration::from_secs(60),
