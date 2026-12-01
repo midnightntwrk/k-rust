@@ -4787,6 +4787,14 @@ misunderstanding = "a total INT hook's own sentence is taken to state a second v
   replace = '''rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(_), hInt(_)) => hbFails'''
 
 [[mutation]]
+id = "t340-hook-eq-int-samples-proof-taken"
+misunderstanding = "a total INT hook's own sentence with a variable of a sort hooked INT.Int, holding at the few integers it is read at (0, 1, -1 and 2), is taken as true at every integer, so it is dropped as adding no value and the hook gives the symbol's value, though the variable ranges over every integer (kk:t405-hook-attribute (D)) and a few valuations are a witness of falsity, never a proof of truth: where the sentence fails at another integer the text has no model (kk:t340-hook-eq-values, settled, no-model, (1) and (2)). The edit is at the labelled rule t340-hook-eq-witness-not-proof (kore.k, section 9, HOOKEQ2's hbSeed): the verdict starts holds whatever the variables. native/controls/c3951-hookeq3-t340-int-witness-past-samples kills it: times(times(X, minus(X, 1)), times(plus(X, 1), minus(X, 2))) = 0 under INT.mul, INT.add and INT.sub, true at the four integers read and false at X = 3, the end nomodel(kk:t340-hook-eq-values); kore.k keeps the sentence and answers its interim ticket there (FLOW.toml's waiver); taken, the finals c(12) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-witness-not-proof]: hbSeed(N) => #if N ==Int 0 #then hbHolds #else hbOpen #fi'''
+  replace = '''rule [t340-hook-eq-witness-not-proof]: hbSeed(_) => hbHolds'''
+
+[[mutation]]
 id = "hook-eq-false-rank-blind"
 misunderstanding = "a BOOL hook's own equation axiom is judged as written, its number dropped, so a lower-ranked equation (unmarked, of number 50, beside a priority-40 one) false of the hook only where an equation of a smaller number applies leaves the text no model (kore.k before KDRANKBOOL; against kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations: an equation axiom of number p enters the theory with the premise P and not A_p, the written form does not enter; kompile writes A_p into an [owise] axiom's premise alone). The edit is at the labelled rule t12-hook-eq-ranked (kore.k, section 9, hbRanked). native/controls/c1994-kdrankbool-hook-eq-ranked kills it: f(true, Y) = Y [priority 40] and f(X, Y) = false, false of BOOL.and only at (true, true), the run go => c(f(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
   [[mutation.edit]]
