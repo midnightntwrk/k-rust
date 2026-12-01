@@ -36,16 +36,18 @@ import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
+  HYPOTHESIS, LiveBackend, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, MemoBackend, ReplayBackend, requestRefusal, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
-import type { Calls } from "./calls.mts";
+import { Calls, type Lines } from "./calls.mts";
+import { HOST_STOPS } from "./llvm-direct-run.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -623,5 +625,95 @@ describe("memoized calls", () => {
     expect(sessions[0]).toBe(sessions[1]); // build and run are one session
     expect(JSON.parse(sessions[0])).toEqual({ backend: "llvm", definition_sha256: "d".repeat(64), guard: "systemd-scope", stack: RUN_STACK_KIB });
     expect(new Set(sessions).size).toBe(3);
+  });
+
+  // The live backend under the real guard (guarded: the systemd scope or the RLIMIT_AS fallback, and
+  // `timeout`), its tools stub scripts: a matching step that exits 0, then a codegen or an interpreter
+  // that exits with a status or ends itself by a signal. Each call goes through Calls with kink
+  // answering `run`, so what the adapter states to kink is checked: a reply is `raw` (recorded), and a
+  // call that fails states none, so kink records none.
+  describe("a process the host stopped is no reply: the call fails and states none", () => {
+    const made = (dir: string, name: string, body: string) => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, `#!/usr/bin/env bash\n${body}\n`);
+      fs.chmodSync(file, 0o755);
+      return file;
+    };
+    // The lines the adapter states to kink while `send` is made live, and what it threw.
+    const stated = async (send: () => Promise<unknown>) => {
+      const said: string[] = [];
+      const write = process.stdout.write;
+      process.stdout.write = ((chunk: string) => (said.push(String(chunk)), true)) as typeof process.stdout.write;
+      let thrown: unknown = null;
+      let reply: unknown = null;
+      try {
+        const lines = { next: async () => JSON.stringify({ run: true }) } as unknown as Lines;
+        reply = await new Calls(lines).call("session", "request", send);
+      } catch (e) {
+        thrown = e;
+      } finally {
+        process.stdout.write = write;
+      }
+      return { kinds: said.map((l) => Object.keys(JSON.parse(l))), reply, thrown };
+    };
+    const matchingOk = 'echo "matching" >&2; exit 0';
+    const dying = (signal: string) => `ulimit -c 0; echo "dying" >&2; kill -${signal} $$`;
+
+    test("codegen killed by SIGKILL or stopped at the lifetime (124) fails the build with no record; its death by SIGSEGV (139) is recorded", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-host-stop-"));
+      try {
+        const matching = made(dir, "matching", matchingOk);
+        for (const [what, body, said] of [["KILL", dying("KILL"), "died by SIGKILL (status 137)"], ["lifetime", 'echo "slow" >&2; exit 124', "outlived its lifetime"]] as const) {
+          const work = path.join(dir, what);
+          fs.mkdirSync(work);
+          const live = new LiveBackend({ matching, kompile: made(dir, `codegen-${what}`, body) }, work);
+          const asked = await stated(() => live.build());
+          expect(asked.thrown).toBeInstanceOf(Failure);
+          expect((asked.thrown as Failure).code).toBe(1);
+          expect((asked.thrown as Failure).message).toContain(`codegen ${said}`);
+          expect(asked.kinds).toEqual([["call"]]);
+        }
+        const work = path.join(dir, "SEGV");
+        fs.mkdirSync(work);
+        const live = new LiveBackend({ matching, kompile: made(dir, "codegen-SEGV", dying("SEGV")) }, work);
+        const asked = await stated(() => live.build());
+        expect(asked.thrown).toBeNull();
+        expect(asked.reply).toMatchObject({ matching: { exit: 0 }, codegen: { exit: 139 }, built: false });
+        expect(asked.kinds).toEqual([["call"], ["raw"]]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
+    test("the interpreter killed by SIGKILL or stopped at the lifetime (124) fails the run with no record; its death by SIGSEGV (139) is recorded", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-host-stop-"));
+      try {
+        const tools = { matching: made(dir, "matching", matchingOk), kompile: made(dir, "kompile", "exit 0") };
+        for (const [what, body, said] of [["KILL", dying("KILL"), "died by SIGKILL (status 137)"], ["lifetime", "exit 124", "outlived its lifetime"]] as const) {
+          const work = path.join(dir, what);
+          fs.mkdirSync(work);
+          made(work, "search", body);
+          const asked = await stated(() => new LiveBackend(tools, work).run("start"));
+          expect(asked.thrown).toBeInstanceOf(Failure);
+          expect((asked.thrown as Failure).message).toContain(`run ${said}`);
+          expect(asked.kinds).toEqual([["call"]]);
+        }
+        const work = path.join(dir, "SEGV");
+        fs.mkdirSync(work);
+        made(work, "search", dying("SEGV"));
+        const asked = await stated(() => new LiveBackend(tools, work).run("start"));
+        expect(asked.thrown).toBeNull();
+        expect(asked.reply).toMatchObject({ exit: 139, output: null });
+        expect(asked.kinds).toEqual([["call"], ["raw"]]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60000);
+
+    test("the host's stops are SIGHUP, SIGINT, SIGKILL and SIGTERM; the backend's own SIGABRT and SIGSEGV are not", () => {
+      expect(Object.values(HOST_STOPS).sort()).toEqual(["SIGHUP", "SIGINT", "SIGKILL", "SIGTERM"]);
+      for (const [status, name] of Object.entries(HOST_STOPS)) expect(Number(status) - 128).toBe(os.constants.signals[name as keyof typeof os.constants.signals]);
+      for (const status of [0, 1, 124, 134, 139, 255]) expect(HOST_STOPS[status]).toBeUndefined();
+    });
   });
 });

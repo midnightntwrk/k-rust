@@ -102,7 +102,30 @@ function guard(): "systemd-scope" | "rlimit-as" {
 
 const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
 
-// Runs argv in dir under the guard and `timeout`, and returns its exit and scrubbed log.
+// The signals by which the host, never the backend, ends a process, by the status the guard's shell
+// records for such a death (`wait`'s 128 plus the signal's number; `timeout` passes its child's death
+// on by dying of the same signal, and llvm-kompile's wrapper passes on its child's). SIGTERM and then
+// SIGKILL are what stop a process here from outside: `timeout` at LIFETIME_S and 5 s later (-k 5),
+// systemd stopping the scope, the kernel's OOM killer (SIGKILL), an operator's kill; SIGHUP and
+// SIGINT are a session's or an operator's stop. None is raised by a process on itself through a
+// fault, so none is a fact of the text. SIGABRT and SIGSEGV (134, 139) are not here: they are the
+// backend's own deaths on its input, recorded and read by the leg's logic (codegenSignalled,
+// runSignalled).
+export const HOST_STOPS: Readonly<Record<number, string>> = { 129: "SIGHUP", 130: "SIGINT", 137: "SIGKILL", 143: "SIGTERM" };
+
+// A process the host stopped fails the call, which then gives no reply, so kink records none
+// (calls.mts): a death by a HOST_STOPS signal, or a stop at LIFETIME_S (`timeout`'s 124). Neither is
+// the backend's answer about its input, and a write-once record of one would be served on every
+// later compare. The failure names the signal and keeps the end of the process's log.
+export function byTheHost(name: string, status: number, log: string) {
+  const tail = log ? `:\n${log.slice(-4000)}` : "";
+  const signal = HOST_STOPS[status];
+  if (signal !== undefined) fail(1, `${name} died by ${signal} (status ${status}): a host failure, not the backend's answer, so no reply is recorded${tail}`);
+  if (status === 124) fail(1, `${name} outlived its lifetime of ${LIFETIME_S} s: no reply is recorded${tail}`);
+}
+
+// Runs argv in dir under the guard and `timeout`, and returns its exit and scrubbed log; a process
+// the host stopped fails instead (byTheHost), as does a kill at the scope's MemoryMax.
 async function guarded(dir: string, name: string, argv: string[]): Promise<Step> {
   const full = ["timeout", "-k", "5", `${LIFETIME_S}s`, ...argv];
   const p = guard() === "systemd-scope"
@@ -115,8 +138,10 @@ async function guarded(dir: string, name: string, argv: string[]): Promise<Step>
     const [key, value] = line.trim().split(/\s+/);
     if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
   }
-  if (Number(exit.trim()) === 124) fail(1, `${name} outlived its lifetime of ${LIFETIME_S} s`);
-  return { exit: Number(exit.trim()), log: scrubLog(`${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`, dir) };
+  const status = Number(exit.trim());
+  const log = scrubLog(`${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`, dir);
+  byTheHost(name, status, log);
+  return { exit: status, log };
 }
 
 export class LiveBackend implements Backend {

@@ -207,7 +207,8 @@
 //
 // A run that gives no answer exits 1 with its reason on stderr: a codegen failure of no known
 // signature (a matching abort that matches no arm included), a run that exits nonzero (but as step 3 answers) or outlives LIFETIME_S, a kill at the
-// scope's MemoryMax, an end that is no KORE pattern, an end with no final, a final that does not
+// scope's MemoryMax, a build or run the host stopped by a signal (llvm-direct-run.mts byTheHost:
+// SIGKILL, SIGTERM, SIGHUP, SIGINT; such a call states no reply, so none is recorded), an end that is no KORE pattern, an end with no final, a final that does not
 // read. A malformed
 // request exits 2, and so does a tool that is not the pin's.
 //
