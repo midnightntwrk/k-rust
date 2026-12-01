@@ -3,7 +3,7 @@ kind = "text"
 family = "float"
 subject = "The Float operations that compute a new Float from two floats, at two operands of different formats: 1.0f +Float 1.0, 1.0f -Float 1.0, 1.0f *Float 2.0, 1.0f /Float 2.0, 1.0f %Float 2.0, 1.0f ^Float 2.0 and atan2Float(1.0f, 1.0). maxFloat and minFloat, whose value is one of their operands, are kk:t523-float-max-min's at two formats; the comparisons are kk:t144-float-comparisons's."
 retro = ["FL5"]
-rests_on = ["kk:t140-float-ieee-references"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t532-float-atan2"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1569 (K 7.1.337)", quote = 'Float "+Float" Float [function, left, smt-hook((fp.add roundNearestTiesToEven #1 #2)), hook(FLOAT.add)]' }
