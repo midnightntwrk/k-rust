@@ -12510,12 +12510,17 @@ module KORE-NATIVE
   // symbol is eqTicket's (hookBy).
   //   A text whose JSON sort has constructors or subsorts of its own (jsonExtended): t475 (7) sets both
   // hooks aside there and t838 (12) rules nothing, so the ticket KK-WAVE0-S2-JSON-ARG. A subsort from a
-  // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn) keeps that
-  // ticket too: t838 (12) names a text with "subsort productions of its own" as not ruled, and t803's
-  // decided own-sort-productions is read for JSON2String only (t803's subject); whether String2JSON's
-  // domain holds there as at an unextended text is left to an entry (a8), not chosen here. Controls:
+  // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn, which
+  // jsonExtended does not count) is read as an unextended text (a8's ruling of 2026-12-02, rule
+  // [t475-t803-string2json-subsort-only-unextended]): the assumption "the user has not extended the
+  // syntax of the JSON sort" stands in JSON2String's sentence (json.md:35-37), and String2JSON's
+  // (json.md:34-35) carries none (t803 (5)); t475 (7) set both hooks aside only through that assumption,
+  // so whether a subsort production counts as an extension cannot change String2JSON's answer: t475's
+  // value at a String written in valid JSON, none at any other. A text that adds a constructor
+  // production of result sort JSON stays unruled (jsonExtended, the ticket). Controls:
   // c1304-depart-t475-string2json-invalid, c1320-sort-json-conversions, c1321-json-string-conversions,
-  // c4100 to c4105 (kdjson1), c4170 to c4179 (kdjsonk, one or two per grammar clause).
+  // c4100 to c4105 (kdjson1), c4170 to c4179 (kdjsonk, one or two per grammar clause),
+  // c4275-kdjsonk-t803-subsort-only-string2json (t803's text).
   syntax Bool ::= s2jHook(String)                [function, total, symbol(s2jHook)]
                 | s2jSym(Map, Map, KoreSymbolId) [function, total, symbol(s2jSym)]
                 | s2jDecl(Map, SymDecl)          [function, total, symbol(s2jDecl)]
@@ -12529,8 +12534,14 @@ module KORE-NATIVE
   rule s2jDecl(_, _) => false [owise]
   syntax HArgs ::= hargsS2j(Bool)               [symbol(hargsS2j)]   // the one argument a String literal; whether it is written in valid JSON
                  | s2jArgs(Facts, KorePatterns) [function, total, symbol(s2jArgs)]
-                 | s2jArgsBy(Bool, HArgs)       [function, total, symbol(s2jArgsBy)]   // the text's JSON sort extended; the argument read
-  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(jsonExtended(facts(Fu, Di, In, At, Sy)) orBool jsonSubOwn(facts(Fu, Di, In, At, Sy)), argsOf(At, Vs))
+                 | s2jArgsBy(Bool, HArgs)       [function, total, symbol(s2jArgsBy)]   // String2JSON set aside in the text; the argument read
+  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))), argsOf(At, Vs))
+  // Whether String2JSON is set aside: the text's JSON sort extended (jsonExtended), and t803's
+  // subsort-only text (jsonSubOwn).
+  syntax Bool ::= s2jAside(Bool, Bool) [function, total, symbol(s2jAside)]
+  rule s2jAside(true, _) => true   // t475 (7): a constructor production of result sort JSON, unruled
+  rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false   // t475 (7), t803 (5); a8 2026-12-02
+  rule s2jAside(false, false) => false
   rule s2jArgsBy(true, _) => hargsStop(unsupported(ticketJsonArg()))
   rule s2jArgsBy(false, hargs(ListItem(hStr(T)))) => hargsS2j(jsonValid(T))
   rule s2jArgsBy(false, A:HArgs) => A [owise]   // no \dv (argTicket), no literal (litTicket), held
