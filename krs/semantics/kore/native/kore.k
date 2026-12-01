@@ -9928,6 +9928,42 @@ module KORE-NATIVE
   rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
   rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
   rule mintAt256(_, _, _) => hNone [owise]
+  // Width 13 (SMALLI3; a8, 2026-11-28: every width the corpus applies MInt at gets an instance, width
+  // by width): c345 applies MINT.uvalue at MInt{13}. The same rows as at 8, 64 and 256, the host's
+  // operation at the width the literal's suffix writes (kk:t427-mint-literal-width (4); HOOK-PLAN 6.2
+  // (a)'s standing rule).
+  syntax MInt{13} ::= mi13(Int) [function, total, symbol(mi13)]
+  rule mi13(U) => Int2MInt(U)
+  rule mint1(H, 13, U) => mintAt13(H, mi13(U), mi13(U)) requires MInt2Unsigned(mi13(U)) ==Int U
+  rule mint2(H, 13, X, Y) => mintAt13(H, mi13(X), mi13(Y)) requires MInt2Unsigned(mi13(X)) ==Int X andBool MInt2Unsigned(mi13(Y)) ==Int Y
+  syntax HVal ::= mintAt13(String, MInt{13}, MInt{13}) [function, total, symbol(mintAt13)]
+  rule mintAt13("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
+  rule mintAt13("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
+  rule mintAt13("MINT.svalue", A, _)   => hInt(MInt2Signed(A))
+  rule mintAt13("MINT.and", A, B)  => hMInt(13, MInt2Unsigned(A &MInt B))
+  rule mintAt13("MINT.xor", A, B)  => hMInt(13, MInt2Unsigned(A xorMInt B))
+  rule mintAt13("MINT.or", A, B)   => hMInt(13, MInt2Unsigned(A |MInt B))
+  rule mintAt13("MINT.eq", A, B)   => hBool(A ==MInt B)
+  rule mintAt13("MINT.ne", A, B)   => hBool(A =/=MInt B)
+  rule mintAt13("MINT.ult", A, B)  => hBool(A <uMInt B)
+  rule mintAt13("MINT.ule", A, B)  => hBool(A <=uMInt B)
+  rule mintAt13("MINT.ugt", A, B)  => hBool(A >uMInt B)
+  rule mintAt13("MINT.uge", A, B)  => hBool(A >=uMInt B)
+  rule mintAt13("MINT.slt", A, B)  => hBool(A <sMInt B)
+  rule mintAt13("MINT.sle", A, B)  => hBool(A <=sMInt B)
+  rule mintAt13("MINT.sgt", A, B)  => hBool(A >sMInt B)
+  rule mintAt13("MINT.sge", A, B)  => hBool(A >=sMInt B)
+  rule mintAt13("MINT.udiv", A, B) => hMInt(13, MInt2Unsigned(A /uMInt B))
+  rule mintAt13("MINT.urem", A, B) => hMInt(13, MInt2Unsigned(A %uMInt B))
+  rule mintAt13("MINT.pow", A, B)  => hMInt(13, MInt2Unsigned(A ^MInt B))
+  rule mintAt13("MINT.smax", A, B) => hMInt(13, MInt2Unsigned(sMaxMInt(A, B)))
+  rule mintAt13("MINT.smin", A, B) => hMInt(13, MInt2Unsigned(sMinMInt(A, B)))
+  rule mintAt13("MINT.umax", A, B) => hMInt(13, MInt2Unsigned(uMaxMInt(A, B)))
+  rule mintAt13("MINT.umin", A, B) => hMInt(13, MInt2Unsigned(uMinMInt(A, B)))
+  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
+  rule mintAt13(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt13(_, _, _) => hNone [owise]
 
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
   //
