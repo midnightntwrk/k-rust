@@ -262,6 +262,155 @@ fn a_hooked_plain_symbol_is_unsupported_not_refused() {
     }
 }
 
+/// A list sort whose keys name symbols that carry no hook; `RULE` is the text's one rewrite
+/// axiom. [`hooked`] hooks some of them with their roles.
+const LIST_KEYS: &str = r#"
+[]
+module M
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortKItem{} []
+  sort SortS{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  hooked-sort SortL{}
+    [hook{}("LIST.List"), unit{}(Lbldot{}()), element{}(Lblitem{}()), concat{}(Lblcat{}())]
+  symbol Lbldot{}() : SortL{} [function{}(), total{}()]
+  symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}()]
+  symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}()]
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblwrap{}(SortL{}) : SortS{} [constructor{}()]
+  hooked-symbol Lblmake{}(SortInt{}, SortInt{}) : SortL{} [function{}(), total{}(), hook{}("LIST.make")]
+  hooked-symbol Lblsize{}(SortL{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
+  RULE
+endmodule []
+"#;
+
+/// The rule that builds a list: `a => wrap(item(1))`.
+const BUILDS_A_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))) []"#;
+
+/// The rule that builds the empty list: `a => wrap(make(0, 1))`.
+const BUILDS_AN_EMPTY_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) []"#;
+
+/// A rule no run from `a` applies that builds the empty list: `b => wrap(make(0, 1))`.
+const UNUSED_BUILDS_AN_EMPTY_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblb{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) []"#;
+
+/// The rule that applies no symbol of the list sort: `a => b`.
+const BUILDS_NO_LIST: &str =
+    r"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []";
+
+/// `LIST_KEYS` with `rule`, and with each role of `roles` (`unit`, `element`, `concat`) hooked
+/// on the symbol its key names.
+fn hooked(rule: &str, roles: &[&str]) -> String {
+    let mut text = LIST_KEYS.replace("RULE", rule);
+    for (role, declared, hooked) in [
+        (
+            "unit",
+            "symbol Lbldot{}() : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lbldot{}() : SortL{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+        ),
+        (
+            "element",
+            "symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lblitem{}(SortInt{}) : SortL{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+        ),
+        (
+            "concat",
+            "symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}()]",
+            r#"hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), total{}(), hook{}("LIST.concat")]"#,
+        ),
+    ] {
+        if roles.contains(&role) {
+            text = text.replace(declared, hooked);
+        }
+    }
+    text
+}
+
+/// Only the element is hooked: the unit and the concatenation are played by no symbol
+/// (kk:t794-collection-sort-keys), but the list the run ends at has one item, written with the
+/// element alone, so the run answers its finals.
+#[test]
+fn a_final_whose_list_needs_only_played_roles_answers_its_finals() {
+    match answer(&hooked(BUILDS_A_LIST, &["element"]), "M", "Lbla{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(&finals),
+            [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The element and the concatenation are hooked, the unit is played by no symbol
+/// (kk:t794-collection-sort-keys): the run ends at the empty list `LIST.make` builds, a settled
+/// value the signature names no symbol to write (`Lbldot` is a plain symbol), so the end is
+/// `unwritable(SortL{}, kk:t794-collection-sort-keys)`.
+#[test]
+fn a_final_holding_an_unwritable_list_answers_unwritable() {
+    let definition = hooked(BUILDS_AN_EMPTY_LIST, &["element", "concat"]);
+    match answer(&definition, "M", "Lbla{}()") {
+        DirectAnswer::Unwritable { sort, entry, cause } => {
+            assert_eq!(sort.to_string(), "SortL{}", "{cause}");
+            assert_eq!(entry, "kk:t794-collection-sort-keys", "{cause}");
+            assert!(cause.contains("unit"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let record = direct_record(&definition, "M", "Lbla{}()", BUDGET, ReadingModeArg::Strict)
+        .unwrap()
+        .document()
+        .unwrap();
+    let json = serde_json::to_value(&record).unwrap();
+    assert_eq!(json["answer"], "unwritable", "{json}");
+    assert_eq!(json["sort"], "SortL{}", "{json}");
+    assert_eq!(json["reason"]["value"], "kk:t794-collection-sort-keys", "{json}");
+    assert_eq!(
+        RecordDocument::from_json(&json.to_string()).unwrap(),
+        record
+    );
+}
+
+/// The same unwritable list built only by a rule no run from `a` applies: no final holds it,
+/// and the run answers its finals.
+#[test]
+fn a_run_that_builds_an_unwritable_list_only_in_an_unused_axiom_answers_its_finals() {
+    match answer(
+        &hooked(UNUSED_BUILDS_AN_EMPTY_LIST, &["element", "concat"]),
+        "M",
+        "Lbla{}()",
+    ) {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lbla{}()")]),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Every role hooked: the run ends at the list it builds, written with the role symbols.
+#[test]
+fn a_run_that_builds_a_list_of_hooked_roles_answers_its_finals() {
+    match answer(
+        &hooked(BUILDS_A_LIST, &["unit", "element", "concat"]),
+        "M",
+        "Lbla{}()",
+    ) {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(&finals),
+            [compact(r#"Lblwrap{}(Lblitem{}(\dv{SortInt{}}("1")))"#)]
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// No role hooked and no hooked symbol of the sort applied: nothing builds a list, and the run
+/// answers its finals. `SortL` is a list sort of `SortInt` by its hook and its `element{}()` key
+/// (kk:t794-collection-sort-keys (3)) though no symbol plays a role, so the load takes
+/// `LIST.make` into it and `LIST.size` from it as declarations that denote values of their sorts.
+#[test]
+fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
+    match answer(&hooked(BUILDS_NO_LIST, &[]), "M", "Lbla{}()") {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), [compact("Lblb{}()")]),
+        other => panic!("{other:?}"),
+    }
+}
+
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
 /// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
 /// \top)` have the same instances, since `\top` holds of every element. So the bare text answers
