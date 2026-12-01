@@ -4047,21 +4047,24 @@ fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::Cons
 /// root) rests on, read by each collection's own theory (ruling a8), for
 /// [`constructor_like_difference`]. The bound of the free constructors they hold
 /// ([`collection_constructor_ground`], with the clash of the roots where one is a constructor's
-/// application) is refined only where it is [`head::ConstructorGround::AttributeOnly`]:
+/// application) is refined wherever it is not one every reading of kk:t396 gives
+/// ([`head::ConstructorGround::every_reading`]), whichever reading it rests on, as these
+/// separations read none of the constructors they hold:
 /// - two written lists of different lengths ([`head::WrittenLists`]) are apart by LIST's theory
 ///   alone: equal lists have equal lengths (kk:t34-collection-values [ruling.kore] (2)(c)), so
-///   nothing of kk:t396 is read (`None`);
+///   nothing of kk:t396 is read (`None`), even where an item holds a constructor the default
+///   states nothing of;
 /// - two sets, or two maps, of one collection sort and no rest are apart reading nothing where
 ///   every two of their elements, or of their keys, that differ are apart reading nothing
 ///   ([`members_apart_reading_nothing`]): the sets, or the maps' key sets, are then of different
 ///   members or sizes on that ground alone.
 ///
-/// Anywhere else the bound stands, so that a separation resting on an attribute-only clash
-/// asks kk:t396.
+/// Anywhere else the bound stands, so that a separation resting on a clash only a reading of
+/// kk:t396 gives asks it, and one no reading gives separates nothing.
 fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
     let bound = head::ConstructorGround::of_differing_roots(left, right)
         .max(collection_constructor_ground(left, right));
-    if bound != Some(head::ConstructorGround::AttributeOnly) {
+    if head::ConstructorGround::every_reading(bound) {
         return bound;
     }
     if head::WrittenLists::of(left, right).is_some_and(|lists| !lists.same_length()) {
@@ -6829,8 +6832,11 @@ mod tests {
     /// cells `id(1)`, `id(2)`, alone, injected, or nested in another constructor. Keys of two
     /// constructors, of one constructor over two sorts, under an equation head (`anywhere`), or
     /// holding a variable share none. Each constructor's injectivity is written (form F3, as
-    /// kompile writes it); keys of a constructor whose injectivity rests on `constructor{}()`'s
-    /// reading alone share none either, so their pairs go to a decision that records it.
+    /// kompile writes it), but a constructor no sentence equates is injective in every reading
+    /// of kk:t396-ctor-attribute-alone (t396 (4)), so its keys (`kd`) share a header with no
+    /// written injectivity too. The contrast is the cause: keys of a constructor a written
+    /// equation equates with a variable (`ke`), whose injectivity rests on `constructor{}()`'s
+    /// reading alone, share none, so their pairs go to a decision that asks it.
     #[test]
     fn keys_of_one_free_constructor_skeleton_share_a_header() {
         let map_definition = Arc::new(MapDefinition {
@@ -6845,9 +6851,10 @@ mod tests {
             list_sort: "Set".into(),
             set_kind: crate::term::SetSortKind::Library,
         });
-        let unwritten = |name: &str| {
+        let unwritten = |name: &str, equated: bool| {
             let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
             symbol.attributes = SymbolAttributes::constructor();
+            symbol.attributes.equated_with_variable = equated;
             Arc::new(symbol)
         };
         let symbol = |name: &str, anywhere: bool| {
@@ -6857,12 +6864,13 @@ mod tests {
                 .with_stated_facts(StatedSymbolFacts::new(false, true, BTreeSet::new()));
             Arc::new(symbol)
         };
-        let (id, jd, pair, tag, kd) = (
+        let (id, jd, pair, tag, kd, ke) = (
             symbol("id", false),
             symbol("jd", false),
             symbol("pair", false),
             symbol("tag", true),
-            unwritten("kd"),
+            unwritten("kd", false),
+            unwritten("ke", true),
         );
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), vec![], arguments)
@@ -6905,6 +6913,10 @@ mod tests {
             ),
             (
                 vec![apply(&kd, vec![int("1")]), apply(&kd, vec![int("2")])],
+                true,
+            ),
+            (
+                vec![apply(&ke, vec![int("1")]), apply(&ke, vec![int("2")])],
                 false,
             ),
             (
