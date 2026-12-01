@@ -15,7 +15,7 @@ use k_rust::kast::{Sort as KastSort, Term};
 use k_rust::kompile::CompileOptions;
 use k_rust::kompile::initial_configuration::kore_sort;
 use k_rust::kore::{ast::Pattern, parser::parse_definition};
-use kink_native::bridge::{BridgeContext, BridgeFailure, paths_from_steps};
+use kink_native::bridge::{BridgeContext, BridgeFailure, paths_from_steps, tree_from_steps};
 use kink_native::execution::{ExecutionAdapter, ExecutionBudget, SolverProfile, SteppedExecution};
 use kink_native::feasibility::{BackendRelations, TestInitialState};
 use kink_native::step_events::{
@@ -128,6 +128,17 @@ fn paths_for(
     specs: Vec<StepEventSpec>,
 ) -> Vec<PathInput> {
     let execution = run_steps(side, module, state);
+    bridge_steps(baseline, module, state, specs, &execution).expect("steps bridge")
+}
+
+/// `execution` bridged with `specs` under `baseline`'s decider.
+fn bridge_steps(
+    baseline: &ValidatedDefinition,
+    module: &str,
+    state: &Pattern,
+    specs: Vec<StepEventSpec>,
+    execution: &SteppedExecution,
+) -> Result<Vec<PathInput>, BridgeFailure> {
     let mut baseline_backend = Backend::new(
         &baseline.artifacts().definition_kore,
         module,
@@ -150,14 +161,105 @@ fn paths_for(
                     classify: &normal,
                     sorts: &sorts,
                 },
-                &execution,
+                execution,
                 &observation,
                 &decider,
-            )
-            .expect("steps bridge");
-            Ok::<_, k_rust::backend::BackendError>(bridged.paths)
+            );
+            // The shared-prefix bridge the runner uses reads the same paths, or refuses alike.
+            let tree = tree_from_steps(
+                &BridgeContext {
+                    test_id: "identity",
+                    classify: &normal,
+                    sorts: &sorts,
+                },
+                execution,
+                &observation,
+                &decider,
+            );
+            match (&bridged, &tree) {
+                (Ok(bridged), Ok(tree)) => assert_eq!(tree.tree.paths(), bridged.paths),
+                (Err(_), Err(_)) => {}
+                _ => panic!("the bridges disagree: {bridged:?} {tree:?}"),
+            }
+            Ok::<_, k_rust::backend::BackendError>(bridged.map(|bridged| bridged.paths))
         })
         .expect("baseline decider")
+}
+
+/// EXECUNWRIT-2: a stepped state k-rust marks `unwritable` (a rewrite's `beforeUnwritable` or
+/// `afterUnwritable`, or the leaf's own mark; kink-native `SteppedExecution::unwritable`) is not
+/// its KORE, so every event of a step it begins or ends is undecided, never certain or absent;
+/// the steps beside it are judged as before. Marks out of the states' shape refuse the bridge.
+/// The same run unmarked gives its certain events.
+#[test]
+fn a_marked_stepped_state_leaves_its_steps_events_undecided() {
+    let state = support::initial_state(symmem_program(), "SortProg");
+    let side = cache::validator("symmem.k")
+        .compile_baseline()
+        .expect("symmem compiles");
+    let mut execution = run_steps(&side, "SYMMEM", &state);
+    let presences = |execution: &SteppedExecution| {
+        bridge_steps(
+            &side,
+            "SYMMEM",
+            &state,
+            step_support::symmem(true),
+            execution,
+        )
+        .map(|paths| {
+            paths
+                .iter()
+                .map(|path| {
+                    path.events
+                        .iter()
+                        .map(|event| (event.step, event.presence.clone()))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let unmarked = presences(&execution).expect("bridges");
+    let [events] = unmarked.as_slice() else {
+        panic!("one path: {unmarked:?}")
+    };
+    assert!(
+        events.len() == 2
+            && events
+                .iter()
+                .all(|(_, presence)| *presence == EventPresence::Certain),
+        "{events:?}"
+    );
+    assert_eq!(execution.unwritable[0].len(), execution.states[0].len());
+    assert!(execution.unwritable[0].iter().all(Option::is_none));
+    // Mark the last state: the last step's events are undecided, the earlier ones certain.
+    let last = execution.states[0].len() - 1;
+    let last_step = u64::try_from(last - 1).expect("step");
+    execution.unwritable[0][last] = Some(k_rust::backend::UnwritableOutput {
+        sort: "SortL{}".to_owned(),
+        role: k_rust::backend::CollectionRoleOutput::Unit,
+        entry: "kk:t794-collection-sort-keys".to_owned(),
+    });
+    let marked = presences(&execution).expect("bridges");
+    let [marked_events] = marked.as_slice() else {
+        panic!("one path: {marked:?}")
+    };
+    assert!(
+        marked_events.iter().any(|(step, _)| *step == last_step),
+        "{marked_events:?}"
+    );
+    for (step, presence) in marked_events {
+        let expected = if *step == last_step {
+            EventPresence::Undecided
+        } else {
+            EventPresence::Certain
+        };
+        assert_eq!(*presence, expected, "step {step}: {marked_events:?}");
+    }
+    execution.unwritable[0].pop();
+    assert!(matches!(
+        presences(&execution),
+        Err(BridgeFailure::UndecodableState(_))
+    ));
 }
 
 #[test]

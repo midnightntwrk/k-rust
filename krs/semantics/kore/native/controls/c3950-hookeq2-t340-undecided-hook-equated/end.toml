@@ -33,4 +33,4 @@ false through plus's own equation axiom.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

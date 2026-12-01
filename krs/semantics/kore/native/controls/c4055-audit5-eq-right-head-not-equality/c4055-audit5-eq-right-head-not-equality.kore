@@ -1,0 +1,35 @@
+[]
+module C4055-AUDIT5-EQ-RIGHT-HEAD-NOT-EQUALITY
+  sort SortS{} []
+  // a, b, c and go: constructors, each one element, no two one element
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f and g: functions of the text's own, no hook
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  // each constant and every r-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortS{}))) [functional{}()]
+  // no two constants denote one element; no element is both go and an r-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortS{}))) [constructor{}()]
+  // e40: f(a) = c, at priority 40
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}} ()))) [priority{}("40")]
+  // e50: f(X) = g(X), at priority 50 (no mark)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblg{}(VarX:SortS{}), \top{SortS{}} ()))) []
+  // eg: g(a) = b, g's one equation axiom
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // go steps to r(g(a))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblg{}(Lbla{}()))) []
+endmodule []

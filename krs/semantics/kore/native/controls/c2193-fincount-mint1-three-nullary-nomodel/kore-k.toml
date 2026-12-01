@@ -31,4 +31,4 @@ MODULE = "C2193-FINCOUNT-MINT1-THREE-NULLARY-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t810-mint-carrier\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t810-mint-carrier\\\"\",\"String\")))" } }]

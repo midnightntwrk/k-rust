@@ -2674,13 +2674,13 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `ceilFloat` of its argument into a cell no later rule
-/// reads, and whose second step ends the program: the application stays in the final
-/// configuration.
+/// A definition whose first step writes `ceilFloat` (`go`) or `expFloat` (`ex`) of its argument
+/// into a cell no later rule reads, and whose second step ends the program: the application
+/// stays in the final configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
 module WIDEEND-SYNTAX
   imports FLOAT-SYNTAX
-  syntax Pgm ::= go(Float) | next() | done()
+  syntax Pgm ::= go(Float) | ex(Float) | next() | done()
 endmodule
 module WIDEEND
   imports WIDEEND-SYNTAX
@@ -2688,6 +2688,7 @@ module WIDEEND
   imports FLOAT
   configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
   rule <k> go(X) => next() ... </k> <out> _ => ceilFloat(X) </out>
+  rule <k> ex(X) => next() ... </k> <out> _ => expFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
@@ -2713,10 +2714,13 @@ endmodule
 /// is above `p11x2`'s largest value 2047/512, was refused at the end of the run; the default run
 /// now takes `overflow-to-infinity` and ends with `Infinityp11x2` in `<out>`. No total `FLOAT`
 /// hook is left that the backend computes at binary64 and refuses at a format whose fields are
-/// at least 2, so the refusal deferred to the end of the run has no instance here any more.
+/// at least 2, so the refusal deferred to the end of the run is pinned by a total hook the
+/// backend computes at no format
+/// (`krun_refuses_at_its_end_a_total_application_it_carried_uncomputed`).
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for (program, hook) in [("rt(1.5p113x15, 3)", "FLOAT.root")] {
+    {
+        let (program, hook) = ("rt(1.5p113x15, 3)", "FLOAT.root");
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -2746,6 +2750,17 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
             String::from_utf8_lossy(&output.stdout)
         );
     }
+}
+
+/// A `total` application the backend does not compute (`expFloat`, which has no evaluator at any
+/// format) is a defined value, so the step that writes it into `<out>` neither reads nor waits on
+/// it, and the run goes on: `next()` steps to `done()`. A final configuration holding it would
+/// read as the semantics' answer, so the run is refused at its end, after that second step,
+/// naming the hook. The control differs only in the hook: `ceilFloat(3.5p11x2)` is computed
+/// (its integer 4 lies past `p11x2`'s range, and the default `overflow-to-infinity` of
+/// rat2float-above-range gives `Infinityp11x2`), and the same two steps end with it in `<out>`.
+#[test]
+fn krun_refuses_at_its_end_a_total_application_it_carried_uncomputed() {
     let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(3.5p11x2)");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
@@ -2753,9 +2768,16 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
         "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    let out = r#"Lbl'-LT-'out'-GT-'{}(\dv{SortFloat{}}("Infinityp11x2"))"#;
+    let done = r#"inj{SortPgm{}, SortKItem{}}(Lbldone'LParRParUnds'WIDEEND-SYNTAX'Unds'Pgm{}())"#;
+    assert!(stdout.contains(out) && stdout.contains(done), "{stdout}");
+    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "ex(3.5p11x2)");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("unsupported hook 'FLOAT.exp'"), "{stderr}");
     assert!(
-        stdout.contains("Infinityp11x2") && stdout.contains("done"),
-        "{stdout}"
+        stderr.contains("halted at depth 2"),
+        "the run is refused at its end, after next() steps to done(): {stderr}"
     );
 }
 

@@ -1333,6 +1333,11 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
 /// text, reads it so and records the reading. The row was decided `rest` before, when this was
 /// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// The reading `nearest-finite` of rat2float-above-range (kk:t537-rat2float-nearest, point
+/// `above-range`), the alternative to its decided default `overflow-to-infinity`: "nearest" read
+/// as least distance over the finite floats, so a rational at or past the overflow threshold
+/// converts to the largest finite float of its sign.
+pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 /// The reading `nearest-even`, the registry's default at two rows:
 /// - float-inexact-conversion (kk:t142-float-inexact-rounding): an inexact `Int2Float` or
 ///   `roundFloat` is the input rounded to nearest, ties to even, in the target format, IEEE
@@ -1902,8 +1907,14 @@ impl std::error::Error for NamedReadingError {}
 ///   zeros, each `nan` reading's NaN, `infinite-divisor-dividend`'s dividend, and each
 ///   `no-value` reading's `\bottom`, and takes that of the reading it is given. No other site
 ///   reads these rows: the SMT translation leaves every `FLOAT` hook opaque.
+/// - rat2float-above-range (kk:t537-rat2float-nearest, point `above-range`): `FLOAT.rat2float`'s
+///   one evaluator (`builtin::float`'s `rat_to_float`) gives the answer of both of the entry's
+///   readings past the overflow threshold, `overflow-to-infinity`'s infinity and
+///   `nearest-finite`'s largest finite float, each of the rational's sign, and takes that of the
+///   reading it is given. No other site reads the row.
 const ALTERNATIVE_READINGS: &[&str] = &[
     "bytes-mint-argument-signedness",
+    "rat2float-above-range",
     "float-rem-zero-result-sign",
     "float-rem-zero-divisor",
     "float-rem-infinite-dividend",
@@ -4010,6 +4021,7 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_FINITE,
             NEAREST_EVEN,
             POSITIVE_ZERO,
             DIVIDEND_SIGN,

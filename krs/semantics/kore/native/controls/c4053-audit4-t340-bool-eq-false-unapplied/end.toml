@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4053-audit4-t340-bool-eq-false-unapplied (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C4053-AUDIT4-T340-BOOL-EQ-FALSE-UNAPPLIED"
+argument = '''
+The text: native/controls/c1840-hookeqb-t340-bool-eq-false's, with the rewrite axiom
+go => c(false) in place of go => c(or(false, false)), so no rule and no start applies or. B declared
+with hook{}("BOOL.Bool"); or at (B, B) : B declared with hook{}("BOOL.or"), function, total and
+functional; constructors go and c of one argument at B, with their one-value and apart axioms written
+by hand; and one sentence of the text's own that applies or, in the form kompile writes for
+B orBool true => B: \implies(\in(X0, B) and \in(X1, true), or(X0, X1) = B). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. The hook gives or the disjunction of two Bools at every pair (kk:t405-hook-attribute A),
+and B's elements are true and false, distinct, and no other (kk:t405-hook-attribute (D)).
+The sentence. Its premise holds exactly where X0 is B's value and X1 is true, so it states
+or(b, true) = b at every b of B (kk:t11-eq-applies). At b = false the hook gives or(false, true) =
+true and the sentence false: the text states two values of one application there, and a sentence of
+the text's own false of a hook's values at some argument leaves the text no model
+(kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user
+(3)). A theory with no model has no final configuration in any model, whatever the run applies, so
+the end does not depend on the run reaching an application of or: nomodel({kk:t340-hook-eq-values}).
+No unsettled entry bears.
+What this control kills (AUDIT4, k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill).
+hook-eq-bool-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQB, decides no hook's own sentence
+(rule t193-hook-eq-sifted keeps F's sentences unread), so no sentence is found false before the
+start is read (rule t340-hook-eq-false-text), and the hook's eqTicket is met only at an application
+of or. Here none is reached: the mutant steps go to c(false) and ends with that final, against the
+no model. c1840 and c1841 tell it apart only by its ticket.
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]

@@ -37,4 +37,4 @@ a, to which no rule applies, and answered {a}, an end of a theory with no model.
 '''
 
 [[end]]
-nomodel = "kk:t405-hook-attribute"
+nomodel = ["kk:t405-hook-attribute"]

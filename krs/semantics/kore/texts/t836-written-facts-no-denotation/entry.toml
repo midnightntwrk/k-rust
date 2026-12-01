@@ -69,4 +69,4 @@ locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.
 quote = '''the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$'''
 
 [ruling.kore.end]
-nomodel = "kk:t836-written-facts-no-denotation"
+nomodel = ["kk:t836-written-facts-no-denotation"]

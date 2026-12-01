@@ -28,4 +28,4 @@ a value where the text has no model.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

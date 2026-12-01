@@ -5,8 +5,9 @@
 module = "C27-AND-SILENT-FIRST"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the shaped text adds h's
-one-value axiom (kompile's functional axiom of a total function), which removes KK-EQ-TOTAL-ATTR's
-conjunct, the point c27 and c28 order.
+one-value axiom (kompile's functional axiom of a total function), which writes what
+kk:t465-total-with-function reads from h's attributes in the conjunct c27 and c28 order
+(KK-EQ-TOTAL-ATTR's conjunct until T465).
 The text: at the one sort SortS{}, constants a, b, c, d, each one element and no two sharing one; f
 a function symbol with its one-value axiom and no equation axiom; h a function symbol carrying
 function{}() and total{}() with no one-value axiom and no equation axiom; k a function symbol whose

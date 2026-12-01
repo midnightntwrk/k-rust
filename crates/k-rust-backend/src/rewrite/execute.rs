@@ -2273,12 +2273,18 @@ impl<'a> Execution<'a> {
         } = mark;
         extend_distinct(&mut leaf.diagnostics, &spread);
         let leaves = self.leaves_at_point(&leaf);
+        // Taken once per run, at its first mark, and shared by the later ones.
+        let hooked_symbols = self.marks.first().map_or_else(
+            || self.definition.hooked_symbols(),
+            |first| first.hooked_symbols.clone(),
+        );
         let mark = ProbeMark {
             index: self.marks.len(),
             path,
             leaf,
             facts,
             leaves,
+            hooked_symbols,
         };
         if let Some(probe) = self.probe.as_deref_mut() {
             probe::isolated(|| probe.latched(&mark));

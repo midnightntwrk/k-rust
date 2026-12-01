@@ -20,15 +20,18 @@
 #   alone; the equation on k neither adds to it nor removes it, so it holds whether or not that equation
 #   applies at k(b), and every model of the text would have to satisfy e and q.
 #   The end. A theory with no model has no final configuration in any model, whatever route reached it
-#   (kk:t340-hook-eq-values [ruling] (6)), so the end is no model, ruled by the settled entry
-#   kk:t12-eq-priority-owise: nomodel("kk:t12-eq-priority-owise") (../SCHEMA.md 2.3, `nomodel`). No open
+#   (kk:t340-hook-eq-values [ruling] (6)), so the end is no model, stated by the settled entry
+#   kk:t836-written-facts-no-denotation (an applying equation against an applying \equals, its clause
+#   (e), on e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET: the end names the entry
+#   that states the no model, t12 giving the restriction it rests on; before it, t12 was named):
+#   nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`). No open
 #   point the text reaches parts it, since there is no model for a reading to choose among, and the end is
 #   strict.
 #   What this control kills (k-rust-a8's ruling (b) of 2026-11-30, READCTOR7: the stand must not catch a
 #   no-model answer). kore.k reads the sentence as an equality of k under the premise \equals(X, f(a))
 #   (rule [t12-ctor-equation-read], its \forall form). At the start the match of k(X) against k(b) binds X
 #   to b, and the premise asks for f(a)'s value: e states b, q states c, b and c are apart, so the
-#   evaluation finds no model, nomodel(kk:t12-eq-priority-owise) (agreed, section 6). The premise's
+#   evaluation finds no model, nomodel(kk:t836-written-facts-no-denotation) (agreed, section 6). The premise's
 #   verdict is that no model, and kore.k answers it (rule [t12-ctor-equation-no-model]) instead of letting
 #   k(b) stand. The mutation t12-ctor-equation-no-model-stands-taken (MUTATIONS.toml; kore.k from
 #   READCTOR5 to READCTOR6) stands there as at a stop: k(b) is written, no rewrite axiom applies, no split
@@ -42,4 +45,4 @@ MODULE = "C2069-KREADCTOR7-T12-PREMISE-NO-MODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

@@ -17,10 +17,11 @@
 #   positive zero of the format: 0.0 at binary64 (t537's reason, above) and 0.0f at binary32.
 #   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
 #   final (kk:t06-final-configuration). The end is {c(0.0p53x11, 0.0p24x8)}, settled.
-#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate FLOAT.rat2float, so kore.k
-#   answers KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, the waiver of this control in native/FLOW.toml,
-#   as at c1569. Once the host evaluates it, this control tells the positive zero from the negative one,
-#   in two formats.
+#   What kore.k answers today. krust's backend, kore.k's host, evaluates FLOAT.rat2float since RAT2FLOAT
+#   (main 232fd3663b), but kore.k's rule for the hook (fR2f) still answers the host ticket
+#   KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT in place of calling it, the waiver of this control in
+#   native/FLOW.toml, as at c1569. Once fR2f calls the host, this control tells the positive zero from
+#   the negative one, in two formats.
 
 [inputs]
 DEF = { "$file" = "c1313-float-rat2float-zero.kore" }

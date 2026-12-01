@@ -24,4 +24,4 @@ MODULE = "C4024-SMALLI3-BOTTOM-AXIOM-NO-MODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }]

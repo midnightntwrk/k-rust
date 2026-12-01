@@ -30,4 +30,4 @@ expectation waiver records the ticket.
 '''
 
 [[end]]
-nomodel = "kk:t405-hook-attribute"
+nomodel = ["kk:t405-hook-attribute"]

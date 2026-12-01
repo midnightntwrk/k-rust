@@ -387,9 +387,9 @@ use crate::{
 use k_rust::backend::ShortCircuitReadingOutput;
 use k_rust::{
     backend::{
-        BACKEND_SCHEMA_VERSION, Backend, BackendError, CollectionRoleOutput,
-        IncompleteSearchOutput, KorePatternSearchResponse, SearchFailureOutput, SearchMatchOutput,
-        SearchPatternRequest, SearchStateOutput, SearchTypeArg,
+        BACKEND_SCHEMA_VERSION, Backend, BackendError, IncompleteSearchOutput,
+        KorePatternSearchResponse, SearchFailureOutput, SearchMatchOutput, SearchPatternRequest,
+        SearchStateOutput, SearchTypeArg,
     },
     definition::{
         AttributeKey, Attributes, Definition, FlatImport, FlatModule, ResolvedDefinition,
@@ -2238,6 +2238,9 @@ impl Searcher {
     /// depth and state as the run reported them, `rules` null, and the bindings of an unconditional match
     /// of the pattern against the reached state ([`Self::stopped_bindings`]).
     fn stopped_witness(&mut self, reach: &MatchedState, lowered: &LoweredPattern) -> Value {
+        // A hit is never a reach k-rust marks `unwritable` (kink-campaign `MatchUnknown::
+        // Unwritable`), so the state printed and matched again here is the state.
+        debug_assert!(reach.unwritable.is_none(), "a marked reach is no hit");
         let bindings = self.stopped_bindings(&reach.state, lowered);
         json!({
             "depth": reach.depth,
@@ -2403,8 +2406,13 @@ impl Searcher {
                                 .to_owned(),
                         )
                     },
-                    // A binding is written as the matched state is, so where the state's KORE
-                    // is not its writing ([`unwritable`]) neither is a binding's.
+                    // A binding is written with the matched state's symbols, so where the
+                    // state's KORE is not its writing ([`unwritable`]) the bindings are refused.
+                    // The converse does not hold: a match may bind a value the state does not
+                    // hold as such (a list's rest), which may have no writing in a state that
+                    // has one, and k-rust's search matches carry no mark of their bindings
+                    // (k-rust `SearchMatchOutput`), so such a binding is printed unmarked here.
+                    // The bindings are for the reader only (no answer reads them).
                     |found| match unwritable(&found.state) {
                         Some(why) => absent(format!(
                             "matching the reached state against the pattern again gave a match \
@@ -2453,6 +2461,15 @@ fn chain_witness(
     completion: &kink_native::execution::ChainCompletion,
     chain: &LoweredChain,
 ) -> Value {
+    // A hit is never a completion with a step state or binding k-rust marks `unwritable`
+    // (kink-campaign `MatchUnknown::Unwritable`), so each state and value printed here is its own.
+    debug_assert!(
+        completion
+            .steps
+            .iter()
+            .all(|step| step.unwritable_step().is_none()),
+        "a marked completion is no hit"
+    );
     let mut all = Vec::new();
     let mut seen = BTreeSet::new();
     let steps = completion
@@ -2818,6 +2835,12 @@ fn run_cause<R: Reach>(
              matcher may read a value the definition leaves open without the run recording it"
         ),
         MatchUnknown::Exclusion(exclusion) => exclusion_cause(*exclusion, would),
+        MatchUnknown::Unwritable(why) => format!(
+            "{}: a state its answer would be read from is not its KORE ({name}): {why}, so \
+             neither a witness printed from that state nor a refutation resting on it is of the \
+             run",
+            words.run
+        ),
         MatchUnknown::MatcherStackStop(stops) => format!(
             "{would}: the matcher stopped {stops} time(s) for lack of native stack ({name}), \
              which leaves its match undecided"
@@ -3482,9 +3505,6 @@ fn unevaluated(response: &KorePatternSearchResponse) -> Option<String> {
     })
 }
 
-/// The cause a hit is refused for, and a `no` left open, when a state's KORE is not its writing.
-const UNWRITABLE: &str = "unwritable";
-
 /// Why `state`'s KORE is not the state, or `None`: k-rust's `unwritable` mark
 /// ([`SearchStateOutput::unwritable`]) says the state holds a collection value whose writing
 /// needs a role of its sort that no symbol of the signature plays, since a symbol plays a role
@@ -3492,21 +3512,12 @@ const UNWRITABLE: &str = "unwritable";
 /// value with the plain symbol the sort's key names for the role, which states another value, so
 /// the term is a wrong writing: a match read from it, a witness printed from it and a value
 /// compared with it are all of that other value. A state without the mark is its KORE.
+/// The words are kink-native's [`unwritable_reason`], which an execute state's mark is read by.
 fn unwritable(state: &SearchStateOutput<Pattern>) -> Option<String> {
-    state.unwritable.as_ref().map(|mark| {
-        let role = match mark.role {
-            CollectionRoleOutput::Unit => "unit",
-            CollectionRoleOutput::Element => "element",
-            CollectionRoleOutput::Concat => "concatenation",
-        };
-        format!(
-            "the state holds a value of the collection sort {} whose writing needs the sort's \
-             {role}, which no symbol of the signature plays ({UNWRITABLE}: {}, a symbol plays a \
-             role only by the role's hook), so its KORE writes that value with a plain symbol \
-             that states another value and is not the state",
-            mark.sort, mark.entry
-        )
-    })
+    state
+        .unwritable
+        .as_ref()
+        .map(kink_native::execution::unwritable_reason)
 }
 
 /// Why some state `response` carries is not its KORE ([`unwritable`]), the first in the order the
@@ -3858,6 +3869,10 @@ mod tests {
     //! The outcome of hand-built k-rust search responses (F-18 fix 1): what makes a match a
     //! decided hit and an exploration complete, one condition at a time.
     use super::*;
+    use k_rust::backend::CollectionRoleOutput;
+
+    /// The name a refused state's cause carries (kink-native `unwritable_reason`).
+    const UNWRITABLE: &str = "unwritable";
     use k_rust::{
         backend::{
             BackendDiagnosticOutput, BudgetSubjectOutput, ChosenValueOutput, ObservedInOutput,

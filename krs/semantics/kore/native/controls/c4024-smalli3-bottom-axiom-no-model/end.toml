@@ -20,4 +20,4 @@ kore.k kept the sentence, stepped a to b, and answered done({b}) (measured at 64
 '''
 
 [[end]]
-nomodel = "kk:t840-axiom-denotes-empty-set"
+nomodel = ["kk:t840-axiom-denotes-empty-set"]

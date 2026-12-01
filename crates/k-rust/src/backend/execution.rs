@@ -2076,15 +2076,7 @@ fn run_backend_in_execution(
             .iter()
             .find_map(|matched| backend.unwritable_value(&matched.state.pattern))
         {
-            return Err(io::Error::other(format!(
-                "a search result holds a value of the collection sort {}, whose writing needs its \
-                 {}, which no symbol of the signature plays: a symbol plays a role only by the \
-                 role's hook ({}), so the result has no writing to print",
-                externalize::sort(&value.sort),
-                value.role,
-                super::UNWRITABLE_ENTRY,
-            ))
-            .into());
+            return Err(unwritable_refusal("a search result", &value).into());
         }
         return Ok(BackendRunOutput {
             pattern: RunPattern::Matches(search_output(
@@ -2218,6 +2210,25 @@ fn run_backend_in_execution(
     // (`NoModel`).
     if let Some(no_model) = NoModel::of(&execution.contradicted_claims) {
         return Err(no_model.into());
+    }
+    // The output is one pattern, the `\or` of the finals (or the `--pattern` match of them, or
+    // the `--stop-leaves` file of the depth-bounded ones), which has no place for the wire's
+    // per-state mark (`wire::UnwritableOutput`): a final holding a collection value with no
+    // writing in the text's symbols would be written with a plain symbol that states another
+    // value, so the run refuses rather than print it. A `trivial` or `vacuous` leaf is no final
+    // and is not printed.
+    if let Some(value) = execution
+        .leaves
+        .iter()
+        .filter(|leaf| {
+            !matches!(
+                leaf.halt_reason,
+                HaltReason::Trivial { .. } | HaltReason::Vacuous { .. }
+            )
+        })
+        .find_map(|leaf| backend.unwritable_value(&leaf.pattern))
+    {
+        return Err(unwritable_refusal("an execution final", &value).into());
     }
     if let Some(path) = options.stop_leaves {
         let depth_bounded = execution
@@ -2423,6 +2434,20 @@ fn run_backend_in_execution(
         captured_stdout,
         live_transcript,
     })
+}
+
+/// The refusal of a run whose printed state, `what`, holds `value`, a collection value with no
+/// writing in the text's symbols: it names the sort, the role no symbol plays and the entry that
+/// rules a symbol plays a role only by the role's hook.
+fn unwritable_refusal(what: &str, value: &externalize::UnwritableValue) -> io::Error {
+    io::Error::other(format!(
+        "{what} holds a value of the collection sort {}, whose writing needs its {}, which no \
+         symbol of the signature plays: a symbol plays a role only by the role's hook ({}), so \
+         the result has no writing to print",
+        externalize::sort(&value.sort),
+        value.role,
+        super::UNWRITABLE_ENTRY,
+    ))
 }
 
 /// Whether a stopped execution leaf fails the run. A cancelled request, a spent bound of polls,

@@ -25,6 +25,7 @@ import {
   koreSentenceAttributeStringNative,
   koreSentenceLocationNative,
   koreSentencesEqualNative,
+  krustNomodelTermNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
   parseKoreDefinitionNative,
@@ -839,6 +840,13 @@ export interface ChainStepMatch {
   depth: number
   state: Kore
   bindings?: BackendBinding[]
+  /** As `StateMatch.unwritable`, of the step's state. */
+  unwritable?: UnwritableMark
+  /**
+   * The first collection value one of `bindings`' values holds that has no writing in the text's
+   * symbols; absent when each has one. When present, that binding's `value` is not its writing.
+   */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export interface ChainUndecided {
@@ -850,6 +858,8 @@ export interface ChainUndecided {
   first: StateMatch
   /** The values of the imported variables the part was matched with. */
   bindings?: BackendBinding[]
+  /** As `ChainStepMatch.bindingsUnwritable`, of `bindings`. */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export type ChainPart = 'step' | 'unless'
@@ -867,6 +877,11 @@ export interface StateMatch {
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface UndecidedStateMatches {
@@ -990,6 +1005,11 @@ export interface ExecutionLeaf {
   stops?: number
   /** Every arrival at a stop this leaf's path passed, present only for an in-process execution with a stop condition, which these bindings do not offer; 'stop-undecided' likewise. */
   arrivals?: number
+  /**
+   * The first collection value the leaf's state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionCandidate {
@@ -998,6 +1018,8 @@ export interface ExecutionCandidate {
   label?: string
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the candidate's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionRemainder {
@@ -1005,6 +1027,8 @@ export interface ExecutionRemainder {
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the remainder's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionResult {
@@ -1523,6 +1547,13 @@ export interface TransitionObservation {
   after: Kore
   /** Attributes committed branch effects to this observed transition. */
   effects: BackendEffect[]
+  /**
+   * The first collection value `before` holds that has no writing in the text's symbols; absent
+   * when every value it holds has one. When present, `before` is not the state's writing.
+   */
+  beforeUnwritable?: UnwritableMark
+  /** As `beforeUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 /**
@@ -1540,6 +1571,10 @@ export interface EvaluationObservation {
   before: Kore
   after: Kore
   effects: BackendEffect[]
+  /** As `TransitionObservation.beforeUnwritable`, of `before`. */
+  beforeUnwritable?: UnwritableMark
+  /** As `TransitionObservation.afterUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 export interface UncommittedObservation {
@@ -3108,6 +3143,17 @@ export function kastToken(text: string, sort: string): Kast {
 }
 
 /**
+ * kore.k's answer `nomodel(S)` of a theory with no model, `S` the K `Set` of the catalogue entries'
+ * full ids `entries` (a nomodel record's `reasons`, by their `value`s), built by k-rust's one
+ * builder (`k_rust::direct_answer::nomodel_term`): a function of the set, so the ids' order and
+ * repetitions do not change it. Print it with `printKast`. Throws for an empty `entries`: a theory
+ * has no model by at least one ruling.
+ */
+export function nomodelTerm(entries: string[]): Kast {
+  return JSON.parse(krustNomodelTermNative(entries)) as Kast
+}
+
+/**
  * The value a K `String` token denotes: its text's quotes removed and each escape decoded by
  * k-rust's decoder of K's `String` literals (`\"`, `\\`, `\n`, `\x41`, `é`, an octal `\101`,
  * ...), so a caller never unquotes a token itself. The token's sort must be K's `String`; a term
@@ -3538,7 +3584,8 @@ export interface ExpectedEnd {
   assignment: Record<string, string> | null
   kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
-   * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
+   * An open end's ids in written order (a single string is one id); the ids of `nomodel`, a set
+   * of entry ids (a singleton included), sorted by code point, each once; the one id of
    * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
    * none for `finals`.
    */
@@ -4365,12 +4412,18 @@ export function kompileShape(definitionText: string): KoreShapeConversion {
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */
 export interface KoreStatedFact {
   /**
-   * `one-value`: the symbol has one value at every argument; `apart`: the two symbols share no
-   * element; `one-way`: the symbol is injective ("no confusion, same constructor").
+   * `one-value`: the symbol has one value at every argument, at every instance; `one-value-at`:
+   * the same at the instances `instance` gives only; `apart`: the two symbols share no element;
+   * `one-way`: the symbol is injective ("no confusion, same constructor").
    */
-  form: 'one-value' | 'apart' | 'one-way'
+  form: 'one-value' | 'one-value-at' | 'apart' | 'one-way'
   /** The one symbol, or for `apart` the two in the order the axiom writes them. */
   symbols: string[]
+  /**
+   * For `one-value-at` only: the sort arguments the axiom applies the symbol at, each printed as
+   * KORE; the axiom's sort variables in them stand for any sort.
+   */
+  instance?: string[]
 }
 
 /** One axiom of `statedFactAxioms`. */

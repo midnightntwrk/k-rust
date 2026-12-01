@@ -8431,6 +8431,7 @@ mod tests {
                                 observations: Vec::new(),
                                 stops: None,
                                 arrivals: None,
+                                unwritable: None,
                             }
                         })
                         .collect(),
@@ -8734,6 +8735,7 @@ mod tests {
                             observations: Vec::new(),
                             stops: None,
                             arrivals: None,
+                            unwritable: None,
                         })
                         .collect(),
                     effects: Vec::new(),
@@ -9138,6 +9140,7 @@ mod tests {
                             observations: Vec::new(),
                             stops: None,
                             arrivals: None,
+                            unwritable: None,
                         })
                         .collect(),
                     effects: Vec::new(),

@@ -70,7 +70,7 @@ class SettledAtTheKoreLevel(Entries):
         self.assertEqual(self.faults(*self.case('unsettled', {'finals': []})), [])
 
     def test_unsettled_nomodel_passes(self):
-        entry, d = self.case('unsettled', {'nomodel': kk(SETTLED_ID)}, [kk(SETTLED_ID)])
+        entry, d = self.case('unsettled', {'nomodel': [kk(SETTLED_ID)]}, [kk(SETTLED_ID)])
         self.assertEqual(self.faults(entry, d), [])
 
     def test_unsettled_finals_resting_on_an_unsettled_entry_fails(self):
@@ -81,13 +81,13 @@ class SettledAtTheKoreLevel(Entries):
         self.assertIn(kk(UNSETTLED_ID), found[0])
 
     def test_unsettled_nomodel_resting_on_an_unsettled_entry_fails(self):
-        entry, d = self.case('unsettled', {'nomodel': kk(SETTLED_ID)}, [kk(SETTLED_ID), kk(UNSETTLED_ID)])
+        entry, d = self.case('unsettled', {'nomodel': [kk(SETTLED_ID)]}, [kk(SETTLED_ID), kk(UNSETTLED_ID)])
         found = self.faults(entry, d)
         self.assertEqual(len(found), 1, found)
         self.assertIn('ruling.kore.end.nomodel at an unsettled entry', found[0])
 
     def test_an_answer_beside_an_open_set_fails(self):
-        for answer in ({'finals': ['p']}, {'nomodel': kk(SETTLED_ID)}):
+        for answer in ({'finals': ['p']}, {'nomodel': [kk(SETTLED_ID)]}):
             end = dict(answer, open=kk(UNSETTLED_ID))
             entry, d = self.case('unsettled', end, [kk(SETTLED_ID), kk(UNSETTLED_ID)])
             found = self.faults(entry, d)
@@ -100,7 +100,7 @@ class SettledAtTheKoreLevel(Entries):
 
 class SettledAsBefore(Entries):
     def test_settled_finals_and_nomodel_pass(self):
-        for end in ({'finals': ['p']}, {'nomodel': kk(SETTLED_ID)}):
+        for end in ({'finals': ['p']}, {'nomodel': [kk(SETTLED_ID)]}):
             entry, d = self.case('settled', end, [kk(SETTLED_ID)])
             self.assertEqual(self.faults(entry, d), [], end)
 
@@ -115,7 +115,7 @@ class SettledAsBefore(Entries):
         self.assertEqual(self.faults(entry, d), [])
 
     def test_nomodel_naming_an_unsettled_entry_fails(self):
-        entry, d = self.case('settled', {'nomodel': kk(UNSETTLED_ID)}, [kk(UNSETTLED_ID)])
+        entry, d = self.case('settled', {'nomodel': [kk(UNSETTLED_ID)]}, [kk(UNSETTLED_ID)])
         found = self.faults(entry, d)
         self.assertTrue(any('nomodel: kk:t92-open-point is not settled' in f for f in found), found)
 
@@ -218,7 +218,7 @@ class KoreLevelRestsOn(Entries):
 
     def test_present_and_clean_at_an_unsettled_entry_passes(self):
         for kore_rests in ([kk(SETTLED_ID)], []):
-            for end in ({'finals': ['p']}, {'nomodel': kk(SETTLED_ID)}):
+            for end in ({'finals': ['p']}, {'nomodel': [kk(SETTLED_ID)]}):
                 entry, d = self.unsettled_case(kore_rests, end)
                 self.assertEqual(self.faults(entry, d), [], (kore_rests, end))
 

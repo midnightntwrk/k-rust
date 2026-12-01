@@ -1724,6 +1724,13 @@ impl<'a> BaselineRunner<'a> {
                 "the run reached max_depth = {}",
                 self.budget.max_depth.unwrap_or_default()
             )
+        } else if let Some(mark) = leaves.iter().find_map(|leaf| leaf.unwritable.as_ref()) {
+            // A marked leaf is no end the run shows (kink-native `unwritable_reason`), whatever
+            // its halt: the cause names the mark, not a value read of its KORE.
+            format!(
+                "a leaf of the run is not its KORE: {}",
+                kink_native::execution::unwritable_reason(mark)
+            )
         } else if !leaves.is_empty()
             && leaves.iter().all(|leaf| {
                 matches!(
@@ -1742,12 +1749,18 @@ impl<'a> BaselineRunner<'a> {
         } else {
             "a path did not end".to_owned()
         };
-        let final_configuration = Some(
-            leaves
-                .iter()
-                .map(|leaf| leaf.branch.state.to_string())
-                .collect::<Vec<_>>(),
-        );
+        // A leaf k-rust marks `unwritable` has no KORE that is its state (kink-native
+        // `unwritable_reason`), so the run's ends are not written at all: a list without it would
+        // state fewer ends than the run has, and one with its KORE would state another value.
+        let final_configuration = leaves
+            .iter()
+            .all(|leaf| leaf.unwritable.is_none())
+            .then(|| {
+                leaves
+                    .iter()
+                    .map(|leaf| leaf.branch.state.to_string())
+                    .collect::<Vec<_>>()
+            });
         // Each open point a leaf stopped at, named as a mutant's executed cause names it
         // (`crate::report::census_clause`): the leaf's `SearchFailureOutput::OpenPoint` cause.
         let mut open_points = BTreeMap::new();

@@ -1654,6 +1654,37 @@ def end_faults(entry, directory, index):
     return end_form_faults(entry, directory, index, entry['ruling']['kore']['end'], 'ruling.kore.end')
 
 
+def nomodel_id_faults(value, where, index, taken, alias_nomodel, own, rests):
+    """The faults of one id of a nomodel end (end_form_faults; NOMODELSET: each id of the set)."""
+    out = []
+    m = ALIAS_FORM.match(value) if is_text(value) else None
+    if m is not None:
+        # a taken reading's no model (k-rust-a8, 2026-11-30): under a reading under which the
+        # text has no model, the end names that reading's id, kk:<id>[/<point>]#<reading>; only
+        # an end under that reading names it (`taken`: at a case alias's end its target, at a
+        # reading's end the reading's own ids), never a strict or a default-mode end
+        if m.group(1) not in index:
+            out.append(f'{where}.nomodel: {value} names no entry by its full id')
+        elif not taken or value not in taken:
+            out.append(f'{where}.nomodel: {value} is a reading id, and the end is not under that '
+                       'reading' + (f' (it is under {", ".join(sorted(taken))})' if taken else
+                                    ': a strict or default-mode end names an entry'))
+    elif not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
+        out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
+    elif alias_nomodel is not None:
+        # a case alias's end (k-rust-a8, 2026-11-29): a nomodel end names the entry whose ruling
+        # yields the no model, here the alias's target entry, under whose reading the case's
+        # text has none; settled or not, and no other id, the case's own included
+        if value != alias_nomodel:
+            out.append(f'{where}.nomodel: {value} is not the alias\'s target entry, {alias_nomodel}, '
+                       'the one id a case alias\'s nomodel names')
+    elif index[value[3:]] != 'settled':
+        out.append(f'{where}.nomodel: {value} is not settled')
+    elif value != own and value not in rests:
+        out.append(f'{where}.nomodel: {value} is neither this entry nor one of rests_on')
+    return out
+
+
 def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at=None,
                     open_rule='an id of ruling.kore.end whose entry decides no default',
                     alias_nomodel=None, taken=None):
@@ -1726,31 +1757,15 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
             elif one != own and one not in rests:
                 out.append(f'{where}.open: {one} is neither this entry nor one of rests_on')
     elif key == 'nomodel':
-        m = ALIAS_FORM.match(value) if is_text(value) else None
-        if m is not None:
-            # a taken reading's no model (k-rust-a8, 2026-11-30): under a reading under which the
-            # text has no model, the end names that reading's id, kk:<id>[/<point>]#<reading>; only
-            # an end under that reading names it (`taken`: at a case alias's end its target, at a
-            # reading's end the reading's own ids), never a strict or a default-mode end
-            if m.group(1) not in index:
-                out.append(f'{where}.nomodel: {value} names no entry by its full id')
-            elif not taken or value not in taken:
-                out.append(f'{where}.nomodel: {value} is a reading id, and the end is not under that '
-                           'reading' + (f' (it is under {", ".join(sorted(taken))})' if taken else
-                                        ': a strict or default-mode end names an entry'))
-        elif not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
-            out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
-        elif alias_nomodel is not None:
-            # a case alias's end (k-rust-a8, 2026-11-29): a nomodel end names the entry whose ruling
-            # yields the no model, here the alias's target entry, under whose reading the case's
-            # text has none; settled or not, and no other id, the case's own included
-            if value != alias_nomodel:
-                out.append(f'{where}.nomodel: {value} is not the alias\'s target entry, {alias_nomodel}, '
-                           'the one id a case alias\'s nomodel names')
-        elif index[value[3:]] != 'settled':
-            out.append(f'{where}.nomodel: {value} is not settled')
-        elif value != own and value not in rests:
-            out.append(f'{where}.nomodel: {value} is neither this entry nor one of rests_on')
+        # NOMODELSET (k-rust-a8's ruling of 2026-12-01): a non-empty array of distinct ids, a set,
+        # one id included; each id is checked as below. The plain string, the earlier spelling, is
+        # a fault
+        ids = value
+        if not is_texts(ids) or not ids or len(set(ids)) != len(ids):
+            out.append(f'{where}.nomodel is a non-empty array of ids, each once')
+            ids = []
+        for value in ids:
+            out.extend(nomodel_id_faults(value, where, index, taken, alias_nomodel, own, rests))
     elif key == 'refused':
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'{where}.{key}: {value!r} names no entry by its full id')
