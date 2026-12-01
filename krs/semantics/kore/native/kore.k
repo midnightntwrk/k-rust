@@ -4114,6 +4114,7 @@ module KORE-NATIVE
   rule [t332-overload-preimage]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
     => ovlPreMatch(Fa, Gp, ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+             andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
              andBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
   // Where c does not divide n no injected integer is taken to inj(n), and under the registry's
   // decided terms-only (row overloading-constructor-in-left-side; the no-junk sentence naming Q and
@@ -4123,8 +4124,12 @@ module KORE-NATIVE
   rule [t332-terms-only]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
     => apart
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
-             andBool ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invNone
-  // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff.
+             andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
+             andBool notBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
+  // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff. It is total and
+  // its value one of the three constructors of InvCase, so the three rules at two heads apart are
+  // told apart by two literals and their negations, as written (lane CRITPAIR-CHOICE): invOff (the
+  // heads-apart rule), else invPre (t332-overload-preimage), else invNone (t332-terms-only).
   syntax InvCase ::= invPre(KoreSymbolId, KoreSort, KoreSort, Int) [symbol(invPre)]   // the injection, its sorts, the preimage i
                    | "invNone" [symbol(invNone)]
                    | "invOff"  [symbol(invOff)]
@@ -4277,10 +4282,13 @@ module KORE-NATIVE
   // chooses (undecided, silentAnswer, as at any unnamed value). Taken before the rules above it reads
   // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
   // side as an Int key (rmKey); any other pair is left to them.
-  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
+  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T))
+    requires rmChPair(Fa, P, T) andBool notBool rmElemPair(Fa, P, T) [priority(42)]
   // The two rules of priority 42 are apart by their operands' heads: [t469-element-proper-range-one-way]
   // reads two applications of one symbol hooked RANGEMAP.elementRng, [t716-choice-keys-match] a pair
-  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead).
+  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead), and one symbol has one hook.
+  // The second guard's notBool rmElemPair states that, so the pair is refuted as written; it removes
+  // no pair rmChPair admits.
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
@@ -13634,7 +13642,8 @@ module KORE-NATIVE
   // rmShown does not read, oneValueWhy's answer stands.
   rule [t716-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, .KorePatterns))
     => rmChGuardBy(W, rmShown(W, Fa, M))
-    requires W =/=K noWhy andBool rmChGuarded(Fa, F) andBool notBool unitElemHooked(Fa, F)   // apart by the hooks' names; written so the pair is refuted
+    requires W =/=K noWhy andBool rmChGuarded(Fa, F) andBool notBool rmGuarded(Fa, F)   // apart by the hooks' names (one symbol has one hook); notBool rmGuarded states it, so the pair with the rule below is refuted as written
+     andBool notBool unitElemHooked(Fa, F)
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
     requires W =/=K noWhy andBool rmGuarded(Fa, F) andBool notBool unitElemHooked(Fa, F)   // the range map's guarded fact, below
