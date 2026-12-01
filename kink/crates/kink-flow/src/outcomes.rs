@@ -85,8 +85,8 @@
 //! `{schema: "kink-flow-outcomes", version: 10, context, context_sha256, mutation_identity,
 //! mutation_id, removed_claims, witness, records: {<record key>: {program_id,
 //! baseline_run_sha256, outcome, slots, mutant_run_sha256, difference, cause, open_application,
-//! smt_unknowns, decider_smt_unknowns, allowance_bytes, observation?, polls, extent, request?,
-//! stops?, record_sha256}}}`, a record key the program digest or, for a `cut` record made
+//! smt_unknowns, decider_smt_unknowns, allowance_bytes, observation?, ticket?, polls, extent,
+//! request?, stops?, record_sha256}}}`, a record key the program digest or, for a `cut` record made
 //! under a narrower stop set, `<program digest>@<set digest>` ([`record_key`]).
 //!
 //! `removed_claims` is the row's (`report::claims_value`):
@@ -154,6 +154,14 @@
 //! present, so every record without it has the bytes and digest it had: no version moves, since
 //! no stored file has a context that names `observe`. A record under such a context has one slot
 //! more, the observation slot, after the end slots.
+//!
+//! `ticket` is `true` on an `unknown` record whose program differs from the mutant only at a
+//! ticket, an end the flow declares incomplete (a8's ruling, 2026-12-01: a ticket answer is never
+//! a kill; `search`'s `Undecided::Ticket`), and absent on every other record, so a row folds its
+//! `reason` `differs-only-at-tickets` for a cached unknown as for a live one. It is inside the
+//! record digest as a member of `report` only where present, so every record without it has the
+//! bytes and digest it had; tier 1's context names the flow's incomplete ends, so no record of a
+//! flow that declares one was written before the ticket rule.
 //!
 //! **Extent** (Foldiboy round 2, R2-1). A mutant's request of a program ends at its first
 //! decided difference only where every projection judged on the program is decided there (the
@@ -428,6 +436,12 @@ pub struct OutcomeRecord {
     /// the fact a row's `open-application` reason is folded from; false on a `killed` or `agree`
     /// record. Outside the key (a function of it), inside the record digest.
     pub open_application: bool,
+    /// Whether an `unknown` record's program differs from the mutant only at a ticket, an end the
+    /// flow declares incomplete (a8's ruling, 2026-12-01; `search::decisions::Undecided::Ticket`),
+    /// the fact a row's `differs-only-at-tickets` reason is folded from; false on a `killed` or
+    /// `agree` record. Outside the key (a function of it), inside the record digest, where it is a
+    /// member of the report only when true, so a record without it has the digest it had.
+    pub ticket: bool,
     /// The undecided solver answers of the mutant's run, k-rust's (`smt_unknowns`) and kink's
     /// own about it (`decider_smt_unknowns`), as the live executed entry reports them (decision
     /// D-7 (a1)). Outside the key, inside the record digest; read only by the report.
@@ -569,6 +583,9 @@ impl OutcomeRecord {
         if !self.observation.is_null() {
             report["observation"] = self.observation.clone();
         }
+        if self.ticket {
+            report["ticket"] = json!(true);
+        }
         with_extent(
             &mut report,
             &RecordExtent {
@@ -612,6 +629,9 @@ impl OutcomeRecord {
         if let Some(observation) = record.get("observation").filter(|value| !value.is_null()) {
             report["observation"] = observation.clone();
         }
+        if record.get("ticket") == Some(&json!(true)) {
+            report["ticket"] = json!(true);
+        }
         report["extent"] = record["extent"].clone();
         if let Some(request) = record.get("request").filter(|value| !value.is_null()) {
             report["request"] = request.clone();
@@ -643,6 +663,9 @@ impl OutcomeRecord {
         });
         if !self.observation.is_null() {
             value["observation"] = self.observation.clone();
+        }
+        if self.ticket {
+            value["ticket"] = json!(true);
         }
         if let Some(request) = &self.request {
             value["request"] = request.value();
@@ -762,7 +785,7 @@ pub fn record_extent(notes: &RunNotes, stops: Option<&BTreeSet<String>>) -> Opti
 /// `record_sha256 = payload_digest("kink-flow/outcome-record/v6", canonical JSON of
 /// {context_sha256, mutation_identity, program_digest, baseline_run_sha256, outcome, slots,
 /// mutant_run_sha256, difference, report, polls})`, where `report` is `{cause, open_application,
-/// smt_unknowns, decider_smt_unknowns, extent, observation?, request?}` and `polls` `{count,
+/// smt_unknowns, decider_smt_unknowns, extent, observation?, ticket?, request?}` and `polls` `{count,
 /// bound, cut}`. It detects corruption
 /// and a record moved under another key, not forgery (README 7.5.1).
 #[allow(clippy::too_many_arguments)]
@@ -918,6 +941,15 @@ impl OutcomeStore {
         if open_application && outcome != CachedOutcome::Unknown {
             return None;
         }
+        // Only an `unknown` record can be undecided at a ticket; the member is there only when
+        // true, and never beside an open application.
+        let ticket = match value.get("ticket") {
+            None => false,
+            Some(Value::Bool(true)) if outcome == CachedOutcome::Unknown && !open_application => {
+                true
+            }
+            Some(_) => return None,
+        };
         let record = OutcomeRecord {
             program_id: field("program_id")?,
             baseline_run_sha256: field("baseline_run_sha256")?,
@@ -927,6 +959,7 @@ impl OutcomeStore {
             difference: value.get("difference")?.clone(),
             cause,
             open_application,
+            ticket,
             smt_unknowns: value.get("smt_unknowns")?.as_u64()?,
             decider_smt_unknowns: value.get("decider_smt_unknowns")?.as_u64()?,
             allowance_bytes: value.get("allowance_bytes").and_then(Value::as_u64),
@@ -1125,6 +1158,7 @@ mod tests {
             difference: Value::Null,
             cause: None,
             open_application: false,
+            ticket: false,
             smt_unknowns: 0,
             decider_smt_unknowns: 0,
             allowance_bytes: None,
