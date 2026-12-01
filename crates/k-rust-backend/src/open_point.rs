@@ -1510,6 +1510,13 @@ pub(crate) const FUNCTIONAL_AXIOM: ParameterReading =
 /// constructor no written sentence states one value of ([`rests_on_constructor_one_value`]).
 pub(crate) const ONE_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
+/// kk:t400-ctor-functional's reading `at-least-one`, the alternative to [`ONE_VALUE`]: a
+/// constructor term denotes at least one element, and may denote several (the entry's
+/// [ruling.kore] (4)). Taken only where a scope's named readings name it
+/// ([`reads_constructor_at_least_one`]). No run can name it yet: krust's other sites at the
+/// point compute by [`ONE_VALUE`], so [`NamedReadings::from_ids`] refuses it (`NoCodePath`).
+pub(crate) const AT_LEAST_ONE: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "at-least-one");
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
 /// zero or a negative field is as `rest` leaves it.
@@ -1992,6 +1999,16 @@ impl NamedReadings {
         }
         readings.sort();
         Ok(Self(readings.into()))
+    }
+
+    /// The named readings `readings`, one per parameter, without asking whether krust's code
+    /// takes each ([`Self::from_ids`] refuses one it has no path for): for a unit test of a
+    /// site prepared for a reading no run can name yet.
+    #[cfg(test)]
+    pub(crate) fn unchecked(readings: &[ParameterReading]) -> Self {
+        let mut readings = readings.to_vec();
+        readings.sort();
+        Self(readings.into())
     }
 
     /// The readings, sorted, one per parameter.
@@ -3166,6 +3183,26 @@ pub(crate) fn value_count_decides_symbolically(reading: ValueCountReading) -> bo
         }
         _ => decides_symbolically(point, &[Some(reading)]),
     }
+}
+
+/// Whether the innermost scope's named readings name [`AT_LEAST_ONE`], asking and recording
+/// nothing: there a constructor term's count is that reading's, and a query that names each
+/// occurrence of such a term apart is the reading's own query (`smt::Occurrences::Fresh`).
+/// Work no run answers with (a withholding scope, whose named readings are none) names none.
+#[must_use]
+pub(crate) fn names_constructor_at_least_one() -> bool {
+    named_reading(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT) == Some(AT_LEAST_ONE.reading)
+}
+
+/// Whether work whose answer rests on [`AT_LEAST_ONE`] takes it: only where the innermost
+/// scope's named readings name it ([`names_constructor_at_least_one`]), in either mode, and the
+/// scope records it ([`answer`]). Elsewhere false, asking nothing: the registry's choice is
+/// [`ONE_VALUE`], and a scope that does not name the reading neither takes it nor stops at it
+/// here, the caller keeping an answer that holds in every reading.
+#[must_use]
+pub(crate) fn reads_constructor_at_least_one() -> bool {
+    names_constructor_at_least_one()
+        && answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, &[AT_LEAST_ONE]) == Answer::Read
 }
 
 /// Whether work that uses the one way of a symbol whose one way rests on `injective{}()` alone
