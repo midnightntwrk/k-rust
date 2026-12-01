@@ -3103,6 +3103,17 @@ pub(crate) fn declared_total() -> bool {
     total
 }
 
+/// [`declared_total`] without asking: `Some` where the declaration is stated or a site of this
+/// application asked kk:t397's reading already, `None` where it rests on `functional{}()` alone
+/// and no site asked. A nested application's scope keeps its own answer, so a site of the inner
+/// scope that asked leaves the outer one `None`.
+pub(crate) fn declared_total_as_asked() -> Option<bool> {
+    match DECLARED_TOTAL.get() {
+        Totality::Stated(total) => Some(total),
+        Totality::RestsOnFunctionalAttribute => None,
+    }
+}
+
 /// Whether every argument of the hook application under evaluation on this thread is defined by
 /// its own construction (`ceil_free`, [`Application`]); `false` outside one, where no argument
 /// is read. Application is pointwise: an argument that denotes nothing makes the application
