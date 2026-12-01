@@ -10,22 +10,34 @@ and c(X) => d, 1.0 a \dv of F, a datum of binary64. K's text declares expFloat t
 this text declares less. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of ex.
 The value of ex(1.0). kk:t725-float-exp-sin-cos-atan (4): e^1 is irrational, the value of no datum, and
-no sentence names a rounding, so no sentence states which Float the result is; the one value t725 reads
-there comes from K's declaration, total. The evaluated text's own declaration is what constrains the
-application (k-rust-a8's ruling (1) of 2026-12-01, on the premise of its ruling (b); t405 reason (14)):
-ex is a function and not total here, so ex(1.0) is one Float or nothing, and whether it has a value is
-kk:t468-rand-uuid-results's point.
-The steps and the end: as at c3936. Under any-member {d}; under closure-none {}, or {go}. Under the
-registry's decided defaults the one conditioned final below, 1.0 written as kore.k spells its datum of
-binary64 (c1560's convention), d not holding the application (../SCHEMA.md 2.3, CONDNF); t400 joins the
-open set for the count of d, decided one-value.
-What this control tells. Before lane FLOATNAN4 kore.k gave the unnamed application here whatever the
-text declared (rule t725-total-unnamed), {d}; under t725-total-builtin-total-taken, that reading, {d}.
+no sentence names a rounding. Re-ended by FLOATROUND (k-rust-a8's ruling of 2026-12-02, which supersedes
+FLOATNAN4's declaration reading at a finite nonzero operand): rounding a computed irrational result is
+one question across FLOAT, and expFloat at a finite nonzero operand takes the nearest-even default
+(registry row float-transcendental-rounding, which KCore extends to expFloat, sinFloat, cosFloat and
+atanFloat), as logFloat(2.0) does (c4265), logFloat being declared a function and not total as ex is
+here. So ex(1.0) is the datum of binary64 nearest e, 2.718281828459045090795598298427648842334747314453125
+(c4266's argument), whatever the text declares beyond function: the application has that value.
+The steps and the end under nearest-even: go steps to c(that datum), one element by c's written one-value
+axiom; it steps to d by the second rewrite, and d has no step: {d}, the pinned [default_end]. d's count is
+written (its one-value axiom); t400 stays in the open set for it, decided one-value, as before.
+The other readings: under the declaration reading FLOATNAN4 took (ex function and not total here, so
+ex(1.0) one Float or nothing, kk:t468-rand-uuid-results's point, decided rest) the conditioned final
+\and(d, \ceil(ex(1.0))), 1.0 written as kore.k spells its datum of binary64 (c1560's convention), as at
+c3936; under any-member {d}; under closure-none {}, or {go}. So the strict end is open on the rounding
+point, named by the registry row's entry kk:t824-float-log-tan-asin-acos-operands (c4266's argument),
+beside t468, t03 and t400.
+What kore.k answers: rule t725-nonzero-rounding-unread, ticketFloatPointUnread, as fPart at
+logFloat(2.0), under the FLOW.toml expectation waiver (no ticket is an end).
+What this control tells. Under t725-nonzero-declaration-taken (FLOATNAN4's rule t725-total-declared) the
+conditioned final above: a value that differs from {d}, killed by value. Under
+t725-total-builtin-total-taken (the unnamed application whatever the text declares) {d}, the end: this
+control does not kill it (c4266 does). Before lane FLOATNAN4 kore.k gave {d} here (rule
+t725-total-unnamed).
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t824-float-log-tan-asin-acos-operands", "kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblex{}(\dv{SortF{}}("1.0p53x11"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+finals = ['Lbld{}()']
+defaults = { float-transcendental-rounding = "nearest-even", random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
