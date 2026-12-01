@@ -2432,7 +2432,10 @@ fn inexact_arithmetic(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
 /// Operands of two formats are the open point float-arith-mixed-formats
 /// (kk:t145-float-arith-two-formats names `%Float`), read as [`mixed_formats`] says. Left
 /// unevaluated ([`remainder_undecided`]): a remainder that is no datum of the format, which the
-/// argument above shows cannot be.
+/// argument above shows cannot be. An operand whose text is beyond `MAX_FLOAT_CANONICAL_BITS` is
+/// the resource stop ([`beyond_bound`]) where the other operand puts the application at none of
+/// kk:t809-float-rem-special-operands's points; an operand of a format with a field of 1 is not
+/// read at any size ([`uncomputed_operands`]).
 fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{DIVIDEND_SIGN, POSITIVE_ZERO};
     let Some((left, right)) = read_operands(hook, arguments)? else {
@@ -2443,6 +2446,23 @@ fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return mixed_formats(hook, &format, &right.format(), &arguments[1]);
     }
     let (Some(dividend), Some(divisor)) = (left.exact(), right.exact()) else {
+        // An operand whose text is beyond the bound is a value the build declines to read for
+        // its size, and the remainder needs its magnitude: the resource stop ([`beyond_bound`]),
+        // which states the application defined. kk:t809-float-rem-special-operands has readings
+        // of no value at a NaN operand, an infinite operand and a zero divisor, so the stop is
+        // taken only where the operand read is finite and, as the divisor, nonzero; at those
+        // points the application stays an operand the backend does not read.
+        let off_the_points = |operand: &Operand<'_>, divisor: bool| {
+            operand.exact().is_none_or(|value| {
+                !value.not_a_number() && !value.infinite() && !(divisor && value.zero())
+            })
+        };
+        if off_the_points(&left, false)
+            && off_the_points(&right, true)
+            && let Some(stop) = oversized_operand(hook, &[&left, &right])
+        {
+            return Ok(stop);
+        }
         return Ok(uncomputed_operands(hook, &[&format]));
     };
     let operands = [
@@ -3791,6 +3811,49 @@ mod tests {
                 UnsupportedHookReason::ArgumentOutOfRange { .. }
             ))
         ));
+    }
+
+    /// `%Float` at an operand whose canonical text is beyond `MAX_FLOAT_CANONICAL_BITS`, in
+    /// either place, needs a magnitude the build declines to read for its size: the resource
+    /// stop, a result above a size bound, whose `\ceil` holds. The same pair at a dividend the
+    /// build reads (`1e3`) has its value, so the stop is the operand's size. Where the operand
+    /// read puts the application at a point of kk:t809-float-rem-special-operands with a reading
+    /// of no value (a zero divisor, a NaN, an infinite dividend), the stop, which states the
+    /// application defined, is not taken: the operand stays one the backend does not read.
+    #[test]
+    fn rem_at_an_operand_beyond_the_canonical_text_bound_is_the_resource_stop() {
+        let big = "1e1000000p53x32";
+        for pair in [[big, "3.0p53x32"], ["3.0p53x32", big], [big, big]] {
+            match evaluate("FLOAT.rem", &pair.map(float)) {
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
+                    detail,
+                })) => assert!(
+                    detail.contains("MAX_FLOAT_CANONICAL_BITS"),
+                    "{pair:?}: {detail}"
+                ),
+                other => panic!("{pair:?}: the resource stop, got {other:?}"),
+            }
+        }
+        assert_eq!(
+            evaluate("FLOAT.rem", &[float("1e3p53x32"), float("3.0p53x32")]),
+            Ok(BuiltinResult::Value(float("1e0p53x32")))
+        );
+        for pair in [
+            [big, "0.0p53x32"],
+            ["NaNp53x32", big],
+            ["Infinityp53x32", big],
+            [big, "NaNp53x32"],
+        ] {
+            assert!(
+                matches!(
+                    evaluate("FLOAT.rem", &pair.map(float)),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::ArgumentOutOfRange { .. }
+                    ))
+                ),
+                "{pair:?}"
+            );
+        }
     }
 
     /// A hook of `MIXED_FORMAT_HOOKS` (the hooks kk:t145-float-arith-two-formats names) at
