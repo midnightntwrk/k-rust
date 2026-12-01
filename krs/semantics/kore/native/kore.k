@@ -6460,9 +6460,10 @@ module KORE-NATIVE
   rule eqOwiseBeside()   => "kk:t425-eq-owise-beside-another-priority"
   rule appliedBlocks()   => "kk:t03-applied-rule-blocks"
   // The entry that states the no model of written value facts at one application (k-rust-a8's
-  // ruling of 2026-12-01, NOMODELSET): an apart tie of applying equations of one number, and an
-  // applying equation against an applying \equals axiom (kk:t836-written-facts-no-denotation,
-  // clause (a), widened to the \equals case on e5-entries3). kk:t12-eq-priority-owise gives the
+  // ruling of 2026-12-01, NOMODELSET): an apart tie of applying equations of one number
+  // (kk:t836-written-facts-no-denotation, clause (a)), and an applying equation against a written
+  // sentence that is no equation axiom, a bare or mirrored \equals (clause (e), e5-entries3).
+  // kk:t12-eq-priority-owise gives the
   // priority restriction such a no model rests on; it is not the entry the end names.
   rule writtenFactsNoDen() => "kk:t836-written-facts-no-denotation"
 
@@ -6541,7 +6542,8 @@ module KORE-NATIVE
   // Where kore.k names no settled entry for these, the answer is the interim ticket, produced here
   // alone. Where it does (NOMODELSET, k-rust-a8's ruling of 2026-12-01), the end is
   // nomodel(SetItem(Id)) instead (noModelEndAt): kk:t836-written-facts-no-denotation at an
-  // equality that is no equation axiom against the restricted equations' value (agreed) and at a
+  // equality that is no equation axiom against the restricted equations' value (agreed; its
+  // clause (e)) and at a
   // tie of applying equations of one number, none non-executable, whose one-element values are
   // apart (rule [t836-apart-tie-no-model]); kk:t210-eq-several-owise at such a tie of owise
   // equations alone (rule [t210-owise-tie-no-model]). t836 also rules the other shapes above where
@@ -7587,8 +7589,8 @@ module KORE-NATIVE
   // value R the equations give. An equality that applies states that its right side's value set
   // is f's at Vs. Beside a value the restricted equations state, a different one is no model:
   // written value facts at one application that no set satisfies, the no model
-  // kk:t836-written-facts-no-denotation states (clause (a), widened to an equation against an
-  // applying \equals on e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET: the end names
+  // kk:t836-written-facts-no-denotation states (clause (e), an equation axiom that applies against
+  // a written sentence that is no equation axiom, on e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET: the end names
   // the entry that states the no model, and kk:t12-eq-priority-owise [ruling.kore] (3rd bullet)
   // gives the restriction it rests on): nomodel(kk:t836-written-facts-no-denotation). Before
   // NOMODELSET, nomodel(kk:t12-eq-priority-owise). Where no equation states a value, the

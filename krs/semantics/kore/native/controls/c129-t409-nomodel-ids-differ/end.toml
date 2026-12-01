@@ -32,8 +32,10 @@ written (3rd bullet), f(a) and c one set under every reading.
 Below 50 (as-integer's -1, unstated below). e1 restricts e2 at a, so the equation axioms state
 f(a) = b, and q states f(a) = c. b and c are two elements: written value facts at one application
 that no set satisfies, an applying equation against an applying \equals, so the text has no model
-there. The entry that states that no model is kk:t836-written-facts-no-denotation (clause (a), as
-widened on e5-entries3 to an equation against a written \equals; k-rust-a8's ruling of
+there. The entry that states that no model is kk:t836-written-facts-no-denotation (clause (e), on
+e5-entries3, whose instance is this class: "an equation axiom that applies at an argument and states
+a value, against a written sentence that is no equation axiom, as \equals(f(a), c), and states
+another value the text makes apart"; t836 covers both this class and the tie at 50, clause (a); k-rust-a8's ruling of
 2026-12-01: an end names the entry that states the no model, and t12 [ruling.kore] (its 2nd and
 3rd bullets) gives only the restriction and the reading of q as a sentence it rests on). The run
 reaches f(a) at d: no model, ruled by kk:t836-written-facts-no-denotation.
