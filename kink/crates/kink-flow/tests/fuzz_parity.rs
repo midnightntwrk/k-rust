@@ -180,6 +180,7 @@ fn kink_run(dir: &Path, only: &str) -> Value {
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,
+        from: Vec::new(),
     };
     let (document, ok) = on_stack(move || run(&manifest, &list, &options));
     assert!(ok, "{document:#}");
