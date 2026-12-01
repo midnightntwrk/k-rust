@@ -1532,9 +1532,11 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known.
+   * on, where known. A stop open at several parameters together (the step parts only where every
+   * one takes another reading than the one that restores it) names them in `parameters`, in the
+   * registry's row order, and has no `parameter`.
    */
-  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
+  | ({ kind: 'open-point'; rule?: string; term?: Kore } & ({ parameter: string } | { parameters: string[] }))
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -1776,8 +1778,10 @@ export interface ProofLeaf {
     | 'indeterminate'
   /** Why a 'timeout', 'stack-exhausted' or 'indeterminate' leaf ended there, for a reader only. */
   detail?: string
-  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise. */
+  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise, and on a leaf open at several parameters together, which names them in `openPoints` instead. */
   openPoint?: string
+  /** The parameters of an 'indeterminate' leaf that stopped at a step open at all of them together (it parts only where every one takes another reading than the one that restores it), taking no reading of any, in the registry's row order. Absent otherwise. */
+  openPoints?: string[]
 }
 
 export interface ProofResult {

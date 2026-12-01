@@ -89,9 +89,9 @@ use std::collections::BTreeSet;
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
     ConditionIndeterminacyOutput, ContradictedClaimKind, ContradictedClaimOutput, Exhausted,
-    IncompleteSearchOutput, KoreSearchResponse, PickOutput, ReadingModeArg, ReadingOutput,
-    SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause,
-    picks_of_readings,
+    IncompleteSearchOutput, KoreSearchResponse, OpenPointNames, PickOutput, ReadingModeArg,
+    ReadingOutput, SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg,
+    SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
@@ -1225,9 +1225,17 @@ fn incomplete_cause<K>(entry: &IncompleteSearchOutput<K>) -> String {
 
 fn failure_cause<K>(failure: &SearchFailureOutput<K>) -> String {
     match failure {
-        SearchFailureOutput::OpenPoint { parameter, .. } => {
-            format!("open-point (strict stop at the parameter {parameter})")
-        }
+        SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } => match OpenPointNames::read(parameter.as_ref(), parameters.as_ref()).as_slice() {
+            [parameter] => format!("open-point (strict stop at the parameter {parameter})"),
+            names => format!(
+                "open-point (strict stop at the parameters {} together)",
+                names.join(", ")
+            ),
+        },
         SearchFailureOutput::UnsupportedHook { hook, reason, .. } => {
             format!("unsupported-hook {hook}: {reason}")
         }
@@ -1684,16 +1692,26 @@ fn could_not_apply(parameter: &str, cause: String) -> DirectRecord {
     }
 }
 
-/// The parameter a search under `named` stopped at, taking no reading, where `named` names it:
-/// under the named readings a run stops at a point they name only where a step there computes
-/// by another reading than theirs (`open_point::answer`), so the hypothesis is not applied there.
-fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> Option<String> {
+/// The parameters a search under `named` stopped at, taking no reading, that `named` names, in
+/// the registry's row order, of the first stop at which it names any: under the named readings
+/// a run stops at a point they name only where a step there computes by another reading than
+/// theirs (`open_point::answer`; at a stop open at several points together, where every
+/// alternative they name is so, `open_point::answer_either`), so the hypothesis is not applied
+/// at any of them.
+fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> Option<Vec<String>> {
     let named_stop = |failure: &SearchFailureOutput<K>| {
-        if let SearchFailureOutput::OpenPoint { parameter, .. } = failure {
-            named
-                .reading_of(parameter)
-                .is_some()
-                .then(|| parameter.clone())
+        if let SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = failure
+        {
+            let named: Vec<String> = OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                .into_iter()
+                .filter(|parameter| named.reading_of(parameter).is_some())
+                .map(str::to_owned)
+                .collect();
+            (!named.is_empty()).then_some(named)
         } else {
             None
         }
@@ -1915,19 +1933,34 @@ pub fn direct_record_under<S: AsRef<str>>(
     // answer would otherwise be `finals`. Its state as the response writes it names a plain
     // symbol for the missing role, so it is not read as an end (`normal_end`).
     let unwritable = unwritable.into_iter().flatten().next();
-    if let Some(parameter) = stopped_at_named(&response, &named) {
-        let hypothesis = named
-            .reading_of(&parameter)
-            .map(|reading| reading_id(&parameter, reading))
-            .transpose()?
-            .unwrap_or_else(|| parameter.clone());
-        return Ok(could_not_apply(
-            &parameter,
-            format!(
+    if let Some(parameters) = stopped_at_named(&response, &named) {
+        let hypotheses = parameters
+            .iter()
+            .map(|parameter| {
+                Ok(named
+                    .reading_of(parameter)
+                    .map(|reading| reading_id(parameter, reading))
+                    .transpose()?
+                    .unwrap_or_else(|| parameter.clone()))
+            })
+            .collect::<Result<Vec<_>, DirectFailure>>()?;
+        // A stop open at several named points together is one where the hypothesis fails at
+        // each of them; the record names the first in the registry's row order, and the cause
+        // names every one.
+        let parameter = &parameters[0];
+        let cause = match (hypotheses.as_slice(), parameters.as_slice()) {
+            ([hypothesis], _) => format!(
                 "krust cannot apply the hypothesis {hypothesis}: the run met a step at \
                  {parameter} that computes by another reading, and stopped there"
             ),
-        ));
+            (hypotheses, parameters) => format!(
+                "krust cannot apply the hypotheses {}: the run met a step at {} together that \
+                 computes by other readings, and stopped there",
+                hypotheses.join(", "),
+                parameters.join(", ")
+            ),
+        };
+        return Ok(could_not_apply(parameter, cause));
     }
     let mut readings = reading_ids(&response)?;
     readings.extend(ids);

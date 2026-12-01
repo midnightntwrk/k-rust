@@ -804,13 +804,14 @@ mod cli {
 }
 
 /// The final configurations and readings of a depth-0 run of `pattern`, an internalized start,
-/// in reading mode `mode`: each leaf's term and readings, and the parameter of the open point it
-/// stopped at, before a step or in the simplification of its state.
+/// in reading mode `mode`: each leaf's term and readings, and the parameters of the open points
+/// it stopped at as the set writes them (one point's name alone, where it stopped at one), before
+/// a step or in the simplification of its state.
 fn depth_zero(
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     pattern: k_rust::k_rust_backend::rewrite::Pattern,
     mode: ReadingMode,
-) -> Vec<(String, Vec<&'static str>, Option<&'static str>)> {
+) -> Vec<(String, Vec<&'static str>, Option<String>)> {
     use k_rust::k_rust_backend::rewrite::{
         ExecutionOptions, HaltReason, IndeterminateReason, execute,
     };
@@ -834,9 +835,9 @@ fn depth_zero(
                 .map(|reading| reading.parameter)
                 .collect(),
             match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                    Some(point.parameter_name())
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+                | HaltReason::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+                    Some(points.to_string())
                 }
                 _ => None,
             },
@@ -922,7 +923,7 @@ fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
     assert!(
         !strict_application.is_empty()
             && strict_application.iter().all(|(_, readings, stopped)| {
-                readings.is_empty() && *stopped == Some("constructor-term-value-count")
+                readings.is_empty() && stopped.as_deref() == Some("constructor-term-value-count")
             }),
         "{strict_application:#?}"
     );

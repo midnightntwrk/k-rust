@@ -3063,35 +3063,44 @@ pub struct ProofLeafOutput<K> {
     pub detail: Option<String>,
     /// The parameter P of an `indeterminate` leaf that stopped at a step depending on P, taking
     /// no reading of it (strict mode, or an undecided parameter); what lies past the step may or
-    /// may not differ between P's readings. Absent on every other leaf.
+    /// may not differ between P's readings. Absent on every other leaf, and on a leaf open at
+    /// several parameters together, which names them in [`Self::open_points`] instead
+    /// ([`wire::OpenPointNames`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_point: Option<String>,
+    /// The parameters of an `indeterminate` leaf that stopped at a step open at all of them
+    /// together (it parts only where every one takes another reading than the one that restores
+    /// it), taking no reading of any, in the registry's row order. Absent on every other leaf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_points: Option<Vec<String>>,
 }
 
-/// The parameter at which a proof leaf of `outcome` stopped open, if it did
-/// ([`ProofLeafOutput::open_point`]).
-fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> Option<String> {
+/// The parameters at which a proof leaf of `outcome` stopped open, if it did
+/// ([`ProofLeafOutput::open_point`], [`ProofLeafOutput::open_points`]).
+fn proof_leaf_open_points(
+    outcome: &k_rust_backend::proof::ProofLeafOutcome,
+) -> Option<wire::OpenPointNames> {
     use k_rust_backend::proof::{ClaimIndeterminateReason, ProofIndeterminateReason};
     use k_rust_backend::rewrite::IndeterminateReason;
     let k_rust_backend::proof::ProofLeafOutcome::Indeterminate(reason) = outcome else {
         return None;
     };
-    let point = match reason {
-        ProofIndeterminateReason::EmptinessOpenPoint { point }
-        | ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { point, .. })
+    let points = match reason {
+        ProofIndeterminateReason::EmptinessOpenPoint { points }
+        | ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { points, .. })
         | ProofIndeterminateReason::Simplification(SimplificationError::OpenPoint {
-            point, ..
+            points, ..
         })
         | ProofIndeterminateReason::Claim {
             reason:
                 ClaimIndeterminateReason::Simplification(SimplificationError::OpenPoint {
-                    point, ..
+                    points, ..
                 }),
             ..
-        } => point,
+        } => *points,
         _ => return None,
     };
-    Some(point.parameter_name().to_owned())
+    Some(wire::OpenPointNames::of(points))
 }
 
 /// Where the proof left one state of the claim's search.
@@ -4854,9 +4863,11 @@ impl Backend {
                     .map(|leaf| {
                         let (outcome, detail) =
                             proof_leaf_outcome(&leaf.outcome, &leaf.pattern.term.sort())?;
-                        let open_point = proof_leaf_open_point(&leaf.outcome);
+                        let (open_point, open_points) = proof_leaf_open_points(&leaf.outcome)
+                            .map_or((None, None), wire::OpenPointNames::fields);
                         Ok(ProofLeafOutput {
                             open_point,
+                            open_points,
                             state: K::from_source(&externalize::constrained_pattern(
                                 &leaf.pattern,
                             ))?,
