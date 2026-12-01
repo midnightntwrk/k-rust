@@ -129,8 +129,9 @@ const READINGS_SYMBOL = "readings"; // the head of READINGS's pattern (kore.k se
 const ADAPTER_REFUSED = "adapter-refused:";
 const ADAPTER_REFUSED_CLASS = "adapter-refused";
 // kore.k's answer of a theory with no model is `nomodel(Set)` (NOMODELSET), its cell built by the
-// binding from krust's reasons. PENDING e1: the builder's exported name and argument shape (e1's
-// `nomodel_term`); this adapter calls it as `nomodelTermNative(reasons)`, the record's reasons as given.
+// binding from krust's reasons: krustNomodelTermNative(entries), e1's export of
+// k_rust::direct_answer::nomodel_term (krust-nomodel-set 6e63114764), over the reasons' entry ids;
+// it returns nomodel(S)'s KAST JSON v4, order and repeats changing nothing, and throws on none.
 const MODES = ["default", "strict"] as const;
 type Mode = (typeof MODES)[number];
 
@@ -143,8 +144,8 @@ interface Binding extends FinalsBinding {
     maxBreadth: number,
     readingMode?: string,
   ): string;
-  // PENDING e1 (NOMODELSET): the binding's nomodel term builder, over krust's record reasons.
-  nomodelTermNative?(reasons: Reason[]): unknown;
+  // NOMODELSET: the binding's nomodel term builder (e1, krust-nomodel-set), over the entry ids.
+  krustNomodelTermNative?(entries: string[]): string;
   openRunnableDefinitionNative(directory: string): KoreKDefinition;
   parseKoreDefinitionNative(source: string): ObjectDefinition & {
     patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
@@ -328,8 +329,8 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
       return { end: "exhausted", reason: answer.cause, ...rests };
     case "nomodel": {
       // kore.k's answer nomodel(S), built by the binding from krust's reasons and printed by it.
-      if (typeof s.binding.nomodelTermNative !== "function") fail(1, "the binding has no nomodel term builder (NOMODELSET, e1's nomodel_term)");
-      const kast = s.binding.nomodelTermNative(answer.reasons);
+      if (typeof s.binding.krustNomodelTermNative !== "function") fail(1, "the binding has no nomodel term builder (NOMODELSET, e1's krustNomodelTermNative)");
+      const kast = s.binding.krustNomodelTermNative(answer.reasons.map((r) => r.value));
       return { end: "final", cells: { answer: s.binding.printKastNative(kast as never) }, ...rests };
     }
     default:
