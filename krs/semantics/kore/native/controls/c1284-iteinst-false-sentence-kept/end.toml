@@ -23,14 +23,13 @@ model (kk:t340-hook-eq-values, settled, form no-model; kk:t336-ite-own-hook reas
 equation been false of the conditional at some arguments, the text would have stated two values
 there; kk:t193-hook-eq-user (3)).
 The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
-kore.k decides a sentence of ite at an instance only where it is true of the conditional (iteKeep,
-kore.k section 9, ITEINST), and tells none false: this one stays on the instance's list, and the run
-answers the interim ticket KK-WAVE0-S2-HOOK-EQ (iteStrict's eqTicket, through iteHook) under an
-expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
-What this control kills. t336-ite-sentence-unchecked-taken (MUTATIONS.toml) drops every sentence of
-ite at a passing instance as true of the hook without deciding it, so the run goes on to c(1) where the
-text has no model.
+kore.k (ITEINST2, section 9) reads X and Y, of a sort hooked INT.Int, at the witness integers 0, 1,
+-1 and 2, and at X = 0, Y = 1 the hook gives 0 where the sentence states 1 (iteFalseText, rule
+t340-ite-sentence-false): nomodel before the start is read.
+What this control kills. t340-ite-sentence-false-taken, retired-by-construction (support removal,
+MUTATIONS.toml): without the witness the sentence stays unread and the run answers
+KK-WAVE0-S2-HOOK-EQ at the start's ite.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]
