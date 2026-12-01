@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c4175-kdjsonk-t838-fraction-exponent (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4175-KDJSONK-T838-FRACTION-EXPONENT"
+argument = '''
+Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+nothing of s2j(S). The text's four rewrite axioms are of one priority, none with a requires:
+(1) go => c(s2j(V)), V the String -1.25E+3; (2) go => c(s2j(P)), P the String 1. (a 1 and a point);
+(3) go => c(s2j(X)), X the String 1e+; (4) go => d. The sorts and symbols are read as at c1304.
+The values. By kk:t838-string2json-valid-text-grammar (6) (settled), a fraction is a decimal point and
+one or more digits, and an exponent is e or E, an optional sign and one or more digits. V is a minus,
+the integer 1, the fraction .25 and the exponent E+3, a JSON text (t838 (6) names "-1.25e+3"; the
+exponent's letter "in uppercase or lowercase", RFC 8259's e = %x65 / %x45), so s2j(V) is one term no
+sentence names (t475 (2), (4)). P has a point with no digit after it, and X an exponent with no digit
+(t838 (6) names "1." and "1e+" as no JSON text): s2j(P) and s2j(X) denote nothing, c of each nothing
+(kk:t10-fn-innermost (2)), and (2) and (3) give go no successor (kk:t03-applied-rule-blocks (2)).
+The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), each final
+(kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
+What this control tells. A reader that lets a fraction have no digit (the mutation
+t838-6-fraction-digit-optional-taken) adds c(s2j(P)); one that lets an exponent have no digit
+(t838-6-exponent-digit-optional-taken) adds c(s2j(X)); one that reads only a lowercase e loses
+c(s2j(V)).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("-1.25E+3")))', 'Lbld{}()']

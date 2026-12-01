@@ -9368,7 +9368,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F) orBool logStrSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F) orBool printSym(Sy, At, F) orBool logStrSym(Sy, At, F) orBool s2jSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK); KREFLECTION.printKORE, no signature tested (section 11, PRINTKORE); JSON.string2json at K's (section 11, JSONS2J)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -11447,7 +11447,7 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H) andBool notBool s2jHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
@@ -11455,6 +11455,7 @@ module KORE-NATIVE
   rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => printArgs(valuesInAll(Fa, Vs)) requires printHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H)   // PRINTKORE, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => logStrArgs(valuesInAll(Fa, Vs)) requires logStrHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H)   // LOGSTRING, section 11
+  rule hookArgs(Fa, H, Vs:KorePatterns) => s2jArgs(Fa, Vs) requires s2jHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H)   // JSONS2J, section 11
   // The arguments of the hooked symbol F, its hook H, at every caller (hookApp, headHValAt,
   // hookUnnamedAt, silentAt, mintParamAt, printHeadAt): hookArgs reads them by H alone, except for
   // FFI.free, whose answer turns on F's declaration (section 11, KKWORLD, freeSig: the argument sort,
@@ -12752,6 +12753,231 @@ module KORE-NATIVE
   rule jsonValue(jNoVal) => hNoValue   // t795's syntax: no value
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
+
+  // ---------------------------------------------------------------- JSONS2J: JSON.string2json at a String literal
+  //
+  // String2JSON(String) (hook JSON.string2json, json.md:45) is a function, not total: at most one value
+  // at each argument. kk:t475-json-string-conversions (settled) states its domain, the Strings "written
+  // in valid JSON" (json.md:34-35): at such a String, one value, a term of the JSON sort no sentence
+  // names (t475 (2), (4): String2JSON("null")); at any other, none (t475 (6): String2JSON("") and
+  // String2JSON("NaN") denote nothing, "not defined", domains.md:14-15). Which Strings are written in
+  // valid JSON is a condition on a String's code points alone (kk:t838-string2json-valid-text-grammar
+  // (1)), that they are one JSON text of RFC 8259's and ECMA-404 2nd edition's one grammar, settled at
+  // every edge of it by t838 and by kk:t805-json-valid-text-edges (repeated names, a number past
+  // binary64's range and an escaped lone surrogate are written in valid JSON, t805 (2)-(4)).
+  //   kore.k decides that condition itself, by jsonValid below: a recogniser of t838's grammar written
+  // in K over the String's code points (STRING's lengthString, substrString and ordChar, which kore.k
+  // evaluates everywhere), with no host hook. The implementation under test supplies no part of the
+  // meaning. Two cases, two rules by that Bool, apart (s2jValue):
+  //   valid (true): one term no sentence names, the unnamed application itself, one element
+  //     (hUnnamed, kk:t14-total-no-equation's shape, as JSONK's [t475-json2string-unnamed] gives
+  //     JSON2String), rule [t475-t838-string2json-valid-unnamed]. Which term is a hypothesis, not a
+  //     reading (t475 (4), t805 (2)-(4), t838 (12)), so no term is read;
+  //   not valid (false): no value (hNoValue), rule [t475-t838-string2json-invalid-no-value].
+  // hookUnnamedBy (section 12) reads the same value as the head's one value. The alternatives
+  // (MUTATIONS.toml): t475-string2json-every-string-valid-taken and -invalid-taken (validity ignored,
+  // each way), and one per grammar clause of t838 (t838-*-taken, at the labelled rules below).
+  //   The symbol: hooked JSON.string2json, function{}(), at (S) : SortJSON{} with no sort parameter, S
+  // declared with STRING.String's sort hook and SortJSON{} declared with no hook attribute and read by its
+  // whole name (kk:t798-hookless-library-sort-recognition [ruling.kore] (2), as JSONK reads JSON2String's
+  // argument sort) (s2jSym, read by h1Sym and hookArgs). At another declaration kore.k does not read it,
+  // and it keeps the gate's ticket.
+  //   The argument is read as argsOf reads a literal (hStr, the decoded String, its KORE escapes
+  // decoded by decodeLit): one that is no \dv keeps argTicket (an unnamed value among them, whose datum,
+  // and so whether it is written in valid JSON, no sentence names), and a \dv with no literal is held;
+  // an argument with no value leaves none (hookApp at argNone); a sentence of the text that applies the
+  // symbol is eqTicket's (hookBy).
+  //   A text whose JSON sort has constructors or subsorts of its own (jsonExtended): t475 (7) sets both
+  // hooks aside there and t838 (12) rules nothing, so the ticket KK-WAVE0-S2-JSON-ARG. A subsort from a
+  // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn, which
+  // jsonExtended does not count) is read as an unextended text (a8's ruling of 2026-12-02, rule
+  // [t475-t803-string2json-subsort-only-unextended]): the assumption "the user has not extended the
+  // syntax of the JSON sort" stands in JSON2String's sentence (json.md:35-37), and String2JSON's
+  // (json.md:34-35) carries none (t803 (5)); t475 (7) set both hooks aside only through that assumption,
+  // so whether a subsort production counts as an extension cannot change String2JSON's answer: t475's
+  // value at a String written in valid JSON, none at any other. A text that adds a constructor
+  // production of result sort JSON stays unruled (jsonExtended, the ticket). Controls:
+  // c1304-depart-t475-string2json-invalid, c1320-sort-json-conversions, c1321-json-string-conversions,
+  // c4100 to c4105 (kdjson1), c4170 to c4179 (kdjsonk, one or two per grammar clause),
+  // c4275-kdjsonk-t803-subsort-only-string2json (t803's text).
+  syntax Bool ::= s2jHook(String)                [function, total, symbol(s2jHook)]
+                | s2jSym(Map, Map, KoreSymbolId) [function, total, symbol(s2jSym)]
+                | s2jDecl(Map, SymDecl)          [function, total, symbol(s2jDecl)]
+  rule s2jHook(H) => H ==String "JSON.string2json"
+  rule s2jSym(Sy, At, F:KoreSymbolId)
+    => s2jHook(hookOf(At, F)) andBool s2jDecl(At, {Sy:Map [ F ]}:>SymDecl) andBool fnAttr(At, F)
+    requires F in_keys(Sy)
+  rule s2jSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule s2jDecl(At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
+    => R ==K jsonSort(jsJ) andBool jsonSortDecl(At, #token("SortJSON", "KoreId")) andBool sigSort(At, A, "STRING.String")
+  rule s2jDecl(_, _) => false [owise]
+  syntax HArgs ::= hargsS2j(Bool)               [symbol(hargsS2j)]   // the one argument a String literal; whether it is written in valid JSON
+                 | s2jArgs(Facts, KorePatterns) [function, total, symbol(s2jArgs)]
+                 | s2jArgsBy(Bool, HArgs)       [function, total, symbol(s2jArgsBy)]   // String2JSON set aside in the text; the argument read
+  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))), argsOf(At, Vs))
+  // Whether String2JSON is set aside: the text's JSON sort extended (jsonExtended), and t803's
+  // subsort-only text (jsonSubOwn).
+  syntax Bool ::= s2jAside(Bool, Bool) [function, total, symbol(s2jAside)]
+  rule s2jAside(true, _) => true   // t475 (7): a constructor production of result sort JSON, unruled
+  rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false   // t475 (7), t803 (5); a8 2026-12-02
+  rule s2jAside(false, false) => false
+  rule s2jArgsBy(true, _) => hargsStop(unsupported(ticketJsonArg()))
+  rule s2jArgsBy(false, hargs(ListItem(hStr(T)))) => hargsS2j(jsonValid(T))
+  rule s2jArgsBy(false, A:HArgs) => A [owise]   // no \dv (argTicket), no literal (litTicket), held
+  rule hookBy(true, _, R:KoreSort, hargsS2j(B)) => encodeH(R, s2jValue(B))
+  rule hookUnnamedBy(_, hargsS2j(B)) => s2jValue(B) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= s2jValue(Bool) [function, total, symbol(s2jValue)]
+  rule [t475-t838-string2json-valid-unnamed]: s2jValue(true) => hUnnamed
+  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue
+
+  // jsonValid(S): S's code points are one JSON text, kk:t838-string2json-valid-text-grammar's statement
+  // (settled), clause by clause. A recursive-descent recogniser: each function takes the index it reads
+  // at and gives the index after what it read, or -1 where what stands there is not what the grammar
+  // writes; -1 propagates (jvCh gives -1 at every index outside S, which no rule reads as a code point).
+  // Each function is total, its rules apart by complementary guards on one code point.
+  //   t838 (2), one value: whitespace, one value, whitespace, and nothing after it ([t838-2-one-value]):
+  //     "", whitespace alone, "1 2" and a value followed by U+0000 and more are none.
+  //   t838 (3), whitespace: exactly U+0020, U+0009, U+000A, U+000D ([t838-3-whitespace]), at the text's
+  //     two ends and before or after each structural character (jvWs at exactly those places): inside a
+  //     number or a literal name none is read, so "- 1" and "tr ue" are none.
+  //   t838 (4), a byte order mark: U+FEFF is no whitespace and begins no value, so U+FEFF followed by null is none;
+  //     inside a string it is a code point like any other (jvStrAt).
+  //   t838 (5), objects and arrays: brackets around items separated by single commas, none before the
+  //     first or after the last ([t838-5-array-comma], [t838-5-object-comma], each requiring an item after
+  //     a comma); a member a string, a colon and a value (jvMember, jvColon); no bound on nesting or
+  //     length (the recursion has none).
+  //   t838 (6), numbers: an optional minus, then 0 alone ([t838-6-int-zero]) or a digit 1-9 and digits,
+  //     an optional fraction of a point and one or more digits ([t838-6-fraction]), an optional exponent
+  //     of e or E, an optional sign and one or more digits ([t838-6-exponent-digits]); no bound on digits
+  //     or magnitude (t805 (3)); no plus before the number, no bare fraction (jvValueAt reads a number
+  //     only from a minus or a digit).
+  //   t838 (7), strings: quotation marks around code points other than U+0022, U+005C and U+0000 to
+  //     U+001F ([t838-7-control-escaped]), and escapes: a reverse solidus and one of " \ / b f n r t
+  //     ([t838-7-escape-letter]; any other, [t838-7-escape-other]), or u and four hexadecimal digits of
+  //     either case ([t838-7-hex-either-case]); an escaped surrogate, lone or paired, is four hexadecimal
+  //     digits like any other (t805 (4)).
+  //   t838 (8), a surrogate unescaped: every code point from U+0020 but U+0022 and U+005C stands in a
+  //     string (jvStrAt), a surrogate among them, so the statement holds under each reading of
+  //     kk:t802-string-surrogate-characters with no rule of its own; KORE's escapes write no surrogate
+  //     (decodeLit, scalarValue), so no literal of a text holds one.
+  //   t838 (9) and (10), the values: an object, an array, a string, a number, or the lowercase literal
+  //     names true, false and null ([t838-10-literal-true], -false, -null), at every depth alike; nothing
+  //     else begins a value ([t838-9-no-other-value]): Infinity, NaN, True, NULL, a comment.
+  syntax Bool ::= jsonValid(String)       [function, total, symbol(jsonValid)]
+                | jvTop(String, Int)      [function, total, symbol(jvTop)]
+                | jvIsWs(Int)             [function, total, symbol(jvIsWs)]
+                | jvDigit(Int)            [function, total, symbol(jvDigit)]
+                | jvHex(Int)              [function, total, symbol(jvHex)]
+                | jvEscLetter(Int)        [function, total, symbol(jvEscLetter)]
+                | jvIsE(Int)              [function, total, symbol(jvIsE)]
+                | jvIsSign(Int)           [function, total, symbol(jvIsSign)]
+                | jvHex4At(String, Int)   [function, total, symbol(jvHex4At)]
+  syntax Int ::= jvCh(String, Int)                 [function, total, symbol(jvCh)]        // the code point at the index; -1 outside S
+               | jvWs(String, Int)                 [function, total, symbol(jvWs)]
+               | jvValue(String, Int)              [function, total, symbol(jvValue)]
+               | jvValueAt(String, Int, Int)       [function, total, symbol(jvValueAt)]   // and the code point there
+               | jvLit(String, Int, String)        [function, total, symbol(jvLit)]
+               | jvLitIn(String, Int, String)      [function, total, symbol(jvLitIn)]
+               | jvArr(String, Int)                [function, total, symbol(jvArr)]       // after [ and whitespace
+               | jvArrItems(String, Int)           [function, total, symbol(jvArrItems)]
+               | jvArrSep(String, Int)             [function, total, symbol(jvArrSep)]
+               | jvArrSepAt(String, Int, Int)      [function, total, symbol(jvArrSepAt)]
+               | jvObj(String, Int)                [function, total, symbol(jvObj)]       // after { and whitespace
+               | jvMembers(String, Int)            [function, total, symbol(jvMembers)]
+               | jvMember(String, Int)             [function, total, symbol(jvMember)]
+               | jvColon(String, Int)              [function, total, symbol(jvColon)]
+               | jvObjSep(String, Int)             [function, total, symbol(jvObjSep)]
+               | jvObjSepAt(String, Int, Int)      [function, total, symbol(jvObjSepAt)]
+               | jvStr(String, Int)                [function, total, symbol(jvStr)]       // after the opening quotation mark
+               | jvStrAt(String, Int, Int)         [function, total, symbol(jvStrAt)]
+               | jvEsc(String, Int, Int)           [function, total, symbol(jvEsc)]       // the index after the reverse solidus, its code point
+               | jvHex4(String, Int)               [function, total, symbol(jvHex4)]      // the index after u
+               | jvNum(String, Int)                [function, total, symbol(jvNum)]
+               | jvInt(String, Int, Int)           [function, total, symbol(jvInt)]
+               | jvDigits(String, Int)             [function, total, symbol(jvDigits)]    // zero or more digits
+               | jvDigits1(String, Int)            [function, total, symbol(jvDigits1)]   // one or more
+               | jvFrac(String, Int)               [function, total, symbol(jvFrac)]
+               | jvExp(String, Int)                [function, total, symbol(jvExp)]
+               | jvExpSign(String, Int)            [function, total, symbol(jvExpSign)]
+               | jvExpDigits(String, Int)          [function, total, symbol(jvExpDigits)]
+  rule jvCh(S, I) => ordChar(substrString(S, I, I +Int 1)) requires I >=Int 0 andBool I <Int lengthString(S)
+  rule jvCh(S, I) => -1 requires I <Int 0 orBool I >=Int lengthString(S)
+  // (2) One value, whitespace around it, nothing else.
+  rule jsonValid(S) => jvTop(S, jvWs(S, jvValue(S, jvWs(S, 0))))
+  rule [t838-2-one-value]: jvTop(S, J) => J ==Int lengthString(S)
+  // (3), (4) Whitespace: JSON's four code points, U+FEFF and U+00A0 not among them.
+  rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13
+  rule jvWs(S, I) => jvWs(S, I +Int 1) requires jvIsWs(jvCh(S, I))
+  rule jvWs(S, I) => I requires notBool jvIsWs(jvCh(S, I))
+  // (9), (10) A value, by its first code point: { [ " - 0-9 t f n.
+  rule jvValue(S, I) => jvValueAt(S, I, jvCh(S, I))
+  rule jvValueAt(S, I, C) => jvObj(S, jvWs(S, I +Int 1)) requires C ==Int 123
+  rule jvValueAt(S, I, C) => jvArr(S, jvWs(S, I +Int 1)) requires C ==Int 91
+  rule jvValueAt(S, I, C) => jvStr(S, I +Int 1) requires C ==Int 34
+  rule jvValueAt(S, I, C) => jvNum(S, I) requires C ==Int 45 orBool jvDigit(C)
+  rule [t838-10-literal-true]: jvValueAt(S, I, C) => jvLit(S, I, "true") requires C ==Int 116
+  rule [t838-10-literal-false]: jvValueAt(S, I, C) => jvLit(S, I, "false") requires C ==Int 102
+  rule [t838-10-literal-null]: jvValueAt(S, I, C) => jvLit(S, I, "null") requires C ==Int 110
+  rule [t838-9-no-other-value]: jvValueAt(_, _, _) => -1 [owise]
+  rule jvLit(S, I, W) => jvLitIn(S, I, W) requires I >=Int 0 andBool I +Int lengthString(W) <=Int lengthString(S)
+  rule jvLit(S, I, W) => -1 requires I <Int 0 orBool I +Int lengthString(W) >Int lengthString(S)
+  rule jvLitIn(S, I, W) => I +Int lengthString(W) requires substrString(S, I, I +Int lengthString(W)) ==String W
+  rule jvLitIn(S, I, W) => -1 requires substrString(S, I, I +Int lengthString(W)) =/=String W
+  // (5) Arrays: ] at once, or values separated by single commas.
+  rule jvArr(S, I) => I +Int 1 requires jvCh(S, I) ==Int 93
+  rule jvArr(S, I) => jvArrItems(S, I) requires jvCh(S, I) =/=Int 93
+  rule jvArrItems(S, I) => jvArrSep(S, jvWs(S, jvValue(S, I)))
+  rule jvArrSep(S, J) => jvArrSepAt(S, J, jvCh(S, J))
+  rule [t838-5-array-comma]: jvArrSepAt(S, J, C) => jvArrItems(S, jvWs(S, J +Int 1)) requires C ==Int 44
+  rule jvArrSepAt(_, J, C) => J +Int 1 requires C ==Int 93
+  rule jvArrSepAt(_, _, C) => -1 requires C =/=Int 44 andBool C =/=Int 93
+  // (5) Objects: } at once, or members separated by single commas; a member a string, :, a value.
+  rule jvObj(S, I) => I +Int 1 requires jvCh(S, I) ==Int 125
+  rule jvObj(S, I) => jvMembers(S, I) requires jvCh(S, I) =/=Int 125
+  rule jvMembers(S, I) => jvObjSep(S, jvMember(S, I))
+  rule jvMember(S, I) => jvColon(S, jvWs(S, jvStr(S, I +Int 1))) requires jvCh(S, I) ==Int 34
+  rule jvMember(S, I) => -1 requires jvCh(S, I) =/=Int 34
+  rule jvColon(S, J) => jvWs(S, jvValue(S, jvWs(S, J +Int 1))) requires jvCh(S, J) ==Int 58
+  rule jvColon(S, J) => -1 requires jvCh(S, J) =/=Int 58
+  rule jvObjSep(S, J) => jvObjSepAt(S, J, jvCh(S, J))
+  rule [t838-5-object-comma]: jvObjSepAt(S, J, C) => jvMembers(S, jvWs(S, J +Int 1)) requires C ==Int 44
+  rule jvObjSepAt(_, J, C) => J +Int 1 requires C ==Int 125
+  rule jvObjSepAt(_, _, C) => -1 requires C =/=Int 44 andBool C =/=Int 125
+  // (7), (8) Strings: up to the closing quotation mark; no U+0000 to U+001F unescaped; the escapes.
+  rule jvStr(S, I) => jvStrAt(S, I, jvCh(S, I))
+  rule jvStrAt(_, I, C) => I +Int 1 requires C ==Int 34
+  rule jvStrAt(S, I, C) => jvEsc(S, I +Int 1, jvCh(S, I +Int 1)) requires C ==Int 92
+  rule jvStrAt(_, _, C) => -1 requires C <Int 0   // not closed
+  rule [t838-7-control-escaped]: jvStrAt(_, _, C) => -1 requires C >=Int 0 andBool C <Int 32
+  rule jvStrAt(S, I, C) => jvStr(S, I +Int 1) requires C >=Int 32 andBool C =/=Int 34 andBool C =/=Int 92
+  rule [t838-7-escape-letter]: jvEscLetter(C) => C ==Int 34 orBool C ==Int 92 orBool C ==Int 47 orBool C ==Int 98 orBool C ==Int 102 orBool C ==Int 110 orBool C ==Int 114 orBool C ==Int 116
+  rule jvEsc(S, J, C) => jvStr(S, J +Int 1) requires jvEscLetter(C)
+  rule jvEsc(S, J, C) => jvHex4(S, J +Int 1) requires C ==Int 117
+  rule [t838-7-escape-other]: jvEsc(_, _, C) => -1 requires notBool jvEscLetter(C) andBool C =/=Int 117
+  rule jvHex4(S, K) => jvStr(S, K +Int 4) requires jvHex4At(S, K)
+  rule jvHex4(S, K) => -1 requires notBool jvHex4At(S, K)
+  rule jvHex4At(S, K) => jvHex(jvCh(S, K)) andBool jvHex(jvCh(S, K +Int 1)) andBool jvHex(jvCh(S, K +Int 2)) andBool jvHex(jvCh(S, K +Int 3))
+  rule [t838-7-hex-either-case]: jvHex(C) => jvDigit(C) orBool (C >=Int 65 andBool C <=Int 70) orBool (C >=Int 97 andBool C <=Int 102)
+  rule jvDigit(C) => C >=Int 48 andBool C <=Int 57
+  // (6) Numbers.
+  rule jvNum(S, I) => jvInt(S, I +Int 1, jvCh(S, I +Int 1)) requires jvCh(S, I) ==Int 45
+  rule jvNum(S, I) => jvInt(S, I, jvCh(S, I)) requires jvCh(S, I) =/=Int 45
+  rule [t838-6-int-zero]: jvInt(S, I, C) => jvFrac(S, I +Int 1) requires C ==Int 48
+  rule jvInt(S, I, C) => jvFrac(S, jvDigits(S, I +Int 1)) requires C >=Int 49 andBool C <=Int 57
+  rule jvInt(_, _, C) => -1 requires notBool jvDigit(C)
+  rule jvDigits(S, I) => jvDigits(S, I +Int 1) requires jvDigit(jvCh(S, I))
+  rule jvDigits(S, I) => I requires notBool jvDigit(jvCh(S, I))
+  rule jvDigits1(S, I) => jvDigits(S, I) requires jvDigit(jvCh(S, I))
+  rule jvDigits1(S, I) => -1 requires notBool jvDigit(jvCh(S, I))
+  rule [t838-6-fraction]: jvFrac(S, I) => jvExp(S, jvDigits1(S, I +Int 1)) requires jvCh(S, I) ==Int 46
+  rule jvFrac(S, I) => jvExp(S, I) requires jvCh(S, I) =/=Int 46
+  rule jvIsE(C) => C ==Int 101 orBool C ==Int 69
+  rule jvIsSign(C) => C ==Int 43 orBool C ==Int 45
+  rule jvExp(S, I) => jvExpSign(S, I +Int 1) requires jvIsE(jvCh(S, I))
+  rule jvExp(S, I) => I requires notBool jvIsE(jvCh(S, I))
+  rule jvExpSign(S, I) => jvExpDigits(S, I +Int 1) requires jvIsSign(jvCh(S, I))
+  rule jvExpSign(S, I) => jvExpDigits(S, I) requires notBool jvIsSign(jvCh(S, I))
+  rule [t838-6-exponent-digits]: jvExpDigits(S, I) => jvDigits1(S, I)
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]

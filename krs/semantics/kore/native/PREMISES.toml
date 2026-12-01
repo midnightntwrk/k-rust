@@ -616,6 +616,27 @@ t795-syntax-taken-injected = ["defaults"]
 # JSONK (kore.k section 11, NOMUT-MISC): t795's reading rest, the residual at both of t795's sites,
 # off converted (json2string-non-json-term); c1880 tells it apart, where c(X) => d drops it.
 t795-rest-taken = ["defaults"]
+# JSONS2J (kore.k section 11, kdjson1, kdjsonk): String2JSON's domain (json.md:34-35) ignored, each way,
+# against the settled kk:t475-json-string-conversions (2), (4), (6), kk:t838 and kk:t805: a hook's stated
+# value; and one per grammar clause of kk:t838-string2json-valid-text-grammar (settled), at jsonValid.
+t475-string2json-every-string-valid-taken = ["hooks"]
+t475-string2json-every-string-invalid-taken = ["hooks"]
+# a8 2026-12-02: String2JSON in t803's subsort-only text read as at an unextended text; the ticket
+# reading's mutant (owed a value killer, READINGS-BASELINE.toml [code_mutant]).
+t803-string2json-subsort-only-aside-taken = ["hooks"]
+t838-2-one-value-prefix-taken = ["hooks"]
+t838-3-nbsp-whitespace-taken = ["hooks"]
+t838-4-bom-whitespace-taken = ["hooks"]
+t838-5-array-trailing-comma-taken = ["hooks"]
+t838-5-object-trailing-comma-taken = ["hooks"]
+t838-6-leading-zero-taken = ["hooks"]
+t838-6-fraction-digit-optional-taken = ["hooks"]
+t838-6-exponent-digit-optional-taken = ["hooks"]
+t838-7-control-unescaped-taken = ["hooks"]
+t838-7-any-escape-taken = ["hooks"]
+t838-7-hex-lowercase-only-taken = ["hooks"]
+t838-9-infinity-value-taken = ["hooks"]
+t838-10-literal-case-taken = ["hooks"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]

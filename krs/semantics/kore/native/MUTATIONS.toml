@@ -4349,6 +4349,143 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading rest is taken: t
   find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
   replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hRest'''
 
+# --- JSONS2J (kore.k section 11, kdjson1, kdjsonk): String2JSON's domain ignored, each way. kk:t475-json-
+# string-conversions (settled) states one value at a String written in valid JSON and none at any other
+# (t475 (2), (4), (6)), the strings decided by kk:t838-string2json-valid-text-grammar and
+# kk:t805-json-valid-text-edges (settled); kore.k decides which by jsonValid, its own recogniser of t838's
+# grammar written in K.
+[[mutation]]
+id = "t475-string2json-every-string-valid-taken"
+misunderstanding = "String2JSON is read as having a value at every String, its domain json.md:34-35 (\"Given a string written in valid JSON\") ignored: the unnamed application at a String not written in valid JSON too (against kk:t475-json-string-conversions (6), settled: no value there, \"not defined\", domains.md:14-15; kk:t838-string2json-valid-text-grammar (2), (5), (9)). The edit is at the labelled rule t475-t838-string2json-invalid-no-value (kore.k section 11, JSONS2J, s2jValue), which hookBy and hookUnnamedBy both read. native/controls/c1304-depart-t475-string2json-invalid kills it: s2j(\"NaN\") has no value and the end is {d}; taken, go also steps to c(s2j(\"NaN\")), {c(s2j(\"NaN\")), d}. So do c4103-kdjson1-t838-nested-nan-invalid (\"[NaN]\"), c4104-kdjson1-t838-trailing-comma-invalid (\"[1,]\") and c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), each {d} against {c(s2j(S)), d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue'''
+  replace = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hUnnamed'''
+
+[[mutation]]
+id = "t475-string2json-every-string-invalid-taken"
+misunderstanding = "String2JSON is read as having no value at any String, its domain json.md:34-35 ignored the other way: no value at a String written in valid JSON either (against kk:t475-json-string-conversions (2), (4), settled: one value there, a term no sentence names; kk:t805-json-valid-text-edges (2)-(4)). The edit is at the labelled rule t475-t838-string2json-valid-unnamed (kore.k section 11, JSONS2J, s2jValue), which hookBy and hookUnnamedBy both read. native/controls/c1321-json-string-conversions kills it: s2j(\"null\") is the unnamed application and the end is {c(j2s(null), s2j(\"null\"))}; taken, c of it has no value and go's one rule gives no successor. So do c4100-kdjson1-t805-repeated-names-valid, c4101-kdjson1-t805-lone-surrogate-escape-valid and c4102-kdjson1-t805-past-binary64-valid, each {c(s2j(S)), d} against {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-t838-string2json-valid-unnamed]: s2jValue(true) => hUnnamed'''
+  replace = '''rule [t475-t838-string2json-valid-unnamed]: s2jValue(true) => hNoValue'''
+
+[[mutation]]
+id = "t803-string2json-subsort-only-aside-taken"
+misunderstanding = "String2JSON is read as set aside in kk:t803-json-sort-subsort-only's text, a subsort production Foo < JSON from a sort with a constructor of its own counted as an extension, so the ticket KK-WAVE0-S2-JSON-ARG (against a8's ruling of 2026-12-02: json.md's assumption stands in JSON2String's sentence, 35-37, and String2JSON's, 34-35, carries none, t803 (5); kk:t475-json-string-conversions (7) set both hooks aside only through it, so String2JSON answers as at an unextended text, t475 (2), (4), (6)). The edit is at the labelled rule t475-t803-string2json-subsort-only-unextended (kore.k section 11, JSONS2J, s2jAside). native/controls/c4275-kdjsonk-t803-subsort-only-string2json tells it apart only by a ticket ({c(s2j(\"[1,2]\")), d} against unsupported KK-WAVE0-S2-JSON-ARG), which is no kill: owed a value killer (READINGS-BASELINE.toml [code_mutant]); the reading answers a ticket wherever it differs, so none is in sight"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false'''
+  replace = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => true'''
+
+# --- JSONS2J's recogniser (kore.k section 11, kdjsonk, jsonValid): one mutant per grammar clause of
+# kk:t838-string2json-valid-text-grammar (settled), each a reader that accepts or refuses what t838's
+# clause decides the other way; each killed by value at one of c4170-c4179 (or c4104), where the String
+# the clause decides gains or loses s2j's one value.
+[[mutation]]
+id = "t838-2-one-value-prefix-taken"
+misunderstanding = "A String is read as written in valid JSON when a JSON text begins it, whatever follows: the first value is read and the rest left unread (against kk:t838-string2json-valid-text-grammar (2), settled: a JSON text is whitespace, one value, whitespace, and a value followed by any code point that is not whitespace is none; String2JSON(\"1 2\") has no value). The edit is at the labelled rule t838-2-one-value (jvTop). native/controls/c4173-kdjsonk-t838-one-value kills it: s2j(\"1 2\") has no value and the end is {c(s2j(V)), d}; taken, c(s2j(\"1 2\")) is a final too. So does c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-2-one-value]: jvTop(S, J) => J ==Int lengthString(S)'''
+  replace = '''rule [t838-2-one-value]: jvTop(S, J) => J >=Int 0 andBool J <=Int lengthString(S)'''
+
+[[mutation]]
+id = "t838-3-nbsp-whitespace-taken"
+misunderstanding = "U+00A0 (no-break space) is read as JSON whitespace (against kk:t838-string2json-valid-text-grammar (3), settled: whitespace is U+0020, U+0009, U+000A and U+000D only; String2JSON(\"\\u00A0null\") has no value). The edit is at the labelled rule t838-3-whitespace (jvIsWs). native/controls/c4170-kdjsonk-t838-whitespace kills it: s2j of U+00A0 followed by null has no value and the end is {c(s2j(V)), d}; taken, it has one and c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13'''
+  replace = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13 orBool C ==Int 160'''
+
+[[mutation]]
+id = "t838-4-bom-whitespace-taken"
+misunderstanding = "A byte order mark U+FEFF is read as ignorable before a JSON text, as whitespace (RFC 8259's permission to a parser read as the grammar; against kk:t838-string2json-valid-text-grammar (4), settled: U+FEFF is no whitespace and begins no token; String2JSON(\"\\uFEFFnull\") has no value). The edit is at the labelled rule t838-3-whitespace (jvIsWs). native/controls/c4171-kdjsonk-t838-byte-order-mark kills it: s2j of U+FEFF followed by null has no value and the end is {c(s2j(V)), d}; taken, it has one and c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13'''
+  replace = '''rule [t838-3-whitespace]: jvIsWs(C) => C ==Int 32 orBool C ==Int 9 orBool C ==Int 10 orBool C ==Int 13 orBool C ==Int 65279'''
+
+[[mutation]]
+id = "t838-5-array-trailing-comma-taken"
+misunderstanding = "A comma after an array's last value is read as allowed (a parser's extension; against kk:t838-string2json-valid-text-grammar (5), settled: values separated by single commas, none after the last; String2JSON(\"[1,]\") has no value). The edit is at the labelled rule t838-5-array-comma (jvArrSepAt): after a comma, ] closes the array. native/controls/c4104-kdjson1-t838-trailing-comma-invalid kills it: s2j(\"[1,]\") has no value and the end is {d}; taken, {c(s2j(\"[1,]\")), d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-5-array-comma]: jvArrSepAt(S, J, C) => jvArrItems(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+  replace = '''rule [t838-5-array-comma]: jvArrSepAt(S, J, C) => jvArr(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+
+[[mutation]]
+id = "t838-5-object-trailing-comma-taken"
+misunderstanding = "A comma after an object's last member is read as allowed (against kk:t838-string2json-valid-text-grammar (5), settled: members separated by single commas, none after the last; String2JSON(\"{\\\"a\\\":1,}\") has no value). The edit is at the labelled rule t838-5-object-comma (jvObjSepAt): after a comma, } closes the object. native/controls/c4172-kdjsonk-t838-object-commas kills it: s2j({\"a\":1,}) has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-5-object-comma]: jvObjSepAt(S, J, C) => jvMembers(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+  replace = '''rule [t838-5-object-comma]: jvObjSepAt(S, J, C) => jvObj(S, jvWs(S, J +Int 1)) requires C ==Int 44'''
+
+[[mutation]]
+id = "t838-6-leading-zero-taken"
+misunderstanding = "A leading zero is read as allowed before further digits (against kk:t838-string2json-valid-text-grammar (6), settled: the integer component is 0 or a digit 1-9 followed by digits, \"Leading zeros are not allowed\"; String2JSON(\"01\") has no value). The edit is at the labelled rule t838-6-int-zero (jvInt): digits are read after a 0. native/controls/c4174-kdjsonk-t838-leading-zero kills it: s2j(\"01\") has no value and the end is {c(s2j(\"-0\")), d}; taken, c(s2j(\"01\")) is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-6-int-zero]: jvInt(S, I, C) => jvFrac(S, I +Int 1) requires C ==Int 48'''
+  replace = '''rule [t838-6-int-zero]: jvInt(S, I, C) => jvFrac(S, jvDigits(S, I +Int 1)) requires C ==Int 48'''
+
+[[mutation]]
+id = "t838-6-fraction-digit-optional-taken"
+misunderstanding = "A fraction is read as a decimal point and any number of digits, none included (against kk:t838-string2json-valid-text-grammar (6), settled: a point and one or more digits; \"1.\" is no JSON text). The edit is at the labelled rule t838-6-fraction (jvFrac). native/controls/c4175-kdjsonk-t838-fraction-exponent kills it: s2j(\"1.\") has no value and the end is {c(s2j(V)), d}; taken, c(s2j(\"1.\")) is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-6-fraction]: jvFrac(S, I) => jvExp(S, jvDigits1(S, I +Int 1))'''
+  replace = '''rule [t838-6-fraction]: jvFrac(S, I) => jvExp(S, jvDigits(S, I +Int 1))'''
+
+[[mutation]]
+id = "t838-6-exponent-digit-optional-taken"
+misunderstanding = "An exponent is read as e or E, an optional sign and any number of digits, none included (against kk:t838-string2json-valid-text-grammar (6), settled: one or more digits; \"1e+\" is no JSON text). The edit is at the labelled rule t838-6-exponent-digits (jvExpDigits). native/controls/c4175-kdjsonk-t838-fraction-exponent kills it: s2j(\"1e+\") has no value and the end is {c(s2j(V)), d}; taken, c(s2j(\"1e+\")) is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-6-exponent-digits]: jvExpDigits(S, I) => jvDigits1(S, I)'''
+  replace = '''rule [t838-6-exponent-digits]: jvExpDigits(S, I) => jvDigits(S, I)'''
+
+[[mutation]]
+id = "t838-7-control-unescaped-taken"
+misunderstanding = "A control character U+0000 to U+001F is read as allowed unescaped in a string (against kk:t838-string2json-valid-text-grammar (7), settled: those code points MUST be escaped; String2JSON(\"\\\"a\\tb\\\"\") has no value). The edit is at the labelled rule t838-7-control-escaped (jvStrAt). native/controls/c4176-kdjsonk-t838-control-character kills it: s2j of a string holding a tab has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-7-control-escaped]: jvStrAt(_, _, C) => -1 requires C >=Int 0 andBool C <Int 32'''
+  replace = '''rule [t838-7-control-escaped]: jvStrAt(S, I, C) => jvStr(S, I +Int 1) requires C >=Int 0 andBool C <Int 32'''
+
+[[mutation]]
+id = "t838-7-any-escape-taken"
+misunderstanding = "A reverse solidus followed by any code point is read as an escape (against kk:t838-string2json-valid-text-grammar (7), settled: only \" \\ / b f n r t and u with four hexadecimal digits; String2JSON(\"\\\"\\\\a\\\"\") has no value). The edit is at the labelled rule t838-7-escape-other (jvEsc). native/controls/c4177-kdjsonk-t838-escapes kills it: s2j of the string \\a has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-7-escape-other]: jvEsc(_, _, C) => -1 requires notBool jvEscLetter(C) andBool C =/=Int 117'''
+  replace = '''rule [t838-7-escape-other]: jvEsc(S, J, C) => jvStr(S, J +Int 1) requires notBool jvEscLetter(C) andBool C =/=Int 117'''
+
+[[mutation]]
+id = "t838-7-hex-lowercase-only-taken"
+misunderstanding = "A \\u escape's hexadecimal digits are read in lowercase only (against kk:t838-string2json-valid-text-grammar (7), settled: hexadecimal digits of either case; String2JSON(\"\\\"\\u007f\\\\u00E9\\\\/\\\"\") has one value). The edit is at the labelled rule t838-7-hex-either-case (jvHex). native/controls/c4176-kdjsonk-t838-control-character kills it: s2j of the string with \\u00E9 has one value and the end is {c(s2j(V)), d}; taken, it has none and the end is {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-7-hex-either-case]: jvHex(C) => jvDigit(C) orBool (C >=Int 65 andBool C <=Int 70) orBool (C >=Int 97 andBool C <=Int 102)'''
+  replace = '''rule [t838-7-hex-either-case]: jvHex(C) => jvDigit(C) orBool (C >=Int 97 andBool C <=Int 102)'''
+
+[[mutation]]
+id = "t838-9-infinity-value-taken"
+misunderstanding = "Infinity is read as a value of the grammar (a parser's extension; against kk:t838-string2json-valid-text-grammar (6), (9), settled: Infinity is no number and no value at any depth; String2JSON(\"{\\\"a\\\":Infinity}\") has no value). The edit is at the labelled rule t838-9-no-other-value (jvValueAt's owise). native/controls/c4179-kdjsonk-t838-nested-infinity kills it: s2j({\"a\":Infinity}) has no value and the end is {c(s2j(V)), d}; taken, c of it is a final too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-9-no-other-value]: jvValueAt(_, _, _) => -1 [owise]'''
+  replace = '''rule [t838-9-no-other-value]: jvValueAt(S, I, _) => jvLit(S, I, "Infinity") [owise]'''
+
+[[mutation]]
+id = "t838-10-literal-case-taken"
+misunderstanding = "The literal name true is read capitalized, True (against kk:t838-string2json-valid-text-grammar (10), settled: true, false and null, lowercase, and no other; String2JSON(\"True\") has no value). The edit is at the labelled rule t838-10-literal-true (jvValueAt). native/controls/c4178-kdjsonk-t838-literal-names-nesting kills it: the end is {c(s2j(\"[true,false,null]\")), c(s2j(N)), d}; taken, s2j(\"True\") has a value and s2j(\"[true,false,null]\") none"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t838-10-literal-true]: jvValueAt(S, I, C) => jvLit(S, I, "true") requires C ==Int 116'''
+  replace = '''rule [t838-10-literal-true]: jvValueAt(S, I, C) => jvLit(S, I, "True") requires C ==Int 84'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-no-value since KCore's rel58), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.

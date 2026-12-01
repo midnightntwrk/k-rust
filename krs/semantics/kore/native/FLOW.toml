@@ -1319,22 +1319,11 @@ reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point)
 # with no guard. SIDE1 (2026-11-30) reads a left side's \ceil conjunct of a term (rules
 # t234-lhs-ceil-read, t234-lhs-ceil-judged): c1322 equals its end (krust krun of kore.k at kdside1,
 # answer.ts --expect), and its waiver is gone; c1320's first guard is read, and its second, \ceil of
-# s2j("null"), now answers the hook ticket JSON.string2json keeps (c1321's), re-measured so.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1320-sort-json-conversions/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t475-json-string-conversions"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t475 points 1-2 and t798 (settled): JSON2String({ \"k\" : true }) and String2JSON(\"null\") each have one value, so both \\ceil guards hold and the end is {d, e}; since SIDE1 kore.k reads a left side's \\ceil conjunct (rule t234-lhs-ceil-read), but no row reads JSON.string2json (c1321's waiver), so the second guard's s2j(\"null\") answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1321-json-string-conversions/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t475-json-string-conversions"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; since JSONK kore.k reads JSON.json2string (j2s(null) is the unnamed application, rule t475-json2string-unnamed, control c1530), but no row reads JSON.string2json: whether a string is written in valid JSON needs a JSON validator the host does not have, and deciding it otherwise would be a stand-in, so s2j(\"null\") answers the hook ticket"
+# s2j("null"), answered the hook ticket JSON.string2json kept (c1321's). JSONS2J (kdjsonk, 2026-12-01)
+# reads JSON.string2json at a String literal through kore.k's own recogniser of
+# kk:t838-string2json-valid-text-grammar's grammar, written in K (jsonValid, kore.k section 11; no host
+# hook): c1320 and c1321 equal their ends (krust 48414cea98 krun of kore.k at kdjsonk, answer.ts
+# --expect; main's kore.k answers KK-WAVE0-S2-HOOK at both), and their waivers are gone.
 
 # An alias whose right side is a string literal alone (ALIAS, 2026-11-30; e5's sentence of
 # kk:t751-string-literal-pattern (5) at dd24cf4fdb): whether it fails 4c is unstated, with no
@@ -1353,19 +1342,16 @@ reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string lite
 # end c(#istream(0), #sint) (krust krun of kore.k at kdside3 53d8945e0c on mac-worker, answer.ts
 # --expect), and its waiver is gone. Its mutant t782-exists-empty-carrier-taken answers {go} there.
 
-# A settled control kore.k does not reach yet (KDVALUE2D, 2026-11-29; e5's c1304, whose departure row
-# KCore's rel51 drops). `reaches` is kore.k's answer by krust krun of this branch's kompiled kore.k
-# (2026-11-29). c1304: kore.k reads no JSON.string2json, so the symbol keeps the gate's hook ticket,
-# and the measured column nul-terminated-parse has no evidence mutant until it does. (c1309's waiver
-# is gone since KDSUBSTWALK: kore.k's walk reads a binder of any number of arguments from two by
-# kk:t796-binder-middle-nonterminals' scope and reaches its strict end, measured by krust krun.)
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1304-depart-t475-string2json-invalid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t475-json-string-conversions"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
+# A settled control kore.k did not reach (KDVALUE2D, 2026-11-29; e5's c1304, whose departure row
+# KCore's rel51 drops), waived at the gate's hook ticket. Its waiver is gone since JSONS2J (kdjsonk,
+# 2026-12-01): kore.k decides String2JSON's domain by jsonValid, its own recogniser of t838's grammar
+# written in K, and reaches {d} (krust 48414cea98 krun, answer.ts --expect; main's kore.k answers
+# KK-WAVE0-S2-HOOK). The measured column nul-terminated-parse is told from the text by
+# c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), with no evidence mutant of its own yet
+# (c4105 also kills t838-2-one-value-prefix-taken, a reader that leaves any text after a value unread,
+# which is broader than a stop at U+0000). (c1309's waiver is gone since KDSUBSTWALK: kore.k's walk reads a binder
+# of any number of arguments from two by kk:t796-binder-middle-nonterminals' scope and reaches its
+# strict end, measured by krust krun.)
 
 # c1821's waiver (KDS2F2, KK-WAVE0-S2-FLOAT-INFINITY) is gone since KDINF: kore.k's matcher decides a
 # token Infinity against a past-range literal by t90's overflow-to-infinity (rule

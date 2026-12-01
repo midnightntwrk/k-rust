@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4179-kdjsonk-t838-nested-infinity.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+#   go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+#   nothing of s2j(S). The text's three rewrite axioms are of one priority, none with a requires:
+#   (1) go => c(s2j(V)), V the String {"a":-1e400}; (2) go => c(s2j(I)), I the String {"a":Infinity};
+#   (3) go => d. The sorts and symbols are read as at c1304.
+#   The values. By kk:t838-string2json-valid-text-grammar (9) (settled), each member's value is a value of
+#   the same grammar at any depth: a number past binary64's range is a number wherever it stands (t838 (6),
+#   kk:t805-json-valid-text-edges (3); t838 (9) names "{\"a\":-1e400}" as a JSON text), so s2j(V) is one
+#   term no sentence names (t475 (2), (4); which term is t805 (3)'s hypothesis, not read); Infinity is no
+#   value at any depth (t838's statement names String2JSON("{\"a\":Infinity}"), no value): s2j(I) denotes
+#   nothing, c of it nothing (kk:t10-fn-innermost (2)), and (2) gives go no successor
+#   (kk:t03-applied-rule-blocks (2)).
+#   The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), each final
+#   (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
+#   What this control tells. A reader that takes Infinity for a value (the mutation
+#   t838-9-infinity-value-taken) gives s2j(I) a value and ends {c(s2j(V)), c(s2j(I)), d}; one that bounds a
+#   number's magnitude loses c(s2j(V)).
+
+[inputs]
+DEF = { "$file" = "c4179-kdjsonk-t838-nested-infinity.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4179-KDJSONK-T838-NESTED-INFINITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"{\\\\\\\"a\\\\\\\":-1e400}\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
