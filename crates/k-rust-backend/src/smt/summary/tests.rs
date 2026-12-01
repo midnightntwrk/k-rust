@@ -894,6 +894,7 @@ fn independent_constructor_tables_agree_where_their_rows_agree() {
 /// [`op_tables`]' rows written as simplifications instead: a simplification is a claim about
 /// its function and equates nothing by itself (kk:t217), so it establishes no constructor
 /// term's one value.
+#[cfg(feature = "z3")]
 fn op_table_lemmas() -> String {
     [
         ("opTable", 0, "a{}()"),

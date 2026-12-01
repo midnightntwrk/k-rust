@@ -585,13 +585,6 @@ pub(crate) enum Occurrences {
     #[default]
     Shared,
     /// A fresh constant per occurrence, which rests on no reading.
-    #[cfg_attr(
-        not(any(feature = "z3", test)),
-        expect(
-            dead_code,
-            reason = "only the solver poses a query naming occurrences afresh"
-        )
-    )]
     Fresh,
 }
 
@@ -3312,18 +3305,6 @@ struct ReadablePart {
 /// by itself (kk:t217), so a term it equates with a function's value keeps its count open.
 #[cfg(feature = "z3")]
 fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> {
-    fn one_element(argument: &Term) -> bool {
-        match argument.kind() {
-            TermKind::DomainValue { .. } => !argument.holds_hookless_literal(),
-            TermKind::Injection { term, .. } => one_element(term),
-            TermKind::And(..)
-            | TermKind::Application { .. }
-            | TermKind::Variable(_)
-            | TermKind::Map { .. }
-            | TermKind::List { .. }
-            | TermKind::Set { .. } => false,
-        }
-    }
     let theory = definition.function_theory();
     let mut equated = FxHashSet::default();
     for index in theory.keys() {
@@ -3359,7 +3340,7 @@ fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> 
                 continue;
             };
             if !symbol.attributes.declaration().declared_function
-                || !arguments.iter().all(one_element)
+                || !arguments.iter().all(one_element_argument)
                 || !value.attributes().variables.is_empty()
             {
                 continue;
@@ -3372,6 +3353,23 @@ fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> 
         }
     }
     equated
+}
+
+/// Whether an argument of a function equation's left side denotes one element of its own in
+/// every reading ([`equated_constructor_terms`]): a domain value of a hooked sort, possibly
+/// injected; a hookless literal's element is open (kk:t440-hookless-token-dv).
+#[cfg(feature = "z3")]
+fn one_element_argument(argument: &Term) -> bool {
+    match argument.kind() {
+        TermKind::DomainValue { .. } => !argument.holds_hookless_literal(),
+        TermKind::Injection { term, .. } => one_element_argument(term),
+        TermKind::And(..)
+        | TermKind::Application { .. }
+        | TermKind::Variable(_)
+        | TermKind::Map { .. }
+        | TermKind::List { .. }
+        | TermKind::Set { .. } => false,
+    }
 }
 
 /// The sorts the SMT translation reads by their names as SMT-LIB's `Int` and `Bool`, `SortInt`
@@ -6477,6 +6475,7 @@ mod tests {
     /// where it is built: building the query of an `Exact` translation that owes `one-value`
     /// asks nothing, in either mode. Reading its model then asks it: a strict run stops at the
     /// point and the query gives no model; a default run records `one-value` and gives it.
+    #[cfg(feature = "z3")]
     #[test]
     fn a_query_asks_its_operands_constructor_count_only_where_its_model_is_read() {
         use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
