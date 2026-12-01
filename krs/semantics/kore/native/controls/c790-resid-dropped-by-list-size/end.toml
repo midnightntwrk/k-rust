@@ -49,10 +49,12 @@ Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block, the other points 
 defaults: r(1) under \ceil(f(c)), and go under its \not, \not(\ceil(f(c))), where go is final. The two
 conditions are complementary, so the two finals are one list in every model. A block with readings
 states no defaults (expect.ts, END_DEFAULTS); this one rests on rest as the default end does.
-kore.k writes no such conditioned end: it answers KK-EQ-SILENT under each (keptOf, section 12, at
-size's value, which does not hold the residual its list holds), under native/FLOW.toml expectation
-waivers. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
-end) this control expected that ticket.
+kore.k writes the default end's conditioned final (rule t423-cond-end-hook-dropped: size's
+evaluation drops the residual its list holds, keptIn marks it, and the step's successor is
+conditioned on its \ceil). Under undefined-rhs-does-not-block it writes no go under the negated
+condition yet: it answers KK-EQ-SILENT there, under a native/FLOW.toml expectation waiver. Until the
+end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control
+expected that ticket under each block (keptOf, section 12, at size's value).
 What this control tells. Read size's value 1 as the application's in every model (mutation
 coll-dropped-residual-unchecked), the default end is {r(1)}, as if f(c) had a value.
 '''
