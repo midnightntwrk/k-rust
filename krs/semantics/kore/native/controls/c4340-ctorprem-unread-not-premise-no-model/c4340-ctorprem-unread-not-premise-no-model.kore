@@ -1,0 +1,24 @@
+[]
+module C4340-CTORPREM-UNREAD-NOT-PREMISE-NO-MODEL
+  sort SortS{} []
+  // a, b and c: constructors, each one element, no two one element (c22's facts); k carries no attribute
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
+  // e: f(a) = b, the one equation axiom of f
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // q: f(a) = c written under a double negation, a form no reader of kore.k takes: no equation axiom
+  axiom{R} \not{R} (\not{R} (\equals{SortS{}, R} (Lblf{}(Lbla{}()), Lblc{}()))) []
+  // k(X0) is k(a) where X0 is f(a); no rewrite axiom; the start is k(b)
+  axiom{R} \implies{R} (\equals{SortS{}, R} (X0:SortS{}, Lblf{}(Lbla{}())), \equals{SortS{}, R} (Lblk{}(X0:SortS{}), Lblk{}(Lbla{}()))) []
+endmodule []

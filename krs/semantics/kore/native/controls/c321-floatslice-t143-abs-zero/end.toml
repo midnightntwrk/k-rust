@@ -25,7 +25,9 @@ Each Float value is written in its one spelling (the exact decimal expansion and
 t90's readings read as that datum): 0.0p53x11, 0.0p24x8, -1.5p53x11. So the end is {c(false, true,
 0.0p53x11, 0.0p24x8, -1.5p53x11)}.
 What this control tells. Under abs-zero's rest abs at a zero is some datum of the format that no
-sentence names (KK-WAVE0-S2-FLOAT-UNNAMED). Its keeps-zero agrees here: it parts from the default
+sentence names, the unnamed application, and sign of it one Bool no sentence names: the end holds
+sign(abs(0.0)), abs(0.0) and abs(0.0p24x8) as those applications (t143-abs-zero-rest-taken; the held
+form alone is c4308-audit12-t143-abs-zero-stands). Its keeps-zero agrees here: it parts from the default
 at a negative zero only, which c512-floatslice-t143-neg-zero reads.
 The strict end. Since rest moves the end at abs-zero, the strict end is open on
 kk:t143-float-special-operands, and the default end above follows from the registry's decided

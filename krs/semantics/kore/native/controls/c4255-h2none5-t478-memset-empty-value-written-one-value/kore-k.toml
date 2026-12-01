@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4255-h2none5-t478-memset-empty-value-written-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4243-h2none3-t450-memset-value-written-one-value's (mset declared function{}() and
+#   hook{}("BYTES.memset") with its one-value sentence written, \exists Val. Val = mset(K0, K1, K2, K3) at
+#   every argument; i2b total with its one-value sentence; go and c(B) constructors, each one element,
+#   apart), with go's one rewrite axiom go => c(mset(i2b(2, 0, bigEndianBytes), 1, 0, 200)). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   i2b(2, 0, bigEndianBytes) is the two bytes 0, 0, written \dv{B}("\x00\x00"). The run is empty (count 0)
+#   at the index 1, inside dest, and the value 200 is outside -128 to 127. Two things are said of mset there.
+#   (1) The written one-value sentence: it is exactly one element of B
+#   (introduction-to-matching-logic.tex:960-964), existence basis (a) of k-rust-a8's ruling of 2026-12-01
+#   23:50. (2) The hook: K's text leaves an empty run inside dest at a value outside the range open
+#   (kk:t478-memset-empty-in-range (4), unsettled); the text does not state the absence.
+#   The strict end. Under the reading that gives no value there (letter), (1) excludes that reading's
+#   interpretations; under description the value is dest as it is, a named value, so c of
+#   \dv{B}("\x00\x00"); under rest nothing states which Bytes it is. The strict block is open on
+#   kk:t478-memset-empty-in-range. kk:t03-applied-rule-blocks's point is met under no reading, since (1)
+#   gives the right side one element in every interpretation.
+#   The default end. The registry decides memset-empty-value-range's letter, under which memset has no
+#   value there. That no value is a decision, not the text's statement, and the written one-value sentence
+#   excludes its interpretations (k-rust-a8's ruling for CHRTOTAL2, 2026-11-30; its CHRREC ruling of
+#   2026-12-01): the application is exactly one element of B in every interpretation of the text and no
+#   sentence names it (kk:t296-total-silent-hook (1), (3) and (4)), so it is the unnamed value, the
+#   application itself, its first argument written as the value i2b gives (../SCHEMA.md 2.3). go's rule
+#   gives go the one successor c(mset("\x00\x00", 1, 0, 200)), one element; no left side holds the c-term,
+#   so it is final (kk:t06-final-configuration). kore.k reads it at rule t478-memset-empty-value-letter
+#   (h2NoneDecided) and rule t802-decided-no-value-unnamed.
+#   What this control kills. t478-decided-no-value-unsorted-taken: the decided no value read as the unsorted
+#   one, the application empty against the written one value, go's rule applied with no successor (the
+#   decided default applied-blocks), {}.
+
+[inputs]
+DEF = { "$file" = "c4255-h2none5-t478-memset-empty-value-written-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4255-H2NONE5-T478-MEMSET-EMPTY-VALUE-WRITTEN-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmset\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\x00\\\\x00\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"200\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -26,8 +26,17 @@
 #   parameter, carrying exactly one unit attribute, unit{}(.E()), .E a symbol of no argument and result
 #   Exp: t100 [ruling.kore] (2)'s convention adds plus(K, .E) = K and plus(.E, K) = K.
 #   What the marks leave to the open points. functional{}() is beside written one-value axioms (:16, 24,
-#   30), so kk:t397-functional-attribute-alone's point (the attribute with no sentence behind it) does not
-#   arise. constructor{}() bears on plus by kk:t396-ctor-attribute-alone, and injective{}() on plus by
+#   30). Under kk:t400-ctor-functional's one-value those axioms bound each count; under its at-least-one
+#   their at-most parts are set aside as the erratum, and the attribute is the one at-most source left,
+#   kk:t397-functional-attribute-alone's point (k-rust-a8's ruling, 2026-12-02 07:15; T400K2: an earlier
+#   reading here held that the attribute beside a written axiom is not t397's point, which holds under
+#   one-value only). Neither point parts this end, at any assignment of the two: by
+#   native/controls/c98-kerr-t100-unit-step's argument the unit laws force .E to one element (with .E =
+#   {e1, e2}, plus(e1, e2) would lie within {e2} and within {e1}, empty, which at-least-one's at-least
+#   part forbids), whatever t397 reads; the start plus(x, .E) is x's element or elements by the law, each
+#   steps by x => .E into .E alone, and no plus-term is reached. So the finals are {.E} under every
+#   reading of t397 and t400 wherever the theory has a model, and the strict end is not open on either.
+#   constructor{}() bears on plus by kk:t396-ctor-attribute-alone, and injective{}() on plus by
 #   kk:t493-injective-attribute-alone (its scope, (9): a symbol that carries injective{}() and not
 #   function{}()). At .E and x, nullary, injectivity is true in every model (t493 (7), last sentence), and
 #   their distinctness is written (:20); so the two points part only at plus.
@@ -67,7 +76,7 @@
 #   t493, so both points bear and the strict end is open("kk:t396-ctor-attribute-alone",
 #   "kk:t493-injective-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"). No other unsettled
 #   entry bears: the run reads neither kk:t228-ctor-distinct (4)'s open point (plus(x, x) against x, t100
-#   (5)) nor a value count that t400 parts. In default mode the registry decides both parameters, and the
+#   (5)) nor a value count that t400 or t397 parts (above). In default mode the registry decides both parameters, and the
 #   end is the finals {.E}, the [default_end] below.
 #   What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states plus apart from .E
 #   and x and plus one way whatever sentences stand; kore.k section 3's no-model check (unitNoModel, case

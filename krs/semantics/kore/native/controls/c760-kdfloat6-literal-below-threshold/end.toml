@@ -22,8 +22,10 @@ the precision with the exponent unbounded it is MAX as well, the next value of t
 MAX, 2^128, being farther. So it is not of the point out-of-range-literal, which is at or above T,
 and the literal is MAX. abs at a positive datum is that datum (domains.md:1608). So the end is
 {c(340282346638528859811704183484516925440.0p24x8)}, the datum's exact decimal and the suffix.
-What this control tells. A reader whose range test is above MAX rather than at or above T answers
-KK-WAVE0-S2-FLOAT-RANGE here (mutation float-literal-range-above-max-taken).
+What this control tells. A reader whose range test is above MAX rather than at or above T reads the
+literal as past the range, naming binary32's positive infinity (t90's overflow-to-infinity), and
+ends {c(Infinityp24x8)}, another value (mutation float-literal-range-above-max-taken; measured by
+AUDIT13; before KDT90 it answered KK-WAVE0-S2-FLOAT-RANGE).
 '''
 
 [[end]]

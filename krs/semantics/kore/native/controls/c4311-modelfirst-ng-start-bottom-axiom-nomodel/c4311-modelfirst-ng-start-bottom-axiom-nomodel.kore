@@ -1,0 +1,17 @@
+[]
+module C4311-MODELFIRST-NG-START-BOTTOM-AXIOM-NOMODEL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // f: S -> S, a function with no equation
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // a and b one value each
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblb{}())) []
+  // a and b apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a => b
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  // an axiom that denotes nothing
+  axiom{} \bottom{SortS{}}() []
+endmodule []

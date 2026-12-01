@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4303-audit11-t460-memset-negative-count-stands
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (AUDIT11, 2026-12-02); native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4303-AUDIT11-T460-MEMSET-NEGATIVE-COUNT-STANDS"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes
+for that constant; i2b and mset declared with the hooks BYTES.int2bytes and BYTES.memset at the sorts
+K's text states them at, mset function{}() and no total{}(); constants go and c of one Bytes argument;
+the one-value axioms of go, every c-term, BE and i2b; go and c apart; c one-to-one; the no-junk axioms
+of S and E; and the one rewrite axiom go => c(mset(i2b(2, 0, BE), 0, -1, 0)). The run starts at go.
+It is c540-bytes3-t460-memset-negative-count's memset at a negative count, held by c as it is, read by
+no other hook.
+The value. i2b(2, 0, BE) is two zero bytes (kk:t180-int2bytes-length (2)). memset at count -1 is
+kk:t460-memset-negative-count's point, at every index and v. The registry decides it, parameter
+memset-negative-count, default no-value (kcore/open-points.toml): mset(..) has no value, nor has c of
+it (kk:t10-fn-innermost).
+The step at go. Its right side has no value: kk:t03-applied-rule-blocks's point, whose decided default
+applied-blocks gives go no successor, so go is no final configuration and the end is {}, as at c540.
+What this control tells. Under t460's rest the text states neither a value nor its absence, so mset(..)
+is a residual of unknown definedness; c holds it and nothing reads it, so under applied-blocks the
+final is c of the residual application itself, {c(mset(i2b(2, 0, BE), 0, -1, 0))} (SCHEMA.md 2.3), a
+value by meaning that differs from the default's {}. c540 reads the memset through bytes2int, where
+the residual meets another hook; here it stands.
+The strict end. Both t460's readings and t03's move the end (under undefined-rhs-does-not-block go
+would be final), so the strict end is open on both.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t460-memset-negative-count"]
+
+[default_end]
+finals = []
+defaults = { memset-negative-count = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }

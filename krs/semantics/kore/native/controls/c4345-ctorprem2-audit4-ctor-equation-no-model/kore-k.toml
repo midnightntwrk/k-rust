@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4345-ctorprem2-audit4-ctor-equation-no-model.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2069-kreadctor7-t12-premise-no-model's, its constructor equation written
+#   in AUDIT4's form, the conclusion a conjunction with \top, and with the premise's variable free rather
+#   than under \forall. One sort S; constants a, b and c carrying constructor{}(), functional{}() and
+#   injective{}(), each stated to denote exactly one element and no two stated to share one (c22's facts);
+#   k from S to S, which carries no attribute; f from S to S, which carries function{}(); e, the equation
+#   axiom f(X0) = b where X0 is a; q, the bare equality \equals(f(a), c); and the axiom
+#   \implies(\equals(X0, f(a)), \and(\equals(k(X0), k(a)), \top)), which carries no attribute. No rewrite
+#   axiom is written. The start is k(b).
+#   The text has no model. e has no sibling and its premise holds at a: f(a) = b. q is no equation axiom
+#   and is a sentence of the theory as written (kk:t12-eq-priority-owise [ruling.kore], 2nd and 3rd
+#   bullets): f(a) and c denote one set. b and c are two elements, so no model makes the two values equal
+#   (3rd bullet), as at c22 and c2069. The clash is between e and q alone; the sentence on k neither adds
+#   to it nor removes it.
+#   The end. A theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+#   [ruling] (6)), so the end is no model, stated by kk:t836-written-facts-no-denotation (its clause (e);
+#   NOMODELSET): nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`). No open
+#   point the text reaches parts it, so the end is strict.
+#   How kore.k reads it. \and(\equals(k(X0), k(a)), \top) denotes what \equals(k(X0), k(a)) does
+#   (introduction-to-matching-logic.tex:732-736), so the sentence is read as the constructor equation
+#   k(X0) = k(a) under the premise \equals(X0, f(a)) (rules [audit4-implies-and-top] and
+#   [t12-ctor-equation-read]). At the start the premise asks for f(a)'s value, the evaluation finds no
+#   model, and kore.k answers it (rule [t12-ctor-equation-no-model]).
+#   What this control kills: audit4-implies-and-top-unread (MUTATIONS.toml) reads the conclusion as
+#   written, so the sentence is one no reader takes; k is a constructor-like symbol, whose application
+#   kore.k evaluates as its term where no read equality applies, so k(b) is final and the answer is the
+#   value {k(b)} where the text has none: a kill by value (CTORPREM2, measured).
+
+[inputs]
+DEF = { "$file" = "c4345-ctorprem2-audit4-ctor-equation-no-model.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4345-CTORPREM2-AUDIT4-CTOR-EQUATION-NO-MODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
