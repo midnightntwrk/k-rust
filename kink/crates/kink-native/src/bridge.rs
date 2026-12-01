@@ -1400,6 +1400,30 @@ pub fn paths_from_steps(
         .unwrap_or_else(|refused| Err(BridgeFailure::HostStackRefused(refused)))
 }
 
+/// Refuses a stepped run whose marks ([`SteppedExecution::unwritable`]) are not in the shape of
+/// its states: a state without its mark could not be told from an unmarked one.
+fn stepped_marks_shaped(execution: &SteppedExecution) -> Result<(), BridgeFailure> {
+    let shaped = execution.unwritable.len() == execution.states.len()
+        && execution
+            .unwritable
+            .iter()
+            .zip(&execution.states)
+            .all(|(marks, states)| marks.len() == states.len());
+    if shaped {
+        Ok(())
+    } else {
+        Err(BridgeFailure::UndecodableState(
+            "stepped state marks differ in shape from the states".to_owned(),
+        ))
+    }
+}
+
+/// Whether k-rust marks the `at`th state of the `leaf`th leaf's sequence `unwritable`
+/// ([`SteppedExecution::unwritable_state`]).
+fn stepped_unwritable(execution: &SteppedExecution, leaf: usize, at: usize) -> bool {
+    execution.unwritable_state(leaf, at).is_some()
+}
+
 fn paths_from_judged_steps(
     context: &BridgeContext<'_>,
     execution: &SteppedExecution,
@@ -1423,11 +1447,18 @@ fn paths_from_judged_steps(
             execution.adapted.leaves.len()
         )));
     }
+    stepped_marks_shaped(execution)?;
     if execution.adapted.leaves.is_empty() {
         return Err(BridgeFailure::NoLeaves);
     }
     let mut paths = Vec::new();
-    for (leaf, states) in execution.adapted.leaves.iter().zip(&execution.states) {
+    for (index, (leaf, states)) in execution
+        .adapted
+        .leaves
+        .iter()
+        .zip(&execution.states)
+        .enumerate()
+    {
         halt_stop(leaf.halt)?;
         // A marked state's KORE is not the state: no question is asked of it, and it is never
         // discarded as unsatisfiable on that KORE's word.
@@ -1506,8 +1537,14 @@ fn paths_from_judged_steps(
             inequalities: Vec::new(),
         };
         for (step, pair) in states.windows(2).enumerate() {
-            let before = term_conjunct(&pair[0], context.sorts);
-            let after = term_conjunct(&pair[1], context.sorts);
+            // A state k-rust marks `unwritable` is not its KORE (`execution::unwritable_reason`):
+            // no step it begins or ends is judged on it, so each event there is undecided.
+            let term = |at: usize| {
+                (!stepped_unwritable(execution, index, at))
+                    .then(|| term_conjunct(&pair[at - step], context.sorts))
+                    .flatten()
+            };
+            let (before, after) = (term(step), term(step + 1));
             for spec in observation.specs() {
                 let presence = match (&before, &after) {
                     (Some(before), Some(after)) => {
@@ -1642,6 +1679,7 @@ fn tree_from_judged_steps(
             execution.adapted.leaves.len()
         )));
     }
+    stepped_marks_shaped(execution)?;
     if execution.adapted.leaves.is_empty() {
         return Err(BridgeFailure::NoLeaves);
     }
@@ -1652,7 +1690,13 @@ fn tree_from_judged_steps(
     let mut nodes = BTreeMap::new();
     let mut leaf_nodes = BTreeMap::new();
     let mut stats = StepTreeStats::default();
-    for (leaf, states) in execution.adapted.leaves.iter().zip(&execution.states) {
+    for (index, (leaf, states)) in execution
+        .adapted
+        .leaves
+        .iter()
+        .zip(&execution.states)
+        .enumerate()
+    {
         halt_stop(leaf.halt)?;
         // A marked state's KORE is not the state: no question is asked of it, and it is never
         // discarded as unsatisfiable on that KORE's word.
@@ -1745,14 +1789,19 @@ fn tree_from_judged_steps(
         }
         let mut node = PathTree::ROOT;
         for (step, pair) in states.windows(2).enumerate() {
-            let before = term_cache
-                .entry(pair[0].clone())
-                .or_insert_with(|| term_conjunct(&pair[0], context.sorts))
-                .clone();
-            let after = term_cache
-                .entry(pair[1].clone())
-                .or_insert_with(|| term_conjunct(&pair[1], context.sorts))
-                .clone();
+            // As in `paths_from_judged_steps`: a marked state gives no term, so each event of a
+            // step it begins or ends is undecided.
+            let mut term = |at: usize| {
+                if stepped_unwritable(execution, index, at) {
+                    return None;
+                }
+                let state = &pair[at - step];
+                term_cache
+                    .entry(state.clone())
+                    .or_insert_with(|| term_conjunct(state, context.sorts))
+                    .clone()
+            };
+            let (before, after) = (term(step), term(step + 1));
             let first_event = path.events.len();
             for (declaration, spec) in observation.specs().iter().enumerate() {
                 let presence = match (&before, &after) {
@@ -2630,6 +2679,64 @@ mod tests {
                 "{halt:?}"
             );
         }
+    }
+
+    /// EXECUNWRIT-2: a mark whose state k-rust marks `unwritable` (k-rust's probe marks carry
+    /// their leaves' marks since `ProbeMark::hooked_symbols`; `AdaptedLeaf::of` keeps the mark)
+    /// is no path end: its path is `BackendLimit`, with no terminal and no real prefix, so no
+    /// slot reads its state and no kill rests on it. The same mark unmarked, a ground state the
+    /// adapter showed feasible, keeps a real prefix (`ResultLimit`).
+    #[test]
+    fn a_marked_mark_state_is_no_path_end() {
+        let sorts = sorts();
+        let context = bridge_context(&sorts);
+        let value = |term: &Pattern| independent(term).then(|| term.clone());
+        let mut point = leaf(H::ProbeMark, GROUND, F, 2);
+        point.probe = Some(crate::execution::ProbeEnd {
+            rule: "r".to_owned(),
+            side: crate::execution::StopSide::Before,
+            reason: Some("seen".to_owned()),
+            cycle: None,
+        });
+        let mark = |leaf: AdaptedLeaf| crate::execution::AdaptedMark {
+            index: 0,
+            execution: AdaptedExecution {
+                leaves: vec![leaf.clone()],
+                effects: Vec::new(),
+                timed_out: false,
+                stack_stops: 0,
+                modality: crate::execution::ResultModality::PathSet,
+                work: 0,
+                polls: 0,
+                coverage: None,
+                facts: crate::execution::RunFacts::default(),
+                state_matches: None,
+            },
+            leaf,
+            facts: crate::execution::RunFacts::default(),
+            stack_stops: 0,
+            analysis_cut: None,
+        };
+        let read = |leaf: AdaptedLeaf| {
+            let read = mark_paths(&mark(leaf), &context, &value).expect("a mark's path");
+            let [path] = read.paths.as_slice() else {
+                panic!("one path: {read:?}");
+            };
+            path.clone()
+        };
+        let unmarked = read(point.clone());
+        assert_eq!(unmarked.stop, P::ResultLimit);
+        assert!(unmarked.stop.has_real_prefix());
+        point.unwritable = Some(k_rust::backend::UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: k_rust::backend::CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        });
+        let marked = read(point);
+        assert_eq!(marked.stop, P::BackendLimit);
+        assert!(!marked.complete);
+        assert!(!marked.stop.has_real_prefix());
+        assert_eq!(marked.execution_terminal, None);
     }
 
     /// Checks that `bridge` maps the one leaf of `row` as the row expects.
