@@ -1897,6 +1897,203 @@ fn a_list_scan_refutes_a_way_binding_one_variable_twice_on_the_ground_of_the_two
     }
 }
 
+/// An element absent from a subject set, `two(p, 0.0)` against `{two(p, -0.0), two(q, 0.0)}`
+/// (the pattern's rest takes what is left): from the first member it is apart only by
+/// `written-sign`, from the second by `p` against `q`. Where a written equation equates `p`
+/// with a variable, the second rests on `constructors-unless-equated` (t396 (4)), short of
+/// every reading, and the absence on both rows' readings, which one held-back refutation
+/// cannot ask: the match is undecided in either mode with nothing asked. The contrast is the
+/// cause: where no sentence equates `p`, the second holds in every reading, and the absence
+/// rests on `written-sign` alone, which a default run records, refuting the match, and at
+/// which a strict run stops.
+#[test]
+fn an_element_apart_by_a_reading_from_one_member_and_by_the_attribute_from_another_is_undecided() {
+    use crate::open_point::{OpenPoint, ParameterReading, WRITTEN_SIGN};
+    use crate::term::{DomainKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+    let set = set_definition();
+    let sort = Sort::simple("SetElement");
+    let two = Arc::new(Symbol::constructor("two", vec![sort, float_sort], sort));
+    let two_of = |left: &Term, zero: &str| {
+        Term::application(
+            Arc::clone(&two),
+            Vec::new(),
+            vec![left.clone(), float(zero)],
+        )
+    };
+    let (q, [(free, _), (equated, _), ..]) = constructor_contrasts(sort);
+    let rest = Term::variable(variable("REST", Sort::simple("SetSort")));
+    for (p, name) in [(free, "free"), (equated, "equated")] {
+        let pattern = Term::set(set.clone(), vec![two_of(&p, "0.0")], Some(rest.clone()));
+        let subject = Term::set(
+            set.clone(),
+            vec![two_of(&p, "-0.0"), two_of(&q, "0.0")],
+            None,
+        );
+        let [
+            (default, default_read, default_open),
+            (strict, strict_read, strict_open),
+        ] = match_in_each_mode(&pattern, &subject);
+        assert!(strict_read.is_empty(), "{name}: {strict_read:?}");
+        assert_eq!(default_open, None, "{name}");
+        if name == "free" {
+            let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+            assert!(
+                matches!(default, MatchResult::Failed(_)),
+                "{name}: {default:?}"
+            );
+            assert_eq!(default_read, vec![sign], "{name}");
+            assert!(
+                !matches!(strict, MatchResult::Failed(_)),
+                "{name}: {strict:?}"
+            );
+            assert_eq!(
+                strict_open,
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                "{name}"
+            );
+        } else {
+            for result in [&default, &strict] {
+                assert_eq!(
+                    *result,
+                    MatchResult::Undecided(UndecidedReason::UnstatedApartness),
+                    "{name}"
+                );
+            }
+            assert_eq!((default_read, strict_open), (Vec::new(), None), "{name}");
+        }
+    }
+}
+
+/// Two constructor-like terms that differ at `p` against `q` and at `0.0` against `-0.0`,
+/// `two(p, 0.0)` and `two(q, -0.0)`, are apart on the route the search takes reading nothing,
+/// `p` against `q`: the two zeros are apart only under `written-sign`, not in every reading,
+/// so they mask nothing. Where no sentence equates `p` the refutation reads nothing in either
+/// mode; where a written equation equates `p` with a variable it rests on
+/// `constructors-unless-equated` (t396 (4)), which a default run records, while a strict run
+/// stops there and leaves the match undecided (the list scan's way open). Checked for `X`
+/// bound to both (`pair(X, X)`), for the first as an element absent from a set holding the
+/// second, and for a list scan binding `X` to both; the contrast differs only in `p`.
+#[test]
+fn a_reading_pair_value_masks_no_route_resting_on_the_attribute() {
+    use crate::open_point::{
+        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    };
+    use crate::term::{DomainKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+    let two_of = |sort: Sort, left: Term, zero: &str| {
+        let two = Symbol::constructor("two", vec![sort, float_sort], sort);
+        Term::application(Arc::new(two), Vec::new(), vec![left, float(zero)])
+    };
+    // The free `p` and the `p` equated with a variable, with `q`, at `sort`.
+    let contrasts = |sort: Sort| {
+        let (q, [(free, _), (equated, _), ..]) = constructor_contrasts(sort);
+        (q, [(free, "free"), (equated, "equated")])
+    };
+    let expected = |name: &str| -> [(bool, Vec<ParameterReading>, Option<OpenPoint>); 2] {
+        if name == "free" {
+            [(true, Vec::new(), None), (true, Vec::new(), None)]
+        } else {
+            [
+                (true, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+                ),
+            ]
+        }
+    };
+    let refuted = |result: &MatchResult, strict: bool| {
+        if !strict {
+            return matches!(result, MatchResult::Failed(_));
+        }
+        match result {
+            MatchResult::Failed(_) => true,
+            MatchResult::Undecided(UndecidedReason::ConstructorAttribute) => false,
+            other => panic!("{other:?}"),
+        }
+    };
+    let set = set_definition();
+    let set_sort = Sort::simple("SetElement");
+    let (set_q, set_members) = contrasts(set_sort);
+    let sort = Sort::simple("SomeSort");
+    let (pair_q, pair_members) = contrasts(sort);
+    let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+    for (p, name) in set_members {
+        let pattern = Term::set(set.clone(), vec![two_of(set_sort, p, "0.0")], None);
+        let subject = Term::set(
+            set.clone(),
+            vec![two_of(set_sort, set_q.clone(), "-0.0")],
+            None,
+        );
+        let found = match_in_each_mode(&pattern, &subject);
+        let found = [0, 1].map(|index| {
+            let (result, read, open) = &found[index];
+            (refuted(result, index == 1), read.clone(), *open)
+        });
+        assert_eq!(found, expected(name), "set {name}");
+    }
+    for (p, name) in pair_members {
+        let x = var("X", sort);
+        let pattern = Term::application(Arc::clone(&pair), Vec::new(), vec![x.clone(), x]);
+        let subject = Term::application(
+            Arc::clone(&pair),
+            Vec::new(),
+            vec![two_of(sort, p, "0.0"), two_of(sort, pair_q.clone(), "-0.0")],
+        );
+        let found = match_in_each_mode(&pattern, &subject);
+        let found = [0, 1].map(|index| {
+            let (result, read, open) = &found[index];
+            (refuted(result, index == 1), read.clone(), *open)
+        });
+        assert_eq!(found, expected(name), "binding {name}");
+    }
+    let definition = collection_definition();
+    let element = Sort::simple("SortElement");
+    let (list_q, list_members) = contrasts(element);
+    let pattern = concat_list(
+        &definition,
+        &[
+            "A:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "B:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "C:SortList{}",
+        ],
+    );
+    let written = concat_list(
+        &definition,
+        &["listItem{}(P:SortElement{})", "listItem{}(Q:SortElement{})"],
+    );
+    for (p, name) in list_members {
+        let subject = crate::substitution::substitute(
+            &written,
+            &Substitution::from([
+                (variable("P", element), two_of(element, p, "0.0")),
+                (
+                    variable("Q", element),
+                    two_of(element, list_q.clone(), "-0.0"),
+                ),
+            ]),
+        );
+        let found = [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+            let scope = ReadingScope::enter(mode);
+            let ways = list_ways(&definition, &pattern, &subject);
+            (
+                ways.complete && ways.solutions.is_empty(),
+                scope.readings().to_vec(),
+                scope.opened(),
+            )
+        });
+        assert_eq!(found, expected(name), "list {name}");
+    }
+}
+
 #[test]
 fn enumerates_every_symbolic_map_key_selection() {
     let definition = map_definition();
