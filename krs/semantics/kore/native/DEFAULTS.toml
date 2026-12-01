@@ -251,6 +251,19 @@ parameter = "hook-constant-recognition"
 reading = "kk:t790-hook-constant-recognition#by-id"
 labels = ["KORE-NATIVE.t790-marks-by-id", "KORE-NATIVE.t790-range-by-id", "KORE-NATIVE.t790-json-by-id"]
 
+# SMALLI2, described2 (KCore, described): an Endianness or Signedness constant of BYTES.int2bytes or
+# BYTES.bytes2int whose id names none of BYTES' constants (hEnum(""), under t790's by-id) is read at
+# both constants of its place; their one value where they agree, the unnamed application where they
+# part. Alternatives: rest, t495-rest-taken (the unnamed application at every such argument); one
+# treatment, t495-one-treatment-taken (the foreign value read as LE and as Signed). Controls:
+# c798-kd790-t790-id-renamed (part, {c(i2b(2, 258, le))}), c3970 to c3973 (agree and part at
+# bytes2int, agree at int2bytes).
+[[default]]
+entry = "kk:t495-bytes-foreign-enum-value"
+parameter = "bytes-conversion-added-enum-constructor"
+reading = "kk:t495-bytes-foreign-enum-value#described"
+labels = ["KORE-NATIVE.t495-int2bytes-described", "KORE-NATIVE.t495-bytes2int-described"]
+
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
 entry = "kk:t179-memset-bounds"

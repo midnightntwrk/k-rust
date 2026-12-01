@@ -1,8 +1,8 @@
 # The end the native kore.k must give the control c798-kd790-t790-id-renamed (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file. It kills t790-by-kywd-taken, t790-rest-taken and t495-rest-taken
-# (MUTATIONS.toml).
+# beside it from this file. It tells t790-by-kywd-taken and t495-one-treatment-taken apart from the
+# decided end only by a Bytes end (KK-WAVE0-S2-BYTES-END, G10), no kill until G10 (MUTATIONS.toml).
 module = "C798-KD790-T790-ID-RENAMED"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
@@ -26,22 +26,28 @@ The end under the registry's decided default by-id (kk:t790-hook-constant-recogn
 parameter hook-constant-recognition). The symbol is the constant its id names, and Lblle names none,
 so le is a constructor of E outside BYTES' constants: kk:t495-bytes-foreign-enum-value's point. Its
 decided default described (parameter bytes-conversion-added-enum-constructor) treats le as one of
-BYTES' two orders, the text not saying which, so the application is <02 01> in some interpretations
-and <01 02> in others, and go's one final c(..) holds that Bytes value; kore.k carries no value that
-is one of two, and an end holding a Bytes value has no written form besides (gap G10, as at
-c301-bytesslice-g10-bytes-end). The default is not computed (KK-WAVE0-S2-BYTES-ENUM): no kore.k
-rule computes described, an unsupported end states no end, and its ticket is t495's point itself
-(TICKETS.toml; DEFAULTS-EXEMPT.toml lists the row as owed).
+BYTES' two orders, the same at every conversion, the text not saying which (t495 [default], (3),
+(5)). So in each interpretation i2b(2, 258, le) is Int2Bytes(2, 258, LE), the bytes <02 01>, or
+Int2Bytes(2, 258, BE), <01 02> (kk:t180-int2bytes-length, settled; domains.md:2065-2072): exactly
+one value in each, which K's text states exists (the conversion at either constant has one), and
+which of the two no sentence names. The pattern i2b(2, 258, le) denotes that one value in every
+interpretation, so go's one successor is the one element c(i2b(2, 258, le)) denotes
+(kk:t02-step-successors [ruling.kore] (2) and (3)), final by the apart axiom
+(kk:t06-final-configuration), and no rule inspects which element it is: the end holds the unnamed
+application itself (../../SCHEMA.md 2.3, "A value the text names none of"), the finals
+[Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))], below. No Bytes value is
+written in it, so G10 does not bear. kore.k computes it (rules t495-int2bytes-described and
+t495-described-part: the conversions at LE and BE part, the unnamed application).
 What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value,
-KK-WAVE0-S2-BYTES-END (G10). t790-rest-taken leaves the application a residual of unknown
-definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. t495-rest-taken reads t495's rest at
-le: i2b is total, so the application has exactly one value, which no sentence names, and it stays as
-the unnamed application, {c(i2b(2, 258, le))}. None of the three is KK-WAVE0-S2-BYTES-ENUM.
+KK-WAVE0-S2-BYTES-END (G10), and t495-one-treatment-taken gives the same: until G10 writes a Bytes
+value in an end that is a ticket on one side, no kill. t790-rest-taken leaves the application a
+residual of unknown definedness and t495-rest-taken the unnamed application: both written
+{c(i2b(2, 258, le))}, the decided end's pattern.
 '''
 
 [[end]]
 open = "kk:t790-hook-constant-recognition"
 
 [default_end]
-unsupported = "KK-WAVE0-S2-BYTES-ENUM"
+finals = ['Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))']
 defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }
