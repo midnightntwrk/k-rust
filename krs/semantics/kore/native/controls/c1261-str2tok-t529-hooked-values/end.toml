@@ -33,8 +33,42 @@ off the literals nothing does (mutations t529-no-model-taken and t529-rest-taken
 The end. go steps to the one c-term of the seven values (kk:t02-step-successors [ruling.kore] (2)
 and (3)), final by the apart axiom (kk:t06-final-configuration): a final holding an application whose
 value the text names none of is a complete answer, the term denoting that value (../SCHEMA.md 2.3).
+t529's point parts that end: under no-model the text has no model, under unnamed-element the end is
+the finals above. The run reaches it: the step's right side holds s2n("abc"), s2b("maybe") and
+s2v("1x"), three strings that are no literal of the hooked sort they are converted into, so the
+conversion is met off the literals, where t529's readings differ ((4)); were every string reached a
+literal, the three readings would give the same value and t529 would not part the end. Existence
+basis (e) (k-rust-a8's ruling of 2026-12-02 05:00: function{}() with total{}() gives exactly one
+value at every argument, kk:t465-total-with-function's settled point, reaching hooked symbols) does not decide t529's
+point: each of its three readings takes s2n, s2b and s2v as total functions (t529 (1)), and its
+no-model reading arises from that totality, total forbidding "no value" where the token of a text
+that is no literal is no element of the sort ((4), its second reading). So (e) is a premise the
+readings share, not a choice among them. So the strict end is open on
+kk:t529-string2token-hooked-sort beside t400 (below), and the end above is the [default_end] under
+both decided defaults.
+Here the final term T is the c-term above, headed by c.
+The count of the final term (T400K3, 2026-12-02; k-rust-a8's rulings of 2026-12-01 23:20, BYTES2
+narrowed, and 2026-12-02 07:15, with kk:t423-unstated-fact-conditional-end (7)'s pair). The final
+term T the run reaches by a step is headed by a symbol kk:t400-ctor-functional's reader's test selects
+([ruling.kore] (3): a symbol sentence at a result sort other than SortK{}, none of the attributes it
+excludes), and the one sentence that bounds that head's count from above is its written one-value
+axiom (t400 [ruling.kore] (1), (4)): no unit law, equation or other sentence of the text bounds it,
+and the head carries no functional{}(), so kk:t397-functional-attribute-alone's point is not met at
+it and t400's point parts the end without t397's. Under t400's at-least-one the axiom keeps its
+at-least part alone, so T may denote two elements v1 and v2. Take two models that agree on every
+symbol, with T = {v1, v2}: in one the step into T reaches v1 alone, in the other v2 alone. Each
+satisfies every sentence that stands under at-least-one (the at-least parts, the apart and one-way
+axioms, each rewrite axiom, which asks for a successor in its right side, and the closure, which
+steps only into a right side), their finals differ, and every pattern without \next or \rewrites
+denotes the same set in both. So no pattern list gives the finals in every model, and the strict end
+is open on kk:t400-ctor-functional. Under one-value, the registry's decided default (parameter
+constructor-term-value-count), the end is the finals above, the [default_end] below. This paragraph
+is the same in every control T400K3 opens on t400 at a final reached by a step.
 '''
 
 [[end]]
-defaults = { string-to-token-no-element = "unnamed-element" }
+open = ["kk:t529-string2token-hooked-sort", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { string-to-token-no-element = "unnamed-element", constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(\dv{SortN{}}("7"), \dv{SortN{}}("7"), Lbls2n{}(\dv{SortT{}}("abc")), \dv{SortB{}}("true"), Lbls2b{}(\dv{SortT{}}("maybe")), \dv{SortV{}}("x1"), Lbls2v{}(\dv{SortT{}}("1x")))''']

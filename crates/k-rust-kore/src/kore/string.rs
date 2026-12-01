@@ -51,8 +51,8 @@ impl LiteralEncoding {
     /// only: that sort is no byte sort (its kind is its hook's), its values are its texts, and
     /// one byte per code point is injective on code points up to U+00FF and decoded the same
     /// way, so the texts and their identities are kept. A text there with a code point above
-    /// U+00FF is a value of that sort but is refused here, as at the hooked sort; reading it
-    /// needs an encoding chosen by the sort's hook.
+    /// U+00FF is stored wide ([`KoreString::wide`]), as at the hooked sort, and is a value of
+    /// that sort; at the hooked sort it names no byte array.
     pub fn of_domain_value(sort: &Sort) -> Self {
         match sort {
             Sort::Application { name, arguments }
@@ -81,8 +81,10 @@ impl LiteralEncoding {
     /// value; for `Utf8` its UTF-8 reading, by [`text_from_bytes`] if it is not UTF-8.
     pub fn code_points(self, value: &KoreString) -> String {
         match self {
-            Self::Bytes => value.as_bytes().iter().copied().map(char::from).collect(),
-            Self::Utf8 => match value.as_utf8() {
+            Self::Bytes if !value.is_wide() => {
+                value.as_bytes().iter().copied().map(char::from).collect()
+            }
+            Self::Bytes | Self::Utf8 => match value.as_utf8() {
                 Ok(text) => text.to_owned(),
                 Err(_) => text_from_bytes(value.as_bytes()),
             },
@@ -134,8 +136,10 @@ pub fn unquote(input: &str) -> Result<KoreString, StringError> {
     unquote_as(input, LiteralEncoding::Utf8)
 }
 
-/// The code points of the literal `input` stored by `encoding`; in a `Bytes` literal a code point
-/// above U+00FF is an error, since it names no byte.
+/// The code points of the literal `input` stored by `encoding`. A `Bytes` literal holding a code
+/// point above U+00FF, which names no byte, is a string all the same, and a `\dv` of any string
+/// is KORE: it is stored wide ([`KoreString::wide`]), and the `BYTES` domain, not the reader,
+/// finds that it names no byte array.
 ///
 /// A character outside printable ASCII written as itself, a control character (C0 or DEL) as much
 /// as one at or above U+0080, is read as that code point, though the string literal grammar
@@ -143,11 +147,25 @@ pub fn unquote(input: &str) -> Result<KoreString, StringError> {
 /// where it stands ([`KoreString::raw_written`]), the printer writes it back as itself
 /// ([`spelled_as`]), and the text's validity names it (kk:t807 for a control character, kk:t492
 /// for the rest), so reading stays total. Lexical faults are still refused: a missing quote, an
-/// unknown, truncated or malformed escape, an escape naming no Unicode scalar value, and a code
-/// point above U+00FF in a `Bytes` literal.
+/// unknown, truncated or malformed escape, and an escape naming no Unicode scalar value.
 pub fn unquote_as(input: &str, encoding: LiteralEncoding) -> Result<KoreString, StringError> {
-    unquote_reporting(input, encoding, &mut |_| {})
+    match unquote_reporting(input, encoding, &mut |_| {}) {
+        Err(StringError {
+            message: ABOVE_A_BYTE,
+            ..
+        }) => {
+            let text = unquote_reporting(input, LiteralEncoding::Utf8, &mut |_| {})?;
+            let raw = text.raw_written().to_vec();
+            let wide = KoreString::wide(text.as_utf8().expect("a Utf8 literal is stored as UTF-8"));
+            Ok(wide.written_with_raw(raw))
+        }
+        read => read,
+    }
 }
+
+/// The refusal [`unquote_reporting`] gives a `Bytes` literal at a code point above U+00FF, on
+/// which [`unquote_as`] reads it wide.
+const ABOVE_A_BYTE: &str = "code point above U+00FF in a Bytes literal";
 
 /// The letter of each escape the literal `input` writes (`n`, `x`, `U`; one of
 /// [`NAMED_ESCAPES`]' letters or [`HEX_ESCAPES`]'), in order, read as [`unquote`] reads the
@@ -188,7 +206,7 @@ fn unquote_reporting(
         }
         LiteralEncoding::Bytes => u8::try_from(u32::from(character))
             .map(|byte| result.push(byte))
-            .map_err(|_| error(at, "code point above U+00FF in a Bytes literal")),
+            .map_err(|_| error(at, ABOVE_A_BYTE)),
     };
     let mut offset = 0;
     // Each character outside printable ASCII written as itself, at the payload offset of its
@@ -278,12 +296,13 @@ fn write_literal(value: &KoreString, encoding: LiteralEncoding, raw: &[(usize, c
         }
     };
     match encoding {
-        LiteralEncoding::Bytes => {
+        LiteralEncoding::Bytes if !value.is_wide() => {
             for (offset, byte) in value.as_bytes().iter().enumerate() {
                 push(&mut result, offset, char::from(*byte));
             }
         }
-        LiteralEncoding::Utf8 => match value.as_utf8() {
+        // A wide `Bytes` value stores the UTF-8 of its code points (`KoreString::wide`).
+        LiteralEncoding::Bytes | LiteralEncoding::Utf8 => match value.as_utf8() {
             Ok(text) => text
                 .char_indices()
                 .for_each(|(offset, character)| push(&mut result, offset, character)),

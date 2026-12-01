@@ -13,8 +13,10 @@
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   The symbols' facts. functional{}() states one value of each constructor under
 #   kk:t397-functional-attribute-alone's decided default functional-axiom, and constructor{}() makes the
-#   constructors of a sort pairwise apart under kk:t396-ctor-attribute-alone's decided default
-#   constructors-for-sort; so go and every r-term are apart.
+#   constructors of a sort pairwise apart under every reading of kk:t396-ctor-attribute-alone (its reason
+#   (4): no sentence of the theory equates two constructor terms here, f's equation having f, which
+#   carries no constructor{}(), at the top of its left side); so a and c are apart, and go and every
+#   r-term are apart.
 #   At f(c). The equation's premise fails at c (a and c are apart), so no equation applies:
 #   kk:t13-fn-no-equation's point, decided rest (parameter function-application-without-equation;
 #   KDEFAULTS, k-rust-a8's ruling (A) of 2026-11-27). The application stays as written, a residual that

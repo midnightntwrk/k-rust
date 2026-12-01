@@ -1573,6 +1573,52 @@ fn equation_has_requires(pattern: &kore::Pattern) -> bool {
     }
 }
 
+/// Whether the equation `pattern`, an axiom carrying the axiom attribute `anywhere{}()`, is one
+/// kk:t818-kore-anywhere-apart's readings speak of, by the words of its (7): an anywhere
+/// equation "with no requires whose two sides are built from" symbols "with no assoc, comm,
+/// idem, unit or overload attribute" and variables. So it has no requires clause
+/// ([`equation_has_requires`]), and every symbol it applies, the head of its left side, the
+/// arguments its memberships bind and its right side, is declared in `symbols`, carries none of
+/// `assoc{}()`, `comm{}()`, `idem{}()` and `unit{}()` ([`AlgebraicAxioms`]) and is named by no
+/// `overload{}()` axiom attribute (`SymbolAttributes::overload_family`, read before this), nor
+/// declared `function{}()`. A domain value is no symbol and is in the scope: it is a ground
+/// constant of its sort, two distinct ones denote distinct elements (kk:t405-hook-attribute
+/// (D)), and the congruence stays syntactic over them. Elsewhere the congruence the entry
+/// describes is not the one the text's equations generate under those attributes' axioms, and
+/// the entry rules nothing (its (7), kk:t816-anywhere-production-apart's "others are not ruled
+/// here").
+///
+/// The function symbols are out of the scope (its (7), as amended by k-rust-a8's ruling of
+/// 2026-12-01: the scope's symbols are the anywhere symbol, the sort's constructors and domain
+/// values). The readings speak of "two ground terms built from" the anywhere symbol "and the
+/// sort's constructors"; a function application's element is fixed by the function's own
+/// equations, which may give it the value of other terms, so where a side applies a function
+/// which terms the anywhere equations relate depends on those equations, and the congruence
+/// the anywhere equations alone generate does not fix it. No sentence states it there.
+fn anywhere_equation_in_apart_scope(
+    pattern: &kore::Pattern,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> bool {
+    if equation_has_requires(pattern) {
+        return false;
+    }
+    let mut in_scope = true;
+    k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+        if let kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } = node
+        {
+            in_scope &= symbols
+                .get(&Name::from(symbol.name.as_str()))
+                .is_some_and(|symbol| {
+                    symbol.attributes.algebraic_axioms().is_empty()
+                        && symbol.attributes.overload_family.is_none()
+                        && !symbol.attributes.declares_function()
+                });
+        }
+    });
+    in_scope
+}
+
 /// [`equation_left_heads`] below the axiom's `\forall` prefix.
 fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     match pattern {
@@ -4274,9 +4320,11 @@ impl BackendDefinition {
         // equate no two applications of a symbol, and the simplifications.
         let mut equated = BTreeSet::new();
         // The heads of the equations that carry the axiom attribute `anywhere{}()`, and those of
-        // such equations with a requires clause (kk:t818-kore-anywhere-apart's scope, its (7)).
+        // such equations outside kk:t818-kore-anywhere-apart's scope, its (7): one with a
+        // requires clause, or one whose sides apply a function or a symbol with an algebraic or
+        // overload attribute ([`anywhere_equation_in_apart_scope`]).
         let mut anywhere_heads = BTreeSet::new();
-        let mut conditioned_anywhere_heads = BTreeSet::new();
+        let mut unscoped_anywhere_heads = BTreeSet::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4292,8 +4340,8 @@ impl BackendDefinition {
                 {
                     equation_left_heads(pattern, &mut equated);
                     if attributes.has(KoreAttribute::Anywhere) {
-                        if equation_has_requires(pattern) {
-                            equation_left_heads(pattern, &mut conditioned_anywhere_heads);
+                        if !anywhere_equation_in_apart_scope(pattern, &symbols) {
+                            equation_left_heads(pattern, &mut unscoped_anywhere_heads);
                         } else {
                             equation_left_heads(pattern, &mut anywhere_heads);
                         }
@@ -4305,7 +4353,7 @@ impl BackendDefinition {
             if symbol.attributes.declares_injective() && !equated.contains(name) {
                 Arc::make_mut(symbol).attributes.injective_unequated = true;
             }
-            if anywhere_heads.contains(name) && !conditioned_anywhere_heads.contains(name) {
+            if anywhere_heads.contains(name) && !unscoped_anywhere_heads.contains(name) {
                 Arc::make_mut(symbol).attributes.anywhere_equated = true;
             }
             if symbol.attributes.declares_constructor()

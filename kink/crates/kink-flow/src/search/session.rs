@@ -193,6 +193,43 @@ pub(crate) fn run_session(
         }
         annotated(document)
     };
+    // A selection makes or reads the baselines of its own programs alone (a8, 2026-12-02: a
+    // `--program` confirmation of one kill is one program's work, not the corpus's): from here on
+    // the run is the run of a corpus that holds the selected programs only. The one corpus fact a
+    // cell rests on beyond its own program is the floor of polls, `P_max`, the largest baseline
+    // polls of the comparable programs ([`poll_floor`]); here it is the selection's, at most the
+    // corpus's, so each mutant's bound `max(work_factor × P, P_max)` is at most a full run's. A
+    // cut is never a kill and polls are deterministic, so a kill under the smaller bound is the
+    // full run's kill and a decided not-killed the full run's too; only a run the smaller bound
+    // cuts may be undecided on the selection where a full run decides. The document states the
+    // floor and what it was taken over (`poll_floor_over`). No record is keyed by the floor (each
+    // names the bound its run was made under, `outcomes::RunPolls::serves`), so a cell of a
+    // selection never serves a request it does not answer, and a run of a selection writes no
+    // lock and composes into none (`crate::compose`).
+    let outside = selection.as_ref().map(|ids| {
+        manifest
+            .programs
+            .iter()
+            .filter(|program| !ids.contains(&program.id))
+            .map(|program| program.id.clone())
+            .collect::<BTreeSet<_>>()
+    });
+    let narrowed;
+    let manifest = match &selection {
+        Some(ids) => {
+            narrowed = FlowManifest {
+                programs: manifest
+                    .programs
+                    .iter()
+                    .filter(|program| ids.contains(&program.id))
+                    .cloned()
+                    .collect(),
+                ..manifest.clone()
+            };
+            &narrowed
+        }
+        None => manifest,
+    };
     // The killer record is an input: read after the manifest and the list decode, before
     // admission; one that does not decode refuses the run, as a list that does not decode does,
     // with or without `--locked`.
@@ -413,6 +450,7 @@ pub(crate) fn run_session(
     // the waived ones ([`Search::waived_order`]); every candidate stays a candidate, so the floor
     // of polls, the stop sets and the tests are the full run's.
     let chosen = selection.as_ref().map(|ids| Selection {
+        outside: outside.clone().unwrap_or_default(),
         candidates: candidates
             .iter()
             .enumerate()
@@ -882,7 +920,7 @@ pub(crate) fn run_session(
             }
             search.fill_projections(&mut row);
             if search.selection.is_some() {
-                on_selection(&mut row, !search.candidates.is_empty());
+                on_selection(&mut row);
             }
             row["action"] = json!(
                 front
@@ -1046,6 +1084,12 @@ pub(crate) fn run_session(
     // corpus's largest baseline polls.
     document["work_factor"] = json!(manifest.budget.work_factor);
     document["poll_floor"] = json!(search.floor);
+    // Over what the floor was taken: the corpus's comparable programs, or a selection's alone.
+    document["poll_floor_over"] = json!(if search.selection.is_some() {
+        "selection"
+    } else {
+        "corpus"
+    });
     if let Some(part) = &list_part {
         document[crate::compose::SELECTION] = part.clone();
     }
@@ -1732,14 +1776,21 @@ pub(crate) fn program_selection(
 }
 
 /// Why a selection of programs cannot be asked with `schedule`, `mode` and `--locked`: it selects
-/// the cells of `run --full`; `--verify` re-proves every valid record, of every program; and
-/// `--locked` compares the lock with a run of the whole corpus, which a selection does not make.
+/// the cells of `run --full`, or under `--baselines-only` the baselines run; `--verify` re-proves
+/// every valid record, of every program; and `--locked` compares the lock with a run of the whole
+/// corpus, which a selection does not make.
 #[must_use]
 pub fn selection_conflict(
     schedule: ScheduleMode,
     mode: RunMode,
     locked: bool,
 ) -> Option<&'static str> {
+    const LOCKED: &str = "--locked compares the lock with a run of the whole corpus, and a run on \
+                          a selection of programs decides no whole-corpus verdict: drop --locked \
+                          or the selection";
+    if mode == RunMode::BaselinesOnly {
+        return locked.then_some(LOCKED);
+    }
     if schedule != ScheduleMode::Full {
         return Some(
             "--program and --programs-from select the programs of run --full, the cells of its \
@@ -1753,10 +1804,7 @@ pub fn selection_conflict(
         );
     }
     if locked {
-        return Some(
-            "--locked compares the lock with a run of the whole corpus, and a run on a selection \
-             of programs decides no whole-corpus verdict: drop --locked or the selection",
-        );
+        return Some(LOCKED);
     }
     None
 }
@@ -1776,20 +1824,18 @@ fn selection_refused(detail: &str, schedule: ScheduleMode) -> Value {
 
 /// A row of a run on a selection of programs, restated as of the selection: a mutation no selected
 /// program kills is [`NOT_KILLED_ON_SELECTION`], never `survived`, in its own status and under
-/// each listed projection, since a program left out might kill it; an empty O, where the corpus
-/// has comparable programs (`corpus_comparable`) but none is selected, is not the corpus error
-/// `no-comparable-program` but such a row, with reason [`NO_SELECTED_PROGRAM`]. A `timeout` or
+/// each listed projection, since a program left out might kill it; an empty O, where no selected
+/// program is comparable, is not the corpus error `no-comparable-program` (the run made no
+/// baseline of a program left out, so it does not know whether the corpus has one) but such a
+/// row, with reason [`NO_SELECTED_PROGRAM`]. A `timeout` or
 /// `unknown` that rests on the mutant's runs of the selected programs (`executed` lists some) is
 /// [`UNDECIDED_ON_SELECTION`] for the same reason, with the status those runs give as
 /// `selected_status` and its reason kept; one decided before any program runs (a mutant-scope
 /// failure, whose `executed` is empty) is the mutation's own and stays.
-pub(super) fn on_selection(row: &mut Value, corpus_comparable: bool) {
+pub(super) fn on_selection(row: &mut Value) {
     if row["status"] == "survived" {
         row["status"] = json!(NOT_KILLED_ON_SELECTION);
-    } else if corpus_comparable
-        && row["status"] == "error"
-        && row["reason"] == "no-comparable-program"
-    {
+    } else if row["status"] == "error" && row["reason"] == "no-comparable-program" {
         row["status"] = json!(NOT_KILLED_ON_SELECTION);
         row["reason"] = json!(NO_SELECTED_PROGRAM);
         row["detail"] = json!("no selected program has a comparable result");

@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4171-kdjsonk-t838-byte-order-mark.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c4104-kdjson1-t838-trailing-comma-invalid's (the JSON sorts' constructors' axioms and
+#   go's, d's and c's: apart, one-to-one, no junk); s2j, not total, gains no one-value axiom, so they state
+#   nothing of s2j(S). The text's three rewrite axioms are of one priority, none with a requires:
+#   (1) go => c(s2j(V)), V the String of a quotation mark, U+FEFF and a quotation mark; (2) go => c(s2j(B)),
+#   B the String of U+FEFF followed by null; (3) go => d. The sorts and symbols are read as at c1304.
+#   The values. By kk:t838-string2json-valid-text-grammar (4) (settled), U+FEFF is none of JSON's four
+#   whitespace code points and begins no token, so B, a byte order mark before the JSON text null, is no
+#   JSON text (t838's statement names String2JSON("\uFEFFnull"), no value; RFC 8259's permission to ignore
+#   a mark is a parser's, t838 (4), t475 (6)): s2j(B) denotes nothing, c of it nothing
+#   (kk:t10-fn-innermost (2)), and (2) gives go no successor (kk:t03-applied-rule-blocks (2)). Inside a
+#   string U+FEFF is a code point the string grammar admits unescaped (t838 (4), (7)), so V is a JSON text
+#   and s2j(V) one term no sentence names (t475 (2), (4)).
+#   The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), each final
+#   (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
+#   What this control tells. A reader that skips a leading byte order mark (the mutation
+#   t838-4-bom-whitespace-taken, U+FEFF read as whitespace) gives s2j(B) a value and ends
+#   {c(s2j(V)), c(s2j(B)), d}.
+
+[inputs]
+DEF = { "$file" = "c4171-kdjsonk-t838-byte-order-mark.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4171-KDJSONK-T838-BYTE-ORDER-MARK"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\\\\"\\\\ufeff\\\\\\\"\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -168,6 +168,26 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
+    /// kk:t800-mint-kore-width: the width a machine-integer sort `SortMInt{X}` has where no
+    /// literal reaches it, read from `X`'s name (`by-name`, the registry's default): `Int2MInt`,
+    /// `roundMInt`, `lengthMInt` and `size(L)` at their result sort, and `bitwidthMInt` over an
+    /// argument that is no literal (`builtin::mint::by_name`). The entry is not settled, so a
+    /// run records the reading in a default-mode scope and stops at it in a strict one.
+    pub const MINT_KORE_WIDTH: Self = Self::at("mint-kore-width");
+
+    /// kk:t468-rand-uuid-results: whether an application of a hooked symbol declared `function`
+    /// and not `total`, at which K's text states no value, has one (decided `rest`). Besides the
+    /// hooks the entry names, kk:t405-hook-attribute (14) routes here a hook K's text describes
+    /// nowhere at the instance's signature: krust reads it at `Int2MInt`, `roundMInt`,
+    /// `bitwidthMInt`, `lengthMInt` and `size(L)` at a sort that names no width
+    /// (`builtin::mint::undescribed_rest`, kk:t823-mint-no-width (9)), and where a `FLOAT` hook's
+    /// sentence has no referent at the operands (a NaN is no number, `domains.md`:1541), so that
+    /// only the declaration constrains the application (`builtin::declaration_reading`): a
+    /// default-mode run records `rest` and leaves the application unevaluated, its definedness
+    /// unknown; a strict run stops. At a symbol declared `total` the point is not met: the
+    /// application has exactly one value no sentence names (kk:t296-total-silent-hook).
+    pub const RANDOM_AND_UUID_RESULTS: Self = Self::at("random-and-uuid-results");
+
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
@@ -234,6 +254,14 @@ open_points! {
     /// the smallest positive finite value of `p1x1`, whose finite data are its two zeros
     /// (`builtin::float`).
     pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self::at("float-min-value-off-domain");
+
+    /// kk:t525-float-bounds-no-positive-datum, point thin-format-finite-data: which finite data
+    /// a format with a field of 1 has, the encoding premise of (3). Read by a two-format
+    /// arithmetic hook wherever a least format with a field of 1 holding both operands takes part
+    /// in finding the one-format result a datum of every format holding both
+    /// (`builtin::float`'s `EveryHoldingFormat::through_a_thin_format`; a8's rulings (1) and (2),
+    /// 2026-12-02).
+    pub const FLOAT_THIN_FORMAT_FINITE_DATA: Self = Self::at("float-thin-format-finite-data");
 
     /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
     /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
@@ -476,9 +504,12 @@ open_points! {
     /// NaN is, of either format krust computes (`builtin::float`), read with neg-nan, which
     /// decides only that it is a NaN of the operand's format. Its sign, and whether it is the
     /// element the format's NaN literal names (kk:t90-float-literal-forms (3)), are the
-    /// interpretation's (`rest`). krust's own value there is that
-    /// element ([`SIGN_KEPT`], a krust pick): a default-mode run takes it and records it, a
-    /// strict run stops, and work in no scope withholds.
+    /// interpretation's (`rest`, the entry's one reading). A default-mode run takes `rest` and
+    /// records it, the application left unevaluated, a NaN no sentence names
+    /// (`builtin::Stated::Unnamed`); a strict run stops, and work in no scope withholds. Moved:
+    /// krust's own pick `sign-kept`, the element the format's NaN literal names, was taken here
+    /// until a8's ruling of 2026-12-01 (a NaN whose datum the row leaves unnamed is given
+    /// unnamed), and nothing takes it now: it is no pick of krust's.
     pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self::at("float-nan-sign-after-negation");
 
     /// kk:t90-float-literal-forms, point nan-literal-sign: the sign of the NaN a NaN literal
@@ -509,6 +540,31 @@ open_points! {
     pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
         Self::at("float-inexact-arithmetic-rounding");
 
+    /// kk:t725-float-exp-sin-cos-atan, (4)'s point: `expFloat`, `sinFloat`, `cosFloat` and
+    /// `atanFloat` at a finite nonzero operand of a format krust reads, whose real value is
+    /// irrational and so the value of no datum (`builtin::float`). The registry decides the row's
+    /// default [`NEAREST_EVEN`], the datum nearest that value, which krust has no evaluator for:
+    /// a default-mode run records it and leaves the application unevaluated, defined, as the
+    /// unsupported hook (`builtin::UnsupportedHookReason::ValueUncomputed`); `unnamed` gives the
+    /// one value a `total` declaration gives, which no text names, and states none at a symbol
+    /// declared a function alone.
+    pub const FLOAT_EXP_SIN_COS_ATAN_ROUNDING: Self = Self::at("float-exp-sin-cos-atan-rounding");
+
+    /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
+    /// asked at two finite operands of one format, not negative and not both zero, whose angle
+    /// differs between the two orders (`builtin::float`). The registry decides the row's default
+    /// [`ORDINATE_FIRST`].
+    pub const ATAN2_ARGUMENT_ORDER: Self = Self::at("atan2-argument-order");
+
+    /// kk:t532-float-atan2, point irrational-angle: `atan2Float` where the angle the order names
+    /// at two finite operands of one format, not negative and not both zero, is irrational, so
+    /// the value of no datum (`builtin::float`). The registry decides the row's default
+    /// [`NEAREST_EVEN`], the datum nearest the angle, which krust has no evaluator for: a
+    /// default-mode run records it and leaves the application unevaluated, defined, as the
+    /// unsupported hook (`builtin::UnsupportedHookReason::ValueUncomputed`); `rest` gives some
+    /// value or none.
+    pub const FLOAT_ATAN2_IRRATIONAL_ROUNDING: Self = Self::at("float-atan2-irrational-rounding");
+
     /// kk:t809-float-rem-special-operands, point zero-result-sign: `%Float` over a finite
     /// dividend and a finite nonzero divisor of one format krust reads exactly whose remainder
     /// `f - n*g` is 0 (`6.0 %Float 3.0`, `0.0 %Float 3.0`), which both zeros have
@@ -535,6 +591,16 @@ open_points! {
     /// (`builtin::float`): [`NAN_OPERAND_NO_VALUE`] gives no value, [`NAN_OPERAND_NAN`] the
     /// format's NaN.
     pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
+
+    /// kk:t837-float-arith-nan-operand: `+Float`, `-Float`, `*Float`, `/Float` and `^Float` with
+    /// a NaN operand, two operands of one format, but `NaN /Float 0.0` and `NaN /Float -0.0`,
+    /// which stay [`Self::FLOAT_ZERO_DIVISOR`]'s (the entry's (5)) (`builtin::float`). No
+    /// sentence names a value there or writes its absence: [`NAN_PROPAGATES`], the registry's
+    /// default, gives a NaN of the operands' format, [`NAN_NO_VALUE`] no value, and
+    /// [`UNIT_POWER_ONE`] 1.0 of the format at `^Float`'s unit pairs. At two formats the
+    /// application reads this point and [`Self::FLOAT_ARITH_MIXED_FORMATS`] for the result's
+    /// format (a8's ruling, 2026-12-01).
+    pub const FLOAT_ARITH_NAN_OPERAND: Self = Self::at("float-arith-nan-operand");
 
     /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
     /// `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) at two operands of different formats, which no sentence gives a result
@@ -1162,8 +1228,8 @@ impl Parameter {
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
     /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
     /// ([`Self::records`]) that its choice does not admit, or a name of krust's own at the row
-    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row, [`SIGN_KEPT`] at
-    /// float-nan-sign-after-negation), at a row whose choice gives `rest`. A default-mode run
+    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row), at a row whose choice gives
+    /// `rest`. A default-mode run
     /// takes such a pick and records it ([`answer`]); being no registry decision, it is not
     /// decided (`k_rust::backend::proving::is_decided`). A strict run stops there, and work that
     /// must hold in every reading withholds, as at any `rest`.
@@ -1285,14 +1351,6 @@ pub(crate) const REST: &str = "rest";
 /// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
 /// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
-/// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
-/// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
-/// `--Float` of a NaN gives that format's one NaN, the element its NaN literal names, with that
-/// element's sign. The name says what krust computes and is recorded so that an explanation
-/// names the row; it claims no agreement with an alternative the catalogue or the registry
-/// names, which only a measurement of krust's behaviour shows. No reading of the entry
-/// ([`KRUST_OWN_PICKS`], [`Parameter::krust_pick`]).
-pub(crate) const SIGN_KEPT: &str = "sign-kept";
 /// kk:t90-float-literal-forms' reading `one-positive-nan` (point nan-literal-sign): the one NaN
 /// of a format, which every NaN literal of it names whatever its spelling (settled by the entry,
 /// (3)), has a positive sign.
@@ -1319,11 +1377,8 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         row: None,
         name: UNSPECIFIED,
     },
-    // `--Float` of a NaN, the format's one NaN.
-    OwnPick {
-        row: Some(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION.parameter),
-        name: SIGN_KEPT,
-    },
+    // Moved: `sign-kept` at float-nan-sign-after-negation, `--Float` of a NaN as the format's
+    // NaN literal's element, was one; nothing takes it since a8's ruling of 2026-12-01.
 ];
 /// The registry's decided default at float-literal-above-range (kk:t90-float-literal-forms,
 /// `out-of-range-literal`), the entry's reading `overflow-to-infinity`: a Float literal above
@@ -1345,8 +1400,26 @@ pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 ///   input's sign;
 /// - float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): an inexact `+Float`,
 ///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
-///   same way in that format, the overflow and underflow taking the exact result's sign.
+///   same way in that format, the overflow and underflow taking the exact result's sign;
+/// - float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan): `expFloat`, `sinFloat`,
+///   `cosFloat` and `atanFloat` at a finite nonzero operand are the datum of its format nearest
+///   the irrational real value;
+/// - float-atan2-irrational-rounding (kk:t532-float-atan2, point irrational-angle): `atan2Float`
+///   at an irrational angle is the datum of the operands' format nearest it.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t525-float-bounds-no-positive-datum's reading `ieee-encoding`, the registry's default at
+/// float-thin-format-finite-data: a thin format's finite data are those of IEEE 754's binary
+/// encoding at its widths (p1x1's its zeros, p2x1's its zeros and ±1).
+#[cfg(test)]
+pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
+/// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
+/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
+/// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
+#[cfg(test)]
+pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
+/// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
+/// four has the one value its total declaration gives, which no sentence names.
+pub(crate) const UNNAMED: &str = "unnamed";
 /// kk:t809-float-rem-special-operands' reading `positive-zero`, of zero-result-sign: "Every zero
 /// remainder is the positive zero of the operands' format".
 pub(crate) const POSITIVE_ZERO: &str = "positive-zero";
@@ -1377,6 +1450,16 @@ pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
 /// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
 /// operand is a NaN of the operands' format".
 pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
+/// kk:t837-float-arith-nan-operand's reading `nan-propagates`, the registry's default at
+/// float-arith-nan-operand: at a NaN operand, two operands of one format, `+Float`, `-Float`,
+/// `*Float`, `/Float` and `^Float` give "a NaN of the operands' format", which NaN datum not said.
+pub(crate) const NAN_PROPAGATES: &str = "nan-propagates";
+/// kk:t837-float-arith-nan-operand's reading `nan-no-value`: at a NaN operand the five
+/// "denote nothing".
+pub(crate) const NAN_NO_VALUE: &str = "nan-no-value";
+/// kk:t837-float-arith-nan-operand's reading `unit-power-one`: as [`NAN_PROPAGATES`] but at the
+/// unit pairs of `^Float`, so a NaN at `+Float`, `-Float`, `*Float` and `/Float`.
+pub(crate) const UNIT_POWER_ONE: &str = "unit-power-one";
 /// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
 /// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
 /// other operations kk:t145-float-arith-two-formats names) over two
@@ -1510,6 +1593,13 @@ pub(crate) const FUNCTIONAL_AXIOM: ParameterReading =
 /// constructor no written sentence states one value of ([`rests_on_constructor_one_value`]).
 pub(crate) const ONE_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
+/// kk:t400-ctor-functional's reading `at-least-one`, the alternative to [`ONE_VALUE`]: a
+/// constructor term denotes at least one element, and may denote several (the entry's
+/// [ruling.kore] (4)). Taken only where a scope's named readings name it
+/// ([`reads_constructor_at_least_one`]). No run can name it yet: krust's other sites at the
+/// point compute by [`ONE_VALUE`], so [`NamedReadings::from_ids`] refuses it (`NoCodePath`).
+pub(crate) const AT_LEAST_ONE: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "at-least-one");
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
 /// zero or a negative field is as `rest` leaves it.
@@ -1992,6 +2082,16 @@ impl NamedReadings {
         }
         readings.sort();
         Ok(Self(readings.into()))
+    }
+
+    /// The named readings `readings`, one per parameter, without asking whether krust's code
+    /// takes each ([`Self::from_ids`] refuses one it has no path for): for a unit test of a
+    /// site prepared for a reading no run can name yet.
+    #[cfg(test)]
+    pub(crate) fn unchecked(readings: &[ParameterReading]) -> Self {
+        let mut readings = readings.to_vec();
+        readings.sort();
+        Self(readings.into())
     }
 
     /// The readings, sorted, one per parameter.
@@ -3168,6 +3268,26 @@ pub(crate) fn value_count_decides_symbolically(reading: ValueCountReading) -> bo
     }
 }
 
+/// Whether the innermost scope's named readings name [`AT_LEAST_ONE`], asking and recording
+/// nothing: there a constructor term's count is that reading's, and a query that names each
+/// occurrence of such a term apart is the reading's own query (`smt::Occurrences::Fresh`).
+/// Work no run answers with (a withholding scope, whose named readings are none) names none.
+#[must_use]
+pub(crate) fn names_constructor_at_least_one() -> bool {
+    named_reading(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT) == Some(AT_LEAST_ONE.reading)
+}
+
+/// Whether work whose answer rests on [`AT_LEAST_ONE`] takes it: only where the innermost
+/// scope's named readings name it ([`names_constructor_at_least_one`]), in either mode, and the
+/// scope records it ([`answer`]). Elsewhere false, asking nothing: the registry's choice is
+/// [`ONE_VALUE`], and a scope that does not name the reading neither takes it nor stops at it
+/// here, the caller keeping an answer that holds in every reading.
+#[must_use]
+pub(crate) fn reads_constructor_at_least_one() -> bool {
+    names_constructor_at_least_one()
+        && answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, &[AT_LEAST_ONE]) == Answer::Read
+}
+
 /// Whether work that uses the one way of a symbol whose one way rests on `injective{}()` alone
 /// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`: two applications at
 /// arguments of which some pair is apart are apart, and `f(s̄) = f(t̄)` with one side defined is
@@ -3251,9 +3371,9 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
 ) -> Option<OpenPoint> {
-    count.readings().find_map(|reading| {
-        (value_count_answer(reading) == Answer::Open).then(|| reading.point())
-    })
+    count
+        .readings()
+        .find_map(|reading| (value_count_answer(reading) == Answer::Open).then(|| reading.point()))
 }
 
 thread_local! {
@@ -3382,6 +3502,21 @@ pub(crate) fn scope_key() -> Option<(ReadingMode, bool, u64)> {
     })
 }
 
+/// Whether the innermost scope answers each point its work meets by a reading or a stop, and
+/// withholds none ([`Answer::Withhold`]): a run's scope (`answers_open`), or provisional work
+/// ([`provisionally`]), whose asks the enclosing run answers so or runs again where it does not.
+/// An outcome at a point that such work kept, its application left unevaluated, is the answer
+/// of the reading taken there, which the run records. `false` with no scope open, and in a
+/// withholding scope ([`ReadingScope::withholding`]), where such an outcome is a point left
+/// undecided.
+pub(crate) fn answers_every_point() -> bool {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .is_some_and(|record| record.answers_open || record.provisional.is_some())
+    })
+}
+
 /// Whether the named readings of the innermost run's scope take a reading of `reading`'s
 /// parameter other than `reading`: work that would rest on `reading` there does not, and is
 /// answered as at any point the run's named readings contradict ([`answer`]).
@@ -3468,13 +3603,84 @@ pub(crate) enum Answer {
 /// the run was not asked for, so the point is never read there: a run stops at it, and work that
 /// takes no reading withholds ([`answer_in`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
+    let decided = decided_at(point, readings, |parameter| {
+        SCOPE.with_borrow(|scope| {
+            scope
+                .as_ref()
+                .and_then(|record| record.named.reading_of(parameter))
+        })
+    });
+    answer_decided(point, decided, readings)
+}
+
+/// Whether `readings`, passed at `point`, are decided there ([`answer`]), where `named` gives a
+/// parameter's named reading, if any: `point`'s parameter is decided or named, and each reading
+/// is one its row's choice admits, krust's own pick, or the named one.
+fn decided_at(
+    point: OpenPoint,
+    readings: &[ParameterReading],
+    named: impl Fn(&str) -> Option<&'static str>,
+) -> bool {
+    (point.parameter().choice != Choice::Undecided || named(point.parameter).is_some())
         && readings.iter().all(|reading| {
             Parameter::listed(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            }) || named_reading(OpenPoint::listed(reading)) == Some(reading.reading)
+            }) || named(reading.parameter) == Some(reading.reading)
+        })
+}
+
+/// The point a stop at `point` names, where what `point` decides rests on `readings` and a
+/// scope of `mode` answering by `named` takes them not all ([`answer_in`]): the point whose
+/// reading the scope lacks. Where it takes `point`'s own reading, that is the first of
+/// `readings`, in the order the site passes them, that it does not take alone: a strict run
+/// granted kk:t145-float-arith-two-formats's `some-value` stops at `NaNf +Float 1.0` at
+/// float-arith-nan-operand, the row it was not granted, and granting that row is what lets it
+/// go on. Elsewhere, and where it takes each reading alone, it is `point`.
+fn halt_point(
+    mode: ReadingMode,
+    point: OpenPoint,
+    readings: &[ParameterReading],
+    named: &NamedReadings,
+) -> OpenPoint {
+    let taken = |reading: &ParameterReading| {
+        let alone = std::slice::from_ref(reading);
+        let decided = decided_at(OpenPoint::listed(reading), alone, |parameter| {
+            named.reading_of(parameter)
         });
-    answer_decided(point, decided, readings)
+        takes_in(mode, decided, alone, named)
+    };
+    let own_taken = readings
+        .iter()
+        .filter(|reading| reading.parameter == point.parameter)
+        .all(&taken);
+    if !own_taken {
+        return point;
+    }
+    readings
+        .iter()
+        .find(|reading| !taken(reading))
+        .map_or(point, OpenPoint::listed)
+}
+
+/// [`halt_point`] in the innermost scope, at `readings` as [`answer_readings_of`] takes them:
+/// the point a stop there names. `point` outside a scope, and where a reading is `None` (the
+/// point undecided, which no step reads).
+pub(crate) fn halt_point_of(
+    point: OpenPoint,
+    readings: &[(OpenPoint, Option<&'static str>)],
+) -> OpenPoint {
+    let Some(readings) = readings
+        .iter()
+        .map(|(of, reading)| reading.map(|reading| ParameterReading::of(*of, reading)))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return point;
+    };
+    SCOPE.with_borrow(|scope| {
+        scope.as_ref().map_or(point, |record| {
+            halt_point(record.mode, point, &readings, &record.named)
+        })
+    })
 }
 
 /// How the named readings `named` stand to `readings`, the readings a site passes at a point in
@@ -3601,6 +3807,31 @@ pub(crate) fn withdraw_stops(mark: StopMark) {
     }
 }
 
+/// Run `work`, a phase of a run outside its rule attempts (the decision of its start's facts or
+/// definedness), and poll the stops it recorded: its value, with the last point the run's scope
+/// stopped at during it, which the caller raises at the phase as an `open(<parameter>)` halt,
+/// so that no end is stated from work whose outcome may differ between the readings. A stop
+/// is recorded where the work read it as an undecided outcome and raised nothing (a definedness
+/// fold, a solver's domain, an apartness not taken), so the work went on; unpolled it is lost.
+///
+/// Where `refutes` says the value is a refutation, the stops are withdrawn and `None` is given:
+/// each such route reads the stop as no information about the point, so a refutation reached
+/// all the same rests on the rest of the work and holds in every reading, as a rule attempt's
+/// does (`rewrite::apply::apply_rule_reporting`).
+pub(crate) fn polled<T>(
+    work: impl FnOnce() -> T,
+    refutes: impl FnOnce(&T) -> bool,
+) -> (T, Option<OpenPoint>) {
+    let mark = stops();
+    let value = work();
+    if refutes(&value) {
+        withdraw_stops(mark);
+        return (value, None);
+    }
+    let point = stopped_since(&mark);
+    (value, point)
+}
+
 /// The number of points work on this thread answered so far: a cache of evaluations compares
 /// it before and after a piece of work and keeps none whose work answered a point, since a
 /// replay would neither take its readings in the serving scope nor stop where that scope stops
@@ -3719,6 +3950,10 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // (:65-71) and `dividend-sign` (:73-79), the point's only readings, each name a zero, and
     // each one's `value` is `{ zero-result-sign = "some" }`.
     OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
+    // Not float-exp-sin-cos-atan-rounding: its `unnamed` takes its one value from a declaration
+    // that is `total` (t725-float-exp-sin-cos-atan/entry.toml, (6)), so at a symbol declared a
+    // function alone that reading names none; a `total` declaration is read where it is met
+    // (`builtin::definedness_holds_in_every_reading`).
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -3788,7 +4023,7 @@ fn answer_in(
         record.used.extend(readings.iter().copied());
         Answer::Read
     } else if answers_open {
-        stop(record, point)
+        stop(record, halt_point(mode, point, readings, named))
     } else {
         Answer::Withhold
     }
@@ -4079,7 +4314,10 @@ mod tests {
                 assert_eq!(facts(false, true, true, functional), None);
             }
             assert_eq!(facts(true, constructor, false, true), Some(FunctionalAxiom));
-            assert_eq!(facts(true, constructor, false, false), Some(ConstructorOneValue));
+            assert_eq!(
+                facts(true, constructor, false, false),
+                Some(ConstructorOneValue)
+            );
         }
         assert_eq!(facts(false, true, false, true), Some(FunctionalAxiom));
         assert_eq!(facts(false, true, false, false), Some(ConstructorOneValue));
@@ -4195,7 +4433,6 @@ mod tests {
             IN_ORDER,
             REST,
             UNSPECIFIED,
-            SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
             NEAREST_FINITE,
@@ -4210,6 +4447,9 @@ mod tests {
             INFINITE_DIVISOR_DIVIDEND,
             NAN_OPERAND_NO_VALUE,
             NAN_OPERAND_NAN,
+            NAN_PROPAGATES,
+            NAN_NO_VALUE,
+            UNIT_POWER_ONE,
             SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,
@@ -4870,18 +5110,16 @@ mod tests {
         let total = Parameter::named("float-to-int-non-finite").expect("a registry row");
         assert!(total.krust_pick(UNSPECIFIED));
         assert!(!total.records(UNSPECIFIED));
-        // krust's own pick at float-nan-sign-after-negation, sign-kept (KRUST_OWN_PICKS): a
-        // pick, but no reading of the entry; and no pick of another row.
+        // float-nan-sign-after-negation gives `rest`, so krust's pick at every such row is one
+        // there; `sign-kept` is none (moved: it was krust's own pick there, KRUST_OWN_PICKS,
+        // which nothing takes since a8's ruling of 2026-12-01), being neither on that list nor
+        // a name the row records.
         let negation = Parameter::named("float-nan-sign-after-negation").expect("a registry row");
-        assert!(negation.krust_pick(SIGN_KEPT));
-        assert!(!negation.records(SIGN_KEPT));
+        assert!(negation.krust_pick(UNSPECIFIED));
+        assert!(!negation.krust_pick("sign-kept"));
+        assert!(!negation.records("sign-kept"));
         assert!(!negation.krust_pick(REST));
         assert!(!negation.krust_pick("sign-flips"));
-        assert!(
-            !Parameter::named("float-neg-nan")
-                .expect("a registry row")
-                .krust_pick(SIGN_KEPT)
-        );
         let decided = Parameter::named("rfind-direction").expect("a registry row");
         assert!(!decided.krust_pick(UNSPECIFIED));
         assert!(!decided.krust_pick(AT_OR_BEFORE));
@@ -5072,6 +5310,52 @@ mod tests {
             .as_slice()
         );
         assert!(NamedReadings::from_ids::<&str>(&[]).unwrap().is_empty());
+    }
+
+    /// A stop at a point whose answer rests on the readings of two rows names the row the run
+    /// lacks ([`halt_point`]): a strict run granted float-arith-mixed-formats's `some-value`
+    /// stops at float-arith-nan-operand, in its scope's record and in [`halt_point_of`], which
+    /// the halt's error reads. Contrasts differing in the grant alone: granted nothing, or the
+    /// second row alone, it stops at the first; granted both, it reads both and stops nowhere.
+    #[test]
+    fn a_stop_names_the_row_whose_reading_the_run_lacks() {
+        let format_point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let nan_point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
+        let some_value = parameter_reading!(OpenPoint::FLOAT_ARITH_MIXED_FORMATS, SOME_VALUE);
+        let propagates = parameter_reading!(OpenPoint::FLOAT_ARITH_NAN_OPERAND, NAN_PROPAGATES);
+        let readings = [
+            (format_point, Some(SOME_VALUE)),
+            (nan_point, Some(NAN_PROPAGATES)),
+        ];
+        let format_id = format_point.parameter().reading_id(SOME_VALUE);
+        let nan_id = nan_point.parameter().reading_id(NAN_PROPAGATES);
+        for (granted, stop) in [
+            (vec![], Some(format_point)),
+            (vec![format_id.as_str()], Some(nan_point)),
+            (vec![nan_id.as_str()], Some(format_point)),
+            (vec![format_id.as_str(), nan_id.as_str()], None),
+        ] {
+            let named = NamedReadings::from_ids(granted.as_slice()).unwrap();
+            let run = ReadingScope::enter_named(ReadingMode::Strict, named);
+            let halt = halt_point_of(format_point, &readings);
+            let answered = answer_readings_of(format_point, &readings);
+            match stop {
+                Some(stop) => {
+                    assert_eq!(answered, Answer::Open, "{granted:?}");
+                    assert_eq!(halt, stop, "{granted:?}");
+                    assert_eq!(run.opened(), Some(stop), "{granted:?}");
+                }
+                None => {
+                    assert_eq!(answered, Answer::Read, "{granted:?}");
+                    assert_eq!(run.opened(), None, "{granted:?}");
+                    let mut read = run.readings();
+                    read.sort();
+                    let mut both = vec![some_value, propagates];
+                    both.sort();
+                    assert_eq!(read, both, "{granted:?}");
+                }
+            }
+        }
     }
 
     /// A run under named readings takes their reading at a point they name in either mode, even

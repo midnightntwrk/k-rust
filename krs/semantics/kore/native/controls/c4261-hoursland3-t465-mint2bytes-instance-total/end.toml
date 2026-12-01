@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c4261-hoursland3-t465-mint2bytes-instance-total
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4261-HOURSLAND3-T465-MINT2BYTES-INSTANCE-TOTAL"
+argument = '''
+The text: c3941-bytes1-t473-mint2bytes-rest-defined's, with m2b declared at one sort parameter W:
+m2b{W} is hooked MINT.MInt2bytes at (M{W}) : B with function{}() and total{}(), and no axiom states
+that m2b has a value, at any instance or as a schema. The rewrite axioms are go =>
+c(m2b{SixtyFour}(1p64)) and c(X) => d. The run starts at go.
+The instance. A declaration with sort parameters is one operation for each assignment of sorts to its
+parameters, and its instance at sorts Ss is the symbol a declaration without sort parameters at those
+sorts is (kk:t454-sort-parametric-hook-signature (1)). So m2b{SixtyFour} is c3941's m2b: hooked
+MINT.MInt2bytes at (M{SixtyFour}) : B. Its attributes sit on the declaration, that is, on every member
+of the family; nothing in the text restricts them to some instances.
+The value of m2b{SixtyFour}(1p64). kk:t473-mint-bytes-conversion (settled) (2): at width 64 no
+sentence states MInt2Bytes's value and none names one. Whether the application has one is the text's
+own declaration's: function{}() with total{}() gives the symbol exactly one value at every argument
+(kk:t465-total-with-function, settled; function{}() the upper bound, total{}() the lower), read
+through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, keyed on the attribute strings and the
+signature, never on whether a hook is present (k-rust-a8's existence basis (e), 2026-12-02 05:00).
+Since the attributes are the family's, that holds at the instance m2b{SixtyFour}, as it holds at
+c3941's m2b. So m2b{SixtyFour}(1p64) is one Bytes v that no sentence names, kk:t296-total-silent-hook's
+point at a total hooked symbol, not kk:t468-rand-uuid-results's, which takes a hooked function that
+is not total (kk:t405-hook-attribute (14)).
+The steps. go's one successor is c(v); c(X) => d gives c(v) the successor d, final (no left side
+holds d): the finals are {d}. go's right side always has a value, so kk:t03-applied-rule-blocks does
+not part the end, and d does not hold the application, so no condition stands beside it.
+The counts of go, c and d are c3941's (k-rust-a8's BYTES2 ruling as narrowed, 2026-12-01 23:20, and
+its ruling on t400 with t397, 2026-12-02 07:15): kk:t400-ctor-functional's test selects them, their
+written one-value axioms' at-most part stands under one-value only, and under at-least-one it is set
+aside. Two models alike in every symbol's interpretation, d denoting two elements d1 and d2, c(v)'s
+element stepping to d1 alone in one and to both in the other (c(X) => d asks a successor in d, not
+every element of it), have the finals {d1} and {d1, d2}, while every pattern without \next,
+\rewrites or \mu denotes one set in both: t423 (7)'s pair, so at-least-one parts the end. go, c and d
+carry functional{}(), which under kk:t397-functional-attribute-alone's default functional-axiom
+states the bound the erratum sets aside; the end parts only where both points take their non-default
+readings, so the strict end is open on kk:t400-ctor-functional and kk:t397-functional-attribute-alone
+(by c126's test, a8 2026-12-02 07:15). t468 and t03 are not open: m2b{SixtyFour}(1p64)'s existence is
+t465's, settled.
+The end under t400's one-value and t397's functional-axiom: {d}.
+What this control tells. It is c3941 at an instance. Reading t465's one-value fact only where the
+symbol is applied at no sort arguments (mutation t465-instance-unread: oneValueAt at an instance of
+a total function's declaration with no functional{}() and no written sentence states no one-value
+fact) sends m2b{SixtyFour}(1p64)'s existence to t468's rest, and the end is the conditioned final
+\and(d, \ceil(m2b{SixtyFour}(1p64))), which is not this end. Reading the attributes at no hooked
+symbol (t465-hooked-left-out-taken) does the same. Reading no value where the fact is stated
+(t296-declared-none-unread) gives {}.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

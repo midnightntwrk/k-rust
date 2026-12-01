@@ -22,10 +22,12 @@ native/controls/c182-t13-residual-in-successor. The text has models with g(a) = 
 says nothing at a, and e40 fixes f alone), so no final names g(a)'s element.
 What this control tells (AUDIT5). equation-read-as-right-head-equality (MUTATIONS.toml) would read
 e50 as an equality of g too, g(X) = f(X0); at a that would give g(a) = f(a) = c, a final r(c) that
-holds in some models only, against the residual end. Measured (krust 48414cea98 krun of the mutant's
-own kcompile on mac-worker, answer.ts --expect), the mutant gives this end: e50's right side is in
-kompile's form \and(g(X), \top), no application, so the mutant holds no equality of g here (its
-addEquality's [owise], by reading). The control pins kore.k's residual end and kills nothing.
+holds in some models only, against the residual end. e50's right side is in kompile's form
+\and(g(X), \top), which denotes what g(X) does; before READAND addEquality read no application there
+and the mutant gave this end (AUDIT5). Since READAND it holds g(X) = f(X0) under X0 is X, whose X0
+g's argument does not bind, and answers KK-WAVE0-S2-UNBOUND-VAR at g(a) (READAND, krust 48414cea98
+krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill. The control
+pins kore.k's residual end and kills nothing.
 '''
 
 [[end]]

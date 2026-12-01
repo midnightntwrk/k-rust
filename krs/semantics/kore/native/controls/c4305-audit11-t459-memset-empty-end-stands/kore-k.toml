@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4305-audit11-t459-memset-empty-end-stands.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+#   BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes
+#   for that constant; i2b and mset declared with the hooks BYTES.int2bytes and BYTES.memset at the sorts
+#   K's text states them at, mset function{}() and no total{}(); constants go and c of one Bytes argument;
+#   the one-value axioms of go, every c-term, BE and i2b; go and c apart; c one-to-one; the no-junk axioms
+#   of S and E; and the one rewrite axiom go => c(mset(i2b(2, 0, BE), 2, 0, 0)). The run starts at go.
+#   It is c542-bytes3-t459-memset-empty-end's memset, held by c as it is, read by no other hook.
+#   The value. i2b(2, 0, BE) is two zero bytes (kk:t180-int2bytes-length (2)). memset of count 0 at index
+#   2, the length of dest, with v = 0 in -128..127, is kk:t459-memset-empty-off-range's point at the end
+#   index. The registry decides it, parameter memset-empty-off-range, default description
+#   (kcore/open-points.toml): memsetBytes replaces the count bytes from the index, and at count 0 none is
+#   replaced and none written, so the value is dest, the two zero bytes, and go steps to c of it, which no
+#   rule rewrites (kk:t06-final-configuration). The end writes the Bytes value as its \dv
+#   (kk:t835-bytes-end-written-form).
+#   What this control tells. Under t459's rest the text states neither a value nor its absence, so mset(..)
+#   is a residual of unknown definedness; c holds it and nothing reads it, so the final is c of the
+#   residual application itself, {c(mset(i2b(2, 0, BE), 2, 0, 0))} (SCHEMA.md 2.3), a value by meaning
+#   that differs from the default's. Under no-value at this index the end is {} (go's right side has no
+#   value), which differs too. c542 reads the memset through bytes2int, where the residual meets another
+#   hook; here it stands.
+#   The strict end. t459's readings move the end, so the strict end is open on
+#   kk:t459-memset-empty-off-range, and the default end follows from the registry's decided reading (row
+#   memset-empty-off-range, description, kcore/open-points.toml).
+
+[inputs]
+DEF = { "$file" = "c4305-audit11-t459-memset-empty-end-stands.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4305-AUDIT11-T459-MEMSET-EMPTY-END-STANDS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\x00\\\\x00\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

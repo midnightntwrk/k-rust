@@ -2297,6 +2297,20 @@ impl<'a> Matcher<'a> {
                 }
                 return self.conclude_past_overloads(Ok(()), move || pairs);
             }
+            // A free constructor against a function or `anywhere{}()` application at which no
+            // equation applies, outside kk:t818-kore-anywhere-apart's scope (its (7)), is apart
+            // by no sentence (`unvalued_head_clash`). Below the decomposition the problem is
+            // undecided in every reading of the family: where its reading gives the injectivity
+            // the match rests on that unstated apartness, and where it does not the two
+            // applications may meet at other arguments, which nothing decides either. So no
+            // reading is asked or recorded, and the problem is not handed to a solver as a
+            // tentative remainder: it names the fact no sentence states.
+            if let Some(fact) = self.unvalued_clash.take() {
+                return (
+                    MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                    Bindings::Forced,
+                );
+            }
             self.tentative_arguments = true;
         }
         self.conclude_past_overloads(result, original)
@@ -2536,12 +2550,17 @@ impl<'a> Matcher<'a> {
     /// family's own sentences govern the production's value at uncovered arguments (at covered
     /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
     /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
-    /// rules, separated with nothing read, is not one.
+    /// rules, separated with nothing read, is not one; nor is an overloaded constructor against
+    /// an `anywhere{}()` symbol's application, a clash built without asking the family's row
+    /// (`head::overloaded_constructor_against_anywhere_symbol`).
     fn separated_by_overload_row(&self, reason: &FailReason) -> bool {
         let FailReason::DifferentSymbols(clash) = reason else {
             return false;
         };
         let (left, right) = (clash.left(), clash.right());
+        if crate::term::head::overloaded_constructor_against_anywhere_symbol(left, right) {
+            return false;
+        }
         ruled_overload_family(&[left, right]).is_some()
             || self.overloads_function(left)
             || self.overloads_function(right)
@@ -2986,7 +3005,14 @@ impl<'a> Matcher<'a> {
                 // Separating an application of an overloaded production from another root is
                 // `overload-equal`'s distinctness at uncovered arguments
                 // (kk:t407-overload-uncovered), made only where the family's reading separates them.
-                RootPolicy::Refute(_) if !self.separates_overloaded_roots(&pattern, &subject) => {
+                // No reading of it separates an overloaded constructor from an `anywhere{}()`
+                // symbol's application: that clash is built without asking the family's row, and
+                // `run` holds it as an unstated apartness.
+                RootPolicy::Refute(_)
+                    if !crate::term::head::overloaded_constructor_against_anywhere_symbol(
+                        &pattern, &subject,
+                    ) && !self.separates_overloaded_roots(&pattern, &subject) =>
+                {
                     self.defer(pattern, subject)
                 }
                 RootPolicy::Refute(clash) => Err(FailReason::DifferentSymbols(

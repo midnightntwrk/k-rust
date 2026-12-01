@@ -1,0 +1,58 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3940-bytes1-t473-mint2bytes-total-unnamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c522-mintslice-t473-mint2bytes-unnamed's sorts and m2b (hooked MINT.MInt2bytes at
+#   (M{SixtyFour}) : B, function{}() and total{}()), K-shaped (go, c of one Bytes argument and d
+#   constructors with their one-value, no-confusion and no-junk axioms), with m2b's one-value axiom
+#   written, and the rewrite axioms go => c(m2b(1p64)) and c(X) => d at X a Bytes variable. The run
+#   starts at go.
+#   The value. 1p64 is the machine integer of width 64 and value 1 (kk:t427-mint-literal-width (2), (3);
+#   its sort's width its suffix's, t454 (6), t427 (4)). kk:t473-mint-bytes-conversion (settled) (2): at
+#   a width other than 256 no sentence states MInt2Bytes's value and none names one. The text writes
+#   m2b's one-value axiom, so m2b(1p64) denotes exactly one Bytes in every model (k-rust-a8's existence
+#   ruling, t495, 2026-11-30: a hook's result is an existing unnamed value where the text declares the
+#   symbol total by a written one-value axiom; kk:t296-total-silent-hook (1), (3)): one element no
+#   sentence names.
+#   The steps. go's one successor is c(v), v that Bytes, one element by c's one-value axiom; c(X) => d
+#   holds it at X that element, and d is one element, c(v)'s one successor; d is apart from go and every
+#   c-term (the no-confusion axioms), so no left side holds it, and it is final
+#   (kk:t06-final-configuration). The step reads that v exists, not which Bytes it is, so the end names
+#   no Bytes: {d}, in every model. No right side lacks a value, so kk:t03-applied-rule-blocks does not
+#   bear.
+#   The counts (k-rust-a8's BYTES2 ruling as narrowed, 2026-12-01 23:20; t423 (2), (7)). m2b is
+#   declared by a hooked-symbol sentence, which kk:t400-ctor-functional's test ([ruling.kore] (3)) does
+#   not select, and its one-value axiom is written (the text's axiom
+#   \exists{R}(Val:SortB{}, \equals(Val, m2b(K0))), under "its one-value fact, written"): its at-most
+#   part settles m2b's count under every reading of kk:t397-functional-attribute-alone and of t400.
+#   go, c and d are declared by symbol sentences with no function{}() or other excluded attribute, so
+#   the test selects them (it does not read constructor{}()). Their one-value axioms are written too,
+#   but at a selected symbol the at-most part stands under t400's one-value only, and under
+#   at-least-one it is set aside as the erratum (t400 [ruling.kore] (4)). go, c and d also carry
+#   functional{}() (the text's symbol sentences), the one source of an at-most left under
+#   at-least-one: under t397's decided functional-axiom the attribute states one value at every
+#   argument and restores the bound, and under its stated-laws-only it states none (k-rust-a8's ruling
+#   on t400 with t397, 2026-12-02 07:15). Whether the two part the end: under at-least-one and
+#   stated-laws-only together, take two models alike in every symbol's interpretation, d denoting two
+#   elements d1 and d2, in which c(v)'s element steps to d1 alone in one and to both in the other
+#   (c(X) => d asks a successor in d, not every element of it). Their finals are {d1} and {d1, d2},
+#   while every pattern without \next, \rewrites or \mu denotes one set in both, so no pattern list
+#   gives the finals in both: t423 (7)'s pair. Under one-value, or under functional-axiom, d is one
+#   element and the end is {d}. So the strict end is open on kk:t400-ctor-functional and
+#   kk:t397-functional-attribute-alone (by c126's test: they part it only together), and under their
+#   decided defaults one-value and functional-axiom it is {d}, the [default_end] below.
+#   What this control tells. The point no sentence describes read as having no value even where the
+#   one-value axiom is written (t296-declared-none-unread; BYTES1's t296-silent-none-unread) gives go no
+#   successor under kk:t03-applied-rule-blocks's decided applied-blocks, {}. c3941 is the same text
+#   without m2b's axiom.
+
+[inputs]
+DEF = { "$file" = "c3940-bytes1-t473-mint2bytes-total-unnamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3940-BYTES1-T473-MINT2BYTES-TOTAL-UNNAMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

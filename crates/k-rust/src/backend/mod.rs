@@ -1752,7 +1752,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `signed-zero`,
+/// values": `order`, `item`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `rangemap-order`, `float-spelling`, `json-term`, `json-edge-term`, `json-text`, `literal`). For
 /// `fresh-association`, the
@@ -3242,10 +3242,9 @@ pub fn request_start_readings(
             };
             // A frontend row's reading is one a start may rest on too: the configuration's
             // parse took it (`Parameter::listed`).
-            let row =
-                k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(|| {
-                    refused(format!("{:?} is no parameter krust runs", pair.parameter))
-                })?;
+            let row = k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(
+                || refused(format!("{:?} is no parameter krust runs", pair.parameter)),
+            )?;
             if !row.choice_known() {
                 return Err(refused(format!(
                     "this build of krust knows no rule for {}'s policy, so no run asks it",
@@ -3307,8 +3306,10 @@ pub fn named_readings_apply(
             format!(
                 "krust cannot apply the hypothesis {}: the definition's load read {} by {}, \
                  and its verdicts rest on that reading",
-                k_rust_backend::open_point::Parameter::named(asked.parameter)
-                    .map_or_else(|| asked.parameter.to_owned(), |row| row.reading_id(asked.reading)),
+                k_rust_backend::open_point::Parameter::named(asked.parameter).map_or_else(
+                    || asked.parameter.to_owned(),
+                    |row| row.reading_id(asked.reading)
+                ),
                 asked.parameter,
                 load.reading,
             ),
@@ -6217,8 +6218,6 @@ mod tests {
         let classes = [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::FloatDestination,
-            ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
             ChosenClass::FreshAssociation,

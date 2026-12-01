@@ -332,6 +332,17 @@ pub enum Reason {
 /// input leaves none).
 pub const TOTAL_CONTRADICTED: &str = "kk:t190-eq-ens-total";
 
+/// The settled entry that rules two equations of one priority that both apply at an argument
+/// and state values the text makes apart, one with an element: the application has no allowed
+/// denotation and the text no model (kk:t836-written-facts-no-denotation [ruling], clause (a)).
+pub const EQUATION_TIE: &str = "kk:t836-written-facts-no-denotation";
+
+/// The settled entry that rules the same tie where the equations are `owise` equations alone:
+/// "a text whose [owise] equations disagree where both apply has no model there"
+/// (kk:t210-eq-several-owise [ruling]; k-rust-a8's ruling of 2026-12-01 names it for that class,
+/// native/controls/c129-t409-nomodel-ids-differ).
+pub const OWISE_TIE: &str = "kk:t210-eq-several-owise";
+
 /// What a contradicted claim of the search answers, by the gate `krun` answers by
 /// ([`crate::backend::execution::claim_means_no_model`]): a ground `total` record is a
 /// refutation at an input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a non-ground `total`
@@ -353,6 +364,14 @@ pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
             Some(Reason::Unsupported(tickets::CONTRADICTED_CEIL_LEMMA))
         }
         (ContradictedClaimKind::PreservesDefinedness, _) => None,
+        // Two written equations no interpretation satisfies together at a ground input: no
+        // model, by the entry that rules the tie's class ([`EQUATION_TIE`], [`OWISE_TIE`]); a
+        // non-ground record rests on a condition no fact shows satisfiable, as a `total` one.
+        (ContradictedClaimKind::EquationTie, true) => Some(Reason::NoModel(EQUATION_TIE)),
+        (ContradictedClaimKind::OwiseTie, true) => Some(Reason::NoModel(OWISE_TIE)),
+        (ContradictedClaimKind::EquationTie | ContradictedClaimKind::OwiseTie, false) => {
+            Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
+        }
     }
 }
 
@@ -800,12 +819,13 @@ pub fn normal_end(
         }
     }
     let finals = kore_k_float_spelling(definition, finals)?;
-    let normal =
-        normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
+    let normal = normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(
+        |unbound| {
             DirectFailure(format!(
                 "the search reports an end of no normal form: {unbound}"
             ))
-        })?;
+        },
+    )?;
     if let Some(violation) = end_shape_violation(sort, &normal) {
         return Err(DirectFailure(format!(
             "the end's normal form fails the shape of a final: {violation}"
@@ -861,9 +881,8 @@ fn kore_k_float_spelling(
             else {
                 return None;
             };
-            (parameters.is_empty()
-                && attribute_string(attributes, "hook") == Some("FLOAT.Float"))
-            .then_some(name.as_str())
+            (parameters.is_empty() && attribute_string(attributes, "hook") == Some("FLOAT.Float"))
+                .then_some(name.as_str())
         })
         .collect();
     let mut failure = None;
@@ -887,9 +906,7 @@ fn kore_k_float_spelling(
                     .and_then(|written| match kore_k_float_text(written) {
                         Ok(text) => Ok(Some(text)),
                         Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => Ok(None),
-                        Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => {
-                            Err(refusal.to_string())
-                        }
+                        Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => Err(refusal.to_string()),
                     });
                 match spelled {
                     Ok(Some(text)) => Pattern::DomainValue {
@@ -1735,7 +1752,9 @@ pub fn direct_record_under<S: AsRef<str>>(
 ) -> Result<DirectRecord, DirectFailure> {
     let named = match NamedReadings::from_ids(readings) {
         Ok(named) => named,
-        Err(error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. }) => {
+        Err(
+            error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. },
+        ) => {
             return Ok(could_not_apply(parameter, error.to_string()));
         }
         Err(error) => {

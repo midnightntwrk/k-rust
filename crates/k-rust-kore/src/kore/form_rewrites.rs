@@ -41,8 +41,14 @@
 //! same declarations as far as their constructors and sort injections go (each constructor's
 //! marks, and its functional, injectivity, no-confusion and no-junk axioms; the injection
 //! composition axiom, and no-junk disjuncts over the subsort relation). The text written states
-//! these itself, so answers on it rest on no hypothesis; they are answers about the new control,
-//! and its report lists every mark and axiom added, so the change from the input is visible.
+//! these itself, so answers on it rest on no hypothesis beyond the one default reading below,
+//! which its report records in `readings` wherever it is taken; they are answers about the new
+//! control, and its report lists every mark and axiom added, so the change from the input is
+//! visible. What it writes for a symbol it leaves at a hooked sort is that symbol's own
+//! `functional{}()` read as its functional axiom. The readings it takes, each by its catalogue id:
+//!
+//! - [`FUNCTIONAL_ATTRIBUTE_READING`], `kk:t397-functional-attribute-alone#functional-axiom`:
+//!   functional{}() read as its functional axiom (t397 default), the entry's default reading.
 //!
 //! [`name_left_side_tops`], [`terminate_equation_arguments`], [`bind_membership_variables`] and
 //! [`drop_unapplied_aliases`] keep the text's meaning by named matching-logic identities
@@ -542,7 +548,8 @@ pub struct ConstructorMarked {
 /// One symbol declaration [`mark_free_constructors`] found unmarked and left as it is: either a
 /// mark of its own shows its applications are evaluated, so it is no free constructor, or its
 /// result sort carries a sort hook, where the hypothesis would make it a generator of a sort whose
-/// elements the hook already fixes.
+/// elements the hook already fixes. [`kompile_shape`] reports the latter kind too, and also an
+/// anywhere symbol at such a sort, whose constructor axioms would make it a generator likewise.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SymbolLeft {
     /// The module holding the declaration.
@@ -561,7 +568,9 @@ pub struct SymbolLeft {
 }
 
 /// The [`SymbolLeft::mark`] of a declaration that would otherwise be marked a constructor whose
-/// result sort carries a `hook` attribute ([`mark_free_constructors`], [`kompile_shape`]).
+/// result sort carries a `hook` attribute ([`mark_free_constructors`], [`kompile_shape`]), or of
+/// an anywhere symbol at such a sort that [`kompile_shape`] would otherwise give a constructor's
+/// axioms.
 pub const RESULT_SORT_HOOK: &str = "result-sort-hook";
 
 /// Each sort whose declaration, in any module of `definition`, carries a `hook` attribute, with
@@ -616,6 +625,31 @@ fn left_at_hooked_sort(
              {result_sort} carries {hook}, which fixes the sort's elements; marking {symbol} a \
              free constructor would make it a generator of that sort, which the text does not \
              state"
+        ),
+    }
+}
+
+/// The [`SymbolLeft`] of `symbol`, an anywhere symbol declared at `sentence` of `module` as
+/// [`kompile_shape`] reads one, whose result sort `result_sort` carries `hook`: the hook fixes the
+/// sort's elements, and the injectivity and no-confusion axioms and the no-junk disjunct a
+/// constructor gets would make the symbol a generator of the sort, which the text does not state.
+fn anywhere_left_at_hooked_sort(
+    module: &str,
+    sentence: usize,
+    symbol: &str,
+    result_sort: &Sort,
+    hook: &Pattern,
+) -> SymbolLeft {
+    SymbolLeft {
+        module: module.to_owned(),
+        sentence,
+        symbol: symbol.to_owned(),
+        mark: RESULT_SORT_HOOK.to_owned(),
+        reason: format!(
+            "anywhere symbol {symbol} has result sort {result_sort}, which carries {hook}, which \
+             fixes the sort's elements; a constructor's injectivity and no-confusion axioms and \
+             its disjunct in the sort's no-junk axiom would make {symbol} a generator of that \
+             sort, which the text does not state"
         ),
     }
 }
@@ -1003,15 +1037,30 @@ pub struct KompileShaped {
     pub applied: Vec<ShapeAdded>,
     /// Each sort with constructors or subsorts left without a no-junk axiom, in sort-name order.
     pub skipped: Vec<NoJunkSkipped>,
-    /// Each symbol declaration marked neither function nor constructor that is left unmarked,
-    /// with no axiom written for it, because its result sort carries a sort hook (mark
-    /// [`RESULT_SORT_HOOK`]), in sentence order.
+    /// Each symbol declaration marked neither function nor constructor that is left unmarked
+    /// because its result sort carries a sort hook (mark [`RESULT_SORT_HOOK`]), in sentence
+    /// order, with no axiom written for it but its functional axiom where its declaration carries
+    /// `functional{}()`. Anywhere symbols at such a sort are among them.
     pub left: Vec<SymbolLeft>,
     /// Each pair of axioms of the control written that contradict each other where the sorts
     /// they quantify over are inhabited, in sentence order; reported on every run, whatever was
     /// added (see [`ShapeContradiction`]).
     pub contradictions: Vec<ShapeContradiction>,
+    /// The readings of the input's attributes the conversion took in what it added, each a
+    /// catalogue reading id `kk:<entry>#<reading>`: [`FUNCTIONAL_ATTRIBUTE_READING`] exactly when
+    /// `applied` names a symbol of `left` (its functional axiom, or that axiom's attribute), else
+    /// empty, as on a run on the function's own output.
+    pub readings: Vec<&'static str>,
 }
+
+/// The catalogue id of the reading [`kompile_shape`] takes where it writes the functional axiom
+/// of a symbol it leaves at a hooked sort: functional{}() read as its functional axiom (t397
+/// default), kk:t397-functional-attribute-alone's default reading `functional-axiom` (its
+/// `[default]`, and statement (1): under it a symbol carrying the attribute has exactly one value
+/// at every argument). The axiom says each application denotes one element of the sort; that
+/// element may be one the sort's hook already fixes, so it adds no generator.
+pub const FUNCTIONAL_ATTRIBUTE_READING: &str =
+    "kk:t397-functional-attribute-alone#functional-axiom";
 
 const FUNCTIONAL: &str = "functional";
 const TOTAL: &str = "total";
@@ -1040,7 +1089,8 @@ const CELL: &str = "cell";
 ///   functions, in its order: per constructor or total function in declaration order, its
 ///   functional axiom
 ///   `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S0, …))) [functional{}()]` (for a
-///   total function with sort parameters `P…`, `axiom{R, P…}` and `c{P…}(…)`); for a constructor
+///   total function with sort parameters `P…`, `axiom{R, P…}` and `c{P…}(…)`; a symbol left at a
+///   hooked sort that carries `functional{}()` gets it too, below); for a constructor
 ///   of arity > 0 its injectivity axiom
 ///   `axiom{} \implies{S}(\and{S}(c(X0, …), c(Y0, …)), c(\and{S0}(X0, Y0), …)) [constructor{}()]`,
 ///   and with each constructor `d` of its sort declared after it the no-confusion axiom
@@ -1067,8 +1117,8 @@ const CELL: &str = "cell";
 /// (kk:t405-hook-attribute, the ruling's D, reasons (6) and (12)), and the constructor mark,
 /// with the no-confusion axioms that set its applications apart from every other constructor's,
 /// would make it one of the sort's generators (kk:t396-ctor-attribute-alone, the statement and
-/// reason (13)), which the text does not state; no axiom is written for it, and it is not
-/// evaluated, so an equation between it and a constructor is refused as any other. A symbol the
+/// reason (13)), which the text does not state; no axiom is written for it but its functional
+/// axiom where its declaration carries `functional{}()` (below), and it is not evaluated, so an equation between it and a constructor is refused as any other. A symbol the
 /// text marks `constructor{}()` at a hooked sort is shaped as the text marks it. Each axiom
 /// states what `constructor{}()` means of a sort with no
 /// domain values: each application denotes one element (functional), distinct arguments give
@@ -1144,6 +1194,33 @@ const CELL: &str = "cell";
 /// without testing inhabitation (see [`ShapeContradiction`]); a downstream conversion must not
 /// take such a control as consistent before it is ruled on.
 ///
+/// An anywhere symbol whose result sort carries a `hook` attribute is left, as a symbol marked
+/// neither way at such a sort is: reported in `left` with mark [`RESULT_SORT_HOOK`], and no axiom
+/// written for it but its functional axiom (below): neither its injectivity axiom, nor a
+/// no-confusion axiom with it on either side, nor its disjunct in a no-junk axiom (the sort gets
+/// none: it may have domain values). The hook fixes the sort's elements (kk:t405-hook-attribute,
+/// the ruling's D, reasons (6) and (12)); the injectivity and no-confusion axioms would set the
+/// symbol's applications apart as the sort's generators do (kk:t396-ctor-attribute-alone, the
+/// statement and reason (13)), restating elements the hook already fixes. Its declaration keeps
+/// its own marks, `functional{}()` among them. Its overload equations the text writes are read and kept as for any
+/// anywhere symbol: each relates the values of two symbols and adds no generator. With no
+/// no-confusion axiom between it and its overload, none of them is reported in `contradictions`.
+/// An equation of its applications that is no overload equation is refused only where the other
+/// operand is headed by a constructor, as for any symbol left.
+///
+/// A symbol left at a hooked sort, of either kind, whose declaration carries `functional{}()` gets
+/// its functional axiom, written as a total function's (with `axiom{R, P…}` over its sort
+/// parameters `P…`, `R` the axiom's own binder for its result sort, renamed `R0`, `R1`, … where a
+/// parameter is named `R`), at its place in the declaration-order run; one without it gets none,
+/// and no mark is added to it. The axiom is the symbol's own attribute read by
+/// [`FUNCTIONAL_ATTRIBUTE_READING`], kk:t397-functional-attribute-alone's default reading
+/// `functional-axiom`, under which a symbol carrying `functional{}()` has exactly one value at every
+/// argument (its statement (1)); it is no constructor claim. It says each application denotes one
+/// element of the sort, which may be one the hook already fixes, so it adds no generator and
+/// restates none of the sort's elements; leaving it out would make the control weaker than the
+/// declaration's own default reading. The run lists that reading in `readings` wherever it writes
+/// such an axiom or its attribute.
+///
 /// This is a conversion, not a meaning-preserving rewrite: the text written is a new control that
 /// states these marks and axioms itself, whether or not the input did. Every one it adds is
 /// listed in `applied`. An axiom of the text equal to one it would add (same parameters and
@@ -1172,8 +1249,9 @@ const CELL: &str = "cell";
 /// of one sort `S × S → S` with no sort parameter, or whose unit is not a constant the module
 /// declares at `S`, a symbol carrying an attribute the classification does not know, a constructor with
 /// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
-/// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
-/// an operand of which is headed by a constructor, neither being headed by a function or an
+/// `R` (the variable its functional axiom binds for the result sort), a symbol left at a hooked
+/// sort that carries `functional{}()` with a sort parameter that is no sort variable, or an axiom
+/// with an `\equals` on its spine an operand of which is headed by a constructor, neither being headed by a function or an
 /// evaluated symbol: the text equates constructor applications, which the injectivity or
 /// no-confusion axioms would contradict. Refused as well, for the subsort relation is then not
 /// the one kompile's axioms would state: a `subsort{A, B}()` attribute on another axiom than the
@@ -1218,7 +1296,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let mut constructors: Vec<(usize, &str, &[Sort], &Sort)> = Vec::new();
     // The constructors and total functions, in declaration order: kompile's order of their axioms.
     let mut declared: Vec<Declared<'_>> = Vec::new();
-    // The anywhere symbols, declared as kompile declares them; each is among the constructors.
+    // The anywhere symbols, declared as kompile declares them, whose overload equations are read:
+    // each is among the constructors, except one left at a hooked sort.
     let mut anywhere_symbols: Vec<&str> = Vec::new();
     // Whether the text declares the sort injection as kompile does.
     let mut injection = false;
@@ -1250,7 +1329,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             });
         }
         // An anywhere symbol declared as kompile declares one gets a constructor's axioms and no
-        // constructor mark; one declared otherwise is refused.
+        // constructor mark, except at a hooked sort, where it is left; one declared otherwise is
+        // refused.
         let anywhere = attribute(attributes, ANYWHERE).is_some();
         if anywhere && !is_kompile_anywhere(*hooked, attributes) {
             return Err(FormRewriteError::Refused {
@@ -1357,7 +1437,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                     ),
                 });
             }
-            declared.push(Declared::Total {
+            declared.push(Declared::Functional {
                 name: symbol.name.as_str(),
                 parameters: &symbol.sort_parameters,
                 arguments: argument_sorts,
@@ -1407,6 +1487,26 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                     result_sort,
                     hook,
                 ));
+                declared.extend(left_functional(module, index, sentence)?);
+                continue;
+            }
+            if anywhere {
+                // Its overload equations are read whether it is shaped or left.
+                anywhere_symbols.push(symbol.name.as_str());
+            }
+            // An anywhere symbol at a sort carrying a sort hook is left as well: its injectivity,
+            // no-confusion and no-junk disjunct would make it one of the sort's generators.
+            if anywhere && let Some(hook) = result_sort_hook(&hooked_sorts, result_sort) {
+                left.push(anywhere_left_at_hooked_sort(
+                    &module.name,
+                    index,
+                    &symbol.name,
+                    result_sort,
+                    hook,
+                ));
+                // Kompile's anywhere declaration carries `functional{}()`, so it gets its
+                // functional axiom.
+                declared.extend(left_functional(module, index, sentence)?);
                 continue;
             }
             if !symbol.sort_parameters.is_empty()
@@ -1428,7 +1528,6 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             if anywhere {
                 // Kompile's anywhere declaration carries functional and injective, and no
                 // constructor mark (t197 sentence 135, overload OVERLOAD 284 and 285).
-                anywhere_symbols.push(symbol.name.as_str());
                 continue;
             }
             [
@@ -1553,7 +1652,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                 }
                 continue;
             }
-            Declared::Total {
+            Declared::Functional {
                 name,
                 parameters,
                 arguments,
@@ -1733,12 +1832,23 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     applied.sort_by_key(|added| added.sentence);
     applied.extend(appended);
     let text = write_checked(text, insertions, &expected)?;
+    // Every axiom naming a symbol left is its functional axiom, its `functional{}()` read.
+    let readings = applied
+        .iter()
+        .any(|added| {
+            left.iter()
+                .any(|left: &SymbolLeft| added.symbol.as_deref() == Some(left.symbol.as_str()))
+        })
+        .then_some(FUNCTIONAL_ATTRIBUTE_READING)
+        .into_iter()
+        .collect();
     Ok(KompileShaped {
         text,
         applied,
         skipped,
         left,
         contradictions,
+        readings,
     })
 }
 
@@ -1801,8 +1911,11 @@ fn axiom(parameters: &[&str], pattern: Pattern, attribute_name: &str) -> Sentenc
 enum Declared<'a> {
     /// The constructor at this position of the constructors.
     Constructor(usize),
-    /// A function marked `total{}()`, with its sort parameters (sort variables, none named `R`).
-    Total {
+    /// A symbol given its functional axiom alone, with its sort parameters (sort variables; none
+    /// named `R` for a total function): a function marked `total{}()`, or a symbol left at a
+    /// hooked sort whose declaration carries `functional{}()`, whose axiom is that mark read by
+    /// [`FUNCTIONAL_ATTRIBUTE_READING`].
+    Functional {
         name: &'a str,
         parameters: &'a [Sort],
         arguments: &'a [Sort],
@@ -1817,6 +1930,58 @@ enum Declared<'a> {
         idem: bool,
         unit: Option<&'a Pattern>,
     },
+}
+
+/// The functional axiom of a symbol [`kompile_shape`] leaves at a hooked sort, the declaration at
+/// `index` of `module`, where it carries `functional{}()`; `None` where it does not, and no mark
+/// is added for it. The axiom is the mark itself read by [`FUNCTIONAL_ATTRIBUTE_READING`].
+///
+/// # Errors
+///
+/// [`FormRewriteError::Refused`], naming the declaration, where it carries `functional{}()` and
+/// has a sort parameter that is no sort variable: the axiom binds its sort parameters, so it is
+/// then not determined. A parameter named `R` is no obstacle: [`functional_axiom`] binds the
+/// result sort with a name fresh against the parameters.
+fn left_functional<'a>(
+    module: &Module,
+    index: usize,
+    sentence: &'a Sentence,
+) -> Result<Option<Declared<'a>>, FormRewriteError> {
+    let Sentence::SymbolDeclaration {
+        symbol,
+        argument_sorts,
+        result_sort,
+        attributes,
+        ..
+    } = sentence
+    else {
+        return Err(unfaithful("a left symbol is no symbol declaration"));
+    };
+    if attribute(attributes, FUNCTIONAL).is_none() {
+        return Ok(None);
+    }
+    if symbol
+        .sort_parameters
+        .iter()
+        .any(|parameter| !matches!(parameter, Sort::Variable(_)))
+    {
+        return Err(FormRewriteError::Refused {
+            module: module.name.clone(),
+            sentence: index,
+            reason: format!(
+                "symbol {} is left at its hooked result sort and carries functional{{}}(), and \
+                 one of its sort parameters is no sort variable, which its functional axiom \
+                 cannot bind, so its functional axiom is not determined",
+                symbol.name
+            ),
+        });
+    }
+    Ok(Some(Declared::Functional {
+        name: symbol.name.as_str(),
+        parameters: &symbol.sort_parameters,
+        arguments: argument_sorts,
+        sort: result_sort,
+    }))
 }
 
 /// The laws a function's declaration, the sentence at `index` of `module`, states with its marks
@@ -1975,19 +2140,29 @@ fn law_axioms(
 
 /// `axiom{R, P…} \exists{R}(Val:S, \equals{S, R}(Val:S, c{P…}(K0:S0, …))) [functional{}()]`, `P…`
 /// the symbol's sort parameters, each a sort variable (k2lean/tests/fixtures/alias, module ALIAS,
-/// sentence 263: `axiom{R, SortSort}` for `Lblite{SortSort}`).
+/// sentence 263: `axiom{R, SortSort}` for `Lblite{SortSort}`). `R` is the axiom's own binder for
+/// the result sort of `\exists` and `\equals`, which may be any sort; it is renamed `R0`, `R1`, …,
+/// the first name no parameter has, where a parameter is named `R`, so it captures none.
 fn functional_axiom(name: &str, parameters: &[Sort], arguments: &[Sort], sort: &Sort) -> Sentence {
-    let r = Sort::Variable("R".to_owned());
+    let variables: Vec<&str> = parameters
+        .iter()
+        .filter_map(|parameter| match parameter {
+            Sort::Variable(name) => Some(name.as_str()),
+            Sort::Application { .. } => None,
+        })
+        .collect();
+    let binder = std::iter::once("R".to_owned())
+        .chain((0..).map(|suffix| format!("R{suffix}")))
+        .find(|candidate| !variables.contains(&candidate.as_str()))
+        .expect("finitely many parameters leave a fresh name");
+    let r = Sort::Variable(binder.clone());
     let value = Variable {
         kind: VariableKind::Element,
         name: "Val".to_owned(),
         sort: sort.clone(),
     };
-    let mut bound = vec!["R"];
-    bound.extend(parameters.iter().filter_map(|parameter| match parameter {
-        Sort::Variable(name) => Some(name.as_str()),
-        Sort::Application { .. } => None,
-    }));
+    let mut bound = vec![binder.as_str()];
+    bound.extend(variables);
     let mut applied = applied_to(name, arguments, "K");
     if let Pattern::Application { symbol, .. } = &mut applied {
         symbol.sort_parameters = parameters.to_vec();
@@ -4886,10 +5061,10 @@ endmodule []
 
     /// Symbols marked neither way at a sort carrying a `hook` attribute (c2251's shape: constants
     /// at a sort hooked BOOL.Bool), one bare, one `functional{}()`, one `total{}()` and
-    /// `injective{}()`: none is made a constructor, no axiom is written for any (no no-confusion
-    /// axiom sets them apart), each is in `left` with its reason, and the text is the input's.
-    /// The same text with the sort's hook dropped, the only difference, makes all three
-    /// constructors, pairwise apart.
+    /// `injective{}()`: none is made a constructor, no axiom but `b`'s functional axiom is written
+    /// for any (its own `functional{}()` read, no no-confusion axiom sets them apart), and each is
+    /// in `left` with its reason. The same text with the sort's hook dropped, the only difference,
+    /// makes all three constructors, pairwise apart.
     #[test]
     fn kompile_shape_leaves_the_symbols_at_a_hooked_sort_and_shapes_them_at_a_hookless_one() {
         let at = |hook: &str| {
@@ -4901,8 +5076,15 @@ endmodule []
         };
         let hooked = at("hook{}(\"BOOL.Bool\")");
         let result = shaped(&hooked);
-        assert_eq!(result.text, hooked);
-        assert!(result.applied.is_empty());
+        assert_eq!(
+            kinds(&result),
+            [(4, Some("b"), None, "functional-axiom")],
+            "{}",
+            result.text
+        );
+        assert_eq!(result.readings, [FUNCTIONAL_ATTRIBUTE_READING]);
+        // The input's sentences are kept, the axiom follows them.
+        assert_eq!(sentences(&result.text)[..4], sentences(&hooked)[..]);
         assert!(result.skipped.is_empty());
         let left: Vec<_> = result
             .left
@@ -4928,13 +5110,21 @@ endmodule []
                 left.reason
             );
         }
-        // Step 0c leaves the same declarations with the same reports.
-        assert_eq!(marked(&hooked).left, result.left);
-        assert_eq!(shaped(&result.text), result);
+        // Step 0c leaves the same declarations with the same reports, and writes no axiom.
+        let free = marked(&hooked);
+        assert_eq!(free.left, result.left);
+        assert_eq!(free.text, hooked);
+        // A second run adds nothing, takes no reading, and leaves the same symbols.
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty(), "{:?}", again.applied);
+        assert!(again.readings.is_empty());
+        assert_eq!(again.left, result.left);
 
         let hookless = at("");
         let result = shaped(&hookless);
         assert!(result.left.is_empty());
+        assert!(result.readings.is_empty());
         let marks: Vec<_> = kinds(&result)
             .into_iter()
             .filter(|(_, _, _, added)| *added == "constructor-mark")
@@ -4947,6 +5137,97 @@ endmodule []
             .map(|(_, symbol, other, _)| (symbol.unwrap(), other.unwrap()))
             .collect();
         assert_eq!(apart, [("a", "b"), ("a", "c"), ("b", "c")]);
+    }
+
+    /// A symbol marked neither way at a sort hooked INT.Int, one text with `functional{}()` on its
+    /// declaration and one without, the only difference: both leave it with the same report and
+    /// add no mark to it; only the first writes its functional axiom, its own attribute read by
+    /// kk:t397-functional-attribute-alone's default, and lists that reading. A parametric one
+    /// gets `axiom{R, P}`; one with a sort parameter named `R` gets its axiom with a binder fresh
+    /// against its parameters (`axiom{R0, R}`, or `axiom{R1, R, R0}`).
+    #[test]
+    fn a_symbol_left_at_a_hooked_sort_gets_its_functional_axiom_where_it_carries_functional() {
+        let hooked = "  hooked-sort I{} [hook{}(\"INT.Int\")]\n";
+        let at = |attributes: &str| {
+            module(&format!(
+                "{hooked}  symbol f{{}}(I{{}}) : I{{}} [{attributes}]\n"
+            ))
+        };
+        let axiom = "  axiom{R} \\exists{R}(Val:I{}, \\equals{I{}, R}(Val:I{}, f{}(K0:I{}))) \
+                     [functional{}()]\n";
+        let with = at("functional{}()");
+        let result = shaped(&with);
+        assert_eq!(
+            sentences(&result.text),
+            sentences(&module(&format!(
+                "{hooked}  symbol f{{}}(I{{}}) : I{{}} [functional{{}}()]\n{axiom}"
+            )))
+        );
+        assert_eq!(kinds(&result), [(2, Some("f"), None, "functional-axiom")]);
+        assert_eq!(result.readings, [FUNCTIONAL_ATTRIBUTE_READING]);
+        let without = at("");
+        let bare = shaped(&without);
+        assert_eq!(bare.text, without);
+        assert!(bare.applied.is_empty());
+        assert!(bare.readings.is_empty());
+        assert_eq!(bare.left, result.left);
+        assert_eq!(result.left[0].mark, RESULT_SORT_HOOK);
+        // The axiom already written is kept, and only given its attribute where it lacks it.
+        let unattributed = module(&format!(
+            "{hooked}  symbol f{{}}(I{{}}) : I{{}} [functional{{}}()]\n  axiom{{R}} \
+             \\exists{{R}}(Val:I{{}}, \\equals{{I{{}}, R}}(Val:I{{}}, f{{}}(K0:I{{}}))) []\n"
+        ));
+        let attributed = shaped(&unattributed);
+        assert_eq!(
+            kinds(&attributed),
+            [(2, Some("f"), None, "functional-attribute")]
+        );
+        assert_eq!(attributed.readings, [FUNCTIONAL_ATTRIBUTE_READING]);
+
+        let parametric = module(&format!(
+            "{hooked}  symbol g{{P}}(P) : I{{}} [functional{{}}()]\n"
+        ));
+        let result = shaped(&parametric);
+        assert_eq!(
+            sentences(&result.text)[2],
+            sentences(&module(
+                "  axiom{R, P} \\exists{R}(Val:I{}, \\equals{I{}, R}(Val:I{}, g{P}(K0:P))) \
+                 [functional{}()]\n"
+            ))[0]
+        );
+        // A sort parameter named `R` is bound as written; the axiom's own binder for its result
+        // sort is the first of `R`, `R0`, `R1`, … no parameter has, so it captures none.
+        for (parameters, binder) in [("R", "R0"), ("R, R0", "R1")] {
+            let named_r = module(&format!(
+                "{hooked}  symbol g{{{parameters}}}(R) : I{{}} [functional{{}}()]\n"
+            ));
+            let result = shaped(&named_r);
+            assert_eq!(
+                sentences(&result.text)[2],
+                sentences(&module(&format!(
+                    "  axiom{{{binder}, {parameters}}} \\exists{{{binder}}}(Val:I{{}}, \
+                     \\equals{{I{{}}, {binder}}}(Val:I{{}}, g{{{parameters}}}(K0:R))) \
+                     [functional{{}}()]\n"
+                )))[0],
+                "{parameters}"
+            );
+            assert_eq!(kinds(&result), [(2, Some("g"), None, "functional-axiom")]);
+            assert_eq!(result.readings, [FUNCTIONAL_ATTRIBUTE_READING]);
+            // A second run finds that axiom written and adds nothing.
+            let again = shaped(&result.text);
+            assert_eq!(again.text, result.text, "{parameters}");
+            assert!(again.applied.is_empty(), "{:?}", again.applied);
+        }
+    }
+
+    /// The reading `kompile_shape` records is a catalogue reading id: the entry
+    /// t397-functional-attribute-alone's default reading `functional-axiom`.
+    #[test]
+    fn the_functional_attribute_reading_is_the_t397_default_reading_id() {
+        assert_eq!(
+            FUNCTIONAL_ATTRIBUTE_READING,
+            "kk:t397-functional-attribute-alone#functional-axiom"
+        );
     }
 
     #[test]
@@ -5307,6 +5588,198 @@ endmodule []
         assert_eq!(again.text, result.text);
         assert!(again.applied.is_empty(), "{:?}", again.applied);
         assert_eq!(again.contradictions, [contradiction]);
+    }
+
+    /// An anywhere symbol `f` between two constructors at a sort carrying a LIST or INT hook: `f`
+    /// is left with its reason, its declaration as written, and no axiom names it but its
+    /// functional axiom, its own `functional{}()` read (no injectivity axiom, no no-confusion
+    /// axiom on either side; the sort gets no no-junk axiom at all), while `p` and `q` are shaped
+    /// and set apart. The same text with the sort's hook
+    /// dropped, the only difference, gives `f` every axiom a constructor gets, its disjunct in the
+    /// sort's no-junk axiom among them.
+    #[test]
+    fn an_anywhere_symbol_at_a_hooked_sort_is_left_and_at_a_hookless_one_is_shaped() {
+        let at = |attributes: &str| {
+            module(&format!(
+                "  sort L{{}} [{attributes}]\n  symbol p{{}}() : L{{}} [constructor{{}}()]\n  \
+                 symbol f{{}}(L{{}}) : L{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]\n  \
+                 symbol q{{}}() : L{{}} [constructor{{}}()]\n"
+            ))
+        };
+        fn names_f(result: &KompileShaped) -> Vec<(Option<&str>, Option<&str>, &str)> {
+            kinds(result)
+                .into_iter()
+                .filter(|(_, symbol, other, _)| *symbol == Some("f") || *other == Some("f"))
+                .map(|(_, symbol, other, added)| (symbol, other, added))
+                .collect()
+        }
+        for hook in ["hook{}(\"LIST.List\")", "hook{}(\"INT.Int\")"] {
+            let hooked = at(hook);
+            let result = shaped(&hooked);
+            let left: Vec<_> = result
+                .left
+                .iter()
+                .map(|left| (left.sentence, left.symbol.as_str(), left.mark.as_str()))
+                .collect();
+            assert_eq!(left, [(2, "f", RESULT_SORT_HOOK)], "{hook}");
+            assert!(
+                result.left[0].reason.starts_with(&format!(
+                    "anywhere symbol f has result sort L{{}}, which carries {hook}, which fixes \
+                     the sort's elements"
+                )),
+                "{}",
+                result.left[0].reason
+            );
+            // Its own `functional{}()` read as its functional axiom is the one axiom naming it.
+            assert_eq!(
+                names_f(&result),
+                [(Some("f"), None, "functional-axiom")],
+                "{hook}"
+            );
+            assert_eq!(result.readings, [FUNCTIONAL_ATTRIBUTE_READING]);
+            assert!(kinds(&result).iter().any(|&(_, symbol, other, added)| {
+                (symbol, other, added) == (Some("p"), Some("q"), "no-confusion-axiom")
+            }));
+            assert_eq!(
+                result.skipped,
+                [NoJunkSkipped {
+                    module: "M".to_owned(),
+                    sort: "L".to_owned(),
+                    reason: "domain-values",
+                }]
+            );
+            // `f`'s declaration is the input's.
+            assert_eq!(sentences(&result.text)[2], sentences(&hooked)[2]);
+            assert!(result.contradictions.is_empty());
+            // A second run adds nothing and leaves `f` again.
+            let again = shaped(&result.text);
+            assert!(again.applied.is_empty(), "{:?}", again.applied);
+            assert_eq!(again.left, result.left);
+            // Step 0c leaves `f` for its own `anywhere` mark, whatever its sort.
+            let free: Vec<_> = marked(&hooked)
+                .left
+                .into_iter()
+                .map(|left| (left.symbol, left.mark))
+                .collect();
+            assert_eq!(free, [("f".to_owned(), ANYWHERE.to_owned())]);
+        }
+
+        let hookless = at("");
+        let result = shaped(&hookless);
+        assert!(result.left.is_empty());
+        assert!(result.skipped.is_empty());
+        let named: Vec<_> = kinds(&result)
+            .into_iter()
+            .filter(|(_, symbol, other, _)| *symbol == Some("f") || *other == Some("f"))
+            .map(|(_, symbol, other, added)| (symbol, other, added))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                (Some("p"), Some("f"), "no-confusion-axiom"),
+                (Some("f"), None, "functional-axiom"),
+                (Some("f"), None, "injectivity-axiom"),
+                (Some("f"), Some("q"), "no-confusion-axiom"),
+            ]
+        );
+        let sort = Sort::Application {
+            name: "L".to_owned(),
+            arguments: Vec::new(),
+        };
+        let (none, l): (&[Sort], &[Sort]) = (&[], std::slice::from_ref(&sort));
+        let no_junk = no_junk_axiom(&[("p", none), ("f", l), ("q", none)], &[], &sort);
+        assert!(sentences(&result.text).contains(&no_junk));
+    }
+
+    /// The t197-overload-ctor family of the test above with `SortE` hooked: `sumEE` is left, its
+    /// overload equation is kept as the text writes it, and with no no-confusion axiom between
+    /// `sumEE` and `sumEI` none contradicts it. An equation of `sumEE`'s applications that is no
+    /// overload equation is accepted where the other operand is a symbol left too, and refused
+    /// where it is a constructor, the only difference. The same text with `SortE`'s hook dropped,
+    /// the only difference, shapes `sumEE` and reports the overload contradicting its no-confusion
+    /// axiom with `sumEI`.
+    #[test]
+    fn an_anywhere_symbol_at_a_hooked_sort_keeps_its_overload_equation_and_contradicts_nothing() {
+        let family_at = |sort_attributes: &str, constant: &str| {
+            format!(
+                "  sort SortE{{}} [{sort_attributes}]\n  sort SortV{{}} []\n  \
+                 symbol inj{{From, To}}(From) : To [sortInjection{{}}()]\n  \
+                 symbol Lblv{{}}() : SortV{{}} []\n  \
+                 symbol LblsumEE{{}}(SortE{{}}, SortE{{}}) : SortE{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]\n  \
+                 symbol LblsumEI{{}}(SortE{{}}, SortV{{}}) : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n  \
+                 symbol Lblc{{}}() : SortE{{}} [{constant}]\n  \
+                 axiom{{R}} \\exists{{R}}(Val:SortE{{}}, \\equals{{SortE{{}}, R}}(Val:SortE{{}}, inj{{SortV{{}}, SortE{{}}}}(From:SortV{{}}))) [subsort{{SortV{{}}, SortE{{}}}}()]\n  \
+                 axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, inj{{SortV{{}}, SortE{{}}}}(K1:SortV{{}})), LblsumEI{{}}(K0:SortE{{}}, K1:SortV{{}})) [symbol-overload{{}}(LblsumEE{{}}(), LblsumEI{{}}())]\n"
+            )
+        };
+        let family = |constant: &str| family_at("hook{}(\"LIST.List\")", constant);
+        let text = module(&family(""));
+        let result = shaped(&text);
+        let left: Vec<_> = result
+            .left
+            .iter()
+            .map(|left| (left.sentence, left.symbol.as_str()))
+            .collect();
+        assert_eq!(left, [(4, "LblsumEE"), (6, "Lblc")]);
+        // `sumEE`'s declaration and the overload equation (sentence 8) are kept as written; only
+        // `Lblv`'s declaration (sentence 3) gains marks.
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        for index in (0..input.len()).filter(|index| *index != 3) {
+            assert_eq!(written[index], input[index], "sentence {index}");
+        }
+        // The one axiom naming `sumEE` is its functional axiom, its own `functional{}()` read;
+        // `Lblc`, which carries no `functional{}()`, gets none.
+        let named: Vec<_> = kinds(&result)
+            .into_iter()
+            .filter(|(_, symbol, other, _)| {
+                [*symbol, *other]
+                    .iter()
+                    .any(|name| matches!(name, Some("LblsumEE" | "Lblc")))
+            })
+            .map(|(_, symbol, other, added)| (symbol, other, added))
+            .collect();
+        assert_eq!(named, [(Some("LblsumEE"), None, "functional-axiom")]);
+        assert_eq!(result.readings, [FUNCTIONAL_ATTRIBUTE_READING]);
+        assert!(
+            result.contradictions.is_empty(),
+            "{:?}",
+            result.contradictions
+        );
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.contradictions.is_empty());
+
+        let hookless = shaped(&module(&family_at("", "")));
+        assert!(hookless.left.is_empty());
+        assert_eq!(
+            hookless.contradictions,
+            [ShapeContradiction {
+                module: "M".to_owned(),
+                sentence: 8,
+                symbol: "LblsumEE".to_owned(),
+                other: "LblsumEI".to_owned(),
+                sort: "SortE{}".to_owned(),
+                kind: "overload-vs-no-confusion",
+            }]
+        );
+
+        let equated = |constant: &str| {
+            kompile_shape(&module(&format!(
+                "{}  axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, K1:SortE{{}}), Lblc{{}}()) []",
+                family(constant)
+            )))
+        };
+        assert!(equated("").is_ok());
+        match equated("constructor{}()") {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => {
+                assert_eq!(sentence, 9);
+                assert!(reason.contains("equates applications of Lblc"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
     }
 
     #[test]
