@@ -844,6 +844,15 @@ fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
     );
 }
 
+/// A leaf as [`leaves_under`] gives it: its term, its readings, its depth, and the open point it
+/// stopped at.
+type DepthLeaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    u64,
+    Option<String>,
+);
+
 /// The term, readings, depth and open point of each leaf of the run from `start` in `mode`
 /// under `options`, with no named reading.
 fn leaves_under(
@@ -851,12 +860,7 @@ fn leaves_under(
     start: &str,
     mode: ReadingMode,
     options: ExecutionOptions,
-) -> Vec<(
-    k_rust_backend::term::Term,
-    Vec<(String, String)>,
-    u64,
-    Option<String>,
-)> {
+) -> Vec<DepthLeaf> {
     k_rust_backend::rewrite::execute_with_solver(
         definition,
         Pattern {
