@@ -918,27 +918,6 @@ cites = "kk:t832-alias-fixpoint-right-side"
 ticket = "KK-VALIDITY-UNDECIDED-4C"
 reason = "settled (kk:t832-alias-fixpoint-right-side): the right side \\mu{}(@Z:SortS{}, X:SortS{}) is a valid pattern of SortS{}, the declared result sort, so definition condition 4c holds and the text is valid; no pattern applies fix, so it adds no sentence, a => b steps a to b and b is final; kore.k does not read a fixpoint's sort and answers KK-VALIDITY-UNDECIDED-4C"
 
-# kk:t100-ctor-unit's erratum sentences written axiom{R}, R unused (e5, lane B2b): the parametric
-# variant states its pattern as a fact (kk:t833-erratum-parametric-variant), which beside the unit
-# law at plus leaves the text no model. kore.k names t100's silence with KK-ERRATUM-PARAMETRIC. The
-# work that closes it is reading a sentence whose pattern uses none of its sort variables as the
-# sentence with an empty list.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c103-kerr-t100-parametric/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }] }
-cites = "kk:t833-erratum-parametric-variant"
-ticket = "KK-ERRATUM-PARAMETRIC"
-reason = "settled (kk:t833-erratum-parametric-variant): axiom{R} with R unused states its pattern, (4)(b)'s no confusion of plus with itself, which is no erratum and stays; with the unit law plus(x1, e) and plus(e, x1) are both {x1} while the sentence puts their conjunction within plus at the empty set, so the text has no model; kore.k answers KK-ERRATUM-PARAMETRIC"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c107-kerr-t100-a-parametric/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }] }
-cites = "kk:t833-erratum-parametric-variant"
-ticket = "KK-ERRATUM-PARAMETRIC"
-reason = "settled (kk:t833-erratum-parametric-variant): axiom{R} with R unused states its pattern, (4)(a)'s plus and x apart, which is no erratum and stays; with the unit law plus(x1, e) is {x1}, an element of x, against the sentence, so the text has no model; kore.k answers KK-ERRATUM-PARAMETRIC"
-
 # A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
 # every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
 # kk:t34-collection-values [ruling.kore] (2)(b)'s own forms against the hook (ccKeep) and keeps this one
