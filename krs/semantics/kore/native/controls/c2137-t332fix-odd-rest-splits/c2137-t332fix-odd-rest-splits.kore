@@ -1,0 +1,37 @@
+[]
+module C2137-T332FIX-ODD-REST-SPLITS
+  // Exp and Pgm, sorts of the text's own; Int the domain of its sort hook
+  sort SortExp{} []
+  sort SortPgm{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // dblExp, the constructor production dbl(Exp) of the overload family dbl, kompile's spelling (kk:t332-ovl-fun-lhs-int kore.txt:6)
+  symbol LbldblExp{}(SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("dblExp")]
+  // dblInt, its more specific overload, the total function dbl(Int) (kore.txt:8)
+  symbol LbldblInt{}(SortInt{}) : SortInt{} [function{}(), functional{}(), symbol'Kywd'{}("dblInt"), total{}()]
+  // _*Int_ by its hook attribute, function and total
+  hooked-symbol Lbl'UndsStar'Int'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), total{}(), hook{}("INT.mul")]
+  symbol Lblrun{}(SortExp{}) : SortPgm{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("run")]
+  symbol Lbldone{}(SortInt{}) : SortPgm{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("done")]
+  // syntax Exp ::= Int
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortInt{}, SortExp{}} (From:SortInt{}))) [subsort{SortInt{}, SortExp{}}()]
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LbldblExp{}(K0:SortExp{}))) [functional{}()]
+  axiom{} \implies{SortExp{}} (\and{SortExp{}} (LbldblExp{}(X0:SortExp{}), LbldblExp{}(Y0:SortExp{})), LbldblExp{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LbldblInt{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortPgm{}, \equals{SortPgm{}, R} (Val:SortPgm{}, Lbldone{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}} (\and{SortPgm{}} (Lbldone{}(X0:SortInt{}), Lbldone{}(Y0:SortInt{})), Lbldone{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \not{SortPgm{}} (\and{SortPgm{}} (Lbldone{}(X0:SortInt{}), Lblrun{}(Y0:SortExp{}))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortPgm{}, \equals{SortPgm{}, R} (Val:SortPgm{}, Lblrun{}(K0:SortExp{}))) [functional{}()]
+  axiom{} \implies{SortPgm{}} (\and{SortPgm{}} (Lblrun{}(X0:SortExp{}), Lblrun{}(Y0:SortExp{})), Lblrun{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // no junk: every element of Exp a value of dblExp or an injected integer (kore.txt:106). Pgm's
+  // no-junk sentence is left out (end.toml's argument says why)
+  axiom{} \or{SortExp{}} (\exists{SortExp{}} (X0:SortExp{}, LbldblExp{}(X0:SortExp{})), \exists{SortExp{}} (Val:SortInt{}, inj{SortInt{}, SortExp{}} (Val:SortInt{})), \bottom{SortExp{}}()) [constructor{}()]
+  // the overload axiom, its right side the injected function application (kore.txt:112)
+  axiom{R} \equals{SortExp{}, R} (LbldblExp{}(inj{SortInt{}, SortExp{}} (K0:SortInt{})), inj{SortInt{}, SortExp{}} (LbldblInt{}(K0:SortInt{}))) [symbol-overload{}(LbldblExp{}(), LbldblInt{}())]
+  // dblInt(I) = 2 *Int I, as kompile writes the function rule (kore.txt:133-147)
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarI:SortInt{}), \top{R}())), \equals{SortInt{}, R} (LbldblInt{}(X0:SortInt{}), \and{SortInt{}} (Lbl'UndsStar'Int'Unds'{}(\dv{SortInt{}}("2"), VarI:SortInt{}), \top{SortInt{}}()))) []
+  // run(dbl(_:Exp)) => done(0), and run(_:Exp) => done(1) [owise] (kore.txt:115-130, without the cells)
+  axiom{} \rewrites{SortPgm{}} (Lblrun{}(LbldblExp{}(V:SortExp{})), Lbldone{}(\dv{SortInt{}}("0"))) []
+  axiom{} \rewrites{SortPgm{}} (Lblrun{}(W:SortExp{}), Lbldone{}(\dv{SortInt{}}("1"))) [owise{}()]
+endmodule []

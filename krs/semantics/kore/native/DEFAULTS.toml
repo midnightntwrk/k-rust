@@ -560,6 +560,11 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # lhsRole, rule t207-hook-at-declared-sort-cell-set-pattern). Control:
 # native/controls/c1985-kdcollset2-t38-cell-set-pattern; dedup's and rest's readings there,
 # t207-dedup-taken-cellset (four finals) and t207-rest-taken-cellset (the gate's ticket).
+# FFIFREE (2026-11-30): FFI.free at one argument of a sort N and the result sort SortK{}, .K where N
+# is below SortKItem{} (t207-free-below-kitem-unit; unwritable where the text declares no dotk{}(),
+# t207-free-below-kitem-unwritable) and no value where it is not (t207-free-not-kitem-no-value)
+# (kore.k section 11, freeOne). Controls c3579, c3661 and c3580; rest's reading there,
+# t207-free-below-kitem-rest-taken (two edits) and t207-free-not-kitem-rest-taken, the residual.
 # MULTIFRAME2 (kk:t812-collection-patterns-two-frames (3), which defers to (5) here): a Set cell
 # collection's pattern of any number of frames is matched at the library Set's disjoint splits (kore.k
 # section 12, framesRuled, rule t207-hook-at-declared-sort-cell-set-frames). Control:
@@ -569,7 +574,7 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -733,9 +738,12 @@ reading = "kk:t804-float-inexact-arithmetic#nearest-even"
 labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
-# of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).
-# Alternatives: no-value, t145-no-value-taken; rest, t145-rest-taken; both killed by
-# native/controls/c506-floatslice-t145-two-formats.
+# of a format the text does not name, the unnamed application since KDFLOAT7.
+# Alternatives: no-value, t145-no-value-taken, killed by native/controls/c506-floatslice-t145-two-formats;
+# rest, t145-rest-taken, killed by native/controls/c811-kdfloat7-unnamed-defined.
+# Since FLOATREM (2026-11-30) t145 and the row cover seven operations, %Float, ^Float and atan2Float
+# beside the four; kore.k's label reads the four alone, and the three answer ticketFloatPointUnread at
+# two formats until a rule of kore.k's reads them.
 [[default]]
 entry = "kk:t145-float-arith-two-formats"
 parameter = "float-arith-mixed-formats"
@@ -1228,6 +1236,21 @@ parameter = "constructor-overloading-function"
 reading = "kk:t330-ovl-fun-ctor#overload-equal"
 labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-read"]
 
+# T332READ (kore.k section 3b, ovlInvRecord; section 4, rules [t332-overload-preimage] and
+# [t332-terms-only]): a pattern of a constructor overloading a function against an injected integer
+# is matched by inverting the function's equation (narrow case: P(X) = c *Int X, c a non-zero literal);
+# where no injected integer is taken to the term, terms-only (every element of the sort an injected
+# integer, read from its no-junk sentence naming the constructor and the injection alone) makes it
+# apart. Alternative: rest, t332-rest-taken (c2137-t332fix-odd-rest-splits; at c1940 it answers a
+# ticket, Pgm's unread no-junk sentence keeping it unsplit). Control of no reading:
+# c1881 (run(inj(4)), {done(0)} under both); the departing column owise-at-every-integer is
+# t332-owise-at-every-integer-taken (c1881).
+[[default]]
+entry = "kk:t332-ovl-fun-lhs-int"
+parameter = "overloading-constructor-in-left-side"
+reading = "kk:t332-ovl-fun-lhs-int#terms-only"
+labels = ["KORE-NATIVE.t332-terms-only"]
+
 # KDNANK: t90's nan-literal-sign (named nan-literal-identity before KCore's rel65 settled the
 # literal's identity in t90 (3), which c931 and c932 control), decided one-positive-nan (control
 # c930), and t143's nan-sign-after-negation, decided rest (control c933). CLOSE3: the same
@@ -1458,6 +1481,20 @@ entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
 labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models"]
+
+# KDADDLIT (kore.k section 11, dvNone; section 16, bareSort): a \dv whose decoded text is no literal
+# of its sort, at a sort kk:t405-hook-attribute (11)-(13) does not settle (a hooked sort other than
+# Int, Bool and Bytes, FLOAT.Float's "f" among them, and an MInt sort's text of no MInt literal's
+# form at all, which t815 (2b) takes into the open point as of 0c057dd122; a sort with neither hook
+# nor hasDomainValues), is valid and held as written, a pattern only the text's own sentences constrain; a hook at it is
+# the application itself (rule t815-hook-held, shared with t405's settled sorts). Alternative
+# not-valid: t815-not-valid-taken (the \dv refused naming t815), killed by
+# c80-h1-unhooked-sortint (the start {\dv{SortInt{}}("+007")} against refused).
+[[default]]
+entry = "kk:t815-dv-outside-domain"
+parameter = "dv-outside-domain"
+reading = "kk:t815-dv-outside-domain#no-sentence"
+labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bare-sort"]
 
 # NONGROUND (kore.k section 4b, cycleIn): at a start with free variables, a variable met twice by a
 # left side at a variable Y and a subterm holding Y below the family's constructors (t710), or below

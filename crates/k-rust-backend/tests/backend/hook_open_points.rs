@@ -28,7 +28,7 @@ use k_rust_backend::smt::SmtError;
 use k_rust_backend::term::Term;
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::internal_term;
+use crate::support::{internal_term, with_constructor_axioms};
 
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
@@ -157,7 +157,9 @@ const PRELUDE: &str = r#"
 
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{PRELUDE}\n{axioms}\nendmodule []\n");
-    let syntax = parse_definition(&source).expect("the definition parses");
+    // kompile's no-confusion and injectivity sentences for the constructors: the tests are
+    // about the hooks, not about kk:t396-ctor-attribute-alone.
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
@@ -6287,7 +6289,7 @@ mod cell_set_overlap {
     };
     use k_rust_kore::kore::parser::parse_definition;
 
-    use crate::support::internal_term;
+    use crate::support::{internal_term, with_constructor_axioms};
 
     /// A top cell `<t>` holding a command and the cell `<xs>`, whose content is the collection
     /// of `<x>` instances (each holding an `Int`), hooked `SET.Set` as K's compiler writes a
@@ -6342,7 +6344,8 @@ mod cell_set_overlap {
   ) [priority{{}}("{priority}"), label{{}}("fallback")]"#
         );
         let source = format!("[]\nmodule CELLS\n{CELLS}\n  {fallback}\nendmodule []\n");
-        let syntax = parse_definition(&source).expect("the definition parses");
+        let syntax =
+            with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
         BackendDefinition::internalize(&syntax, "CELLS").expect("the definition loads")
     }
 
@@ -6511,7 +6514,7 @@ mod set_overlap_readings {
     use k_rust_backend::rule::Predicate;
     use k_rust_kore::kore::parser::parse_definition;
 
-    use crate::support::internal_term;
+    use crate::support::{internal_term, with_constructor_axioms};
 
     const SETS: &str = r#"
   sort SortKItem{} []
@@ -6597,7 +6600,8 @@ mod set_overlap_readings {
 
     fn definition() -> BackendDefinition {
         let source = format!("[]\nmodule MAIN\n{SETS}\nendmodule []\n");
-        let syntax = parse_definition(&source).expect("the definition parses");
+        let syntax =
+            with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
     }
 
@@ -7107,7 +7111,8 @@ mod set_overlap_readings {
 
         let definition = {
             let source = format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\nendmodule []\n");
-            let syntax = parse_definition(&source).expect("the definition parses");
+            let syntax =
+                with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
             BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
         };
         let pattern = |source: &str| Pattern {

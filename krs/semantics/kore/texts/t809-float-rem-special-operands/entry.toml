@@ -1,0 +1,191 @@
+id = "t809-float-rem-special-operands"
+kind = "text"
+family = "float"
+subject = '''%Float (FLOAT.rem, function, not total) where kk:t536-float-rem-non-tie leaves it: a zero result, here 6.0 %Float 3.0, -6.0 %Float 3.0, 0.0 %Float 3.0 and --Float 0.0 %Float 3.0 (point zero-result-sign); a zero divisor, here 5.0 %Float 0.0, 5.0 %Float --Float 0.0 and 0.0 %Float 0.0 (zero-divisor); an infinite dividend, here Infinity %Float 3.0, -Infinity %Float 3.0 and Infinity %Float -Infinity (infinite-dividend); a finite dividend and an infinite divisor, here 5.0 %Float Infinity and -5.0 %Float -Infinity (infinite-divisor); a NaN operand, here NaN %Float 3.0 and 5.0 %Float NaN (nan-operand). The quotient tie is kk:t146-float-rem-tie's, operands of two formats kk:t145-float-arith-two-formats's.'''
+rests_on = ["kk:t536-float-rem-non-tie", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1567 (K 7.1.337)", quote = '| Float "%Float" Float [function, left, smt-hook((fp.rem roundNearestTiesToEven #1 #2)), hook(FLOAT.rem)]' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.rem"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentence and the declaration. "The remainder is computed based on rounding the quotient of the two floats to the nearest integer" (1557-1558): the remainder of F by G is f - n*g, n the integer nearest to the quotient f/g (kk:t536-float-rem-non-tie (2), settled). %Float is declared function and not total (1567): at most one value at each argument (manual:540-544). No sentence of FLOAT writes #False, where INT writes that division by zero is #False (1233-1234), and the section's generic naming of IEEE 754 brings in no value (kk:t140-float-ieee-references): the standard's remainder and its special values are no sentence of K's text here.
+(2) The test at each point. The sentence computes a value where the quotient has one nearest integer n and f - n*g is a real number. Where it does, the value is stated (kk:t536-float-rem-non-tie). Where the quotient has no nearest integer, the sentence's computation has no n to start from: the input is outside what the sentence describes, as an integer no character has is outside chrChar's conversion (kk:t174-chr-off-range (5)), and the prelude's note reads "not defined" there as no value (14-15; kk:t174-chr-off-range (3)). The evidence beyond the text (the [[note]]s) gives other values at some of those inputs, so the points below are open between the text's reading and that evidence's: two strands that disagree, each a reading.
+(3) zero-result-sign. At 6.0 %Float 3.0 the quotient is 2, n = 2 and f - n*g = 0; at -6.0 %Float 3.0, n = -2 and f - n*g = 0; at either zero divided by 3.0, n = 0 and f - n*g = 0. The sentence computes, and the value is 0, which both zeros have (0.0 ==Float -0.0, 1638): kk:t536-float-rem-non-tie states the value and not the datum ("At a result of zero the sign is not stated"). The two readings:
+  - positive-zero, the text's side. The remainder is the difference f - n*g (kk:t536-float-rem-non-tie (2)), and at a zero result it is the difference of two equal values, the case kk:t143-float-special-operands names as its point zero-result-sign (a zero difference of equal finite operands). Read as that point's reading signed-limits reads it, the difference is positive zero: every zero result of %Float is the positive zero of the operands' format, whatever the dividend's sign.
+  - dividend-sign, the evidence's side ([[note]]s): a zero result has the sign of the dividend, so 6.0 %Float 3.0 and 0.0 %Float 3.0 are 0.0, and -6.0 %Float 3.0 and --Float 0.0 %Float 3.0 are -0.0.
+  The two agree wherever the dividend is positive or positive zero, and part at a negative dividend whose remainder is zero.
+(4) zero-divisor. At 5.0 %Float 0.0, 5.0 %Float --Float 0.0 and 0.0 %Float 0.0 the quotient f/0 is no real number. "The quotient of the two floats" is read as /Float's quotient, kk:t143-float-special-operands's point zero-divisor, under whose readings 5.0 /Float 0.0 is an infinity (signed-limits) or a NaN (nan-and-negative-zero), and 0.0 /Float 0.0 a NaN: under each an infinity or a NaN, neither of which has a nearest integer. So under every reading of that point the sentence reaches no n. The readings: no-value, the text's (2), %Float has no value at a zero divisor; and nan, the evidence's, the value is a NaN of the operands' format. The point is not /Float's: a remainder is no quotient, and its candidates are no value and a NaN, never an infinity.
+(5) infinite-dividend. Under kk:t144-float-comparisons's reading ends, the tokens Infinity and -Infinity name the ends of the order, and no sentence states a quotient of an end of the order (kk:t143-float-special-operands: an order states no arithmetic of its ends), so the quotient of Infinity by 3.0, or by -Infinity, has no nearest integer the text states, and the sentence reaches no n. The readings, as at (4): no-value, the text's, and nan, the evidence's. Under t144's rest the token's value is each interpretation's, and the point does not arise as stated.
+(6) infinite-divisor. At 5.0 %Float Infinity and -5.0 %Float -Infinity, under t144's ends, the quotient of a finite value by an end of the order is stated by no sentence either, so the sentence reaches no n, and the text's reading is no-value, as at (4) and (5). The other reading, dividend: the value is the dividend itself, 5.0 and -5.0. Its support is the evidence ([[note]]s) and the limit of the sentence's own computation as the divisor's magnitude grows: f/g tends to 0, so n is 0 for every divisor larger in magnitude than twice the dividend, and f - n*g is f; that is the limit reasoning kk:t143-float-special-operands's reading signed-limits applies to /Float at a zero divisor. Under t144's rest the point does not arise as stated.
+(7) nan-operand. A NaN is Not-a-Number (1541): at NaN %Float 3.0 and 5.0 %Float NaN the quotient of the two floats is no number, it has no nearest integer, and the sentence reaches no n. The readings, as at (4): no-value, the text's, and nan, the evidence's, a NaN of the operands' format, which NaN datum not named, no sentence telling two NaN data apart by value (1636-1638).
+(8) Operands of two kinds (2026-11-30, a8's request). A pair whose operands are of two of the kinds (4) to (7) is one point's, the point whose argument holds at that pair, because each argument presupposes something of the other operand:
+  - A NaN operand and any other: nan-operand, here NaN %Float 0.0, NaN %Float --Float 0.0, Infinity %Float NaN and -Infinity %Float NaN. (7)'s argument needs nothing of the other operand: a quotient with a NaN in it is no number, whatever it is divided by or divides. (4)'s needs a dividend that is a real number ("f/0 is no real number"), and (5)'s and (6)'s an operand that is an end of the order; a NaN is neither, being Not-a-Number (1541) and unequal to every value (1636-1638), so neither argument is the one that holds there.
+  - An infinite dividend and a zero divisor: infinite-dividend, here Infinity %Float 0.0, -Infinity %Float 0.0 and Infinity %Float --Float 0.0. (5)'s argument, that no sentence states a quotient of an end of the order, holds whatever the divisor; (4)'s reads the quotient of a real dividend by a zero, which an end of the order is not.
+  - Two infinities: infinite-dividend, as Infinity %Float -Infinity, by the same reading of (5).
+  So the points apply in this order: nan-operand where either operand is a NaN, else infinite-dividend where the dividend is infinite, else infinite-divisor where the divisor is, else zero-divisor where the divisor is a zero, else, at two finite operands, zero-result-sign where the result is zero. Under each point's readings the value at such a pair is that point's reading's.
+(9) Not ruled here: the quotient tie (kk:t146-float-rem-tie); operands of two formats (kk:t145-float-arith-two-formats); a result that is the value of no datum of the format. A KORE text: the entry has no [ruling.kore].
+(10) Coverage. Read: domains.md 1461-1676 (FLOAT whole), 1222-1246 (INT arithmetic's list), 14-17.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1559 (K 7.1.337)"
+quote = "* Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero. * Compute the exponentation `^Float` of two floats. * Compute the product `*Float`, quotient `/Float`, or remainder `%Float` of two floats. The remainder is computed based on rounding the quotient of the two floats to the nearest integer. * Compute the sum `+Float` or difference `-Float` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1567 (K 7.1.337)"
+quote = '| Float "%Float" Float [function, left, smt-hook((fp.rem roundNearestTiesToEven #1 #2)), hook(FLOAT.rem)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "positive-zero"
+points = ["zero-result-sign"]
+statement = "Of zero-result-sign only: the remainder f - n*g at a zero result is the difference of two equal values, read as kk:t143-float-special-operands's signed-limits reads a zero difference of equal operands: positive zero."
+answer = "6.0 %Float 3.0, -6.0 %Float 3.0, 0.0 %Float 3.0 and --Float 0.0 %Float 3.0 are each 0.0."
+consequence = "Every zero remainder is the positive zero of the operands' format; a negative dividend with a zero remainder gives 0.0."
+value = { zero-result-sign = "some" }
+
+[[reading]]
+name = "dividend-sign"
+points = ["zero-result-sign"]
+statement = "Of zero-result-sign only: a zero remainder has the sign of the dividend."
+answer = "6.0 %Float 3.0 and 0.0 %Float 3.0 are 0.0; -6.0 %Float 3.0 and --Float 0.0 %Float 3.0 are -0.0."
+consequence = "The sign of a zero remainder follows the dividend's sign; at a positive dividend it agrees with positive-zero."
+value = { zero-result-sign = "some" }
+
+[[reading]]
+name = "zero-divisor-no-value"
+points = ["zero-divisor"]
+statement = "Of zero-divisor only: the quotient of a float by a zero has no nearest integer under every reading of kk:t143-float-special-operands's zero-divisor, so the remainder's sentence reaches no n, and %Float has no value there (14-15)."
+answer = "5.0 %Float 0.0, 5.0 %Float --Float 0.0 and 0.0 %Float 0.0 denote nothing."
+consequence = "A rule whose right side holds such a remainder has no successor there."
+value = { zero-divisor = "none" }
+
+[[reading]]
+name = "zero-divisor-nan"
+points = ["zero-divisor"]
+statement = "Of zero-divisor only: the remainder by a zero is a NaN of the operands' format."
+answer = "5.0 %Float 0.0, 5.0 %Float --Float 0.0 and 0.0 %Float 0.0 are each a NaN, which NaN datum not named."
+consequence = "The remainder by a zero is defined, and isNaN holds of it."
+value = { zero-divisor = "some" }
+
+[[reading]]
+name = "infinite-dividend-no-value"
+points = ["infinite-dividend"]
+statement = "Of infinite-dividend only, under kk:t144-float-comparisons's ends: no sentence states a quotient of an end of the order, so the remainder's sentence reaches no n, and %Float has no value there (14-15)."
+answer = "Infinity %Float 3.0, -Infinity %Float 3.0 and Infinity %Float -Infinity denote nothing."
+consequence = "A rule whose right side holds such a remainder has no successor there."
+value = { infinite-dividend = "none" }
+
+[[reading]]
+name = "infinite-dividend-nan"
+points = ["infinite-dividend"]
+statement = "Of infinite-dividend only, under kk:t144-float-comparisons's ends: the remainder of an infinite dividend is a NaN of the operands' format."
+answer = "Infinity %Float 3.0, -Infinity %Float 3.0 and Infinity %Float -Infinity are each a NaN, which NaN datum not named."
+consequence = "The remainder of an infinity is defined, and isNaN holds of it."
+value = { infinite-dividend = "some" }
+
+[[reading]]
+name = "infinite-divisor-no-value"
+points = ["infinite-divisor"]
+statement = "Of infinite-divisor only, under kk:t144-float-comparisons's ends: no sentence states a quotient by an end of the order, so the remainder's sentence reaches no n, and %Float has no value there (14-15)."
+answer = "5.0 %Float Infinity and -5.0 %Float -Infinity denote nothing."
+consequence = "A rule whose right side holds such a remainder has no successor there."
+value = { infinite-divisor = "none" }
+
+[[reading]]
+name = "infinite-divisor-dividend"
+points = ["infinite-divisor"]
+statement = "Of infinite-divisor only, under kk:t144-float-comparisons's ends: the remainder of a finite dividend by an infinite divisor is the dividend itself, the limit of f - n*g, n being 0 at every divisor larger in magnitude than twice the dividend."
+answer = "5.0 %Float Infinity is 5.0, and -5.0 %Float -Infinity is -5.0."
+consequence = "A finite dividend is its own remainder by an infinity."
+value = { infinite-divisor = "some" }
+
+[[reading]]
+name = "nan-operand-no-value"
+points = ["nan-operand"]
+statement = "Of nan-operand only: a quotient with a NaN operand is no number and has no nearest integer, so the remainder's sentence reaches no n, and %Float has no value there (14-15)."
+answer = "NaN %Float 3.0 and 5.0 %Float NaN denote nothing."
+consequence = "A rule whose right side holds such a remainder has no successor there."
+value = { nan-operand = "none" }
+
+[[reading]]
+name = "nan-operand-nan"
+points = ["nan-operand"]
+statement = "Of nan-operand only: the remainder with a NaN operand is a NaN of the operands' format."
+answer = "NaN %Float 3.0 and 5.0 %Float NaN are each a NaN, which NaN datum not named."
+consequence = "A NaN operand propagates through %Float, and isNaN holds of the result."
+value = { nan-operand = "some" }
+
+[[note]]
+implementation = "llvm"
+text = '''The evidence beyond the text at every point (source read; llvm-backend 0.1.140, the pin of K 7.1.337). hook_FLOAT_rem is mpfr_remainder(result, a, b, MPFR_RNDN) (runtime/arithmetic/float.cpp:418-424). The MPFR manual of the pin mpfr-manual-4.2.2 (mpfr.info 2675-2685) states mpfr_remainder: R is X - NY with N the integer nearest X/Y, ties to even; "Special values are handled as described in Section F.9.7.1 of the ISO C99 standard: If X is infinite or Y is zero, R is NaN. If Y is infinite and X is finite, R is X rounded to the precision of R. If R is zero, it has the sign of X." A NaN operand gives a NaN by MPFR's general rule. So this implementation takes dividend-sign at zero-result-sign, zero-divisor-nan, infinite-dividend-nan, infinite-divisor-dividend and nan-operand-nan. The same values are IEEE 754's remainder operation and C's remainder function, which kk:t140-float-ieee-references keeps out of the text column; they are recorded here as evidence. Not measured in this entry.'''
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."
+
+[[default]]
+parameter = "float-rem-zero-result-sign"
+point = "zero-result-sign"
+reading = "dividend-sign"
+decided_by = "KCore"
+reason = '''A remainder is on the dividend's side: rounding the quotient to the nearest integer (domains.md:1556-1558) is symmetric about 0, so negating the dividend negates every nonzero remainder, as 7.0 %Float 3.0 is 1.0 and -7.0 %Float 3.0 is -1.0. dividend-sign keeps that law at a zero result too, so --Float (X %Float Y) is (--Float X) %Float Y at every X: -6.0 %Float 3.0 is -0.0, the negation of 6.0 %Float 3.0. At --Float 0.0 %Float 3.0 the nearest integer is 0 and the remainder is the dividend itself, -0.0, as every dividend smaller than half the divisor is its own remainder (kk:t809-float-rem-special-operands (3)). positive-zero would break both. It reads the remainder as a sum of equal values of opposite sign, the rule row float-zero-result-sign applies to +Float and -Float. But %Float is no sum: its sign follows the dividend, and a sum's sign follows neither operand. A K user implementing a language's remainder (C's fmod and remainder, Java's and JavaScript's %) expects that sign. LLVM's mpfr_remainder gives it (MPFR 4.2.2 manual, mpfr_remainder: "If R is zero, it has the sign of X"), as evidence only.'''
+
+[[default]]
+parameter = "float-rem-zero-divisor"
+point = "zero-divisor"
+reading = "zero-divisor-nan"
+decided_by = "KCore"
+reason = '''FLOAT writes no #False at a zero divisor, where INT does at /Int (domains.md:1233-1234), and it keeps a NaN among its Floats for results that no number gives (1541). A remainder by zero is such a result. At a nonzero dividend x, no number r of magnitude at most half the divisor, 0, makes x = n*0 + r. At 0.0 %Float 0.0 every integer n fits, so none is the one nearest the quotient. Computed by the sentence's own steps (1557-1558) under row float-zero-divisor, the quotient x /Float 0.0 is an infinity or a NaN, so no integer is nearest to it, and no number is the remainder. A NaN is the Float of that, as it is at 0.0 /Float 0.0 under row float-zero-divisor and at a NaN operand under row float-rem-nan-operand. zero-divisor-no-value would make a rule whose right side holds X %Float 0.0 stop, where /Float by zero goes on with a value that isNaN or isInfinite can test. A K user implementing a language's % on floats (C's fmod, Java, JavaScript) expects a NaN there. LLVM's mpfr_remainder gives a NaN (MPFR 4.2.2 manual: "If X is infinite or Y is zero, R is NaN"), as evidence only.'''
+
+[[default]]
+parameter = "float-rem-infinite-dividend"
+point = "infinite-dividend"
+reading = "infinite-dividend-nan"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end beyond every finite value. No integer n makes Infinity - n*3.0 a number, so no remainder exists, and the sentence's quotient (domains.md:1557-1558), an infinity, has no nearest integer. As at row float-rem-zero-divisor, FLOAT keeps a NaN for results no number gives (1541), and %Float has no #False written (kk:t809-float-rem-special-operands (5)). So Infinity %Float 3.0, -Infinity %Float 3.0 and Infinity %Float -Infinity are a NaN, which datum not named, and isNaN can test the result. The default holds under kk:t144-float-comparisons's reading ends; under its rest the point does not arise as stated. This is the remainder of C, Java and JavaScript at an infinite dividend, which a K user implementing a language's % expects. LLVM gives a NaN (MPFR 4.2.2 manual, mpfr_remainder), as evidence only.'''
+
+[[default]]
+parameter = "float-rem-infinite-divisor"
+point = "infinite-divisor"
+reading = "infinite-divisor-dividend"
+decided_by = "KCore"
+reason = '''The sentence's remainder of a finite dividend f (domains.md:1556-1558) is f itself at every finite divisor of magnitude more than twice f's, since the quotient is then nearer 0 than any other integer: 5.0 %Float 100.0 and 5.0 %Float 1e300 are both 5.0. Infinity is the end beyond every finite value (row float-infinity-token-order), so 5.0 %Float Infinity is 5.0 and -5.0 %Float -Infinity is -5.0, what every divisor near that end gives. That is the limit reasoning row float-zero-divisor applies to /Float at a zero divisor (kk:t809-float-rem-special-operands (6)). infinite-divisor-no-value would stop a run at an argument whose answer every nearby argument agrees on, and a NaN would be a value no divisor near Infinity gives. A K user implementing a language's % expects the dividend back, as C, Java and JavaScript give. LLVM gives the dividend (MPFR 4.2.2 manual: "If Y is infinite and X is finite, R is X"), as evidence only.'''
+
+[[default]]
+parameter = "float-rem-nan-operand"
+point = "nan-operand"
+reading = "nan-operand-nan"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value (1636-1638), so with a NaN operand there is no number to divide or to divide by, and no remainder to compute. As the registry decides at absFloat, --Float and /Float (rows float-abs-nan, float-neg-nan, float-zero-divisor), the result is a NaN of the operands' format, which datum not named, so a computation that met a NaN carries it on where isNaN can test it. nan-operand-no-value would make %Float the one arithmetic operation that stops at a NaN where its neighbours propagate it. A K user implementing a language's % expects that propagation. LLVM gives a NaN (MPFR's general rule for NaN operands), as evidence only.'''

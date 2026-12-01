@@ -135,6 +135,40 @@ impl<'a> Progress<'a> {
         ));
     }
 
+    /// A line per mutant run of a slice's `recording` that made more than one request
+    /// (kink-campaign `RunRecording::requests`, A2): its program, its requests, the run's wall
+    /// time and its last request's. Printed under `--progress`, and on stderr under
+    /// `KINK_FLOW_PROGRESS` ([`crate::progress::progress_enabled`]) without it.
+    pub(super) fn chains(&self, recording: &kink_campaign::CallRecording) {
+        let line: Option<&(dyn Fn(&str) + Sync)> = match self.line {
+            Some(line) => Some(line),
+            None if crate::progress::progress_enabled() => Some(&|text: &str| {
+                eprintln!("kink-flow progress: {text}");
+            }),
+            None => None,
+        };
+        let Some(line) = line else {
+            return;
+        };
+        let prefix = self
+            .turn
+            .as_ref()
+            .map_or_else(String::new, |(place, count, id)| {
+                format!("run: mutation {place} of {count}, `{id}`: ")
+            });
+        for run in recording.mutants.iter().flat_map(|(_, runs)| runs) {
+            if run.requests > 1 {
+                line(&format!(
+                    "{prefix}program `{}`: {} requests in {:.1}s, the last {:.1}s",
+                    run.test_id,
+                    run.requests,
+                    run.wall.as_secs_f64(),
+                    run.last_request.as_secs_f64()
+                ));
+            }
+        }
+    }
+
     /// The mutation's row is decided, `done` of the run's `count`: the run-wide rate.
     pub(super) fn mutation_done(&self, done: usize, count: usize) {
         let Some(line) = self.line else {

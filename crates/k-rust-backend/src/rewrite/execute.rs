@@ -6190,6 +6190,7 @@ mod tests {
     use std::num::NonZeroU64;
 
     use super::*;
+    use crate::tests::kompiled::with_constructor_axioms;
 
     thread_local! {
         /// Calls of `merge_final_leaves` on this thread.
@@ -6213,7 +6214,8 @@ mod tests {
             endmodule []"#
         );
         let syntax = parse_definition(&source).expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     fn subject(definition: &BackendDefinition, value: &str) -> Pattern {
@@ -7220,7 +7222,8 @@ mod tests {
             endmodule []"#
         );
         let syntax = parse_definition(&source).expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     /// On a run in which no two states of one depth are alike, the merge table records every

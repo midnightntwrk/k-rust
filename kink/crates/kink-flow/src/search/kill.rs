@@ -770,6 +770,7 @@ impl Search<'_, '_> {
                     }
                 });
                 done += slice.len();
+                self.progress.chains(&live.recording);
                 self.progress.slice_done(
                     index + 1,
                     count,
@@ -1696,6 +1697,7 @@ impl Search<'_, '_> {
                 .count();
             let killed = first_killer(&slice).is_some();
             done += ran;
+            self.progress.chains(&slice.recording);
             self.progress
                 .slice_done(index + 1, slices, done, total, ran, killed || done >= total);
             let merged_now = match merged {

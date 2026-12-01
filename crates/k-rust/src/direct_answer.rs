@@ -83,11 +83,12 @@ use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
 use k_rust_backend::rule::ClassifiedAxiom;
 use k_rust_backend::session::BackendSession;
-use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
+use k_rust_domain::{KoreKFloatRefusal, kore_k_float_text};
+use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
 use k_rust_kore::kore::parser::parse_definition;
-use k_rust_kore::kore::query::applied_symbols;
+use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
     Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
 };
@@ -150,6 +151,14 @@ pub mod tickets {
     /// one that states none, a final is the start, and denotes exactly its states, whatever its
     /// definedness).
     pub const UNDECIDED: &str = "KK-KRUST-L3-UNDECIDED";
+    /// A match met a free constructor against an `anywhere{}()` symbol's application at which
+    /// no equation applies, outside kk:t818-kore-anywhere-apart's scope (the symbol heads no
+    /// equation carrying the axiom attribute `anywhere{}()` without a requires clause): the
+    /// declaration's attribute adds nothing (kk:t490), and no sentence states the two apart,
+    /// so krust withholds the pair (ruling a8 on rigid heads, case (d)). Within that scope the
+    /// row `kore-anywhere-apart` decides the pair, so a default run refutes it and a strict one
+    /// stops at the row ([`STRICT_STOP`]).
+    pub const UNSTATED_APARTNESS: &str = "KK-KRUST-L3-UNSTATED-APARTNESS";
     /// A hook the backend does not evaluate, or one that failed, so an application stays
     /// unevaluated.
     pub const HOOK: &str = "KK-KRUST-L3-HOOK";
@@ -201,7 +210,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 20] = [
+    pub const ALL: [&str; 21] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -212,6 +221,7 @@ pub mod tickets {
         DECLARATION,
         LOAD,
         UNDECIDED,
+        UNSTATED_APARTNESS,
         HOOK,
         CYCLE,
         CHOSEN_VALUE,
@@ -320,7 +330,22 @@ pub enum DirectAnswer<K = Pattern> {
         parameter: String,
         cause: String,
     },
+    /// `unwritable(<sort>, <entry>)`: a final configuration holds a value of the collection sort
+    /// `sort` that the text's signature names no symbol to write, since no symbol plays a role
+    /// its writing needs; `entry` is the full id of the catalogue entry that rules which symbols
+    /// play a role, [`UNWRITABLE_ENTRY`], and `cause` names the role. The value is settled, only
+    /// its writing is missing; the other finals are not given.
+    Unwritable {
+        sort: Sort,
+        entry: &'static str,
+        cause: String,
+    },
 }
+
+/// The entry an `unwritable` answer names: kk:t794-collection-sort-keys rules that a
+/// collection's unit, element and concatenation are the symbols at its sort hooked with the
+/// role's hook, so a sort with no such symbol has no writing for the values that need the role.
+pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
 
 /// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
 /// took a reading), or a malformed list of named readings. The text says which.
@@ -530,6 +555,9 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         // the wire does not tell apart from the build's reservation.
         SearchFailureOutput::StackExhausted => Reason::HostDependent,
         SearchFailureOutput::EvaluationCycle { .. } => Reason::Unsupported(tickets::CYCLE),
+        SearchFailureOutput::UnstatedApartness { entry, .. } => {
+            Reason::Unsupported(apartness_ticket(entry))
+        }
         SearchFailureOutput::Builtin { .. }
         | SearchFailureOutput::InvalidBuiltinResultSymbol { .. }
         | SearchFailureOutput::UnsupportedHook { .. } => Reason::Unsupported(tickets::HOOK),
@@ -545,6 +573,23 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         | SearchFailureOutput::Concreteness { .. }
         | SearchFailureOutput::Remainder { .. }
         | SearchFailureOutput::UndecidedPremise { .. } => Reason::Unsupported(tickets::UNDECIDED),
+    }
+}
+
+/// The ticket of a match withheld because no sentence states a constructor apart from an
+/// unvalued head (ruling a8 on rigid heads), by the entry that governs the head's value there
+/// (`term::head::UnvaluedHead::entry`): an `anywhere{}()` head outside kk:t818-kore-anywhere-
+/// apart's scope names [`tickets::UNSTATED_APARTNESS`] (within it the row decides the pair, and
+/// no such withhold arises). Under kk:t14-total-no-equation,
+/// kk:t296-total-silent-hook and kk:t13-fn-no-equation's row
+/// `function-application-without-equation` the head has a value the text does not name, or may
+/// have none, so the step is one krust does not decide ([`tickets::UNDECIDED`]).
+fn apartness_ticket(entry: &str) -> &'static str {
+    use k_rust_backend::term::head::UnvaluedHead;
+    if entry == UnvaluedHead::UnstatedAnywhereApartness.entry() {
+        tickets::UNSTATED_APARTNESS
+    } else {
+        tickets::UNDECIDED
     }
 }
 
@@ -612,15 +657,18 @@ fn indeterminacy_reason<K>(reason: &ConditionIndeterminacyOutput<K>) -> Reason {
 /// documentation's "The end"), in three stages, in this order:
 /// 1. each final is read against the module (`validity::read_pattern`): it must be a valid
 ///    pattern there, at `sort`, since a final is a state the start's sort holds;
-/// 2. the end's normal form is taken (`end_form::normalize_end` at `sort`, of `start`, under the
-///    text's collection laws), which may drop an operand, so the sort check is taken before it on
-///    the finals as the search wrote them; the free variables of `start` keep their names in every
-///    final, and a final's free variable that is not the start's is refused, an unbound name;
+/// 2. each Float `\dv` is written in kore.k's one spelling of its value ([`kore_k_float_spelling`]),
+///    then the end's normal form is taken (`end_form::normalize_end` at `sort`, of `start`, under
+///    the text's collection laws), which may drop an operand, so the sort check is taken before it
+///    on the finals as the search wrote them; the respelling comes before the normal form, whose
+///    order of Set and Map elements reads the `\dv`'s text; the free variables of `start` keep
+///    their names in every final, and a final's free variable that is not the start's is refused,
+///    an unbound name;
 /// 3. each normal final must have the shape of a final (`end_form::end_shape_violation`).
 ///
 /// # Errors
-/// [`DirectFailure`] where a final fails stage 1, 2 or 3: an end the search may not report, a
-/// defect of krust.
+/// [`DirectFailure`] where a final fails stage 1, 2 or 3, or holds a Float `\dv` that has no
+/// reading as a literal: an end the search may not report, a defect of krust.
 pub fn normal_end(
     definition: &Definition,
     module: &str,
@@ -657,8 +705,9 @@ pub fn normal_end(
             }
         }
     }
+    let finals = kore_k_float_spelling(definition, finals)?;
     let normal =
-        normalize_end(sort, finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
+        normalize_end(sort, &finals, start, &CollectionLaws::of(definition)).map_err(|unbound| {
             DirectFailure(format!(
                 "the search reports an end of no normal form: {unbound}"
             ))
@@ -669,6 +718,105 @@ pub fn normal_end(
         )));
     }
     Ok(normal)
+}
+
+/// `finals` with each `\dv` at a sort `definition` declares with `hook{}("FLOAT.Float")` (of no
+/// parameter) written in kore.k's one spelling of its value (`k_rust_domain::kore_k_float_text`):
+/// the value's exact decimal expansion and the suffix `pNxM`, `16777216.0p24x8` for what krust
+/// holds as `1.67772160e+07p24x8`. Every other `\dv` is kept as written.
+///
+/// Why. A final is answered in the vocabulary of the native flow's answers, which compares ends
+/// as terms; SCHEMA.md 2.3 ("What stays out") leaves a spelling disagreement to the writing
+/// convention or to the executor, never to the comparator. krust's own text of a binary32 or
+/// binary64 value (`canonical_f32`, `canonical_f64`) is its term identity, a decimal rounded to 9
+/// or 17 digits that reads back as the value only by rounding (`3.40282347e+38p24x8` is not the
+/// number `(2^24 - 1) * 2^104`). kore.k writes the value's own number, the dyadic rational's
+/// finite decimal expansion, which every reading of kk:t90-float-literal-forms (2) reads as that
+/// datum with no rounding (the controls c326 and c932 argue their ends in it), and the Haskell
+/// and LLVM legs write their ends so. The respelling names the same datum, so the end's meaning
+/// is unchanged; only its spelling is the one the other writers use.
+///
+/// A literal above range is written in kore.k's spelling of its own rational
+/// (`kore_k_float_text`; k-rust-a8's ruling of 2026-11-30): the exact decimal of the rational,
+/// unrounded, and `pNxM`, `1` and 39 zeros then `.0p24x8` for what krust holds as `1.e39p24x8`.
+/// Every reading of kk:t90-float-literal-forms's `out-of-range-literal` is a function of the
+/// literal's rational and format, which both texts carry, so the end's meaning is unchanged
+/// under each reading.
+///
+/// Kept as krust writes them, since kore.k's spelling has no text for them
+/// ([`KoreKFloatRefusal`]): a NaN and an infinity.
+///
+/// # Errors
+/// [`DirectFailure`] at a Float `\dv` whose text is not UTF-8 or names no literal: krust writes
+/// none such, so it is a defect.
+fn kore_k_float_spelling(
+    definition: &Definition,
+    finals: &[Pattern],
+) -> Result<Vec<Pattern>, DirectFailure> {
+    let float_sorts: std::collections::BTreeSet<&str> = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SortDeclaration {
+                name,
+                parameters,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            (parameters.is_empty()
+                && attribute_string(attributes, "hook") == Some("FLOAT.Float"))
+            .then_some(name.as_str())
+        })
+        .collect();
+    let mut failure = None;
+    let respelled = finals
+        .iter()
+        .map(|final_| {
+            rebuild(final_, |node, children: Vec<Pattern>| {
+                let Pattern::DomainValue {
+                    sort: sort @ Sort::Application { name, arguments },
+                    value,
+                } = node
+                else {
+                    return clone_node(node, children);
+                };
+                if !arguments.is_empty() || !float_sorts.contains(name.as_str()) {
+                    return node.clone();
+                }
+                let spelled = value
+                    .as_utf8()
+                    .map_err(|_| "its text is not UTF-8".to_owned())
+                    .and_then(|written| match kore_k_float_text(written) {
+                        Ok(text) => Ok(Some(text)),
+                        Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => Ok(None),
+                        Err(refusal @ KoreKFloatRefusal::Unreadable(_)) => {
+                            Err(refusal.to_string())
+                        }
+                    });
+                match spelled {
+                    Ok(Some(text)) => Pattern::DomainValue {
+                        sort: sort.clone(),
+                        value: text.into(),
+                    },
+                    Ok(None) => node.clone(),
+                    Err(reason) => {
+                        failure.get_or_insert_with(|| {
+                            DirectFailure(format!(
+                                "the end holds the Float domain value {node}, which names no \
+                                 literal: {reason}"
+                            ))
+                        });
+                        node.clone()
+                    }
+                }
+            })
+        })
+        .collect();
+    failure.map_or(Ok(respelled), Err)
 }
 
 /// Combines the reasons of one case into its answer, whatever their order:
@@ -912,7 +1060,8 @@ pub fn search_answer_under<K: Clone>(
         | DirectAnswer::Unsupported { .. }
         | DirectAnswer::Exhausted { .. }
         | DirectAnswer::NoModel { .. }
-        | DirectAnswer::CouldNotApply { .. }) => Ok(answer),
+        | DirectAnswer::CouldNotApply { .. }
+        | DirectAnswer::Unwritable { .. }) => Ok(answer),
     }
 }
 
@@ -949,6 +1098,15 @@ fn failure_cause<K>(failure: &SearchFailureOutput<K>) -> String {
             format!("predicate-iteration-limit {limit}")
         }
         SearchFailureOutput::EvaluationCycle { steps, .. } => format!("evaluation-cycle {steps}"),
+        SearchFailureOutput::UnstatedApartness {
+            head,
+            constructor,
+            entry,
+            ..
+        } => format!(
+            "unstated-apartness of an application of {head} and of the constructor \
+             {constructor} ({entry})"
+        ),
         SearchFailureOutput::UnstatedDefinedness { .. }
         | SearchFailureOutput::StackExhausted
         | SearchFailureOutput::SurvivingMacroOrAlias { .. }
@@ -983,6 +1141,7 @@ fn failure_kind<K>(failure: &SearchFailureOutput<K>) -> &'static str {
         SearchFailureOutput::InvalidBuiltinResultSymbol { .. } => "invalid-builtin-result-symbol",
         SearchFailureOutput::UnsupportedHook { .. } => "unsupported-hook",
         SearchFailureOutput::Match { .. } => "match",
+        SearchFailureOutput::UnstatedApartness { .. } => "unstated-apartness",
         SearchFailureOutput::Instantiation { .. } => "instantiation",
         SearchFailureOutput::Requires { .. } => "requires",
         SearchFailureOutput::Concreteness { .. } => "concreteness",
@@ -1122,6 +1281,9 @@ pub enum AnswerKind {
     #[serde(rename = "nomodel")]
     NoModel,
     CouldNotApply,
+    /// `unwritable`, kore.k's spelling of the answer (`unwritable(..)`) and of an end's key:
+    /// the document's `sort` and `reason` (the entry) are its two arguments.
+    Unwritable,
 }
 
 /// The reason of a refused, unsupported or nomodel answer: the entry id or ticket, and the K `String`
@@ -1135,8 +1297,9 @@ pub struct ReasonDocument {
 }
 
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
-/// `{answer, finals?, reason?, cause?, readings, picks}`, `finals` each a KORE JSON v1 document
-/// (a string), `picks` each `{row, pick}`. `readings` is required: a document without it does
+/// `{answer, finals?, reason?, cause?, parameter?, sort?, readings, picks}`, `finals` each a
+/// KORE JSON v1 document (a string), `sort` an `unwritable` answer's sort as KORE text, `picks`
+/// each `{row, pick}`. `readings` is required: a document without it does
 /// not read. `picks` is always written, `[]` when none; a document without it reads as one with
 /// none, as a record written before the member was.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
@@ -1152,6 +1315,10 @@ pub struct RecordDocument {
     /// The registry parameter a `could-not-apply` answer names; absent on every other answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter: Option<String>,
+    /// The collection sort an `unwritable` answer names, as KORE text (k-rust's KORE printer);
+    /// absent on every other answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
     pub readings: Vec<String>,
     #[serde(default)]
     pub picks: Vec<PickOutput>,
@@ -1226,6 +1393,17 @@ impl DirectRecord {
             DirectAnswer::CouldNotApply { cause, .. } => {
                 (AnswerKind::CouldNotApply, None, None, Some(cause.clone()))
             }
+            DirectAnswer::Unwritable { entry, cause, .. } => (
+                AnswerKind::Unwritable,
+                None,
+                Some(reason(entry)?),
+                Some(cause.clone()),
+            ),
+        };
+        let sort = if let DirectAnswer::Unwritable { sort, .. } = &self.answer {
+            Some(sort.to_string())
+        } else {
+            None
         };
         Ok(RecordDocument {
             answer,
@@ -1233,6 +1411,7 @@ impl DirectRecord {
             reason,
             cause,
             parameter,
+            sort,
             readings: self.readings.clone(),
             picks: self.picks.clone(),
         })
@@ -1547,15 +1726,22 @@ pub fn direct_record_under<S: AsRef<str>>(
         readings: ids.clone(),
         ..SearchRequest::new(start)
     };
-    let response: KoreSearchResponse = match backend.search_kore(request) {
-        Ok(response) => response,
-        Err(error) => {
-            return before_search(reason_answer(
-                search_error_reason(&error),
-                format!("the search refuses: {error}"),
-            ));
-        }
-    };
+    let (response, unwritable): (KoreSearchResponse, _) =
+        match backend.search_kore_unwritable(request) {
+            Ok(found) => found,
+            Err(error) => {
+                return before_search(reason_answer(
+                    search_error_reason(&error),
+                    format!("the search refuses: {error}"),
+                ));
+            }
+        };
+    // A final that holds a collection value no symbol of the signature writes
+    // (kk:t794-collection-sort-keys: a role is played only by a symbol hooked with the role's
+    // hook) has a settled value and no writing: the end is `unwritable`, decided where the
+    // answer would otherwise be `finals`. Its state as the response writes it names a plain
+    // symbol for the missing role, so it is not read as an end (`normal_end`).
+    let unwritable = unwritable.into_iter().flatten().next();
     if let Some(parameter) = stopped_at_named(&response, &named) {
         let hypothesis = named
             .reading_of(&parameter)
@@ -1574,17 +1760,35 @@ pub fn direct_record_under<S: AsRef<str>>(
     readings.extend(ids);
     readings.sort();
     readings.dedup();
+    let answer = search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
+        if unwritable.is_some() {
+            return Ok(finals);
+        }
+        let sort = start_sort.ok_or_else(|| {
+            DirectFailure("a start that reads against the module has no sort".to_owned())
+        })?;
+        let finals: Vec<Pattern> = finals
+            .iter()
+            .map(|final_| unit_normal(&laws, final_))
+            .collect();
+        normal_end(&definition, module_name, &sort, &end_start, &finals)
+    })?;
+    let answer = match (answer, unwritable) {
+        (DirectAnswer::Finals(_), Some(value)) => DirectAnswer::Unwritable {
+            sort: k_rust_backend::externalize::sort(&value.sort),
+            entry: UNWRITABLE_ENTRY,
+            cause: format!(
+                "a final holds a value of the collection sort {}, whose writing needs its {}, \
+                 which no symbol of the signature plays: a symbol plays a role only by the role's \
+                 hook (kk:t794-collection-sort-keys)",
+                k_rust_backend::externalize::sort(&value.sort),
+                value.role
+            ),
+        },
+        (answer, _) => answer,
+    };
     Ok(DirectRecord {
-        answer: search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
-            let sort = start_sort.ok_or_else(|| {
-                DirectFailure("a start that reads against the module has no sort".to_owned())
-            })?;
-            let finals: Vec<Pattern> = finals
-                .iter()
-                .map(|final_| unit_normal(&laws, final_))
-                .collect();
-            normal_end(&definition, module_name, &sort, &end_start, &finals)
-        })?,
+        answer,
         readings,
         picks: picks(&response)
             .into_iter()
