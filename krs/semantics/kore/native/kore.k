@@ -2843,15 +2843,35 @@ module KORE-NATIVE
   // and total{}() has exactly one value at every argument (function{}() the upper bound, total{}()
   // the lower; the pattern equation of a total function, introduction-to-matching-logic.tex:960-964),
   // so its one-value fact is stated where no written sentence, t400's default, injectiveOneValue or
-  // functional{}() gives it already. totalFunction reads fnSym's symbols alone: a hooked symbol is
-  // left out, its result staying under kk:t495's existence ruling (a written functional axiom, else
-  // t468's rest; a8, 2026-11-30), so the hook readers' unnTotal, which read this Why, do not move
-  // (T465). The alternative (mutation t465-no-value-taken) states nothing here.
+  // functional{}() gives it already. The alternative (mutation t465-no-value-taken) states nothing here.
   rule [t465-total-function-one-value]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
              andBool totalFunction(Sy, At, F)
+  // Which symbols t465 reaches (k-rust-a8's ruling of 2026-12-02 05:00, existence basis (e)): the
+  // attributes function{}() and total{}() are read through kk:t405-hook-attribute [ruling.kore] (1)'s
+  // bridge, as conventions of the text's theory keyed on the attribute strings and the declaration's
+  // signature, never on whether a hook is present or which tool wrote the text. So a symbol declared
+  // with no sort parameters, the function attribute (fnAttr, by name) and total{}() has the one-value
+  // fact whether or not it carries hook{}(), keyword hooked-symbol or symbol alike. At a hooked one the
+  // hook gives the library operation wherever K's text states its value (kk:t405-hook-attribute, A),
+  // and at an argument no sentence describes, total's at-least-one with function's at-most-one make
+  // the application one unnamed value: kk:t296-total-silent-hook's point at a total hooked symbol (as
+  // kk:t725-float-exp-sin-cos-atan (4) reads it), not kk:t468-rand-uuid-results's, which takes a hooked
+  // symbol that is not total (kk:t405-hook-attribute (14)). The hook readers' unnTotal and
+  // declSilentEv read this Why, so every hDeclSilent site (section 9) answers the unnamed value there.
+  // A symbol declared with sort parameters is left to oneValueAt's instance rules, as before. The alternative (mutation t465-hooked-left-out-taken): totalFunction at fnSym's symbols
+  // alone, the hooked ones left to a written one-value sentence, else t468's rest (the reading before
+  // this ruling, a8's existence ruling of 2026-11-30 as worded at 23:50, withdrawn).
   syntax Bool ::= totalFunction(Map, Map, KoreSymbolId) [function, total, symbol(totalFunction)]   // symbols, attributes
-  rule totalFunction(Sy, At, F:KoreSymbolId) => fnSym(Sy, At, F) andBool symHas(At, F, #token("total", "KoreId"))
+                | unparamSym(SymDecl)                    [function, total, symbol(unparamSym)]      // no sort parameters, hooked or not
+                | totalFnAttrs(Map, KoreSymbolId)        [function, total, symbol(totalFnAttrs)]    // function (by name) and total{}()
+  rule totalFnAttrs(At, F:KoreSymbolId) => fnAttr(At, F) andBool symHas(At, F, #token("total", "KoreId"))
+  rule [t465-bridge-attributes-signature]: totalFunction(Sy, At, F:KoreSymbolId)
+    => unparamSym({Sy:Map [ F ]}:>SymDecl) andBool totalFnAttrs(At, F)
+    requires F in_keys(Sy)
+  rule totalFunction(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule unparamSym(sym(.KoreSortVars, _, _, _)) => true
+  rule unparamSym(_) => false [owise]
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}() and neither
   // heads the left side of a no-claim equation of the theory, under kk:t396-ctor-attribute-alone's
   // default constructors-unless-equated). Two rules, one the negation of
@@ -8637,8 +8657,8 @@ module KORE-NATIVE
   //     T465 oneValueWhy states that one value (rule [t465-total-function-one-value]), so the
   //     second test holds first and this rule is reached only where a mutation takes the fact
   //     away (t397-stated-laws-only-taken at a symbol carrying functional{}() too). fnSym excludes
-  //     a hooked symbol, so a hook's result is never decided here: it stays under kk:t495's
-  //     existence ruling (a written functional axiom, else t468's rest; a8, 2026-11-30). The
+  //     a hooked symbol, so a hook's result is never decided here: the hook readers decide it,
+  //     reading the same one-value fact (rule [t465-bridge-attributes-signature]). The
   //     alternative (mutation t465-no-value-taken: no fact and no value) is the reading that
   //     total{}() beside function{}() adds nothing and f(Vs) denotes nothing;
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
@@ -9229,10 +9249,10 @@ module KORE-NATIVE
   // read through kk:t405-hook-attribute [ruling] (B): where K's text states the operation has no value,
   // the production has none), at F(Vs). The Bool is the one-value test the site hands unnTotal too
   // (oneValueWhy, or oneValueAt at an instance): at a hooked symbol it holds only where a sentence of
-  // the text states F's one value (a written one-value sentence, or an attribute the decided defaults
-  // read as one: functional{}(), injective{}()), never by total{}() beside function{}() alone, which
-  // totalFunction reads at fnSym's symbols only (kk:t495-bytes-foreign-enum-value's existence ruling,
-  // a8, 2026-11-30). Where it does not hold, F(Vs) denotes nothing, vals(.List), as at hNoValue. Where
+  // the text states F's one value (a written one-value sentence, an attribute the decided defaults
+  // read as one: functional{}(), injective{}(), or total{}() beside function{}(), kk:t465-total-with-function
+  // read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, rule
+  // [t465-bridge-attributes-signature]; a8's existence basis (e), 2026-12-02). Where it does not hold, F(Vs) denotes nothing, vals(.List), as at hNoValue. Where
   // it holds, the text's written facts state two things of F(Vs): no element, by the hook, and exactly
   // one, by the one-value sentence (introduction-to-matching-logic.tex:960-964). No subset of the
   // result carrier is both, so no interpretation of F satisfies them and the text has no model
@@ -9256,8 +9276,8 @@ module KORE-NATIVE
   // A hook's no value that a registry row decides (hNoValueDecided, section 11: the text leaves the
   // point open and the row picks a reading that gives F(Vs) no element), at F(Vs) (k-rust-a8's ruling
   // for CHRTOTAL2, 2026-11-30, applied at the narrower key of kk:t495-bytes-foreign-enum-value's
-  // existence ruling, a8, 2026-11-30: the one value is stated by a sentence of the text, the same Bool
-  // as above, never by total{}() beside function{}() alone at a hooked symbol). Where nothing states
+  // existence ruling, a8, 2026-11-30, with its basis (e), 2026-12-02: the one value is stated by the
+  // text, the same Bool as above, total{}() beside function{}() included). Where nothing states
   // F's one value, the decided no value is the answer: F(Vs) denotes nothing, vals(.List), as before.
   // Where a sentence does, every interpretation of the text gives F(Vs) exactly one element, so the
   // decided reading's interpretations, in which it has none, are no interpretations of this text, and
@@ -11591,8 +11611,8 @@ module KORE-NATIVE
   // nothing, no sort being one at which K's text states H. So no signature is tested (undSym, read by
   // h1Sym beside sigPasses and c1Sym, section 9): the declaration's own attributes and sentences are
   // all that constrain the application. Two cases, by the Bool hookApp gives unnTotal (oneValueWhy: a
-  // written one-value fact, as the functional axiom kompile writes for a symbol declared total; the
-  // attribute total{}() alone is not read):
+  // written one-value fact, as the functional axiom kompile writes for a symbol declared total, or
+  // total{}() beside function{}(), rule [t465-bridge-attributes-signature]):
   //   one value stated: exactly one value, which no sentence names (kk:t296-total-silent-hook;
   //     kk:t473-mint-bytes-conversion (3), kk:t563-mint-sext (3)): the unnamed application, hUnnamed
   //     (rule t296-undescribed-unnamed), one element, as section 11's unnamed values are;
@@ -12364,8 +12384,8 @@ module KORE-NATIVE
   // the symbol convention adds nothing at any sort: no signature is tested, the answer the same at every
   // declaration with no sort parameter and function{}() (logStrSym, read by h1Sym and hookArgs), as at
   // PRINTKORE. Two cases, by the Bool hookApp gives unnTotal (oneValueWhy: a written one-value fact, as
-  // the functional axiom kompile writes for a symbol declared total; the attribute total{}() alone is
-  // not read):
+  // the functional axiom kompile writes for a symbol declared total, or total{}() beside function{}(),
+  // rule [t465-bridge-attributes-signature]):
   //   one value stated: exactly one K, which no sentence names (t524's statement;
   //     kk:t296-total-silent-hook (1), (3)): the unnamed application, hUnnamed (rule
   //     t524-log-string-unnamed);
@@ -13656,9 +13676,10 @@ module KORE-NATIVE
   // ticket, never the value computed in K. At a Bytes holding such a digit no sentence names the
   // String (t477 (4): no sentence names the letter case), and K's declaration is total: a point no
   // sentence describes (hDeclSilent, BYTES1), decided before any host call. Where the object text
-  // writes the symbol's one-value fact it is one String no sentence names (kk:t296-total-silent-hook
-  // (1), (3)), the unnamed application; where it does not, t468's point, decided rest (declSilentEv,
-  // section 9, k-rust-a8's existence ruling; before BYTES1 a ticket, ticketStrUnnamed).
+  // states the symbol's one-value fact (a written one-value axiom, or function{}() with total{}(),
+  // kk:t465-total-with-function, rule [t465-bridge-attributes-signature]) it is one String no sentence
+  // names (kk:t296-total-silent-hook (1), (3)), the unnamed application; where it does not, t468's
+  // point, decided rest (declSilentEv, section 9; before BYTES1 a ticket, ticketStrUnnamed).
   rule [t477-bytes2hex-letter-unnamed]: hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hDeclSilent
     requires hexLetter(B, 0)
   rule hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hTicket(ticketBytes2HexHost())
@@ -20908,9 +20929,23 @@ module KORE-NATIVE
   rule [t397-functional-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
              andBool symHas(At, F, #token("functional", "KoreId"))
+  // kk:t465-total-with-function (settled) at an instance (k-rust-a8's existence basis (e),
+  // 2026-12-02; H2NONE3): function{}() with total{}() on the declaration, read through
+  // kk:t405-hook-attribute [ruling.kore] (1)'s bridge (keyed on the attribute strings and the
+  // signature, hooked or not), states exactly one value at every argument, and an attribute sits on
+  // the whole family, as functional{}() does above, so at every instance. So the third rule splits
+  // in two by totalFnAttrs, the fourth, [t465-total-function-instance], where the declaration is a
+  // total function's, the fifth, as before, where it is not: still exactly one rule at each instance.
+  // The alternative (mutation t465-instance-unread): the fourth rule's right side injUnread, the
+  // attributes read at no instance.
+  rule [t465-total-function-instance]: oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+             andBool notBool symHas(At, F, #token("functional", "KoreId"))
+             andBool totalFnAttrs(At, F)
   rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)
     requires notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
              andBool notBool symHas(At, F, #token("functional", "KoreId"))
+             andBool notBool totalFnAttrs(At, F)
   syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
   rule unreadAt(true) => why(unsupported(ticketInj()))
   rule unreadAt(false) => why(unsupported(ticketUnstated()))
