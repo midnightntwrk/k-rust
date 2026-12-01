@@ -1,0 +1,15 @@
+[]
+module C4024-SMALLI3-BOTTOM-AXIOM-NO-MODEL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a and b one value each
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblb{}())) []
+  // a and b apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a => b
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  // an axiom that denotes nothing
+  axiom{} \bottom{SortS{}}() []
+endmodule []

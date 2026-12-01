@@ -1775,7 +1775,9 @@ impl LeafFacts {
     /// [`Self::of`] reads the answer: a leaf whose last step k-rust expanded, not `Vacuous`, whose
     /// feasibility is [`LeafFeasibility::Unknown`]. `false` elsewhere, which says nothing.
     pub(crate) fn existence(leaf: &AdaptedLeaf, exists: impl FnOnce(&Pattern) -> bool) -> bool {
-        Self::reads_existence(leaf) && exists(&leaf.branch.state)
+        // A state k-rust marks `unwritable` is not its KORE (kink-native `unwritable_reason`):
+        // nothing is shown of it by that KORE.
+        leaf.unwritable.is_none() && Self::reads_existence(leaf) && exists(&leaf.branch.state)
     }
 
     /// Whether k-rust expanded the step into `leaf`'s state: every halt but a work-bound,
@@ -5598,6 +5600,7 @@ mod tests {
             undefined_rule: None,
             contradicted_total: None,
             proposal: None,
+            unwritable: None,
             probe: None,
             readings: Vec::new(),
         }

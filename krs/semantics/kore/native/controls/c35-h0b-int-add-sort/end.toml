@@ -49,17 +49,23 @@ The strict end is open on both points. kk:t03-applied-rule-blocks does not bear:
 the theory has no model under either of its readings, and under rest the end is undetermined under
 either, as at c30.
 In default mode (hook-at-declared-sort = hook-carries, dv-outside-domain = no-sentence) the text is
-valid and its theory has no model. The end names the settled entry that rules the clash (../SCHEMA.md
-2.3, the nomodel row), as c2206-worseev-t12-default-nomodel-beside-ticket names
-kk:t12-eq-priority-owise where a decided default supplies one of the clashing facts:
-kk:t465-total-with-function states that a fact giving its symbol no value at some argument leaves
-the text no model ([ruling] statement; reason (5)), and hook-carries' graph is such a fact at every
-element of L{N}. It is not c173-nomodel-unit-c-unvalued's case, which names the unsettled
-kk:t710-ctor-terms-finite because no settled entry rules its clash, only the definition of a model.
-kk:t836-written-facts-no-denotation is not named: its clauses read written facts (an equation that
-applies, a written one-value sentence), and neither fact is written here, and a no model that holds
-under one reading only is never its (its reason (8)). The [default_end]:
-nomodel("kk:t465-total-with-function").
+valid and its theory has no model. The end names the entry that states the no model (../SCHEMA.md
+2.3, the nomodel row; k-rust-a8's ruling of 2026-12-01, NOMODELSET): kk:t465-total-with-function
+states that a fact giving its symbol no value at some argument leaves the text no model ([ruling]
+statement; reason (5)), and hook-carries' graph is such a fact at every element of L{N}.
+kk:t836-written-facts-no-denotation does not state it. Its clause (c), no value beside a one-value
+fact, is narrowed to a written one-value sentence and an empty value that an equation that applies
+states (its statement's last sentence); here the one value is the attributes' (function{}() and
+total{}(), t465) and the absence of a value the hook convention's graph (t207's hook-carries), and
+neither is a written sentence. That is where c35 parts from
+c2206-worseev-t12-default-nomodel-beside-ticket, which names t836 since NOMODELSET: there a written
+equation axiom and a written equality state the two values (t836 (e)), and a decided default
+supplies only their apartness, under which reading t836's no model holds (its statement's last
+sentence: an apartness resting on an unsettled entry's point gives the no model under the readings
+that state it). Nor is it
+c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled entry
+states its clash, only the definition of a model. The [default_end]: the no model of the one id
+kk:t465-total-with-function.
 What kore.k answers. The gate's walk meets plus at the failing signature (addGate) and the \dv at a
 sort with sort parameters (dvGate), and keeps the lesser ticket by String order (native/README.md,
 "Where tickets meet"): KK-WAVE0-S2-ADD-SIG, under a FLOW.toml expectation waiver. Were the ADD-SIG
@@ -72,5 +78,5 @@ ticket KK-WAVE0-S2-ADD-SIG, the interim answer of HOOK-PLAN's rule 3.
 open = ["kk:t207-hook-result-sort", "kk:t815-dv-outside-domain"]
 
 [default_end]
-nomodel = "kk:t465-total-with-function"
+nomodel = ["kk:t465-total-with-function"]
 defaults = { hook-at-declared-sort = "hook-carries", dv-outside-domain = "no-sentence" }

@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3973-bytesend-t835-escapes.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
+#   with BE declared with the id and symbol'Kywd' kompile writes for it (domains.md:2044); i2b hooked
+#   BYTES.int2bytes at (N, N, E) : B, function and total; constants go and k of one argument at B; the
+#   one-value axioms of go, every k-term and BE; the apart axiom \not(\and(go, k(X0))); and the one
+#   rewrite axiom go => k(i2b(10, 458703369979922692898944, BE)). The run starts at go.
+#   The value. 458703369979922692898944 is 0x61225c090a207fff0080, so i2b(10, it, BE) is its ten
+#   low-order bytes, most significant first (kk:t180-int2bytes-length, settled; domains.md:2065-2072):
+#   61 22 5c 09 0a 20 7f ff 00 80. go steps to k of that Bytes value, a k-term no rule rewrites: the
+#   one final (kk:t02-step-successors [ruling.kore] (2), (3); kk:t06-final-configuration).
+#   The end. kk:t835-bytes-end-written-form (settled) writes the value as \dv{B}(L), L a literal whose
+#   decoded code points are the ten bytes in order (t835 [ruling.kore] (1)); a \dv needs no symbol of
+#   the text, so the value is not unwritable. Two literals of one decoded string are one pattern (t835
+#   (5)); the finals below spell it in the project's canonical form (../../SCHEMA.md 2.3, "The
+#   patterns"): a as itself, the quote and the backslash by their letter escapes, the tab and the line
+#   feed as \t and \n, the space as itself, 7f, ff, 00 and 80 as \x escapes.
+#   What this control tells. A kore.k that wrote the value in another form than its \dv (the residual
+#   i2b application, or the code points' UTF-8 bytes) or stopped at it (the retired
+#   KK-WAVE0-S2-BYTES-END) would part from this end; one that spelled the literal off the canonical
+#   form would part from the answer's written finals.
+
+[inputs]
+DEF = { "$file" = "c3973-bytesend-t835-escapes.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3973-BYTESEND-T835-ESCAPES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"a\\\\\\\"\\\\\\\\\\\\t\\\\n \\\\x7f\\\\xff\\\\x00\\\\x80\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

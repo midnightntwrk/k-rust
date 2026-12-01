@@ -8,29 +8,25 @@ Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and 
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c92-alias-recursive's (constants a and b, their one-value and apart axioms, the alias
 loop{}(X:SortS{}) := loop{}(X:SortS{}) and the rewrite axiom a => loop(b)), and one more axiom,
-\nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint. The start is a.
-The \nu axiom. Its sort is the sort of its set variable, SortS{}, its body @X:SortS{} is of that
-sort, and the variable's sort agrees with its free occurrence (kk:t690-mu-nu-meaning (1);
-kore-syntax.md:330-331), so it is a valid pattern and the text's validity is c92's. Its body is
-@X itself: the function that takes a set A of elements of SortS{} to what the body denotes with @X
-valued A is the identity, which is monotone, so by kk:t690-mu-nu-meaning (2) the pattern denotes
-that function's greatest fixed point. Every set is a fixed point of the identity, and the greatest
-is the whole carrier of SortS{}. An axiom holds in a model where its pattern denotes the whole
-carrier, so the \nu axiom holds in every model and is \top: it adds nothing to the theory. The
-text means what c92-alias-recursive's does, and its end is c92's.
-That end (c92-alias-recursive's argument). The alias loop's right side applies loop itself, so what
-loop(b) denotes is kk:t481-recursive-alias's open point, and the axiom a => loop(b) applies it.
-Under its reading undefined the axiom is no pattern and the text has no theory; under
-least-fixpoint loop(b) denotes nothing and the theory has the rule a => \bottom; the readings part
-the end, so the strict end is open on t481. KCore's registry decides the point (parameter
-recursive-alias-application, default undefined; k-rust-a8's ruling (A): the no-hypothesis run is
-the decision). Under it the module has no theory and the run no end: the request is refused naming
-kk:t481-recursive-alias (../SCHEMA.md 2.3, the refused row's default-mode case; kore.k section 15,
-rule t481-undefined).
-The end: refused("kk:t481-recursive-alias"). This control no longer pins the order of a construct
-ticket before the refusal: by meaning the \nu axiom is read, and no construct of the text is unread.
-kore.k reads no sort of a fixpoint pattern (section 10, ticketFixpoint) and answers
-KK-WAVE0-S2-FIXPOINT before the refusal, under a FLOW.toml expectation waiver.
+\nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint, of sort SortS{} (kk:t690-mu-nu-meaning (1)). The start is a.
+The refusal's premise. Under kk:t481-recursive-alias's decided default undefined
+(parameter recursive-alias-application) an axiom applying a recursive alias leaves the module no
+theory, and the request is refused naming t481 (../SCHEMA.md 2.3, refused); that refusal is of a
+valid text (kk:t481-recursive-alias reason (1)), and a text that fails a validity condition is
+refused by the first validity entry it fails instead.
+The \nu axiom. kk:t690-mu-nu-meaning (1), settled: \nu{}(@X:SortS{}, @X:SortS{}) is a pattern of
+@X's sort SortS{}, its body too; it is valid (the variable's sort agrees with its one free
+occurrence, kore-syntax.md:331; SortS{} is declared). (2), settled at a body monotone in the
+variable: it denotes the greatest fixed point of the function taking a subset A of SortS{}'s carrier
+to the body's denotation at @X valued A, here the identity, monotone, every subset a fixed point of
+it, so the greatest is the whole carrier: the axiom denotes what \top{SortS{}}() does and holds in
+every model. It removes no model and adds no fact, so the text is c92-alias-recursive's in meaning.
+The end. As c92's: the text is valid, the axiom a => loop(b) applies the recursive alias loop, and
+under t481's decided default undefined the module has no theory and the request is refused naming
+kk:t481-recursive-alias. No construct of the text is unread: kore.k reads \nu at the identity body
+(SMALLI3: sortOf's rule t690-identity-sort; rule t690-nu-identity-read). The end:
+refused("kk:t481-recursive-alias"). Before SMALLI3 kore.k read no sort of a fixpoint and answered
+KK-WAVE0-S2-FIXPOINT, which came before the refusal; before KDALSET KK-WAVE0-S2-ALIAS-REC.
 '''
 
 [[end]]
