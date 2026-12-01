@@ -1443,17 +1443,6 @@ cites = "kk:t90-float-literal-forms"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
 reason = "t90 (2) makes 1.5p20x8 the datum 3/2 of p20x8 (20 bits of precision and 8 of exponent, domains.md:1484-1490), and absFloat keeps it: the end is c(1.5p20x8); kore.k reads a literal at binary32 and binary64 alone and answers the host-format ticket, since its reader and writer scale by *Float and /Float, which main's krust does not compute at p20x8 (it computes the exact operations there, absFloat among them)"
 
-# e5-ends3 (2026-12-01): c35's end by meaning, open on t207 and t815, nomodel(t465) in default mode;
-# `reaches` is the answer its kore-k.toml stated before (the gate's lesser ticket of ADD-SIG and DV).
-# The waiver goes when kore.k reads INT.add at a failing signature and a \dv at a parametric sort.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c35-h0b-int-add-sort/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-SIG\\\"\",\"String\"))" } }] }
-cites = "kk:t207-hook-result-sort"
-ticket = "KK-WAVE0-S2-ADD-SIG"
-reason = "plus carries function and total, so t465 gives it exactly one value at every argument; under t207's decided hook-carries it is INT.add's graph at (L{N}, N) : N, and an element of L{N}, no integer, is no argument of INT.add, so the graph gives it no value there (registry row hook-at-declared-sort, scope at (7)); L{N}'s carrier is not empty, so the theory has no model: under t815's decided no-sentence the default end is nomodel naming t465, the settled entry that rules the clash (end.toml's argument); kore.k's gate answers the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV"
-
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1565-float-pow-negative-base/kore-k.toml"
