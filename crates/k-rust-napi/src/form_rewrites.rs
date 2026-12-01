@@ -12,7 +12,7 @@
 //!   those the case already holds identically, which are reported `reused`.
 //! - `markFreeConstructors`: those of `constructor{}()`, `functional{}()` and `injective{}()` it
 //!   lacks are added to each symbol declaration marked neither function nor constructor whose own
-//!   marks show no evaluation, other than one with no attribute at a sort carrying a sort hook.
+//!   marks show no evaluation, other than one whose result sort carries a sort hook.
 //!   This one takes a named hypothesis, "every non-function symbol is a
 //!   free constructor", of which all three marks are statements, and reports it
 //!   (`{ text, hypothesis, applied, left }`).
@@ -94,8 +94,9 @@ pub fn add_k_prelude(text: &str) -> Result<String, String> {
 /// - `left`: one object per declaration marked neither function nor constructor and left so:
 ///   `module`, `sentence`, `symbol`, `mark` and `reason` (in words, naming the symbol). `mark` is
 ///   `hooked-symbol` or the name of an attribute of its own (`hook`, `sortInjection`, `anywhere`,
-///   ...), which shows it evaluated, or `result-sort-hook`: it carries no attribute and its
-///   result sort carries a `hook` attribute, which fixes that sort's elements.
+///   ...), which shows it evaluated, or `result-sort-hook`: no mark of its own shows it
+///   evaluated, and its result sort carries a `hook` attribute, which fixes that sort's elements,
+///   whatever other attributes it carries.
 ///
 /// # Errors
 ///
@@ -137,6 +138,10 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 ///   attribute;
 /// - `skipped`: one object per sort with constructors or subsorts given no no-junk axiom:
 ///   `module`, `sort`, and `reason` (`domain-values`, `dv-in-text` or `not-declared`);
+/// - `left`: one object per symbol declaration marked neither function nor constructor whose
+///   result sort carries a `hook` attribute, left unmarked with no axiom written for it, as
+///   `markFreeConstructors` leaves it: `module`, `sentence`, `symbol`, `mark`
+///   (`result-sort-hook`) and `reason`;
 /// - `contradictions`: one object per pair of axioms of the control written that deny each other
 ///   where the sorts they quantify over are inhabited, in sentence order: `module`, `sentence`
 ///   (the overload equation's index, the same in input and output), `symbol` (`f`, the anywhere
@@ -161,6 +166,7 @@ pub fn kompile_shape(text: &str) -> Result<String, String> {
     let shaped = form_rewrites::kompile_shape(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = shaped.applied.iter().map(shape_json).collect();
     let skipped: Vec<Value> = shaped.skipped.iter().map(skipped_json).collect();
+    let left: Vec<Value> = shaped.left.iter().map(left_json).collect();
     let contradictions: Vec<Value> = shaped
         .contradictions
         .iter()
@@ -170,6 +176,7 @@ pub fn kompile_shape(text: &str) -> Result<String, String> {
         "text": shaped.text,
         "applied": applied,
         "skipped": skipped,
+        "left": left,
         "contradictions": contradictions,
     })
     .to_string())
