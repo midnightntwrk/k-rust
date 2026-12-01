@@ -328,21 +328,19 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                 let Some(identity) = identity else {
                     continue;
                 };
-                // A staged implementation (`super::staged`): prepared, its run read from its record
-                // or made now, and converted; its answer is never cached. It is not queued ahead.
-                let staged = implementation
-                    .run
-                    .as_ref()
-                    .zip(declared[position]["run"]["identity"]["sha256"].as_str());
+                // An implementation whose backend calls are memoized (`super::staged`): its calls
+                // served from their records or made now, its answer derived and never cached. It
+                // is not queued ahead: its adapter converses with this thread.
+                let staged = declared[position]["calls"]["identity"]["sha256"].as_str();
                 if pass == Pass::Queue && staged.is_some() {
                     continue;
                 }
-                let staged_answer = staged.map(|(run, run_identity)| {
-                    super::staged::answer(
+                let mut staged_note = None;
+                let staged_answer = staged.map(|calls_identity| {
+                    let (source, stdout, note) = super::staged::answer(
                         &super::staged::Stage {
                             implementation,
-                            run,
-                            identity: run_identity,
+                            identity: calls_identity,
                             root,
                             limit,
                             fill: true,
@@ -350,18 +348,10 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                         &mut records,
                         &program.id,
                         &request,
-                        &mut |bytes| {
-                            runs.run(
-                                (index, position),
-                                "",
-                                &run.command,
-                                root,
-                                bytes,
-                                limit,
-                                implementation.memory_mb,
-                            )
-                        },
-                    )
+                        &request_sha256,
+                    );
+                    staged_note = note;
+                    (source, stdout)
                 });
                 let key = staged
                     .is_none()
@@ -455,6 +445,16 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                         source,
                         stdout,
                         &row,
+                    );
+                }
+                if let Some(note) = staged_note {
+                    super::staged::settle(
+                        &mut records,
+                        &implementation.name,
+                        &program.id,
+                        note,
+                        readable.as_deref(),
+                        true,
                     );
                 }
                 match (&failure, source) {

@@ -557,8 +557,8 @@ fn compared_selected(
             Ok(None) => {}
             Err(detail) => return refused(manifest, "identity", detail),
         }
-        match run_identity_of(&root, implementation) {
-            Ok(Some(sha256)) => value["run"]["identity"]["sha256"] = json!(sha256),
+        match calls_identity_of(&root, implementation) {
+            Ok(Some(sha256)) => value["calls"]["identity"]["sha256"] = json!(sha256),
             Ok(None) => {}
             Err(detail) => return refused(manifest, "identity", detail),
         }
@@ -585,11 +585,8 @@ fn compared_selected(
             .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
     );
     for (implementation, value) in selected.iter().zip(&declared) {
-        if let (Some(run), Some(identity)) = (
-            &implementation.run,
-            value["run"]["identity"]["sha256"].as_str(),
-        ) {
-            records.staged(&implementation.name, identity, json!(run.command));
+        if let Some(identity) = value["calls"]["identity"]["sha256"].as_str() {
+            records.staged(&implementation.name, identity);
         }
     }
     let (mut record, admitted) = admit_spec(manifest);
@@ -951,22 +948,20 @@ fn compared_selected(
                 // Where the implementation names its build, the answer of an earlier run of the same
                 // build on the same request (module documentation); never for an implementation
                 // measured under a host-dependent metric, whose value is each run's alone.
-                // A staged implementation (`super::staged`): its answer is converted from its
-                // recorded run, never cached, and no reference runs under compare.
-                let staged = implementation
-                    .run
-                    .as_ref()
-                    .zip(declaration["run"]["identity"]["sha256"].as_str());
+                // An implementation whose backend calls are memoized (`super::staged`): its answer
+                // is derived on every compare from its recorded calls, never cached, and no
+                // reference runs under compare.
+                let staged = declaration["calls"]["identity"]["sha256"].as_str();
                 let key = declaration["identity"]["sha256"]
                     .as_str()
                     .filter(|_| staged.is_none())
                     .filter(|_| !measures_host(manifest, declared_implementation))
                     .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
-                let staged_answer = staged.filter(|_| pass == Pass::Judge).map(|(run, identity)| {
-                    super::staged::answer(
+                let mut staged_note = None;
+                let staged_answer = staged.filter(|_| pass == Pass::Judge).map(|identity| {
+                    let (source, stdout, note) = super::staged::answer(
                         &super::staged::Stage {
                             implementation,
-                            run,
                             identity,
                             root: &root,
                             limit,
@@ -975,10 +970,10 @@ fn compared_selected(
                         &mut records,
                         &program.id,
                         &request,
-                        &mut |_| {
-                            Err(Failure::new("spawn", "compare runs no staged reference"))
-                        },
-                    )
+                        &request_sha256,
+                    );
+                    staged_note = note;
+                    (source, stdout)
                 });
                 // Its committed record first, then the cache, then a run.
                 let stored = key.as_ref().and_then(|key| {
@@ -1315,6 +1310,16 @@ fn compared_selected(
                 // Its record, once the row has read the whole answer: a failure is never written.
                 if let (Some(key), Some(stdout)) = (&key, &readable) {
                     records.settle(&implementation.name, &program.id, key, source, stdout, &out);
+                }
+                if let Some(note) = staged_note {
+                    super::staged::settle(
+                        &mut records,
+                        &implementation.name,
+                        &program.id,
+                        note,
+                        readable.as_deref(),
+                        false,
+                    );
                 }
                 rows.push(out);
             }

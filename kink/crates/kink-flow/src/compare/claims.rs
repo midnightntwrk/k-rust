@@ -2043,7 +2043,7 @@ mod tests {
             omits: Vec::new(),
             identity: None,
             answers: None,
-            run: None,
+            calls: None,
             time_ms: None,
             memory_mb: None,
             views: vec![view(true)],

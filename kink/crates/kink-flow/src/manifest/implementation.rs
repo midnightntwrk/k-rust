@@ -62,12 +62,13 @@ pub struct ImplementationSection {
     /// `compare` for every answer that has none; `None`: no record is read or written. Decoding
     /// requires `identity`, since a record is keyed by the build's digest.
     pub answers: Option<String>,
-    /// `run = { command = [..], identity = { .. } }`: the implementation is *staged*
-    /// (`crate::compare::staged`): `command` prepares the inputs the reference is given and converts
-    /// its raw output to an answer, and this run stage gives the raw output, kept as a run record
-    /// keyed by the prepared bytes, the run command and this identity. `None`: one command answers,
-    /// as it always did. Decoding requires `answers`, where the run records are kept.
-    pub run: Option<RunStageSection>,
+    /// `calls = { identity = { .. } }`: the implementation's backend calls are memoized
+    /// (`crate::compare::staged`): its command states each call it would make, and kink serves it
+    /// from its record, keyed by the call's bytes, its session's bytes and this identity (the
+    /// run-side code and the toolchain's pin), or has it made under `compare --fill`. `None`: the
+    /// command answers by itself, as it always did. Decoding requires `answers`, where the call
+    /// records are kept.
+    pub calls: Option<CallsSection>,
     /// `time_ms`: the wall clock that cancels one run of the implementation; `None`: the
     /// manifest's `budget.time_ms`. It decides no verdict.
     pub time_ms: Option<u64>,
@@ -118,20 +119,18 @@ impl DifferenceSection {
     }
 }
 
-/// `run`: a staged implementation's run stage ([`ImplementationSection::run`]): the argv that runs
-/// the reference on prepared inputs, and the identity of what shapes that run besides them (the
-/// run stage's own code and the reference toolchain's pin).
+/// `calls` ([`ImplementationSection::calls`]): the identity of what shapes each backend call
+/// besides its own bytes and its session's (the run-side code and the reference toolchain's pin).
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RunStageSection {
-    pub command: Vec<String>,
+pub struct CallsSection {
     pub identity: IdentitySection,
 }
 
-impl RunStageSection {
-    /// The stage as documents name it: `{command, identity}`.
+impl CallsSection {
+    /// The section as documents name it: `{identity}`.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
-        serde_json::json!({"command": self.command, "identity": self.identity.value()})
+        serde_json::json!({"identity": self.identity.value()})
     }
 }
 
@@ -253,8 +252,8 @@ impl ImplementationSection {
             value["memory_mb"] = serde_json::json!(memory_mb);
         }
         // Absent where undeclared, so an implementation without stages has the value it had.
-        if let Some(run) = &self.run {
-            value["run"] = run.value();
+        if let Some(calls) = &self.calls {
+            value["calls"] = calls.value();
         }
         if !self.differences.is_empty() {
             value["waivers"] = self
@@ -435,7 +434,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             "time_ms",
             "memory_mb",
             "views",
-            "run",
+            "calls",
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
@@ -554,14 +553,14 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         }
         views.push(view);
     }
-    let run = match entry.get("run") {
+    let calls = match entry.get("calls") {
         None => None,
-        Some(value) => Some(run_stage(value, &join(prefix, "run"))?),
+        Some(value) => Some(calls_section(value, &join(prefix, "calls"))?),
     };
-    if run.is_some() && answers.is_none() {
+    if calls.is_some() && answers.is_none() {
         return Err(ManifestError::new(
-            join(prefix, "run"),
-            "a staged implementation keeps its runs as records: declare `answers` beside `run`",
+            join(prefix, "calls"),
+            "memoized calls are kept as records: declare `answers` beside `calls`",
         ));
     }
     Ok(ImplementationSection {
@@ -571,7 +570,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         omits,
         identity,
         answers,
-        run,
+        calls,
         time_ms,
         memory_mb,
         views,
@@ -629,16 +628,15 @@ fn command_words(words: Option<&Value>, key: &str) -> Result<Vec<String>, Manife
     })
 }
 
-/// `run` at `key` ([`RunStageSection`]): its `command` and its `identity`, both required.
-fn run_stage(value: &Value, key: &str) -> Result<RunStageSection, ManifestError> {
-    let stage = table(value, key)?;
-    known_keys(stage, key, &["command", "identity"])?;
-    let command = command_words(stage.get("command"), &join(key, "command"))?;
-    let identity = match stage.get("identity") {
+/// `calls` at `key` ([`CallsSection`]): its `identity`, required.
+fn calls_section(value: &Value, key: &str) -> Result<CallsSection, ManifestError> {
+    let section = table(value, key)?;
+    known_keys(section, key, &["identity"])?;
+    let identity = match section.get("identity") {
         None => return Err(missing(&join(key, "identity"))),
         Some(value) => identity_section(value, &join(key, "identity"))?,
     };
-    Ok(RunStageSection { command, identity })
+    Ok(CallsSection { identity })
 }
 
 /// `identity.env`: the variables, as [`IdentitySection::env`] reads them; empty when absent. A

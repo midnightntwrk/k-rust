@@ -176,8 +176,10 @@ pub use protocol::*;
 pub use report::*;
 pub use rows::*;
 pub use silence::{AGREE_INCOMPLETE, INCOMPLETE_VERDICT, Silence};
-pub(crate) use staged::RunKey;
-pub use staged::{IMPLEMENTATION_RUN_VERSION, RUN_PROTOCOL, UNRECORDED};
+pub(crate) use staged::CallKey;
+pub use staged::{
+    CALLS_PROTOCOL, IMPLEMENTATION_CALL_VERSION, IMPLEMENTATION_CALLS_ANSWER_VERSION, UNRECORDED,
+};
 pub(crate) use store::*;
 pub use vocabulary::*;
 
