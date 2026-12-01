@@ -154,6 +154,78 @@ fn an_anywhere_head_has_one_value_exactly_when_a_sentence_states_it() {
     assert!(!unstated.has_rigid_normal_forms());
 }
 
+/// A function declared `function{}()` alone, with no `total{}()` and no `functional{}()`, has
+/// exactly one value at every argument where a written sentence of form F1 states it: the
+/// sentence is in the theory whatever the attributes (introduction-to-matching-logic.tex:960-964;
+/// kk:t397 reason (2)), so its applications owe no definedness. A sort-parametric function's F1
+/// written at the axiom's own sort variable holds at every instance of it, so the instance
+/// `g{SortS{}}` has one value too. The contrasts differ only in the sentence: without it the
+/// function owes definedness, and an F1 written at one instance (`SortS{}`) states one value at
+/// that instance only (the a8 ruling of 2026-12-01, kk:t454 (3)).
+#[test]
+fn a_written_one_value_sentence_makes_a_partial_function_total_at_every_instance() {
+    let load = |sentence: &str| {
+        internalize(&text(&format!(
+            "symbol f{{}}(SortS{{}}) : SortS{{}} [function{{}}()]\n        \
+             symbol g{{T}}(T) : T [function{{}}()]\n        {sentence}"
+        )))
+        .expect("the functions load")
+    };
+    let f_stated =
+        r"axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, f{}(X0:SortS{}))) []";
+    let g_stated = r"axiom{R, T} \exists{R}(Val:T, \equals{T, R}(g{T}(X0:T), Val:T)) []";
+    let stated = load(&[f_stated, g_stated].join("\n        "));
+    for name in ["f", "g"] {
+        let attributes = &stated.symbols()[name].attributes;
+        assert!(attributes.stated_facts().one_value(), "{name}");
+        assert!(
+            attributes.exactly_one_value()
+                && attributes.is_total_function()
+                && !attributes.owes_definedness(),
+            "{name}"
+        );
+    }
+    for source in ["f{}(c{}(a{}()))", "g{SortS{}}(c{}(a{}()))"] {
+        assert!(
+            internal_term(&stated, source).attributes().ceil_free(),
+            "{source}"
+        );
+    }
+    let at_one_instance = r"axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(g{SortS{}}(X0:SortS{}), Val:SortS{})) []";
+    let unstated = load("");
+    for name in ["f", "g"] {
+        let attributes = &unstated.symbols()[name].attributes;
+        assert!(!attributes.stated_facts().one_value(), "{name}");
+        assert!(
+            !attributes.exactly_one_value() && attributes.owes_definedness(),
+            "{name}"
+        );
+    }
+    // Written at the one instance `SortS{}`, the sentence states one value there and nowhere
+    // else (kk:t454 (3)): `g{SortS{}}(..)` owes no definedness, while `g{SortT{}}(..)`, which
+    // differs only in the instance, owes it, and so does every instance at once.
+    let one_instance = load(&format!(
+        "sort SortT{{}} []\n        \
+         symbol b{{}}() : SortT{{}} [constructor{{}}(), functional{{}}()]\n        \
+         {at_one_instance}"
+    ));
+    let g = &one_instance.symbols()["g"].attributes;
+    assert!(!g.stated_facts().one_value() && !g.exactly_one_value());
+    assert!(g.exactly_one_value_at(&[Sort::simple("SortS")]));
+    assert!(!g.exactly_one_value_at(&[Sort::simple("SortT")]));
+    assert!(!g.exactly_one_value_at(&[Sort::variable("Q")]));
+    assert!(
+        internal_term(&one_instance, "g{SortS{}}(c{}(a{}()))")
+            .attributes()
+            .ceil_free()
+    );
+    assert!(
+        !internal_term(&one_instance, "g{SortT{}}(b{}())")
+            .attributes()
+            .ceil_free()
+    );
+}
+
 /// The fixtures whose anywhere heads mean one value at every argument state it by the written
 /// sentence, not by an attribute: each such head is a plain equation head with exactly one value.
 #[test]
