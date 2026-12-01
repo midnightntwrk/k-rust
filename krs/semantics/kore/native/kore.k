@@ -7064,17 +7064,28 @@ module KORE-NATIVE
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
   // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
-  // the result is one whatever the order of the operands.
+  // the result is one whatever the order of the operands. The second operand is the lesser exactly
+  // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
+  // applies to each pair (<String is a strict total order: where S2 <String S1 fails and the sorts
+  // differ, S1 <String S2 holds, so the negation is the first rule's former guard).
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
-    requires S1 <String S2 orBool (S1 ==String S2 andBool notBool E2 <String E1)
+    requires notBool unwritableBefore(S2, E2, S1, E1)
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
-    requires S2 <String S1 orBool (S1 ==String S2 andBool E2 <String E1)
-  // Two settled no models of one rank (worseev-text-nomodel-rank), the lesser id; of two ranks the
-  // rank rules above decide, the one on the text alone.
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires noModelByText(T1) ==Bool noModelByText(T2) andBool notBool T2 <String T1
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires noModelByText(T1) ==Bool noModelByText(T2) andBool T2 <String T1
-  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires notBool noModelByText(T)
-  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires notBool noModelByText(T)
+    requires unwritableBefore(S2, E2, S1, E1)
+  // Whether unwritable(S, E) comes strictly before unwritable(S', E'): by sort, then by entry.
+  syntax Bool ::= unwritableBefore(String, String, String, String) [function, total, symbol(unwritableBefore)]
+  rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)
+  // Two no models of one rank (worseev-text-nomodel-rank): of two settled ones the lesser id, and a
+  // settled one beside the interim one (evNoModel, rank 4) where it ranks 4 too; of two ranks the
+  // rank rules above decide, the one on the text alone. The guards compare the ranks themselves,
+  // so each excludes both rank rules. (==Bool binds looser than andBool: a test of one rank written
+  // `noModelByText(T1) ==Bool noModelByText(T2) andBool ..` reads as `.. ==Bool (.. andBool ..)`.)
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1)
+    requires evRank(evNoModelAt(T1)) ==Int evRank(evNoModelAt(T2)) andBool notBool T2 <String T1
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2)
+    requires evRank(evNoModelAt(T1)) ==Int evRank(evNoModelAt(T2)) andBool T2 <String T1
+  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires evRank(evNoModelAt(T)) ==Int evRank(evNoModel)
+  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires evRank(evNoModel) ==Int evRank(evNoModelAt(T))
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
