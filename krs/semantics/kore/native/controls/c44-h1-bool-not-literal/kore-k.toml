@@ -34,8 +34,8 @@
 #   two-element pair two finals no list tells apart. t423 (7) rules that no other form holds, so the
 #   text determines no finals list: the end is undetermined, naming
 #   kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3). t405 settles the \dv at Bool (its (13)),
-#   so the end is strict. kore.k answers KK-WAVE0-L3-UNSTATED there (rule
-#   t423-held-dv-one-value-unstated), under a FLOW.toml expectation waiver.
+#   so the end is strict. kore.k answers that end (rule t423-held-dv-undetermined, section 5a,
+#   L3COND).
 
 [inputs]
 DEF = { "$file" = "c44-h1-bool-not-literal.kore" }
