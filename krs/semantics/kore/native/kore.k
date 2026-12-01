@@ -15306,7 +15306,9 @@ module KORE-NATIVE
   // the list (t356-list-get-off-range), L[I <- V] off the list (t356-list-update-off-range), and
   // L[I <- V] at -size(L) <= I < 0 (t356-list-update-from-back), where the reading from-back-update
   // gives the item at size(L) + I replaced. The index is read as a literal of Int (litOf, t405
-  // [ruling.kore] (3)); another value is the hook's literal or argument ticket, as at H1's hooks.
+  // [ruling.kore] (3)); at another value, or a \dv with no Int literal, the application is held
+  // (evCollHeld, collRestBy below; lane COLLRESID); a \dv whose text kore.k does not decode keeps the
+  // hook's literal ticket, as at H1's hooks.
   // L[I <- V]'s value is written as L's own term, its element at I applied to V (replAt), so a
   // result sort other than L's is not read (the gate's ticket). A sentence that applies the symbol is
   // KK-WAVE0-S2-HOOK-EQ's, as at MAP.lookup.
@@ -15318,8 +15320,9 @@ module KORE-NATIVE
   syntax IdxOf ::= idxOf(Map, String, KorePattern) [function, total, symbol(idxOf)]
                  | idxLit(String, DvLit)            [function, total, symbol(idxLit)]
   rule idxOf(At, H, \dv { S:KoreSort } ( L:KoreString )) => idxLit(H, litOf(At, S, L))
-  rule idxOf(_, H, _) => idxStop(evStop(unsupported(argTicket(H)))) [owise]
+  rule idxOf(_, _, _) => idxStop(evCollHeld) [owise]   // no \dv: the application held (collRestBy, lane COLLRESID)
   rule idxLit(_, dvLitInt(I)) => idx(I)
+  rule idxLit(_, dvLitNone) => idxStop(evCollHeld)     // a \dv with no Int literal: the application held, as t815-hook-held
   rule idxLit(H, _) => idxStop(evStop(unsupported(litTicket(H)))) [owise]
   syntax EvRes ::= listAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)               [function, total, symbol(listAt)]
                  | listBy(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, Dec, EvArgs)         [function, total, symbol(listBy)]
@@ -15336,8 +15339,48 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
-    => keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
+    => collRestBy(keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs)), Cx, Sg, Stk, Th, F, L, Vs)
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  // A collection hook's application kept as a pattern (lane COLLRESID), the C1 hooks' counterpart of
+  // hookRestBy's evHookRest and evHookHeld at H1's (section 9). Two markers, which a point rule of
+  // the hooks below may answer and which never leave listBy and makeBy:
+  //   - evCollRest: a point whose reading is rest (kk:t13-fn-no-equation's rest at a hook: the text
+  //     fixes no value and no absence there, so F(Vs) is none or one element, as each interpretation
+  //     gives). The run carries the application itself, a residual of unknown definedness, through
+  //     residual, as hookRestBy does at h2Rest. No decided reading of a LIST point answers it today;
+  //     it is the value of every "-rest-taken" reading of kk:t356-list-off-range,
+  //     kk:t799-list-fill-negative-length and kk:t456-list-mint-variants-off-range (MUTATIONS.toml),
+  //     so those readings give an end by value where they gave a ticket before. The fork that
+  //     residual asks for marks the application (pResid in Sg); on the rerun the same point gives
+  //     evCollRest again, at the same values, and collResidBy gives the marked application as its
+  //     own value, as hookAtBy does at H1's before asking the hook again.
+  //   - evCollHeld: an index the text states no integer of (idxOf at a value that is no \dv, idxLit
+  //     at a \dv with no Int literal, dvLitNone): the text states which item or which list F(Vs) is
+  //     only as a function of that integer, so the run holds the application itself, F(Vs), with no
+  //     mark, as rule t815-hook-held holds an H1 hook at a held \dv (kk:t405-hook-attribute (11); its
+  //     definedness is its own, and the step reads its facts where it reads any value's). Where the
+  //     text writes no rewrite axiom, the finals are exactly what the start denotes in every model,
+  //     and this pattern is that start's value as written (kk:t423-unstated-fact-conditional-end (5);
+  //     controls c245, c246).
+  // The application is the symbol at the list's own term as it stands (standTerm, as L[I <- V]'s
+  // value is written) and the other arguments' values, built by collRestOf alone, so that the
+  // mark's key is one term on both runs. Every other answer passes unchanged.
+  syntax EvRes ::= "evCollRest" [symbol(evCollRest)]
+                 | "evCollHeld" [symbol(evCollHeld)]
+                 | collRestBy(EvRes, Ctx, Map, List, Map, KoreSymbolId, KorePattern, KorePatterns) [function, total, symbol(collRestBy)]
+                 | collRestOf(EvRes, Map, KoreSymbolId, KorePatterns)                           [function, total, symbol(collRestOf)]
+                 | collResidBy(Bool, KoreSymbolId, KorePatterns)                               [function, total, symbol(collResidBy)]
+  syntax Bool ::= collKept(EvRes) [function, total, symbol(collKept)]
+  rule collKept(E) => E ==K evCollRest orBool E ==K evCollHeld
+  rule collRestBy(E, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Vs:KorePatterns)
+    => collRestOf(E, Sg, F, `kore'Patterns`(standTerm(collList, Cx, Sg, Stk, Th, L), Vs))
+    requires collKept(E)
+  rule collRestBy(E, _, _, _, _, _, _, _) => E requires notBool collKept(E)
+  rule collRestOf(evCollRest, Sg, F:KoreSymbolId, Ps:KorePatterns) => collResidBy(pResid(`kore'App`(F, .KoreSorts, Ps)) in_keys(Sg), F, Ps)
+  rule collRestOf(evCollHeld, _, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+  rule collRestOf(E, _, _, _) => E requires notBool collKept(E)
+  rule collResidBy(true, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+  rule collResidBy(false, F:KoreSymbolId, Ps:KorePatterns) => residual(F, Ps, resUnknown)
   rule listVal("LIST.size", Cx, _, _, _, F:KoreSymbolId, _, Es, .KorePatterns) => vals(ListItem(intDv(resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), size(Es)::Int)))
     requires F in_keys(cxSy(Cx))
   rule listVal("LIST.get", Cx, _, _, _, _, _, Es, `kore'Patterns`(I:KorePattern, .KorePatterns)) => getAt(idxOf(cxAt(Cx), "LIST.get", I), Es)
@@ -15572,7 +15615,8 @@ module KORE-NATIVE
   rule makeBy(_, _, _, argNone) => vals(.List)
   rule makeBy(_, _, _, argStop(E)) => E
   rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
+    => collRestOf(keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V)),
+                  Sg, F, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns)))   // F(N, V) kept as a pattern (lane COLLRESID, above)
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
   rule makeOut(_, _, idxStop(E), _) => E
   rule makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N

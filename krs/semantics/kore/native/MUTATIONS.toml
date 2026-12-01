@@ -2353,15 +2353,15 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List)'''
-  replace = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "c1-collection-value-operand-unread"
@@ -3664,7 +3664,7 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken at range's po
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "c1-list-push-at-back"
@@ -4591,7 +4591,7 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken at makeList's
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List)'''
-  replace = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => evCollRest'''
 
 [[mutation]]
 id = "t356-update-all-rest-taken"
@@ -4599,11 +4599,11 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken at updateList
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evCollRest'''
 
 [[mutation]]
 id = "t356-fill-rest-taken"
@@ -4611,11 +4611,11 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t356-update-all-from-back-taken"
@@ -4639,7 +4639,7 @@ misunderstanding = "kk:t799-list-fill-negative-length's reading rest is taken: K
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t356-rest-taken-fillnegative"
@@ -4647,7 +4647,7 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t456-rest-taken"
@@ -4655,15 +4655,15 @@ misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List)'''
-  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))'''
-  replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t456-rest-taken-get"
@@ -4671,7 +4671,7 @@ misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List)'''
-  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evCollRest'''
 
 [[mutation]]
 id = "t456-rest-taken-update"
@@ -4679,7 +4679,7 @@ misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t456-update-top-bit-no-value"
