@@ -197,6 +197,7 @@ fn run(
             module: "COUNTER",
             observation: specs,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         },

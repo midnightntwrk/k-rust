@@ -183,6 +183,7 @@ fn replay_stored(manifest: &CorpusManifest, store: &Store) -> Value {
         module: &module,
         observation: &d.observation,
         classify: &normal,
+        tickets: None,
         tests: &tests,
         budget,
     };

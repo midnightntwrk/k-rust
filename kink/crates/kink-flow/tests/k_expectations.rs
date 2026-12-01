@@ -688,10 +688,19 @@ fn an_expected_set_matches_whatever_the_order_of_its_elements() {
          syntax_module = \"NOMODEL-SYNTAX\"\n\n[[program]]\ncases = \"cases/*.toml\"\n",
     );
     for (file, set) in [
-        ("abc.toml", r#"SetItem(\"a\") SetItem(\"b\") SetItem(\"c\")"#),
-        ("bca.toml", r#"SetItem(\"b\") SetItem(\"c\") SetItem(\"a\")"#),
+        (
+            "abc.toml",
+            r#"SetItem(\"a\") SetItem(\"b\") SetItem(\"c\")"#,
+        ),
+        (
+            "bca.toml",
+            r#"SetItem(\"b\") SetItem(\"c\") SetItem(\"a\")"#,
+        ),
         ("ab.toml", r#"SetItem(\"a\") SetItem(\"b\")"#),
-        ("abd.toml", r#"SetItem(\"a\") SetItem(\"b\") SetItem(\"d\")"#),
+        (
+            "abd.toml",
+            r#"SetItem(\"a\") SetItem(\"b\") SetItem(\"d\")"#,
+        ),
     ] {
         write(
             &dir.join("cases").join(file),

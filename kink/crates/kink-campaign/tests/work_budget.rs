@@ -78,6 +78,7 @@ fn campaign<'a>(
         module: "WORKLOOP",
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time,

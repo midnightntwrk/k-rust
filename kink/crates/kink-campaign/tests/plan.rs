@@ -196,6 +196,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: EXECUTION_BUDGET,
             };

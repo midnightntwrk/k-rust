@@ -152,6 +152,7 @@ fn campaign_of<'a>(
         module,
         observation: &[],
         classify,
+        tickets: None,
         tests,
         budget: BUDGET,
     }

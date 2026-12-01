@@ -207,6 +207,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -304,6 +305,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };

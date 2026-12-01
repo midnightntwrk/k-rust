@@ -256,6 +256,7 @@ impl Symmem {
             module: "SYMMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -327,6 +328,7 @@ impl Guarded {
             module: "GUARDEDMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1061,6 +1063,7 @@ impl GuardedEq {
             module: "GUARDEDEQ",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1313,6 +1316,7 @@ impl EiMemory {
             module: &self.module,
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1552,6 +1556,7 @@ fn unbound_audit(
             module: "UNBOUND",
             observation: &fixture.observation,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -1745,6 +1750,7 @@ fn tv01_audit(
             module: "TV01TERMINAL",
             observation: &fixture.observation,
             classify: &tv01_classify,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -1915,6 +1921,7 @@ fn tv01_fix1_audit(
             module: "TV01TERMINAL",
             observation: &observation,
             classify: &tv01_classify,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -3098,6 +3105,7 @@ fn t11_campaign<'a>(validator: &'a NativeValidator, tests: &'a [TestCase]) -> Ca
         module: "TB02INPUT",
         observation: &[],
         classify: &tv01_classify,
+        tickets: None,
         tests,
         budget: BUDGET,
     }
@@ -3216,6 +3224,7 @@ fn t11_rows(
             module,
             observation,
             classify: &tv01_classify,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -3945,6 +3954,7 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
                 module,
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -4606,6 +4616,7 @@ mod kink_tier {
                     module: "SYMPARTIAL",
                     observation: &observation,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -5600,6 +5611,7 @@ mod kink_tier {
                 module: "RESIDUE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -5890,6 +5902,7 @@ mod kink_tier {
                 module: "GUARDEDDIV",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -6156,6 +6169,7 @@ mod kink_tier {
                     module: "CONFLATE",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -6198,6 +6212,7 @@ mod kink_tier {
                     module: "CONFLATE3",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -6288,6 +6303,7 @@ mod kink_tier {
                 module: "SCOPEFORGE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -7401,6 +7417,7 @@ mod kink_tier {
                                 module: "CONFLATE",
                                 observation: &[],
                                 classify: &normal,
+                                tickets: None,
                                 tests,
                                 budget: BUDGET,
                             },
@@ -7621,6 +7638,7 @@ mod kink_tier {
                         module: "SYMWRAPTOTAL",
                         observation: &observation,
                         classify: &normal,
+                        tickets: None,
                         tests: std::slice::from_ref(test),
                         budget: BUDGET,
                     };
@@ -7957,6 +7975,7 @@ mod kink_tier {
                 module: "SCOPEFORGE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8080,6 +8099,7 @@ mod kink_tier {
                     module: "CONFLATE",
                     observation: &observation,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8259,6 +8279,7 @@ mod kink_tier {
                 module: "RULECONDFAIL",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8415,6 +8436,7 @@ mod kink_tier {
                     module: "TB02PRED",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8468,6 +8490,7 @@ mod kink_tier {
                     module: "TB02PRED",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8657,6 +8680,7 @@ mod kink_tier {
                         module,
                         observation: &observation,
                         classify: &tv01_classify,
+                        tickets: None,
                         tests: &tests,
                         budget: BUDGET,
                     };
@@ -8732,6 +8756,7 @@ mod kink_tier {
                 module: "TB02PRED",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8849,6 +8874,7 @@ mod kink_tier {
                     module: "TB02BYTES",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8943,6 +8969,7 @@ mod kink_tier {
                     module: "TB02FLOAT",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9015,6 +9042,7 @@ mod kink_tier {
                     module: "T12HOOK",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9099,6 +9127,7 @@ mod kink_tier {
                     module: "T12UNEV",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9200,6 +9229,7 @@ mod kink_tier {
                     module: "T12TOKEN",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9261,6 +9291,7 @@ mod kink_tier {
                 module: "T12HOOK",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9323,6 +9354,7 @@ mod kink_tier {
                 module: "T12HOOK",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9390,6 +9422,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9446,6 +9479,7 @@ mod kink_tier {
                 module: "T12FOLDCLEAN",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9517,6 +9551,7 @@ mod kink_tier {
                     module: "T12INT",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9604,6 +9639,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9685,6 +9721,7 @@ mod kink_tier {
                 module: "FLOATZERO",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9825,6 +9862,7 @@ mod kink_tier {
                     module: "FLOATZERO",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -10014,6 +10052,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };

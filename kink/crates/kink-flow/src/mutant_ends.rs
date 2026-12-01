@@ -88,6 +88,9 @@ pub enum NotData {
     NoData,
     /// An end is not its own terminal value under the other definition.
     NotData,
+    /// The side's run ends in a ticket, an end the flow declares incomplete (kink-campaign
+    /// `judge_tickets`): no value to compare (a8's ruling: a ticket answer is never a kill).
+    Ticket,
 }
 
 impl NotData {
@@ -96,11 +99,12 @@ impl NotData {
             Self::NoEnds => "no-ends",
             Self::NoData => "no-data",
             Self::NotData => "not-data",
+            Self::Ticket => "ticket",
         }
     }
 
     fn parse(text: &str) -> Option<Self> {
-        [Self::NoEnds, Self::NoData, Self::NotData]
+        [Self::NoEnds, Self::NoData, Self::NotData, Self::Ticket]
             .into_iter()
             .find(|cause| cause.as_str() == text)
     }
@@ -110,6 +114,7 @@ impl NotData {
             CrossCause::NoEnds => Self::NoEnds,
             CrossCause::NoData => Self::NoData,
             CrossCause::NotData(_) => Self::NotData,
+            CrossCause::Ticket(_) => Self::Ticket,
         }
     }
 }

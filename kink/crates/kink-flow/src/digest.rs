@@ -575,6 +575,19 @@ pub fn context_sha256(context: &Value) -> Sha256Digest {
     payload_digest(OUTCOME_CONTEXT_DOMAIN, canonical_json(context).as_bytes())
 }
 
+/// The tier-1 context `context` naming the ends the flow declares incomplete, `items`, in the
+/// order written (`incomplete_ends`): kink-campaign's ticket rule makes every pair with a side at
+/// one unknown (a8's ruling, 2026-12-01: a ticket answer is never a kill), so an outcome depends
+/// on them, and a `killed` record decided before the rule, or under other declarations, must not
+/// decide. Unchanged where `items` is empty, so a flow that declares no incomplete end keeps its
+/// context's bytes, digest and records. The mutant ends store's context, which removes only the
+/// projection members ([`mutant_ends_context`]), names them too.
+pub fn with_incomplete_ends(context: &mut Value, items: &[&str]) {
+    if !items.is_empty() {
+        context["incomplete_ends"] = json!(items);
+    }
+}
+
 /// The position-free identity of a resolved mutation's patch against `baseline` (flow README
 /// 7.5.4): `payload_digest("kink-flow/mutation-identity/v1", canonical JSON of {edits})`, one
 /// entry `{op, module, target, occurrence, replacement}` per edit, sorted by (module, target,
@@ -683,7 +696,10 @@ mod tests {
     //! hook-modules HM-41a: the hook modules a manifest names are members of the specification
     //! and execution payloads by identity, sorted, and absent without modules.
 
-    use super::{SPEC_DOMAIN, hook_modules_member, spec_digest, spec_payload};
+    use super::{
+        SPEC_DOMAIN, context_sha256, hook_modules_member, mutant_ends_context, spec_digest,
+        spec_payload, with_incomplete_ends,
+    };
     use crate::manifest::FlowManifest;
     use kink_native::{K_RUST_REVISION, execution::SolverProfile};
     use kink_patch::{canonical_json, payload_digest, sha256};
@@ -958,5 +974,33 @@ mod tests {
             .unwrap()
             .join()
             .unwrap();
+    }
+
+    /// A ticket answer is never a kill (a8's ruling, 2026-12-01): a `killed` record decided
+    /// before kink-campaign's ticket rule, or under other incomplete-end declarations, must not
+    /// decide, so the tier-1 context names the declarations (`incomplete_ends`) and its digest
+    /// moves with them, the mutant ends store's with it; a flow that declares none keeps its
+    /// context, digest and records.
+    #[test]
+    fn the_incomplete_end_declarations_move_the_tier_one_key() {
+        let before = json!({"kink": "identity", "oracles": ["exit-stop", "whole-term"]});
+        let mut none = before.clone();
+        with_incomplete_ends(&mut none, &[]);
+        assert_eq!(context_sha256(&none), context_sha256(&before));
+        let mut ticketed = before.clone();
+        with_incomplete_ends(&mut ticketed, &["unsupported"]);
+        assert_eq!(ticketed["incomplete_ends"], json!(["unsupported"]));
+        assert_ne!(context_sha256(&ticketed), context_sha256(&before));
+        let mut other = before.clone();
+        with_incomplete_ends(&mut other, &["pending"]);
+        assert_ne!(context_sha256(&other), context_sha256(&ticketed));
+        let execution = super::ExecutionDigest {
+            kind: super::EXECUTION_DIGEST_KIND,
+            digest: sha256(b"specification"),
+        };
+        assert_ne!(
+            context_sha256(&mutant_ends_context(&ticketed, execution)),
+            context_sha256(&mutant_ends_context(&before, execution)),
+        );
     }
 }

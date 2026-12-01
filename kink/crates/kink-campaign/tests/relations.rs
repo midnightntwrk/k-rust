@@ -175,6 +175,7 @@ fn opaque_payloads_do_not_decide_a_pattern() {
             module: "OPAQUEMEM",
             observation: &specs,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         };

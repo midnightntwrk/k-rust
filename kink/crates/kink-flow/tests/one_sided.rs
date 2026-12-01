@@ -243,6 +243,7 @@ fn differential(manifest_path: &Path, time: Option<Duration>, ladder: Ladder, ta
         module: &module,
         observation: &[],
         classify: &all_normal,
+        tickets: None,
         tests,
         budget,
     };

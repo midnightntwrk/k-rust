@@ -2324,15 +2324,16 @@ impl Facts {
                     .to_owned()
             })
             .collect::<Vec<_>>();
-        // The cases a mutant runs on: `run`'s O (comparable, no run refuting its own
-        // expectation, and no baseline end at a ticket, `crate::results::covers`). Every other
-        // case has no cell of the kill matrix, which reads it as no discharge.
+        // The cases a mutant runs on: the ones that count (`run`'s O: comparable, and no run
+        // refuting its own expectation, `crate::results::counts`; a baseline at a ticket counts,
+        // and its cells are unknown by kink-campaign's ticket rule). Every other case has no cell
+        // of the kill matrix, which reads it as no discharge.
         let comparable = cases
             .iter()
             .map(|case| {
                 rows.iter()
                     .find(|row| row["id"] == case.as_str())
-                    .is_some_and(crate::results::covers)
+                    .is_some_and(crate::results::counts)
             })
             .collect::<Vec<_>>();
         // The cases whose entry states that they must be rejected before they run (PJ-32): no

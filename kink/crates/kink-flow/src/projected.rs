@@ -1149,6 +1149,19 @@ pub fn mutant_side(
 /// Whether `ends` are every end of the mutant's run, data under the baseline's definition and
 /// the reverse ([`mutant_side`]); else why not.
 fn whole(ends: &MutantEnds) -> Result<(), String> {
+    // A ticket answer is never a kill (a8's ruling): a side at a ticket is no value to compare
+    // under any projection (kink-campaign `judge_tickets`).
+    for (side, not) in [
+        ("mutant", ends.across.mutant),
+        ("baseline", ends.across.baseline),
+    ] {
+        if not == Some(crate::mutant_ends::NotData::Ticket) {
+            return Err(format!(
+                "the {side}'s run ends in a ticket, an end the flow declares incomplete: a ticket \
+                 answer is never a kill"
+            ));
+        }
+    }
     if let Some(not) = ends.across.mutant {
         return Err(format!(
             "the mutant's ends are not data under the baseline's definition (`{}`)",

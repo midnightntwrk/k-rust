@@ -175,6 +175,7 @@ pub fn run_definition(
         module: &module,
         observation: &d.observation,
         classify: &all_normal,
+        tickets: None,
         tests: &admitted.tests,
         budget,
     };

@@ -319,6 +319,7 @@ mod kink_tier {
                 module: &module,
                 observation: &[],
                 classify: &kink_corpus::runner::all_normal,
+                tickets: None,
                 tests: &tests,
                 budget: kink_flow::results::execution_budget(manifest.budget),
             };

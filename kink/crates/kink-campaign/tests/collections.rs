@@ -184,6 +184,7 @@ fn row(
         module: &module,
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests: &tests,
         budget: ExecutionBudget {
             time: Duration::from_secs(60),

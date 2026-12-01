@@ -24,7 +24,8 @@
 //! mutant whose ends differ and still miss the ruling is told apart from the specification; one
 //! whose ends meet the ruling is a candidate fix, never a kill ([`ruling_verdict`]). A baseline
 //! that ends in a ticket (an end the flow declares [`INCOMPLETE`]) is no reference, so it kills
-//! nothing whatever its expectation says (`crate::results::covers`), but by this same exception:
+//! nothing whatever its expectation says (kink-campaign's ticket rule makes its pairs unknown,
+//! `crate::results::BaselineRunner`), but by this same exception:
 //! where the case states a value and the waiver's `reaches` the ticket, the ruling is the
 //! reference, a mutant value off it is killed and one that meets it a candidate fix; and a mutant
 //! whose own ends are at a ticket is never killed there (`search::waived`; a8's ruling,
@@ -651,8 +652,8 @@ pub(crate) fn with_declared(
     for (index, class) in asked.into_iter().zip(&declared) {
         class.annotate(&mut row["ends"][index]);
         // The first end of the run that is of an incomplete end: on that path the definition
-        // gives the program no value yet, so the program covers and kills nothing
-        // (`crate::results::covers`).
+        // gives the program no value yet, so the program covers nothing
+        // (`crate::results::covers`), and kink-campaign's ticket rule makes its pairs unknown.
         if let Some((item, text)) = incomplete_end(class, &incomplete)
             && row.get(INCOMPLETE).is_none_or(Value::is_null)
         {

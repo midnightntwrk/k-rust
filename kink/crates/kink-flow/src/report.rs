@@ -1519,6 +1519,19 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
     } else {
         ("mutant", "baseline")
     };
+    // A ticket answer is never a kill (a8's ruling, kink-campaign `judge_tickets`).
+    if let CrossCause::Ticket(ticket) = &refusal.cause {
+        let text = ticket
+            .text
+            .as_deref()
+            .map_or_else(String::new, |text| format!(" ({text})"));
+        return format!(
+            "ticket: the {side}'s run ends at `{}`{text}, an end the flow declares incomplete, \
+             where the definition gives the program no value yet; a ticket answer is never a \
+             kill, so the program is unknown for the mutant",
+            ticket.end
+        );
+    }
     if refusal.cause == CrossCause::NoEnds {
         return format!(
             "the {side}'s state value has no final configurations to judge under the {other}'s \
@@ -1556,7 +1569,7 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
         CrossCause::NotData(Some(failure)) => {
             format!("{head}; there, {}", non_value_text(failure))
         }
-        CrossCause::NotData(None) | CrossCause::NoEnds => format!(
+        CrossCause::NotData(None) | CrossCause::NoEnds | CrossCause::Ticket(_) => format!(
             "{head} (every node passes its own test there, but its canonical form there differs)"
         ),
     }
@@ -2486,8 +2499,8 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// The kill matrix of a full run (`run --full`), from its program rows (the `coverage` rows, in
 /// corpus order) and its mutation rows: `{programs: [{id, kills, sole_killer_of, undecided}]}`,
 /// one entry per program that can kill (`comparable` or `comparable-prefix`), in corpus order (a list, since a JSON
-/// object would order the ids by name): each program of `run`'s O ([`crate::results::covers`]: it
-/// counts, and its baseline ends in no ticket),
+/// object would order the ids by name): each program of `run`'s O ([`crate::results::counts`]; one
+/// whose baseline ends in a ticket included, its cells unknown by kink-campaign's ticket rule),
 /// and each waived program that kills outside O ([`crate::results::kills_waived`]), whose entry
 /// says `waived: true`, so that every program a row's `killed_by` names has its entry. `kills`
 /// are the mutations (in row order) whose `killed_by` holds the program, `sole_killer_of` those
@@ -2503,7 +2516,7 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
     let comparable = programs
         .iter()
-        .filter(|row| crate::results::covers(row) || crate::results::kills_waived(row))
+        .filter(|row| crate::results::counts(row) || crate::results::kills_waived(row))
         .map(|row| {
             let id = &row["id"];
             let waived = !crate::results::counts(row);

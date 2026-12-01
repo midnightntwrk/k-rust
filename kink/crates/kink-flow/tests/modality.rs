@@ -668,6 +668,7 @@ fn differential(
         module: &module,
         observation: &[],
         classify: &all_normal,
+        tickets: None,
         tests: &tests,
         budget,
     };

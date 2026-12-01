@@ -594,6 +594,7 @@ fn run_together(
         module: &module,
         observation: &[],
         classify: &all_normal,
+        tickets: None,
         tests,
         budget: execution_budget(manifest.budget),
     };

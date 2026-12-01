@@ -363,6 +363,7 @@ impl Search<'_, '_> {
             &mut first,
             &starts,
             &stops,
+            &self.waived_ids(),
         );
         self.runner.set_mutant_test_limit(None);
         // What the workers made serves this call only: a later call makes its own ahead.

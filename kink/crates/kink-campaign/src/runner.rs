@@ -359,9 +359,36 @@ pub struct Campaign<'a> {
     /// history or mutable state. Every campaign verdict, FirstKill, coverage scheduling
     /// and evidence sharing rely on this premise.
     pub classify: &'a dyn Fn(&Pattern) -> ExecutionTerminalKind,
+    /// The caller's judge of tickets ([`TicketJudge`]); `None` where the caller declares no end
+    /// incomplete, so no run answers with a ticket.
+    pub tickets: Option<&'a TicketJudge<'a>>,
     pub tests: &'a [TestCase],
     pub budget: ExecutionBudget,
 }
+
+/// An end the caller declares incomplete, which a run reached: a ticket (kink-flow's `[[end]]
+/// incomplete = true`). The definition says there that it gives the program no value yet, so the
+/// end is a placeholder, not an answer: a difference against it shows nothing about the mutant's
+/// semantics, and a ticket answer is never a kill (a8's ruling, 2026-12-01).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Ticket {
+    /// The declared end the run reached (its item, as the caller names it).
+    pub end: String,
+    /// The ticket's text, where the declaration gives one.
+    pub text: Option<String>,
+}
+
+/// Whether one side of a pair ends in a ticket ([`Ticket`]): given the test's id and the side's
+/// own ends (its terminals that no path reached at its last stop, [`TestEvidence::stop_ends`],
+/// each in its own definition's canonical form), the first ticket among them, or `None`. Like
+/// [`Campaign::classify`] it must be a pure function of its arguments (T-CLASSIFY). A caller may
+/// answer `None` for a test whose sides another rule of its own judges (kink-flow's waived
+/// programs, whose reference is the case's stated value, not the baseline's slot).
+///
+/// A pair whose either side ends in a ticket is compared on no slot ([`judge_tickets`]): every
+/// slot side of that side is `Unknown`, no slot of the pair distinguishes, one-sidedly or on a
+/// later slot either, and the mutant's evidence records why ([`CrossCause::Ticket`]).
+pub type TicketJudge<'a> = dyn Fn(&str, &[&Pattern]) -> Option<Ticket> + 'a;
 
 /// What one test's run on one compiled side produced.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2655,6 +2682,14 @@ pub fn run_mutant_alone(
                 &mut runtime,
                 &mut mutant_runtime,
             );
+            // A mutant alone at a ticket gives no value either (a8's ruling).
+            judge_tickets(
+                campaign,
+                test,
+                &mut no_baseline,
+                &mut mutant,
+                &mut Vec::new(),
+            );
             mutant.one_sided_ends = BTreeSet::new();
             if let Some(cut) = analysis.finish() {
                 cut_cell(&mut mutant, cut);
@@ -4938,6 +4973,14 @@ fn run_tests_sharing(
             observations.runtime,
             &mut sides.runtime,
         );
+        // A ticket answer is never a kill (a8's ruling): neither side's ticket is compared.
+        judge_tickets(
+            campaign,
+            test,
+            &mut paired_baseline,
+            &mut mutant,
+            &mut one_sided,
+        );
         if let Some(cut) = analysis.finish() {
             cut_cell(&mut mutant, cut);
             one_sided.clear();
@@ -4991,6 +5034,7 @@ fn run_tests_sharing(
             diverged(&mutant, prefix),
         );
         complete_outcome(
+            campaign,
             test,
             &mut mutant,
             &run,
@@ -5165,7 +5209,7 @@ fn compared_run(
         observation,
         determinacy,
     } = later;
-    match (&baseline.run, &mutant.run) {
+    let run = match (&baseline.run, &mutant.run) {
         // Admission keeps a baseline run that contradicts a claim: the test is unknown.
         (SideRun::Failed(ExecutionFailureKind::ContradictedClaim), _) => {
             TestRun::Failed(ExecutionFailureKind::ContradictedClaim)
@@ -5250,6 +5294,93 @@ fn compared_run(
         (SideRun::Failed(_), SideRun::Sides { .. }) => {
             TestRun::Failed(ExecutionFailureKind::Infrastructure)
         }
+    };
+    ticketed(run, mutant)
+}
+
+/// `run`, a pair's test run, under the ticket rule ([`judge_tickets`]): where the mutant's
+/// evidence `mutant` records that either side ends in a ticket, the pair is compared on no slot,
+/// so every slot that agreed or distinguished, an end slot, the observation slot or the
+/// determinacy slot, is `Unknown`; a slot that timed out or failed keeps its outcome. A ticket
+/// answer is never a kill, and the program is unknown for the mutant (a8's ruling, 2026-12-01).
+fn ticketed(mut run: TestRun, mutant: &TestEvidence) -> TestRun {
+    let at_ticket = mutant
+        .notes
+        .across
+        .iter()
+        .any(|refusal| matches!(refusal.cause, CrossCause::Ticket(_)));
+    if let (true, TestRun::Compared(outcomes)) = (at_ticket, &mut run) {
+        for outcome in outcomes {
+            if matches!(outcome, OracleOutcome::Agree | OracleOutcome::Distinguish) {
+                *outcome = OracleOutcome::Unknown;
+            }
+        }
+    }
+    run
+}
+
+/// The ticket rule of one pair (a8's ruling, 2026-12-01: a ticket answer is never a kill), judged
+/// after [`judge_across`] with the campaign's [`TicketJudge`] on each side's own ends (those no
+/// path reached at its last stop):
+/// - a side that ends in a ticket has every slot side that is a value or a crash `Unknown`, for
+///   this pair only (the baseline's own run keeps its sides, which admission reads), and each of
+///   its slots is recorded first in the mutant's evidence ([`RunNotes::across`]) with
+///   [`CrossCause::Ticket`], the baseline's and the mutant's alike, so that a reader names the
+///   ticket as the slot's cause;
+/// - a one-sided terminal of the mutant that is itself a ticket is dropped, and every one where the
+///   baseline ends in a ticket, so neither distinguishes one-sidedly.
+///
+/// [`compared_run`] then makes every slot of the pair that agreed or distinguished `Unknown`
+/// ([`ticketed`]): the baseline at a ticket is no reference, and a mutant at one gives no value.
+fn judge_tickets(
+    campaign: &Campaign<'_>,
+    test: &TestCase,
+    baseline: &mut TestEvidence,
+    mutant: &mut TestEvidence,
+    one_sided: &mut Vec<ExecutionTerminal>,
+) {
+    let Some(judge) = campaign.tickets else {
+        return;
+    };
+    let ticket = |evidence: &TestEvidence| {
+        let own = evidence
+            .ends
+            .iter()
+            .filter(|end| !evidence.stop_ends.contains(*end))
+            .collect::<Vec<_>>();
+        if own.is_empty() {
+            None
+        } else {
+            judge(&test.id, &own)
+        }
+    };
+    let tickets = [(ticket(baseline), true), (ticket(mutant), false)];
+    if tickets[0].0.is_some() {
+        one_sided.clear();
+    }
+    one_sided.retain(|terminal| judge(&test.id, &[&terminal.state]).is_none());
+    let mut refusals = Vec::new();
+    for (evidence, (ticket, baseline_end)) in
+        [&mut *baseline, &mut *mutant].into_iter().zip(tickets)
+    {
+        let (Some(ticket), SideRun::Sides { sides }) = (ticket, &mut evidence.run) else {
+            continue;
+        };
+        for (index, side) in sides.iter_mut().enumerate() {
+            if matches!(side, OracleSide::Normal(_) | OracleSide::SemanticCrash(_)) {
+                *side = OracleSide::Unknown;
+            }
+            refusals.push(CrossRefusal {
+                slot: index,
+                baseline_end,
+                end: CrossEnd::Terminal,
+                cause: CrossCause::Ticket(ticket.clone()),
+            });
+        }
+    }
+    if !refusals.is_empty() {
+        refusals.append(&mut mutant.notes.across);
+        mutant.notes.across = refusals;
     }
 }
 
@@ -5269,6 +5400,7 @@ fn compared_run(
     reason = "the pair's sides, runtimes and baseline record, which the record is judged on"
 )]
 fn complete_outcome(
+    campaign: &Campaign<'_>,
     test: &TestCase,
     mutant: &mut TestEvidence,
     run: &TestRun,
@@ -5291,6 +5423,7 @@ fn complete_outcome(
             baseline_runtime,
             mutant_runtime,
         );
+        judge_tickets(campaign, test, &mut baseline, request, &mut one_sided);
         request.one_sided_ends = one_sided
             .iter()
             .map(|terminal| terminal.state.clone())
@@ -5739,6 +5872,9 @@ pub enum CrossCause {
     /// ([`ObservationDecider::first_non_value`], [`ObservationDecider::first_dependent`]), or
     /// `None` when every node passes and the end's canonical form there differs from it.
     NotData(Option<Box<NonValue>>),
+    /// The side's run ends in a ticket ([`TicketJudge`]): no value to compare, whichever
+    /// definition reads it ([`judge_tickets`]).
+    Ticket(Ticket),
 }
 
 /// The side of one pattern slot ([`Runtime::step_sides`]) and the terms its relation decisions
@@ -8360,6 +8496,7 @@ mod tests {
                     module: "COUNTER",
                     observation: &[],
                     classify,
+                    tickets: None,
                     tests: &tests,
                     budget: ExecutionBudget {
                         time: std::time::Duration::from_secs(30),
@@ -8650,6 +8787,7 @@ mod tests {
                     module: "COUNTER",
                     observation: &[],
                     classify,
+                    tickets: None,
                     tests: &tests,
                     budget: ExecutionBudget {
                         time: std::time::Duration::from_secs(30),
@@ -9248,6 +9386,7 @@ mod tests {
                     module,
                     observation: &[],
                     classify,
+                    tickets: None,
                     tests: &tests,
                     budget: ExecutionBudget {
                         time: std::time::Duration::from_secs(30),
@@ -9351,6 +9490,7 @@ mod tests {
                     module: "A12",
                     observation: &specs,
                     classify,
+                    tickets: None,
                     tests: &tests,
                     budget: ExecutionBudget {
                         time: std::time::Duration::from_secs(30),
@@ -9558,6 +9698,7 @@ mod tests {
                 module: "TV01UNSAT",
                 observation: &[],
                 classify: &|_| panic!("refused input must not be classified"),
+                tickets: None,
                 tests: &tests,
                 budget: ExecutionBudget {
                     time: std::time::Duration::from_secs(30),
@@ -9842,6 +9983,7 @@ mod tests {
                     module: "AW",
                     observation: &[],
                     classify,
+                    tickets: None,
                     tests: &tests,
                     budget: ExecutionBudget {
                         time: std::time::Duration::from_secs(30),
@@ -9931,6 +10073,9 @@ mod tests {
                                     Some(failure.node.clone())
                                 }
                                 CrossCause::NotData(None) => None,
+                                CrossCause::Ticket(_) => {
+                                    unreachable!("this campaign has no tickets")
+                                }
                                 CrossCause::NoData => Some(Pattern::Top {
                                     sort: k_rust::kore::ast::Sort::Variable("no-data".into()),
                                 }),
@@ -10160,6 +10305,7 @@ mod tests {
                     module: "TICK",
                     observation: &specs,
                     classify,
+                    tickets: None,
                     tests: &tests,
                     budget: ExecutionBudget {
                         time: std::time::Duration::from_secs(30),
@@ -10339,6 +10485,7 @@ mod tests {
                             module: "COUNTER",
                             observation: &[],
                             classify: &|_| ExecutionTerminalKind::Normal,
+                            tickets: None,
                             tests: &tests,
                             budget: ExecutionBudget {
                                 time,
@@ -10516,6 +10663,7 @@ mod tests {
                         module,
                         observation: &[],
                         classify: &|_| ExecutionTerminalKind::Normal,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             time,
@@ -11357,6 +11505,7 @@ mod tests {
                         module: "SYMPARTIAL",
                         observation: &[],
                         classify: &|_| ExecutionTerminalKind::Normal,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             time: std::time::Duration::from_secs(30),
@@ -11560,6 +11709,7 @@ mod tests {
                         module: "COUNTER",
                         observation: &[],
                         classify: &|_| ExecutionTerminalKind::Normal,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             time: std::time::Duration::from_secs(30),
@@ -11749,6 +11899,7 @@ mod tests {
                         module: "COUNTER",
                         observation: &[],
                         classify: &|_| ExecutionTerminalKind::Normal,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             time: std::time::Duration::from_secs(30),
@@ -11953,6 +12104,7 @@ mod tests {
                         module: "COUNTER",
                         observation: &[],
                         classify: &|_| ExecutionTerminalKind::Normal,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             time: std::time::Duration::from_secs(30),
@@ -12093,6 +12245,7 @@ mod tests {
                         module,
                         observation: &[],
                         classify,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             time: std::time::Duration::from_secs(30),
