@@ -1720,7 +1720,8 @@ module KORE-NATIVE
   rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
   // KK-SETVAR-RHS and KK-SETVAR-LHS: a rewrite axiom at the start's sort with a free set variable
   // that the set-variable reading (section 2a) does not read: in its right side, or in its left
-  // side under a construct other than symbol applications and \and (prepareAt, setVarTicket).
+  // side under a construct other than symbol applications and \and, and not the operand of a \not
+  // reached through \and alone (prepareAt, setVarTicket).
   rule ticketSetVarRhs()    => "KK-SETVAR-RHS"
   rule ticketSetVarLhs()    => "KK-SETVAR-LHS"
   // KK-T409-RULES: two or more rewrite axioms of t409's form at the start's sort (ruleOrders).
@@ -2203,9 +2204,21 @@ module KORE-NATIVE
   //     is a rule's only (setVarRules, in prepare): match is shared with the equations, where a
   //     set variable is read otherwise. The fresh names are none of the element variable names L
   //     or R writes, free or bound (occName, freeIndex).
-  //   - in the left side otherwise, KK-SETVAR-LHS: under \not, \implies, \or, a binder or any
-  //     other construct (\and(a, \not(@X)) => b). There L is not built of the occurrences by
-  //     applications and intersections alone, and the union over the valuations is not read here.
+  //   - in the left side, where every free occurrence is the operand of a \not reached from L's
+  //     root through \and alone, and R holds none (\and(a, \not(@X)) => b; lane SINGLESA4, rule
+  //     [t411-model-condition-negative]): \not is complement in the carrier and \and intersection,
+  //     so L's set at @X = V shrinks as V grows (each \not(@X) denotes the carrier less V, and
+  //     intersection is monotone in each operand). Its union over every V is therefore its set at
+  //     V = {}, where every such \not(@X) denotes the whole carrier, \top. R's set is one set at every
+  //     valuation. So the axiom requires (at V = {}) and model-condition admits (at any V, from L's
+  //     set there, within L's set at {}) exactly the steps of L' => R, L' being L with each \not(@X)
+  //     as \top{S}() (negTop); \and(P, \top) is P's set, as side reads it. Two set variables, or one
+  //     named twice, change nothing: every occurrence is under its own \not, and the union is at the
+  //     valuation giving each the empty set. The element variables are untouched.
+  //   - in the left side otherwise, KK-SETVAR-LHS: a \not under an application, \not(\not(@X)), an
+  //     occurrence both bare and under \not, \implies, \or, a binder or any other construct. There L
+  //     is not monotone in one direction by applications and intersections alone, and the union over
+  //     the valuations is not read here.
   syntax List ::= setVarRules(List) [function, total, symbol(setVarRules)]   // nrule items
                 | setVarRule(NRule) [function, total, symbol(setVarRule)]
   rule setVarRules(.List) => .List
@@ -2223,7 +2236,32 @@ module KORE-NATIVE
     => ListItem(nrule(N, renOf(occRen(elemNames(L) |Set elemNames(R), L, 0)), R))
     requires freeSetVar(L, .Set) andBool notBool freeSetVar(R, .Set) andBool posOnly(L)
              andBool notBool besideOnly(L, R)
+  // The default model-condition where every free occurrence in L is the operand of a \not reached
+  // from L's root through \and alone, and R holds none (lane SINGLESA4): L at the empty valuation,
+  // each \not(@X) as \top (the comment above, "under \not"; negOnly, negTop).
+  rule [t411-model-condition-negative]: setVarRule(nrule(N:Num, L:KorePattern, R:KorePattern))
+    => ListItem(nrule(N, negTop(L), R))
+    requires freeSetVar(L, .Set) andBool notBool freeSetVar(R, .Set) andBool negOnly(L)
+             andBool notBool posOnly(L) andBool notBool besideOnly(L, R)
   rule setVarRule(Q:NRule) => ListItem(Q) [owise]
+
+  // Every free set variable of P is the operand of a \not reached from P's root through \and alone
+  // (a bare occurrence, one under an application or under any other construct is not).
+  syntax Bool ::= negOnly(KorePattern)     [function, total, symbol(negOnly)]
+                | negOnlyAll(KorePatterns) [function, total, symbol(negOnlyAll)]
+  rule negOnly(\not { _:KoreSort } ( `kore'SetVar`(_:KoreSetVarId, _:KoreSort) )) => true
+  rule negOnly(\and { _:KoreSort } ( Ps:KorePatterns )) => negOnlyAll(Ps)
+  rule negOnly(P:KorePattern) => notBool freeSetVar(P, .Set) [owise]
+  rule negOnlyAll(.KorePatterns) => true
+  rule negOnlyAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => negOnly(P) andBool negOnlyAll(Ps)
+  // P with each \not{S}(@X) that negOnly reaches as \top{S}().
+  syntax KorePattern  ::= negTop(KorePattern)     [function, total, symbol(negTop)]
+  syntax KorePatterns ::= negTopAll(KorePatterns) [function, total, symbol(negTopAll)]
+  rule negTop(\not { S:KoreSort } ( `kore'SetVar`(_:KoreSetVarId, _:KoreSort) )) => \top { S } ( )
+  rule negTop(\and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( negTopAll(Ps) )
+  rule negTop(P:KorePattern) => P [owise]
+  rule negTopAll(.KorePatterns) => .KorePatterns
+  rule negTopAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(negTop(P), negTopAll(Ps))
 
   syntax Bool ::= besideOnly(KorePattern, KorePattern) [function, total, symbol(besideOnly)]
                 | posOnly(KorePattern)                 [function, total, symbol(posOnly)]
@@ -2648,7 +2686,9 @@ module KORE-NATIVE
   // axiom is the rule of its left side's other conjunct (rule [t411-model-condition]); where every
   // occurrence in the left side is under symbols and \and alone, and the right side holds none,
   // the rule with each occurrence a fresh element variable (rule [t411-model-condition-positive],
-  // KDALSET). A free set
+  // KDALSET); where every occurrence in the left side is the operand of a \not reached through \and
+  // alone, and the right side holds none, the rule with each such \not(@X) as \top (rule
+  // [t411-model-condition-negative], SINGLESA4). A free set
   // variable left in place is checked before these points and answers its construct ticket,
   // KK-SETVAR-RHS or KK-SETVAR-LHS (setVarTicket), whatever the numbers at S. Before KDROWS3's
   // rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here, and before

@@ -669,6 +669,14 @@ misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is 
   replace = '''    => .List'''
 
 [[mutation]]
+id = "t411-outside-step-taken-negative"
+misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is taken at a left side whose every free set variable occurrence is the operand of a \\not reached through \\and alone: such a rewrite axiom is no rule of K's step and gives no step (against the registry's decided default model-condition, parameter rewrite-free-set-variable: the axiom is a rule of the step, a step an instance of it at some valuation; such a left side shrinks as the set grows, so its union over the valuations is its set at the empty valuation, each \\not(@X) as \\top; SINGLESA4, kore.k section 2a). The edit is rule [t411-model-condition-negative], which drops the axiom. native/controls/c652-setvar-lhs-negative kills it (r = \\and(a, \\not(@X)) => b alone, start a: the default ends {b}; taken, a has no rule and ends {a})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => ListItem(nrule(N, negTop(L), R))'''
+  replace = '''    => .List'''
+
+[[mutation]]
 id = "t411-set-variable-occurrences-linked"
 misunderstanding = "a set variable named more than once in a rule's left side is read as one element at every occurrence, as an element variable is: c(@X, @X) holds only c(x, x). Against it, a set variable denotes a set of elements (kast.md:182-185; kk:t91-set-variable-lemmas reason (1)), an application to sets is the union of its applications to one element of each, so each occurrence takes its own element of the set (c(@X, @X) holds c(a, b) at {a, b}; kk:t129-setvar-owise reason (2), at an equation); under the decided default model-condition (parameter rewrite-free-set-variable) the left side's union over the valuations is the left side with each occurrence its own fresh element variable (KDALSET, kore.k section 2a). A regression mutant, not a reading: no entry reads the occurrences as linked. The edit keeps the fresh-name counter where it is, so every occurrence of every set variable of the left side gets one name. native/controls/c404-setvar-lhs-under-symbol kills it (start c(a, b), a and b apart: the default ends {b}; linked, r's left side c(x, x) meets c(a, b) only at a repeated variable bound to two apart terms, so r gives no step to b, and the answer is no longer {b}), as does c653-setvar-lhs-symbol-guard (the same left side beside q = c(X, Y) => e at 60: not {b} either)"
   [[mutation.edit]]

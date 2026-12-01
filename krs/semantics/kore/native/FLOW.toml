@@ -856,19 +856,12 @@ cites = "kk:t207-hook-result-sort"
 ticket = "KK-HOOK-DECLARED-SORT-UNREAD"
 reason = "hook-carries (row hook-at-declared-sort, decided): a production of the text's own at sorts at which K's text does not state its hook is the library operation at its declared signature, so elem([0, 1), 1) and elem([0, 1), 2) are the range maps binding 0 to 1 and to 2 by kk:t469-rangemap-element-choice-writings (1), two range maps, g(X, X) => b does not apply and the start is final; kore.k does not read RANGEMAP.elementRng at this declared signature and answers KK-WAVE0-S2-HOOK (krust krun and answer.ts, T469PSIG)"
 
-# A rewrite axiom whose left side holds a free set variable under \not, \and(a, \not(@X)) => b (e5,
-# lane B2): under the registry's decided model-condition (kk:t411-rewrite-free-set-variable) r's left
-# side at @X = V is a's element less V, which at V = {b's element} is a's element and is never more,
-# so a steps to b alone and the default end is {b} (end.toml's argument). kore.k section 2a reads an
-# occurrence reached through applications and \and only, and answers KK-SETVAR-LHS here. The work that
-# closes it is reading an occurrence under \not as the union of the left side over the valuations.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c652-setvar-lhs-negative/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-LHS\\\"\",\"String\"))" } }] }
-cites = "kk:t411-rewrite-free-set-variable"
-ticket = "KK-SETVAR-LHS"
-reason = "model-condition (row rewrite-free-set-variable, decided): a step is an instance of r at some valuation of @X; \\not is complement, so the left side at V is a's element less V, equal to a's element at V = {b's element} (kk:t02-step-successors [ruling.kore] (2): r holds at every set @X can denote) and contained in it at every V, and the right side b is the same at every V: a steps to b alone and b is final; kore.k section 2a does not read an occurrence under \\not and answers KK-SETVAR-LHS"
+# c652-setvar-lhs-negative (\and(a, \not(@X)) => b; e5, lane B2) had an expectation waiver here
+# (ticket KK-SETVAR-LHS). Since SINGLESA4 kore.k section 2a reads a left side whose every free set
+# variable occurrence is the operand of a \not reached through \and alone as its set at the empty
+# valuation, each \not(@X) as \top (rule [t411-model-condition-negative]: the union over the
+# valuations under the registry's decided model-condition, kk:t411-rewrite-free-set-variable), and
+# the control ends at {b} (krust krun and answer.ts --expect, SINGLESA4).
 
 # Two injections into T from A and B with a common lower sort C, inj{A,T}(a) => c at inj{B,T}(b)
 # (e5, lane B2b): kk:t831-inj-ctor-common-lower adds the apartness of inj{A,T}(a), a a constructor
