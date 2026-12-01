@@ -2484,7 +2484,9 @@ fn two_formats_at_a_nan_operand(hook: &str, left: &Operand<'_>, right: &Operand<
 /// `-Float`, `*Float` or `/Float` with a NaN operand: `Some(true)` a NaN of the operands' format
 /// (`nan-propagates`, and `unit-power-one`, which differs from it at `^Float`'s unit pairs
 /// alone), `Some(false)` no value (`nan-no-value`, "denote nothing"); `None` for a reading
-/// krust does not compute.
+/// krust does not compute. At `^Float`, read only at two formats ([`nan_operand_at_two_formats`]),
+/// `Some(true)` means a value: a NaN, or 1.0 at a unit pair under `unit-power-one`, either of a
+/// format no text names, which krust leaves unevaluated alike.
 fn nan_operand_gives_a_nan(reading: &str) -> Option<bool> {
     use crate::open_point::{NAN_NO_VALUE, NAN_PROPAGATES, UNIT_POWER_ONE};
     match reading {
@@ -4328,7 +4330,10 @@ mod tests {
                 let evaluation = || evaluate(hook, &arguments);
                 assert_eq!(
                     in_mode(ReadingMode::Default, evaluation),
-                    Ok((datum(nan), vec![ParameterReading::of(point, NAN_PROPAGATES)])),
+                    Ok((
+                        datum(nan),
+                        vec![ParameterReading::of(point, NAN_PROPAGATES)]
+                    )),
                     "{hook}({left}, {right}) default"
                 );
                 assert_eq!(

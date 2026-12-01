@@ -2589,7 +2589,10 @@ fn a_nan_operand_of_float_addition_reads_float_arith_nan_operand() {
     match control_record(control, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
-            assert!(cause.contains("float-arith-nan-operand"), "{control}: {cause}");
+            assert!(
+                cause.contains("float-arith-nan-operand"),
+                "{control}: {cause}"
+            );
         }
         other => panic!("{control} strict: {other:?}"),
     }
