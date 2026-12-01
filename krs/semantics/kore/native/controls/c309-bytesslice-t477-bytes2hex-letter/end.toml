@@ -14,9 +14,31 @@ readings. Those strings are apart as values of String (kk:t405-hook-attribute [r
 c of it is one final whose String no sentence names. kore.k carries no such value: it answers
 KK-WAVE0-S2-STR-UNNAMED, decided before any host call, whatever the host computes.
 What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
-{c("ab")} or {c("AB")}, a value no sentence states; this control ends at the ticket instead, and
-c308 the stated side.
+{c("ab")} or {c("AB")}, a value no sentence states; until L3-COND this control ended at the ticket
+instead, and c308 the stated side.
+The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+bh carries function{}() and total{}(), and t477 (4) gives it one String at the byte 0xab, which no
+sentence names: a written one-value fact whose value is unnamed, kk:t14-total-no-equation's shape.
+So in every model go steps to c of that String, one element by c's one-value axiom, final (apart
+from go), and nothing inspects the String. The end holds the unnamed application itself
+(../SCHEMA.md 2.3, "A value the text names none of"), c(bh(i2b(1, 171, LE))) as the rule's right
+side writes it: in each model it denotes the one final, whichever case the String has, so one list
+holds while the element it denotes varies (kk:t423-unstated-fact-conditional-end (5)). It writes no
+String or Bytes value, so neither the canonical spelling of a String nor the written form of a
+Bytes value in an end is asked. kk:t03-applied-rule-blocks does not bear: the right side has a value.
+kk:t400-ctor-functional's point bears (as at c14-t14-silent): its test selects go and c, and under
+at-least-one c at the one String may be two elements; two models alike in every symbol's
+interpretation, go stepping to one of them in one and to the other in the other, have different
+finals while every pattern without \next, \rewrites or \mu denotes one set in both: t423 (7)'s
+pair. So the strict end is open on kk:t400-ctor-functional, and its default gives the [default_end]
+below. kore.k answers KK-WAVE0-S2-STR-UNNAMED there today, under a FLOW.toml expectation waiver.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-STR-UNNAMED"
+open = "kk:t400-ctor-functional"
+
+[default_end]
+finals = [
+  '''Lblc{}(Lblbh{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("171"), LbllittleEndianBytes{}())))''',
+]
+defaults = { constructor-term-value-count = "one-value" }
