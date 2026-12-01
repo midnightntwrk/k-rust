@@ -6,8 +6,8 @@
 # kore-k.toml beside it from this file.
 module = "C4257-H2NONE6-T36-MAP-CONCAT-SHARED-WRITTEN-ONE-VALUE"
 argument = '''
-Deliberately unmarked (KK-KSHAPE; c62-c1-map-concat-shared's frame, which native/tools/kshape.ts keeps by
-hand): the argument reads the text's one written axiom, concat's one-value sentence.
+Unmarked (KK-KSHAPE), as c62-c1-map-concat-shared's frame is: the argument reads the text's one written
+axiom, concat's one-value sentence, and no constructor's marks or kompile axioms.
 The text: c62-c1-map-concat-shared's (KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"),
 its element symbol elem declared at (KItem, KItem); unit, elem, concat and lookup by their MAP hooks at
 the library's signature, concat with function{}() and no total{}(), as K's text declares _Map_; a

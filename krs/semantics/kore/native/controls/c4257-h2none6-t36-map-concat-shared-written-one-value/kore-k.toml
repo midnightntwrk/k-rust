@@ -3,8 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Deliberately unmarked (KK-KSHAPE; c62-c1-map-concat-shared's frame, which native/tools/kshape.ts keeps by
-#   hand): the argument reads the text's one written axiom, concat's one-value sentence.
+#   Unmarked (KK-KSHAPE), as c62-c1-map-concat-shared's frame is: the argument reads the text's one written
+#   axiom, concat's one-value sentence, and no constructor's marks or kompile axioms.
 #   The text: c62-c1-map-concat-shared's (KItem declared with hook{}("INT.Int"); M with hook{}("MAP.Map"),
 #   its element symbol elem declared at (KItem, KItem); unit, elem, concat and lookup by their MAP hooks at
 #   the library's signature, concat with function{}() and no total{}(), as K's text declares _Map_; a

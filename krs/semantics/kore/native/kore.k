@@ -14578,7 +14578,12 @@ module KORE-NATIVE
   // #False if the maps have keys in common", domains.md:227-229; its [ruling.kore] (2)), so the no value
   // is the text's statement through the hook (kk:t405-hook-attribute [ruling] (B)): decNoneStated, read
   // against the concatenation's own one-value fact where it stands (decStated, at decHead's
-  // concatenation rule). The alternative (mutation t36-map-concat-stated-unread): the unsorted decNone.
+  // concatenation rule). At a Map cell collection's sort (concatKind keeps collMap there) the no value
+  // is stated too: kk:t39-cell-collection-map (settled) states that the term putting a second instance
+  // of a key beside the first has no value, and kk:t405-hook-attribute [ruling.kore] (5)'s cell test
+  // reads the collection's MAP hooks at that sort, so kk:t207-hook-result-sort's open point (a Set
+  // cell collection's shared instance, rule t207-hook-at-declared-sort) is not met.
+  // The alternative (mutation t36-map-concat-stated-unread): the unsorted decNone.
   rule [t36-map-concat-shared-key-stated]: crossed(collMap, kSame, _, _) => decNoneStated
   rule crossed(collSet, kApart, L1, L2) => decItems(L1 L2)
   rule crossed(collSet, kSame, _, _) => decNone   // t35: an item in common, no value
