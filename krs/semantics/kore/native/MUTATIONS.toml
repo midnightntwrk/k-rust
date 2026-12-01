@@ -2349,19 +2349,19 @@ misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken a
 
 [[mutation]]
 id = "t356-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it (L[2] at a list of two items: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c244-collslice-t356-update-from-back"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text states no value of LIST.get or LIST.update off the list, nor of LIST.update at a negative index within its length, each interpretation giving its own value of the result sort or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the three labelled rules of the point (t356-list-get-off-range, t356-list-update-off-range, t356-list-update-from-back; kore.k section 12, getAt and updAt). native/controls/c243-collslice-t356-get-off-range kills it by value (L[2] at a list of two items: done of the empty set under the default; taken, the one final r(nil, get(cat(el(k(1)), el(k(2))), 2), 0), the residual held), and so does c244-collslice-t356-update-from-back (the residual update held in its final) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, each control reaching its own point alone; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => vals(.List)'''
-  replace = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-get-off-range]: getAt(idx(I), Es) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-off-range]: updAt(idx(I), Es, _, _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-from-back]: updAt(idx(I), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "c1-collection-value-operand-unread"
@@ -2517,7 +2517,7 @@ misunderstanding = "kk:t495-bytes-foreign-enum-value's described is read as fixi
 
 [[mutation]]
 id = "t790-by-kywd-taken-range"
-misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken at RANGEMAP (t790 (9)): the range constructor is the symbol whose symbol'Kywd' names RangeMap:Range, whatever its id; the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the symbol whose id is LblRangeMap'Coln'Range. The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed (the constructor's symbol'Kywd' renamed) kills it: KK-WAVE0-S2-RANGE-ARG against by-id's one final r(..)"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken at RANGEMAP (t790 (9)): the range constructor is the symbol whose symbol'Kywd' names RangeMap:Range, whatever its id; the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the symbol whose id is LblRangeMap'Coln'Range. The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed (the constructor's symbol'Kywd' renamed) kills it by value: taken, the symbol is a constructor of the text's own at Range, each range written with it an element no production builds (kk:t761-library-constructor-sorts (5)), so r|-> there has no stated value and elem, declared function{}() alone, no existence basis: t468's rest ([t761-range-foreign-element], [t468-range-foreign-rest]), and each application reading M2 is held, a residual of unknown definedness, against by-id's one final r(..) (lane COLLRESID3; before it, KK-WAVE0-S2-RANGE-ARG)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t790-range-by-id]: rmMarks(_, N) => #if N #then rmIsRange #else rmNotRange #fi'''
@@ -2525,7 +2525,7 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken
 
 [[mutation]]
 id = "t790-rest-taken-range"
-misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at RANGEMAP (t790 (9)), kore.k's reading before by-id was built there: the range constructor is the symbol both of whose marks name RangeMap:Range, and where they part a range has no stated value, which kore.k answers KK-WAVE0-S2-RANGE-MARKS (rmParted); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition). The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed kills it: KK-WAVE0-S2-RANGE-MARKS against by-id's one final r(..)"
+misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at RANGEMAP (t790 (9)), kore.k's reading before by-id was built there: the range constructor is the symbol both of whose marks name RangeMap:Range (t790 (9), ruling hash c66383c1d1..., whose readings speak of Range's [ _ , _ )), and where they part the hooks' applications at a range written with it have no stated value (rest's statement), so a range read there is the marker evRangeRest and the application that reads it stays, a residual of unknown definedness (rmParted, kore.k section 12 (d); lanes COLLRESID2, COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition), which gives t565's stated values there. The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed kills it by value: by-id's one final r(..) against one final whose third argument is the residual in_keys application at M2 (the first two, at the unit, equal) (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t790-range-by-id]: rmMarks(_, N) => #if N #then rmIsRange #else rmNotRange #fi'''
@@ -3660,11 +3660,11 @@ misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns i
 
 [[mutation]]
 id = "t356-range-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken at range's points: K's text states no value of LIST.range where fromFront or fromBack is negative or their sum exceeds the list's size, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-range-off-range (kore.k section 12, rangeAt). native/controls/c581-collslice-t356-range-off-range kills it (range(k(1), k(2), 1, 2): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c582-collslice-t356-range-negative (range(k(1), k(2), -1, 0))"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at range's points: K's text states no value of LIST.range where fromFront or fromBack is negative or their sum exceeds the list's size, each interpretation giving its own value or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-range-off-range (kore.k section 12, rangeAt). native/controls/c581-collslice-t356-range-off-range kills it by value (range(k(1), k(2), 1, 2): done of the empty set under the default; taken, one final holding the residual range application), and so does c582-collslice-t356-range-negative (range(k(1), k(2), -1, 0)) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "c1-list-push-at-back"
@@ -4435,27 +4435,27 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-ran
 
 [[mutation]]
 id = "t469-empty-range-element-rest-taken"
-misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at empty-range-element: K's text states no value of r|-> at an empty or reversed range, each interpretation giving a range map or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-range-no-value). The edit is at rule t469-empty-range-no-value (kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at empty-range-element: K's text states no value of r|-> at an empty or reversed range, each interpretation giving a range map or none, so the application that reads the element stays, a residual of unknown definedness (the marker evRangeRest, which rmStand, rmRestBy and rmOn turn into it, kore.k section 12 (d); lane COLLRESID2; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default empty-range-no-value). The edit is at rule t469-empty-range-no-value (kore.k section 12 (d)). native/controls/c1403-rangebuf-t469-empty-range-element kills it by value: done of the empty set under the default; taken, one final r(lod([3, 3) r|-> 1, 0, 9)), the residual lookupOrDefault application held (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit, the first difference from the end at that application; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I'''
-  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decStop(evStop(unsupported(ticketHook()))) requires J <=Int I'''
+  replace = '''rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decStop(evRangeRest) requires J <=Int I'''
 
 [[mutation]]
 id = "t355-rest-taken"
-misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exceptions describe runs only, so the concatenation of range maps whose ranges overlap, and the lookup and find_range at a key no range holds, take each interpretation's value or none, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter rangemap-off-domain). The edits are at the point's three labelled rules (t355-concat-overlap-no-value, t355-lookup-off-domain, t355-find-range-off-domain; kore.k section 12 (d)). native/controls/c1404-rangebuf-t355-lookup-off-domain kills it (M2 [ 3 ]: done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so do c1405-rangebuf-t355-concat-overlap and c1410-rangebuf-t355-find-range-off-domain (find_range at a key off the map, the third edit's)"
+misunderstanding = "kk:t355-rangemap-off-domain's reading rest is taken: the exceptions describe runs only, so the concatenation of range maps whose ranges overlap, and the lookup and find_range at a key no range holds, take each interpretation's value or none, so the application stays, a residual of unknown definedness (the marker evRangeRest, which rmStand, rmRestBy and rmOn turn into it, kore.k section 12 (d); lane COLLRESID2; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter rangemap-off-domain). The edits are at the point's three labelled rules (t355-concat-overlap-no-value, t355-lookup-off-domain, t355-find-range-off-domain; kore.k section 12 (d)). native/controls/c1404-rangebuf-t355-lookup-off-domain kills it by value (M2 [ 3 ]: done of the empty set under the default; taken, one final r(look(M2, 3)), the residual lookup held), and so do c1405-rangebuf-t355-concat-overlap (the residual lookupOrDefault at the overlapping concatenation, the first edit's) and c1410-rangebuf-t355-find-range-off-domain (the residual find_range at a key off the map, the third edit's) (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decNone'''
-  replace = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+  replace = '''rule [t355-concat-overlap-no-value]: rmCross(true, _, _) => decStop(evRangeRest)'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => vals(.List)'''
-  replace = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t355-lookup-off-domain]: rmLookup(rMiss) => evRangeRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => vals(.List)'''
-  replace = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t355-find-range-off-domain]: rmFindRange(rMiss) => evRangeRest'''
 
 [[mutation]]
 id = "t469-contiguous-split-writing-as-written-taken"
@@ -4475,19 +4475,19 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading as-writte
 
 [[mutation]]
 id = "t469-contiguous-split-writing-rest-taken"
-misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at contiguous-split-writing: whether merged and split writings are one range map is one interpretation's, so find_range where a neighbour of one value stands beside the range holding the key has no stated value, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default merged). The edits are at rules t469-contiguous-split-merged-right and -left (kore.k section 12 (d)). native/controls/c1402-rangebuf-t469-merged-find-range kills it: under the default r([0, 2), [1, 2), [0, 3)); taken, unsupported(KK-WAVE0-S2-HOOK)"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading rest is taken at contiguous-split-writing: whether merged and split writings are one range map is one interpretation's, so find_range where a neighbour of one value stands beside the range holding the key has no stated value, and the application stays, a residual of unknown definedness (the marker evRangeRest, which rmRestBy turns into it, kore.k section 12 (d); lane COLLRESID2; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default merged). The edits are at rules t469-contiguous-split-merged-right and -left (kore.k section 12 (d)). native/controls/c1402-rangebuf-t469-merged-find-range kills it by value: under the default r([0, 2), [1, 2), [0, 3)); taken, one final whose first argument is the residual find_range application held (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t469-contiguous-split-merged-right]: rmJoinR(Fa, ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _), kSame, Is)
     => rmGrow(Fa, rHit(ri(A, AP, B, BP, V, G)), Is)'''
   replace = '''rule [t469-contiguous-split-merged-right]: rmJoinR(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
-    => rStop(evStop(unsupported(ticketHook())))'''
+    => rStop(evRangeRest)'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t469-contiguous-split-merged-left]: rmJoinL(Fa, ri(_, _, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ri(A, AP:KorePattern, _, _, _, _), kSame, Is)
     => rmGrowL(Fa, ri(A, AP, B, BP, V, G), rmBefore(ri(A, AP, B, BP, V, G), Is), Is)'''
   replace = '''rule [t469-contiguous-split-merged-left]: rmJoinL(_, ri(_, _, _, _, _, _), ri(_, _, _, _, _, _), kSame, _)
-    => rStop(evStop(unsupported(ticketHook())))'''
+    => rStop(evRangeRest)'''
 
 [[mutation]]
 id = "t717-update-improper-range-update-unchanged-taken"
@@ -4499,11 +4499,11 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading update-unch
 
 [[mutation]]
 id = "t717-update-improper-range-rest-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is taken at update-improper-range: the update at a range that holds no key is M or has no value, as each interpretation gives, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default update-no-value). The edit is at rule t717-update-improper-no-value (kore.k section 12 (d)). native/controls/c1408-rangebuf-t717-update-improper kills it: under the default done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is taken at update-improper-range: the update at a range that holds no key is M or has no value, as each interpretation gives, so the application stays, a residual of unknown definedness (the marker evRangeRest, which rmRestBy turns into it, kore.k section 12 (d); lane COLLRESID2; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default update-no-value). The edit is at rule t717-update-improper-no-value (kore.k section 12 (d)). native/controls/c1408-rangebuf-t717-update-improper kills it by value: under the default done of the empty set; taken, one final r(upd(..)), the residual update held (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
-  replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evStop(unsupported(ticketHook())) requires J <=Int I'''
+  replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
 
 [[mutation]]
 id = "t717-remove-rest-taken"
@@ -4539,11 +4539,11 @@ misunderstanding = "kk:t736-rangemap-keys-size's reading as-written is taken: si
 
 [[mutation]]
 id = "t736-rest-taken"
-misunderstanding = "kk:t736-rangemap-keys-size's reading rest is taken: whether contiguous pairs of one value are one pair is one interpretation's, so keys and size at such a map have no stated value, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default merged, parameter rangemap-adjacent-keys-and-size). The edit is at rule t736-merged (kore.k section 12 (d), rmMerge, RANGE4), which keys (RANGE5) and size both read. native/controls/c1412-range4-rangemap-two-maps kills it (size(([0, 1) r|-> 1) [ [1, 2) <- 1 ]), its tenth argument), and native/controls/c1413-range5-rangemap-keys-lists (keys of the split writing, its first): under the default the one final; taken, unsupported(KK-WAVE0-S2-HOOK) (direct krust krun of the mutant, answer.ts)"
+misunderstanding = "kk:t736-rangemap-keys-size's reading rest is taken: whether contiguous pairs of one value are one pair is one interpretation's, so keys and size at such a map have no stated value, and the application stays, a residual of unknown definedness (the marker evRangeRest, which rmOn turns into it, kore.k section 12 (d); lane COLLRESID2; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default merged, parameter rangemap-adjacent-keys-and-size). The edit is at rule t736-merged (kore.k section 12 (d), rmMerge, RANGE4), which keys (RANGE5) and size both read. native/controls/c1412-range4-rangemap-two-maps kills it by value (size(([0, 1) r|-> 1) [ [1, 2) <- 1 ]), its tenth argument, the residual size application where the default gives 1, the first nine arguments equal), and so does native/controls/c1413-range5-rangemap-keys-lists (keys of the split writing, its first argument, the residual keys application) (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))'''
-  replace = '''rule [t736-merged]: rmMergeJoin(_, _, _:RItem, _:RItem, _, kSame) => decStop(evStop(unsupported(ticketHook())))'''
+  replace = '''rule [t736-merged]: rmMergeJoin(_, _, _:RItem, _:RItem, _, kSame) => decStop(evRangeRest)'''
 
 [[mutation]]
 id = "t469-choice-key-or-range-choice-range-taken"
@@ -4587,35 +4587,35 @@ misunderstanding = "kk:t770-io-result-error-sorts's reading exhaustive is taken:
 
 [[mutation]]
 id = "t356-make-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken at makeList's point: K's text states no value of LIST.make at a negative length, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-make-off-range (kore.k section 12, makeOut). native/controls/c1020-listoff-t356-make kills it (makeList(-1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK))"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at makeList's point: K's text states no value of LIST.make at a negative length, each interpretation giving its own list or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestOf at makeBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-make-off-range (kore.k section 12, makeOut). native/controls/c1020-listoff-t356-make kills it by value (makeList(-1, k(0)): done of the empty set under the default; taken, the one final q(mk(-1, k(0)), nil, nil, k(0), 0), the residual held) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List)'''
-  replace = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => evCollRest'''
 
 [[mutation]]
 id = "t356-update-all-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken at updateList's points: K's text states no value of LIST.updateAll where index + size(src) exceeds the list's size or the index is negative, (4)'s window included, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the labelled rules t356-list-update-all-from-back and t356-list-update-all-off-range (kore.k section 12, updAllAt). native/controls/c1021-listoff-t356-updateall kills it (updateList(k(1), k(2), 1, k(8), k(9)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c1240-kdlist-t356-updateall-from-back"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at updateList's points: K's text states no value of LIST.updateAll where index + size(src) exceeds the list's size or the index is negative, (4)'s window included, each interpretation giving its own list or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the labelled rules t356-list-update-all-from-back and t356-list-update-all-off-range (kore.k section 12, updAllAt). native/controls/c1021-listoff-t356-updateall kills it by value (updateList(k(1), k(2), 1, k(8), k(9)): done of the empty set under the default; taken, one final holding the residual updateList application), and so does c1240-kdlist-t356-updateall-from-back (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-all-from-back]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => vals(.List)'''
-  replace = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-update-all-off-range]: updAllAt(idx(I), Es, decItems(Ss), _, _) => evCollRest'''
 
 [[mutation]]
 id = "t356-fill-rest-taken"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's points: K's text states no value of LIST.fill where index + length exceeds the list's size or the index is negative, (4)'s window included, each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edits are at the labelled rules t356-list-fill-from-back and t356-list-fill-off-range (kore.k section 12, fillAt). native/controls/c1022-listoff-t356-fill kills it (fillList(k(1), k(2), 1, 2, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)), and so does c1241-kdlist-t356-fill-from-back"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's points: K's text states no value of LIST.fill where index + length exceeds the list's size or the index is negative, (4)'s window included, each interpretation giving its own list or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edits are at the labelled rules t356-list-fill-from-back and t356-list-fill-off-range (kore.k section 12, fillAt). native/controls/c1022-listoff-t356-fill kills it by value (fillList(k(1), k(2), 1, 2, k(0)): done of the empty set under the default; taken, one final holding the residual fillList application), and so does c1241-kdlist-t356-fill-from-back (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t356-update-all-from-back-taken"
@@ -4635,51 +4635,51 @@ misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken a
 
 [[mutation]]
 id = "t799-rest-taken"
-misunderstanding = "kk:t799-list-fill-negative-length's reading rest is taken: K's text states no value of LIST.fill at a negative length where 0 <= index and index + length <= size(L), each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-fill-negative-length). The edit is at the labelled rule t799-list-fill-negative-length (kore.k section 12, fillAt). native/controls/c1610-t799-fill-negative-length kills it (fillList(k(1), k(2), 0, -1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)); c1611, t356's point, is untouched by it"
+misunderstanding = "kk:t799-list-fill-negative-length's reading rest is taken: K's text states no value of LIST.fill at a negative length where 0 <= index and index + length <= size(L), each interpretation giving its own list or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-fill-negative-length). The edit is at the labelled rule t799-list-fill-negative-length (kore.k section 12, fillAt). native/controls/c1610-t799-fill-negative-length kills it by value (fillList(k(1), k(2), 0, -1, k(0)): done of the empty set under the default; taken, one final holding the residual fillList application; COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, answer.ts --expect); c1611, t356's point, is untouched by it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t356-rest-taken-fillnegative"
-misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's points at a negative length: K's text states no value of LIST.fill at a negative length where index < 0 or index + length > size(L), each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-fill-negative-off-range (kore.k section 12, fillAt). native/controls/c1611-t799-t356-fill-negative-past-end kills it (fillList(k(1), k(2), 5, -1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)); c1610, t799's point, is untouched by it"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's points at a negative length: K's text states no value of LIST.fill at a negative length where index < 0 or index + length > size(L), each interpretation giving its own list or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-fill-negative-off-range (kore.k section 12, fillAt). native/controls/c1611-t799-t356-fill-negative-past-end kills it by value (fillList(k(1), k(2), 5, -1, k(0)): done of the empty set under the default; taken, one final holding the residual fillList application; COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, answer.ts --expect); c1610, t799's point, is untouched by it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t456-rest-taken"
-misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken: K's text states no value of LIST.getMInt or LIST.updateMInt at an MInt index off the list, nor of LIST.updateMInt at an index whose top bit is 1, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK at the three (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range: no-value off the list, unsigned-index at a top-bit-1 index in the list). The edits are at the labelled rules t456-get-off-range, t456-update-off-range and t456-update-unsigned-index (kore.k section 12, mGetAt and mUpdAt). native/controls/c1242-kdlist-t456-get-off-list (L[2p64] at a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK)) kills it, and so do c1243-kdlist-t456-update-off-list and c1244-kdlist-t456-update-top-bit"
+misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken: K's text states no value of LIST.getMInt or LIST.updateMInt at an MInt index off the list, nor of LIST.updateMInt at an index whose top bit is 1, each interpretation giving its own value or none, so at the three the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range: no-value off the list, unsigned-index at a top-bit-1 index in the list). The edits are at the labelled rules t456-get-off-range, t456-update-off-range and t456-update-unsigned-index (kore.k section 12, mGetAt and mUpdAt). native/controls/c1242-kdlist-t456-get-off-list (L[2p64] at a list of two: done of the empty set under the policy; taken, one final holding the residual getMInt application) kills it by value, and so do c1243-kdlist-t456-update-off-list and c1244-kdlist-t456-update-top-bit (each differs from its end by an answer of the same size as a final, no ticket) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List)'''
-  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evCollRest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replOut(replAt(At, T, U, V))))'''
-  replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-update-unsigned-index]: mUpdAt(midx(N, U), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t456-rest-taken-get"
-misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken at getMInt's point alone: K's text states no value of LIST.getMInt at an MInt index whose unsigned value is off the list, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range, which picks no-value off the list: nothing to read). The per-site part of t456-rest-taken: the edit is the labelled rule t456-get-off-range alone (kore.k section 12, mGetAt). The reading unsigned-index leaves this point as rest leaves it (its statement: \"The points off the list ... are as rest leaves them\"), so it takes the same edit here, and this mutant stands for both. native/controls/c1242-kdlist-t456-get-off-list kills it (L[2p64] at a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK))"
+misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken at getMInt's point alone: K's text states no value of LIST.getMInt at an MInt index whose unsigned value is off the list, each interpretation giving its own value or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range, which picks no-value off the list: nothing to read). The per-site part of t456-rest-taken: the edit is the labelled rule t456-get-off-range alone (kore.k section 12, mGetAt). The reading unsigned-index leaves this point as rest leaves it (its statement: \"The points off the list ... are as rest leaves them\"), so it takes the same edit here, and this mutant stands for both. native/controls/c1242-kdlist-t456-get-off-list kills it by value (L[2p64] at a list of two: done of the empty set under the policy; taken, one final holding the residual getMInt application; COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => vals(.List)'''
-  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-get-off-range]: mGetAt(midx(_, U), Es) => evCollRest'''
 
 [[mutation]]
 id = "t456-rest-taken-update"
-misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken at updateMInt's off-list point alone: K's text states no value of LIST.updateMInt at an MInt index whose unsigned value is off the list, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range, which picks no-value off the list: no item to replace). The per-site part of t456-rest-taken: the edit is the labelled rule t456-update-off-range alone (kore.k section 12, mUpdAt). The reading unsigned-index leaves this point as rest leaves it (its statement: \"The points off the list ... are as rest leaves them\"; read unsigned, the index is still off the list), so it takes the same edit here, and this mutant stands for both. native/controls/c1243-kdlist-t456-update-off-list kills it (updateMInt at 2p64 in a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK))"
+misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken at updateMInt's off-list point alone: K's text states no value of LIST.updateMInt at an MInt index whose unsigned value is off the list, each interpretation giving its own value or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range, which picks no-value off the list: no item to replace). The per-site part of t456-rest-taken: the edit is the labelled rule t456-update-off-range alone (kore.k section 12, mUpdAt). The reading unsigned-index leaves this point as rest leaves it (its statement: \"The points off the list ... are as rest leaves them\"; read unsigned, the index is still off the list), so it takes the same edit here, and this mutant stands for both. native/controls/c1243-kdlist-t456-update-off-list kills it by value (updateMInt at 2p64 in a list of two: done of the empty set under the policy; taken, one final holding the residual updateMInt application; COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit, answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => vals(.List)'''
-  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+  replace = '''rule [t456-update-off-range]: mUpdAt(midx(_, U), Es, _, _, _) => evCollRest'''
 
 [[mutation]]
 id = "t456-update-top-bit-no-value"

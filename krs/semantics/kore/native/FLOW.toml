@@ -1459,22 +1459,6 @@ reason = "s2n carries function{}() (at most one value, t244 (5)) and no sentence
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c245-collslice-list-index-lit/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-HOOK-LIT"
-reason = "the text writes no rewrite axiom, so the finals are exactly what the start denotes in every model, the held \\dv{N}(\"one\") whatever it denotes (t405 (11)): the end is the start pattern, one list by t423 (5); kore.k answers the hook's literal ticket where LIST.get meets a \\dv that is no Int literal"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c246-collslice-list-index-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-HOOK-ARG"
-reason = "the text writes no rewrite axiom, so the finals are exactly what the start denotes in every model, whichever integer z is: the end is the start pattern, one list by t423 (5); kore.k answers the hook's argument ticket where LIST.get meets an index that is no \\dv"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c309-bytesslice-t477-bytes2hex-letter/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"

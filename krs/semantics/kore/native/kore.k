@@ -12463,8 +12463,10 @@ module KORE-NATIVE
   // jNon). Where t795 (4)(a) is reversed nothing contests json.md:35-37 there, which states the same
   // value. The constructor's arguments do not matter: the term is an element of Foo injected whatever
   // they are. syntax at this site, the mutant t795-syntax-taken-injected, gives no value there (jNoVal).
-  // Not ruled, so the ticket KK-WAVE0-S2-JSON-ARG (jOut): a text whose JSON sort has constructors of its
-  // own (t475 (7), json.md:35-36's assumption set aside: jsonExtended); { 1 }, an object holding a value
+  // A text whose JSON sort has constructors of its own (t475 (7), json.md:35-36's assumption set aside:
+  // jsonExtSyms) states no value at any term: t468's rest unless the one-value fact is written (jExt,
+  // [t475-json2string-extended-declared], lane COLLRESID3). Not ruled, so the ticket
+  // KK-WAVE0-S2-JSON-ARG (jOut): a text extended by a subsort t803 does not rule (jsonExtSubs); { 1 }, an object holding a value
   // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
   // them), an entry as an entry's value among them; a Float literal kore.k does not compute (fSome,
   // fMaybe); and any value that is no term of JSON-SYNTAX's constructors over literals (an unnamed
@@ -12639,6 +12641,7 @@ module KORE-NATIVE
   // has none either.
   syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
                 | "jNoVal" [symbol(jNoVal)]
+                | "jExt" [symbol(jExt)]   // an argument in a text that declares a constructor of its own at JSON's sorts (jsonExtCls); jsonJoin never meets it
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -12705,7 +12708,25 @@ module KORE-NATIVE
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
                  | jsonArgs(Facts, KorePatterns)   [function, total, symbol(jsonArgs)]
                  | jsonArgsBy(Why, Bool, JCls)     [function, total, symbol(jsonArgsBy)]   // its one value, the text extended, its class
-  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonSubRead(jsonSubOwn(Fa), jsonTop(Fa, V)))
+  rule jsonArgs(facts(Fu, Di, In, At, Sy), `kore'Patterns`(V:KorePattern, .KorePatterns))
+    => jsonArgsBy(valuesIn(facts(Fu, Di, In, At, Sy), V), jsonExtSubs(Sy, At, Fu, attrIds(At)),
+         jsonExtCls(jsonExtSyms(Sy, At, symIds(At)), jsonSubRead(jsonSubOwn(facts(Fu, Di, In, At, Sy)), jsonTop(facts(Fu, Di, In, At, Sy), V))))
+  // A text that declares a constructor of its own at JSON, JSONs or JSONKey (jsonExtSyms: a symbol
+  // there recognised as none of JSON-SYNTAX's, t790's decided by-id) (COLLRESID3, k-rust-a8's ruling (2)
+  // of 2026-12-02 on COLLRESID2). The hook gives the operation "at every argument at which K's text
+  // states its value, and nothing else" (kk:t405-hook-attribute A); K's text states JSON2String's value,
+  // one string no sentence names, only at terms of the unextended sort (kk:t475-json-string-conversions
+  // (2), (3); its (7): of a text that declares a constructor production of result sort JSON it states
+  // nothing), and an element no production builds is unstated (kk:t761-library-constructor-sorts (5)).
+  // So no sentence states a value there, and whether the application has one is
+  // kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14); kk:t790-hook-constant-recognition
+  // (9) at JSON.json2string), decided rest, unless a basis states existence: the class jExt, read as a
+  // hook's point no sentence describes (hDeclSilent: the unnamed application where the symbol's
+  // one-value fact is written, the residual where it is not). JSON2String is declared function and not
+  // total (t475 (1)). A text extended only by subsorts t803 does not rule keeps KK-WAVE0-S2-JSON-ARG.
+  syntax JCls ::= jsonExtCls(Bool, JCls) [function, total, symbol(jsonExtCls)]
+  rule [t475-json2string-extended-declared]: jsonExtCls(true, _) => jExt
+  rule jsonExtCls(false, C:JCls) => C
   // In t803's text (jsonSubOwn), the argument's class as at an unextended text: own-sort-productions,
   // the registry's decided default (json-subsort-extension; kk:t803-json-sort-subsort-only (5)).
   syntax JCls ::= jsonSubRead(Bool, JCls) [function, total, symbol(jsonSubRead)]
@@ -12723,6 +12744,7 @@ module KORE-NATIVE
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
   rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
+  rule [t468-json2string-extended-rest]: jsonValue(jExt) => hDeclSilent   // t468's rest unless the one-value fact is written (jsonExtCls, above)
   rule jsonValue(jNoVal) => hNoValue   // t795's syntax: no value
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
@@ -15182,6 +15204,7 @@ module KORE-NATIVE
   syntax Bool ::= declSilentUnn(Bool, String, HArgs) [function, total, symbol(declSilentUnn)]   // the one-value fact written, the hook, its arguments
                 | declSilentUnnV(Bool, HVal)         [function, total, symbol(declSilentUnnV)]
   rule declSilentUnn(B, H, hargs(L)) => declSilentUnnV(B, hookValue(H, L))
+  rule declSilentUnn(B, _, hargsJson(C:JCls)) => declSilentUnnV(B, jsonValue(C))   // JSON2String's jExt is hDeclSilent (COLLRESID3)
   rule declSilentUnn(_, H, A) => hookUnnamedBy(H, A) [owise]
   rule [t296-declared-one-unnamed-head]: declSilentUnnV(true, hDeclSilent) => true
   rule [t468-declared-none-rest-head]: declSilentUnnV(false, hDeclSilent) => false
@@ -15479,7 +15502,9 @@ module KORE-NATIVE
   // the list (t356-list-get-off-range), L[I <- V] off the list (t356-list-update-off-range), and
   // L[I <- V] at -size(L) <= I < 0 (t356-list-update-from-back), where the reading from-back-update
   // gives the item at size(L) + I replaced. The index is read as a literal of Int (litOf, t405
-  // [ruling.kore] (3)); another value is the hook's literal or argument ticket, as at H1's hooks.
+  // [ruling.kore] (3)); at another value, or a \dv with no Int literal, the application is held
+  // (evCollHeld, collRestBy below; lane COLLRESID); a \dv whose text kore.k does not decode keeps the
+  // hook's literal ticket, as at H1's hooks.
   // L[I <- V]'s value is written as L's own term, its element at I applied to V (replAt), so a
   // result sort other than L's is not read (the gate's ticket). A sentence that applies the symbol is
   // KK-WAVE0-S2-HOOK-EQ's, as at MAP.lookup.
@@ -15491,8 +15516,9 @@ module KORE-NATIVE
   syntax IdxOf ::= idxOf(Map, String, KorePattern) [function, total, symbol(idxOf)]
                  | idxLit(String, DvLit)            [function, total, symbol(idxLit)]
   rule idxOf(At, H, \dv { S:KoreSort } ( L:KoreString )) => idxLit(H, litOf(At, S, L))
-  rule idxOf(_, H, _) => idxStop(evStop(unsupported(argTicket(H)))) [owise]
+  rule idxOf(_, _, _) => idxStop(evCollHeld) [owise]   // no \dv: the application held (collRestBy, lane COLLRESID)
   rule idxLit(_, dvLitInt(I)) => idx(I)
+  rule idxLit(_, dvLitNone) => idxStop(evCollHeld)     // a \dv with no Int literal: the application held, as t815-hook-held
   rule idxLit(H, _) => idxStop(evStop(unsupported(litTicket(H)))) [owise]
   syntax EvRes ::= listAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)               [function, total, symbol(listAt)]
                  | listBy(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, Dec, EvArgs)         [function, total, symbol(listBy)]
@@ -15509,8 +15535,48 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
-    => keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
+    => collRestBy(keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs)), Cx, Sg, Stk, Th, F, L, Vs)
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  // A collection hook's application kept as a pattern (lane COLLRESID), the C1 hooks' counterpart of
+  // hookRestBy's evHookRest and evHookHeld at H1's (section 9). Two markers, which a point rule of
+  // the hooks below may answer and which never leave listBy and makeBy:
+  //   - evCollRest: a point whose reading is rest (kk:t13-fn-no-equation's rest at a hook: the text
+  //     fixes no value and no absence there, so F(Vs) is none or one element, as each interpretation
+  //     gives). The run carries the application itself, a residual of unknown definedness, through
+  //     residual, as hookRestBy does at h2Rest. No decided reading of a LIST point answers it today;
+  //     it is the value of every "-rest-taken" reading of kk:t356-list-off-range,
+  //     kk:t799-list-fill-negative-length and kk:t456-list-mint-variants-off-range (MUTATIONS.toml),
+  //     so those readings give an end by value where they gave a ticket before. The fork that
+  //     residual asks for marks the application (pResid in Sg); on the rerun the same point gives
+  //     evCollRest again, at the same values, and collResidBy gives the marked application as its
+  //     own value, as hookAtBy does at H1's before asking the hook again.
+  //   - evCollHeld: an index the text states no integer of (idxOf at a value that is no \dv, idxLit
+  //     at a \dv with no Int literal, dvLitNone): the text states which item or which list F(Vs) is
+  //     only as a function of that integer, so the run holds the application itself, F(Vs), with no
+  //     mark, as rule t815-hook-held holds an H1 hook at a held \dv (kk:t405-hook-attribute (11); its
+  //     definedness is its own, and the step reads its facts where it reads any value's). Where the
+  //     text writes no rewrite axiom, the finals are exactly what the start denotes in every model,
+  //     and this pattern is that start's value as written (kk:t423-unstated-fact-conditional-end (5);
+  //     controls c245, c246).
+  // The application is the symbol at the list's own term as it stands (standTerm, as L[I <- V]'s
+  // value is written) and the other arguments' values, built by collRestOf alone, so that the
+  // mark's key is one term on both runs. Every other answer passes unchanged.
+  syntax EvRes ::= "evCollRest" [symbol(evCollRest)]
+                 | "evCollHeld" [symbol(evCollHeld)]
+                 | collRestBy(EvRes, Ctx, Map, List, Map, KoreSymbolId, KorePattern, KorePatterns) [function, total, symbol(collRestBy)]
+                 | collRestOf(EvRes, Map, KoreSymbolId, KorePatterns)                           [function, total, symbol(collRestOf)]
+                 | collResidBy(Bool, KoreSymbolId, KorePatterns)                               [function, total, symbol(collResidBy)]
+  syntax Bool ::= collKept(EvRes) [function, total, symbol(collKept)]
+  rule collKept(E) => E ==K evCollRest orBool E ==K evCollHeld
+  rule collRestBy(E, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Vs:KorePatterns)
+    => collRestOf(E, Sg, F, `kore'Patterns`(standTerm(collList, Cx, Sg, Stk, Th, L), Vs))
+    requires collKept(E)
+  rule collRestBy(E, _, _, _, _, _, _, _) => E requires notBool collKept(E)
+  rule collRestOf(evCollRest, Sg, F:KoreSymbolId, Ps:KorePatterns) => collResidBy(pResid(`kore'App`(F, .KoreSorts, Ps)) in_keys(Sg), F, Ps)
+  rule collRestOf(evCollHeld, _, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+  rule collRestOf(E, _, _, _) => E requires notBool collKept(E)
+  rule collResidBy(true, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+  rule collResidBy(false, F:KoreSymbolId, Ps:KorePatterns) => residual(F, Ps, resUnknown)
   rule listVal("LIST.size", Cx, _, _, _, F:KoreSymbolId, _, Es, .KorePatterns) => vals(ListItem(intDv(resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), size(Es)::Int)))
     requires F in_keys(cxSy(Cx))
   rule listVal("LIST.get", Cx, _, _, _, _, _, Es, `kore'Patterns`(I:KorePattern, .KorePatterns)) => getAt(idxOf(cxAt(Cx), "LIST.get", I), Es)
@@ -15750,7 +15816,8 @@ module KORE-NATIVE
   rule makeBy(_, _, _, argNone) => vals(.List)
   rule makeBy(_, _, _, argStop(E)) => E
   rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
+    => collRestOf(keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V)),
+                  Sg, F, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns)))   // F(N, V) kept as a pattern (lane COLLRESID, above)
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
   rule makeOut(_, _, idxStop(E), _) => E
   rule makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N
@@ -16106,8 +16173,10 @@ module KORE-NATIVE
   //     (LblRangeMap'Coln'Range), whatever its symbol'Kywd' holds. Which symbol is the library's
   //     constructor is kk:t790-hook-constant-recognition's point (t790 (9), kk:t798 (3)): where the marks
   //     agree every reading gives that constructor; where they part the decided default is by-id
-  //     (rangeMark, [t790-range-by-id]). Any other symbol, kk:t761's foreign element, answers
-  //     KK-WAVE0-S2-RANGE-ARG, as idxOf answers at a List index.
+  //     (rangeMark, [t790-range-by-id]). A constructor of the text's own, kk:t761's foreign element (an
+  //     element no production builds), leaves the hook reading it t468's rest, or one unnamed element
+  //     where every hook read has an existence basis ([t761-range-foreign-element], lane COLLRESID3);
+  //     any other symbol answers KK-WAVE0-S2-RANGE-ARG, as idxOf answers at a List index.
   //   - A bound or key that is no Int (kk:t806-rangemap-non-int-arguments, settled; rmKeyOther, rule
   //     [t806-non-int-argument]): the pair is no range, so elementRng, updateRng and removeRng have no
   //     value there ([t806-element-non-int-lower], [t806-element-non-int-upper],
@@ -16236,12 +16305,19 @@ module KORE-NATIVE
   rule rmApartInt(Fa, F:KoreSymbolId, S:KoreSort, T:KoreSort, ListItem(I:KoreSort) L) => injInjApart(Fa, F, I, S, T) andBool rmApartInt(Fa, F, S, T, L)
   rule rmApartInt(_, _, _, _, _) => false [owise]
   // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
-  // N whether the id does. Under t790's decided by-id (kk:t790-hook-constant-recognition [default]) the
-  // symbol is the constructor exactly where its id names it, whatever symbol'Kywd' holds; any other
-  // symbol is none of Range's constructors (kk:t761's foreign element, KK-WAVE0-S2-RANGE-ARG).
+  // N whether the id does. kk:t790-hook-constant-recognition (9) (ruling hash c66383c1d1...) names
+  // RANGEMAP's hooks that read Range's [ _ , _ ) (elementRng, updateRng, removeRng, removeAll: rmRange
+  // and rmRng, rmSetRng through rmRng), and its three readings speak of that production. Under the
+  // decided default by-id (registry row hook-constant-recognition) the symbol is the constructor exactly
+  // where its id names it, whatever symbol'Kywd' holds, and t565's values apply; any other symbol is
+  // none of Range's constructors (kk:t761's foreign element where the text declares it a constructor,
+  // [t761-range-foreign-element]; else KK-WAVE0-S2-RANGE-ARG). The default never gives rmParted.
   // Alternatives: by-kywd, t790-by-kywd-taken-range (the constructor where symbol'Kywd' names it);
-  // rest, t790-rest-taken-range (the constructor only where both marks name it; where they part
-  // rmParted, KK-WAVE0-S2-RANGE-MARKS, which only that mutant reaches).
+  // rest, t790-rest-taken-range (the constructor only where both marks name it; where they part,
+  // rmParted, which only that mutant reaches: rest's statement gives the hooks' applications at such a
+  // symbol no stated value, so a range read there is the marker evRangeRest, and the application that
+  // reads it stays, a residual of unknown definedness (rmStand, rmRestBy, rmOn; lanes COLLRESID2,
+  // COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS)).
   syntax RMark ::= "rmIsRange" [symbol(rmIsRange)] | "rmNotRange" [symbol(rmNotRange)] | "rmParted" [symbol(rmParted)]
   syntax RMark ::= rangeMark(Ctx, KoreSymbolId) [function, total, symbol(rangeMark)]
                  | rmMarks(Bool, Bool)         [function, total, symbol(rmMarks)]
@@ -16265,9 +16341,9 @@ module KORE-NATIVE
   rule rmDecHead(R:CollRole, false, Cx, _, _, _, G:KoreSymbolId, _) => decStop(evStop(unsupported(eqTicket(hookOf(cxAt(Cx), G)))))
     requires R =/=K roleOther
   rule rmDecHead(roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
-  rule rmDecHead(roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => rmElem(Cx, evArgs(Cx, Sg, Stk, Th, Ps))
-  rule rmDecHead(roleConcat, true, Cx, Sg, Stk, Th, _, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B))
+  rule rmDecHead(roleElem, true, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => rmExist(rmExists(cxFa(Cx), G), rmElem(Cx, evArgs(Cx, Sg, Stk, Th, Ps)))
+  rule rmDecHead(roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rmExist(rmExists(cxFa(Cx), G), rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B)))
   rule rmDecHead(_, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
   // A value that is itself a range map term is read as written (as decVal reads one); any other value
   // is ticketCollArg's. Which of the two is stated by one rule each (rmDecTerm by the test), so the
@@ -16289,8 +16365,48 @@ module KORE-NATIVE
   rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRangeAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), V:KorePattern)
     => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
-  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evStop(unsupported(ticketRangeMarks())))
+  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evRangeRest)   // t790's rest (9): the applications at it have no stated value (lanes COLLRESID2, COLLRESID3)
+  rule [t761-range-foreign-element]: rmRangeAt(rmNotRange, Cx, G:KoreSymbolId, _, _) => decStop(evRangeForeign)
+    requires ctorSelected(cxSy(Cx), cxAt(Cx), G)
   rule rmRangeAt(_, _, _, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  // A range written with a constructor of the text's own (COLLRESID3, k-rust-a8's ruling (2) of
+  // 2026-12-02 on COLLRESID2): the symbol is none of Range's constructors (rangeMark rmNotRange, t790's
+  // decided by-id) and the text declares it a constructor of its own (ctorSelected: a plain symbol, no
+  // function, injection, hook or alias), so the range is an element no production of K's text builds,
+  // and such an element is unstated (kk:t761-library-constructor-sorts (5), settled). The hooks give
+  // their operations "at every argument at which K's text states its value, and nothing else"
+  // (kk:t405-hook-attribute A), and K's text states RANGEMAP's values only at ranges [ a , b )
+  // (kk:t565-rangemap-lookup-update), so no sentence states a value of the hook that reads it, and
+  // whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided
+  // rest: no value or one, each interpretation's. Existence holds only on a basis that reaches the text
+  // (rmExists): a written one-value fact of the symbol (oneValueWhy, bases (a) and (d)) or the
+  // declaration's function{}() and total{}() together (basis (e), kk:t465-total-with-function, read on
+  // the attribute strings whether or not a hook is present). The marker evRangeForeign carries "every
+  // hook read so far has such a basis": the hook that takes the range (r|-> here, rmExist below;
+  // updateRng, removeRng and removeAll at rmRngAt, read where their application is answered) and each
+  // concatenation above it keep it where the symbol has a basis and turn it into evRangeRest where it
+  // has none; the application that reads the map last is then one unnamed element (evRangeUnnamed,
+  // unnamedValue) where it has a basis, else the residual of unknown definedness (rmResidOf), as the
+  // hooks are strict (kk:t30-hooks-strict). Any other symbol at a Range place (a function's
+  // application standing as a residual or an unnamed value, a hooked symbol) keeps
+  // KK-WAVE0-S2-RANGE-ARG: its element may be a range the text states.
+  syntax EvRes ::= "evRangeForeign" [symbol(evRangeForeign)]   // a value at an element no production builds, each hook read so far with an existence basis
+  syntax Bool ::= rmExists(Facts, KoreSymbolId) [function, total, symbol(rmExists)]
+  rule rmExists(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool (fnAttr(At, F) andBool symHas(At, F, #token("total", "KoreId")))
+  syntax Dec ::= rmExist(Bool, Dec) [function, total, symbol(rmExist)]
+  rule [t468-range-foreign-rest]: rmExist(false, decStop(evRangeForeign)) => decStop(evRangeRest)
+  rule rmExist(_, D) => D [owise]
+  syntax EvRes ::= rmForeignAt(Bool, EvRes) [function, total, symbol(rmForeignAt)]   // the reading application's existence basis, the answer
+  rule [t465-range-foreign-unnamed]: rmForeignAt(true, evRangeForeign) => evRangeUnnamed
+  rule [t468-range-foreign-rest-at]: rmForeignAt(false, evRangeForeign) => evRangeRest
+  rule rmForeignAt(_, E) => E [owise]
+  // Two stops met: a rest marker beside one whose hooks all have a basis is rest (the whole has no
+  // stated existence); any other pair as worseEv ranks it.
+  syntax EvRes ::= rmWorse(EvRes, EvRes) [function, total, symbol(rmWorse)]
+  rule rmWorse(evRangeForeign, evRangeRest) => evRangeRest
+  rule rmWorse(evRangeRest, evRangeForeign) => evRangeRest
+  rule rmWorse(E1, E2) => worseEv(E1, E2) [owise]
   rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I
   rule rmBounds(rk(I), A:KorePattern, rk(J), B:KorePattern, V:KorePattern, G:KoreSymbolId) => decItems(ListItem(ri(I, A, J, B, V, G))) requires I <Int J
   rule rmBounds(rkStop(E), _, rk(_), _, _, _) => decStop(E)
@@ -16303,7 +16419,7 @@ module KORE-NATIVE
   rule [t806-element-non-int-upper]: rmBounds(_, _, rkNonInt, _, _, _) => decNone
   rule rmCat(decNone, _) => decNone
   rule rmCat(D:Dec, decNone) => decNone requires D =/=K decNone
-  rule rmCat(decStop(E1), decStop(E2)) => decStop(worseEv(E1, E2))
+  rule rmCat(decStop(E1), decStop(E2)) => decStop(rmWorse(E1, E2))
   rule rmCat(decStop(E), decItems(_)) => decStop(E)
   rule rmCat(decItems(_), decStop(E)) => decStop(E)
   rule rmCat(decItems(L1), decItems(L2)) => rmCross(rmMeetAny(L1, L2), L1, L2)
@@ -16329,16 +16445,64 @@ module KORE-NATIVE
     => rmStand(rmDec(Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps))
     requires collRole(collRMap, H) =/=K roleOther
   rule rmAt("RANGEMAP.in_keys", true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(K:KorePattern, `kore'Patterns`(M:KorePattern, .KorePatterns)))
-    => rmBy("RANGEMAP.in_keys", Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
+    => rmByAt("RANGEMAP.in_keys", Cx, Sg, Stk, Th, F, M, evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
   rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, Ps:KorePatterns))
-    => rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, Ps))
+    => rmByAt(H, Cx, Sg, Stk, Th, F, M, evArgs(Cx, Sg, Stk, Th, Ps))
     requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys" andBool notBool rmOnOp(H)
   rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => rmOn(H, Cx, Sg, Stk, Th, F, evArgs(Cx, Sg, Stk, Th, Ps))
     requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys" andBool rmOnOp(H)
   rule rmAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // the places agree with the signature: none reaches it
   rule rmStand(decItems(_), Cx, Sg, Stk, Th, P:KorePattern) => vals(ListItem(standTerm(collRMap, Cx, Sg, Stk, Th, P)))
   rule rmStand(decNone, _, _, _, _, _) => vals(.List)
-  rule rmStand(decStop(E), _, _, _, _, _) => E
+  rule rmStand(decStop(E), _, _, _, _, _) => E requires E =/=K evRangeRest andBool E =/=K evRangeForeign
+  rule rmStand(decStop(evRangeRest), Cx, Sg, Stk, Th, P:KorePattern) => rmResidOf(Sg, standTerm(collRMap, Cx, Sg, Stk, Th, P))
+  // The term's own head was read by rmExist (rmDecHead), so the marker left says it has a basis.
+  rule rmStand(decStop(evRangeForeign), Cx, Sg, Stk, Th, P:KorePattern) => rmUnnOf(standTerm(collRMap, Cx, Sg, Stk, Th, P))
+  syntax EvRes ::= rmUnnOf(KorePattern) [function, total, symbol(rmUnnOf)]
+  rule rmUnnOf(`kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => unnamedValue(F, Ps)
+  rule rmUnnOf(_) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm of an application is an application: none reaches it
+  // A point read rest (lane COLLRESID2) gives the marker evRangeRest, as at rmOn's hooks (below): at a
+  // unit, element or concatenation term (rmStand), at a query or an update over the map M (rmRestBy).
+  // The text fixes no value and no absence there, so F(Vs) is none or one element, as each
+  // interpretation gives (kk:t13-fn-no-equation's rest at a hook): the run carries the application
+  // itself, a residual of unknown definedness (residual, section 7), as rmOn, hookRestBy at H1's and
+  // collRestBy at LIST's do. The application is F at M's term as it stands (standTerm, as rmStand
+  // writes a value) and the other arguments' values, in F's own order (rmRestPs: in_keys takes the
+  // key first), built by rmResidOf alone, so that the mark's key is one term on both runs. The fork
+  // that residual asks for marks the application (pResid in Sg); on the rerun the same point gives
+  // evRangeRest again, at the same values, and rmResidBy gives the marked application as its own
+  // value. The decided readings give the marker at an element no production builds whose hooks have
+  // no existence basis (rmExist, rmForeignAt; lane COLLRESID3); it is also the value of the
+  // "-rest-taken" readings of kk:t355-rangemap-off-domain, kk:t469-rangemap-element-choice-writings,
+  // kk:t717-rangemap-update-improper-range and kk:t736-rangemap-keys-size (MUTATIONS.toml), so those
+  // readings give an end by value where they gave a ticket before. An argument with no known answer
+  // beside the marker answers its own answer (the worse of two at rmBy, kk:t30-hooks-strict).
+  syntax EvRes ::= rmByAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, EvArgs)            [function, total, symbol(rmByAt)]
+                 | rmRestBy(EvRes, Ctx, Map, List, Map, String, KoreSymbolId, KorePattern, EvArgs) [function, total, symbol(rmRestBy)]
+                 | rmResidOf(Map, KorePattern)                                                     [function, total, symbol(rmResidOf)]
+                 | rmResidBy(Bool, KoreSymbolId, KorePatterns)                                     [function, total, symbol(rmResidBy)]
+  syntax KorePatterns ::= rmRestPs(String, KorePattern, KorePatterns) [function, total, symbol(rmRestPs)]
+  rule rmByAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, M:KorePattern, A:EvArgs)
+    => rmRestBy(rmForeignAt(rmExists(cxFa(Cx), F), rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), A)), Cx, Sg, Stk, Th, H, F, M, A)
+  rule rmRestBy(E, _, _, _, _, _, _, _, _) => E requires E =/=K evRangeRest andBool E =/=K evRangeUnnamed
+  rule rmRestBy(evRangeRest, Cx, Sg, Stk, Th, H, F:KoreSymbolId, M:KorePattern, argVals(Vs:KorePatterns))
+    => rmResidOf(Sg, `kore'App`(F, .KoreSorts, rmRestPs(H, standTerm(collRMap, Cx, Sg, Stk, Th, M), Vs)))
+  rule rmRestBy(evRangeRest, _, _, _, _, _, _, _, argStop(E)) => E
+  rule rmRestBy(evRangeRest, _, _, _, _, _, _, _, argNone) => vals(.List)   // rmBy gives no value at argNone: none reaches it
+  // At an element no production builds, every hook read with an existence basis (rmForeignAt, above):
+  // the application is one element no sentence names (COLLRESID3).
+  rule rmRestBy(evRangeUnnamed, Cx, Sg, Stk, Th, H, F:KoreSymbolId, M:KorePattern, argVals(Vs:KorePatterns))
+    => unnamedValue(F, rmRestPs(H, standTerm(collRMap, Cx, Sg, Stk, Th, M), Vs))
+  rule rmRestBy(evRangeUnnamed, _, _, _, _, _, _, _, argStop(E)) => E
+  rule rmRestBy(evRangeUnnamed, _, _, _, _, _, _, _, argNone) => vals(.List)   // rmBy gives no value at argNone: none reaches it
+  rule rmRestBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evArgs's three forms: none reaches it
+  rule rmRestPs("RANGEMAP.in_keys", M:KorePattern, `kore'Patterns`(K:KorePattern, .KorePatterns)) => `kore'Patterns`(K, `kore'Patterns`(M, .KorePatterns))
+  rule rmRestPs(H, M:KorePattern, Vs:KorePatterns) => `kore'Patterns`(M, Vs) requires H =/=String "RANGEMAP.in_keys"
+  rule rmRestPs(_, M:KorePattern, Vs:KorePatterns) => `kore'Patterns`(M, Vs) [owise]   // in_keys has one key: none reaches it
+  rule rmResidOf(Sg, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => rmResidBy(pResid(`kore'App`(F, .KoreSorts, Ps)) in_keys(Sg), F, Ps)
+  rule rmResidOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm of an application is an application: none reaches it
+  rule rmResidBy(true, F:KoreSymbolId, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Ps)))
+  rule rmResidBy(false, F:KoreSymbolId, Ps:KorePatterns) => residual(F, Ps, resUnknown)
   rule rmBy(_, _, _, _, _, argNone) => vals(.List)
   rule rmBy(_, _, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
   rule rmBy(_, _, _, _, decStop(E), argVals(_)) => E
@@ -16372,7 +16536,9 @@ module KORE-NATIVE
   rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
-  rule rmRngAt(rmParted, _, _, _) => rrStop(evStop(unsupported(ticketRangeMarks())))
+  rule rmRngAt(rmParted, _, _, _) => rrStop(evRangeRest)   // as rmRangeAt's (lanes COLLRESID2, COLLRESID3)
+  rule [t761-range-foreign-element-rng]: rmRngAt(rmNotRange, Cx, G:KoreSymbolId, _) => rrStop(evRangeForeign)   // as rmRangeAt's: the reading hook's basis decides where it is answered (rmRestBy, rmOn)
+    requires ctorSelected(cxSy(Cx), cxAt(Cx), G)
   rule rmRngAt(_, _, _, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngBy(rk(I), A:KorePattern, rk(J), B:KorePattern, G:KoreSymbolId) => rr(I, A, J, B, G)
   rule rmRngBy(rkStop(E), _, rk(_), _, _) => rrStop(E)
@@ -16534,7 +16700,7 @@ module KORE-NATIVE
   rule rmOn(_, _, Sg, _, _, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
     requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(H, Cx, Sg, Stk, Th, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => rmRestOf(F, Vs, keptOf(unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs)))
+    => rmRestOf(F, Vs, rmForeignAt(rmExists(cxFa(Cx), F), keptOf(unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs))))
     requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(_, _, _, _, _, _, argNone) => vals(.List)
   rule rmOn(_, _, _, _, _, _, argStop(E)) => E
