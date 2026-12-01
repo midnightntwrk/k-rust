@@ -2419,16 +2419,30 @@ mod tests {
         assert_eq!(pairs, [(&a, &b), (&var("X"), &c)]);
     }
 
-    /// The grounds of a constructor step (ruling a8): `kseq` against `dotk`, and either's
-    /// decomposition, rest on no reading (every reading of kk:t396 separates them alike); `kseq`
-    /// against another unstated constructor, and a constructor against a domain value, rest on
-    /// the attribute alone; a constructor against an injection reads nothing, kk:t401 and
-    /// kk:t399 being settled; two roots neither of which is a free constructor's ground nothing.
+    /// The grounds of a constructor step: two free constructors no sentence states apart
+    /// (`kseq` against `dotk`, `kseq` against `d`), and either's decomposition, rest on no
+    /// reading, since no sentence equates their terms and every reading of kk:t396 then
+    /// separates them alike (t396 reason (4), corrected ruling a8 2026-12-01); a free
+    /// constructor against a constructor that heads an equation (`e`, `constructor_equated`),
+    /// where the readings part, and a constructor against a domain value, rest on the
+    /// attribute alone; a constructor against an injection reads nothing, kk:t401 and kk:t399
+    /// being settled; two roots neither of which is a free constructor's ground nothing.
     #[test]
     fn constructor_grounds_part_kseq_injections_and_domain_values() {
         let kseq = symbol("kseq", 2, |_| {});
         let dotk = symbol("dotk", 0, |_| {});
         let other = symbol("d", 1, |_| {});
+        let equated = symbol("e", 1, |symbol| {
+            symbol.attributes.constructor_equated = true
+        });
+        assert_eq!(
+            ConstructorGround::of_clash(&other, &equated),
+            ConstructorGround::AttributeOnly
+        );
+        assert_eq!(
+            ConstructorGround::of_clash(&other, &other),
+            ConstructorGround::ReadingFree
+        );
         let one = Term::raw_domain_value(sort(), "1");
         let injection = Term::injection(Sort::simple("SortSub"), sort(), var("X"));
         let sequence = apply(&kseq, vec![var("X"), var("Y")]);
@@ -2444,7 +2458,7 @@ mod tests {
         );
         assert_eq!(
             ConstructorGround::of_clash(&kseq, &other),
-            ConstructorGround::AttributeOnly
+            ConstructorGround::ReadingFree
         );
         assert_eq!(
             ConstructorGround::of_differing_roots(&sequence, &empty),
@@ -2467,8 +2481,8 @@ mod tests {
             );
         }
         assert_eq!(ConstructorGround::of_differing_roots(&one, &injection), None);
-        // `kseq(X, Y)`'s decomposition reads nothing; `d(1)`'s rests on the attribute; a
-        // constant has no decomposition.
+        // `kseq(X, Y)`'s decomposition reads nothing, and so does `d(1)`'s; a constant has no
+        // decomposition.
         assert_eq!(
             ConstructorGround::of_decompositions_within(&sequence),
             Some(ConstructorGround::ReadingFree)
@@ -2476,7 +2490,7 @@ mod tests {
         assert_eq!(ConstructorGround::of_decompositions_within(&empty), None);
         assert_eq!(
             ConstructorGround::of_decompositions_within(&apply(&kseq, vec![another, empty])),
-            Some(ConstructorGround::AttributeOnly)
+            Some(ConstructorGround::ReadingFree)
         );
     }
 
@@ -2502,11 +2516,11 @@ mod tests {
         assert_eq!(clash.left(), &application);
         assert_eq!(clash.right(), &another);
         let apart = Apart::of_roots(witness, value(&application), value(&another));
-        // `c` and `d` are free constructors no sentence states apart: their distinctness rests
-        // on kk:t396's reading alone.
+        // `c` and `d` are free constructors no sentence states apart, and none equates their
+        // terms: every reading of kk:t396 separates them (reason (4)), so no reading is asked.
         assert_eq!(
             apart.constructor_ground(),
-            Some(ConstructorGround::AttributeOnly)
+            Some(ConstructorGround::ReadingFree)
         );
         assert_eq!(
             clash.clone().into_terms(),

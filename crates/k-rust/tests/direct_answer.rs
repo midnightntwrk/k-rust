@@ -2968,33 +2968,36 @@ endmodule []
 /// `KEQUAL.ne` of two different sequences at `(K, K) : B`, `B` hooked `BOOL.Bool`. The values
 /// `false` and `true` are Booleans, elements of `B`, and stand at the declared sort
 /// (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1)): the final is
-/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments, in a
-/// default-mode run. `a` and `b` are apart only by `constructor{}()`, no written sentence, so the
-/// answer rests on kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8): the
-/// default-mode run records it, and a strict run stops at the point.
+/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments, in both
+/// modes. `a` and `b` are apart by `constructor{}()` alone, no written sentence, and no sentence
+/// equates their terms, so every reading of kk:t396-ctor-attribute-alone states their
+/// distinctness (reason (4); corrected ruling a8, 2026-12-01): no reading of the point is taken
+/// and neither run stops there. (Moved by T396UNIFY-4: the default run recorded
+/// `constructors-unless-equated` and a strict run stopped at the point. The contrast where the
+/// readings part, a constructor against one that heads an equation, is
+/// `term::head`'s `constructor_grounds_part_kseq_injections_and_domain_values`.)
 #[test]
 fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
-    let record = |mode| direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode).unwrap();
-    let default = record(ReadingModeArg::Default);
-    match &default.answer {
-        DirectAnswer::Finals(finals) => assert_eq!(
-            printed(finals),
-            [compact(
-                r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
-            )]
-        ),
-        other => panic!("Default: {other:?}"),
-    }
-    let t396 = k_rust_backend::open_point::Parameter::named("constructor-attribute-meaning")
-        .unwrap()
-        .reading_id("constructors-unless-equated");
-    assert!(default.readings.contains(&t396), "{:?}", default.readings);
-    match record(ReadingModeArg::Strict).answer {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
-            assert!(cause.contains("constructor-attribute-meaning"), "{cause}");
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                printed(finals),
+                [compact(
+                    r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
+                )],
+                "{mode:?}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
         }
-        other => panic!("Strict: {other:?}"),
+        assert!(
+            record
+                .readings
+                .iter()
+                .all(|taken| !taken.contains("constructor-attribute-meaning")),
+            "{mode:?}: {:?}",
+            record.readings
+        );
     }
 }
 
