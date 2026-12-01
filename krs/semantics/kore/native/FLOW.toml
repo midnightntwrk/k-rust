@@ -1368,46 +1368,6 @@ reason = "off the subsort relation inj{S,T} is a symbol no sentence bounds (t413
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c445-inj-ctor-cycle/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the fixed theory (t399's and t401's conventions at the cycle, t711 not reached) does not decide whether c is inj{A,B}(a)'s element; where it is, c steps to itself endlessly, so the end is c cut by r's left side, one conditioned final by t423 (5) and W1; kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c446-inj-ctor-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c and e are out of t401's scope by the overload attribute, so whether c's and e's elements are inj{S,T}(a)'s is unstated; under t400's default the end is c cut by r's left side and e under W2's predicate cut by it, a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c447-inj-ctor-idem/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c is out of t401's scope by idem, so whether c(d, d)'s element is inj{S,T}(a)'s is unstated; under t400's default the end is c(d, d) cut by r's left side and d under W2's predicate (d apart from it by t401), a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the match rests on the unstated fact"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c59-h3-keq-undecided/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "whether a and e are one element is unstated, and KEQUAL.eq's value turns on it (t32); under t400's default the end is c(true) under the \\ceil of their meet and c(false) under its \\not, a conditioned list by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the hook's value rests on the unstated apart fact"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c66-c1-map-key-undecided/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "whether the keys a and b are one element is unstated, and MAP.concat has a value exactly where they are not; under t400's and t03's defaults the end is c(a) under the \\not of the \\ceil of their meet, a conditioned list by t423 (5) conditioned on definedness; kore.k answers KK-WAVE0-L3-UNSTATED where the hook rests on the unstated apart fact"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c245-collslice-list-index-lit/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
@@ -1442,38 +1402,6 @@ reason = "t473 (2) gives MInt2Bytes at 1p64 one Bytes no sentence names, and not
 # mutant decides the unstated fact and answers a plain final, against the end by meaning; not
 # measured by a run when written. t493-unique-output-taken (c116), t401-relation-written-pairs-only
 # (c448) and t399-closure-unread (c700) keep another named killer and get no waiver.
-[[waiver]]
-check = "mutation"
-mutation = "h3-keq-false-without-apart-fact"
-while_waived = ["native/controls/c59-h3-keq-undecided/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c59's waived expectation: the mutant reads a and e apart by spelling and answers {c(false)}, against the conditioned list; once kore.k answers that list and the waiver goes, c59 kills it again"
-
-[[waiver]]
-check = "mutation"
-mutation = "c1-keys-by-spelling"
-while_waived = ["native/controls/c66-c1-map-key-undecided/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c66's waived expectation: the mutant reads a and b as two keys by spelling and answers {c(a)} unconditioned, against the list conditioned on their apart fact; once the waiver goes c66 kills it again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t401-overload-unread"
-while_waived = ["native/controls/c446-inj-ctor-overload/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c446's waived expectation: the mutant keeps c in t401's scope, takes c and inj{S,T}(a) apart and answers {c}, against the conditioned list; once the waiver goes c446 kills it again"
-
-[[waiver]]
-check = "mutation"
-mutation = "t401-idem-unit-in-scope"
-while_waived = ["native/controls/c447-inj-ctor-idem/kore-k.toml"]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c447's waived expectation: the mutant keeps c in t401's scope, takes c's terms and inj{S,T}(a) apart and answers {c(d, d)}, against the conditioned list; once the waiver goes c447 kills it again"
-
 [[waiver]]
 check = "mutation"
 mutation = "t413-off-relation-as-written-pair"
