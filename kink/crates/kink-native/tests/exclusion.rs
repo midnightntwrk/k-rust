@@ -1783,6 +1783,12 @@ fn builtin_files_leave_these_hook_values_open() {
 ///   a value lists it on `unsupportedHooks`. Neither takes a value on any route, so neither is a
 ///   class or a census hook.
 ///
+/// k-rust's FLOATPOW (krust-floatpow) moved `FLOAT.pow` off NOT_EVALUATED: its arm is now
+/// `float::power` (`FLOAT.atan2`'s `float::arctangent`), which at one format gives the datum
+/// kk:t535-float-pow-exact (settled) states where the real power of two positive operands is the
+/// value of a datum of their format (`2.0 ^Float 3.0` is `8.0`), reading no point, and answers
+/// `NotImplemented` elsewhere. Its stated value is no pick, so it is still no class; it is
+/// declared in `domains.md`, so no census hook either.
 /// All three are declared in `domains.md`, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the
 /// census.
 ///
@@ -5412,30 +5418,56 @@ fn a_mutant_leaf_is_admitted_under_the_mutant_definition() {
 mod kink_tier {
     use super::*;
 
-    /// Decision 4 / finding C-09: census rule C stays exercised by a definition k-rust 501f18b9
-    /// compiles: a well-sorted List whose role symbols carry no role hook is flagged under rule C for
-    /// each of its three roles, so kink-corpus admission refuses it (`vi-t13`).
+    /// Re-pin of decision 4 / finding C-09 after COLLROLE (kk:t794-collection-sort-keys): a symbol
+    /// plays a collection role only by the role's hook. The well-sorted List whose `unit`,
+    /// `element` and `concat` keys name symbols carrying no hook therefore has no symbol that plays
+    /// a role: k-rust gives none of them the collection's description, and census rule C, which
+    /// flags a symbol k-rust treats as a role when the role is not natural, has nothing to flag.
+    /// Each is a plain function symbol of its own declaration, and the census is natural.
     #[test]
     #[ignore = "kink"]
-    fn a_compiling_hookless_role_is_refused_by_census_rule_c() {
+    fn a_compiling_hookless_role_plays_no_role_so_the_census_is_natural() {
         on_a_big_stack(|| {
             let (side, _) = r0b("hooklessrole");
             let census = kink_native::declaration_census(&side).unwrap();
-            assert_eq!(census.verdict(), kink_native::CensusVerdict::Flagged);
-            let findings = census
-                .findings()
-                .iter()
-                .map(|finding| (finding.class, finding.symbol.clone()))
-                .collect::<Vec<_>>();
-            eprintln!("HOOKLESS {}", census.text());
-            assert_eq!(findings.len(), 3, "{}", census.text());
-            assert!(
-                findings
-                    .iter()
-                    .all(|(class, _)| *class == kink_native::CensusClass::C),
+            assert_eq!(
+                census.verdict(),
+                kink_native::CensusVerdict::Natural,
                 "{}",
                 census.text()
             );
+            assert!(census.findings().is_empty(), "{}", census.text());
+        });
+    }
+
+    /// Decision 4 / finding C-09: census rule C stays exercised by a definition k-rust compiles
+    /// (`r0b/playedconcat.k`). LI's `concat` key names `_LI_`, which carries no hook, so the one
+    /// symbol at LI hooked `LIST.concat`, `cc(List, LI)`, plays the concatenation and carries LI's
+    /// description (kk:t794-collection-sort-keys). k-rust refuses a key-named role symbol off the
+    /// role's signature, but not the symbol that stands in for one, and the LIST.concat hook
+    /// signature admits `cc` (each operand is a list whose elements are LI's). Rule C is reachable
+    /// only through such a stand-in: `cc` is not at the concatenation's signature `LI LI -> LI`,
+    /// so its role is not natural and the census flags it under rule C (`vi-t13`).
+    #[test]
+    #[ignore = "kink"]
+    fn a_stand_in_role_off_the_role_signature_is_refused_by_census_rule_c() {
+        on_a_big_stack(|| {
+            let (side, _) = r0b("playedconcat");
+            let census = kink_native::declaration_census(&side).unwrap();
+            eprintln!("PLAYEDCONCAT {}", census.text());
+            assert_eq!(
+                census.verdict(),
+                kink_native::CensusVerdict::Flagged,
+                "{}",
+                census.text()
+            );
+            let rule_c = census
+                .findings()
+                .iter()
+                .filter(|finding| finding.class == kink_native::CensusClass::C)
+                .map(|finding| finding.symbol.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(rule_c, ["Lblcc"], "{}", census.text());
         });
     }
 

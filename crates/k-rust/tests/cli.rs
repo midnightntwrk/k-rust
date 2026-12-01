@@ -11292,6 +11292,25 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
     ),
     ("FLOAT.neg", &["Float"], "Float", &[&["0.0"], &["1.5f"]]),
     (
+        "FLOAT.pow",
+        &["Float", "Float"],
+        "Float",
+        // kk:t535-float-pow-exact (settled): the left operand is the base, and where the real
+        // power f^g of positive operands is a datum of their format, the application is that
+        // datum: 2^3 = 8 (8.0, and 8.0f in binary32), 4^(1/2) = 2 (2.0), and 3^2 = 9 (9.0 in a
+        // format other than binary32 and binary64). kk:t826-float-pow-negative-base (settled):
+        // at a negative base and a positive integer exponent the power is the product of that
+        // many factors, (-2)^3 = -8 (-8.0). A power that is no datum (`2.0 ^Float 0.5`) is no
+        // case: its rounding is unnamed and the backend gives no value there.
+        &[
+            &["2.0", "3.0"],
+            &["4.0", "0.5"],
+            &["-2.0", "3.0"],
+            &["2.0f", "3.0f"],
+            &["3.0p113x15", "2.0p113x15"],
+        ],
+    ),
+    (
         "FLOAT.precision",
         &["Float"],
         "Int",
