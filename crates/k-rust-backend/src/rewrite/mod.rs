@@ -1515,7 +1515,42 @@ pub(crate) enum InitialDefinedness {
 /// instance on which a `requires` is undefined is a configuration all the same, and stays stuck
 /// where no rule applies to it. A failed simplification states the obligations as `⌈t⌉` gives
 /// them, which denote the same instances.
+///
+/// A point the run's scope stopped at in this work without raising it (an apartness of two keys
+/// the walk did not take, so it stated their disequality; a simplification that left an
+/// obligation undecided) is polled here ([`crate::open_point::polled`]): whether the start is
+/// defined, and where, may differ between the parameter's readings, so the start stops there
+/// (the `open(<parameter>)` halt, [`InitialDefinedness::Unsupported`] with
+/// [`crate::simplify::SimplificationError::OpenPoint`] at the start's term), except where the
+/// obligations are refuted, which holds in every reading. A raised open point is named as it was.
 pub(crate) fn initial_definedness(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+) -> Stoppable<InitialDefinedness> {
+    let (definedness, stopped) = crate::open_point::polled(
+        || initial_definedness_unpolled(definition, pattern, options, solver),
+        |definedness| matches!(definedness, Ok(InitialDefinedness::Undefined)),
+    );
+    Ok(match (definedness?, stopped) {
+        (
+            raised @ InitialDefinedness::Unsupported(
+                crate::simplify::SimplificationError::OpenPoint { .. },
+            ),
+            _,
+        ) => raised,
+        (_, Some(point)) => {
+            InitialDefinedness::Unsupported(crate::simplify::SimplificationError::OpenPoint {
+                point,
+                term: pattern.term.clone(),
+            })
+        }
+        (definedness, None) => definedness,
+    })
+}
+
+fn initial_definedness_unpolled(
     definition: &BackendDefinition,
     pattern: &Pattern,
     options: SimplificationOptions,

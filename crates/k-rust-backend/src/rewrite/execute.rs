@@ -1582,17 +1582,34 @@ impl<'a> Execution<'a> {
                 // (`assume_initial_defined`), since asserting a false fact leaves nothing. A
                 // successor needs no such decision: its step decided its right-hand side's
                 // definedness, and term simplification conjoins its own obligations.
-                let (verdict, diagnostics) = crate::path_facts::collect_with_diagnostics(|| {
-                    UndecidedFacts::of_pattern(self.definition, &state.pattern).decide(
-                        self.definition,
-                        SimplificationOptions {
-                            max_iterations: self.options.max_simplification_iterations,
-                            ..SimplificationOptions::default()
-                        },
-                        self.solver,
-                    )
-                });
+                // A point the decision stopped at without raising it is polled: whether a fact
+                // is refuted may differ between the readings, so the start stops there.
+                let ((verdict, stopped), diagnostics) =
+                    crate::path_facts::collect_with_diagnostics(|| {
+                        crate::open_point::polled(
+                            || {
+                                UndecidedFacts::of_pattern(self.definition, &state.pattern).decide(
+                                    self.definition,
+                                    SimplificationOptions {
+                                        max_iterations: self.options.max_simplification_iterations,
+                                        ..SimplificationOptions::default()
+                                    },
+                                    self.solver,
+                                )
+                            },
+                            |verdict| matches!(verdict, Ok(FactsVerdict::Refuted)),
+                        )
+                    });
                 state.diagnostics.extend(&diagnostics);
+                if let (Ok(_), Some(point)) = (&verdict, stopped) {
+                    let error = SimplificationError::OpenPoint {
+                        point,
+                        term: state.pattern.term.clone(),
+                    };
+                    return Err(Box::new(
+                        state.leaf(HaltReason::Simplification(error), &self.observation_log),
+                    ));
+                }
                 match verdict {
                     Ok(FactsVerdict::Refuted) => {
                         self.bottom_initial_simplifications += 1;
@@ -4649,6 +4666,15 @@ fn execution_state_at_breadth_bound(
 /// strict), and a conjunct the other conjuncts and the definition's lemmas make valid is
 /// redundant in a conjunction. On a state the loop head has already simplified the result is
 /// the same pattern or a smaller constraint set, never a different term.
+///
+/// A point the run's scope stopped at during the simplification, on a route that read the stop
+/// as undecided (a definedness fold, a solver's domain) and so raised nothing, is polled here:
+/// the normal form may differ between the parameter's readings, so the simplification answers
+/// `open(<parameter>)` as a raised stop does ([`SimplificationError::OpenPoint`] at the
+/// pattern's term), and no end is stated from it. Except a refutation (constraints simplified to
+/// `\bottom`): every such route reads the stop as no information about the point, so a
+/// refutation reached all the same rests on the rest of the work and holds in every reading;
+/// its stops are withdrawn, as a rule attempt's are (`apply::apply_rule_reporting`).
 pub(crate) fn simplify_leaf_pattern(
     definition: &BackendDefinition,
     pattern: &Pattern,
@@ -4657,14 +4683,30 @@ pub(crate) fn simplify_leaf_pattern(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
 ) -> Stoppable<Result<PatternSimplification, SimplificationError>> {
+    let mark = crate::open_point::stops();
     let simplified = match simplify_pattern_details_with_solver(
         definition,
         pattern,
         SimplificationOptions::keep_partial(max_iterations),
         solver,
     )? {
-        Ok(simplified) => simplified,
-        Err(error) => return Ok(Err(error)),
+        Ok(simplified) if predicates_truth(&simplified.pattern.constraints) == Truth::False => {
+            crate::open_point::withdraw_stops(mark);
+            simplified
+        }
+        Err(error @ SimplificationError::OpenPoint { .. }) => return Ok(Err(error)),
+        // A failure beside a stop: the stop is named, as a rule attempt names it over its
+        // simplification's failure.
+        simplified => match (crate::open_point::stopped_since(&mark), simplified) {
+            (Some(point), _) => {
+                return Ok(Err(SimplificationError::OpenPoint {
+                    point,
+                    term: pattern.term.clone(),
+                }));
+            }
+            (None, Ok(simplified)) => simplified,
+            (None, Err(error)) => return Ok(Err(error)),
+        },
     };
     trace.extend(
         simplified
