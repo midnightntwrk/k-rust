@@ -595,7 +595,7 @@ program = "native/controls/c180-tie-empty-beside-value/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-NO-MODEL"
-reason = "clause (a), its second form (reason (4)): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
+reason = "clause (a') (reason (4a')): the tie of an empty right side and b, b's element written, has no model; kore.k answers its interim no-model ticket at f(a)"
 
 # c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
