@@ -22,9 +22,8 @@ it, which they do not here, so the application is unnamed. The strict end is ope
 t495, and under the defaults go steps to the one element c(257) (kk:t02-step-
 successors [ruling.kore] (2), (3)), final by the apart axiom (kk:t06-final-configuration).
 What this control tells. t495-rest-taken leaves b2i(<01 01>, le, Unsigned) the unnamed
-application, whose written form holds a Bytes value kore.k does not write yet (KK-WAVE0-S2-BYTES-END,
-kk:t835-bytes-end-written-form): a ticket, no kill until kore.k writes the \dv; then it is a value
-kill ({c(b2i(<01 01>, le, Unsigned))} against {c(257)}).
+application, whose Bytes argument is written as its \dv (kk:t835-bytes-end-written-form):
+{c(b2i(\dv{SortB{}}("\x01\x01"), le, Unsigned))} against {c(257)}, a value kill.
 '''
 
 [[end]]

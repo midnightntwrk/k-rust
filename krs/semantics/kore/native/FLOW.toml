@@ -920,7 +920,7 @@ reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digit
 # signature row, IO.logString) answers KK-WAVE0-S2-HOOK; a MINT hook krust did not evaluate then
 # answered its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<OP> (mintGap, retired by MINTHOST: krust
 # evaluates pow, smax, smin, umax, umin, round and MInt2bytes since main e588f3a6de, and kore.k applies
-# them on the host); an end holding a Bytes value answers KK-WAVE0-S2-BYTES-END. Each `reaches` is kore.k's answer by krust krun on the control's
+# them on the host); an end holding a Bytes value answered KK-WAVE0-S2-BYTES-END until BYTESEND. Each `reaches` is kore.k's answer by krust krun on the control's
 # text and start (READINGS readings{}()), of kore.k at kdbatch2 over e5-batch2 8c01eff152
 # (2026-11-29), read with answer.ts. Each waiver goes when the slice that reads its construct lands.
 [[waiver]]
@@ -951,52 +951,12 @@ cites = "kk:t524-io-log-string"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t524 (settled) states no value of #log, which is declared total, and t771 (11) gives #remove .K or an IOError, which one the world's; each application, total with its one-value fact written, is one element no sentence names (t296), so the end is the unnamed c(lg(\"hello\"), rm(\"f\"), rm(\"\")); kore.k reads IO.remove but not IO.logString and answers the hook ticket"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1430-world-t788-ffi-bytes-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
-cites = "kk:t788-ffi-world-results"
-ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "the end is open on t788, and c(ad(.Bytes), nr(0, .Bytes), nw(0, .Bytes)), the residuals, under t468's decided default rest and t03's applied-blocks; each residual's argument is .Bytes, a Bytes value, written as its \\dv, \\dv{SortBytes{}}(\"\") (kk:t835-bytes-end-written-form, settled; gap G10), which kore.k carries in its internal spelling and does not write in an end yet, so it answers the Bytes-end ticket"
-
 # G10 (e5-g10, kk:t835-bytes-end-written-form, settled): a Bytes value in an end is written as the \dv
 # of its sort, its string the bytes' code points, which denotes exactly that value
 # (kk:t405-hook-attribute [ruling.kore] (3)); a \dv needs no symbol of the text, so no Bytes value is
-# unwritable. The ends of c301, c521, c796 and c799 move from KK-WAVE0-S2-BYTES-END to those finals.
-# kore.k's end writer does not write a Bytes value yet (canonP stops at it with the ticket), so each
-# is waived under KK-WAVE0-S2-BYTES-END, kore.k's answer as each control's earlier expected end
-# recorded it, until the end writer writes the \dv. Each waiver goes when it does.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c301-bytesslice-g10-bytes-end/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
-cites = "kk:t835-bytes-end-written-form"
-ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "i2b(1, 5, LE) is the one byte 5 (t180), so the end is k(\\dv{SortB{}}(\"\\x05\")), the value written as its \\dv (t835, settled; gap G10); kore.k carries the value in its internal spelling and does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c521-mintslice-t473-mint2bytes-host/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
-cites = "kk:t835-bytes-end-written-form"
-ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "MInt2Bytes(258p256) is thirty bytes 0x00 and then 0x01, 0x02 (t473), so the end is c of that value written as its \\dv (t835, settled; gap G10); kore.k applies the host's MINT.MInt2bytes and does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c796-kd790-t790-endian-swapped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
-cites = "kk:t835-bytes-end-written-form"
-ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "the end is open on t790, and c(\\dv{SortB{}}(\"\\x01\\x02\")) under its decided default by-id (the symbol is BE, Int2Bytes(2, 258, BE), t180), the value written as its \\dv (t835, settled; gap G10); kore.k does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c799-kd790-t790-kywd-renamed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }] }
-cites = "kk:t835-bytes-end-written-form"
-ticket = "KK-WAVE0-S2-BYTES-END"
-reason = "the end is open on t790, and c(\\dv{SortB{}}(\"\\x02\\x01\")) under its decided default by-id (the symbol is LE, Int2Bytes(2, 258, LE), t180), the value written as its \\dv (t835, settled; gap G10); kore.k does not write a Bytes value in an end yet, so it answers the Bytes-end ticket"
+# unwritable. Since BYTESEND canonP keeps kore.k's carrier, that \dv (rule t835-bytes-end-dv), and
+# c301, c521, c796, c799 and c1430 equal their ends (krust krun on mac-worker, answer.ts --expect):
+# their KK-WAVE0-S2-BYTES-END waivers are gone, and the ticket is retired.
 
 # An unnamed value whose data the text bounds (KDWEAKER; k-rust-a8's ruling of 2026-11-29): where
 # the text settles a value through which data an unnamed value can be, the control states the text's

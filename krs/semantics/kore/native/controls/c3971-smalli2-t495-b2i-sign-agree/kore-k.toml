@@ -18,8 +18,8 @@
 #   (kk:t02-step-successors [ruling.kore] (2), (3)), final by the apart axiom
 #   (kk:t06-final-configuration).
 #   What this control tells. t495-rest-taken leaves the application unnamed, holding the Bytes <61>,
-#   which kore.k does not write yet (KK-WAVE0-S2-BYTES-END, kk:t835-bytes-end-written-form): no kill
-#   until it does.
+#   written as its \dv (kk:t835-bytes-end-written-form): {c(b2i(\dv{SortB{}}("a"), BE, sg))} against
+#   {c(97)}, a value kill.
 
 [inputs]
 DEF = { "$file" = "c3971-smalli2-t495-b2i-sign-agree.kore" }
