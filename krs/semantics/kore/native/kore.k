@@ -5449,6 +5449,7 @@ module KORE-NATIVE
   rule endOfEv(evStop(A:Answer)) => stopEnd(A)
   rule endOfEv(evNoModel) => noModelEnd
   rule endOfEv(evNoModelAt(Ids:Set)) => noModelEndAt(Ids)
+  rule endOfEv(evCondOn(_)) => stopEnd(silentAnswer())   // the premise's answer where it is not split on
   rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
   // Whether a run's finals name no datum (names-no-datum, answerNamesNoDatum, beside the declared
   // ends; an observation that decides no end and changes no answer): read where the run
@@ -6192,8 +6193,23 @@ module KORE-NATIVE
   rule <k> reqStopped(E, _) => ended(endOfEv(E)) ... </k> requires notBool isNeeds(E)
 
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, succs(Us), Q, Seen, Fs, FL) => stepped(Cx, Rs, Sg, T, Us, Q, Seen, Fs, FL) ... </k>
+    requires rhsSplitOf(Cx, Sg, T, Us) ==K noRhsSplit
+  // A successor whose value rests on a residual of unknown definedness the state does not hold,
+  // under t03's undefined-rhs-does-not-block (rule [t03-rhs-undefined-split], section 5b).
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, succs(Us), Q, Seen, Fs, FL)
+        => rhsUndefAt(rhsSplitOf(Cx, Sg, T, Us), Cx, Rs, Sg, T, Res, I, Q, Seen, Fs, FL) ... </k>
+    requires rhsSplitOf(Cx, Sg, T, Us) =/=K noRhsSplit
   rule <k> stepAt(_, _, _, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(E)) ... </k>
-    requires notBool isNeeds(E)
+    requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer())
+  // A right side whose value a collection hook or KEQUAL.ite drops a residual from (keptOf's
+  // silentAnswer, section 12): the right side is evaluated once more with the drops marked
+  // (pDropMark, dropMark, section 12), and the step goes on under each dropped residual's \ceil
+  // where markStepGo holds (rule [t423-cond-end-hook-dropped]); else the right side is evaluated
+  // once more under pEqProbe, and the run splits on an equation's premise that the theory leaves
+  // undecided (rule [t423-eq-premise-split], section 5b); else silentAnswer, as before.
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepStop(E), Q, Seen, Fs, FL)
+        => markStepAt(Cx, Rs, Sg, T, stepEv(Cx, Sg [ pDropMark <- true ], Res, I), Res, I, Q, Seen, Fs, FL) ... </k>
+    requires E ==K evStop(silentAnswer())
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
         => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
   // No rule of the least number I gives T a value: kk:t03-applied-rule-blocks's point, whose
@@ -6295,7 +6311,10 @@ module KORE-NATIVE
   // rule applies there and gives no successor, so the pattern denotes the successors in every
   // model while it holds the residual (a later step that drops it is residsKeptWhy's, above);
   // under undefined-rhs-does-not-block whether the state is final turns on it, an end
-  // conditioned on its definedness, silentAnswer's until the end writer writes that form.
+  // conditioned on its definedness: a residual the step's one successor holds and the state does
+  // not is split on there (rule [t03-rhs-undefined-split], section 5b, before this is read), one
+  // whose \ceil the state's predicates hold passes (stepValuesIn's second rule), and any other
+  // answers silentAnswer.
   syntax Why ::= stepValuesWhy(Facts, Map, List)          [function, total, symbol(stepValuesWhy)]
                | stepValuesIn(Facts, Map, KorePattern)    [function, total, symbol(stepValuesIn)]
                | stepValuesInAll(Facts, Map, KorePatterns) [function, total, symbol(stepValuesInAll)]
@@ -6304,7 +6323,13 @@ module KORE-NATIVE
   rule stepValuesWhy(Fa, Sg, ListItem(T:KorePattern) Ts) => worse(stepValuesIn(Fa, Sg, T), stepValuesWhy(Fa, Sg, Ts))
   rule stepValuesWhy(Fa, Sg, ListItem(_) Ts) => stepValuesWhy(Fa, Sg, Ts) [owise]
   rule stepValuesIn(_, Sg, P:KorePattern) => residStepBy(Sg[pBlocks] orDefault blocksDefault(), Sg[pResid(P)] orDefault resUnknown)
-    requires pResid(P) in_keys(Sg)
+    requires pResid(P) in_keys(Sg) andBool notBool ceilHeld(condsOf(Sg), P)
+  // A residual whose definedness is one of the state's predicates (\ceil(P), written by rule
+  // [t03-rhs-undefined-split] or [t13-rest-dropped], section 5b): the state stands for the models
+  // where P has a value, so there the successor holding P denotes its one state and the step passes,
+  // under either reading of kk:t03-applied-rule-blocks.
+  rule stepValuesIn(_, Sg, P:KorePattern) => noWhy
+    requires pResid(P) in_keys(Sg) andBool ceilHeld(condsOf(Sg), P)
   rule stepValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), stepValuesInAll(Fa, Sg, Ps))
     requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
   rule stepValuesIn(Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
@@ -6562,14 +6587,14 @@ module KORE-NATIVE
   // are still undecided and split in turn (c26: m against g(f(c)), then g(b) against it). A left
   // side with T's head is split on as one with another head: T is at most one element and L is
   // ground, so the argument above does not read the heads.
-  // A left side with variables whose right side holds none of them is split on where its verdict is
-  // the one open one ([t423-condnf-var-split], [t423-condnf-var-alone]), its variables bound by
+  // A left side with variables whose right side holds none of them is split on, alone or beside
+  // other left sides split on ([t423-condnf-var-split], [t423-condnf-var-several]), its variables bound by
   // \exists in the conditions ([t423-condnf-bound]; c640: Q(a, a) against L(X, Y) => c), and in
   // the cut its successors carry where the cut state steps by another rule
   // ([t423-condnf-var-cut-steps]; c1990).
   // Kept as the verdict's ticket: another undecided verdict where the number bears beside one that
-  // is not split on (openVerdicts, splitCount), or beside W3's, or beside a left side with
-  // variables; a left side with variables whose right side names one of them; a requires (but
+  // is not split on (openVerdicts, splitCount), or beside W3's; a left side with variables whose
+  // right side names one of them; a requires (but
   // W3's); a verdict that rests on a fact of a hooked symbol ([t423-condnf-read]: the hook's
   // equations, which kore.k does not read for it, may state it; c1784, r|->'s one-way fact); a
   // verdict a sentence no reader takes may bear on ([t423-condnf-unread]; c99's no-junk
@@ -6682,8 +6707,8 @@ module KORE-NATIVE
 
   // The undecided verdicts where the number bears, and the left side split on: the one verdict's
   // (a left side split on, ground or with variables, or W3's requires), or, of several, the first
-  // rule's where every one is a ground left side split on (splitCount, the number of those, equals
-  // openVerdicts).
+  // rule's where every one is a left side split on, ground or with variables (splitCount, the
+  // number of those, equals openVerdicts).
   syntax Int ::= openVerdicts(List, Least) [function, total, symbol(openVerdicts)]
   rule openVerdicts(.List, _) => 0
   rule openVerdicts(ListItem(res(I, undecided(_), _)) Rs, Lo) => 1 +Int openVerdicts(Rs, Lo) requires relevantAt(I, Lo)
@@ -6703,11 +6728,16 @@ module KORE-NATIVE
   rule splitCount(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern, Lo) => splitHas(splitWhere(Cx, Sg, L, R, T)) +Int splitCount(Cx, Sg, Rs, T, Lo)
     requires relevantAt(I, Lo)
   rule splitCount(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => splitCount(Cx, Sg, Rs, T, Lo) [owise]
-  // Of several open verdicts only ground left sides count ([t423-condnf-var-alone]): k-rust-a8's
-  // ruling of 2026-11-30 (../SCHEMA.md 2.3, "W1's cut, carried past a step") rules the split on a
-  // left side with variables only where its verdict is the one open one (splitOnly's first rule),
-  // and otherwise the tickets stand (native/controls/c1935-two-tickets-unsplit).
-  rule [t423-condnf-var-alone]: splitHas(split(L:KorePattern, _, _)) => 1 requires freeVars(L, .Set) ==K .Set
+  // Of several open verdicts each left side split on counts, ground or with variables
+  // ([t423-condnf-var-several]; k-rust-a8's ruling of 2026-12-02, which withdraws the 2026-11-30
+  // var-alone limit): each verdict's condition is nameable (W1's cut and W2's predicate, L's
+  // variables bound by \exists, condBound), T is at most one element, and \exists X1 .. Xn. L
+  // denotes the union of L's instances, so in each model T is within it or shares no element with
+  // it, independently of the other verdicts' predicates; the run splits on one and asks the state
+  // again under the new condition, where the others are split in turn, and the end is one finals
+  // list in every model (kk:t423-unstated-fact-conditional-end (5), (6)(ii), (7); ../SCHEMA.md
+  // 2.3, CONDNF; native/controls/c1935-two-tickets-unsplit: g(b) and \exists X. h(X), four finals).
+  rule [t423-condnf-var-several]: splitHas(split(_:KorePattern, _, _)) => 1
   rule splitHas(_) => 0 [owise]
   rule splitAt(_, _, .List, _, _) => noSplit
   rule splitAt(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern, Lo) => splitOne(splitWhere(Cx, Sg, L, R, T), splitAt(Cx, Sg, Rs, T, Lo))
@@ -7255,6 +7285,144 @@ module KORE-NATIVE
   syntax CState ::= condUnder(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condUnder)]
   rule condUnder(conds(_, Ps, Ns, B:Answer), S:KoreSort, P:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(P, Ps), Ns, B))
   rule condUnder(_, S:KoreSort, P:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(P), .List, A)) [owise]
+
+  // An equation's premise the theory leaves undecided (rule [t423-eq-premise-split]; lane EQSILENT2,
+  // native/controls/c2200-fnargs-string-total, c27-and-silent-first, c28-and-total-first). A step
+  // whose right side applies a function symbol f at arguments Vs, where an equation e of f has its
+  // argument patterns and its premise's \in conjuncts decided matched at Vs (valuation Th), and its
+  // premise's other conjuncts are equalities each of which rests on an unnamed value
+  // (silentAnswer: kk:t14-total-no-equation's one value, kk:t465-total-with-function's, a value no
+  // sentence names): e states f(Vs)'s value exactly where its premise holds (kk:t11-eq-applies),
+  // and the premise instantiated by Th, P (the conjunction of those equalities: \in is the match,
+  // decided, and \top holds), is a predicate, in each model holding or not, whichever elements the
+  // unnamed values are. So the end is conditioned on P (kk:t423-unstated-fact-conditional-end (5):
+  // the condition is the fact the step needs, a pattern of the text's symbols; ../SCHEMA.md 2.3,
+  // W3, "the axiom's own predicate, instantiated"): the run goes on from the state T twice, under P
+  // and under \not{S}(P), both carried to every successor, as at a rule's requires
+  // ([t14-condreq-split]). Under P, each equality is one of the state's predicates and the premise
+  // is read as holding at Th; under \not{S}(P), as failing (eqPremBy, the equation judge's reader,
+  // section 7), and f(Vs)'s value is then what the other equations, or none (kk:t13-fn-no-equation),
+  // give. P's equalities are written at the end's sort S, each with its sides in SCHEMA 2.3's order
+  // (E1, reqInst), the several of P added one by one (CONDNF flattens P's \and into the final) and
+  // its \not over their \and in SCHEMA 2.3's order (condAnd): one spelling, condPremAt, for writer
+  // and reader, so the written order of the conjuncts does not reach the end (c27 and c28 have one
+  // end). Where the probe finds no such premise (another answer, or the premise known already),
+  // silentAnswer stands. The branch under P is queued first (EQSILENT3, measured at c27): under
+  // \not{S}(P), f(Vs) is t13's residual, and its mark (pResid, a fork's reading, section 8) holds for
+  // the rest of the run, so a branch under P run after it would read f(Vs) by that mark and not by e,
+  // writing k(a) cut by d under P at c27 where e gives b (one set in every model, not the end's
+  // spelling). That a fork's mark outlives the branch that made it is section 8's, not this rule's.
+  syntax Param ::= "pEqProbe" [symbol(pEqProbe)]   // the right side evaluated once more to name the undecided premise (evCondOn)
+  syntax Split ::= splitEq(List, KoreSort) [symbol(splitEq)]   // the premise's equalities at the end's sort, the end's sort
+  syntax KItem ::= eqCondAt(Split, Ctx, List, Map, KorePattern, List, Set, Set, List) [symbol(eqCondAt)]
+  syntax Split ::= eqCondOf(Ctx, Map, KorePattern, StepEv)   [function, total, symbol(eqCondOf)]
+                 | eqCondBy(CondSort, CondSet, KorePattern, List) [function, total, symbol(eqCondBy)]
+  rule eqCondOf(Cx, Sg, St:KorePattern, stepStop(evCondOn(Ls))) => eqCondBy(stateSort(cxSy(Cx), St), condsOf(Sg), St, Ls)
+  rule eqCondOf(_, _, _, _) => noSplit [owise]
+  rule eqCondBy(condSortOf(S:KoreSort), C, St:KorePattern, Ls) => splitEq(condPremAt(S, Ls), S)
+    requires Ls =/=K .List andBool freeVars(St, .Set) ==K .Set andBool notBool premHoldsIn(C, condPremAt(S, Ls))
+     andBool notBool premFailsIn(C, S, condPremAt(S, Ls))
+  rule eqCondBy(_, _, _, _) => noSplit [owise]
+  rule [t423-eq-premise-split]: <k> eqCondAt(splitEq(Ps, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer()))
+                               ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer())) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                     SetItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), Fs, FL) ... </k>
+  rule <k> eqCondAt(noSplit, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
+  syntax CState ::= condUnderAll(CondSet, KoreSort, List, KorePattern, Answer) [function, total, symbol(condUnderAll)]
+  rule condUnderAll(conds(_, Ps0, Ns, B:Answer), S:KoreSort, Ps, T:KorePattern, _) => cst(T, conds(S, condAddAll(Ps, Ps0), Ns, B))
+  rule condUnderAll(_, S:KoreSort, Ps, T:KorePattern, A:Answer) => cst(T, conds(S, condAddAll(Ps, .List), .List, A)) [owise]
+  syntax List ::= condAddAll(List, List)      [function, total, symbol(condAddAll)]
+                | condPremAt(KoreSort, List)  [function, total, symbol(condPremAt)]
+  rule condAddAll(.List, Ps0) => Ps0
+  rule condAddAll(ListItem(P:KorePattern) Ps, Ps0) => condAddAll(Ps, condAdd(P, Ps0))
+  rule condAddAll(ListItem(_) Ps, Ps0) => condAddAll(Ps, Ps0) [owise]
+  // An equality instantiated (reqInst's reqEq) at the end's sort S.
+  rule condPremAt(_, .List) => .List
+  rule condPremAt(S:KoreSort, ListItem(reqEq(_, \equals { S1:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))) Ls)
+    => ListItem(\equals { S1 , S } ( X , Y )) condPremAt(S, Ls)
+  rule condPremAt(S:KoreSort, ListItem(_) Ls) => condPremAt(S, Ls) [owise]
+  syntax Bool ::= premHoldsIn(CondSet, List)           [function, total, symbol(premHoldsIn)]
+                | premFailsIn(CondSet, KoreSort, List) [function, total, symbol(premFailsIn)]
+                | listHasAll(List, List)               [function, total, symbol(listHasAll)]
+  rule premHoldsIn(conds(_, Ps, _, _), Es) => Es =/=K .List andBool listHasAll(Ps, Es)
+  rule premHoldsIn(_, _) => false [owise]
+  rule premFailsIn(conds(_, Ps, _, _), S:KoreSort, Es) => Es =/=K .List andBool listHas(Ps, \not { S } ( condAnd(noKey, S, Es) ))
+  rule premFailsIn(_, _, _) => false [owise]
+  rule listHasAll(_, .List) => true
+  rule listHasAll(Ps, ListItem(E) Es) => listHas(Ps, E) andBool listHasAll(Ps, Es)
+  rule listHasAll(_, _) => false [owise]
+
+  // A right side whose value rests on a residual of unknown definedness, under
+  // kk:t03-applied-rule-blocks's undefined-rhs-does-not-block (rule [t03-rhs-undefined-split]; lane
+  // EQSILENT3, native/controls/c741-resid-dropped-by-step, c742, c790, c791 and c794, each one's
+  // kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml). Take go => c(R), R a
+  // residual of unknown definedness ([t13-rest], kk:t13-fn-no-equation's rest; a hook's rest), in
+  // each model one element or none. Where R has a value the right side denotes the one successor
+  // U (a symbol application is the empty set only where an argument is), so go's rule applies and
+  // go steps to U; where R has none the right side denotes nothing, and under this reading the rule
+  // has been tried and failed: the rules of go's next number are tried, go final where none applies
+  // (stepAt's stepEmpty). \ceil(R) is a predicate of the text's symbols, holding or not in each
+  // model (kk:t423-unstated-fact-conditional-end (5)), so the end is conditioned on it: the run goes
+  // on from U under \ceil(R) (with the state's own conditions and carried cuts, condCarry), and from
+  // go itself under \not{S}(\ceil(R)), at the rules of the numbers after the one that stepped
+  // (dropAt), exactly as at stepEmpty. Several such residuals: their \ceil's (dropCeils, one
+  // spelling) under the successor, and the \not of their \and (condAnd) under go, the right side
+  // denoting nothing where any one has none. The residuals read are those the successor's value
+  // rests on and go does not hold: the residuals a hook or KEQUAL.ite dropped (markDs, the marked
+  // evaluation of markStepAt) and those the successor holds (unknownResids); one go holds is go's
+  // own (go denotes nothing where it does, nothing turns on it), and one whose \ceil the state's
+  // predicates hold is decided there (ceilHeld). Three-way on the predicates, as eqCondBy: where the
+  // \not of their \and is held already go goes to its next number (rhsNot); else the split. The
+  // successor's own step reads each \ceil as its residual's definedness (stepValuesIn's
+  // second rule). Only a step with one successor is split: with several, another rule of the number
+  // may apply where R has none, and silentAnswer stands. The successor must pass every other
+  // check of a step once the residuals are read as defined (stepValuesWhy at the conditions it gets),
+  // and its condition's sorts must be known (residSortedAll, condSortKnown). Where the successor
+  // holds R, the \ceil is absorbed at its final (condAbsorbed: c742, c791); where it does not, it
+  // stays (c741, c790, c794).
+  syntax RhsSplit ::= rhsSplit(List, KorePattern, KoreSort) [symbol(rhsSplit)]   // the \ceil's, the successor unmarked, the end's sort
+                    | "rhsNot"                              [symbol(rhsNot)]
+                    | "noRhsSplit"                          [symbol(noRhsSplit)]
+                    | rhsSplitOf(Ctx, Map, KorePattern, List)                   [function, total, symbol(rhsSplitOf)]
+                    | rhsSplitAt(CondSort, Ctx, Map, KorePattern, KorePattern, List) [function, total, symbol(rhsSplitAt)]
+                    | rhsSplitBy(CondSet, KoreSort, KorePattern, List)          [function, total, symbol(rhsSplitBy)]
+  syntax KItem ::= rhsUndefAt(RhsSplit, Ctx, List, Map, KorePattern, List, Int, List, Set, Set, List) [symbol(rhsUndefAt)]
+  syntax List ::= rhsNew(CondSet, KorePattern, List, List) [function, total, symbol(rhsNew)]
+  syntax CondSet ::= condsWith(CondSet, KoreSort, List)    [function, total, symbol(condsWith)]
+  syntax Bool ::= ceilHeld(CondSet, KorePattern)           [function, total, symbol(ceilHeld)]
+                | ceilIn(List, KorePattern)                [function, total, symbol(ceilIn)]
+  rule rhsSplitOf(Cx, Sg, T:KorePattern, ListItem(U:KorePattern))
+    => rhsSplitAt(stateSort(cxSy(Cx), T), Cx, Sg, T, U, rhsNew(condsOf(Sg), T, markDs(U) unknownResids(Sg, unmark(U)), .List))
+    requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) ==K .Set
+  rule rhsSplitOf(_, _, _, _) => noRhsSplit [owise]
+  rule rhsSplitAt(condSortOf(S:KoreSort), Cx, Sg, T:KorePattern, U:KorePattern, Ds)
+    => rhsSplitBy(condsOf(Sg), S, unmark(U), dropCeils(cxSy(Cx), S, Ds, .List))
+    requires Ds =/=K .List andBool residSortedAll(cxSy(Cx), Ds)
+     andBool stepValuesWhy(cxFa(Cx), Sg [ pCond <- condsWith(condCarry(condsOf(Sg), T), S, dropCeils(cxSy(Cx), S, Ds, .List)) ], ListItem(T) ListItem(unmark(U))) ==K noWhy
+  rule rhsSplitAt(_, _, _, _, _, _) => noRhsSplit [owise]
+  rule rhsSplitBy(C, S:KoreSort, _, Cs) => rhsNot requires premFailsIn(C, S, Cs)
+  rule rhsSplitBy(_, S:KoreSort, U:KorePattern, Cs) => rhsSplit(Cs, U, S) [owise]
+  rule rhsNew(_, _, .List, A) => A
+  rule rhsNew(C, T:KorePattern, ListItem(R:KorePattern) Ds, A)
+    => rhsNew(C, T, Ds, #if heldIn(R, T) orBool ceilHeld(C, R) orBool listHas(A, R) #then A #else A ListItem(R) #fi)
+  rule rhsNew(C, T:KorePattern, ListItem(_) Ds, A) => rhsNew(C, T, Ds, A) [owise]
+  rule condsWith(conds(S0:KoreSort, Ps0, Ns, B:Answer), _, Ps) => conds(S0, condAddAll(Ps, Ps0), Ns, B)
+  rule condsWith(_, S:KoreSort, Ps) => conds(S, condAddAll(Ps, .List), .List, silentAnswer()) [owise]
+  rule ceilHeld(conds(_, Ps, _, _), R:KorePattern) => ceilIn(Ps, R)
+  rule ceilHeld(_, _) => false [owise]
+  rule ceilIn(.List, _) => false
+  rule ceilIn(ListItem(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) Ps, R:KorePattern) => P ==K R orBool ceilIn(Ps, R)
+  rule ceilIn(ListItem(_) Ps, R:KorePattern) => ceilIn(Ps, R) [owise]
+  rule [t03-rhs-undefined-split]: <k> rhsUndefAt(rhsSplit(Cs, U:KorePattern, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Res, I, Q, Seen, Fs, FL)
+        => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
+                   judgeReqs(Cx, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], dropAt(Res, I)),
+                   ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>
+  rule <k> rhsUndefAt(rhsNot, Cx, Rs, Sg, T:KorePattern, Res, I, Q, Seen, Fs, FL)
+        => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
+  rule <k> rhsUndefAt(noRhsSplit, _, _, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>   // not reached: both callers require a split
+
   syntax List ::= condQueue(KoreSort, Answer, List) [function, total, symbol(condQueue)]
   rule condQueue(_, _, .List) => .List
   rule condQueue(S:KoreSort, A:Answer, ListItem(U:KorePattern) Q) => ListItem(cst(U, conds(S, .List, .List, A))) condQueue(S, A, Q)
@@ -7480,7 +7648,7 @@ module KORE-NATIVE
     requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
      andBool cutsGround(condCuts(condsOf(Sg)))
   // A state cut by a left side with variables that steps by another rule (a rule of a larger number,
-  // the cut verdict being the one open one, [t423-condnf-var-alone]; kk:t423-unstated-fact-
+  // the cut verdict split on alone or beside others, [t423-condnf-var-several]; kk:t423-unstated-fact-
   // conditional-end, k-rust-a8's ruling of 2026-11-30, CUTVAR): each successor carries the cut as
   // the same predicate, \not{S}(\ceil{S, S}(\and{S}(L, T))) with L's variables bound by \exists as
   // in W2 (condCarry, condMeet, condBound; ../SCHEMA.md 2.3, "W1's cut, carried past a step"). The
@@ -7560,7 +7728,7 @@ module KORE-NATIVE
        andBool condSortKnown(stateSort(cxSy(Cx), T))
        andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
   rule dropSorted(_, _, .List) => true
-  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds, U)) andBool dropSorted(Sy, Ds, Us)
+  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds markDs(U), unmark(U))) andBool dropSorted(Sy, Ds, Us)
   rule dropSorted(Sy, Ds, ListItem(_) Us) => dropSorted(Sy, Ds, Us) [owise]
   rule residSortedAll(_, .List) => true
   rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(stateSort(Sy, R)) andBool residSortedAll(Sy, Rs)
@@ -7572,7 +7740,7 @@ module KORE-NATIVE
   rule dropsAt(ListItem(_) Ds, U:KorePattern) => dropsAt(Ds, U) [owise]
   rule dropSuccs(_, _, _, .List) => .List
   rule dropSuccs(Sy, Ds, conds(S:KoreSort, Ps, Ns, A:Answer), ListItem(U:KorePattern) Us)
-    => ListItem(cst(U, conds(S, dropCeils(Sy, S, dropsAt(Ds, U), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
+    => ListItem(cst(unmark(U), conds(S, dropCeils(Sy, S, dropsAt(Ds markDs(U), unmark(U)), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
   rule dropSuccs(Sy, Ds, C, ListItem(X) Us) => ListItem(X) dropSuccs(Sy, Ds, C, Us) [owise]
   rule dropCeils(_, _, .List, Ps) => Ps
   rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(stateSort(Sy, R), S, R), Ps))
@@ -7591,6 +7759,54 @@ module KORE-NATIVE
         => explore(Cx, Rs, Sg, Q unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us), Seen),
                    Seen |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
     requires pCond in_keys(Sg)
+
+  // A residual a right side's own evaluation drops (kk:t423-unstated-fact-conditional-end (5);
+  // kk:t13-fn-no-equation's rest, the decided default; ../SCHEMA.md 2.3, CONDNF). Take
+  // go => r(size(el(f(c)))), f declared function{}() alone and c uncovered (native/controls/
+  // c790-resid-dropped-by-list-size). f(c) is a residual R of unknown definedness: in each
+  // interpretation one element or none. The right side's application size(el(R)) denotes, where R
+  // is one element, the list of one item's size 1; where R is none, el(R) denotes nothing (a symbol
+  // applied to the empty set gives the empty set), and so do size of it and r of that. So the
+  // right side denotes r(1) exactly where R has a value: the pattern \and(r(1), \ceil(R))
+  // (introduction-to-matching-logic.tex:836-845), and under kk:t03-applied-rule-blocks's decided
+  // applied-blocks go's rule applies in every model and its successors are that set: go steps to
+  // r(1) under the predicate \ceil(R), the same conditioned state section 5b writes where a match
+  // binding drops R (rule [t13-rest-dropped]). keptOf (section 12) is where a value is chosen that
+  // does not hold R: size's Int, a lookup's or choice's other key or value, KEQUAL.ite's chosen
+  // branch. The first evaluation answers silentAnswer there; the right side is evaluated again with
+  // pDropMark in the readings, under which keptIn gives the value V marked with the residuals it
+  // drops, dropMark(V, Ds), a pattern denoting V where each of Ds has a value: an application above
+  // it holds it as an argument (a constructor) or reads it as no one-value value (valuesIn, match:
+  // silentAnswer, as at the first evaluation), and keptOf's checks see the marked residuals as held
+  // (heldIn, unknownResids), so no route drops a mark without a mark. Each successor U is then its
+  // unmarked term under the \ceil of each residual marked in it or held by T that the unmarked term
+  // does not hold (dropsAt; one that it still holds carries its definedness pointwise), written by
+  // section 5b's droppedAt. Under undefined-rhs-does-not-block go is also final where R has none
+  // (go under \not(\ceil(R))): markStepGo holds under applied-blocks only (its pBlocks), and the
+  // split of rule [t03-rhs-undefined-split] (section 5b) writes both branches there.
+  syntax KItem ::= markStepAt(Ctx, List, Map, KorePattern, StepEv, List, Int, List, Set, Set, List) [symbol(markStepAt)]   // .., the marked evaluation, the verdicts and the number it stepped at, ..
+  syntax Bool ::= markStepGo(Ctx, Map, KorePattern, StepEv)   [function, total, symbol(markStepGo)]
+                | markStated(Ctx, Map, KorePattern, List)     [function, total, symbol(markStated)]
+  syntax List ::= succsOf(StepEv)                             [function, total, symbol(succsOf)]
+  rule succsOf(succs(Us)) => Us
+  rule succsOf(_) => .List [owise]
+  rule markStepGo(Cx, Sg, T:KorePattern, succs(Us)) => markStated(Cx, Sg, T, Us)
+  rule markStepGo(_, _, _, _) => false [owise]
+  rule markStated(Cx, Sg, T:KorePattern, Us)
+    => (Sg[pBlocks] orDefault blocksDefault()) ==K true
+       andBool marksIn(Us)
+       andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) unmarkList(Us)) ==K noWhy
+       andBool condSortKnown(stateSort(cxSy(Cx), T))
+       andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
+  rule [t423-cond-end-hook-dropped]: <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, _, _, Q, Seen, Fs, FL)
+        => droppedAt(stateSort(cxSy(Cx), St), Cx, Rs, Sg, St, succsOf(E), Q, Seen, Fs, FL) ... </k>
+    requires markStepGo(Cx, Sg, St, E)
+  rule <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, Res, I, Q, Seen, Fs, FL)
+        => rhsUndefAt(rhsSplitOf(Cx, Sg, St, succsOf(E)), Cx, Rs, Sg, St, Res, I, Q, Seen, Fs, FL) ... </k>
+    requires notBool markStepGo(Cx, Sg, St, E) andBool rhsSplitOf(Cx, Sg, St, succsOf(E)) =/=K noRhsSplit
+  rule <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, Res, I, Q, Seen, Fs, FL)
+        => eqCondAt(eqCondOf(Cx, Sg, St, stepEv(Cx, Sg [ pEqProbe <- true ], Res, I)), Cx, Rs, Sg, St, Q, Seen, Fs, FL) ... </k>
+    requires notBool markStepGo(Cx, Sg, St, E) andBool rhsSplitOf(Cx, Sg, St, succsOf(E)) ==K noRhsSplit
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
@@ -8207,6 +8423,7 @@ module KORE-NATIVE
                  | evNoModelAt(Set)       [symbol(evNoModelAt)]
                  | evNeeds(Param, List)   [symbol(evNeeds)]
                  | "evNoMember"           [symbol(evNoMember)]
+                 | evCondOn(List)         [symbol(evCondOn)]   // under pEqProbe only: an equation's premise left undecided, its equalities (ReqEq) instantiated (section 5b)
   syntax Bool ::= isValue(EvRes) [function, total, symbol(isValue)]
                 | isNeeds(EvRes) [function, total, symbol(isNeeds)]
   rule isValue(vals(_)) => true
@@ -9002,10 +9219,70 @@ module KORE-NATIVE
   rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]   // an EqAx other than eqn (hookEqFalse)
   rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
   rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
-  rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
+  rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqPremBy(Cx, Sg, Stk, Th, P, eqOf(conj(Cx, Sg, Stk, Th, conjOf(P))))
   // Several valuations come only from a collection pattern, which ctorTerms does not read in an
   // equation's arguments (section 12, "matching a collection pattern"): none reaches here.
   rule argsJd(_, _, _, _, accs(_)) => eqStop(evStop(unsupported(ticketHookLhs())))
+  // The premise's reader (rule [t423-eq-premise-split], section 5b). Where the premise's judgment
+  // rests on an unnamed value (silentAnswer) and it is of eqPrem's form (its \in conjuncts matched
+  // at Th2, \top's held, the rest equalities): under a state whose predicates hold every equality
+  // instantiated (condPremAt at the end's sort), the premise holds at Th2; where they hold the
+  // \not of their \and, it fails; else, under pEqProbe, where each equality on its own rests on an
+  // unnamed value and is ground once instantiated, the premise is named (evCondOn) for the step to
+  // split on; else the judgment stands.
+  syntax EqJd ::= eqPremBy(Ctx, Map, List, Map, KorePattern, EqJd) [function, total, symbol(eqPremBy)]
+  syntax PremParts ::= premParts(List, List) [symbol(premParts)]   // the \in conjuncts, the equalities
+                     | "noPremParts"         [symbol(noPremParts)]
+                     | premSplit(List, List, List) [function, total, symbol(premSplit)]
+  syntax PremCond ::= premKnown(EqJd)   [symbol(premKnown)]
+                    | premOpen(List)    [symbol(premOpen)]
+                    | "premNone"        [symbol(premNone)]
+                    | premOf(Ctx, Map, List, Map, PremParts)        [function, total, symbol(premOf)]
+                    | premCondOf(Ctx, Map, List, PJ, List)          [function, total, symbol(premCondOf)]
+                    | premCondAt(Ctx, Map, List, Map, List, CondSet) [function, total, symbol(premCondAt)]
+                    | premProbe(Bool, Map, List)                    [function, total, symbol(premProbe)]
+  syntax EqJd ::= eqPremAt(PremCond, EqJd) [function, total, symbol(eqPremAt)]
+  syntax List ::= premReqs(Map, List) [function, total, symbol(premReqs)]
+  syntax Bool ::= eachSilent(Ctx, Map, List, Map, List) [function, total, symbol(eachSilent)]
+                | premGround(List)                      [function, total, symbol(premGround)]
+  rule eqPremBy(Cx, Sg, Stk, Th, P:KorePattern, eqStop(evStop(A:Answer)))
+    => eqPremAt(premOf(Cx, Sg, Stk, Th, premSplit(conjOf(P), .List, .List)), eqStop(evStop(A)))
+    requires A ==K silentAnswer()
+  rule eqPremBy(_, _, _, _, _, J) => J [owise]
+  rule premSplit(.List, Is, Es) => premParts(Is, Es)
+  rule premSplit(ListItem(\top { _:KoreSort } ( )) Cs, Is, Es) => premSplit(Cs, Is, Es)
+  rule premSplit(ListItem(\in { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )) Cs, Is, Es)
+    => premSplit(Cs, Is ListItem(\in { S1 , S2 } ( A , B )), Es)
+  rule premSplit(ListItem(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )) Cs, Is, Es)
+    => premSplit(Cs, Is, Es ListItem(\equals { S1 , S2 } ( A , B )))
+  rule premSplit(_, _, _) => noPremParts [owise]
+  rule premOf(Cx, Sg, Stk, Th, premParts(Is, Es)) => premCondOf(Cx, Sg, Stk, conj(Cx, Sg, Stk, Th, Is), Es) requires Es =/=K .List
+  rule premOf(_, _, _, _, _) => premNone [owise]
+  rule premCondOf(Cx, Sg, Stk, pj(Th2, jHolds), Es) => premCondAt(Cx, Sg, Stk, Th2, Es, condsOf(Sg))
+  rule premCondOf(_, _, _, _, _) => premNone [owise]
+  rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqHolds(Th2))
+    requires premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
+  rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqFails)
+    requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
+     andBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
+  rule premCondAt(Cx, Sg, Stk, Th2, Es, _)
+    => premProbe((Sg [ pEqProbe ] orDefault false) ==K true andBool eachSilent(Cx, Sg, Stk, Th2, Es) andBool premGround(premReqs(Th2, Es)), Th2, Es) [owise]
+  rule premProbe(true, Th2, Es) => premOpen(premReqs(Th2, Es))
+  rule premProbe(false, _, _) => premNone
+  rule eachSilent(_, _, _, _, .List) => true
+  rule eachSilent(Cx, Sg, Stk, Th2, ListItem(E:KorePattern) Es)
+    => jdg(Cx, Sg, Stk, Th2, E) ==K jStop(evStop(silentAnswer())) andBool eachSilent(Cx, Sg, Stk, Th2, Es)
+  rule eachSilent(_, _, _, _, _) => false [owise]
+  rule premReqs(_, .List) => .List
+  rule premReqs(Th2, ListItem(E:KorePattern) Es) => ListItem(reqInst(Th2, E)) premReqs(Th2, Es)
+  rule premReqs(Th2, ListItem(_) Es) => premReqs(Th2, Es) [owise]
+  rule premGround(.List) => true
+  rule premGround(ListItem(reqEq(_, P:KorePattern)) Ls) => freeVars(P, .Set) ==K .Set andBool premGround(Ls)
+  rule premGround(_) => false [owise]
+  rule eqPremAt(premKnown(J), _) => J
+  rule eqPremAt(premOpen(Ls), _) => eqStop(evCondOn(Ls))
+  rule eqPremAt(premNone, J) => J
+  rule eqPremAt(_, J) => J [owise]
   rule eqOf(pj(Th, jHolds)) => eqHolds(Th)
   rule eqOf(pj(_, jFails)) => eqFails
   rule eqOf(pj(_, jStop(E))) => eqStop(E)
@@ -15957,6 +16234,63 @@ module KORE-NATIVE
                  | evResids(Map, EvRes)                              [function, total, symbol(evResids)]
   rule keptOf(Ds, vals(ListItem(V:KorePattern))) => #if allHeldIn(Ds, V) #then vals(ListItem(V)) #else evStop(silentAnswer()) #fi
   rule keptOf(_, E) => E [owise]
+  // keptIn: keptOf where the run asks it, else, under pDropMark (a right side evaluated again at a
+  // step, section 5b, rule [t423-cond-end-hook-dropped]), the value marked with the residuals it
+  // does not hold, dropMark(V, Ds): a pattern that denotes V where each of Ds has a value and
+  // nothing elsewhere, as the application does. The mark is read where a value's residuals are read
+  // (unknownResids: the marked residuals; heldIn: they are held, the marked pattern denoting nothing
+  // where one does), and as no value of known one-valuedness elsewhere (valuesIn, match:
+  // silentAnswer, the first evaluation's answer); a step's successor is unmarked before it is a
+  // state (unmark, markDs: dropSuccs, dropSorted). pDropMark is in the readings of that evaluation
+  // alone, never in a run's.
+  syntax Param ::= "pDropMark" [symbol(pDropMark)]
+  syntax KorePattern ::= dropMark(KorePattern, List) [symbol(dropMark)]
+  syntax EvRes ::= keptIn(Map, List, EvRes) [function, total, symbol(keptIn)]
+  rule keptIn(Sg, Ds, E) => keptOf(Ds, E) requires notBool pDropMark in_keys(Sg)
+  rule [t423-drop-mark]: keptIn(Sg, Ds, vals(ListItem(V:KorePattern))) => vals(ListItem(dropMark(V, dropsAt(Ds, V))))
+    requires pDropMark in_keys(Sg) andBool notBool allHeldIn(Ds, V)
+  rule keptIn(Sg, Ds, vals(ListItem(V:KorePattern))) => vals(ListItem(V))
+    requires pDropMark in_keys(Sg) andBool allHeldIn(Ds, V)
+  rule keptIn(Sg, _, E) => E requires pDropMark in_keys(Sg) andBool notBool isOneVal(E)
+  syntax Bool ::= isOneVal(EvRes) [function, total, symbol(isOneVal)]
+  rule isOneVal(vals(ListItem(_:KorePattern))) => true
+  rule isOneVal(_) => false [owise]
+  rule heldIn(R:KorePattern, dropMark(V:KorePattern, Ds)) => inDs(R, Ds) orBool heldIn(R, V)
+    requires R =/=K dropMark(V, Ds)
+  rule unknownResids(Sg, dropMark(V:KorePattern, Ds)) => Ds unknownResids(Sg, V)
+    requires notBool pResid(dropMark(V, Ds)) in_keys(Sg)
+  rule valuesIn(_, dropMark(_:KorePattern, _)) => why(silentAnswer())
+  rule [t423-drop-mark-match]: match(_, P:KorePattern, T:KorePattern) => undecided(silentAnswer())
+    requires isDropMark(P) orBool isDropMark(T) [priority(25)]
+  syntax Bool ::= inDs(KorePattern, List)       [function, total, symbol(inDs)]
+                | isDropMark(KorePattern)       [function, total, symbol(isDropMark)]
+                | marksIn(List)                 [function, total, symbol(marksIn)]
+  rule inDs(_, .List) => false
+  rule inDs(R:KorePattern, ListItem(D) Ds) => R ==K D orBool inDs(R, Ds)
+  rule inDs(_, _) => false [owise]
+  rule isDropMark(dropMark(_:KorePattern, _)) => true
+  rule isDropMark(_) => false [owise]
+  rule marksIn(.List) => false
+  rule marksIn(ListItem(U:KorePattern) Us) => markDs(U) =/=K .List orBool marksIn(Us)
+  rule marksIn(_) => false [owise]
+  syntax KorePattern  ::= unmark(KorePattern)       [function, total, symbol(unmark)]
+  syntax KorePatterns ::= unmarkAll(KorePatterns)   [function, total, symbol(unmarkAll)]
+  syntax List ::= unmarkList(List)                  [function, total, symbol(unmarkList)]
+                | markDs(KorePattern)               [function, total, symbol(markDs)]
+                | markDsAll(KorePatterns)           [function, total, symbol(markDsAll)]
+  rule unmark(dropMark(V:KorePattern, _)) => unmark(V)
+  rule unmark(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, unmarkAll(Ps))
+  rule unmark(P:KorePattern) => P [owise]
+  rule unmarkAll(.KorePatterns) => .KorePatterns
+  rule unmarkAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(unmark(P), unmarkAll(Ps))
+  rule unmarkList(.List) => .List
+  rule unmarkList(ListItem(U:KorePattern) Us) => ListItem(unmark(U)) unmarkList(Us)
+  rule unmarkList(ListItem(X) Us) => ListItem(X) unmarkList(Us) [owise]
+  rule markDs(dropMark(V:KorePattern, Ds)) => Ds markDs(V)
+  rule markDs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => markDsAll(Ps)
+  rule markDs(_) => .List [owise]
+  rule markDsAll(.KorePatterns) => .List
+  rule markDsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => markDs(P) markDsAll(Ps)
   rule evResids(Sg, vals(ListItem(V:KorePattern))) => unknownResids(Sg, V)
   rule evResids(_, _) => .List [owise]
   rule itemResids(_, .List) => .List
@@ -15967,7 +16301,7 @@ module KORE-NATIVE
   rule decResids(_, _) => .List [owise]
   rule argResids(Sg, argVals(Vs:KorePatterns)) => unknownResidsAll(Sg, Vs)
   rule argResids(_, _) => .List [owise]
-  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptOf(decResids(Sg, D) argResids(Sg, A), lookupBy(Fa, R, D, A))
+  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptIn(Sg, decResids(Sg, D) argResids(Sg, A), lookupBy(Fa, R, D, A))
 
   // M[K] (kk:t37-map-lookup-missing): the value of the pair whose key is one key with K; none where
   // every key is apart from K; an undecided pair's answer otherwise. R is the lookup's result sort.
@@ -16047,7 +16381,7 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
-    => keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
+    => keptIn(Sg, itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule listVal("LIST.size", Cx, _, _, _, F:KoreSymbolId, _, Es, .KorePatterns) => vals(ListItem(intDv(resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), size(Es)::Int)))
     requires F in_keys(cxSy(Cx))
@@ -16283,7 +16617,7 @@ module KORE-NATIVE
   rule makeBy(_, _, _, argNone) => vals(.List)
   rule makeBy(_, _, _, argStop(E)) => E
   rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
+    => keptIn(Sg, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
   rule makeOut(_, _, idxStop(E), _) => E
   rule makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N
@@ -16378,7 +16712,7 @@ module KORE-NATIVE
   rule sizeMIntAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
   rule sizeMIntBy(_, _, decNone) => vals(.List)
   rule sizeMIntBy(_, _, decStop(E)) => E
-  rule sizeMIntBy(Sg, R:KoreSort, decItems(Es:List)) => keptOf(itemResids(Sg, Es), sizeMIntOut(R, resultWidth(R), size(Es:List)::Int))
+  rule sizeMIntBy(Sg, R:KoreSort, decItems(Es:List)) => keptIn(Sg, itemResids(Sg, Es), sizeMIntOut(R, resultWidth(R), size(Es:List)::Int))
   rule sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N))) requires N <Int 2 ^Int W
   rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N
   rule sizeMIntOut(_, _, _) => evStop(unsupported(ticketMIntWidth())) [owise]   // rwNone, rwUnruled (t800 (8))
@@ -16396,7 +16730,7 @@ module KORE-NATIVE
   rule inBy(_, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule inBy(_, _, _, decItems(_), argStop(E)) => E
   rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
+    => keptIn(Sg, itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
   rule inBy(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
 
   // ---------------------------------------------------------------- 12 (c). the total MAP and SET operations (lane KKCOLLQ)
@@ -16471,7 +16805,7 @@ module KORE-NATIVE
                  | queryVal(String, Ctx, Facts, KoreSort, List)                          [function, total, symbol(queryVal)]
   rule queryAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule queryAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryDecs(H, Cx, Sg, F, decsOf(csigArgs(cSigOf(H)), Cx, Sg, Stk, Th, Ps))
-  rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds) => keptOf(decsResids(Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
+  rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds) => keptIn(Sg, decsResids(Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
   rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
@@ -16839,7 +17173,7 @@ module KORE-NATIVE
   rule rmBy(_, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule rmBy(_, _, _, _, decItems(_), argStop(E)) => E
   rule rmBy(H, Cx, Sg, F:KoreSymbolId, decItems(Is), argVals(Vs:KorePatterns))
-    => keptOf(rmResids(Sg, Is) unknownResidsAll(Sg, Vs), rmVal(H, Cx, resultAt(cxSy(Cx), F), Is, Vs))
+    => keptIn(Sg, rmResids(Sg, Is) unknownResidsAll(Sg, Vs), rmVal(H, Cx, resultAt(cxSy(Cx), F), Is, Vs))
   rule rmBy(_, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   syntax List ::= rmResids(Map, List) [function, total, symbol(rmResids)]
   rule rmResids(_, .List) => .List
@@ -17028,7 +17362,7 @@ module KORE-NATIVE
   rule rmOn(_, _, Sg, _, _, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
     requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(H, Cx, Sg, Stk, Th, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => rmRestOf(F, Vs, keptOf(unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs)))
+    => rmRestOf(F, Vs, keptIn(Sg, unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs)))
     requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(_, _, _, _, _, _, argNone) => vals(.List)
   rule rmOn(_, _, _, _, _, _, argStop(E)) => E
@@ -17487,7 +17821,7 @@ module KORE-NATIVE
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
   syntax EvRes ::= choiceDec(Map, Ctx, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
-  rule choiceDec(Sg, Cx, A, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, A, K, D))
+  rule choiceDec(Sg, Cx, A, K, D) => keptIn(Sg, decResids(Sg, D), choiceBy(Cx, A, K, D))
   rule choiceBy(_, _, _, decNone) => vals(.List)
   rule choiceBy(_, _, _, decStop(E)) => E
   rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
@@ -17549,7 +17883,7 @@ module KORE-NATIVE
     => listingDec(Sg, H, Cx, resultAt(cxSy(Cx), F), `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(listingKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)),
                   dec(listingKind(H), Cx, Sg, Stk, Th, C))
   rule listingAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
-  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptOf(decResids(Sg, D), listingBy(H, Cx, R, A, D))
+  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptIn(Sg, decResids(Sg, D), listingBy(H, Cx, R, A, D))
   rule listingBy(_, _, _, _, decNone) => vals(.List)
   rule listingBy(_, _, _, _, decStop(E)) => E
   rule [t451-set2list]: listingBy("SET.set2list", Cx, R:KoreSort, A:KorePattern, decItems(S)) => listOut("SET.set2list", Cx, R, A, S)
@@ -20953,7 +21287,7 @@ module KORE-NATIVE
                  | iteVal(HArgs, EvRes, EvRes)             [function, total, symbol(iteVal)]    // the condition read, the two branches' values
   rule iteAt(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))))
     => iteKept(Sg, plainHook(Cx, F), cxAt(Cx), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y))
-  rule iteKept(Sg, Pl, At, EC, EX, EY) => keptOf(evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))
+  rule iteKept(Sg, Pl, At, EC, EX, EY) => keptIn(Sg, evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))
   rule iteAt(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evParam passes three arguments only
   rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))
   rule iteStrict(_, _, argNone) => vals(.List)
