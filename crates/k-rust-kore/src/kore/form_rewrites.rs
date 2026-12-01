@@ -24,7 +24,9 @@
 //! writes only declarations of names the text does not declare and a `simplification` axiom).
 //!
 //! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It marks
-//! each symbol declaration the text leaves unmarked as a free constructor, and so takes the named
+//! each symbol declaration the text leaves unmarked as a free constructor (except one whose own
+//! marks show it evaluated, and one with no attribute at a sort carrying a sort hook, which it
+//! reports left), and so takes the named
 //! hypothesis [`FREE_CONSTRUCTOR_HYPOTHESIS`], "every non-function symbol is a free constructor":
 //! the text written states what the input states and, besides, that each symbol it marked is a
 //! free constructor (distinct applications of it, and its applications and those of every other
@@ -649,7 +651,7 @@ const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 18] = [
 ///   `functional`, `injective`, `cell`, and attributes about how the symbol is written): marked.
 ///
 /// A sort hook fixes the sort's elements: the sort is the domain its hook names
-/// (kk:t405-hook-attribute [ruling] D, reasons (6) and (12); the collections' values at a
+/// (kk:t405-hook-attribute, the ruling's D, reasons (6) and (12); the collections' values at a
 /// collection hook). `constructor{}()` makes a symbol one of its result sort's generators, its
 /// terms beside the domain values in that sort's no junk (kk:t396-ctor-attribute-alone, the
 /// statement and reason (13)). At a sort with no hook the text leaves what the sort's elements

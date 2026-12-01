@@ -12,7 +12,8 @@
 //!   those the case already holds identically, which are reported `reused`.
 //! - `markFreeConstructors`: those of `constructor{}()`, `functional{}()` and `injective{}()` it
 //!   lacks are added to each symbol declaration marked neither function nor constructor whose own
-//!   marks show no evaluation. This one takes a named hypothesis, "every non-function symbol is a
+//!   marks show no evaluation, other than one with no attribute at a sort carrying a sort hook.
+//!   This one takes a named hypothesis, "every non-function symbol is a
 //!   free constructor", of which all three marks are statements, and reports it
 //!   (`{ text, hypothesis, applied, left }`).
 //! - `kompileShape`: a conversion, not a rewrite: it writes the control kompile writes for the
