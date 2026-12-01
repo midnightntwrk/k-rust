@@ -882,8 +882,16 @@ t837-unit-power-one-taken = ["defaults"]
 t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
 t471-round-trip-nan-some-nan-taken = ["hooks"]
 t725-nan-builtin-total-taken = ["hooks"]
-# FLOATNAN4: expFloat at a finite nonzero datum read from K's declaration rather than the text's own.
-t725-total-builtin-total-taken = ["hooks"]
+# FLOATROUND: t725's unnamed and t532's irrational-angle rest, read through the text's declaration as
+# FLOATNAN4 and FLOATNAN3/H2NONE2 read them, against the decided nearest-even.
+# (t725-total-builtin-total-taken is retired, FLOATROUND2: MUTATIONS.toml's note beside t725-unnamed-taken.)
+t725-unnamed-taken = ["defaults"]
+t532-irrational-angle-rest-taken = ["defaults"]
+# FLOATROUND2 (c4271): an unnamed-datum NaN result (hNaNAny) read by isNaN as unnamed, against isNaN's
+# sentence (true at every NaN, 1541), and by signFloat as the NaN literal of its format, naming a sign
+# no row giving hNaNAny names.
+t141-isnan-unnamed-nan-unnamed = ["hooks"]
+t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
 # KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.

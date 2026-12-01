@@ -11715,7 +11715,8 @@ module KORE-NATIVE
   // (FLOAT.precision and exponentBits read the format alone, which neg-nan states; isNaN is true at
   // neg-nan's NaN and false at t143's zero; a comparison is false at a NaN, t144 (2); absFloat of
   // either zero is the positive zero, abs-zero; andBool at false, orBool at true), and kore.k does not
-  // read which unnamed argument it is.
+  // read which unnamed argument it is, except where section 15 reads it back (unnReads: the
+  // comparisons at hZeroAny and hNaNAny, isNaN at hNaNAny, rule t141-isnan-unnamed-nan-true).
   //   ==K (and =/=K) at two arguments of one value each (valuesIn) whose match the matcher's facts
   // leave undecided, where an unnamed value is held in either (unnHeld: an H1 hook's, read by
   // hookUnnamedAt, or ch(M) at a range map of two or more keys, read by rmChUnnamed): KEQUAL.eq is a function
@@ -20233,14 +20234,31 @@ module KORE-NATIVE
   // to be a NaN of the format N, M and names no datum of (t143's decided abs-nan and the zero-divisor
   // pick nan-and-negative-zero), written and read as one element as hZeroAny is. The comparisons'
   // value is false at every NaN (kk:t144-float-comparisons (2)), whichever datum, so they read it as
-  // the NaN literal of its format (fNaN), which they tell from no other NaN. Every other hook keeps
-  // the unnamed argument (signFloat and --Float at it are a NaN datum's own).
+  // the NaN literal of its format (fNaN), which they tell from no other NaN.
+  //   isNaN (FLOATROUND, c4271; k-rust-a8 2026-12-02, after e1's FLOATNAN-K-2: "is a NaN of format F"
+  // is a stated fact of an unnamed-datum NaN result, as the rows that give one state it, e.g.
+  // float-rem-nan-operand's nan-operand-nan, t837's NaN propagation, t143's abs-nan): isNaN checks
+  // whether a Float value is Not-a-Number (domains.md:1541; kk:t141-float-thin-formats (4)), so it
+  // is true at every NaN, whichever datum, and the argument is read as the NaN literal of its format,
+  // whose isNaN is true (fIsNaN; rule t141-isnan-unnamed-nan-true). Alternative: isNaN of it one
+  // Bool none names, the unnamed application, as if the unstated datum left NaN-ness unstated too
+  // (mutation t141-isnan-unnamed-nan-unnamed).
+  //   Every other hook keeps the unnamed argument (rule t296-nan-datum-unread): signFloat names the
+  // datum's sign bit (1532-1536), which no row giving hNaNAny names, so signFloat at it is one Bool
+  // none names, the unnamed application by t296-hook-arg-unnamed (signFloat is declared total,
+  // 1536); --Float and absFloat at it are a NaN datum's own likewise. Alternative: the sign read as
+  // the NaN literal's, positive (t90-nan-literal-sign-positive), as if the result were that literal
+  // (mutation t296-nan-sign-literal-read).
   syntax HVal ::= hNaNAny(Int, Int) [symbol(hNaNAny)]   // a NaN of the format N, M, its datum unnamed
+                | unnNaNReadBy(Bool, Bool, Int, Int) [function, total, symbol(unnNaNReadBy)]   // a comparison, isNaN, the format
   rule encodeH(_, hNaNAny(_, _)) => evHookUnnamed
   rule isUnnHVal(hNaNAny(_, _)) => true
-  rule unnReadAs(H, hNaNAny(N, M)) => hFl(fNaN(N, M)) requires fCmpHook(H)
+  rule unnReadAs(H, hNaNAny(N, M)) => unnNaNReadBy(fCmpHook(H), H ==String "FLOAT.isNaN", N, M)
+  rule unnNaNReadBy(true, _, N, M) => hFl(fNaN(N, M))
+  rule [t141-isnan-unnamed-nan-true]: unnNaNReadBy(false, true, N, M) => hFl(fNaN(N, M))
+  rule [t296-nan-datum-unread]: unnNaNReadBy(false, false, _, _) => hNoRead
   rule unnReadAs(H, hF2s(D)) => hF2s(D) requires H ==String "STRING.string2float"
-  rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float"
+  rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float" orBool H ==String "FLOAT.isNaN"
   syntax Bool ::= fCmpHook(String) [function, total, symbol(fCmpHook)]
                 | fB64(Float)      [function, total, symbol(fB64)]   // a datum of binary64
   rule fCmpHook(H) => H ==String "FLOAT.eq" orBool H ==String "FLOAT.le" orBool H ==String "FLOAT.lt"
@@ -20270,32 +20288,45 @@ module KORE-NATIVE
   rule hookValue("STRING.string2float", ListItem(hF2s(D))) => fS2fBack(D)
   rule hookValue("STRING.string2float", ListItem(hStr(S))) => fS2fStr(fLit(S, fSufAt(S)), S)
   // expFloat, cosFloat, sinFloat and atanFloat, each total (1613, 1615, 1616, 1620), by
-  // kk:t725-float-exp-sin-cos-atan (settled), at binary64 alone (its (8)). At either zero exp and cos
+  // kk:t725-float-exp-sin-cos-atan, at binary64 alone (its (8)). At either zero exp and cos
   // are 1.0, the one datum of binary64 of value 1 (its (3); rule t725-exp-cos-zero-one), sin and atan
-  // a zero of binary64 whose sign no sentence names (t725-sin-atan-zero-sign-unnamed). At a finite
-  // nonzero datum (every fVal is finite) and at a NaN the value is no datum and no rounding is named
-  // (its (4), (5)), so no sentence states a value, and t725 reads one value there from K's declaration,
-  // total. The text kore.k evaluates may declare the symbol otherwise, and its own declaration is what
-  // constrains the application (k-rust-a8's rulings (b) and (1) of 2026-12-01): rules
-  // t725-total-declared and t725-nan-declared answer hDeclSilent, decided by the text's one-value fact
-  // (section 9's declSilentEv): where it writes the functional axiom kompile writes for K's
-  // declaration, the unnamed application, as t725 (4) and (5) read it (kk:t296-total-silent-hook);
-  // where it writes none, t468's point (kk:t405-hook-attribute reason (14)), decided rest.
-  // A declaration reading needs no format premise (k-rust-a8's ruling (2)): at a finite nonzero datum
-  // of any binary format the real value is irrational (a datum's value is rational, 1478-1490, and
-  // t725 (4)'s argument is the format's no more than binary64's), and a NaN of any format is no number
-  // (1541), so both rules take every format. The zeros of another format stay
-  // ticketFloatPointUnread: there the sentence names the real value (1 or 0), and whether a datum of
-  // the format has it is t725 (8)'s further question. Alternatives: the unnamed application whatever
-  // the text declares (t725-total-builtin-total-taken, t725-nan-builtin-total-taken). A token is not
-  // ruled (which value it names is t144's point): its ticket; a literal kore.k does not compute, its
-  // ticket.
+  // a zero of binary64 whose sign no sentence names (t725-sin-atan-zero-sign-unnamed).
+  //   At a finite nonzero datum (every fVal is finite; FLOATROUND, k-rust-a8's ruling of 2026-12-02,
+  // which supersedes FLOATNAN4's declaration reading here): the real value is irrational, the value of
+  // no datum (kk:t725-float-exp-sin-cos-atan (4); a datum's value is rational, 1478-1490, at every
+  // binary format, its (4a)), and the operation has to put it into the operand's format. Rounding a
+  // computed irrational result is one question across FLOAT, which kk:t804-float-inexact-arithmetic,
+  // kk:t142-float-inexact-rounding, kk:t90-float-literal-forms and kk:t824-float-log-tan-asin-acos-operands
+  // (registry parameter float-transcendental-rounding) answer nearest-even: the datum nearest the real
+  // value, as logFloat(2.0) is. kore.k answers these points as it answers logFloat(2.0) (fPart's
+  // ticket, below): krust evaluates none of the eight hooks (NOT_EVALUATED, above) and kore.k computes
+  // no transcendental function in K, so the nearest datum is not reached and the application answers
+  // ticketFloatPointUnread (rule t725-nonzero-rounding-unread), at every format, as logFloat's does.
+  // The point is t725's own since e5's restatement (its (4), (6): readings nearest-even and unnamed,
+  // registry parameter float-exp-sin-cos-atan-rounding, decided nearest-even). Alternatives: t725's
+  // reading unnamed, read through the text's own declaration as FLOATNAN4 did (hDeclSilent: the
+  // unnamed application where the text writes the functional axiom, t468's rest where it writes none),
+  // t725-unnamed-taken. (Unnamed read from K's declaration whatever the text declares,
+  // t725-total-builtin-total-taken, is retired: its FLOATNAN4 premise is superseded here, MUTATIONS.toml.)
+  //   At a NaN the value is no datum and no rounding applies (its (5)), so no sentence states a value
+  // and t725 reads one value there from K's declaration, total. The text kore.k evaluates may declare
+  // the symbol otherwise, and its own declaration is what constrains the application (k-rust-a8's
+  // rulings (b) and (1) of 2026-12-01): rule t725-nan-declared answers hDeclSilent, decided by the
+  // text's one-value fact (section 9's declSilentEv): where it writes the functional axiom kompile
+  // writes for K's declaration, the unnamed application, as t725 (5) reads it
+  // (kk:t296-total-silent-hook); where it writes none, t468's point (kk:t405-hook-attribute reason
+  // (14)), decided rest. A declaration reading needs no format premise (k-rust-a8's ruling (2)): a NaN
+  // of any format is no number (1541), so the rule takes every format. The zeros of another format
+  // stay ticketFloatPointUnread: there the sentence names the real value (1 or 0), and whether a datum
+  // of the format has it is t725 (8)'s further question. Alternative at a NaN: the unnamed application
+  // whatever the text declares (t725-nan-builtin-total-taken). A token is not ruled (which value it
+  // names is t144's point): its ticket; a literal kore.k does not compute, its ticket.
   syntax HVal ::= fTot(Bool, FDat)           [function, total, symbol(fTot)]     // exp or cos, the operand
                 | fTotAt(Bool, Bool, Bool)   [function, total, symbol(fTotAt)]   // binary64, a zero, exp or cos
   rule fTot(One, fVal(F)) => fTotAt(fB64(F), F ==Float 0.0, One)
   rule [t725-exp-cos-zero-one]: fTotAt(true, true, true) => hFloat(1.0)
   rule [t725-sin-atan-zero-sign-unnamed]: fTotAt(true, true, false) => hZeroAny(53, 11)
-  rule [t725-total-declared]: fTotAt(_, false, _) => hDeclSilent
+  rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hTicket(ticketFloatPointUnread())
   rule fTotAt(false, true, _) => hTicket(ticketFloatPointUnread())
   rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent
   rule fTot(_, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
@@ -20306,7 +20337,14 @@ module KORE-NATIVE
   // asin at a zero (the real 0, which both zeros have: the entry's 0.0 names a zero of value 0 under
   // every reading of kk:t290-float-literal-neg-zero), a zero of binary64 whose sign no sentence names
   // (its (3); rule t531-zero-sign-unnamed). Its other points are silences at listed arguments or not
-  // ruled (its (4), (6)), not read yet: ticketFloatPointUnread, or the literal's own ticket.
+  // ruled (its (4), (6)), not read yet: ticketFloatPointUnread, or the literal's own ticket. Among them
+  // the operands where the real value exists and is no datum (logFloat(2.0)):
+  // kk:t824-float-log-tan-asin-acos-operands's point, decided nearest-even (registry parameter
+  // float-transcendental-rounding), the nearest datum, which kore.k does not compute (krust evaluates
+  // none of the four, and no rule computes them in K): the ticket. expFloat, sinFloat, cosFloat and
+  // atanFloat at a finite nonzero operand (t725-nonzero-rounding-unread, above) and atan2Float at an
+  // irrational angle (t532-irrational-angle-rounding-unread, below) answer the same (FLOATROUND,
+  // k-rust-a8's ruling of 2026-12-02).
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states a value (t531
   // (6) lists a NaN operand as not ruled; kk:t824-float-log-tan-asin-acos-operands (9) likewise), so
   // only the declaration constrains the application: rule t531-nan-declared answers hDeclSilent, which
@@ -20328,10 +20366,10 @@ module KORE-NATIVE
   // first). At binary64 operands (the reading's consequence): at the positive zero and a positive X the
   // angle is the real 0, a zero of binary64 whose sign no sentence names (t532-angle-zero-sign-unnamed);
   // at a positive ordinate and the positive zero it is pi/2, irrational, no datum, no rounding stated,
-  // and the operation is not total, so its value is the reading's some-or-none: the application stays,
-  // a residual (t532-quarter-turn-rest). Elsewhere (a negative or a negative zero operand, the origin,
-  // (1.0, 1.0)'s irrational angle, other formats, two formats; t532 (3), (6)) not read yet.
-  // Alternative: abscissa-first, t532-abscissa-first-taken (the ordinate second).
+  // and the operation is not total: since FLOATROUND the irrational angles' rounding (below,
+  // t532-irrational-angle-rounding-unread). Elsewhere (a negative or a negative zero operand, the
+  // origin, other formats at the angle zero, two formats; t532 (3), (6)) not read yet.
+  // Alternative: abscissa-first, t532-argument-order-abscissa-first-taken (the ordinate second).
   syntax HVal ::= fAtan2(FDat, FDat)       [function, total, symbol(fAtan2)]
                 | fAtan2Pt(Float, Float)   [function, total, symbol(fAtan2Pt)]   // the ordinate, the abscissa
   rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)
@@ -20347,29 +20385,36 @@ module KORE-NATIVE
   rule [t532-nan-declared]: fAtan2Nan(true, _, _) => hDeclSilent
   rule fAtan2Nan(false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
   // Dispatched by Bool (fAtan2By: the angle zero, the angle pi/2), so its cases are apart by their
-  // patterns; every operand of the two tests is defined at two fVal data.
+  // patterns; every operand of the two tests is defined at two fVal data. The second test (FLOATROUND)
+  // is the irrational angle among the operands t532 rules (not negative, the abscissa not -0.0): a
+  // positive ordinate O beside a positive abscissa or the positive zero, at one format. Its positive
+  // ordinate keeps the origin out (the origin is not this rule's; it stays the declaration's).
   syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
   rule fAtan2Pt(O, A)
     => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
-                fOneFmt(O, A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+                fOneFmt(O, A) andBool O >Float 0.0 andBool (A >Float 0.0 orBool (A ==Float 0.0 andBool notBool signFloat(A))))
   rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
-  // The quarter turn (FLOATNAN3, k-rust-a8's ruling (b) of 2026-12-01): pi/2 is no datum and no
-  // sentence names a rounding, so no sentence states a value, and whether there is one is the
-  // declaration's: rule t532-quarter-turn-declared answers hDeclSilent, decided by the text's own
-  // one-value fact (section 9's declSilentEv). K declares atan2Float a function, not total (1621): at
-  // such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the residual, the
-  // reading ordinate-first's some-or-none; where the text writes atan2's functional axiom, one Float
-  // none names, the unnamed application. The residual whatever the text declares
-  // (t532-quarter-turn-builtin-rest-taken) is equivalent by meaning, so no mutation (FLOATNAN5): where
-  // the text writes atan2's functional axiom, the residual's definedness holds and its conditioned final
-  // is the plain one; where it writes none, both are the residual. A declaration reading needs no format premise (FLOATNAN4,
-  // k-rust-a8's ruling (2) of 2026-12-01): pi/2 is the value of no datum of any binary format (a
-  // datum's value is rational, 1478-1490), so the quarter turn takes every format, not binary64 alone.
-  // Two formats are not this reading's: there the registry's some-value (parameter
-  // float-arith-mixed-formats, which names atan2Float) states that a value exists, a pair kore.k does
-  // not read yet (fOneFmt; the ticket below). The angle zero keeps binary64: its value, a zero of the
-  // format, is the sentence's, and t532 reads it at binary64 operands.
-  rule [t532-quarter-turn-declared]: fAtan2By(false, true) => hDeclSilent
+  // An irrational angle (FLOATROUND, k-rust-a8's ruling of 2026-12-02, which supersedes FLOATNAN3's
+  // declaration reading at the quarter turn and H2NONE2's at (1.0, 1.0)): under the decided
+  // ordinate-first (registry parameter atan2-argument-order) atan2Float(O, A), O > 0, is the angle of
+  // the point (A, O): pi/2 at A the positive zero (the quarter turn), arctan(O/A) at A > 0
+  // (kk:t532-float-atan2 (3), (3a): pi/4 at (1.0, 1.0)). Each is irrational (t532 (3a): arctan of a
+  // nonzero rational is transcendental, and pi/2 is irrational); so each is the value of no datum of
+  // any binary format (1478-1490), and the operation has to put it into the operands' format: t532's
+  // point irrational-angle (readings nearest-even and rest, registry parameter
+  // float-atan2-irrational-rounding, decided nearest-even). Rounding a computed irrational result is
+  // one question across FLOAT, answered nearest-even (kk:t804-float-inexact-arithmetic,
+  // kk:t142-float-inexact-rounding, kk:t90-float-literal-forms, kk:t824-float-log-tan-asin-acos-operands,
+  // kk:t725-float-exp-sin-cos-atan): the datum nearest the angle, as logFloat(2.0) is. kore.k answers
+  // these points as it answers logFloat(2.0): krust does not evaluate FLOAT.atan2 and kore.k computes
+  // no arctangent in K, so the application answers ticketFloatPointUnread (rule
+  // t532-irrational-angle-rounding-unread), the same ticket as fPart's. Alternative: t532's reading
+  // rest, read through the text's own declaration as FLOATNAN3 read the quarter turn (hDeclSilent: the
+  // unnamed application where the text writes atan2's functional axiom, t468's rest where it writes
+  // none), t532-irrational-angle-rest-taken. Two formats (fOneFmt false) fall to
+  // the ticket below: kk:t145-float-arith-two-formats decides only the result's format, which this
+  // rule does not read.
+  rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hTicket(ticketFloatPointUnread())
   rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
   // Float2String (1806-1808, 1813), total: kk:t471-float2string-spelling (settled), exactly one
   // string at every Float, which the text names none of. At a number the unnamed string hF2s(D), whose

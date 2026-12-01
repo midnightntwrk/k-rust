@@ -2777,7 +2777,7 @@ misunderstanding = "kk:t728-float-exponent's reading field is taken: exponentFlo
 
 [[mutation]]
 id = "t532-argument-order-abscissa-first-taken"
-misunderstanding = "kk:t532-float-atan2's reading abscissa-first of point argument-order (kk:t532-float-atan2/argument-order#abscissa-first; named t532-abscissa-first-taken while t532 had one point) is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. At native/controls/c1003-float-atan2-order atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, the application a residual at c1003's declaration (t532-quarter-turn-declared, FLOATNAN3), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile, KDTFROUNDFIX 2026-12-02): a ticket against a value, no kill by meaning, so the mutant is owed a value killer (READINGS-BASELINE.toml [code_mutant]); once FLOATROUND rounds the quarter turn to the datum nearest pi/2 (t532 (3a), nearest-even), c1003 under it ends {c(false)}"
+misunderstanding = "kk:t532-float-atan2's reading abscissa-first of point argument-order (kk:t532-float-atan2/argument-order#abscissa-first; named t532-abscissa-first-taken while t532 had one point) is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. At native/controls/c1003-float-atan2-order atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, the application a residual at c1003's declaration (t532-quarter-turn-declared, FLOATNAN3), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile, KDTFROUNDFIX 2026-12-02): a ticket against a value, no kill by meaning. Since FLOATROUND the quarter turn is irrational-angle's decided nearest-even (rule t532-irrational-angle-rounding-unread), whose datum kore.k cannot compute, so at c1003 the mutant answers KK-WAVE0-S2-FLOAT-POINT-UNREAD (FLOATROUND2, krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that c1003's text does not reach, desktop, answer.ts --expect): still a ticket, and c1003 is no value killer while kore.k cannot round. native/controls/c3937-floatnan3-atan2-quarter-turn-total kills it by value (FLOATROUND2, the same measurement): its end is at2(1.0, 0.0) under ordinate-first, the quarter turn rounded, {c(1.5707963267948965579989817342720925807952880859375p53x11)}; taken, at2(1.0, 0.0) is the angle of the point (1, 0), a zero of binary64 whose sign no sentence names (rule t532-angle-zero-sign-unnamed, hZeroAny), written as the application, {c(at2(1.0p53x11, 0.0p53x11))}: a zero against a positive number"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)'''
@@ -5817,13 +5817,66 @@ misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at binary64's NaN
   find = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent'''
   replace = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hUnnamed'''
 
+# t725-total-builtin-total-taken is retired (FLOATROUND2, 2026-12-02). Its edit made rule
+#   t725-nonzero-rounding-unread (before FLOATROUND, t725-total-declared) answer hUnnamed: exp, sin,
+#   cos and atan at a finite nonzero datum the unnamed application whatever the evaluated text
+#   declares, K's declaration (total) read in place of the text's own. Its premise was FLOATNAN4's
+#   (k-rust-a8's ruling (1) of 2026-12-01): no sentence names which Float the result is, so the
+#   text's own one-value fact decides between one unnamed value and t468's rest, and the mutant took
+#   K's fact instead. a8's FLOAT-rounding ruling of 2026-12-02 02:00 supersedes that premise at every
+#   finite nonzero operand: the value is the datum nearest the real value (decided nearest-even,
+#   registry parameter float-exp-sin-cos-atan-rounding), whatever either declaration says, so the
+#   question it took a side on (which declaration's one-value fact decides an unnamed value) no
+#   longer arises at the point. Its reading against the decided default is t725's unnamed, which
+#   t725-unnamed-taken takes through the text's own declaration (hDeclSilent). The two answer the
+#   same wherever the text writes the functional axiom (c4266-c4269: hDeclSilent is the unnamed
+#   application there; at c4266 both answer {c(ex(1.0))}, killed by value) and part only at a text
+#   that declares exp not total, c3938, where this edit gives {d}, which is c3938's end (e rounded is
+#   a datum, so c(ex(1.0)) => d applies), and t725-unnamed-taken rest's conditioned final, which
+#   differs (FLOATROUND2: krust 48414cea98 krun of each edit's own kcompile, desktop, answer.ts
+#   --expect). So the two do not answer alike on every control: this edit is the weaker one, killed
+#   only where the text writes the functional axiom, and it is retired on the superseded premise,
+#   not as equivalent to t725-unnamed-taken.
+
 [[mutation]]
-id = "t725-total-builtin-total-taken"
-misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum are the unnamed application whatever the evaluated text declares, kk:t725-float-exp-sin-cos-atan (4)'s one value read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against k-rust-a8's ruling (1) of 2026-12-01 (FLOATNAN4, the premise of its ruling (b)): the real value is irrational and no sentence names a rounding, so no sentence states which Float the result is, the text's own one-value fact decides, and where it writes none the point is kk:t468-rand-uuid-results's (kk:t405-hook-attribute reason (14)), decided rest. The edit is at the rule t725-total-declared (kore.k, fTotAt). native/controls/c3938-floatnan4-exp-number-not-total kills it: exp declared function and not total, under rest the conditioned final d where exp(1.0) is defined; taken, {d} (measured: krust krun of the mutant's own kcompile on the desktop, its edit over 8d6b1629ca, answer.ts --expect: differs, {d}, FLOATNAN4) [premise: hooks]"
+id = "t725-unnamed-taken"
+misunderstanding = "kk:t725-float-exp-sin-cos-atan's reading unnamed is taken at its point (4): expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum have the value the declaration gives and no sentence names, read through the evaluated text's own declaration as FLOATNAN4 read them (k-rust-a8's ruling (1) of 2026-12-01, superseded): hDeclSilent, the unnamed application where the text writes the functional axiom, t468's rest (kk:t405-hook-attribute reason (14)) where it writes none, against the decided nearest-even (registry parameter float-exp-sin-cos-atan-rounding; k-rust-a8's ruling of 2026-12-02, FLOATROUND), the datum nearest the real value, as at logFloat(2.0). The edit is at the rule t725-nonzero-rounding-unread (kore.k, fTotAt), which then answers hDeclSilent, the rule t725-total-declared's right side before FLOATROUND. native/controls/c4266-floatround-exp-one kills it by value: ex declared total, the end the datum nearest e; taken, {c(ex(1.0))}, the unnamed application (c4267-c4269 likewise at sin, cos and atan). native/controls/c3938-floatnan4-exp-number-not-total kills it by value too: ex declared function and not total, the end {d} (e rounded is a datum, so c(ex(1.0)) => d applies); taken, rest's conditioned final d under the definedness of ex(1.0), \\and(d, \\ceil(ex(1.0))) (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs at c4266 and c3938) [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t725-total-declared]: fTotAt(_, false, _) => hDeclSilent'''
-  replace = '''rule [t725-total-declared]: fTotAt(_, false, _) => hUnnamed'''
+  find = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hTicket(ticketFloatPointUnread())'''
+  replace = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hDeclSilent'''
+
+[[mutation]]
+id = "t532-irrational-angle-rest-taken"
+misunderstanding = "kk:t532-float-atan2's reading rest is taken at its point irrational-angle ((3a)): atan2Float at an irrational angle of the operands t532 rules (a positive ordinate beside a positive abscissa or the positive zero, ordinate-first: pi/2, and arctan(O/A), (1.0, 1.0)'s pi/4 among them) is decided by the evaluated text's own declaration, as FLOATNAN3 read the quarter turn (rule t532-quarter-turn-declared, k-rust-a8's ruling (b) of 2026-12-01) and H2NONE2 read (1.0, 1.0) (its ruling of 2026-12-02 01:40), both superseded: hDeclSilent, the unnamed application where the text writes atan2's functional axiom, t468's rest (kk:t405-hook-attribute reason (14)) where it writes none, against the decided nearest-even (registry parameter float-atan2-irrational-rounding; k-rust-a8's ruling of 2026-12-02, FLOATROUND), the datum nearest the angle, as at logFloat(2.0). The edit is at the rule t532-irrational-angle-rounding-unread (kore.k, fAtan2By). native/controls/c4270-floatround-atan2-one-one kills it by value: at2 not total, the end the datum nearest pi/4; taken, the residual c(at2(1.0, 1.0)) under its definedness. native/controls/c3937-floatnan3-atan2-quarter-turn-total kills it by value too: at2 declared total with its functional axiom, the end the quarter turn rounded, {c(1.5707963267948965579989817342720925807952880859375p53x11)}; taken, the unnamed application {c(at2(1.0p53x11, 0.0p53x11))} (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs at c4270 and c3937) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hTicket(ticketFloatPointUnread())'''
+  replace = '''rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hDeclSilent'''
+
+[[mutation]]
+id = "t141-isnan-unnamed-nan-unnamed"
+misunderstanding = "isNaN at an unnamed-datum NaN result (hNaNAny: t809's decided nan-operand-nan, t837's NaN propagation, t143's abs-nan and zero-divisor NaN) is one Bool no sentence names, the unnamed application, as if leaving the datum (sign and payload) unnamed left its being a NaN unstated too, against isNaN's sentence (domains.md:1541; kk:t141-float-thin-formats (4)): true at every NaN, whichever datum, and the result is stated a NaN of its format (k-rust-a8 2026-12-02, after e1's FLOATNAN-K-2). The edits are at the rule t141-isnan-unnamed-nan-true (kore.k, section 15, unnNaNReadBy), which then reads nothing, and at unnamedThrough (section 11), which then lets isNaN through an unnamed argument as the unnamed application. native/controls/c4271-floatround-rem-nan-isnan-sign kills it by value: {c(true, sg(rm(NaN, 3.0p53x11)))}; taken, {c(isn(rm(NaN, 3.0p53x11)), sg(rm(NaN, 3.0p53x11)))}, isNaN's application in place of true (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs). native/controls/c1340-floatnan-rem-nan-probes (e5) kills it by value too: {c(true, false, sign(rm(NaN, 3.0p53x11)))} against {c(isNaN(rm(NaN, 3.0p53x11)), false, sign(rm(NaN, 3.0p53x11)))} (same measurement) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t141-isnan-unnamed-nan-true]: unnNaNReadBy(false, true, N, M) => hFl(fNaN(N, M))'''
+  replace = '''rule [t141-isnan-unnamed-nan-true]: unnNaNReadBy(false, true, _, _) => hNoRead'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule unnamedThrough(H) => H ==String "FLOAT.sign" orBool H ==String "FLOAT.neg" orBool H ==String "BOOL.not" orBool isKequal(H)'''
+  replace = '''rule unnamedThrough(H) => H ==String "FLOAT.sign" orBool H ==String "FLOAT.neg" orBool H ==String "BOOL.not" orBool isKequal(H) orBool H ==String "FLOAT.isNaN"'''
+
+[[mutation]]
+id = "t296-nan-sign-literal-read"
+misunderstanding = "signFloat at an unnamed-datum NaN result (hNaNAny) reads it as the NaN literal of its format, whose written sign is positive (rule t90-nan-literal-sign-positive), so its value is false, as if the result were that literal, against what the rows giving hNaNAny state (t809's decided nan-operand-nan: a NaN of the operands' format whose sign and payload no sentence names): signFloat names the datum's sign bit (domains.md:1532-1536), which no sentence names there, and signFloat is declared total, so its value is one Bool none names, the unnamed application (kk:t296-total-silent-hook; rule t296-hook-arg-unnamed). The edits are at the rule t296-nan-datum-unread (kore.k, section 15, unnNaNReadBy), which then reads the NaN literal, and at readsUnn, which then reads signFloat's argument back. native/controls/c4271-floatround-rem-nan-isnan-sign kills it by value: {c(true, sg(rm(NaN, 3.0p53x11)))}; taken, {c(true, false)}, a named sign in place of the unnamed one (FLOATROUND2: krust 48414cea98 krun of a scratch kcompile holding this edit beside other mutants' edits that the killer's text does not reach, desktop, answer.ts --expect: differs). native/controls/c1340-floatnan-rem-nan-probes (e5) kills it by value too: {c(true, false, sign(rm(NaN, 3.0p53x11)))} against {c(true, false, false)} (same measurement) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-nan-datum-unread]: unnNaNReadBy(false, false, _, _) => hNoRead'''
+  replace = '''rule [t296-nan-datum-unread]: unnNaNReadBy(false, false, N, M) => hFl(fNaN(N, M))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float" orBool H ==String "FLOAT.isNaN"'''
+  replace = '''rule readsUnn(H) => fCmpHook(H) orBool H ==String "STRING.string2float" orBool H ==String "FLOAT.isNaN" orBool H ==String "FLOAT.sign"'''
 
 [[mutation]]
 id = "t794-role-by-sort-key-taken"

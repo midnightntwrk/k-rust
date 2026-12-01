@@ -1,0 +1,24 @@
+[]
+module C4271-FLOATROUND-REM-NAN-ISNAN-SIGN
+  sort SortS{} []
+  // F is Float's domain, B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rm is hooked FLOAT.rem, a function and not total, as K's text declares %Float (domains.md:1567): no one-value axiom
+  hooked-symbol Lblrm{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.rem")]
+  // isn and sg are hooked FLOAT.isNaN and FLOAT.sign, function and total, as K's text declares isNaN and signFloat
+  hooked-symbol Lblisn{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.isNaN"), functional{}()]
+  hooked-symbol Lblsg{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign"), functional{}()]
+  // the functional axioms kompile writes for a symbol declared total
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblisn{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblsg{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of isNaN and signFloat of rm at the NaN literal and 3.0 (c3934's application)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblisn{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0"))), Lblsg{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}, Y1:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}, X1:SortB{}), Lblc{}(Y0:SortB{}, Y1:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortB{}, Lblc{}(X0:SortB{}, X1:SortB{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
