@@ -8514,7 +8514,12 @@ module KORE-NATIVE
   //     first, then, only where it holds, the sentences no reader takes (offSyms over the unread
   //     part of cxSens: no simplification axiom, no readAxiom or ovlAxiom sentence, none ovlInvRecord
   //     reads), less the constructor equations, which ctorEquality reads (gateRead counts them
-  //     unread for the split gate only, rule [t423-condnf-ctor-combined]).
+  //     unread for the split gate only, rule [t423-condnf-ctor-combined]), and less the overload
+  //     axioms of a constructor overloading a function (ovlFnAxiom), which equalitiesOf reads under
+  //     t330's reading (bareEquality, rule [t330-overload-equal-read]: an equality of Q under
+  //     overload-equal, no sentence under distinct) though readAxiom does not take them
+  //     (native/controls/c1616-kdt493ctl-t330-plusexp-overload: plusExp's overload axiom applies
+  //     plusInt, whose equation covers plusInt(1, 2)).
   //   - It fires only at a value the equations and equalities give, the empty value included
   //     (coveredVal: vals, or the residual pResid of t409's classes). A no model stands: a
   //     sentence added to a theory with no model leaves it none (every model of the larger theory
@@ -8534,9 +8539,9 @@ module KORE-NATIVE
   rule coveredVal(_) => false [owise]
   rule offSyms(.List, _, _) => .Set
   rule offSyms(ListItem(stated(_, P:KorePattern, As)) L, At, Sy) => offSyms(L, At, Sy)
-    requires ctorEqAx(P, As, At, Sy)
+    requires ctorEqAx(P, As, At, Sy) orBool ovlFnAxiom(Sy, At, P, As)
   rule offSyms(ListItem(stated(_, P:KorePattern, As)) L, At, Sy) => symsIn(P) |Set offSyms(L, At, Sy)
-    requires notBool ctorEqAx(P, As, At, Sy)
+    requires notBool (ctorEqAx(P, As, At, Sy) orBool ovlFnAxiom(Sy, At, P, As))
   rule offSyms(ListItem(_) L, At, Sy) => offSyms(L, At, Sy) [owise]
 
   // The equalities of f at Vs (section 6), each judged as an equation is (jdgEq), against the
