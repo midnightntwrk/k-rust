@@ -61,10 +61,14 @@ impl TranslatedQuery {
     /// satisfiable answer rests on it: an `Unsat`, `Valid` or `Refuted` answer is a K answer
     /// whatever the exactness. So the readings the operands owe are asked here, where a model is
     /// read ([`Self::model_mappings`]), never at preparation: a query that reads no model, as
-    /// `\equals(c(), c())`'s validity, owes none of them.
+    /// `\equals(c(), c())`'s validity, owes none of them. The readings owed by the applications
+    /// the translation named by identity (`Self::shared_owed`) are asked with them: that naming
+    /// reads each such application as one element, and so does a model read off it.
     pub(crate) fn exactness(&self) -> Exactness {
         match self.exactness {
-            Exactness::Exact if !self.owed_counts.read() => Exactness::Approximate,
+            Exactness::Exact if !self.owed_counts.join(self.shared_owed).read() => {
+                Exactness::Approximate
+            }
             exactness @ (Exactness::Exact | Exactness::Approximate) => exactness,
         }
     }
@@ -178,10 +182,7 @@ mod tests {
         let n = variable("N", Sort::simple("SortNat"));
         let m = variable("M", Sort::simple("SortNat"));
         let x = variable("X", int());
-        let query = query(&[
-            Predicate::Equals(n, m),
-            Predicate::Equals(x, integer("1")),
-        ]);
+        let query = query(&[Predicate::Equals(n, m), Predicate::Equals(x, integer("1"))]);
 
         assert_eq!(query.exactness(), Exactness::Approximate);
         assert_eq!(query.model_mappings(), None);

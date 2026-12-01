@@ -693,9 +693,14 @@ impl TranslationState {
     /// (`TranslatedQuery::model_mappings`); an `Approximate` one serves refutation and takes
     /// nothing from its model. So the readings owed are asked here, only where the translation
     /// is otherwise `Exact` (ruling a8, which sites ask t400 (5)); not read, it is `Approximate`.
+    /// The readings owed by the applications a [`Occurrences::Shared`] translation named by
+    /// identity (`Self::shared_owed`) are asked with them: that naming reads each such
+    /// application as one element, and so does a model read off it.
     pub fn exactness(&self) -> Exactness {
         match self.exactness {
-            Exactness::Exact if !self.owed_counts.read() => Exactness::Approximate,
+            Exactness::Exact if !self.owed_counts.join(self.shared_owed).read() => {
+                Exactness::Approximate
+            }
             exactness @ (Exactness::Exact | Exactness::Approximate) => exactness,
         }
     }

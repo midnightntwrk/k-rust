@@ -1122,9 +1122,15 @@ fn normalize_integer(rendered: &str) -> Option<String> {
 /// does every reading, and nothing is asked. Elsewhere the refutation rests on the readings
 /// owed, which are asked ([`crate::term::ConstructorCountAsks::read`]): a default-mode run takes
 /// and records them, keeping the refutation; a strict run stops at the first it does not name,
-/// and work that withholds them answers no; either keeps `fresh`'s verdict, the weaker one, or
-/// `unread` where `fresh` was not posed. A verdict that is no refutation rests on no name: the
-/// one-name translation has fewer models than the other, so it is that one's too.
+/// and work that withholds them answers no; either keeps `fresh`'s verdict where it is a
+/// refutation of its own, which holds in every reading, and is `unread` otherwise. A `Sat` or
+/// `Contingent` of `fresh` there is no answer in every reading: under `one-value` the one-name
+/// translation, which is then faithful to the count, refutes it, and a caller acting on it
+/// (keeping a branch, reporting a condition satisfiable on part of a state) would keep in
+/// that reading what has no instance, an extra final or a wrong value (ruling a8, which Sat
+/// consumers rest on exactness). Undecided, every such caller leaves the decision open, which
+/// holds in every reading. A verdict of the one-name translation that is no refutation rests
+/// on no name: that translation has fewer models than the other, so it is that one's too.
 fn by_occurrence<T: PartialEq>(
     shared: Result<(T, crate::term::ConstructorCountAsks), SmtError>,
     refutes: impl Fn(&T) -> bool,
@@ -1140,7 +1146,12 @@ fn by_occurrence<T: PartialEq>(
         return Ok(Ok(verdict));
     }
     Ok(Ok(match weaker {
-        Ok((weaker, _)) => weaker,
+        Ok((weaker, _)) if refutes(&weaker) => weaker,
+        Ok(_) => unread(
+            "the refutation rests on a constructor term's one value, not read, and the query \
+             with a name per occurrence refutes nothing"
+                .to_owned(),
+        ),
         Err(error) => unread(format!(
             "the refutation rests on a constructor term's one value, not read, and the query \
              with a name per occurrence was not posed: {error:?}"
@@ -1756,12 +1767,15 @@ mod tests {
     /// ruling a8, which sites ask t400 (5'): `¬(p(c) = true) ∧ ¬(p(c) = false)` is refuted
     /// only by reading both occurrences of `c()` as one element. Under `at-least-one` `c()` may
     /// denote two elements `p` takes apart, `p(c())` is then `{true, false}`, equal to neither,
-    /// and both atoms hold: the refutation rests on `one-value`. A strict run stops at the
-    /// count and keeps the query satisfiable; work that withholds the point keeps it so,
-    /// stopping nowhere; a default run refutes it and records `one-value`. Its contrast differs
-    /// only in the operand: over `f()`, a function's application of at most one value whatever
-    /// a constructor's count, the query is refuted asking nothing. The withholding answer is
-    /// not served to the default run that follows on the same solver.
+    /// and both atoms hold: the refutation rests on `one-value`, and the query naming each
+    /// occurrence apart is satisfiable. Neither answer holds in every reading, so a caller that
+    /// keeps a branch on `Sat` must not get one (ruling a8, which Sat consumers rest on
+    /// exactness): a strict run stops at the count and the query is undecided; work that
+    /// withholds the point leaves it undecided, stopping nowhere; a default run refutes it,
+    /// dropping the branch, and records `one-value`. Its contrast differs only in the operand:
+    /// over `f()`, a function's application of at most one value whatever a constructor's
+    /// count, the query is refuted asking nothing. The withholding answer is not served to the
+    /// default run that follows on the same solver.
     #[test]
     fn a_refutation_that_reads_two_occurrences_as_one_element_rests_on_one_value() {
         use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
@@ -1777,12 +1791,19 @@ mod tests {
 
         {
             let withheld = ReadingScope::withholding();
-            assert_eq!(solver.is_sat(&constructor, &s), Ok(Ok(Satisfiability::Sat)));
+            assert!(matches!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unknown(_)))
+            ));
             assert_eq!(withheld.opened(), None);
+            assert!(withheld.readings().is_empty());
         }
         {
             let strict = ReadingScope::enter(ReadingMode::Strict);
-            assert_eq!(solver.is_sat(&constructor, &s), Ok(Ok(Satisfiability::Sat)));
+            assert!(matches!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unknown(_)))
+            ));
             assert_eq!(
                 strict.opened(),
                 Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
@@ -1804,9 +1825,45 @@ mod tests {
         }
     }
 
+    /// The contrasts of the refutation above, each a query over `c()` that differs in what its
+    /// answer rests on, and asks nothing in a strict run. `p(c()) = true` reads one occurrence:
+    /// it is satisfiable by either naming, a `Sat` that rests on no count. `B = true ∧
+    /// B = false ∧ p(c()) = true` is refuted by the query naming each occurrence apart too, a
+    /// refutation that holds in every reading.
+    #[test]
+    fn a_verdict_the_query_naming_occurrences_apart_shares_asks_no_count() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let equals = |left: &str, right: &str| {
+            Predicate::Equals(term(&definition, left), term(&definition, right))
+        };
+        let holds = equals("p{}(c{}())", r#"\dv{SortBool{}}("true")"#);
+        let contradicted = [
+            equals("B:SortBool{}", r#"\dv{SortBool{}}("true")"#),
+            equals("B:SortBool{}", r#"\dv{SortBool{}}("false")"#),
+            holds.clone(),
+        ];
+        for (query, answer) in [
+            (vec![holds], Satisfiability::Sat),
+            (contradicted.to_vec(), Satisfiability::Unsat),
+        ] {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(solver.is_sat(&query, &s), Ok(Ok(answer)));
+            assert_eq!(strict.opened(), None);
+            assert!(strict.readings().is_empty());
+        }
+    }
+
     /// The validity form of the refutation above: under `¬(p(c) = true)`, `p(c) = false` is
-    /// valid only where both occurrences of `c()` are one element. A strict run stops at the
-    /// count and finds it contingent; a default run finds it valid and records `one-value`.
+    /// valid only where both occurrences of `c()` are one element. The query naming each
+    /// occurrence apart finds it contingent, which `one-value` refutes, so a strict run stops at
+    /// the count and leaves it undecided; a default run finds it valid and records `one-value`.
     /// Over `f()` it is valid asking nothing.
     #[test]
     fn a_validity_that_reads_two_occurrences_as_one_element_rests_on_one_value() {
@@ -1828,10 +1885,10 @@ mod tests {
         let (known, checked) = split("c{}()");
         {
             let strict = ReadingScope::enter(ReadingMode::Strict);
-            assert_eq!(
+            assert!(matches!(
                 solver.check_predicates(&known, &s, &checked),
-                Ok(Ok(Validity::Contingent))
-            );
+                Ok(Ok(Validity::Unknown(_)))
+            ));
             assert_eq!(
                 strict.opened(),
                 Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
@@ -1857,8 +1914,8 @@ mod tests {
     /// `\equals(φ, φ)` is `\top` whatever φ denotes, so `\equals(c(), c())` and
     /// `\equals(p(c()), p(c()))` are valid in a strict run asking nothing (ruling a8 (a)). The
     /// contrast differs only in the cause: `p(c()) = true` under the known `p(c()) = true` reads
-    /// two occurrences of `c()`, which may be two elements, so it is contingent there and the
-    /// run stops at the count.
+    /// two occurrences of `c()`, which may be two elements, so it is valid only under
+    /// `one-value`: the run stops at the count and leaves it undecided.
     #[test]
     fn an_equality_of_a_pattern_with_itself_is_valid_asking_no_count() {
         use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
@@ -1884,14 +1941,14 @@ mod tests {
             term(&definition, r#"\dv{SortBool{}}("true")"#),
         );
         let strict = ReadingScope::enter(ReadingMode::Strict);
-        assert_eq!(
+        assert!(matches!(
             solver.check_predicates(
                 std::slice::from_ref(&holds),
                 &s,
                 std::slice::from_ref(&holds)
             ),
-            Ok(Ok(Validity::Contingent))
-        );
+            Ok(Ok(Validity::Unknown(_)))
+        ));
         assert_eq!(
             strict.opened(),
             Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
