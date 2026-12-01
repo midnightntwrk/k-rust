@@ -910,12 +910,15 @@ mod tests {
     /// width is 8 is 8 whatever the declaration, so a strict run opens nothing there. The
     /// contrast differs only in the sort's width: at `MInt{SortFoo}`, which names none, the
     /// application is left unevaluated, defined at defined arguments exactly where the symbol is
-    /// total, so the strict run opens kk:t397's point there and, taking no reading, states no
-    /// definedness.
+    /// total (kk:t823-mint-no-width), so the strict run opens kk:t397's point there and, taking
+    /// no reading, does not hold the symbol total; where it is not, whether the application has a
+    /// value is kk:t468-rand-uuid-results' point (t823 (9), kk:t405-hook-attribute (14)), at
+    /// which the strict run stops.
     #[test]
     fn a_functional_attribute_alone_is_read_only_where_the_machine_integer_answer_depends_on_it() {
         use crate::builtin::{Application, Totality};
         use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        use crate::stop::Unwind;
         let rests = Totality::RestsOnFunctionalAttribute;
         let bitwidth = |width: &str| {
             let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple(width)]);
@@ -923,23 +926,25 @@ mod tests {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             let result = {
                 let _application = Application::enter(rests, &arguments);
-                evaluate("MINT.bitwidth", &arguments, None, rests).unwrap()
+                evaluate("MINT.bitwidth", &arguments, None, rests)
             };
             (result, scope.opened())
         };
-        assert_eq!(
-            bitwidth("Sort8"),
-            (BuiltinResult::Value(int_term(BigInt::from(8))), None)
+        let (result, opened) = bitwidth("Sort8");
+        assert!(
+            matches!(&result, Ok(BuiltinResult::Value(value)) if *value == int_term(BigInt::from(8))),
+            "{result:?}"
         );
+        assert_eq!(opened, None);
         let (result, opened) = bitwidth("SortFoo");
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined: false,
-                    defined_at_defined_arguments: false,
-                    ..
-                })
+                &result,
+                Err(Unwind::Fail(error)) if matches!(
+                    &**error,
+                    BuiltinError::OpenPoint { point, .. }
+                        if *point == OpenPoint::RANDOM_AND_UUID_RESULTS
+                )
             ),
             "{result:?}"
         );
