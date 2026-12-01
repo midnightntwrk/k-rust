@@ -262,7 +262,7 @@ module KORE-NATIVE
   rule <k> importsChecked(true, _, _) => .K </k>
        <answer> _ => refused(importOrder()) </answer>
   rule <k> importsChecked(false, Ms:KoreModules, M:KoreId)
-        => modulesChecked(checkModules(modulesOf(Ms), Ms), Ms, M) </k>
+        => modulesChecked(checkModules(modulesOf(Ms), Ms, scopeNames(visit(modulesOf(Ms), ListItem(M), scope(.Set, .Set, pass, .List)))), Ms, M) </k>
 
   rule <k> modulesChecked(modCheck(true, _, _), _, _) => .K </k>
        <answer> _ => refused(undeclaredInScope()) </answer>
@@ -782,18 +782,23 @@ module KORE-NATIVE
   // (5, 6) and on the sentence kinds in its scope; A, whether an alias sentence of the module fails
   // condition 4 (7).
 
+  // The third argument of checkModules is the modules of $MODULE's scope (scopeNames), and that of
+  // checkModule and checkModuleSig whether the module checked is one of them: an alias whose right
+  // side is a string literal alone is read by whether $MODULE's theory holds it (aliasBody, 15).
   syntax ModCheck ::= modCheck(Bool, Check, Bool) [symbol(modCheck)]
-  syntax ModCheck ::= checkModules(Map, KoreModules)       [function, total, symbol(checkModules)]
-                    | checkModule(KoreSentences, Scope)    [function, total, symbol(checkModule)]
-                    | checkModuleSig(KoreSentences, Sig)   [function, total, symbol(checkModuleSig)]
+  syntax ModCheck ::= checkModules(Map, KoreModules, Set)        [function, total, symbol(checkModules)]
+                    | checkModule(KoreSentences, Scope, Bool)    [function, total, symbol(checkModule)]
+                    | checkModuleSig(KoreSentences, Sig, Bool)   [function, total, symbol(checkModuleSig)]
                     | andMod(ModCheck, ModCheck)           [function, total, symbol(andMod)]
-  rule checkModules(_, .KoreModules) => modCheck(false, pass, false)
-  rule checkModules(Mm, `kore'Module`(N:KoreId, Ss:KoreSentences, _:KoreAttrs) Ms:KoreModules)
-    => andMod(checkModule(Ss, visit(Mm, importsOf(Ss), scope(SetItem(N), .Set, pass, sentenceList(Ss)))),
-              checkModules(Mm, Ms))
-  rule checkModule(Ss:KoreSentences, scope(_, _, C, L)) => checkModuleSig(Ss, readSentences(L, sig(.Map, .Map, .List, C)))
-  rule checkModuleSig(Ss:KoreSentences, sig(So, Sy, _, C))
-    => modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))
+  syntax Set ::= scopeNames(Scope) [function, total, symbol(scopeNames)]   // the modules visited
+  rule scopeNames(scope(V:Set, _, _, _)) => V
+  rule checkModules(_, .KoreModules, _) => modCheck(false, pass, false)
+  rule checkModules(Mm, `kore'Module`(N:KoreId, Ss:KoreSentences, _:KoreAttrs) Ms:KoreModules, Vm:Set)
+    => andMod(checkModule(Ss, visit(Mm, importsOf(Ss), scope(SetItem(N), .Set, pass, sentenceList(Ss))), N in Vm),
+              checkModules(Mm, Ms, Vm))
+  rule checkModule(Ss:KoreSentences, scope(_, _, C, L), B:Bool) => checkModuleSig(Ss, readSentences(L, sig(.Map, .Map, .List, C)), B)
+  rule checkModuleSig(Ss:KoreSentences, sig(So, Sy, _, C), B:Bool)
+    => modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), aliasesFail(names(So, Sy), Ss))
   rule andMod(modCheck(B1, C1, A1), modCheck(B2, C2, A2)) => modCheck(B1 orBool B2, C1 &&C C2, A1 orBool A2)
 
   // ---------------------------------------------------------------- 7. alias sentences (kk:t419)
@@ -805,7 +810,8 @@ module KORE-NATIVE
   //   4d  every variable free in P, by name and sort, is one of the Xi.
   // An element and a set variable are both variables. Where a sort in P is not read (\mu, \nu, a
   // string operand, sugar), 4c is not decided: KK-VALIDITY-UNDECIDED-4C (aliasBodiesCheck, 15); P a
-  // string literal alone answers KK-WAVE0-S2-STRING (kk:t751 (5), e5 dd24cf4fdb; aliasBody, 15).
+  // string literal alone (kk:t751 (5)): in $MODULE's scope the request is refused naming t751
+  // ([t751-alias-literal-in-scope]); elsewhere it answers KK-WAVE0-S2-STRING (aliasBody, 15).
 
   syntax Bool ::= aliasesFail(Names, KoreSentences)     [function, total, symbol(aliasesFail)]
                 | aliasFails(Names, KoreSentence)        [function, total, symbol(aliasFails)]
@@ -1003,8 +1009,10 @@ module KORE-NATIVE
   // Fixpoints. kk:t690-mu-nu-meaning (1), settled: \mu{}(@X:T, P) and \nu{}(@X:T, P) are of the
   // variable's sort T, the body of T. Read at the identity body only (P the bound variable itself,
   // identityBody; SMALLI3): its sort is T and it denotes T's carrier or nothing ([t690-nu-identity-read],
-  // [t690-mu-identity-read], section 15). Any other body is not read here: KK-WAVE0-S2-FIXPOINT, its
-  // parts still checked.
+  // [t690-mu-identity-read], section 15). Any other body's denotation is not read here:
+  // KK-WAVE0-S2-FIXPOINT; but its sort is t690 (1)'s, the variable's sort T, the body checked at T
+  // ([t690-fixpoint-sort]; the implicits' signature \mu{}(@X:S, S) : S fixes both), so a parent's
+  // conditions and an alias's 4c read it (kk:t832-alias-fixpoint-right-side (1), (3)).
   syntax SortOf ::= fixSort(Names, KoreSetVar, KorePattern) [function, total, symbol(fixSort)]
   syntax Bool ::= identityBody(KoreSetVar, KorePattern) [function, total, symbol(identityBody)]
   rule identityBody(V:KoreSetVar, P:KorePattern) => V ==K P
@@ -1012,8 +1020,9 @@ module KORE-NATIVE
   rule sortOf(Ns, \nu { } ( V:KoreSetVar , P:KorePattern )) => fixSort(Ns, V, P)
   rule [t690-identity-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern) => sorted(T, sortKnown(Ns, T))
     requires identityBody(`kore'SetVar`(X, T), P)
-  rule fixSort(Ns, V:KoreSetVar, P:KorePattern) => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
-    requires notBool identityBody(V, P)
+  rule [t690-fixpoint-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern)
+    => sorted(T, partial(ticketFixpoint()) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, T))
+    requires notBool identityBody(`kore'SetVar`(X, T), P)
   // Predicates: the operand at the first sort parameter, the pattern at the second.
   rule sortOf(Ns, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern ))
     => sorted(S2, sortKnown(Ns, S1) &&C sortKnown(Ns, S2) &&C checkAt(Ns, P, S1))
@@ -17529,8 +17538,10 @@ module KORE-NATIVE
   //     chain at a head declared binary, kk:t691-assoc-chain (1)(a)-(e), ASSOCSTR), 4c
   //     (kk:t419) is not decided and the text may be invalid: KK-VALIDITY-UNDECIDED-4C, whether
   //     or not the alias is applied (aliasBodiesCheck); but a right side that is a string literal
-  //     alone answers the literal's ticket, KK-WAVE0-S2-STRING (aliasBody; kk:t751 (5), e5's
-  //     dd24cf4fdb: one construct, one ticket). An alias sentence alone adds nothing else
+  //     alone (kk:t751 (5)) is refused naming t751 where the alias is in $MODULE's scope (either
+  //     way 4c goes, no theory: [t751-alias-literal-in-scope], aliasLiterals), and elsewhere answers
+  //     the literal's ticket, KK-WAVE0-S2-STRING (aliasBody; e5's dd24cf4fdb: one construct, one
+  //     ticket). An alias sentence alone adds nothing else
   //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
   //   kore.k's expansion limit, lazy: met only in the axioms a run reads and in the start (since
   //     SMALLI3 a binder of the right side whose name is free in an argument is renamed,
@@ -17604,7 +17615,8 @@ module KORE-NATIVE
   // The validity of a module's patterns (checkModuleSig): every axiom's and claim's as before, and
   // each alias's right side for its validity alone: a fault refuses, and a sort in it not read (a
   // construct's ticket there) leaves 4c undecided, KK-VALIDITY-UNDECIDED-4C, applied or not; a
-  // right side that is a string literal alone answers KK-WAVE0-S2-STRING (aliasBody, below).
+  // right side that is a string literal alone answers KK-WAVE0-S2-STRING outside $MODULE's scope
+  // and nothing here inside it, where t751 refuses (aliasBody, below).
   syntax List ::= axiomPatternsOf(KoreSentences) [function, total, symbol(axiomPatternsOf)]
   rule axiomPatternsOf(.KoreSentences) => .List
   rule axiomPatternsOf(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs Ss:KoreSentences)
@@ -17613,23 +17625,46 @@ module KORE-NATIVE
     => ListItem(P) axiomPatternsOf(Ss)
   rule axiomPatternsOf(_:KoreSentence Ss:KoreSentences) => axiomPatternsOf(Ss) [owise]
 
-  syntax Check ::= aliasBodiesCheck(Names, KoreSentences) [function, total, symbol(aliasBodiesCheck)]
-                 | aliasBody(Names, KorePattern)          [function, total, symbol(aliasBody)]
+  syntax Check ::= aliasBodiesCheck(Names, KoreSentences, Bool) [function, total, symbol(aliasBodiesCheck)]
+                 | aliasBody(Names, KorePattern, Bool)    [function, total, symbol(aliasBody)]
                  | bodyCheck(SortOf)                      [function, total, symbol(bodyCheck)]
                  | validity4c(Check)                      [function, total, symbol(validity4c)]
                  | constructsOf(Check)                    [function, total, symbol(constructsOf)]
-  rule aliasBodiesCheck(_, .KoreSentences) => pass
-  rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences)
-    => aliasBody(Ns, P) &&C aliasBodiesCheck(Ns, Ss)
+  rule aliasBodiesCheck(_, .KoreSentences, _) => pass
+  rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences, B:Bool)
+    => aliasBody(Ns, P, B) &&C aliasBodiesCheck(Ns, Ss, B)
   // A right side that is a string literal standing alone (kk:t751-string-literal-pattern (5), e5's
   // sentence at dd24cf4fdb): whether it fails 4c or falls outside it is unstated, with no reading,
-  // as at a literal operand (conditions 4 and 1b), and under either answer the text has no theory
-  // where the alias is in $MODULE's scope (t751 (3); kk:t419-alias-sentence (2)). One construct,
-  // one ticket: it answers the literal's own ticket, KK-WAVE0-S2-STRING, as a literal operand does,
-  // not the generic KK-VALIDITY-UNDECIDED-4C. Any other right side: its sort read for 4c.
-  rule [t751-alias-literal-body]: aliasBody(_, _:KoreString) => partial(ticketString())
-  rule aliasBody(Ns, P:KorePattern) => bodyCheck(sortOf(Ns, P)) [owise]
-  rule aliasBodiesCheck(Ns, _:KoreSentence Ss:KoreSentences) => aliasBodiesCheck(Ns, Ss) [owise]
+  // as at a literal operand (conditions 4 and 1b). The third argument says whether the alias's
+  // module is in $MODULE's scope (checkModules).
+  //   In the scope: under either answer the request has no answer. If the literal fails 4c the
+  //     alias has no meaning (kk:t419-alias-sentence (2)); if it falls outside 4c the alias's
+  //     right side is a pattern of $MODULE's theory that is a string literal standing alone, and no
+  //     theory is the module's (t751 (3), (5)). Either way no meaning is given to the text and the
+  //     run asked of $MODULE has no answer (t751 (7)), so the undecided 4c does not bear on the
+  //     answer: no ticket here, and the verdict refuses naming t751 ([t751-alias-literal-in-scope],
+  //     aliasLiterals, with the literal axioms: litStands).
+  //   Outside the scope: if the literal fails 4c the text is invalid; if not, $MODULE's theory holds
+  //     no part of the alias and has its own end. The two answers differ, and which holds is
+  //     unstated (t751 (5)): the literal's own ticket, KK-WAVE0-S2-STRING, as a literal operand
+  //     answers (one construct, one ticket), not the generic KK-VALIDITY-UNDECIDED-4C.
+  // A right side \mu{}(@Z:T, Q) or \nu{}(@Z:T, Q) (kk:t832-alias-fixpoint-right-side (1), (3),
+  // settled): it is of the sort T by kk:t690-mu-nu-meaning (1), so 4c's comparison is decided
+  // (aliasFails reads the sort through [t690-fixpoint-sort]: it holds where T is the declared result
+  // sort, and fails, t419's invalid text, where not), and the pattern is valid where Q is a valid
+  // pattern of T. What the fixpoint denotes bears only where an application stands for it, and an
+  // applied alias is read through its expansion (constructsOf, axiomRead), so its meaning's ticket
+  // is no part of 4c: the body Q alone is checked here. A fixpoint not read inside Q still answers
+  // KK-VALIDITY-UNDECIDED-4C (validity4c): its ticket could stand beside one that hides a sort.
+  rule [t832-fixpoint-body]: aliasBody(Ns, \mu { } ( V:KoreSetVar , Q:KorePattern ), _) => bodyCheck(fixBodySort(Ns, V, Q))
+  rule [t832-fixpoint-body-nu]: aliasBody(Ns, \nu { } ( V:KoreSetVar , Q:KorePattern ), _) => bodyCheck(fixBodySort(Ns, V, Q))
+  // Any other right side: its sort read for 4c.
+  rule [t751-alias-literal-in-scope]: aliasBody(_, _:KoreString, true) => pass
+  rule [t751-alias-literal-body]: aliasBody(_, _:KoreString, false) => partial(ticketString())
+  rule aliasBody(Ns, P:KorePattern, _) => bodyCheck(sortOf(Ns, P)) [owise]
+  rule aliasBodiesCheck(Ns, _:KoreSentence Ss:KoreSentences, B:Bool) => aliasBodiesCheck(Ns, Ss, B) [owise]
+  syntax SortOf ::= fixBodySort(Names, KoreSetVar, KorePattern) [function, total, symbol(fixBodySort)]
+  rule fixBodySort(Ns, `kore'SetVar`(_:KoreSetVarId, T:KoreSort), Q:KorePattern) => sorted(T, sortKnown(Ns, T) &&C checkAt(Ns, Q, T))
   rule bodyCheck(sorted(_, C)) => validity4c(C)
   rule bodyCheck(unsorted(C)) => validity4c(C &&C partial(ticketValidity4c()))   // P's own sort not read
   rule validity4c(partial(_)) => partial(ticketValidity4c())
@@ -17679,19 +17714,30 @@ module KORE-NATIVE
   rule lazyForm(_) => false [owise]
 
   // Then the start, where it has no validity fault (one that has is answered by sortChecked, as
-  // before); then the verdict, as before KK-ALIAS, with the lazy stops the run reads.
+  // before); then the verdict, as before KK-ALIAS, with the lazy stops the run reads. The last
+  // argument of startRead and aliasVerdict is the verdict on the aliases of $MODULE's scope whose
+  // right side is a string literal alone (aliasLiterals; t751 (5)), which t751's refusal reads.
   syntax KItem ::= aliasRead(AxExp, Check, Map)       [symbol(aliasRead)]
-                 | startRead(Exp, Check, List, List)  [symbol(startRead)]
-                 | aliasVerdict(Check, List)          [symbol(aliasVerdict)]
-  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z) </k>
+                 | startRead(Exp, Check, List, List, Check)  [symbol(startRead)]
+                 | aliasVerdict(Check, List, Check)   [symbol(aliasVerdict)]
+  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z, aliasLiterals(values(Ad))) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expd(P:KorePattern), C, Ax, Z) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax) </k>
+  rule <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
        <start> _ => P </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expStop(T), C, Ax, _) => aliasVerdict(C &&C partial(T), Ax) </k>
+  rule <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
+
+  // kk:t751-string-literal-pattern (5): an alias of $MODULE's scope (Ad holds exactly those) whose
+  // right side is a string literal alone leaves the module no theory whichever way 4c goes
+  // (aliasBody's comment), so it stands for t751's refusal as a literal axiom of the scope does.
+  syntax Check ::= aliasLiterals(List) [function, total, symbol(aliasLiterals)]   // AliasDefs
+  rule aliasLiterals(.List) => pass
+  rule [t751-alias-literal-refuses]: aliasLiterals(ListItem(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString)) L:List)
+    => partial(stringLiteralPattern()) &&C aliasLiterals(L)
+  rule aliasLiterals(ListItem(_) L:List) => aliasLiterals(L) [owise]
 
   // kk:t481-recursive-alias, parameter recursive-alias-application, default undefined: where a
   // recursive alias applied is all that stands (an axiom of the scope or the start applies one,
@@ -17700,9 +17746,9 @@ module KORE-NATIVE
   syntax Bool ::= recRefused(Check) [function, total, symbol(recRefused)]
   rule recRefused(partial(T)) => T ==String recursiveAlias()
   rule recRefused(_) => false [owise]
-  rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
+  rule [t481-undefined]: <k> aliasVerdict(C, Ax, Lc) => .K </k>
        <answer> _ => refused(recursiveAlias()) </answer>
-    requires recRefused(C) andBool notBool litStands(C, Ax)
+    requires recRefused(C) andBool notBool litStands(C, Ax, Lc)
   // kk:t751-string-literal-pattern (3), (7) (settled, refuses): an axiom of $MODULE's scope whose
   // whole pattern is a string literal is no pattern of matching logic at any sort, so the axioms of
   // $MODULE's theory would hold a non-pattern: no theory is the module's, and a run asked of it has
@@ -17720,10 +17766,12 @@ module KORE-NATIVE
   // point; t481 is unsettled, and its refusal is its default reading undefined's (under
   // least-fixpoint the alias's application is a pattern and t481 refuses nothing). So t751 is
   // named, whatever the alias; t481's refusal is answered only where no literal axiom stands.
+  // An alias of the scope whose right side is a literal alone (Lc, aliasLiterals) stands for the
+  // same refusal (t751 (5)), in the same place.
   syntax Check ::= literalAxioms(List) [function, total, symbol(literalAxioms)]   // axiom sentences
                  | recLifted(Check)    [function, total, symbol(recLifted)]
   syntax Bool ::= litRefused(Check) [function, total, symbol(litRefused)]
-                | litStands(Check, List) [function, total, symbol(litStands)]
+                | litStands(Check, List, Check) [function, total, symbol(litStands)]
   rule literalAxioms(.List) => pass
   rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)
   rule literalAxioms(ListItem(_) L) => literalAxioms(L) [owise]
@@ -17732,12 +17780,12 @@ module KORE-NATIVE
   // t481's refusal set aside, so that only a construct's ticket or a fault comes before t751's.
   rule recLifted(C) => pass requires recRefused(C)
   rule recLifted(C) => C requires notBool recRefused(C)
-  rule [t751-before-t481]: litStands(C, Ax) => litRefused(recLifted(C) &&C literalAxioms(Ax))
-  rule [t751-no-theory]: <k> aliasVerdict(C, Ax) => .K </k>
+  rule [t751-before-t481]: litStands(C, Ax, Lc) => litRefused(recLifted(C) &&C literalAxioms(Ax) &&C Lc)
+  rule [t751-no-theory]: <k> aliasVerdict(C, Ax, Lc) => .K </k>
        <answer> _ => refused(stringLiteralPattern()) </answer>
-    requires litStands(C, Ax)
-  rule <k> aliasVerdict(C, Ax) => verdict(C, Ax) </k>
-    requires notBool recRefused(C) andBool notBool litStands(C, Ax)
+    requires litStands(C, Ax, Lc)
+  rule <k> aliasVerdict(C, Ax, Lc) => verdict(C, Ax) </k>
+    requires notBool recRefused(C) andBool notBool litStands(C, Ax, Lc)
 
   // The lazy stops the run reads: those at the start's sort S, the one sort of every term the step
   // reaches, where the rules of S are read (prepare, t02 (2)). A start whose sort is not read, or

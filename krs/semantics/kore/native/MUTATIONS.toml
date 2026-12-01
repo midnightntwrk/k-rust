@@ -728,8 +728,36 @@ id = "t481-named-before-t751-taken"
 misunderstanding = "k-rust-a8's ruling (3) on ASSOCSTR is not taken: where kk:t481-recursive-alias's refusal (an axiom of $MODULE's scope applies a recursive alias) and kk:t751-string-literal-pattern's (an axiom of the scope is a string literal alone) both stand, t481 is named, by String order of the entries' ids (against the ruling: the refusal named is the one resting on the fewest unsettled readings; t751 is settled and refuses under every reading of t481's point, while t481 is unsettled and refuses only under its default reading undefined, so t751 is named). The edit is rule [t751-before-t481], whose literal test no longer sets t481's refusal aside. native/controls/c3506-alias-rec-literal-axiom kills it: refused naming kk:t481-recursive-alias against refused naming kk:t751-string-literal-pattern"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t751-before-t481]: litStands(C, Ax) => litRefused(recLifted(C) &&C literalAxioms(Ax))'''
-  replace = '''rule [t751-before-t481]: litStands(C, Ax) => litRefused(C &&C literalAxioms(Ax))'''
+  find = '''rule [t751-before-t481]: litStands(C, Ax, Lc) => litRefused(recLifted(C) &&C literalAxioms(Ax) &&C Lc)'''
+  replace = '''rule [t751-before-t481]: litStands(C, Ax, Lc) => litRefused(C &&C literalAxioms(Ax) &&C Lc)'''
+
+[[mutation]]
+id = "t751-alias-literal-left-out-taken"
+misunderstanding = "An alias of $MODULE's scope whose right side is a string literal standing alone, alias lit{}() : S where lit{}() := \"x\", is left out and the module's theory read without it, against kk:t751-string-literal-pattern (5) (e5's sentence at dd24cf4fdb, settled): whether the literal fails definition condition 4c or falls outside it is unstated, and either way the text has no meaning (an alias failing 4c has none, kk:t419-alias-sentence (2); a theory one of whose patterns is a literal alone is no theory, t751 (3)), so the run asked of the module has no answer, refused naming t751 (t751 (7)). The edit is rule [t751-alias-literal-refuses] (kore.k section 15, lane SINGLESA2), which no longer carries t751's refusal for such an alias, so the theory is read as if the alias were not there. native/controls/c3507-alias-literal-body kills it: refused naming kk:t751-string-literal-pattern against go's step to done, done({done()}). [premise: request]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t751-alias-literal-refuses]: aliasLiterals(ListItem(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString)) L:List)
+    => partial(stringLiteralPattern()) &&C aliasLiterals(L)'''
+  replace = '''rule [t751-alias-literal-refuses]: aliasLiterals(ListItem(aliasDef(_:KoreSortVars, _:KorePatterns, _:KoreString)) L:List)
+    => aliasLiterals(L)'''
+
+[[mutation]]
+id = "t832-fixpoint-body-ill-taken"
+misunderstanding = "An alias's right side \\mu{}(@Z:S, Q) is read as no valid pattern of any sort (ill-sorted, pattern condition 4 failing), against kk:t832-alias-fixpoint-right-side (1), (3) (settled): by kk:t690-mu-nu-meaning (1) the implicits' signature \\mu{}(@X:S, S) : S gives the pattern its variable's sort, the right side is valid where Q is a valid pattern of S, and 4c's comparison is decided. The edit is rule [t832-fixpoint-body] (kore.k section 15, lane SINGLESA2), whose verdict on the right side becomes ill. native/controls/c95-alias-validity-undecided kills it: a => b, b final, {b}, against refused naming kk:t412-ill-sorted-application. [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t832-fixpoint-body]: aliasBody(Ns, \mu { } ( V:KoreSetVar , Q:KorePattern ), _) => bodyCheck(fixBodySort(Ns, V, Q))'''
+  replace = '''rule [t832-fixpoint-body]: aliasBody(_, \mu { } ( _:KoreSetVar , _:KorePattern ), _) => ill'''
+
+[[mutation]]
+id = "t690-fixpoint-sort-unread"
+misunderstanding = "A \\mu or \\nu whose body is not its bound variable is given no sort, as kore.k did before SINGLESA2, against kk:t690-mu-nu-meaning (1) (settled): the implicits' signature \\mu{}(@X:S, S) : S makes the pattern, its variable and its body of the variable's sort. With no sort, an alias's 4c is never seen to fail at a fixpoint right side (resultIs reads no sort), so an alias declared at another result sort than its \\mu's is read as valid. The edit is rule [t690-fixpoint-sort] (kore.k section 4), which answers no sort again. native/controls/c4450-alias-fixpoint-other-sort kills it: refused naming kk:t419-alias-sentence (4c fails, kk:t832-alias-fixpoint-right-side (3)), against a => b, {b}. [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t690-fixpoint-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern)
+    => sorted(T, partial(ticketFixpoint()) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, T))'''
+  replace = '''rule [t690-fixpoint-sort]: fixSort(Ns, `kore'SetVar`(X:KoreSetVarId, T:KoreSort), P:KorePattern)
+    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))'''
 
 [[mutation]]
 id = "t409-unread-is-50-taken"
