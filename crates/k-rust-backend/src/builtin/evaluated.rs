@@ -26,9 +26,10 @@ use crate::{
 };
 
 /// The hooks of the backend's own namespaces that the dispatch answers `NotImplemented` by name: no
-/// builtin step exists at them. (`FLOAT.pow` and `FLOAT.atan2` read their operands first: at two
-/// formats they are the open point float-arith-mixed-formats, which gives no value either, so no
-/// equation at their symbols is an axiom about a builtin's values; `float::power_or_arctangent`.)
+/// builtin step exists at them. (`FLOAT.atan2` reads its operands first: at two formats it is the
+/// open point float-arith-mixed-formats, which gives no value either, so no equation at its
+/// symbol is an axiom about a builtin's values; `float::arctangent`. `FLOAT.pow` is not listed:
+/// at one format it takes the step kk:t535-float-pow-exact states, `float::power`.)
 /// Each is checked against the dispatch
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
@@ -40,7 +41,6 @@ const NOT_EVALUATED: &[&str] = &[
     "FLOAT.exp",
     "FLOAT.exponent",
     "FLOAT.log",
-    "FLOAT.pow",
     "FLOAT.rat2float",
     "FLOAT.sin",
     "FLOAT.tan",

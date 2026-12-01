@@ -1783,6 +1783,12 @@ fn builtin_files_leave_these_hook_values_open() {
 ///   a value lists it on `unsupportedHooks`. Neither takes a value on any route, so neither is a
 ///   class or a census hook.
 ///
+/// k-rust's FLOATPOW (krust-floatpow) moved `FLOAT.pow` off NOT_EVALUATED: its arm is now
+/// `float::power` (`FLOAT.atan2`'s `float::arctangent`), which at one format gives the datum
+/// kk:t535-float-pow-exact (settled) states where the real power of two positive operands is the
+/// value of a datum of their format (`2.0 ^Float 3.0` is `8.0`), reading no point, and answers
+/// `NotImplemented` elsewhere. Its stated value is no pick, so it is still no class; it is
+/// declared in `domains.md`, so no census hook either.
 /// All three are declared in `domains.md`, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the
 /// census.
 ///

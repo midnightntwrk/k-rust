@@ -978,8 +978,9 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             binary(hook, arguments, operation)
         }
         "FLOAT.rem" => remainder(hook, arguments),
+        "FLOAT.pow" => power(hook, arguments),
         // kk:t145-float-arith-two-formats at two formats; not evaluated at one.
-        "FLOAT.pow" | "FLOAT.atan2" => power_or_arctangent(hook, arguments),
+        "FLOAT.atan2" => arctangent(hook, arguments),
         "FLOAT.lt" => compare(hook, arguments, Comparison::Less),
         "FLOAT.le" => compare(hook, arguments, Comparison::LessEqual),
         "FLOAT.gt" => compare(hook, arguments, Comparison::Greater),
@@ -2100,7 +2101,7 @@ fn generic_binary(
 /// float-arith-mixed-formats ([`mixed_formats`]): exactly those kk:t145-float-arith-two-formats'
 /// ruling names (its `hook` list: `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float` and
 /// `atan2Float`). Every site that asks whether a hook is at that point reads this list: the
-/// evaluator ([`binary`], [`remainder`], [`power_or_arctangent`]), the class `float-destination`
+/// evaluator ([`binary`], [`remainder`], [`power`], [`arctangent`]), the class `float-destination`
 /// ([`mixed_destination`], which names the other binary hooks, `minFloat` and `maxFloat`), and
 /// the load's warning ([`evident_mixed_formats`]). A hook the entry adds is added here, and
 /// evaluated where its operands are read: one the evaluator already reads through [`binary`]
@@ -2115,15 +2116,160 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
     "FLOAT.atan2",
 ];
 
-/// `^Float` and `atan2Float` (`hook`) applied to `arguments`. The backend computes neither at
-/// any argument: at two operands of one format the application is left to the symbol's
-/// equations, its meaning in the theory the backend reads, so the dispatch answers
-/// `NotImplemented` there as for any hook it does not evaluate
-/// (`super::evaluated::NOT_EVALUATED`). At two operands of different formats the application is
-/// the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats names both hooks),
-/// read as [`mixed_formats`] says; no reading there gives a value the backend computes, so the
-/// builtin still gives no value at any argument and no equation becomes an axiom about one.
-fn power_or_arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// `F ^Float G` (`FLOAT.pow`) applied to `arguments`. "Compute the exponentation `^Float` of two
+/// floats" (`domains.md`, "Floating-point arithmetic"), declared `function` and not `total`, with
+/// no smt-hook: kk:t535-float-pow-exact (settled) reads it as the power with the left operand as
+/// the base, and states its value where both operands are of one format, their values f and g
+/// are both positive (so finite and nonzero), and the real power f^g is the value of a datum D
+/// of that format: the application is D ([`exact_power`]). So `2.0 ^Float 3.0` is `8.0` and
+/// `3.0 ^Float 2.0` is `9.0`, in every format the backend reads exactly.
+/// kk:t826-float-pow-negative-base (settled) states it, by the same reading, at a negative base
+/// and an exponent whose value is a positive integer, f^g the product of g factors f, where that
+/// is the value of a datum: `-2.0 ^Float 3.0` is `-8.0` and `-2.0 ^Float 2.0` is `4.0`.
+///
+/// Two operands of different formats are the open point float-arith-mixed-formats
+/// (kk:t145-float-arith-two-formats names `^Float`), read as [`mixed_formats`] says. Every other
+/// application is one t535 and t826 rule nothing of (their reasons (5)) and no registry parameter
+/// names: a zero operand, a negative exponent, a negative base at an exponent that is no integer
+/// (`-4.0 ^Float 0.5`), an infinite or NaN operand, and a power that is the value of no datum of the
+/// format (irrational, as `2.0 ^Float 0.5`; with more significant bits than the format holds, as
+/// `3.0 ^Float 40.0`; beyond the format's range, as `2.0 ^Float 2000.0`). The backend has no
+/// evaluator there and answers `NotImplemented`: the application is left unevaluated, its
+/// definedness unknown, and the symbol's equations still give it the value they state. An operand
+/// the backend does not read (a format with a field of 1, a text beyond its bound) is left so too.
+fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    let Some((base, exponent)) = read_operands(hook, arguments)? else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if base.format() != exponent.format() {
+        return mixed_formats(hook, &base.format(), &exponent.format(), &arguments[1]);
+    }
+    let power = match (base.exact(), exponent.exact()) {
+        (Some(base), Some(exponent)) => exact_power(&base, &exponent),
+        _ => None,
+    };
+    Ok(match power {
+        Some(power) => BuiltinResult::Value(datum_term(&power)),
+        None => BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
+    })
+}
+
+/// The datum of the operands' format whose value is the real power f^g of `base`'s value f to
+/// `exponent`'s value g, where both are of one format, g > 0, such a datum exists, and either
+/// f > 0 (kk:t535-float-pow-exact (3)) or f < 0 and g is an integer, f^g then the product of g
+/// factors f (kk:t826-float-pow-negative-base (2), (3)); `None` everywhere else, the cases those
+/// entries leave open (a zero operand, a negative exponent, a negative base at an exponent that
+/// is no integer, an infinite or NaN operand). Decided by exact
+/// arithmetic on the two values, never by a rounded power: a rounded power is a datum near f^g
+/// at every operand, and the text names a datum only where f^g is its value.
+///
+/// Write f = u * 2^a and g = m * 2^b, u and m odd (a datum's value is a dyadic rational). Where
+/// b >= 0, g is the integer n = m * 2^b, and f^g = u^n * 2^(a*n). Where b < 0, g = m / 2^k with
+/// k = -b, and a datum D = v * 2^d (v odd) has the value f^g only where D^(2^k) = f^m, that is
+/// v^(2^k) = u^m and d * 2^k = a * m; m is odd, so prime to 2^k, and this holds only where u is
+/// the 2^k-th power of an odd w and 2^k divides a, so that f^g = r^m with r = w * 2^(a / 2^k),
+/// the exact 2^k-th root of f. Elsewhere f^g is no dyadic rational, so the value of no datum.
+/// Either way f^g = w^n * 2^(c*n) for an odd w and an integer n >= 1, and it is a datum exactly
+/// where rounding it to the format keeps it. Before that number is built: w^n has at least
+/// n * (bits(w) - 1) + 1 significant bits, more than the format's precision holds once that
+/// bound exceeds it; and a scale 2^(c*n) beyond `MAX_FLOAT_CANONICAL_BITS` is no datum of a
+/// format the backend reads (binary32 and binary64 data lie within 2^-1074 and 2^1024), and is
+/// left as no value is computed there.
+fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
+    use k_rust_domain::float::{FloatMagnitude, MAX_FLOAT_CANONICAL_BITS};
+    use num_bigint::BigUint;
+    use num_traits::One;
+    let (
+        FloatMagnitude::Finite {
+            significand: u,
+            quantum: a,
+        },
+        FloatMagnitude::Finite {
+            significand: m,
+            quantum: b,
+        },
+    ) = (&base.magnitude, &exponent.magnitude)
+    else {
+        return None;
+    };
+    if exponent.negative || base.format != exponent.format {
+        return None;
+    }
+    // A negative base is ruled only at an integer exponent (kk:t826-float-pow-negative-base); at
+    // b < 0 the exponent is no integer, which t826 (5) leaves unruled.
+    if base.negative && b.is_negative() {
+        return None;
+    }
+    let (w, c, n) = if b.is_negative() {
+        let k = usize::try_from(b.magnitude().to_u64()?).ok()?;
+        // u is a 2^k-th power exactly where k exact square roots of it are taken; each halves
+        // its bits, so a u above 1 ends this within its bit length's logarithm.
+        let mut w = u.clone();
+        for _ in 0..k {
+            if w.is_one() {
+                break;
+            }
+            let root = w.sqrt();
+            if &root * &root != w {
+                return None;
+            }
+            w = root;
+        }
+        let c: BigInt = a >> k;
+        if &(&c << k) != a {
+            return None;
+        }
+        (w, c, m.clone())
+    } else {
+        let shift = usize::try_from(b.to_u64()?).ok()?;
+        (u.clone(), a.clone(), m << shift)
+    };
+    let precision = base.format.precision.to_u64()?;
+    let significand = if w.is_one() {
+        BigUint::one()
+    } else {
+        let n = n.to_u64()?;
+        if n.checked_mul(w.bits() - 1)?.checked_add(1)? > precision {
+            return None;
+        }
+        w.pow(u32::try_from(n).ok()?)
+    };
+    // The product of n factors f is negative exactly where f is and n is odd.
+    let negative = base.negative && n.bit(0);
+    let scale = (c * BigInt::from(n))
+        .to_i64()
+        .filter(|scale| scale.unsigned_abs() <= MAX_FLOAT_CANONICAL_BITS)?;
+    let one = BigUint::one();
+    let (numerator, denominator) = if scale >= 0 {
+        (&significand << scale.unsigned_abs(), one)
+    } else {
+        (significand.clone(), one << scale.unsigned_abs())
+    };
+    let Ok(Rounding::Value(datum)) =
+        round_to_format(negative, numerator, denominator, &base.format)
+    else {
+        return None;
+    };
+    let power = FloatValue {
+        format: base.format.clone(),
+        negative,
+        magnitude: FloatMagnitude::Finite {
+            significand,
+            quantum: BigInt::from(scale),
+        },
+    };
+    same_number(&power, &datum).then_some(datum)
+}
+
+/// `atan2Float` (`hook`) applied to `arguments`. The backend computes it at no argument: at two
+/// operands of one format the application is left to the symbol's equations, its meaning in the
+/// theory the backend reads, so the dispatch answers `NotImplemented` there as for any hook it
+/// does not evaluate (`super::evaluated::NOT_EVALUATED`). At two operands of different formats
+/// the application is the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats
+/// names the hook), read as [`mixed_formats`] says; no reading there gives a value the backend
+/// computes, so the builtin still gives no value at any argument and no equation becomes an
+/// axiom about one.
+fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -3826,17 +3972,205 @@ mod tests {
     }
 
     /// kk:t145-float-arith-two-formats names `^Float`: `1.0f ^Float 2.0` is the point (moved from
-    /// an application the dispatch declined by name); at one format the backend still computes
-    /// no power, and `2.0 ^Float 2.0` is declined, reading nothing.
+    /// an application the dispatch declined by name); at one format `2.0 ^Float 2.0` reads
+    /// nothing of it. Re-pinned (cause: kk:t535-float-pow-exact settled): `2.0 ^Float 2.0` is
+    /// `4.0`, no longer declined.
     #[test]
     fn power_at_two_formats_reads_float_arith_mixed_formats() {
         assert_mixed_formats_at_two_formats_only("FLOAT.pow", ["1.0f", "2.0"], ["2.0", "2.0"]);
         assert_eq!(
             evaluate("FLOAT.pow", &[float("2.0"), float("2.0")]),
+            Ok(datum("4.0"))
+        );
+    }
+
+    /// kk:t535-float-pow-exact's points: the left operand is the base, and where the real power
+    /// of two positive operands of one format is the value of a datum of that format, that datum
+    /// is the application's value. Each point in binary64 and in binary32, both operand orders
+    /// written, so the base is told from the exponent (`2.0 ^Float 3.0` is 8, `3.0 ^Float 2.0`
+    /// 9), and in a format the backend reads exactly but does not round in (p113x15). Reading no
+    /// open point.
+    #[test]
+    fn power_at_t535s_points_is_the_exact_datum() {
+        let points = [
+            ("2.0", "2.0", "4.0"),
+            ("3.0", "3.0", "27.0"),
+            ("2.0", "4.0", "16.0"),
+            ("4.0", "2.0", "16.0"),
+            ("2.0", "3.0", "8.0"),
+            ("3.0", "2.0", "9.0"),
+        ];
+        for suffix in ["", "f", "p113x15"] {
+            for (base, exponent, power) in points {
+                let (base, exponent, power) = (
+                    format!("{base}{suffix}"),
+                    format!("{exponent}{suffix}"),
+                    format!("{power}{suffix}"),
+                );
+                assert_eq!(
+                    evaluate("FLOAT.pow", &[float(&base), float(&exponent)]),
+                    Ok(datum(&power)),
+                    "{base} ^Float {exponent}"
+                );
+                assert_reads_no_mixed_formats("FLOAT.pow", &base, &exponent);
+            }
+        }
+    }
+
+    /// t535's statement beyond its listed points, each a positive base and exponent whose real
+    /// power is a datum's value: an exponent that is no integer where the base has the exact
+    /// root (`4.0 ^Float 0.5` is 2, `0.25 ^Float 0.5` is 0.5, `9.0 ^Float 1.5` is 27, `16.0
+    /// ^Float 0.25` is 2), a base of 1 at any exponent, powers reaching the format's least
+    /// subnormal and its largest power of two, a power of 53 significant bits (3^33), and a base
+    /// that is no integer.
+    #[test]
+    fn power_is_exact_wherever_the_real_power_is_a_datum() {
+        for (base, exponent, power) in [
+            ("4.0", "0.5", "2.0"),
+            ("0.25", "0.5", "0.5"),
+            ("9.0", "1.5", "27.0"),
+            ("16.0", "0.25", "2.0"),
+            ("9.0f", "0.5f", "3.0f"),
+            ("1.0", "1.0e300", "1.0"),
+            ("1.0", "0.1", "1.0"),
+            ("0.5", "1074.0", "4.9406564584124654e-324"),
+            ("2.0", "1023.0", "8.98846567431158e307"),
+            ("0.5f", "149.0f", "1.0e-45f"),
+            ("3.0", "33.0", "5559060566555523.0"),
+            ("1.5", "2.0", "2.25"),
+        ] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(datum(power)),
+                "{base} ^Float {exponent}"
+            );
+        }
+    }
+
+    /// kk:t826-float-pow-negative-base's points: at a negative base and an exponent whose value
+    /// is a positive integer, the power is the product of that many factors of the base, and
+    /// where it is a datum's value that datum is the application's value, negative at an odd
+    /// exponent (`-2.0 ^Float 3.0` is `-8.0`, the final `c(-8.0p53x11)` of control c1565) and
+    /// positive at an even one; in binary64, binary32 and p113x15, reading no open point. The
+    /// contrast pins the cause of t826's open case: `-4.0 ^Float 0.5` is left unevaluated while
+    /// `-4.0 ^Float 2.0` is `16.0` and `4.0 ^Float 0.5` is `2.0`, so only the negative base at an
+    /// exponent that is no integer is declined, not the base or the exponent alone.
+    #[test]
+    fn power_at_a_negative_base_and_integer_exponent_is_the_exact_datum() {
+        let points = [
+            ("-2.0", "3.0", "-8.0"),
+            ("-2.0", "2.0", "4.0"),
+            ("-3.0", "3.0", "-27.0"),
+            ("-0.5", "3.0", "-0.125"),
+            ("-1.0", "1.0e300", "1.0"),
+            ("-1.5", "1.0", "-1.5"),
+        ];
+        for suffix in ["", "f", "p113x15"] {
+            for (base, exponent, power) in points {
+                if suffix == "f" && exponent == "1.0e300" {
+                    continue;
+                }
+                let (base, exponent, power) = (
+                    format!("{base}{suffix}"),
+                    format!("{exponent}{suffix}"),
+                    format!("{power}{suffix}"),
+                );
+                assert_eq!(
+                    evaluate("FLOAT.pow", &[float(&base), float(&exponent)]),
+                    Ok(datum(&power)),
+                    "{base} ^Float {exponent}"
+                );
+                assert_reads_no_mixed_formats("FLOAT.pow", &base, &exponent);
+            }
+        }
+        for (base, exponent, power) in [("-4.0", "2.0", "16.0"), ("4.0", "0.5", "2.0")] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(datum(power)),
+                "{base} ^Float {exponent}"
+            );
+        }
+        assert_eq!(
+            evaluate("FLOAT.pow", &[float("-4.0"), float("0.5")]),
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::NotImplemented
             ))
         );
+    }
+
+    /// Every case kk:t535-float-pow-exact and kk:t826-float-pow-negative-base leave open (their
+    /// reasons (5)), which no registry parameter names: the backend has no evaluator there, and
+    /// leaves the application unevaluated, `NotImplemented`, reading nothing. A zero operand, a
+    /// negative exponent (at either sign of base), a negative base at an exponent that is no
+    /// integer, an infinite or NaN operand; a power that is the value of no datum, at either sign
+    /// of base: irrational (`2.0 ^Float 0.5`, `8.0 ^Float 0.25`),
+    /// of more significant bits than the format holds (3^34 needs 54, `1.5 ^Float 100.0`), beyond
+    /// the largest finite value (`2.0 ^Float 1024.0`, `2.0 ^Float 1.0e300`) or below the least
+    /// subnormal (`0.5 ^Float 1075.0`). A rounded power names a datum at every one of these; the
+    /// text names none.
+    #[test]
+    fn power_where_t535_states_nothing_is_not_evaluated() {
+        for (base, exponent) in [
+            ("0.0", "2.0"),
+            ("-0.0", "2.0"),
+            ("2.0", "0.0"),
+            ("2.0", "-0.0"),
+            ("-2.0", "0.0"),
+            ("2.0", "-1.0"),
+            ("-2.0", "-1.0"),
+            ("-8.0", "0.5"),
+            ("-4.0", "0.5"),
+            ("-3.0", "34.0"),
+            ("-2.0", "1024.0"),
+            ("Infinity", "2.0"),
+            ("-Infinity", "3.0"),
+            ("2.0", "Infinity"),
+            ("NaN", "1.0"),
+            ("1.0", "NaN"),
+            ("2.0", "0.5"),
+            ("8.0", "0.25"),
+            ("3.0", "34.0"),
+            ("1.5", "100.0"),
+            ("2.0", "1024.0"),
+            ("2.0", "1.0e300"),
+            ("0.5", "1075.0"),
+            ("2.0f", "128.0f"),
+            ("3.0f", "16.0f"),
+            ("2.0p113x15", "0.5p113x15"),
+        ] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::NotImplemented
+                )),
+                "{base} ^Float {exponent}"
+            );
+            assert_reads_no_mixed_formats("FLOAT.pow", base, exponent);
+        }
+    }
+
+    /// `^Float` reads its operands as the other binary hooks do: a symbolic operand is no
+    /// application the builtin decides yet, and a third argument is an arity error, so the
+    /// dispatch has an evaluator at the name (`evaluated::NOT_EVALUATED` does not list it).
+    #[test]
+    fn power_reads_its_operands_as_a_binary_hook() {
+        let variable = Term::variable(crate::term::Variable::new(
+            "X",
+            Sort::builtin(BuiltinSort::Float),
+        ));
+        assert_eq!(
+            evaluate("FLOAT.pow", &[float("2.0"), variable.clone()]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        assert_eq!(
+            evaluate("FLOAT.pow", &[variable, float("2.0")]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        assert!(matches!(
+            evaluate("FLOAT.pow", &[float("2.0"), float("2.0"), float("2.0")]),
+            Err(crate::stop::Unwind::Fail(error))
+                if matches!(*error, BuiltinError::WrongArity { .. })
+        ));
     }
 
     /// kk:t145-float-arith-two-formats names `atan2Float`: `atan2Float(1.0f, 1.0)` is the point
