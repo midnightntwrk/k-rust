@@ -1171,7 +1171,7 @@ id = "t842-carrier-bound-apart-dropped-taken"
 misunderstanding = "patterns with an element each are taken to give as many distinct elements as there are patterns, with no written sentence that keeps them apart, as if two names were two elements (against the model definition, introduction-to-matching-logic.tex:704-713: an interpretation may give two symbols one element, and a text with no apart sentence of them has such models; kk:t842-carrier-bound-nomodel, settled, counts only patterns each two of which a written \\not(\\and(P, Q)) keeps apart, its class and reason (4)). The edit makes cbPick (rule t842-carrier-bound-nomodel's count) keep every later pattern, apart or not. native/controls/c4280-carrierbound-count-equals-bound-model tells it apart from kore.k by value: no sentence names b against c, so the text has a model (D = {1, 2}, a = {1}, b = c = {2}) and the default end is the finals q, which kore.k answers; taken, a, b and c count three against the bound two and the answer is nomodel(kk:t842-carrier-bound-nomodel) at a text with a model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CARRIERBOUND)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "    requires cbAp(C, E) in Ap"
+  find = "    requires cbAp(C, E) in Ap:Set"
   replace = "    requires C =/=K E"
 
 [[mutation]]

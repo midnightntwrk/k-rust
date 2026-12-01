@@ -5770,13 +5770,15 @@ module KORE-NATIVE
   rule cbBoundEntry() => "kk:t842-carrier-bound-nomodel"
   syntax CbPair ::= cbPr(Int, Int)                              [symbol(cbPr)]   // quantifier positions i < j
                   | cbAp(KoreSymbolId, KoreSymbolId)            [symbol(cbAp)]   // a written apart pair, both ways
+                  | "cbNoPair"                                  [symbol(cbNoPair)]
+  syntax CbPair ::= cbPairOf(KorePattern, List, KoreSort)       [function, total, symbol(cbPairOf)]    // a disjunct, the binders' names, D
   syntax Bool ::= cbNoModel(Map, List)                          [function, total, symbol(cbNoModel)]   // the symbols, the stated sentences
                 | cbScan(Map, List, List)                       [function, total, symbol(cbScan)]      // .., all stated, those to scan
-                | cbBound(Map, List, KorePattern, List)         [function, total, symbol(cbBound)]     // .., the pattern under the binders, the binders
-                | cbBoundAt(Bool, Map, List, List)              [function, total, symbol(cbBoundAt)]
-                | cbBodyOk(KorePattern, List)                   [function, total, symbol(cbBodyOk)]
-                | cbVarsOk(List, KoreSort, Set)                 [function, total, symbol(cbVarsOk)]    // the binders, D, the names seen
-                | cbPairsOk(List, List, KoreSort, Set, Int)     [function, total, symbol(cbPairsOk)]   // the disjuncts, the binders, D, the pairs seen, n + 1
+                | cbBound(Map, List, KorePattern, List, KoreSort, Int, Bool) [function, total, symbol(cbBound)]   // .., the pattern under the binders, their names, D, how many, all at D and distinct so far
+                | cbBoundAt(Bool, Map, List, KoreSort, Int)     [function, total, symbol(cbBoundAt)]   // .., D, n
+                | cbBodyOk(List, List, KoreSort, Int)           [function, total, symbol(cbBodyOk)]    // the disjuncts, the names, D, n + 1
+                | cbPairsOk(List, List, KoreSort, Set, Int, Int) [function, total, symbol(cbPairsOk)]  // the disjuncts, the binders' names, D, the pairs seen, how many, n + 1
+                | cbPairsAt(CbPair, List, List, KoreSort, Set, Int, Int) [function, total, symbol(cbPairsAt)]
                 | cbOver(Map, List, KoreSort, Int)              [function, total, symbol(cbOver)]      // .., D, n
                 | cbNullaryAt(Map, KoreSymbolId, KoreSort)      [function, total, symbol(cbNullaryAt)]
                 | cbNullaryDecl(SymDecl, KoreSort)              [function, total, symbol(cbNullaryDecl)]
@@ -5792,39 +5794,42 @@ module KORE-NATIVE
                | cbBestAt(Bool, Set, KoreSymbolId, List, Int, Int, Int) [function, total, symbol(cbBestAt)]
   rule cbNoModel(Sy, St) => cbScan(Sy, St, St)
   rule cbScan(_, _, .List) => false
-  rule cbScan(Sy, St, ListItem(stated(_, \forall { _:KoreSort } ( X:KoreElemVar , B:KorePattern ), As:List)) L)
-    => cbBound(Sy, St, B, ListItem(X)) orBool cbScan(Sy, St, L)
+  rule cbScan(Sy, St, ListItem(stated(_, \forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D:KoreSort) , B:KorePattern ), As:List)) L)
+    => cbBound(Sy, St, B, ListItem(X), D, 1, true) orBool cbScan(Sy, St, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule cbScan(Sy, St, ListItem(_) L) => cbScan(Sy, St, L) [owise]
-  // (1): the binders, outermost first, then the body
-  rule cbBound(Sy, St, \forall { _:KoreSort } ( X:KoreElemVar , B:KorePattern ), Xs:List) => cbBound(Sy, St, B, Xs ListItem(X))
-  rule cbBound(Sy, St, B:KorePattern, Xs:List) => cbBoundAt(cbBodyOk(B, Xs), Sy, St, Xs) [owise]
-  rule cbBoundAt(true, Sy, St, ListItem(`kore'ElemVar`(_:KoreId, D:KoreSort)) Xs:List) => cbOver(Sy, St, D, size(Xs))
-  rule cbBoundAt(_, _, _, _) => false [owise]
-  rule cbBodyOk(B:KorePattern, ListItem(`kore'ElemVar`(X0:KoreId, D:KoreSort)) Xs:List)
-    => size(Xs) >=Int 1 andBool sortVarsOf(D) ==K .Set
-       andBool cbVarsOk(ListItem(`kore'ElemVar`(X0, D)) Xs, D, .Set)
-       andBool cbPairsOk(cbDisj(B), ListItem(`kore'ElemVar`(X0, D)) Xs, D, .Set, size(Xs) +Int 1)
-  rule cbBodyOk(_, _) => false [owise]
-  rule cbVarsOk(.List, _, _) => true
-  rule cbVarsOk(ListItem(`kore'ElemVar`(X:KoreId, D:KoreSort)) Xs:List, D, Seen:Set) => cbVarsOk(Xs, D, Seen |Set SetItem(X))
-    requires notBool (X in Seen)
-  rule cbVarsOk(_, _, _) => false [owise]
+  // (1): the binders' names, outermost first, each at D and none twice; then the body
+  rule cbBound(Sy, St, \forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, E:KoreSort) , B:KorePattern ), Ns:List, D:KoreSort, M:Int, Ok:Bool)
+    => cbBound(Sy, St, B, Ns ListItem(X), D, M +Int 1, Ok andBool E ==K D andBool notBool (X in Ns:List))
+  rule cbBound(Sy, St, B:KorePattern, Ns:List, D:KoreSort, M:Int, Ok:Bool)
+    => cbBoundAt(Ok andBool M >=Int 2 andBool cbBodyOk(cbDisj(B), Ns, D, M), Sy, St, D, M -Int 1)
+    [owise]
+  rule cbBoundAt(true, Sy, St, D:KoreSort, N:Int) => cbOver(Sy, St, D, N)
+  rule cbBoundAt(false, _, _, _, _) => false
+  // the body's disjuncts, at D with no sort variable
+  rule cbBodyOk(Ds:List, Ns:List, D:KoreSort, M:Int) => cbPairsOk(Ds, Ns, D, .Set, 0, M)
+    requires sortVarsOf(D) ==K .Set
+  rule cbBodyOk(_, _, _, _) => false [owise]
   // the disjuncts: \or flattened at any number of operands and any nesting
   rule cbDisj(\or { _:KoreSort } ( Ps:KorePatterns )) => cbDisjs(Ps)
   rule cbDisj(P:KorePattern) => ListItem(P) [owise]
   rule cbDisjs(.KorePatterns) => .List
   rule cbDisjs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => cbDisj(P) cbDisjs(Ps)
   // each disjunct \equals{D, _}(Xi:D, Xj:D) with i < j, each pair once; then every pair is met
-  rule cbPairsOk(.List, _, _, Ps:Set, M:Int) => size(Ps) ==Int (M *Int (M -Int 1)) /Int 2
-  rule cbPairsOk(ListItem(\equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'ElemVar`(Y:KoreId, D) )) Ds:List, Xs:List, D, Ps:Set, M:Int)
-    => cbPairsOk(Ds, Xs, D, Ps |Set SetItem(cbPr(cbIdx(Xs, X, 0), cbIdx(Xs, Y, 0))), M)
-    requires cbIdx(Xs, X, 0) >=Int 0 andBool cbIdx(Xs, X, 0) <Int cbIdx(Xs, Y, 0)
-             andBool notBool (cbPr(cbIdx(Xs, X, 0), cbIdx(Xs, Y, 0)) in Ps)
-  rule cbPairsOk(_, _, _, _, _) => false [owise]
+  // (the pairs met are distinct, so their count is the Set's size; at M(M - 1)/2 every pair is met)
+  rule cbPairsOk(.List, _, _, _, C:Int, M:Int) => C ==Int (M *Int (M -Int 1)) /Int 2
+  rule cbPairsOk(ListItem(P:KorePattern) Ds:List, Ns:List, D:KoreSort, Ps:Set, C:Int, M:Int) => cbPairsAt(cbPairOf(P, Ns, D), Ds, Ns, D, Ps, C, M)
+  rule cbPairsOk(_, _, _, _, _, _) => false [owise]
+  rule cbPairsAt(cbPr(I:Int, J:Int), Ds:List, Ns:List, D:KoreSort, Ps:Set, C:Int, M:Int) => cbPairsOk(Ds, Ns, D, Ps |Set SetItem(cbPr(I, J)), C +Int 1, M)
+    requires notBool (cbPr(I, J) in Ps:Set)
+  rule cbPairsAt(_, _, _, _, _, _, _) => false [owise]
+  rule cbPairOf(\equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'ElemVar`(Y:KoreId, D) ), Ns:List, D)
+    => cbPr(cbIdx(Ns, X, 0), cbIdx(Ns, Y, 0))
+    requires cbIdx(Ns, X, 0) >=Int 0 andBool cbIdx(Ns, X, 0) <Int cbIdx(Ns, Y, 0)
+  rule cbPairOf(_, _, _) => cbNoPair [owise]
   rule cbIdx(.List, _, _) => -1
-  rule cbIdx(ListItem(`kore'ElemVar`(X:KoreId, _:KoreSort)) _:List, X, I:Int) => I
-  rule cbIdx(ListItem(_) Xs:List, X:KoreId, I:Int) => cbIdx(Xs, X, I +Int 1) [owise]
+  rule cbIdx(ListItem(X:KoreId) _:List, X, I:Int) => I
+  rule cbIdx(ListItem(_) Ns:List, X:KoreId, I:Int) => cbIdx(Ns, X, I +Int 1) [owise]
   // (4): n + 1 pairwise apart patterns with an element each exceed the bound n
   rule [t842-carrier-bound-nomodel]: cbOver(Sy, St, D:KoreSort, N:Int)
     => cbBest(cbAparts(D, St), cbHeads(Sy, D, St), 0, 0, N +Int 1) >Int N
@@ -5845,7 +5850,7 @@ module KORE-NATIVE
   rule cbNullaryDecl(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), D:KoreSort) => R ==K D
   rule cbNullaryDecl(_, _) => false [owise]
   rule cbAddNew(.List, L:List) => L
-  rule cbAddNew(ListItem(C) _:List, L:List) => #if C in L #then L #else ListItem(C) L #fi
+  rule cbAddNew(ListItem(C) _:List, L:List) => #if C in L:List #then L #else ListItem(C) L #fi
   // (3): the written apart pairs at D of two nullary applications
   rule cbAparts(_, .List) => .Set
   rule cbAparts(D:KoreSort, ListItem(stated(_, \not { D } ( \and { D } ( `kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns),
@@ -5863,14 +5868,14 @@ module KORE-NATIVE
   // C against each later pattern reads the pair once.
   rule cbBest(_, .List, Sum:Int, B:Int, _) => maxInt(Sum, B)
   rule cbBest(Ap, ListItem(C:KoreSymbolId) L:List, Sum:Int, B:Int, Cap:Int)
-    => cbBestAt(B <Int Cap andBool Sum +Int size(L) +Int 1 >Int B, Ap, C, L, Sum, B, Cap)
+    => cbBestAt(B <Int Cap andBool Sum +Int size(L:List) +Int 1 >Int B, Ap, C, L, Sum, B, Cap)
   rule cbBest(Ap, ListItem(_) L:List, Sum:Int, B:Int, Cap:Int) => cbBest(Ap, L, Sum, B, Cap) [owise]
   rule cbBestAt(false, _, _, _, Sum:Int, B:Int, _) => maxInt(Sum, B)
   rule cbBestAt(true, Ap, C:KoreSymbolId, L:List, Sum:Int, B:Int, Cap:Int)
     => cbBest(Ap, L, Sum, cbBest(Ap, cbPick(Ap, C, L), Sum +Int 1, B, Cap), Cap)
   rule cbPick(_, _, .List) => .List
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
-    requires cbAp(C, E) in Ap
+    requires cbAp(C, E) in Ap:Set
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
