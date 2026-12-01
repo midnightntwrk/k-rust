@@ -26,13 +26,30 @@ either the state is in the left side or it shares no element with it
 the state stays, cut by the left side, and is final: \and(c(floor(NaN)), \not(c(1.0))). Met, the step
 gives e under the predicate that the state meets the left side, and e is final
 (kk:t06-final-configuration). The two finals are one list in every model, under every reading of the
-points the run meets, so the strict end is that list.
+points the run meets but the count below, so the strict end is that list.
+The count of the c-term and of e (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore]
+(3)) selects c and e, symbol sentences at a sort other than SortK with none of the attributes it
+excludes; neither carries functional{}(), so kk:t397-functional-attribute-alone does not reach them.
+Under t400's one-value, the registry's decided default (constructor-term-value-count), the written
+one-value axioms of every c-term and of e (c3483's text) are stated (t400 [ruling.kore] (1), (4)), the
+argument above holds, and its end is the [default_end] below. Under at-least-one each keeps its
+at-least part alone and no other sentence bounds c(floor(NaN)) or e (floor's functional axiom bounds
+c's argument, not c's value at it): each may denote two elements v1 and v2, and go's step, which the
+first rule writes into the c-term, and the c-term's step, which the second rule writes into e, each
+reach v1 alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's
+t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model, and the strict
+end is open on t400. The count is asked at the end, where the cut c-term and e are final (C1).
 What this control tells. Before lane FLOATNAN kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under the
 probe t296-round-integral-nan-of-format-taken (a NaN of the operand's format, IEEE 754's propagation)
 floor(NaN) is a NaN, apart from 1.0, and the run ends at {c(floor(NaN))}.
 '''
 
 [[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '\and{SortS{}}(Lblc{}(Lblfloor{}(\dv{SortF{}}("NaN"))), \not{SortS{}}(Lblc{}(\dv{SortF{}}("1.0"))))',
   '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblfloor{}(\dv{SortF{}}("NaN"))), Lblc{}(\dv{SortF{}}("1.0")))))',

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2103-c36trace-t405-cell-map-add-instance.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text is c2100-c36trace-t405-cell-map-element-one-value's but for its rewrite axiom: XM hooked
@@ -22,9 +23,28 @@
 #   that one binding, one element, and r of it one element by r's one-value axiom. So the start has the
 #   one successor r of that map (kk:t02-step-successors [ruling.kore] (2) and (3)), and no other. No
 #   r-term is an xs-term by the apart axiom, so it is final (kk:t06-final-configuration). The right side
-#   has a value, so kk:t03-applied-rule-blocks's point is not met, and no unsettled entry bears.
+#   has a value, so kk:t03-applied-rule-blocks's point is not met, and no unsettled entry bears but the
+#   count below.
 #   The end: the one final r(xbind(1, x(1))), the one-binding map written in ../SCHEMA.md 2.3's normal
 #   form of a collection (the concatenation's operands flattened, units dropped).
+#   The count of the r- and x-terms (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+#   constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore]
+#   (3)) selects r and x, symbol sentences at sorts other than SortK with none of the attributes it excludes
+#   (xunit, xbind and xconcat, declared function{}(), it does not select), and both carry functional{}() in
+#   their declarations; the rule's right side writes both, r(xconcat(xbind(1, x(1)), M)). Under t400's
+#   one-value, the registry's decided default (constructor-term-value-count), r's and x's written one-value
+#   axioms are stated (t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's
+#   functional-axiom, the registry's decided default (functional-attribute-meaning), the attribute states
+#   one value at every argument. Under either the argument above holds, and its end is the [default_end]
+#   below. Under at-least-one and stated-laws-only together, r's and x's one-value axioms keep their
+#   at-least parts alone and no other sentence bounds x(1) or the r-term (the apart axiom states no number
+#   of them): each may denote two elements, and the start's step, which the rule writes into that r-term,
+#   reaches one of them alone in one model and both in another (as at
+#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+#   gives the finals in every model. The two points part the end only together, so the strict end is open
+#   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+#   {t397, t400}). The count is asked at the end, where the r-term is final (C1). No other unsettled entry
+#   bears.
 
 [inputs]
 DEF = { "$file" = "c2103-c36trace-t405-cell-map-add-instance.kore" }

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2056-collhide-t38-cell-ground-pattern-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped as c1985-kdcollset2-t38-cell-set-pattern's (kompileShape's marks, no-confusion and no-junk
@@ -35,8 +36,23 @@
 #   start x(2) first, and the match is of values, not of terms (rule t38-cell-ground-pattern-value).
 #   done is apart from every xs-term (its apart axiom), so neither left side holds it, and it is final
 #   (kk:t06-final-configuration). The start is not final.
-#   The end: the one final done. It rests on no open point: t207 (5) is not met, the instances being apart,
-#   and every one-value and no-confusion fact used is written.
+#   The end: the one final done. It rests on no open point but the count below: t207 (5) is not met, the
+#   instances being apart, and every one-value and no-confusion fact used is written.
+#   The count of the done-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+#   constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3))
+#   selects done, a symbol sentence at a sort other than SortK with none of the attributes it excludes, and
+#   done carries functional{}() in its declaration. Under t400's one-value, the registry's decided default
+#   (constructor-term-value-count), done's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+#   under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value. Under either the argument above holds,
+#   and its end is the [default_end] below. Under at-least-one and stated-laws-only together, done's
+#   one-value axiom keeps its at-least part alone and no other sentence bounds done (its apart axioms and
+#   S's no-junk axiom state no number of it): it may denote two elements v1 and v2, and the start's step,
+#   which the first rule writes into done, reaches v1 alone in one model and both in another (as at
+#   native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+#   gives the finals in every model. The two points part the end only together, so the strict end is open
+#   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+#   {t397, t400}). The count is asked at the end, where done is final (C1).
 #   kore.k before COLLHIDE left both ground left sides to the gate, whose unit, element and concatenation
 #   answered KK-WAVE0-S2-HOOK-LHS before any step: its gap, not a reading, so no mutant is killed here.
 

@@ -27,7 +27,24 @@ The start, the match and the step are then c1904's (kk:t38-collection-patterns [
 kk:t02-step-successors, kk:t06-final-configuration): a(t), t the list 1, 2, has one successor,
 b(1, elem(2)), which is final.
 The end: the final b(1, elem(2)), the one-item list written as its elem term (../SCHEMA.md 2.3's normal
-form of a library collection, a convention, not a ruling). No unsettled entry bears.
+form of a library collection, a convention, not a ruling).
+The count of the b-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects b,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and b carries
+functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count), b's
+written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, b's one-value axiom keeps its at-least part alone and no other sentence bounds b(1, elem(2)):
+the three added sentences are concat's, and b's no-confusion and S's no-junk axioms say which b-terms
+meet, not how many elements one denotes. It may denote two elements v1 and v2, and a(t)'s step, which
+the rule writes into b(1, elem(2)), reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern list
+gives the finals in every model. The two points part the end only together, so the strict end is open on
+both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
+{t397, t400}). The count is asked at the end, where b(1, elem(2)) is final (C1); elem's value is the
+hook's and needs none. No other unsettled entry bears.
 What this control tells. kore.k before HOOKEQC decided no such sentence (rule t34-hook-eq-order-sifted),
 and the run answered concat's KK-WAVE0-S2-HOOK-EQ: a ticket, no kill. Its mutation
 hook-eq-coll-order-ticket-kept is retired by construction (AUDIT3; MUTATIONS.toml): it could only
@@ -35,6 +52,10 @@ answer that ticket where kore.k computes a value. The control pins the sift's en
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
 ]

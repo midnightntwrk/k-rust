@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3484-unnamed-zero-own-zero.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c3483-unnamed-floor-zero-number-rule's, with the literal 0.0 in place of 1.0 in the second
@@ -21,8 +22,20 @@
 #   the state stays, cut by the left side, and is final: \and(c(floor(0.5)), \not(c(0.0))). Met, the
 #   step gives e under the predicate that the state meets the left side, and e is final
 #   (kk:t06-final-configuration). The two finals are one list in every model, under every reading of the
-#   points the run meets, so the strict end is that list. kore.k writes the state's 0.5 in its one
-#   spelling, 0.5p53x11, the same element, and the left side as the text writes it.
+#   points the run meets but the count below, so the strict end is that list. kore.k writes the state's
+#   0.5 in its one spelling, 0.5p53x11, the same element, and the left side as the text writes it.
+#   The count of the c-term and of e (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+#   constructor that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore]
+#   (3)) selects c and e, symbol sentences at a sort other than SortK with none of the attributes it
+#   excludes; neither carries functional{}(), so kk:t397-functional-attribute-alone does not reach them.
+#   Under t400's one-value, the registry's decided default (constructor-term-value-count), the written
+#   one-value axioms of every c-term and of e are stated (t400 [ruling.kore] (1), (4)), the argument above
+#   holds, and its end is the [default_end] below. Under at-least-one each keeps its at-least part alone
+#   and no other sentence bounds c(floor(0.5)) or e: each may denote two elements v1 and v2, and go's step,
+#   which the first rule writes into the c-term, and the c-term's step, which the second rule writes into e,
+#   each reach v1 alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart;
+#   a8's t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model, and the
+#   strict end is open on t400. The count is asked at the end, where the cut c-term and e are final (C1).
 #   What this control tells. A zero against a zero of its own format is the class branch where the class
 #   leaves the verdict to which member the value is (rule t423-unnamed-inspected-which, by way of
 #   t143-unnamed-zero-class-apart; lane UNNAMEDDATA, measured by lane FLOATNAN). Taken apart (mutation
