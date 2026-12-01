@@ -3180,19 +3180,32 @@ impl Term {
     /// ([`head::ReadingPair::separates`]): `f(1, k1)` and `f(2, k2)` are apart by their first
     /// arguments, with no reading, and so are `f(1, 0.0)` and `f(2, -0.0)`. Where the search met
     /// several, the one a reading may separate is asked.
+    ///
+    /// A pair separated by the reading taken is lifted to the terms as any other apart pair
+    /// is, by the search run again with that reading taken ([`TAKEN_READING`]): through each
+    /// application pair above it, which may ask its own reading (`lifts_apart_argument`), and
+    /// with the ground of each free constructor decomposition it passes
+    /// ([`head::Apart::through_argument`]). `c(0.0)` and `c(-0.0)` are apart only where the
+    /// work takes `written-sign` and, where `c`'s injectivity rests on `constructor{}()` alone,
+    /// kk:t396's reading too: the route the second search returns carries that ground, which
+    /// its reader asks ([`head::ConstructorGround::separates`]).
     #[must_use]
     pub(crate) fn apart_with(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        let outer = READING_PAIR.replace(None);
-        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
-        let pair = READING_PAIR.replace(outer);
-        found.or_else(|| {
-            pair.and_then(head::ReadingPair::separates)
-                .map(head::Apart::of_reading_pair)
-        })
+        let pair = match self.apart_reading_free_or_pair(other, injections) {
+            Ok(apart) => return Some(apart),
+            Err(pair) => pair?,
+        };
+        let read = pair.separates()?;
+        let outer_pair = READING_PAIR.replace(None);
+        let outer_taken = TAKEN_READING.replace(Some((pair, read)));
+        let lifted = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        TAKEN_READING.set(outer_taken);
+        READING_PAIR.set(outer_pair);
+        lifted
     }
 
     /// [`Self::apart_with`] without a reading: a pair whose separation rests on one
@@ -3216,8 +3229,12 @@ impl Term {
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Result<head::Apart, Option<head::ReadingPair>> {
+        // A search nested in another's (through its injection callback) takes no reading the
+        // outer one took, and leaves the outer one's pair as it was.
         let outer = READING_PAIR.replace(None);
+        let outer_taken = TAKEN_READING.replace(None);
         let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        TAKEN_READING.set(outer_taken);
         let pair = READING_PAIR.replace(outer);
         found.ok_or(pair)
     }
@@ -4549,6 +4566,11 @@ std::thread_local! {
     /// leaves to the end of the search.
     static READING_PAIR: std::cell::Cell<Option<head::ReadingPair>> =
         const { std::cell::Cell::new(None) };
+    /// The route whose reading the innermost [`Term::apart_with`] on this thread took, with the
+    /// evidence, while it searches again to lift a pair of that route to its terms: such a pair
+    /// is then apart ([`head::Apart::of_reading_pair`]).
+    static TAKEN_READING: std::cell::Cell<Option<(head::ReadingPair, head::PairRead)>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// What one pair of [`Term::apart_with`]'s search decides at its roots.
@@ -4747,6 +4769,11 @@ fn apart_step<'t>(
             .map_or_else(
                 || {
                     if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
+                        if let Some((taken, read)) = TAKEN_READING.get()
+                            && taken == pair
+                        {
+                            return ApartStep::Apart(head::Apart::of_reading_pair(read));
+                        }
                         READING_PAIR
                             .set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
                     }
@@ -7249,6 +7276,58 @@ mod tests {
                 scope.readings(),
                 vec![ParameterReading::of(point, WRITTEN_SIGN)]
             );
+        }
+    }
+
+    /// A pair separated by a reading below a free constructor's decomposition is lifted with
+    /// that decomposition's ground: `c(0.0)` and `c(-0.0)` are apart where the work takes
+    /// `written-sign` and `c`'s injectivity, which for a `c` a written equation equates with a
+    /// variable rests on `constructor{}()` alone (kk:t396-ctor-attribute-alone (4) holds only
+    /// where no sentence equates its terms), so its reader asks kk:t396's reading too. The
+    /// contrast differs only in that cause: a free `c` no sentence equates is injective in
+    /// every reading, and the pair reads `written-sign` alone.
+    #[test]
+    fn a_reading_pair_below_a_decomposition_keeps_the_decomposition_ground() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            WRITTEN_SIGN,
+        };
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |source: &str| Term::domain_value_of(DomainKind::Float, float_sort, source);
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        let free = Symbol::constructor("c", vec![float_sort], Sort::simple("C"));
+        let mut equated = free.clone();
+        equated.attributes.equated_with_variable = true;
+        let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let attribute = CONSTRUCTORS_UNLESS_EQUATED;
+        for (symbol, ground, readings) in [
+            (
+                equated,
+                head::ConstructorGround::AttributeOnly,
+                vec![attribute, sign],
+            ),
+            (free, head::ConstructorGround::ReadingFree, vec![sign]),
+        ] {
+            let symbol = Arc::new(symbol);
+            let of = |source: &str| {
+                Term::application(Arc::clone(&symbol), Vec::new(), vec![float(source)])
+            };
+            let (left, right) = (of("0.0"), of("-0.0"));
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            // A reader that keeps only the yes or no asks the route's ground.
+            assert!(crate::definedness::terms_apart_read(None, &left, &right));
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), readings, "{ground:?}");
+            let apart = left
+                .apart_with(&right, &undecided)
+                .expect("apart under written-sign");
+            assert_eq!(apart.constructor_ground(), Some(ground));
+            drop(scope);
+            // The search asks the pair's reading before its reader asks the ground, so a strict
+            // run stops at the pair's.
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!crate::definedness::terms_apart_read(None, &left, &right));
+            assert_eq!(scope.opened(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN));
         }
     }
 
