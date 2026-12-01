@@ -542,10 +542,10 @@ reason = "k(a) = e makes the start e k(a)'s element, so it steps to c, and wheth
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "\\not(\\not(b)) is b's element, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = \\not(\\not(b)) (rule t12-ctor-equation-read), whose value it does not evaluate (KK-WAVE0-S2-CONNECTIVE, a connective ev does not read; KK-EQ-S1 before KDRENAME2), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+ticket = "KK-WAVE0-S2-CONNECTIVE"
+reason = "\\not(\\not(b)) is b's element, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = \\not(\\not(b)) (rule t12-ctor-equation-read), whose value it does not evaluate (KK-WAVE0-S2-CONNECTIVE, a connective ev does not read; KK-EQ-S1 before KDRENAME2), and since CTORPREM the premise's answer stands (rule t12-ctor-premise-undecided, k-rust-a8's ruling of 2026-12-02), so kore.k answers that ticket; from READCTOR5 to CTORPREM k(b) stood (rule t12-ctor-equation-undecided) and the split gate answered KK-WAVE0-L3-UNSTATED at k(a)'s left side (rule t423-condnf-ctor-combined, READCTOR6). Measured: krust 48414cea98 krun of CTORPREM's kore.k plus answer.ts"
 
 [[waiver]]
 check = "expectation"
@@ -562,6 +562,29 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "no sentence fixes f()'s value, so whether k(b) is k(a)'s element is a fact the theory does not decide and the default end is the conditioned list of k(b) cut by k(a) and c under their meet (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = f() (rule t12-ctor-equation-read), and f() is t13's rest, a request for a reading (rule t13-rest), so k(b) stands (rule t12-ctor-equation-undecided) and k(a)'s left side is undecided at it; its split gate counts the equation, which may bear on that fact, among the unread, and it applies k and a, so kore.k answers KK-WAVE0-L3-UNSTATED at that split (rule t423-condnf-ctor-combined, READCTOR6)"
+
+# CTORPREM (k-rust-a8's ruling of 2026-12-02, binding: an undecided premise of a constructor equation
+# is never "does not apply"). c4340: the premise's evaluation meets a sentence no reader takes
+# (\not(\not(\equals(f(a), c))) beside f(a) = b), whose meaning leaves the text no model; kore.k answers
+# the premise's ticket (rule t12-ctor-premise-undecided) until it reads the form. c4341: the premise
+# b = d is a fact no sentence states; the end is t423 (5)'s conditioned list, which kore.k does not
+# write from inside an evaluation, so it answers the fact's ticket. `reaches` by krust 48414cea98 krun
+# of this branch's kore.k plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4340-ctorprem-unread-not-premise-no-model/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-OFF-FORM"
+reason = "q, \\not(\\not(\\equals(f(a), c))), states f(a) = c beside e's f(a) = b, b and c apart, so the text has no model (t836 (e); end.toml's argument); no reader of kore.k takes q's form, so at the constructor equation's premise f(a) answers KK-EQ-OFF-FORM (rule unreadeq-covered-ticket), and the premise's answer stands (rule t12-ctor-premise-undecided)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4341-ctorprem-unstated-premise-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the premise b = d at the start k(b) is a fact the theory does not decide, so the default end is t423 (5)'s list conditioned on \\ceil(\\and(b, d)) (end.toml's argument); kore.k writes no conditioned end from inside an evaluation, so the premise's answer, the missing fact's ticket, stands (rule t12-ctor-premise-undecided)"
 
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
