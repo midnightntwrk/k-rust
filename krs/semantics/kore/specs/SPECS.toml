@@ -73,7 +73,7 @@ regenerate = [
   "curl -L -o specs/local/rfc8259/rfc8259.txt https://www.rfc-editor.org/rfc/rfc8259.txt, then check sha256 against this row; a different hash means the lines the entries quote must be read again.",
 ]
 cited_as = "lines of the .txt copy"
-quoted_by = ["kk:t475-json-string-conversions", "kk:t805-json-valid-text-edges"]
+quoted_by = ["kk:t475-json-string-conversions", "kk:t805-json-valid-text-edges", "kk:t838-string2json-valid-text-grammar"]
 
 [[spec]]
 name = "ecma-404-2nd"
@@ -86,7 +86,7 @@ regenerate = [
   "curl -L -o specs/local/ecma-404-2nd/ECMA-404_2nd_edition_december_2017.pdf https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
 cited_as = "page, clause: the printed page number (the PDF page is 8 more; the front matter, cover to Introduction, is PDF pages 1-8) and the clause number, the clauses having no numbered paragraphs (\"3 clause 4\"); a paragraph within a clause is counted from 1 where needed (\"1 clause 1 par 2\")"
-quoted_by = ["kk:t475-json-string-conversions", "kk:t805-json-valid-text-edges"]
+quoted_by = ["kk:t475-json-string-conversions", "kk:t805-json-valid-text-edges", "kk:t838-string2json-valid-text-grammar"]
 
 [[spec]]
 name = "unicode-18.0.0"

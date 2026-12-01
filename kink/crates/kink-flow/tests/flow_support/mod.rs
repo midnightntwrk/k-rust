@@ -105,6 +105,7 @@ pub fn corpus_run(manifest: &Path, mutations: &Path) -> (Value, bool) {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     )
 }

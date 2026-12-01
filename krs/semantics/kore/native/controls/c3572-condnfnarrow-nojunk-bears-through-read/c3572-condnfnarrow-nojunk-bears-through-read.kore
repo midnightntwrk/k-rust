@@ -1,0 +1,30 @@
+[]
+module C3572-CONDNFNARROW-NOJUNK-BEARS-THROUGH-READ
+  sort SortA{} []
+  sort SortD{} []
+  sort SortK{} []
+  // no symbol but p carries an attribute; p is a function
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortA{} []
+  symbol Lbld1{}() : SortD{} []
+  symbol Lbld2{}() : SortD{} []
+  symbol Lblc{}() : SortK{} []
+  symbol Lblk{}(SortA{}) : SortK{} []
+  symbol Lblp{}(SortD{}) : SortK{} [function{}()]
+  // a, b, d1, d2, c and each k(X) denote exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbld1{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbld2{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblk{}(X:SortA{}))) []
+  // c is apart from every k-term
+  axiom{} \not{SortK{}} (\and{SortK{}} (Lblc{}(), Lblk{}(X:SortA{}))) []
+  // read: two equalities of p, each at an application of p
+  axiom{R} \equals{SortK{}, R} (Lblp{}(Lbld1{}()), Lblk{}(Lbla{}())) []
+  axiom{R} \equals{SortK{}, R} (Lblp{}(Lbld2{}()), Lblk{}(Lblb{}())) []
+  // unread: the no-junk sentence at D whose one generator is d1, at D, applying neither k nor a nor b
+  axiom{} \or{SortD{}} (Lbld1{}(), \bottom{SortD{}}()) [constructor{}()]
+  // k(a) steps to c; the start is k(b)
+  axiom{} \rewrites{SortK{}} (Lblk{}(Lbla{}()), Lblc{}()) []
+endmodule []

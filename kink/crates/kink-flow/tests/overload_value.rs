@@ -102,6 +102,7 @@ fn search(manifest: &Path, mutations: &Path) -> Value {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     );
     assert!(ok, "{document:#}");

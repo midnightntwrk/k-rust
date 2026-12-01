@@ -44,6 +44,7 @@ pub use manifest::{
     CAMPAIGN_MANIFEST_VERSION, CampaignManifest, ManifestError, ManifestInput, ManifestOperator,
     MultiManifestInput, OperatorId, campaign_manifest, campaign_manifest_multi,
     campaign_manifest_multi_with_budget, campaign_manifest_multi_with_options, same_admission,
+    with_start_readings,
 };
 pub use plan::{BudgetMutants, CampaignPlan, CampaignPlanError, campaign_plan};
 mod report;
