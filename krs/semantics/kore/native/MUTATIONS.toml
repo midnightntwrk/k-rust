@@ -5938,3 +5938,11 @@ misunderstanding = "KEYSORDER5's reading of a text that declares two or more sym
   file = "kore.k"
   find = '''rule [t841-range-one-injection-unstated]: rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketUnstated()))'''
   replace = '''rule [t841-range-one-injection-unstated]: rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))'''
+
+[[mutation]]
+id = "t841-inj-ctor-apart-any-injection-taken"
+misunderstanding = "kk:t401-inj-ctor-distinct (1) is read at every symbol that carries sortInjection{}(), whatever the text declares beside it (kore.k before INJAPART): an injection at S', S against a symbol the scope test selects at S' < S is apart even where the text declares two or more such symbols. Against kk:t841-several-sort-injections [ruling] (4): which of several sortInjection{}() symbols t401's convention is about is unstated (K's account speaks of one injection, and no sentence says which symbol carrying the attribute it is), so the convention adds no sentence at any of them there and the apartness is the unstated fact's, t423's conditioned end (t841 [ruling] (8), [ruling.kore] (2); a8 2026-12-02, INJAPART). The edit makes rule [t841-inj-ctor-apart-unstated] answer noWhy, the apartness. native/controls/c4137-injapart-two-injections-ctor kills it by value: c444's text with inj declared before inj2 and the subsort axiom of S < T written with inj2, r: d => c, the start inj2{S,T}(a); under t841 (4) the end is the two conditioned finals, the start where it shares no element with d and c where it does; taken, d and inj2(a) are apart, r does not apply, and the end is {inj2{S,T}(a)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t841-inj-ctor-apart-unstated]: apartInjSym(Fa, F:KoreSymbolId, G:KoreSymbolId, severalSyms) => apartWhy(Fa, F, G)'''
+  replace = '''rule [t841-inj-ctor-apart-unstated]: apartInjSym(_, _, _, severalSyms) => noWhy'''
