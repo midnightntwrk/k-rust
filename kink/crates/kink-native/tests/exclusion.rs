@@ -685,6 +685,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // (b65915e6 -> fb83d165): `chosen_value`'s two Float fallthrough arms
     // (`float::mixed_destination`, `float::signed_zeros`) are gone with their helpers and
     // classes, and its fallthrough is `_ => None` (`K_RUST_MIN_MAX_HOOKS`); no other arm changed.
+    // INTEG8 (a0fd1509 -> 1f4f3627): ONEVALUE's signature and T523MINMAX's removed arms where
+    // both land; no other arm changed.
     let digests = [("chosen_value", chosen), ("BinaryOperation::of", of)]
         .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -692,7 +694,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "fb83d165d2520676d54b72e67188d9e3a6f15b9319e63d4f9aeda013da63c68a".to_owned()
+                "1f4f3627b8ba1991083d1f6cc02bcc33bfbd51bac194ea7323d0ea7d4cbcca2e".to_owned()
             ),
             (
                 "BinaryOperation::of",
