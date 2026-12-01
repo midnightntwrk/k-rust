@@ -1596,10 +1596,12 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a reading that is not the default's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, single, [reading("second", nomodelEnd)]), "refused"],
     // TAKEN_NOMODEL: a reading's end may name its own id in nomodel (a default-mode end names an
     // entry, so the two differ), never another reading's
-    ["a reading's nomodel names its own id", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#first" })]), "mismatch:first"],
-    ["a reading's nomodel names another reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#second" })]), "refused"],
-    ["an alias's nomodel names its target", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [{ name: "first", same_as: "kk:t92-fixture#maps", kore: { end: { nomodel: "kk:t92-fixture#maps" } } }]), "mismatch:first"],
-    ["a default_end's nomodel names a reading", entryOf(openOwn, { nomodel: "kk:t90-fixture#first", readings: { "fixture-point": "first" } }, single, [reading("first", nomodelEnd)]), "refused"],
+    ["a reading's nomodel names its own id", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: ["kk:t90-fixture#first"] })]), "mismatch:first"],
+    ["a reading's nomodel names another reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: ["kk:t90-fixture#second"] })]), "refused"],
+    ["an alias's nomodel names its target", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [{ name: "first", same_as: "kk:t92-fixture#maps", kore: { end: { nomodel: ["kk:t92-fixture#maps"] } } }]), "mismatch:first"],
+    // NOMODEL_SET: at an entry's end too, the plain string is refused (the earlier spelling)
+    ["an entry reading's nomodel as a plain string", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#first" })]), "refused"],
+    ["a default_end's nomodel names a reading", entryOf(openOwn, { nomodel: ["kk:t90-fixture#first"], readings: { "fixture-point": "first" } }, single, [reading("first", nomodelEnd)]), "refused"],
     // DEFAULT_END_POLICY: the policy's own name is unchecked, whatever its picks' ends; another
     // name is refused, and so is a policy's name at a default of one reading.
     ["a policy: its own name", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "unchecked"],
