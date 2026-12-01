@@ -1574,7 +1574,10 @@ module KORE-NATIVE
   // symOrderKey, a key no KORE name is (as cellsKey and mintLitsKey), so every Facts and Ctx that
   // holds the attributes holds it, and no Facts gains an argument. A fold whose result is the same
   // for every visit order (an orBool, a |Set union, an update of each key's own entry) reads it
-  // through symIds; a fold whose result depends on the order does not, and stays on keys_list.
+  // through symIds. A fold whose result could depend on the order is made not to (KEYSORDER5: an
+  // exact count, finBest; a count of the sortInjection{}() symbols, injSymIn), and visits it too: no
+  // fold of kore.k's own reads keys_list; only the text's own applications of MAP.keys_list and
+  // RANGEMAP.keys_list are read as hooks (sections 12, 12b).
   syntax KItem ::= "symOrderKey" [symbol(symOrderKey)]
   syntax Map  ::= withSymOrder(Map, List)  [function, total, symbol(withSymOrder)]   // attributes, the scope's sentences
   syntax List ::= symIdsOf(List, Set)      [function, total, symbol(symIdsOf)]       // the sentences to read, the names met
@@ -2812,13 +2815,16 @@ module KORE-NATIVE
   // The rule below is the equal-rank case of two Whys neither unsupported (rank 3) nor openAt (rank
   // 1), which the four rules above take: both of rank 0, why(A) with A of another form. It is not
   // reached from the matcher's merges (KEYSORDER5, k-rust-a8's ruling of 2026-12-01: mergeSub and
-  // merged at equal rank must be commutative). Their Whys come from a match's undecided(A) and from
-  // valuesIn's facts, and every Why and undecided the matcher builds is written why(openAt(..)),
-  // why(unsupported(..)), undecided(unsupported(..)) or with silentAnswer(), itself unsupported(..);
-  // every other why(A) or undecided(A) carries an A taken from one of those (worse, mAdd, headsApart,
-  // argsDone, andDone, collDone, litMatch, fnBoundSome, substHead, rmGuardBy keep or pass one on).
-  // So at equal rank the merges meet two unsupported answers (the lesser ticket) or two open sets
-  // (their union), each commutative, never this rule.
+  // merged at equal rank must be commutative). mergeSub's Whys come from what addMatch, conflict and
+  // valuesIn feed it: a match's undecided(A) and the facts' Whys. Every Why and undecided the
+  // matcher and the facts build is written why(openAt(..)), why(unsupported(..)),
+  // undecided(unsupported(..)) or with silentAnswer(), itself unsupported(..); every other why(A) or
+  // undecided(A) they build carries an A taken from one of those (worse, mAdd, headsApart, argsDone,
+  // andDone, collDone, litMatch, fnBoundSome, substHead, rmGuardBy keep or pass one on). So at equal
+  // rank mergeSub meets two unsupported answers (the lesser ticket) or two open sets (their union),
+  // each commutative, never this rule. (Outside the matcher, reqStopBy turns any evStop(A) of a
+  // requires clause into undecided(A), and relevantWhy folds those by worse: two such A of rank 0,
+  // two unwritable(..), would meet this rule there, the same in either order.)
   rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketUnbuilt())) #fi [owise]
 
   syntax Why ::= oneValueWhy(Facts, KoreSymbolId)            [function, total, symbol(oneValueWhy)]
@@ -4091,7 +4097,9 @@ module KORE-NATIVE
   // head left in P cannot exceed B (no set below it counts more), or where B has reached Cap: so
   // the search is exact up to Cap, and its answer is a maximum over all the sets, one for every
   // order of the list. apartWhy is symmetric (dpair is recorded both ways, section 3; ctorApart and
-  // ovlBoth test both symbols alike), so testing D against each later head reads the pair once.
+  // ovlBoth test both symbols alike), so testing D against each later head reads the pair once. At
+  // Bool (Cap 3) the search stops at any three; at MInt{N} Cap does not bound its depth, and over many
+  // heads whose apart graph is sparse it may meet exponentially many sets (none of the corpus's).
   rule finBest(_, .List, Sum:Int, B:Int, _) => maxInt(Sum, B)
   rule finBest(Fa, ListItem(D:KoreSymbolId) L, Sum:Int, B:Int, Cap:Int)
     => finBestAt(B <Int Cap andBool finCap(Sum +Int finSum(Fa, ListItem(D) L, Cap), Cap) >Int B, Fa, D, L, Sum, B, Cap)
@@ -7823,6 +7831,13 @@ module KORE-NATIVE
     requires evRank(evNoModelAt(T1)) ==Int evRank(evNoModelAt(T2)) andBool T2 <String T1
   rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires evRank(evNoModelAt(T)) ==Int evRank(evNoModel)
   rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires evRank(evNoModel) ==Int evRank(evNoModelAt(T))
+  // The rule below keeps the first operand of two others of one rank. It is not reached from the
+  // matcher's merge merged (bindBy's, KEYSORDER5, k-rust-a8's ruling of 2026-12-01): merged adds,
+  // through jAnd, the stops evStop(A) of a match's undecided(A), A an openAt(..) or unsupported(..)
+  // (worse's note, section 3), which evRank alone puts at 2 and 5. J's own stop at one of those ranks
+  // is then of the same form (rank 5 is evStop(unsupported(..)) only, rank 2 evStop(openAt(..))
+  // only), so an equal-rank meet there takes the least ticket or the union of the open sets above,
+  // each commutative, never this rule.
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
