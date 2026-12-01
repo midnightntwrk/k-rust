@@ -361,8 +361,8 @@ misunderstanding = "k-rust-a8's ruling (b) on KDT691K is taken at a symbol head 
 #   (&&C, lesserTicket) with another construct's ticket or t481's partial; at a rewrite axiom at a
 #   sort with no sort variable, a lazy stop, left out of the theory and bearing only where the run
 #   reads that sort, where it is again the ticket. No reading of the stop gives a value or a no
-#   model, so no site exists where it changes a value: it can only change which ticket is answered;
-#   unkillable by value by construction. Its PREMISES.toml row (validity) went with it.
+#   model, so no site exists where it changes a value: it can only change which ticket is answered,
+#   or give the run's value against kore.k's ticket (below); unkillable by value by construction. Its PREMISES.toml row (validity) went with it.
 #   The step left unstated (AUDIT, checked against kore.k section 15, axiomRead and lazyRead,
 #   2026-12-01): where the run does not read S, the lazy branch drops the stopped \rewrites{S}
 #   axiom, which kore.k keeps expanded, so the mutant's answer is the run's own value. It is the
