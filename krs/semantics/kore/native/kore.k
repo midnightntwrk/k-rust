@@ -7886,6 +7886,10 @@ module KORE-NATIVE
   //     stands (rule [worseev-other-id-not-text]).
   //     The same id at a tie (rule [t836-apart-tie-no-model], section 6): the members' values
   //     judged apart over the facts, as above: the ticket stands.
+  //     The same id at an empty value (rules [t836-empty-tie-no-model] and
+  //     [t836-empty-beside-written-one-value], section 6, emptyAt): read from the written one-value
+  //     sentences and the right sides' forms, but on the walk's order and numbers as above: the
+  //     ticket stands (rank 4).
   //   - kk:t210-eq-several-owise (rule [t210-owise-tie-no-model], section 6): two owise equations'
   //     values judged apart over the facts, as t836's are: the ticket stands.
   //   - evOfEnd(noModelEndAt(Ids)) (classesAt, section 7): a fork whose every class ended in a
@@ -8494,8 +8498,71 @@ module KORE-NATIVE
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
-    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(noneNonExec(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, memberVals(Cx, Sg, Stk, Ms))))
+    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(noneNonExec(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms,
+         emptyAt(noneNonExec(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, F, Ms, memberVals(Cx, Sg, Stk, Ms)))))
     requires Ms =/=K .List
+  // An empty value at the least number (SINGLESB, for k-rust-a8's NOMODELSET ruling of 2026-12-01 at
+  // c3990's classes): kk:t836-written-facts-no-denotation [ruling], settled, states two no models of
+  // this shape, each from the definition of a model alone (introduction-to-matching-logic.tex:704-713):
+  //   - clause (a') (its reason (4a')): two equations of one number that both apply at the argument,
+  //     one stating the application to denote nothing because its right side denotes nothing by its
+  //     own form (\bottom, or its \and with \top: kk:t128-eq-rhs-bottom; rhsNothing), the other
+  //     stating it to be a set that a written one-value sentence gives an element. No set is both
+  //     empty and non-empty. Read where the members' values met as no model (memberVals, meetJd's
+  //     jFails), some member's right side is empty by its form, and some member's value is one term
+  //     every application of which has a written one-value sentence at every argument (writtenSome:
+  //     F in Fu, factOf's first two rules; its at-least part stands under each reading of
+  //     kk:t400-ctor-functional, so the clause rests on no reading). Rule t836-empty-tie-no-model.
+  //   - clause (c) (its reason (6)): the members of the least number all state the application to
+  //     denote nothing by their right sides' form (allRhsNothing; the value is the empty set), and the
+  //     application's symbol has a written one-value sentence at every argument (F in Fu). Rule
+  //     t836-empty-beside-written-one-value.
+  // Both are narrowed as the reason narrows them: the members are of one number after t12's
+  // restriction (the walk's least number), none is non-executable (noneNonExec: a tie that needs
+  // that mark's reading is kk:t214-eq-nonexec-owise's point, and t836 (8) never names t836 under
+  // t214's outside-order). Not read here (the run keeps evNoModel, the interim KK-EQ-NO-MODEL, or
+  // the empty value as before): an empty value by any other producer (an ensures, an inner
+  // application with no value), and a one value or an element from any basis but a written
+  // sentence (kk:t400-ctor-functional's default, functional{}() alone, total{}(),
+  // kk:t465-total-with-function, which t836 (6) leaves to the entry that states the one value).
+  syntax EvRes ::= emptyAt(Bool, Ctx, Map, List, KoreSymbolId, List, EvRes) [function, total, symbol(emptyAt)]
+                 | emptyTieBy(Bool)                                          [function, total, symbol(emptyTieBy)]
+                 | emptyOneBy(Bool)                                          [function, total, symbol(emptyOneBy)]
+  syntax Bool ::= rhsNothing(KorePattern)                        [function, total, symbol(rhsNothing)]
+                | anyRhsNothing(List)                            [function, total, symbol(anyRhsNothing)]
+                | allRhsNothing(List)                            [function, total, symbol(allRhsNothing)]
+                | anyWrittenSome(Ctx, Map, List, List)           [function, total, symbol(anyWrittenSome)]
+                | writtenSomeVal(Facts, EvRes)                   [function, total, symbol(writtenSomeVal)]
+                | writtenSome(Facts, KorePattern)                [function, total, symbol(writtenSome)]
+                | writtenSomeAll(Facts, KorePatterns)            [function, total, symbol(writtenSomeAll)]
+                | writtenOne(Facts, KoreSymbolId)                [function, total, symbol(writtenOne)]
+  rule emptyAt(true, Cx, Sg, Stk, _, Ms:List, evNoModel) => emptyTieBy(anyRhsNothing(Ms) andBool anyWrittenSome(Cx, Sg, Stk, Ms))
+  rule emptyAt(true, Cx, _, _, F:KoreSymbolId, Ms:List, vals(.List)) => emptyOneBy(allRhsNothing(Ms) andBool writtenOne(cxFa(Cx), F))
+  rule emptyAt(_, _, _, _, _, _, E) => E [owise]
+  rule [t836-empty-tie-no-model]: emptyTieBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))
+  rule emptyTieBy(false) => evNoModel
+  rule [t836-empty-beside-written-one-value]: emptyOneBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))
+  rule emptyOneBy(false) => vals(.List)
+  rule rhsNothing(\bottom { _:KoreSort } ( )) => true
+  rule rhsNothing(\and { _:KoreSort } ( `kore'Patterns`(\bottom { _:KoreSort } ( ), `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => true
+  rule rhsNothing(_) => false [owise]
+  rule anyRhsNothing(.List) => false
+  rule anyRhsNothing(ListItem(mem(_, Q:KorePattern)) Ms) => rhsNothing(Q) orBool anyRhsNothing(Ms)
+  rule anyRhsNothing(_) => false [owise]
+  rule allRhsNothing(.List) => true
+  rule allRhsNothing(ListItem(mem(_, Q:KorePattern)) Ms) => rhsNothing(Q) andBool allRhsNothing(Ms)
+  rule allRhsNothing(_) => false [owise]
+  rule anyWrittenSome(_, _, _, .List) => false
+  rule anyWrittenSome(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms)
+    => writtenSomeVal(cxFa(Cx), oneOf(Cx, memberVal(Cx, Sg, Stk, Th, Q))) orBool anyWrittenSome(Cx, Sg, Stk, Ms)
+  rule anyWrittenSome(_, _, _, _) => false [owise]
+  rule writtenSomeVal(Fa, vals(ListItem(V:KorePattern))) => writtenSome(Fa, V)
+  rule writtenSomeVal(_, _) => false [owise]
+  rule writtenSome(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => writtenOne(Fa, G) andBool writtenSomeAll(Fa, Ps)
+  rule writtenSome(_, _) => false [owise]
+  rule writtenSomeAll(_, .KorePatterns) => true
+  rule writtenSomeAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => writtenSome(Fa, P) andBool writtenSomeAll(Fa, Ps)
+  rule writtenOne(facts(Fu, _, _, _, _), F:KoreSymbolId) => F in Fu
   // A tie of apart values (NOMODELSET, k-rust-a8's ruling of 2026-12-01 at c129's class at 50):
   // kk:t836-written-facts-no-denotation [ruling], clause (a): "two equations of one priority that
   // both apply at an argument and state two values the text makes apart" leave the application no
@@ -8504,8 +8571,9 @@ module KORE-NATIVE
   // members of the least number are two or more, none of the equations at that number is
   // non-executable (noneNonExec: a tie that needs the reading of non-executable{}() is
   // kk:t214-eq-nonexec-owise's point, which t836 (4a') narrows away), each member states exactly
-  // one element (eachOneElement: a member's own right side of two values or none is t836's (b) or
-  // (a') form, which kore.k does not name yet), and oneOf gives evNoModel (the elements apart,
+  // one element (eachOneElement: a member's own right side of two values is t836's (b) form, which
+  // kore.k does not name yet; one of none is its (a') form, named by emptyAt, above, where the empty
+  // value is the right side's form and the other's element is written), and oneOf gives evNoModel (the elements apart,
   // twoValues), the no model is t836's: evNoModelAt(SetItem(kk:t836-written-facts-no-denotation)).
   // It reads the result of the owise tie below, so a tie of owise equations alone is t210's
   // (owiseTie names it first, and the result is then no value set); every other tie keeps its
