@@ -2367,15 +2367,57 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 #   t481-least-fixpoint-taken's retirement; for a8 to confirm). Its one edit turned decVal's rule for a
 #   collection operand whose value is a collection term (kore.k section 12: dec(K, Cx, Sg, Stk, Th, V)
 #   where collTermAt(K, Cx, V)) into decStop(evStop(unsupported(ticketCollArg()))), and its only
-#   kill, native/controls/c249-collslice-list-step, was the end b(k(2), 2) against that ticket. Where
-#   the rule applies, every reader of the Dec either passes the stop on (lookupBy, listBy, pushBy,
-#   inBy, rmBy, rmStand, rmTwo, rmRemAll, rmDecEnd, updAllAt, standing, substMap; rmChDiffSide as
-#   rmChUnknown, an undecided answer of the same ticket; with another stop, worseEv's
-#   worse of the two: still a ticket), or meets an operand with no value (concatDec's and decsStep's
-#   decNone, listBy's argNone), where kore.k's value is none as well whatever the term read, or
-#   (rmGuardBy) answers the head's own oneValueWhy, which is noWhy, as kore.k's, or a ticket. So on
-#   every input the mutant agrees with kore.k or answers a ticket: it never gives a value or a no
-#   model kore.k does not, and no value can kill it (a8's OVERASK ruling). It named no reading: the
+#   kill, native/controls/c249-collslice-list-step, was the end b(k(2), 2) against that ticket.
+#   AUDIT11 restated the argument from every consumer (2026-12-02), read rule by rule in kore.k.
+#   (i) Where the edit's Dec goes. decVal is called only by dec (its owise rule) and by decHead's
+#   roleOther rule, so the edited answer reaches exactly dec's callers: standing (collAt's owise rule),
+#   lookupDec/lookupBy (MAP.lookup), concatDec (dec's own concatenation, either operand), listBy
+#   (listAt), pushBy, updAllAt (LIST.updateAll's source), sizeMIntBy, inBy, decsOf -> decsJoin/decsStep
+#   -> queryBy (queryAt), rmRemAll's Set place (RANGEMAP.removeAll), choiceDec/choiceBy and
+#   listingDec/listingBy; keptOf and decResids wrap lookupDec, queryDecs, choiceDec and listingDec.
+#   The other readers of a Dec never receive it, read from their rules: rmStand and rmBy (rmAt passes
+#   them rmDec's Dec); rmCat, rmElem, rmRange, rmBounds, rmRemD, rmTwo, rmRemAll's map place, rmMerge,
+#   rmListBy, rmChoiceBy, rmSizeBy, rmDiff, rmDiffNext, rmDiffCons, rmDiffOut, rmInclBy, rmDecEnd,
+#   rmChAppOf and rmChDiffSide (rmDec's, or rmDiff's over rmDec's items; rmDec reads a value through
+#   rmDecVal and rmDecTerm, back to rmDec, never decVal); rmGuardBy, rmChGuardBy and rmOneItem
+#   (rmShown's, which evaluates nothing); pairsJoin and substMap (mapPairs', which evaluates nothing).
+#   AUDIT10's list named several of these; the edit does not reach them.
+#   (ii) Each consumer at the mutant's decStop(T), T = unsupported(ticketCollArg()) of evRank 5,
+#   against kore.k's Dec D there, whatever D is (decItems, decNone or decStop(E')). Every rule that
+#   fires on decStop(T) either ignores the Dec place, so kore.k's answer is the same at every D, or
+#   answers T, or answers worseEv(T, E2) for a sibling stop E2:
+#     - standing, choiceBy, listingBy, sizeMIntBy: T. updAllAt: its idxStop first (the same at every
+#       D), else T.
+#     - lookupBy, listBy, pushBy, inBy: at argNone vals(.List) (their first rule, any D); at argVals T;
+#       at argStop(E2) worseEv(T, E2).
+#     - concatDec: beside decNone, decNone (its first two rules, any D); beside decItems, decStop(T);
+#       beside decStop(E2), decStop(worseEv(T, E2)). The result goes to dec's caller, read here.
+#     - decsStep: beside dsNone, dsNone (any D); beside dsItems, dsStop(T); beside dsStop(E2),
+#       dsStop(worseEv(T, E2)); an earlier decNone gives dsNone at any D; queryBy reads dsNone as
+#       vals(.List) and dsStop(E) as E.
+#     - rmRemAll: the range map's decStop(E) is E at any D (its rule is met first); at the map's decNone
+#       vals(.List) (the owise rule, any D); at its decItems T.
+#     - keptOf changes only a one-value vals, which no answer above at decStop(T) is, so decResids'
+#       .List at a decStop changes nothing.
+#   worseEv(T, E2) is a ticket unless evRank(E2) >= 6 (a no model on the text alone, or evNeeds, a
+#   fork), and then it is E2. There kore.k's answer is E2 too at D = decItems, and at D = decStop(E')
+#   with evRank(E') <= 5. So the mutant can differ from kore.k by value only where kore.k's D is decNone
+#   or a stop of evRank >= 6 and a sibling answers a no model on the text alone (kk:t340-hook-eq-values')
+#   or a fork, where kore.k answers none or E' and the mutant E2.
+#   (iii) kore.k's D at the edited rule. The rule reads V, ev's one value, a collection term
+#   (collTermAt). kore.k's note at decVal states that dec's reading of such a term is the items dec gave
+#   where it was built: its element arguments are values and its keys were decided apart, so dec(V) is
+#   decItems, or a stop of evRank <= 5 (eqTicket, ticketUnbuilt, crossed's kUndec(why(A)), A an Answer:
+#   evRank 5 or 1 + whyRank <= 4). It is never decNone and never a stop of evRank >= 6, so the case
+#   left by (ii) is not reached. (For a8: this rests on that note, not on a reading of every route by
+#   which ev gives a collection term; no control reaches the case.)
+#   Above dec's callers the answer is the same EvRes or T. Of the combinators that take it, consArg and
+#   jAnd drop a stop only beside a none or a failed premise, whose result holds whatever the operand;
+#   unionEv keeps a stop beside a value; worseEv drops a ticket only beside an evRank >= 6 answer, as
+#   above. (For a8: the other callers of worseEv named at kore.k 7778-7783, meetEv, against, stepAdd,
+#   reqStopsAt, stopsOf and stopsOfClasses, were not read for this argument.) So on every input read
+#   here the mutant agrees with kore.k or answers a ticket: it never gives a value or a no model kore.k
+#   does not, and no value can kill it (a8's OVERASK ruling). It named no reading: the
 #   term denotes the collection of its items whatever names it (kk:t34-collection-values), and an
 #   edit that reads it as another collection is a different mutant (c1-collection-value-stands-as-
 #   written, at standVal, is one). As written it also failed kcompile -w all --warnings-to-errors
@@ -2559,15 +2601,15 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at
 
 [[mutation]]
 id = "t447-rest-taken"
-misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-BYTES-NEG-START); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c305-bytesslice-t447-replaceat-negative-start kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-BYTES-NEG-START, which killed nothing by value); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c4300-audit10-t447-replaceat-negative-stands and native/controls/c4301-audit10-t447-memset-negative-stands kill it by value: under the default rat(..) and mset(..) have no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and each end is {}; taken, the ends hold the residuals c(rat([0, 0, 0, 0, 0], -1, [0, 0])) and c(mset([0, 0, 0, 0], -1, 2, 0)). At native/controls/c305-bytesslice-t447-replaceat-negative-start ({} under the default) the residual is read by length and the mutant answers a ticket (KK-WAVE0-S2-HOOK-ARG), no kill by meaning. Measured by AUDIT10's chain, read by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at f636ed1ade)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None'''
-  replace = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2Open(ticketBytesNegStart())'''
+  replace = '''rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2Rest'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2None'''
-  replace = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2Open(ticketBytesNegStart())'''
+  replace = '''rule [t447-memset-negative-start]: msDom(L, I, C, _) => h2Rest'''
 
 [[mutation]]
 id = "t450-description-taken"
@@ -2579,19 +2621,19 @@ misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -1
 
 [[mutation]]
 id = "t450-rest-taken"
-misunderstanding = "kk:t450-memset-value-range's point is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-VALUE); the registry's decided default is letter. The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-VALUE, which killed nothing by value); the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c4302-audit10-t450-memset-value-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset([0, 0], 0, 1, 200)). At native/controls/c306-bytesslice-t450-memset-value ({} under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT10's chain, read by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at f636ed1ade)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2None'''
-  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2Open(ticketMemsetValue())'''
+  replace = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2Rest'''
 
 [[mutation]]
 id = "t445-rest-taken"
-misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is read by rest, one integer no sentence names, which kore.k does not carry (KK-WAVE0-S2-BYTES2INT-EMPTY); the registry's decided default is zero (kcore/open-points.toml bytes-to-int-empty). The edit is at the labelled rule t445-bytes2int-zero (kore.k BYTESSLICE). native/controls/c302-bytesslice-t445-bytes2int-zero kills it: c(0, 0) under the default; the ticket under rest"
+misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is read by rest: where the text gives b2i an existence basis (at c302 both its written one-value axiom, basis (a), and function{}() with total{}() on its declaration, basis (e), of a8's existence-basis rulings), each application is one integer no sentence names, the unnamed application itself (hUnnamed; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-BYTES2INT-EMPTY, which stood for that integer and killed nothing by value); the registry's decided default is zero (kcore/open-points.toml bytes-to-int-empty). The edit is at the labelled rule t445-bytes2int-zero (kore.k BYTESSLICE). native/controls/c302-bytesslice-t445-bytes2int-zero kills it by value: c(0, 0) under the default; taken, the end holds the unnamed applications c(b2i(\\dv{SortB{}}(\"\"), BE, Us), b2i(\\dv{SortB{}}(\"\"), LE, Sg)), which no sentence equates with 0. Measured by AUDIT10's chain, read by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at f636ed1ade)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0)'''
-  replace = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hTicket(ticketBytes2IntEmpty())'''
+  replace = '''rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hUnnamed'''
 
 [[mutation]]
 id = "t460-rest-taken"
