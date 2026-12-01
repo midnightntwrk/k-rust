@@ -34,9 +34,12 @@
 #   What this control kills. The mutation t423-condnf-nojunk-readforms-dropped-taken (MUTATIONS.toml)
 #   sets the sentence aside on its base and its count alone, the rule as it was before CONDNFGAPS, and
 #   t423-condnf-nojunk-exists-inst-taken counts a one-value sentence at sort arguments among the covered
-#   forms: taken, either sets the sentence aside, the split on whether ys(z) is ys(w)'s element is made
-#   and the answer is c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where
-#   the end is no model.
+#   forms: taken, either set the sentence aside, the split on whether ys(z) is ys(w)'s element was made
+#   and the answer was c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where
+#   the end is no model. Since CONDNFINJ (rule [t423-condnf-nojunk-inj]) both the one-value sentence and
+#   the equation apply inj{E, D} at D, so the sentence stays bearing under the second mutation too, which
+#   answers kore.k's ticket here (measured, CONDNFINJ); the first drops the whole read-forms test, the
+#   injection test with it, so it sets the sentence aside as before (not re-measured at CONDNFINJ).
 
 [inputs]
 DEF = { "$file" = "c3981-condnfgaps-nojunk-exists-inst-nomodel.kore" }
