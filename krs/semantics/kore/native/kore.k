@@ -1203,8 +1203,7 @@ module KORE-NATIVE
   // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
   // entry whose form the sentence has, or "" where it has none, or ticketUnitUndeclared() where it
   // has t100's form only at symbols whose unit attributes name nothing ("t100 (4)'s condition on
-  // c", below), or ticketErratumParametric() where it is t100's form but for the axiom's sort
-  // parameters (errataCheck answers both tickets). Each entry's form is stated by its
+  // c", below; errataCheck answers that ticket). Each entry's form is stated by its
   // own rules below, which cite it and state nothing beyond it. Variables are matched up to their
   // renaming: a rule binds each by a K variable, so only which of them are the same is read.
   // The filter is applied once, to the axioms of $MODULE's theory before they are sorted by kind
@@ -1215,7 +1214,9 @@ module KORE-NATIVE
   // exchanged inner pair, or whose symbols are applied with sort arguments, t100's sentences at a
   // symbol carrying no unit{}(e{}()), the idempotency axiom under a premise or at a sort that fails
   // both t35's test and t207's first form (t207's second form, at a signature of its (7), is not
-  // read here: it stays, and a step that applies its f answers f's ticket). t100's form with the axiom's sort parameters is no fact: its ticket (above).
+  // read here: it stays, and a step that applies its f answers f's ticket), and t100's form with
+  // the axiom's sort parameters, axiom{R} (kk:t833-erratum-parametric-variant (3): no erratum, a
+  // fact; "t833's parametric variant", below).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -1246,21 +1247,13 @@ module KORE-NATIVE
     => t100Of(unitMark(Sy, At, F))
     requires Vs ==K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
              andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
-  // t100 (4)'s parametric variant: (a)'s or (b)'s sentence but for the axiom's sort parameters
-  // (axiom{R}, ..). (4) puts it outside the form ("never extended to it by analogy") and makes it a
-  // point on which t100 is silent, so it is neither left out by t100's id nor read as written: the
-  // theory read answers its ticket (ticketErratumParametric, errataCheck at judge), a named silence.
-  // Each rule is exclusive of its axiom{} rule above by Vs alone.
-  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
-                  `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ) _:KoreAttrs)
-    => ticketErratumParametric()
-    requires Vs =/=K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone
-             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
-  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
-                  `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
-    => ticketErratumParametric()
-    requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
-             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
+  // t100 (4)'s parametric variant, (a)'s or (b)'s sentence but for the axiom's sort parameters
+  // (axiom{R}, ..), is no erratum: kk:t833-erratum-parametric-variant (3) (settled) reads it as the
+  // fact it states, t100 (4) fixing its form with no sort parameters and never extending it by
+  // analogy. So no rule here gives it an id: the two rules above require Vs ==K .KoreSortVars, it
+  // falls to the [owise] rule below and stays in the theory, where section 3 reads its fact (an
+  // apart pair or one way, factOf, which reads no sort variable list). Who names the no model that
+  // fact leaves beside the unit law is section 3's "t833's parametric variant".
   // kk:t35-set-concat-overlap [ruling.kore] (4): axiom{R} \equals{S, R}(f{}(K:S, K:S), K:S), up to
   // renaming R and K, f declared with hook{}("SET.concat") (the one hook K's text makes nilpotent
   // today) at (S, S) : S, S passing kk:t405-hook-attribute [ruling.kore] (2)'s test (c1Sym, section
@@ -1350,11 +1343,13 @@ module KORE-NATIVE
   rule t100Of(markUnnamed) => ticketUnitUndeclared()
   rule t100Of(markNone)    => ""
   // The theory read is unsupported where some axiom has t100's form at symbols whose unit
-  // attributes name nothing (above), or is t100's parametric variant (above): erratumOf gives a
-  // ticket there, not an id, and the sentence is neither left out by an entry nor read.
+  // attributes name nothing (above): erratumOf gives a ticket there, not an id, and the sentence
+  // is neither left out by an entry nor read. (No rule builds that ticket since a8's ruling of
+  // 2026-11-30, markUnnamed above; KK-ERRATUM-PARAMETRIC, t100's parametric variant, is retired:
+  // kk:t833-erratum-parametric-variant reads the variant as a fact.)
   syntax Check ::= errataCheck(ErrCx, List) [function, total, symbol(errataCheck)]   // a List of axiom sentences
   syntax Bool  ::= errataTicket(String)     [function, total, symbol(errataTicket)]
-  rule errataTicket(T) => T ==String ticketUnitUndeclared() orBool T ==String ticketErratumParametric()
+  rule errataTicket(T) => T ==String ticketUnitUndeclared()
   rule errataCheck(_, .List) => pass
   rule errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
     requires errataTicket(erratumOf(Ec, S))
@@ -1492,9 +1487,7 @@ module KORE-NATIVE
                   | ticketUnitFn()    [function, total, symbol(ticketUnitFn)]      // the law at a function symbol, which the equations do not read
                   | ticketUnitMatch() [function, total, symbol(ticketUnitMatch)]   // a pattern with a variable under a unit symbol
                   | ticketUnitUndeclared() [function, total, symbol(ticketUnitUndeclared)]   // unit{}(e{}()) with e declared nowhere in scope
-                  | ticketErratumParametric() [function, total, symbol(ticketErratumParametric)]   // t100 (4)'s form but for the axiom's sort parameters
   rule ticketUnitUndeclared() => "KK-UNIT-UNDECLARED"
-  rule ticketErratumParametric() => "KK-ERRATUM-PARAMETRIC"
   rule ticketUnitShape() => "KK-UNIT-SHAPE"
   rule ticketUnitFn()    => "KK-UNIT-FN"
   rule ticketUnitMatch() => "KK-UNIT-MATCH"
@@ -3726,6 +3719,71 @@ module KORE-NATIVE
   syntax String ::= unitLawEntry() [function, total, symbol(unitLawEntry)]
   rule unitLawEntry() => "kk:t100-ctor-unit"
   //
+  // ---- t833's parametric variant (KDKERRPARAM)
+  //
+  // kk:t833-erratum-parametric-variant (settled): an axiom{R} of kk:t100-ctor-unit [ruling.kore]
+  // (4)(a)'s or (b)'s form, R used nowhere in its pattern, states its pattern ((2): each instance is
+  // the pattern itself) and is no erratum ((3): t100 (4) fixes its form with no sort parameters and
+  // never extends it by analogy), so it stays as the fact it states (erratumOf gives it no id,
+  // section "errata"; factOf reads it, its sort variable list unread). Beside the unit law at a
+  // symbol with unit{}(e()) that fact leaves the text no model ((4) at this form's own texts, (5)
+  // for the class), and the four meetings above find it as they find any fact. Which entry names
+  // that no model (an end's no model is the Set of the entries that STATE it, k-rust-a8's ruling
+  // of 2026-12-01, NOMODELSET):
+  //   - t833, where the meeting needs the variant's fact: the theory without the variant sentences
+  //     meets the law nowhere (rule t833-variant-states-no-model). t833 (4) and (5) state that no
+  //     model; t100 states none there: its (4) names the parametric variant "a point on which this
+  //     entry is silent", and its (3) rules the no model of the law against its own errata and
+  //     against a written sentence of another form that states the law's negation, neither of which
+  //     the variant is. That the no model rests on t100 (2)'s unit law is the dependence of t833's
+  //     steps, not a statement of t100's, as an unwritable value names the entry that states it and
+  //     not the point it depends on (a8, 2026-11-30). So the Set is {t833}, not t100's id, nor both.
+  //   - t100 alone, where the theory without the variant sentences already meets the law (rule
+  //     t100-unit-no-model-ids): t100 (3) states that no model of a text the variant only adds to, a
+  //     text with more sentences having no model a fortiori, and the variant's fact is no step of it.
+  //     A text where both the variant's fact and another fact each meet the law (t833's and t100's
+  //     steps each sufficient) is named t100 by this rule: the test reads whether the variant is
+  //     needed, not whether it suffices; a point for a8 (KDKERRPARAM's hand-back).
+  // The recognizer (t833Variant) is erratumOf's two t100 rules' shape with Vs not empty. A pattern
+  // of that shape applies c and d at no sort arguments (.KoreSorts), so every sort in it is a sort
+  // of their declarations, no sort variable of the axiom; a valid text (definition condition 1)
+  // therefore uses none of Vs in it, and t833 (5)'s point left unruled, a variant whose pattern
+  // uses its sort variable, does not reach this rule. A text holding no variant answers as before,
+  // {t100}, without the second reading of the facts.
+  syntax Bool ::= t833Variant(Map, Map, Held) [function, total, symbol(t833Variant)]   // symbols, attributes, a stated sentence
+  syntax List ::= t833Kept(Map, Map, List)    [function, total, symbol(t833Kept)]     // the stated sentences but the variants
+  syntax Set  ::= unitNoModelIds(List, List, Map, Map)          [function, total, symbol(unitNoModelIds)]   // stated, rules, attributes, symbols
+                | unitIdsBy(Bool, List, List, Map, Map)        [function, total, symbol(unitIdsBy)]
+                | unitIdsWithout(Bool)                         [function, total, symbol(unitIdsWithout)]
+  syntax String ::= t833Entry() [function, total, symbol(t833Entry)]
+  rule t833Entry() => "kk:t833-erratum-parametric-variant"
+  rule [t833-variant-a]: t833Variant(Sy:Map, At:Map, stated(Vs:KoreSortVars, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ), _:List))
+    => true
+    requires Vs =/=K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone
+             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
+  rule [t833-variant-b]: t833Variant(Sy:Map, At:Map, stated(Vs:KoreSortVars, \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ), _:List))
+    => true
+    requires Vs =/=K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
+             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
+  rule t833Variant(_, _, _) => false [owise]
+  rule t833Kept(_, _, .List) => .List
+  rule t833Kept(Sy:Map, At:Map, ListItem(H:Held) L:List) => t833Kept(Sy, At, L)
+    requires t833Variant(Sy, At, H)
+  rule t833Kept(Sy:Map, At:Map, ListItem(H:Held) L:List) => ListItem(H) t833Kept(Sy, At, L)
+    requires notBool t833Variant(Sy, At, H)
+  rule t833Kept(Sy:Map, At:Map, ListItem(X) L:List) => ListItem(X) t833Kept(Sy, At, L) [owise]   // no Held: none reaches it
+  rule unitNoModelIds(St:List, Hs:List, At:Map, Sy:Map)
+    => unitIdsBy(size(t833Kept(Sy, At, St)) <Int size(St), St, Hs, At, Sy)
+  rule unitIdsBy(false, _, _, _, _) => SetItem(unitLawEntry())
+  // The facts of the theory without the variants, read as groundChecked reads the theory's
+  // (convCtx(ctxOf(..), ..)), so only the variants' sentences differ.
+  rule unitIdsBy(true, St:List, Hs:List, At:Map, Sy:Map)
+    => unitIdsWithout(unitNoModel(cxFa(convCtx(ctxOf(t833Kept(Sy, At, St), At, Sy), t833Kept(Sy, At, St) Hs))))
+  rule [t100-unit-no-model-ids]: unitIdsWithout(true) => SetItem(unitLawEntry())
+  rule [t833-variant-states-no-model]: unitIdsWithout(false) => SetItem(t833Entry())
+  //
   // ---- no model at a finite hooked carrier (FINCARRIER)
   //
   // kk:t405-hook-attribute's D (settled) fixes the carrier of a sort declared with
@@ -5387,7 +5445,11 @@ module KORE-NATIVE
   rule negOf(P:KorePattern, \not { _:KoreSort } ( Q:KorePattern )) => P ==K Q
   rule negOf(_, _) => false [owise]
   rule <k> modelBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(unitLawEntry())) </answer>
+       <answer> _ => nomodel(unitNoModelIds(St, Hs, At, Sy)) </answer>
+       <stated> St:List </stated>
+       <rules> Hs:List </rules>
+       <attrs> At:Map </attrs>
+       <symbols> Sy:Map </symbols>
   // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
   // IOString"), which reads the facts alone too: under t770's decided inclusive it leaves every
   // theory a model, and the run goes on.
