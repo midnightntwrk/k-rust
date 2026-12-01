@@ -308,15 +308,9 @@ cites = "kk:t532-float-atan2"
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
 reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 0.0) is pi/2 rounded to binary64, so the end is {c(1.5707963267948965579989817342720925807952880859375p53x11)}; kore.k answers by the text's declaration (rule t532-quarter-turn-declared), the unnamed application at this text, which writes at2's functional axiom, irrational-angle's rest, until lane FLOATROUND routes the quarter turn to nearest-even"
 
-# KDRENAME3: c3624 pins an equation's unread mark (a priority string with an escape) at the rule
-# attribute's ticket, KK-WAVE0-S2-ATTR (KK-EQ-S1 before).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3624-rename3-attr-eq-escape/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t12-eq-priority-owise"
-ticket = "KK-WAVE0-S2-ATTR"
-reason = "f has one equation, so its priority orders it against none and f() = c() stands whatever number its attribute names; kore.k does not decode a priority string with an escape and answers the rule attribute's ticket"
+# KDRENAME3: c3624 pinned an equation's priority string with an escape at the rule attribute's
+# ticket, KK-WAVE0-S2-ATTR. Since lane SINGLESA kore.k decodes the literal once and reads its string
+# (rule priority-escape-decoded: "\x35" is "5"), so c3624 reaches its end {c()} and has no waiver.
 
 # A sentence no reader takes beside the split (SPLITGATE2, k-rust-a8's ruling (B) of 2026-11-30):
 # since rule t423-condnf-unread kore.k keeps the ticket where a stated sentence it does not read
