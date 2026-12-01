@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4103-kdjson1-t838-nested-nan-invalid.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts, as c1304-depart-t475-string2json-invalid's: the added axioms
+#   are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one, no junk); s2j, not total,
+#   gains no one-value axiom, so they state nothing of s2j(S): the strict end's absence of a value stands.
+#   The text: c1304's, with S the String "[NaN]" in place of "NaN": its two rewrite axioms of one priority,
+#   neither with a requires, are (1) go => c(s2j(S)) and (2) go => d.
+#   The sorts and symbols read, as at c1304: SortJSON{} by its whole name (kk:t798-hookless-library-sort-
+#   recognition [ruling.kore] (2)), SortString{} by its sort hook, each JSON-SYNTAX symbol that production
+#   under every reading of kk:t790-hook-constant-recognition, and the text's JSON the unextended sort
+#   kk:t475-json-string-conversions reads.
+#   The value of s2j(S). Each element of an array is a value of the one grammar, at any depth, and NaN is
+#   no value: no literal name of either specification and excluded by both as a number (t475 (4)). So by
+#   kk:t838-string2json-valid-text-grammar (9) (settled), "[NaN]" is not a JSON text for either version
+#   t475 (4) reads, and String2JSON has no value there (t838's statement names String2JSON("[NaN]")).
+#   json.md:34-35 states the strings String2JSON converts, a domain S falls outside, and there String2JSON
+#   is "not defined" (domains.md:14-15): no value (t475 (6)).
+#   The strict end. s2j(S) denotes nothing, so c of it denotes nothing (kk:t10-fn-innermost (2)) and (1)
+#   gives go no successor, a point every reading of kk:t03-applied-rule-blocks shares (its (2)); (2) is of
+#   the same priority, has no requires, and its result d has a value, so go's one successor is d
+#   (kk:t02-step-successors). d is a constructor no left side matches, final (kk:t06-final-configuration).
+#   The end is {d}, settled.
+#   What this control tells. A reader that checks only the top level of a text, taking NaN or Infinity as
+#   a number inside an array or object (a lenient parser's extension, which RFC 8259 permits a parser and
+#   t475 (6) weighs as no evidence on json.md's domain), gives s2j(S) a value and ends {c(s2j(S)), d}, as
+#   does the mutation t475-string2json-every-string-valid-taken.
+
+[inputs]
+DEF = { "$file" = "c4103-kdjson1-t838-nested-nan-invalid.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4103-KDJSON1-T838-NESTED-NAN-INVALID"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

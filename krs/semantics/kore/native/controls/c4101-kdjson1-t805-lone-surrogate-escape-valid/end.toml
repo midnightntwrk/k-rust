@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c4101-kdjson1-t805-lone-surrogate-escape-valid
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4101-KDJSON1-T805-LONE-SURROGATE-ESCAPE-VALID"
+argument = '''
+Text K-shaped by native/tools/kshape.ts, as c1304-depart-t475-string2json-invalid's: the added axioms
+are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one, no junk); s2j, not total,
+gains no one-value axiom.
+The text: c4100-kdjson1-t805-repeated-names-valid's (c1304's declarations and its two rewrite axioms
+of one priority, neither with a requires: (1) go => c(s2j(S)) and (2) go => d), with S the KORE
+literal "\"\x5Cud800\"": the String of the 8 code points U+0022, U+005C, u, d, 8, 0, 0, U+0022, a JSON
+string whose one escape is a reverse solidus, u and the four hexadecimal digits of the lone high
+surrogate D800 (KORE's \x5C is U+005C; the String holds no surrogate code point).
+The sorts and symbols read, as at c1304 and c4100: SortJSON{} by its whole name (kk:t798-hookless-
+library-sort-recognition [ruling.kore] (2)), SortString{} by its sort hook, each JSON-SYNTAX symbol
+that production under every reading of kk:t790-hook-constant-recognition, and the text's JSON the
+unextended sort kk:t475-json-string-conversions reads.
+The value of s2j(S). By kk:t805-json-valid-text-edges (4) (settled), both grammars write an escape as a
+reverse solidus, u and four hexadecimal digits with no condition on the digits, and RFC 8259 names
+"\uDEAD", a single unpaired surrogate, as a string value its ABNF allows: S is written in valid JSON
+for both versions t475 (4) reads. So String2JSON has one value at S, a term of the JSON sort no
+sentence names (t475 (2), (4); json.md:34-35 states that a value exists, the declaration that there is
+at most one). Which K String, if any, the term holds is t475 (4)'s hypothesis on how an escape
+converts. Whether a K String can hold U+D800 is kk:t802-string-surrogate-characters's open point, and
+it does not reach this one: S holds no surrogate, and under each of t802's readings the existence of
+a value and the absence of a name hold (t805 (4); t838 (8)'s holds_under, the same at an unescaped
+surrogate). So s2j(S) is the unnamed application, written as itself, one element
+(kk:t14-total-no-equation's shape).
+The strict end. As at c4100: go's successors are c(s2j(S)), one element, and d (kk:t02-step-
+successors), each final (kk:t06-final-configuration), and kk:t03-applied-rule-blocks's question does not
+arise. The end is {c(s2j(S)), d}, settled under every reading of t802.
+What this control tells. A reader that takes a lone surrogate escape as no JSON text (a reader decoding
+to UTF-8 refuses it, the measured backend aborting here, t805's llvm note and (6)) gives s2j(S) no value
+and ends {d}, as does the mutation t475-string2json-every-string-invalid-taken.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\x5Cud800\"")))', 'Lbld{}()']

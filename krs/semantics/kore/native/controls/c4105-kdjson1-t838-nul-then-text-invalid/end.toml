@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c4105-kdjson1-t838-nul-then-text-invalid (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4105-KDJSON1-T838-NUL-THEN-TEXT-INVALID"
+argument = '''
+Text K-shaped by native/tools/kshape.ts, as c1304-depart-t475-string2json-invalid's: the added axioms
+are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one, no junk); s2j, not total,
+gains no one-value axiom, so they state nothing of s2j(S): the strict end's absence of a value stands.
+The text: c1304's, with S the KORE literal "null\x00x" in place of "NaN", the String of the 6 code
+points n, u, l, l, U+0000, x: its two rewrite axioms of one priority, neither with a requires, are
+(1) go => c(s2j(S)) and (2) go => d.
+The sorts and symbols read, as at c1304: SortJSON{} by its whole name (kk:t798-hookless-library-sort-
+recognition [ruling.kore] (2)), SortString{} by its sort hook, each JSON-SYNTAX symbol that production
+under every reading of kk:t790-hook-constant-recognition, and the text's JSON the unextended sort
+kk:t475-json-string-conversions reads.
+The value of s2j(S). A JSON text is whitespace, one value, whitespace (RFC 8259's JSON-text = ws value
+ws; ECMA-404's one value, strictly), and whitespace is U+0020, U+0009, U+000A and U+000D only. S is
+the value null followed by U+0000 and x, which are no whitespace; a String's U+0000 is one of its code
+points like any other and ends nothing (kk:t405-hook-attribute (D): a String is a finite sequence of
+code points). So by kk:t838-string2json-valid-text-grammar (2) (settled), S is not a JSON text for
+either version t475 (4) reads, and String2JSON has no value there: a domain json.md:34-35 states and S
+falls outside, where String2JSON is "not defined" (domains.md:14-15, t475 (6)).
+The strict end. s2j(S) denotes nothing, so c of it denotes nothing (kk:t10-fn-innermost (2)) and (1)
+gives go no successor, a point every reading of kk:t03-applied-rule-blocks shares (its (2)); (2) is of
+the same priority, has no requires, and its result d has a value, so go's one successor is d
+(kk:t02-step-successors). d is a constructor no left side matches, final (kk:t06-final-configuration).
+The end is {d}, settled.
+What this control tells. This is the string c1304's argument names: a reader that reads a String as a
+NUL-terminated text (the measured backend's sense, its column nul-terminated-parse) reads only null, a
+JSON text, gives s2j(S) a value and ends {c(s2j(S)), d}, as does the mutation
+t475-string2json-every-string-valid-taken; c1304's "NaN" does not tell that reader from the text.
+'''
+
+[[end]]
+finals = ['Lbld{}()']

@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4102-kdjson1-t805-past-binary64-valid (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4102-KDJSON1-T805-PAST-BINARY64-VALID"
+argument = '''
+Text K-shaped by native/tools/kshape.ts, as c1304-depart-t475-string2json-invalid's: the added axioms
+are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one, no junk); s2j, not total,
+gains no one-value axiom.
+The text: c4100-kdjson1-t805-repeated-names-valid's (c1304's declarations and its two rewrite axioms
+of one priority, neither with a requires: (1) go => c(s2j(S)) and (2) go => d), with S the String
+"1e400", a number past binary64's range.
+The sorts and symbols read, as at c1304 and c4100: SortJSON{} by its whole name (kk:t798-hookless-
+library-sort-recognition [ruling.kore] (2)), SortString{} by its sort hook, each JSON-SYNTAX symbol
+that production under every reading of kk:t790-hook-constant-recognition, and the text's JSON the
+unextended sort kk:t475-json-string-conversions reads.
+The value of s2j(S). By kk:t805-json-valid-text-edges (3) (settled), RFC 8259's and ECMA-404's number
+grammars bound neither the digits nor the exponent, and RFC 8259 calls 1E400 "A JSON number", its
+remarks on range being about what an implementation accepts: S is written in valid JSON for both
+versions t475 (4) reads (also kk:t838-string2json-valid-text-grammar (6), "no bound on its digits").
+So String2JSON has one value at S, a term of the JSON sort no sentence names (t475 (2), (4);
+json.md:34-35 states that a value exists, the declaration that there is at most one). Whether that
+term holds an Int, a Float or an infinity is a hypothesis (t805 (3)). So s2j(S) is the unnamed
+application, written as itself, one element (kk:t14-total-no-equation's shape).
+The strict end. As at c4100: go's successors are c(s2j(S)), one element, and d (kk:t02-step-
+successors), each final (kk:t06-final-configuration), and kk:t03-applied-rule-blocks's question does not
+arise. The end is {c(s2j(S)), d}, settled.
+What this control tells. A reader that bounds a number by binary64's range (the measured backend
+aborts here, t805's llvm note and (6)) gives s2j(S) no value and ends {d}, as does the mutation
+t475-string2json-every-string-invalid-taken; a reader that names a term (an infinity, a Float literal)
+ends with c of it.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("1e400")))', 'Lbld{}()']
