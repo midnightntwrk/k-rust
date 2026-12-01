@@ -988,6 +988,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.eq" => compare(hook, arguments, Comparison::Equal),
         "FLOAT.round" => round(hook, arguments),
         "FLOAT.int2float" => int_to_float(hook, arguments),
+        "FLOAT.rat2float" => rat_to_float(hook, arguments),
         "FLOAT.float2int" => float_to_int(hook, arguments),
         "FLOAT.maxValue" => maximum_value(hook, arguments),
         "FLOAT.minValue" => minimum_value(hook, arguments),
@@ -1681,6 +1682,101 @@ fn int_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::Value(value));
     }
     inexact_conversion(value, &arguments[0])
+}
+
+/// The registry row of `Rat2Float` above range: a rational at or past the overflow threshold of
+/// its format (rounded with an unbounded exponent, beyond the largest finite value, so `|r|` at
+/// or above max + ½ulp). The owner's ruling of kk:t537-rat2float-nearest (4) leaves it open with
+/// the decided default `overflow-to-infinity`, as float-literal-above-range at a literal: the
+/// infinity of the sign, or, by least distance over the finite values, the largest finite one.
+/// That is the row rat2float-above-range, whose readings are `overflow-to-infinity` and
+/// `nearest-finite`; [`rat_to_float`] computes both and takes the one it is given.
+const RAT2FLOAT_ABOVE_RANGE: OpenPoint = OpenPoint::at("rat2float-above-range");
+/// The two readings [`rat_to_float`] gives an answer of past the threshold, checked at compile
+/// time against the row and its entry.
+const _: [crate::open_point::ParameterReading; 2] = [
+    crate::open_point::ParameterReading::at(
+        RAT2FLOAT_ABOVE_RANGE,
+        crate::open_point::OVERFLOW_TO_INFINITY,
+    ),
+    crate::open_point::ParameterReading::at(
+        RAT2FLOAT_ABOVE_RANGE,
+        crate::open_point::NEAREST_FINITE,
+    ),
+];
+
+/// `#Rat2Float(Num, Dem, P, E)` (hook `FLOAT.rat2float`, rat.md:226), which `Rat2Float`'s two
+/// equations apply at an Int (`Dem` 1) and at `< Num, Dem >Rat` (rat.md:227-228): "the nearest
+/// floating point number that is representable in a `Float` of a specified number of precision
+/// and exponent bits" (rat.md:73-75) to the rational `Num / Dem`
+/// (kk:t537-rat2float-nearest). The format is one "represented like an IEEE754 floating-point
+/// type" (domains.md:1478-1483), where nearest is IEEE 754's rounding to nearest (the owner's
+/// ruling of t537 (4)): the exact rational rounded once, a tie to the even significand,
+/// subnormals and below them the zeros (half the least subnormal is a tie, to 0), and a zero of
+/// the exact value's sign (`Num` 0 is `+0`: a rational has no `-0`). That is
+/// [`round_to_format`], exact on big integers, at every format whose fields are at least 2.
+/// These are settled and read no open point. Above range the value is the point
+/// [`RAT2FLOAT_ABOVE_RANGE`], whose default gives the infinity of the sign.
+///
+/// The format arguments are read first, as `Int2Float`'s: a field that is not positive is the
+/// open point [`nonpositive_field`] whatever `Num` and `Dem` are. A pair stands for its
+/// quotient, "a quotient between two integers" (rat.md:8-9), whatever the denominator's sign and
+/// whether or not it is in lowest terms (kk:t827-rat2float-nonpositive-denominator, settled), so
+/// at any nonzero `Dem` the value is the float nearest `Num / Dem`: its sign is the quotient's,
+/// and `Num` 0 is the rational 0, `+0` at a negative `Dem` too. A zero denominator names no
+/// rational and no entry rules the hook there (t827 (7); no registry row names the point
+/// either), so the application is the unsupported-hook outcome, claiming no value and no
+/// undefinedness.
+fn rat_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity(hook, arguments, 4)?;
+    let format = match read_format(&arguments[2], &arguments[3]) {
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[2], &arguments[3]),
+        FormatArguments::Symbolic => return Ok(BuiltinResult::NotApplicable),
+        FormatArguments::Format(format) => format,
+    };
+    let (Some(numerator), Some(denominator)) = (read_int(&arguments[0]), read_int(&arguments[1]))
+    else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if denominator.is_zero() {
+        return Ok(out_of_range(format!(
+            "this backend does not evaluate {hook} at a zero denominator: no entry rules the \
+             hook there"
+        )));
+    }
+    if format.has_a_field_of_one() {
+        return Ok(uncomputed_destination(hook, &format));
+    }
+    // The quotient's sign; the rational 0 has none, so its float is `+0`.
+    let negative = !numerator.is_zero() && numerator.is_negative() != denominator.is_negative();
+    let rounding = round_to_format(
+        negative,
+        numerator.magnitude().clone(),
+        denominator.magnitude().clone(),
+        &format,
+    );
+    match rounding {
+        Ok(Rounding::Value(value)) => Ok(BuiltinResult::Value(datum_term(&value))),
+        Ok(Rounding::Overflow { negative }) => {
+            use crate::open_point::{NEAREST_FINITE, OVERFLOW_TO_INFINITY};
+            let point = RAT2FLOAT_ABOVE_RANGE;
+            let reading = crate::open_point::chosen_reading(point, false);
+            super::at_open_point(point, &[reading], &arguments[0], || {
+                let value = match reading? {
+                    OVERFLOW_TO_INFINITY => FloatValue::infinity(format, negative),
+                    NEAREST_FINITE => {
+                        let max = largest_finite(&format).ok()?;
+                        if negative { max.negated() } else { max }
+                    }
+                    _ => return None,
+                };
+                Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+                    &value,
+                ))))
+            })
+        }
+        Err(_) => Ok(beyond_bound(hook, &format)),
+    }
 }
 
 /// Whether `result`, `input` put into a format by `roundFloat`, is the number `input` is: a NaN
@@ -2432,7 +2528,10 @@ fn inexact_arithmetic(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
 /// Operands of two formats are the open point float-arith-mixed-formats
 /// (kk:t145-float-arith-two-formats names `%Float`), read as [`mixed_formats`] says. Left
 /// unevaluated ([`remainder_undecided`]): a remainder that is no datum of the format, which the
-/// argument above shows cannot be.
+/// argument above shows cannot be. An operand whose text is beyond `MAX_FLOAT_CANONICAL_BITS` is
+/// the resource stop ([`beyond_bound`]) where the other operand puts the application at none of
+/// kk:t809-float-rem-special-operands's points; an operand of a format with a field of 1 is not
+/// read at any size ([`uncomputed_operands`]).
 fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{DIVIDEND_SIGN, POSITIVE_ZERO};
     let Some((left, right)) = read_operands(hook, arguments)? else {
@@ -2443,6 +2542,23 @@ fn remainder(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return mixed_formats(hook, &format, &right.format(), &arguments[1]);
     }
     let (Some(dividend), Some(divisor)) = (left.exact(), right.exact()) else {
+        // An operand whose text is beyond the bound is a value the build declines to read for
+        // its size, and the remainder needs its magnitude: the resource stop ([`beyond_bound`]),
+        // which states the application defined. kk:t809-float-rem-special-operands has readings
+        // of no value at a NaN operand, an infinite operand and a zero divisor, so the stop is
+        // taken only where the operand read is finite and, as the divisor, nonzero; at those
+        // points the application stays an operand the backend does not read.
+        let off_the_points = |operand: &Operand<'_>, divisor: bool| {
+            operand.exact().is_none_or(|value| {
+                !value.not_a_number() && !value.infinite() && !(divisor && value.zero())
+            })
+        };
+        if off_the_points(&left, false)
+            && off_the_points(&right, true)
+            && let Some(stop) = oversized_operand(hook, &[&left, &right])
+        {
+            return Ok(stop);
+        }
         return Ok(uncomputed_operands(hook, &[&format]));
     };
     let operands = [
@@ -3791,6 +3907,49 @@ mod tests {
                 UnsupportedHookReason::ArgumentOutOfRange { .. }
             ))
         ));
+    }
+
+    /// `%Float` at an operand whose canonical text is beyond `MAX_FLOAT_CANONICAL_BITS`, in
+    /// either place, needs a magnitude the build declines to read for its size: the resource
+    /// stop, a result above a size bound, whose `\ceil` holds. The same pair at a dividend the
+    /// build reads (`1e3`) has its value, so the stop is the operand's size. Where the operand
+    /// read puts the application at a point of kk:t809-float-rem-special-operands with a reading
+    /// of no value (a zero divisor, a NaN, an infinite dividend), the stop, which states the
+    /// application defined, is not taken: the operand stays one the backend does not read.
+    #[test]
+    fn rem_at_an_operand_beyond_the_canonical_text_bound_is_the_resource_stop() {
+        let big = "1e1000000p53x32";
+        for pair in [[big, "3.0p53x32"], ["3.0p53x32", big], [big, big]] {
+            match evaluate("FLOAT.rem", &pair.map(float)) {
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
+                    detail,
+                })) => assert!(
+                    detail.contains("MAX_FLOAT_CANONICAL_BITS"),
+                    "{pair:?}: {detail}"
+                ),
+                other => panic!("{pair:?}: the resource stop, got {other:?}"),
+            }
+        }
+        assert_eq!(
+            evaluate("FLOAT.rem", &[float("1e3p53x32"), float("3.0p53x32")]),
+            Ok(BuiltinResult::Value(float("1e0p53x32")))
+        );
+        for pair in [
+            [big, "0.0p53x32"],
+            ["NaNp53x32", big],
+            ["Infinityp53x32", big],
+            [big, "NaNp53x32"],
+        ] {
+            assert!(
+                matches!(
+                    evaluate("FLOAT.rem", &pair.map(float)),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::ArgumentOutOfRange { .. }
+                    ))
+                ),
+                "{pair:?}"
+            );
+        }
     }
 
     /// A hook of `MIXED_FORMAT_HOOKS` (the hooks kk:t145-float-arith-two-formats names) at
@@ -6117,5 +6276,259 @@ endmodule []"#;
         )
         .expect("a comparison");
         assert_eq!(less, BuiltinResult::Value(bool_term(true)));
+    }
+
+    /// kk:t537-rat2float-nearest and the owner's ruling of its (4): `#Rat2Float(Num, Dem, P, E)`
+    /// is `Num / Dem` rounded once to nearest at P and E. The settled cases are values outside any
+    /// reading mode, so they read no point: the entry's four points; e5's worked values; a tie each
+    /// way; just below max + ½ulp, max; half the least subnormal, `+0`, and a subnormal tie, the
+    /// even one; a tiny negative, `-0`; 0, `+0`; a pair not in lowest terms; p11x5. At or above
+    /// max + ½ulp the value is the point [`RAT2FLOAT_ABOVE_RANGE`]. A field that is not positive
+    /// is float-format-nonpositive-field. A denominator that is not positive is
+    /// `rat2float_reads_the_pair_as_its_quotient`'s.
+    #[test]
+    fn rat2float_rounds_the_rational_to_nearest_even() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        let n = |value: i64| BigInt::from(value);
+        let pow2 = |exponent: usize| BigInt::from(1) << exponent;
+        let apply = |numerator: BigInt, denominator: BigInt, precision: i64, exponent_bits: i64| {
+            evaluate(
+                "FLOAT.rat2float",
+                &[
+                    int_term(numerator),
+                    int_term(denominator),
+                    int(precision),
+                    int(exponent_bits),
+                ],
+            )
+            .expect("an evaluation")
+        };
+        let r2f = |numerator: BigInt, denominator: BigInt, precision: i64, exponent_bits: i64| {
+            match apply(numerator, denominator, precision, exponent_bits) {
+                BuiltinResult::Value(value) => value,
+                other => panic!("a value: {other:?}"),
+            }
+        };
+        let b32 = |numerator: BigInt, denominator: BigInt| match computed(&r2f(
+            numerator,
+            denominator,
+            24,
+            8,
+        )) {
+            KFloat::Binary32(value) => value.to_bits(),
+            other => panic!("binary32: {other:?}"),
+        };
+        let b64 = |numerator: BigInt, denominator: BigInt| match computed(&r2f(
+            numerator,
+            denominator,
+            53,
+            11,
+        )) {
+            KFloat::Binary64(value) => value.to_bits(),
+            other => panic!("binary64: {other:?}"),
+        };
+
+        // t537's points.
+        assert_eq!(b64(n(1), n(2)), 0.5_f64.to_bits());
+        assert_eq!(b32(n(3), n(1)), 3.0_f32.to_bits());
+        assert_eq!(b32(n(7), n(4)), 1.75_f32.to_bits());
+        assert_eq!(b32(n(1), n(3)), 0.333_333_34_f32.to_bits());
+        assert_eq!(
+            b32(n(1), n(3)),
+            (11_184_811.0_f32 * 2.0_f32.powi(-25)).to_bits()
+        );
+
+        // (1) Ties to even: 1 + 2^-24 between 1 and 1 + 2^-23 (odd), 1 + 3 * 2^-24 between
+        // 1 + 2^-23 (odd) and 1 + 2^-22; likewise at binary64; e5's 16777217.
+        assert_eq!(b32(pow2(24) + 1, pow2(24)), 1.0_f32.to_bits());
+        assert_eq!(
+            b32(pow2(24) + 3, pow2(24)),
+            (1.0_f32 + 2.0_f32.powi(-22)).to_bits()
+        );
+        assert_eq!(b64(pow2(53) + 1, pow2(53)), 1.0_f64.to_bits());
+        assert_eq!(
+            b64(pow2(53) + 3, pow2(53)),
+            (1.0_f64 + 2.0_f64.powi(-51)).to_bits()
+        );
+        assert_eq!(b32(n(16_777_217), n(1)), 16_777_216.0_f32.to_bits());
+
+        // (2) Just below max + ½ulp, max: settled, every reading gives it.
+        let threshold32: BigInt = (pow2(25) - 1) * pow2(103);
+        let threshold64: BigInt = (pow2(54) - 1) * pow2(970);
+        assert_eq!(b32(threshold32.clone() - 1, n(1)), f32::MAX.to_bits());
+        assert_eq!(b64(threshold64.clone() - 1, n(1)), f64::MAX.to_bits());
+        // At and above it (max + ½ulp, -(max + ½ulp), e5's 2^128): the point
+        // rat2float-above-range. A strict run stops there; a default-mode run takes the decided
+        // default overflow-to-infinity, records it and gives the infinity of r's sign; a run
+        // granted nearest-finite takes it, records it and gives the largest finite float of r's
+        // sign, in either mode; work in no scope leaves the application unevaluated.
+        {
+            use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+            use crate::open_point::{
+                NEAREST_FINITE, NamedReadings, OVERFLOW_TO_INFINITY, ParameterReading, ReadingMode,
+                ReadingScope,
+            };
+            let point = RAT2FLOAT_ABOVE_RANGE;
+            let binary32 = |value: f32| BuiltinResult::Value(float_term(KFloat::Binary32(value)));
+            let binary64 = |value: f64| BuiltinResult::Value(float_term(KFloat::Binary64(value)));
+            // The entry has a point, so the id names it.
+            let id = point.parameter().reading_id(NEAREST_FINITE);
+            let granted = NamedReadings::from_ids(&[id.as_str()])
+                .unwrap_or_else(|error| panic!("{id}: {error}"));
+            for (numerator, precision, exponent_bits, infinity, max) in [
+                (
+                    threshold32.clone(),
+                    24,
+                    8,
+                    binary32(f32::INFINITY),
+                    binary32(f32::MAX),
+                ),
+                (
+                    -threshold32,
+                    24,
+                    8,
+                    binary32(f32::NEG_INFINITY),
+                    binary32(-f32::MAX),
+                ),
+                (
+                    pow2(128),
+                    24,
+                    8,
+                    binary32(f32::INFINITY),
+                    binary32(f32::MAX),
+                ),
+                (
+                    threshold64,
+                    53,
+                    11,
+                    binary64(f64::INFINITY),
+                    binary64(f64::MAX),
+                ),
+            ] {
+                let arguments = [
+                    int_term(numerator),
+                    int(1),
+                    int(precision),
+                    int(exponent_bits),
+                ];
+                let evaluation = || evaluate("FLOAT.rat2float", &arguments);
+                assert_reads(point, OVERFLOW_TO_INFINITY, &infinity, evaluation);
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let _run = ReadingScope::enter_named(mode, granted.clone());
+                    assert_eq!(
+                        in_mode(mode, evaluation),
+                        Ok((
+                            max.clone(),
+                            vec![ParameterReading::of(point, NEAREST_FINITE)]
+                        )),
+                        "{arguments:?} granted nearest-finite, {mode:?}"
+                    );
+                }
+                let result = evaluation().expect("work in no scope");
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                    ),
+                    "{arguments:?} in no scope: {result:?}"
+                );
+            }
+        }
+
+        // (3) Underflow: half the least subnormal is a tie, to 0 (e5's 1/2^150); 3/2 of it a tie
+        // between the least subnormal (odd) and twice it.
+        assert_eq!(b32(n(1), pow2(150)), 0.0_f32.to_bits());
+        assert_eq!(b64(n(1), pow2(1075)), 0.0_f64.to_bits());
+        assert_eq!(b32(n(3), pow2(150)), f32::from_bits(2).to_bits());
+        assert_eq!(b64(n(3), pow2(1075)), f64::from_bits(2).to_bits());
+
+        // (4) The sign of the exact value: a tiny negative is -0 (e5's -1/2^151); 0 is +0 (e5's
+        // Rat2Float(0, 53, 11)), whatever the denominator.
+        assert_eq!(b32(n(-1), pow2(150)), (-0.0_f32).to_bits());
+        assert_eq!(b32(n(-1), pow2(151)), (-0.0_f32).to_bits());
+        assert_eq!(b64(n(-1), pow2(1075)), (-0.0_f64).to_bits());
+        assert_eq!(b32(n(0), n(1)), 0.0_f32.to_bits());
+        assert_eq!(b64(n(0), n(1)), 0.0_f64.to_bits());
+        assert_eq!(b64(n(0), n(5)), 0.0_f64.to_bits());
+
+        // A pair not in lowest terms names the same rational.
+        assert_eq!(b64(n(2), n(4)), 0.5_f64.to_bits());
+
+        // p11x5: 1/3 lies 1365.33 spacings of 2^-12 above 0, so 1365 * 2^-12.
+        match read_float("test", &r2f(n(1), n(3), 11, 5)) {
+            Ok(Some(Operand::Generic { value, .. })) => {
+                assert_eq!(
+                    value.ratio(),
+                    Some((false, 1365_u32.into(), 4096_u32.into()))
+                );
+            }
+            other => panic!("a p11x5 value: {other:?}"),
+        }
+
+        // A field not positive: float-format-nonpositive-field, whatever the rational.
+        assert_eq!(
+            evaluate("FLOAT.rat2float", &[int(1), int(0), int(0), int(8)]).expect("an evaluation"),
+            nonpositive_field(&int(0), &int(8)).expect("an evaluation")
+        );
+    }
+
+    /// kk:t827-rat2float-nonpositive-denominator (settled): `#Rat2Float(Num, Dem, P, E)` at a
+    /// nonzero `Dem` is Rat2Float of the quotient `Num / Dem`, whatever `Dem`'s sign and whether
+    /// or not the pair is in lowest terms. Its points: (1, -2, 53, 11) is -0.5, (0, -2, 53, 11)
+    /// is 0.0 (the rational 0 has no sign), (-3, -1, 24, 8) is 3.0f and (2, 4, 53, 11) is 0.5;
+    /// also (1, -3, 24, 8) is -0.33333334f, t537's inexact point negated. A zero denominator
+    /// names no rational and t827 rules nothing there (its (7)): the unsupported-hook outcome,
+    /// with no value, at (1, 0) and (0, 0), against (1, -2) and (0, -2), which differ only in the
+    /// denominator and have values.
+    #[test]
+    fn rat2float_reads_the_pair_as_its_quotient() {
+        let int = |value: i64| int_term(BigInt::from(value));
+        let apply = |numerator: i64, denominator: i64, precision: i64, exponent_bits: i64| {
+            evaluate(
+                "FLOAT.rat2float",
+                &[
+                    int(numerator),
+                    int(denominator),
+                    int(precision),
+                    int(exponent_bits),
+                ],
+            )
+            .expect("an evaluation")
+        };
+        let b64 = |numerator: i64, denominator: i64| match apply(numerator, denominator, 53, 11) {
+            BuiltinResult::Value(value) => match computed(&value) {
+                KFloat::Binary64(value) => value.to_bits(),
+                other => panic!("binary64: {other:?}"),
+            },
+            other => panic!("a value: {other:?}"),
+        };
+        let b32 = |numerator: i64, denominator: i64| match apply(numerator, denominator, 24, 8) {
+            BuiltinResult::Value(value) => match computed(&value) {
+                KFloat::Binary32(value) => value.to_bits(),
+                other => panic!("binary32: {other:?}"),
+            },
+            other => panic!("a value: {other:?}"),
+        };
+
+        // t827's points.
+        assert_eq!(b64(1, -2), (-0.5_f64).to_bits());
+        assert_eq!(b64(0, -2), 0.0_f64.to_bits());
+        assert_eq!(b32(-3, -1), 3.0_f32.to_bits());
+        assert_eq!(b64(2, 4), 0.5_f64.to_bits());
+        // The quotient's sign at an inexact rational, and a negative pair not in lowest terms.
+        assert_eq!(b32(1, -3), (-0.333_333_34_f32).to_bits());
+        assert_eq!(b64(-2, -4), 0.5_f64.to_bits());
+
+        // A zero denominator: no value, the cause being the zero alone (the contrast above).
+        for numerator in [1, 0] {
+            let result = apply(numerator, 0, 53, 11);
+            assert!(
+                matches!(
+                    &result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { .. })
+                ),
+                "({numerator}, 0): {result:?}"
+            );
+        }
     }
 }

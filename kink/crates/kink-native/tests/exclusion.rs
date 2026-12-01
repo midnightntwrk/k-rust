@@ -1797,7 +1797,14 @@ fn builtin_files_leave_these_hook_values_open() {
 /// `BYTES.memset`, valued where its run lies inside `dest` and `v` in -128..127 and refused with
 /// its rows elsewhere, and `BYTES.bytes2hex`, valued where every digit is 0 to 9 and left
 /// unevaluated at a digit a to f, whose case no sentence names (no chosen value).
-const K_RUST_EVALUATED_HOOKS: [&str; 242] = [
+///
+/// k-rust's RAT2FLOAT (krust-rat2float) added `FLOAT.rat2float`, declared in `rat.md` (226) and
+/// valued by the file, as the other Float hooks: the rational rounded to the nearest
+/// representable value, ties to even (kk:t537-rat2float-nearest), a pair at a non-positive
+/// denominator read as its quotient (kk:t827). Above the range it is the open point
+/// rat2float-above-range, whose reading the run records (an open point, not a chosen value), so
+/// it joins neither `UNDOCUMENTED_EVALUATED_HOOKS`, the census, nor the implementation-chosen list.
+const K_RUST_EVALUATED_HOOKS: [&str; 243] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1856,6 +1863,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 242] = [
     "FLOAT.neg",
     "FLOAT.pow",
     "FLOAT.precision",
+    "FLOAT.rat2float",
     "FLOAT.rem",
     "FLOAT.root",
     "FLOAT.round",
