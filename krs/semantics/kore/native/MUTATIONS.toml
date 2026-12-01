@@ -7097,6 +7097,14 @@ misunderstanding = "UNSTG4: the rule t423-condnf-inj-head is removed: a ground l
     => noSplit'''
 
 [[mutation]]
+id = "c446-top-axiom-unread"
+misunderstanding = "C446: the rule c446-top-axiom-read is removed: an axiom whose pattern is \\top{R}() is counted among the sentences no reader takes, so the split gate holds it as a sentence that may leave the text no model (rule t423-condnf-unread) and keeps the missing fact's ticket. By meaning \\top{R}() denotes the whole carrier at every valuation of every model, so every structure satisfies it and it states nothing: the theory has the same models with or without it. Expected killer native/controls/c446-inj-ctor-overload (its \\top{R}() axiom carries symbol-overload{}(c, e)): removed, KK-WAVE0-L3-UNSTATED against the conditioned list. The edit gives readAxiom at \\top{R}() the value it had before the rule (factOf reads no fact there), so the mutant's kore.k answers as krs-coland3 34fa11c429's, which C446 measured at c446: the ticket, killed by value"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [c446-top-axiom-read]: readAxiom(\top { _:KoreSort } ( ), _, _) => true'''
+  replace = '''  rule [c446-top-axiom-read]: readAxiom(\top { _:KoreSort } ( ), _, _) => false'''
+
+[[mutation]]
 id = "t312-binder-as-condition-taken"
 misunderstanding = "an \\exists over an element variable that its body does not hold is read as a condition that no witness meets, so it denotes the empty set (against kk:t312-eq-exists-unconfined [ruling] (3), settled: every sort has an element in every model, so \\exists Z. P denotes P's set where Z is not free in P, and the binder adds no condition). One edit, at the labelled rule t312-exists-unconfined (kore.k section 7, lane SINGLESA): ev answers no value for the \\exists instead of reading its body. native/controls/c3623-rename3-connective-eq-rhs kills it: f(X) = \\exists Z. X makes f(a) a, end {a()}; under the mutant f(a) has no value. [premise: ml-meaning]"
   [[mutation.edit]]

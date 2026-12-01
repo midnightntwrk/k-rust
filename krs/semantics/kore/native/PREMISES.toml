@@ -1075,6 +1075,9 @@ unstg4-key-ask-unasked = ["collections"]
 unstg4-meet-held-unread = ["ends"]
 unstg4-meet-cut-unread = ["ends"]
 unstg4-inj-head-unsplit = ["ends"]
+# C446: an axiom \top{R}() read (it states nothing: every structure satisfies it), not held unread
+# by the split gate.
+c446-top-axiom-unread = ["ml-meaning"]
 # SINGLESA: kk:t312-eq-exists-unconfined (3)'s vacuous binder and kk:t750-element-variable's witness
 # of \exists Y. Y = X.
 t312-binder-as-condition-taken = ["ml-meaning"]

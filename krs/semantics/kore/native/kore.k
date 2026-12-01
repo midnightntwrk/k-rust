@@ -9508,6 +9508,18 @@ module KORE-NATIVE
     => impRead(impBody(Q), P, At, Sy)
     requires isEquality(impBody(Q))
   rule closedRead(_, P:KorePattern, _, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
+  // C446: an axiom whose pattern is \top{R}() is read, whatever attributes it carries. \top{R}()
+  // denotes the whole carrier of R at every valuation of every model (introduction-to-matching-
+  // logic.tex:679-681), so every structure satisfies the sentence: the theory with it has exactly
+  // the models of the theory without it. It states no fact, constrains no symbol's value and no
+  // carrier, and cannot leave the text no model, so nothing of it is left for a reader to take, and
+  // kore.k knows all it says. Its attributes are read where they are read on any axiom (section 18:
+  // symbol-overload{}() names t401's out-of-scope symbols from every axiom's attributes, c446).
+  // Counted unread, it was a sentence that "may leave the text no model" for the split gate, which
+  // since the 2026-12-01 ruling on CONDNF3's measure (a) holds every unread sentence as bearing
+  // (rule [t423-condnf-unread]), and c446's split at inj{S,T}(a) answered the fact's ticket; UNSTG4
+  // reached c446's end under the per-sentence test, which \top{R}() met nothing of.
+  rule [c446-top-axiom-read]: readAxiom(\top { _:KoreSort } ( ), _, _) => true
   rule readAxiom(P:KorePattern, _, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
   rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => fnAttr(At, F)
   rule fnApp(_, _) => false [owise]
