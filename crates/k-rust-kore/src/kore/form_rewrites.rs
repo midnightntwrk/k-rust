@@ -1247,7 +1247,8 @@ const CELL: &str = "cell";
 /// [`EVALUATED_MARKS`], a function marked with a law, or a constructor marked `unit`, that is not
 /// of one sort `S × S → S` with no sort parameter, or whose unit is not a constant the module
 /// declares at `S`, a symbol carrying an attribute the classification does not know, a constructor with
-/// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
+/// sort parameters or a sort holding a sort variable, a total function, or a symbol left at a
+/// hooked sort that carries `functional{}()`, with a sort parameter named
 /// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
 /// evaluated symbol: the text equates constructor applications, which the injectivity or

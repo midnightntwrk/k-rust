@@ -165,7 +165,8 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 /// function, constructor, kompile's sort injection or an anywhere symbol as kompile declares one
 /// (it gets a constructor's axioms and no mark, except at a hooked sort, where it is left), an axiom whose `symbol-overload` attribute names
 /// an anywhere symbol and is not kompile's overload equation, a symbol with an attribute the
-/// classification does not know, a constructor with sort parameters, an axiom equating a
+/// classification does not know, a constructor with sort parameters, a symbol left at a hooked
+/// sort that carries `functional{}()` with a sort parameter named `R`, an axiom equating a
 /// constructor's
 /// applications, or a subsort relation kompile's axioms would not state (a `subsort` attribute
 /// off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named
