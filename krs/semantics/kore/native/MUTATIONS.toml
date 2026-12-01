@@ -70,7 +70,8 @@
 #     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
 #     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
 #     ruling (a), 2026-11-25)
-#   silent: at an uncovered application whose one-value fact is written the end holds the
+#   silent: at an uncovered application whose one-value fact is written, or of a function symbol
+#     carrying total{}() (kk:t465-total-with-function: exactly one value), the end holds the
 #     application itself where nothing inspects its value, and is conditioned where a match reads
 #     which element it is; with no one-value fact it is kk:t13-fn-no-equation's point; never open
 #     (NORTH-STAR, the silent point; ../SCHEMA.md 2.3, "A value the text names none of";
@@ -749,6 +750,18 @@ misunderstanding = "kk:t13-fn-no-equation's reading closure-none is taken: an ap
   file = "kore.k"
   find = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnknown)"
   replace = "rule [t13-rest]: uncoveredBy(_, _, false, false, false, false) => vals(.List)"
+
+[[mutation]]
+id = "t465-no-value-taken"
+misunderstanding = "total{}() beside function{}() is read as adding nothing, and an application of such a symbol at which no equation states a value is read as denoting nothing (against kk:t465-total-with-function, settled, form means: function{}() states at most one value and total{}() at least one, so the symbol has exactly one value at every argument, unnamed where no sentence names it, and a sentence giving it no value would leave the text no model, t465 (5)). The edits are the two rules that read t465: oneValueWhy's rule [t465-total-function-one-value], whose right side becomes the unstated fact, and uncoveredBy's rule [t465-total-with-function], whose right side becomes no value. native/controls/c4070-t465-total-uninspected kills it (start h(c), h with function{}() and total{}(), its one equation at a: the end {h(c)}, the unnamed value; taken, the start has no value and the end is {})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t465-total-function-one-value]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy"
+  replace = "rule [t465-total-function-one-value]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t465-total-with-function]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, true) => unnamedValue(F, Vs)"
+  replace = "rule [t465-total-with-function]: uncoveredBy(_, _, false, false, false, true) => vals(.List)"
 
 [[mutation]]
 id = "eq-simplification-read"

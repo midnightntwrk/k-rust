@@ -2596,11 +2596,13 @@ module KORE-NATIVE
   // count, and is kept as G's part so that the reading unique-output is one edit. Only then
   // functional{}() alone, which states the one value under kk:t397-functional-attribute-alone's
   // default functional-axiom (section 3, "the decided defaults"; registry row t397, reading
-  // functional-axiom). The three rules read one guard G, oneValueStated(..) orBool
-  // injectiveOneValue(..): the first holds where G holds; the other two where it does not, the
-  // second where the symbol carries functional{}() and the third where it does not. So exactly one
-  // rule applies to each symbol whatever G computes, and so under each -taken mutation of t400,
-  // t493 and t397 too, which edits G's parts or the second rule's right side and no guard.
+  // functional-axiom). The four rules read one guard G, oneValueStated(..) orBool
+  // injectiveOneValue(..): the first holds where G holds; the other three where it does not, the
+  // second where the symbol carries functional{}(), the third where it does not and is no total
+  // function symbol (totalFunction), and the fourth, [t465-total-function-one-value], where it does
+  // not and is one. So exactly one rule applies to each symbol whatever G computes, and so under each
+  // -taken mutation of t400, t493, t397 and t465 too, which edits G's parts or a rule's right side
+  // and no guard.
   rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
     requires oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)
   rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
@@ -2611,6 +2613,20 @@ module KORE-NATIVE
   // gives no one value there (unique-output, which states it, is an alternative).
   rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
+             andBool notBool totalFunction(Sy, At, F)
+  // kk:t465-total-with-function (settled, form means): a symbol declared with the function attribute
+  // and total{}() has exactly one value at every argument (function{}() the upper bound, total{}()
+  // the lower; the pattern equation of a total function, introduction-to-matching-logic.tex:960-964),
+  // so its one-value fact is stated where no written sentence, t400's default, injectiveOneValue or
+  // functional{}() gives it already. totalFunction reads fnSym's symbols alone: a hooked symbol is
+  // left out, its result staying under kk:t495's existence ruling (a written functional axiom, else
+  // t468's rest; a8, 2026-11-30), so the hook readers' unnTotal, which read this Why, do not move
+  // (T465). The alternative (mutation t465-no-value-taken) states nothing here.
+  rule [t465-total-function-one-value]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
+    requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
+             andBool totalFunction(Sy, At, F)
+  syntax Bool ::= totalFunction(Map, Map, KoreSymbolId) [function, total, symbol(totalFunction)]   // symbols, attributes
+  rule totalFunction(Sy, At, F:KoreSymbolId) => fnSym(Sy, At, F) andBool symHas(At, F, #token("total", "KoreId"))
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}() and neither
   // heads the left side of a no-claim equation of the theory, under kk:t396-ctor-attribute-alone's
   // default constructors-unless-equated). Two rules, one the negation of
@@ -3936,7 +3952,8 @@ module KORE-NATIVE
   // one value: totalAtLeastOne (rule t464-at-least-one) feeds someIn (below), which \ceil and an empty side read (ceilOf,
   // sameSets, section 7), and never oneValueWhy, which a match and two values compared read. With
   // function{}() the symbol is kk:t465-total-with-function's case (exactly one value), which this
-  // rule does not read (uncovered keeps KK-EQ-TOTAL-ATTR). The alternative states-nothing
+  // rule does not read (uncovered gives its uncovered application the unnamed value, rule
+  // [t465-total-with-function], section 7; KK-EQ-TOTAL-ATTR before T465). The alternative states-nothing
   // (mutation t464-states-nothing-taken: totalAtLeastOne false) leaves existence to one value alone.
   syntax Bool ::= totalAtLeastOne(Map, KoreSymbolId) [function, total, symbol(totalAtLeastOne)]
   rule [t464-at-least-one]: totalAtLeastOne(At, F:KoreSymbolId) => symHas(At, F, #token("total", "KoreId")) andBool notBool fnAttr(At, F)
@@ -6424,8 +6441,9 @@ module KORE-NATIVE
   //     conditioned pattern's normal form (../SCHEMA.md 2.3, "The patterns") (silentAnswer). Since
   //     KD-DECIDE4 also kk:t13-fn-no-equation's point under its decided default rest, whose end is
   //     conditioned on the application's definedness and value (rule [t13-rest]).
-  //   KK-EQ-TOTAL-ATTR: an uncovered application of f carrying the attribute total{}() with no
-  //     one-value fact written, which no entry rules (Q7 of the design note).
+  //   (KK-EQ-TOTAL-ATTR, retired by T465: an uncovered application of f carrying total{}() with no
+  //     one-value fact written. Such an f is a function symbol, so kk:t465-total-with-function,
+  //     settled, gives it exactly one value, unnamed; rule [t465-total-with-function], section 7.)
   //   KK-EQ-ENDS-UNDECIDED: a totality guard since KDRESID3, reached by no decided input. It was
   //     the ticket of readings whose ends this definition could not compare, and no fork compares
   //     ends now (every fork is of one reading); it stands where a total function has no rule
@@ -6438,7 +6456,6 @@ module KORE-NATIVE
                   | ticketCycle()           [function, total, symbol(ticketCycle)]
                   | ticketOffForm()         [function, total, symbol(ticketOffForm)]
                   | ticketSilent()          [function, total, symbol(ticketSilent)]
-                  | ticketTotalAttr()       [function, total, symbol(ticketTotalAttr)]
                   | ticketEndsUndecided()   [function, total, symbol(ticketEndsUndecided)]
                   | ticketOpenPartial()     [function, total, symbol(ticketOpenPartial)]
   rule ticketEqS1()          => "KK-EQ-S1"
@@ -6446,7 +6463,6 @@ module KORE-NATIVE
   rule ticketCycle()         => "KK-EQ-CYCLE"
   rule ticketOffForm()       => "KK-EQ-OFF-FORM"
   rule ticketSilent()        => "KK-EQ-SILENT"
-  rule ticketTotalAttr()     => "KK-EQ-TOTAL-ATTR"
   rule ticketEndsUndecided() => "KK-EQ-ENDS-UNDECIDED"
   rule ticketOpenPartial()   => "KK-EQ-OPEN-SET-PARTIAL"
 
@@ -7769,10 +7785,13 @@ module KORE-NATIVE
   //     every symbol uncovered is entered at being fnSym's), so it is kk:t465-total-with-function's
   //     case, settled: f(Vs) is exactly one element and no sentence names it (t465 [ruling], the
   //     pattern equation of a total function). So the value is the unnamed application, as at
-  //     t14's silent point (rule [t465-total-with-function]; KK-EQ-TOTAL-ATTR until T465). fnSym
-  //     excludes a hooked symbol, so a hook's result is never decided here: it stays under
-  //     kk:t495's existence ruling (a written functional axiom, else t468's rest; a8, 2026-11-30).
-  //     The alternative closure-none (no value: mutation t465-no-value-taken) is the reading that
+  //     t14's silent point (rule [t465-total-with-function]; KK-EQ-TOTAL-ATTR until T465). Since
+  //     T465 oneValueWhy states that one value (rule [t465-total-function-one-value]), so the
+  //     second test holds first and this rule is reached only where a mutation takes the fact
+  //     away (t397-stated-laws-only-taken at a symbol carrying functional{}() too). fnSym excludes
+  //     a hooked symbol, so a hook's result is never decided here: it stays under kk:t495's
+  //     existence ruling (a written functional axiom, else t468's rest; a8, 2026-11-30). The
+  //     alternative (mutation t465-no-value-taken: no fact and no value) is the reading that
   //     total{}() beside function{}() adds nothing and f(Vs) denotes nothing;
   //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
   //     kk:t13-fn-no-equation's point, which the registry decides (rule [t13-rest], below).

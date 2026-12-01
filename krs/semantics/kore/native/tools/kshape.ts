@@ -93,6 +93,9 @@ const KEPT_BY_HAND: Record<string, string> = {
   // removes the point their interim end names (KK-EQ-TOTAL-ATTR, kk:t465-total-with-function's reader).
   "c2200-fnargs-string-total": "as c27: kompileShape adds h's functional mark and one-value axiom, which states what kk:t465-total-with-function reads from h's attributes and removes the point the interim end names",
   "c2202-fnargs-bare-beside": "as c2200: kompileShape adds h's functional mark and one-value axiom",
+  // T465 (2026-12-01): h carries function{}() and total{}() alone, the case kk:t465-total-with-function
+  // rules; the added one-value axiom would state h's one value and remove the point the control shows.
+  "c4070-t465-total-uninspected": "as c2200: kompileShape adds h's functional mark and one-value axiom, which states what kk:t465-total-with-function reads from h's attributes",
 };
 
 const args = process.argv.slice(2);
