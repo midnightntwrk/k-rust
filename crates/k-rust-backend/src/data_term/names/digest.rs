@@ -31,7 +31,8 @@
 //! different `BYTES` constants, hashed under their own tag only where they part, so that adding
 //! the field left every agreeing symbol's digest as it was. Each attribute has its own tag. The
 //! attributes include the facts the definition's written sentences state of the
-//! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value,
+//! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value
+//! (at every instance, and the instances an F1 sentence is written at),
 //! whether it is one way, and whether a sentence states it apart from each symbol the finding
 //! applies, its apartness from symbols the finding does not apply being left out, as a
 //! constructor added to a sort would otherwise change the name of every finding about its
@@ -506,6 +507,19 @@ impl Writer {
                 .as_deref(),
         );
         self.number(b'f', u64::from(stated.one_value()));
+        // The instances at which an F1 written at less than every instance states one value,
+        // hashed under their own tag only where some is written (a count, then each instance's
+        // sorts), so that the digest of a symbol with none is the one before they were read.
+        let instances = stated.one_value_instances();
+        if !instances.is_empty() {
+            self.number(b'I', instances.len() as u64);
+            for instance in instances {
+                self.number(b'I', instance.len() as u64);
+                for sort in instance {
+                    self.text(b'I', &externalize::sort(sort).to_string());
+                }
+            }
+        }
         self.number(b'f', u64::from(stated.one_way()));
         self.number(b'f', symbols.len() as u64);
         for other in symbols {
