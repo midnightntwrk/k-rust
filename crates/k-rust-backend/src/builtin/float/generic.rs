@@ -44,9 +44,9 @@ fn exact(value: FloatValue) -> Computed {
 }
 
 /// `operation` over `left` and `right`, two values of one format. `Ok(None)` for `minFloat` and
-/// `maxFloat` of the two zeros of the format, whose result their `smt-hook`s `fp.min` and
-/// `fp.max` leave unspecified: k-rust marks its pick there only at binary32 and binary64
-/// (`super::signed_zeros`), so it computes none here.
+/// `maxFloat` of the two zeros of the format: a zero whose sign the text does not state
+/// (kk:t814-float-max-min-zero (4)), one datum of the two, which no computation names
+/// (`super::min_max_one_format` reads that pair before any computation).
 pub(super) fn arithmetic(
     operation: BinaryOperation,
     left: &FloatValue,

@@ -1238,8 +1238,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'float-destination'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'

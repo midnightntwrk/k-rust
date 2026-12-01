@@ -44,8 +44,7 @@ use k_rust_backend::{
     },
     simplify::{
         BudgetSubject, ConditionIndeterminacy, ContradictedTotal, ContradictingAxiom,
-        SimplificationError,
-        SimplificationOptions, simplify_pattern_with_solver,
+        SimplificationError, SimplificationOptions, simplify_pattern_with_solver,
     },
     smt::SmtSolver,
     stop::StopCause,
@@ -813,8 +812,9 @@ pub fn value_claim_findings(definition: &BackendDefinition) -> Vec<ValueClaimFin
 /// `k_rust_backend::ill_formed`), one finding each, located at the sentence that holds it: an
 /// arithmetic `Float` application whose operands' forms fix two formats, which no text gives a
 /// result format, and a machine-integer literal its width cannot hold, which the literal rule
-/// gives no element. Nothing is refused: an execution still takes k-rust's value and marks the
-/// run (classes `float-destination` and `literal`), and every other evaluation withholds it.
+/// gives no element. Nothing is refused: a run reads the open point the use is at
+/// (float-arith-mixed-formats, mint-literal-out-of-range), and every other evaluation withholds
+/// its value.
 pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaimFinding> {
     use k_rust_backend::ill_formed::{IllFormed, Sentence, ill_formed_uses};
     /// The characters of the application a warning prints before it cuts it short.
@@ -843,15 +843,10 @@ pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaim
                         text.truncate(cut);
                         text.push_str("...");
                     }
-                    let consequence = if k_rust_backend::builtin::MIXED_FORMAT_HOOKS
-                        .contains(&hook.as_str())
-                    {
-                        "the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated"
-                    } else if left.is_computed() && right.is_computed() {
-                        "an execution takes k-rust's pick, binary64, and marks the run (class float-destination), and every other evaluation leaves the application unevaluated"
-                    } else {
-                        "k-rust leaves the application unevaluated"
-                    };
+                    // The load names only the hooks of `MIXED_FORMAT_HOOKS`
+                    // (`builtin::evident_mixed_formats`): `minFloat` and `maxFloat` take every
+                    // pair, their value one operand (kk:t523-float-max-min (2)).
+                    let consequence = "the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated";
                     (
                         format!("`{hook}` over the formats p{}x{} and p{}x{}", left.precision, left.exponent_bits, right.precision, right.exponent_bits),
                         format!(
@@ -1365,8 +1360,6 @@ fn chosen_value_met(
         ),
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
-        | k_rust_backend::builtin::ChosenClass::FloatDestination
-        | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
         | k_rust_backend::builtin::ChosenClass::FloatRounding
         | _ => format!(
@@ -3563,8 +3556,8 @@ mod chosen_row_naming_tests {
             "order; registry row collection-member-order"
         );
         assert_eq!(
-            chosen_class_and_row("FLOAT.min", ChosenClass::SignedZero),
-            "signed-zero"
+            chosen_class_and_row("FLOAT.float2int", ChosenClass::FloatRounding),
+            "float-rounding"
         );
         assert_eq!(
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),

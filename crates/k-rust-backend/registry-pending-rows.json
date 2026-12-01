@@ -24,14 +24,6 @@
     "point": "a MINT hook at a sort MInt{..} that names no width"
   },
   {
-    "name": "float-destination",
-    "point": "the result format of a Float operation over a binary32 and a binary64 operand"
-  },
-  {
-    "name": "signed-zero",
-    "point": "minFloat and maxFloat of +0.0 and -0.0"
-  },
-  {
     "name": "fresh-name",
     "point": "the names of the binders substOne traverses"
   },

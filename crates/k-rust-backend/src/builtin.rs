@@ -41,9 +41,9 @@ pub use crate::collection_role::{
     CollectionKind, CollectionRole, RoleDeclaration, misfit as collection_role_misfit,
 };
 pub(crate) use bytes::constant_marks_part;
-pub(crate) use string::stated_no_value_entry;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
+pub(crate) use string::stated_no_value_entry;
 
 pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
@@ -551,10 +551,6 @@ pub enum ChosenClass {
     /// rangemap-choice-which-key, which an execution answers at the evaluator
     /// (`rangemap::chosen_key`).
     Item,
-    /// The result format of a Float operation over a binary32 and a binary64 operand.
-    FloatDestination,
-    /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, which `fp.min` and `fp.max` leave open.
-    SignedZero,
     /// The names of the binders `substOne` traverses, which `substitution.md` does not fix.
     FreshName,
     /// Whether a decided `andBool`, `orBool`, `impliesBool` or `#if` performs the effects of the
@@ -627,8 +623,6 @@ impl ChosenClass {
         match self {
             Self::Order => "order",
             Self::Item => "item",
-            Self::FloatDestination => "float-destination",
-            Self::SignedZero => "signed-zero",
             Self::FreshName => "fresh-name",
             Self::EffectOrder => "effect-order",
             Self::FreshAssociation => "fresh-association",
@@ -826,15 +820,6 @@ pub enum HookOutcome<'a> {
 ///   outside an execution the class leaves the application unevaluated as defined. `values` of
 ///   a map whose values are all one term is no class: every order lists that term once per
 ///   binding (`map::values_are_one_term`).
-/// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
-///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
-///   rounded to some destination format, which no text names (`float::mixed_destination`, the
-///   reading the evaluator widens). (A hook of [`MIXED_FORMAT_HOOKS`] at two formats is no
-///   class: it is the open point float-arith-mixed-formats, a registry reading.)
-/// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
-///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
-///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
-///   kk:t143-float-special-operands, a registry reading.)
 /// - `FreshName`: `substOne` whenever the term it substitutes into holds an application of a
 ///   `binder` production, renamed or not: KORE terms are not quotiented by renaming and the
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
@@ -877,8 +862,7 @@ pub enum HookOutcome<'a> {
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
-/// operation has a result in some format; `minFloat`/`maxFloat` and the conversions have a value
-/// on these arguments; a substitution the
+/// operation has a result in some format; the conversions have a value on these arguments; a substitution the
 /// evaluator computes has a result under some naming of the binders. An `OutsideDomain`
 /// application is defined in every model only at a `total` symbol. `withheld_in_proof` is set
 /// for every class: an evaluation outside an execution leaves those applications unevaluated.
@@ -956,20 +940,20 @@ pub fn chosen_value(
                 _ => None,
             }
         }
-        "JSON.json2string" => {
-            fires(ChosenClass::JsonText, matches!(outcome, HookOutcome::Value(_)))
-        }
+        "JSON.json2string" => fires(
+            ChosenClass::JsonText,
+            matches!(outcome, HookOutcome::Value(_)),
+        ),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
             float::root_outside_domain(arguments),
         ),
-        _ if float::mixed_destination(hook, arguments).is_some() => {
-            Some(ChosenClass::FloatDestination)
-        }
-        _ => fires(
-            ChosenClass::SignedZero,
-            float::signed_zeros(hook, arguments),
-        ),
+        // `minFloat` and `maxFloat` of a format's two zeros are no class: a zero whose sign the
+        // text does not state, one datum of the two (kk:t814-float-max-min-zero (4)), which the
+        // evaluator leaves unevaluated, defined, in every mode (`float::min_max_one_format`); a
+        // zero result of `+Float` or `-Float` is the point zero-result-sign of
+        // kk:t143-float-special-operands, a registry reading.
+        _ => None,
     }?;
     Some(ChosenValue::of_application(hook.into(), class, total))
 }
@@ -1014,9 +998,6 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
         ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
-        ChosenClass::FloatDestination => float::mixed_destination(hook, arguments)
-            .map(|pair| pair.detail(hook))
-            .unwrap_or_default(),
         // Only a class whose outcome may be `\bottom` gives `defined: false`, and only at a
         // partial symbol: there a model may leave the application undefined.
         class if !chosen.defined => format!(
@@ -7059,8 +7040,8 @@ mod tests {
             }
         }
         // An operand of a format the backend does not read is never read as binary64, whichever
-        // operand it is (`minFloat`, the class float-destination); a comparison with one is the
-        // same gap.
+        // operand it is (`minFloat`, whose value is one operand, kk:t523-float-max-min (2)); a
+        // comparison with one is the same gap.
         for (left, right) in [("1.0", "0.1p11x5"), ("0.1p11x5", "1.0")] {
             assert_uncomputed_format(
                 evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
@@ -8533,12 +8514,15 @@ mod tests {
         }
     }
 
-    /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, in either order and one format, are left
-    /// unspecified by their `smt-hook`s `fp.min` and `fp.max`: `signed-zero`. Two zeros of one
-    /// sign, a zero beside another value, and a NaN beside a zero (the other operand) are
-    /// determined; two formats are `float-destination`.
+    /// `minFloat` and `maxFloat` choose no value anywhere: of a format's two zeros, in either
+    /// order, the text names neither (kk:t814-float-max-min-zero (4)), one datum of the two and
+    /// no open point, so the evaluator leaves the application unevaluated, defined, picking
+    /// nothing (was class `signed-zero`); two zeros of one sign, a zero beside another value,
+    /// and a NaN beside a zero are determined. Two formats are no class either: two zeros of two
+    /// formats are one of the two data, unnamed, and a zero beside a value of the other format is
+    /// determined (kk:t821-float-max-min-formats (3), (4); `float::min_max_two_formats`).
     #[test]
-    fn min_and_max_of_the_two_zeros_are_signed_zero() {
+    fn min_and_max_choose_no_value() {
         for (hook, left, right) in [
             ("FLOAT.min", "0.0", "-0.0"),
             ("FLOAT.min", "-0.0", "0.0"),
@@ -8546,14 +8530,6 @@ mod tests {
             ("FLOAT.max", "0.0", "-0.0"),
             ("FLOAT.min", "0.0f", "-0.0f"),
             ("FLOAT.max", "-0.0f", "0.0f"),
-        ] {
-            assert_eq!(
-                chosen_class(hook, &[float_term(left), float_term(right)]),
-                Some(ChosenClass::SignedZero),
-                "{hook}({left}, {right})"
-            );
-        }
-        for (hook, left, right) in [
             ("FLOAT.min", "1.0", "-0.0"),
             ("FLOAT.min", "NaN", "0.0"),
             ("FLOAT.max", "0.0", "0.0"),
@@ -8577,10 +8553,13 @@ mod tests {
                 "FLOAT.add(0.0, -0.0) = {zero}"
             );
         }
-        assert_eq!(
-            chosen_class("FLOAT.min", &[float_term("0.0f"), float_term("-0.0")]),
-            Some(ChosenClass::FloatDestination)
-        );
+        for (left, right) in [("0.0f", "-0.0"), ("0.0f", "1.0")] {
+            assert_eq!(
+                chosen_class("FLOAT.min", &[float_term(left), float_term(right)]),
+                None,
+                "minFloat({left}, {right})"
+            );
+        }
     }
 
     /// GAP A1: how many characters a `#read` returns is the file's, as the characters are: the
@@ -8614,13 +8593,6 @@ mod tests {
     /// Every class that is a hook's value is withheld outside an execution.
     #[test]
     fn every_value_class_is_withheld_in_proofs() {
-        let mixed = [float_term("0.1f"), float_term("2.0")];
-        // `minFloat` at two formats: `/Float` there is the point float-arith-mixed-formats.
-        let mixed_value = evaluator_value("FLOAT.min", &mixed);
-        let destination =
-            chosen_value("FLOAT.min", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();
-        assert_eq!(destination.class, ChosenClass::FloatDestination);
-        assert!(destination.withheld_in_proof);
         // `signFloat` of a NaN is no class: its sign is the decided registry point
         // nan-literal-sign, read in the evaluator (`float::float_sign`).
         assert_eq!(
@@ -8632,12 +8604,18 @@ mod tests {
             ),
             None
         );
-        let zeros = [float_term("0.0"), float_term("-0.0")];
-        let zero_value = evaluator_value("FLOAT.min", &zeros);
+        // `Float2Int` at a tie, class float-rounding.
+        let tie = [float_term("0.5")];
+        let tie_value = Term::int(0);
         assert!(
-            chosen_value("FLOAT.min", &zeros, HookOutcome::Value(&zero_value), false)
-                .unwrap()
-                .withheld_in_proof
+            chosen_value(
+                "FLOAT.float2int",
+                &tie,
+                HookOutcome::Value(&tie_value),
+                false
+            )
+            .unwrap()
+            .withheld_in_proof
         );
         assert_eq!(
             chosen_value(
@@ -8661,8 +8639,6 @@ mod tests {
             [
                 ChosenClass::Order,
                 ChosenClass::Item,
-                ChosenClass::FloatDestination,
-                ChosenClass::SignedZero,
                 ChosenClass::FreshName,
                 ChosenClass::EffectOrder,
                 ChosenClass::FreshAssociation,
@@ -8678,8 +8654,6 @@ mod tests {
             [
                 "order",
                 "item",
-                "float-destination",
-                "signed-zero",
                 "fresh-name",
                 "effect-order",
                 "fresh-association",

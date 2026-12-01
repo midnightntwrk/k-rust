@@ -3000,7 +3000,7 @@ module ILL
   syntax Float ::= mixf() [function]
   syntax MInt{8} ::= widef() [function]
   rule [mixed]: <k> go() => done(0.5f +Float 2.0) ... </k>
-  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f) ... </k>
+  rule [nested]: <k> nested() => done(minFloat(Int2Float(1, 24, 8), absFloat(2.0f)) +Float 2.0) ... </k>
   rule [convert]: <k> convert(I) => done(Int2Float(I, 24, 8) *Float 2.0) ... </k>
   rule [same]: <k> same(I) => done(Int2Float(I, 24, 8) *Float 2.0f) ... </k>
   rule [free]: <k> free(F) => done(F +Float 2.0) ... </k>
@@ -3020,7 +3020,11 @@ endmodule
 /// unevaluated, with no mark (moved from k-rust's binary64 sum, class float-destination, which
 /// no longer names `+Float`). A form fixes a format without being ground
 /// (`convert`: the format
-/// arguments of `Int2Float`). The controls are not named: one format (`same`), an operand bound
+/// arguments of `Int2Float`; `nested`: `minFloat` of two binary32 operands is binary32, one of
+/// them). (Moved: `nested` was `minFloat(Int2Float(1, 24, 8), absFloat(2.0)) +Float 2.0f`, named
+/// at `minFloat`, class float-destination; `minFloat` over two formats is named no more, its
+/// value one operand, kk:t523-float-max-min (2), so the sum moved its binary64 operand.) The
+/// controls are not named: one format (`same`), an operand bound
 /// only at run time (`free`, the run's mark alone), an in-range literal (`narrow`), and a hook
 /// whose result format no text gives (`sin`: `sinFloat(0.5f)` has no evident format).
 #[test]
@@ -3062,10 +3066,10 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
             "nested",
             "rule",
             &[
-                "`FLOAT.min`",
+                "`FLOAT.add`",
                 "p24x8",
                 "p53x11",
-                "(class float-destination)",
+                "float-arith-mixed-formats",
             ],
         ),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
