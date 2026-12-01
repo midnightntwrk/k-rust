@@ -3161,6 +3161,15 @@ fn outcome(
              configurations: {why}, nor which successors the hook's value would give"
         ));
     }
+    // A `no` is of the states' values; a state whose KORE is not its writing ([`unwritable`])
+    // is not shown by that KORE, so no `no` rests on a response holding one. Here every state
+    // the response carries is a match or an incomplete entry's, both answered above, so this
+    // refuses only a state a later wire carries elsewhere.
+    if let Some(why) = unwritable_in(&response) {
+        return SearchOutcome::Incomplete(format!(
+            "the exploration found no match, but {why}, and that state's value may match"
+        ));
+    }
     // kink27 R3-CENSUS-RUNLEVEL (gap G1): k-rust's classes are judged per run, not by the census.
     // A search lists every class value it took, on any branch, a vanished candidate and the
     // pattern's matching included, and only a search whose list is empty has the same results and
@@ -3189,15 +3198,6 @@ fn outcome(
         return SearchOutcome::Incomplete(format!(
             "the exploration found no match, but {}",
             undecided_reading_note(reading)
-        ));
-    }
-    // A `no` is of the states' values; a state whose KORE is not its writing ([`unwritable`])
-    // is not shown by that KORE, so no `no` rests on a response holding one. Here every state
-    // the response carries is a match or an incomplete entry's, both answered above, so this
-    // refuses only a state a later wire carries elsewhere.
-    if let Some(why) = unwritable_in(&response) {
-        return SearchOutcome::Incomplete(format!(
-            "the exploration found no match, but {why}, and that state's value may match"
         ));
     }
     SearchOutcome::Complete { smt_unknowns }
