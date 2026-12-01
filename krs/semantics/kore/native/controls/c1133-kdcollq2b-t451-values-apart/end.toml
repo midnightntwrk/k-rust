@@ -13,9 +13,16 @@ lnil are the units, elements and concatenations of M and L by their hooks; vals 
 kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors. No axiom. The start is
 r(vals(merge(bind(k(2), k(0)), bind(k(1), k(9))))).
 The values. merge of the two bindings is the map {k(1) |-> k(9), k(2) |-> k(0)} where k(1) and k(2)
-are two keys, and has no value where they are one (kk:t36-map-concat). The end below holds whether or
-not k(1) and k(2) are apart, and whether or not k(0) and k(9) are, so kk:t396-ctor-attribute-alone
-does not bear on it.
+are two keys, and has no value where they are one (kk:t36-map-concat); the end below holds either
+way, so it needs no fact of whether the keys are apart. It needs the values apart: where k(0) and
+k(9) were one element both orders would give one list, which the text names and the run computes (as
+at c1130's third argument). No sentence of the text writes them apart; constructor{}() states it. The
+text has no axiom, and no convention adds a sentence that equates a k-term with another k-term (k
+heads no equation, written or added), so kk:t396-ctor-attribute-alone reason (4) applies: where no
+sentence of the theory equates two c-terms, the attribute states under every reading that c is
+injective, and 0 and 9 are two elements of N (t405 [ruling] (D)). So k(0) and k(9) are apart under
+every reading of t396: its readings part only on no junk and at symbols whose terms such a sentence
+equates, and neither bears here.
 The point. Where the map has its two keys, values lists each key's value once
 (kk:t451-collection-member-order (3)): k(0) and k(9), one list of the map, the same for the same map
 (t34), and (2) names no order: the text admits ListItem(k(9)) ListItem(k(0)) and ListItem(k(0))
@@ -25,14 +32,13 @@ CHOICERES did for choice; ../SCHEMA.md 2.3, "A value the text names none of").
 Every reading of t451 states that vals of a map of two keys is exactly one of the two lists:
 value-order, the registry's decided default, each key's value in keys_list's order, keys_list
 increasing under one total order on KItem it names none of; rest one of the two; least-first and
-greatest-first, the keys being no integers, as rest. So the text states that one value exists, and
-the end holds the unnamed application itself, r(vals(..)) (SCHEMA 2.3), which denotes that one list in
-every model where the keys are two, whether its two items are two elements or one (were they one,
-both orders would give one list, as at c1130's third argument, and the pattern would denote it all
-the same). Where the keys are one the map has no value, and the start and the pattern both denote
-nothing. No rule inspects the application (r is a constructor and the text has no axiom over it), so
-the state is final (kk:t06-final-configuration), the one pattern denotes the finals in every model
-under every reading, and the end is settled, strict and default alike. It is written in the normal
+greatest-first, the keys being no integers, as rest. So the text states that one value exists and,
+the values being apart, names none, and the end holds the unnamed application itself, r(vals(..))
+(SCHEMA 2.3), which denotes that one list in every model where the keys are two. Where the keys are
+one the map has no value, and the start and the pattern both denote nothing. No rule inspects the
+application (r is a constructor and the text has no axiom over it), so the state is final
+(kk:t06-final-configuration), the one pattern denotes the finals in every model under every reading
+of t451 and of t396, and the end is settled, strict and default alike. It is written in the normal
 form, the map's bindings ordered (k(1)'s before k(2)'s), which changes no meaning whether or not the
 keys are apart: merge is commutative at disjoint keys, and at a shared key it has no value in either
 order (t36).
