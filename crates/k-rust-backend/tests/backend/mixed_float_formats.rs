@@ -5,12 +5,12 @@
 //! names, so a run takes that reading and leaves the application unevaluated as a defined value,
 //! in either evaluation mode, and work in no scope withholds. (Moved: `/Float` was k-rust's
 //! binary64 pick inside an execution, class float-destination.) `minFloat` and `maxFloat` over two
-//! formats are the operand they select, in its own format (kk:t523-float-max-min (2)); class
-//! float-destination names only the operands of one value, or two NaNs, where no text selects
-//! one (t523 (5)).
+//! finite formats' values that differ are the operand they select, in its own format
+//! (kk:t821-float-max-min-formats (3)); at one value they are one of the two data, unnamed (t821
+//! (4)), and at a NaN or an infinity no entry rules them (t821 (7)): unevaluated, no class.
 
 use k_rust_backend::{
-    builtin::{ChosenClass, HookOutcome, UnsupportedHookReason, chosen_value},
+    builtin::{HookOutcome, UnsupportedHookReason, chosen_value},
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
@@ -132,12 +132,14 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
     assert_eq!(term, internal_term(&definition, &source), "{source}");
 }
 
-/// kk:t523-float-max-min: `maxFloat(1.5f, 1.0)` is `1.5f` and `minFloat(1.5f, 1.0)` is `1.0`,
-/// the operand itself in its own format, in either order and in every evaluation mode, in no
-/// reading scope too, with no diagnostic: no text leaves it open. (Moved: outside an execution
-/// it stayed unevaluated, k-rust's binary64 widening, class float-destination.) The contrast
-/// differs only in the values: `maxFloat(1.0f, 1.0)`, two operands of one value, of which no text
-/// selects one (t523 (5)), stays unevaluated outside an execution, class float-destination.
+/// kk:t821-float-max-min-formats (3): `maxFloat(1.5f, 1.0)` is `1.5f` and `minFloat(1.5f, 1.0)`
+/// is `1.0`, the operand itself in its own format, in either order and in every evaluation mode,
+/// with no diagnostic: no text leaves it open. (Moved: outside an execution it stayed
+/// unevaluated, k-rust's binary64 widening, class float-destination.) The contrast differs only
+/// in the values: `maxFloat(1.0f, 1.0)`, two data of one value of which the text names neither
+/// (t821 (4)), stays unevaluated as a defined value in every mode, and `maxFloat(NaNf, 1.0)`,
+/// which no entry rules (t821 (7)), stays unevaluated with its definedness unknown. (Moved: the
+/// first was class float-destination, the second the operand `1.0`.)
 #[test]
 fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
     let definition = definition();
@@ -159,10 +161,30 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
             }
         }
     }
-    let source = apply("maxFloat", "1.0f", "1.0");
-    let (term, _) = simplified(&definition, &source);
-    assert_eq!(term, internal_term(&definition, &source), "{source}");
-    // The cause: the class float-destination at one value, and no class where the values differ.
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        // One value, two data (t821 (4)): unevaluated, defined, so no warning.
+        let source = apply("maxFloat", "1.0f", "1.0");
+        let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+        assert_eq!(term, internal_term(&definition, &source), "{mode:?} {source}");
+        assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
+        // A NaN at two formats, unruled (t821 (7)): unevaluated, its definedness unknown at
+        // `maxFloat`, declared not `total`, so warned, at no open point.
+        let source = apply("maxFloat", "NaNf", "1.0");
+        let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+        assert_eq!(term, internal_term(&definition, &source), "{mode:?} {source}");
+        assert!(
+            !diagnostics.is_empty()
+                && diagnostics.iter().all(|diagnostic| matches!(
+                    diagnostic,
+                    BackendDiagnostic::UnsupportedHookUnevaluated {
+                        reason: UnsupportedHookReason::Unspecified { point: None, .. },
+                        ..
+                    }
+                )),
+            "{mode:?} {source}: {diagnostics:?}"
+        );
+    }
+    // No class at two formats, whatever the values: no execution picks a datum there.
     let class = |left: &str, right: &str| {
         let arguments = [
             internal_term(&definition, &float(left)),
@@ -171,8 +193,9 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
         chosen_value("FLOAT.max", &arguments, HookOutcome::Unknown, false)
             .map(|chosen| chosen.class)
     };
-    assert_eq!(class("1.0f", "1.0"), Some(ChosenClass::FloatDestination));
+    assert_eq!(class("1.0f", "1.0"), None);
     assert_eq!(class("1.5f", "1.0"), None);
+    assert_eq!(class("NaNf", "NaN"), None);
 }
 
 /// Work in no reading scope withholds at a mixed `/Float`, in either evaluation mode: the

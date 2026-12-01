@@ -62,8 +62,6 @@ pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
 pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 /// A `MINT` hook at a sort `MInt{..}` that names no width.
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
-/// The chosen class `float-destination`.
-pub const FLOAT_DESTINATION: &str = "float-destination";
 /// The chosen class `signed-zero`.
 pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
@@ -108,10 +106,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: MINT_SORT_WITHOUT_WIDTH,
         point: "a MINT hook at a sort MInt{..} that names no width",
-    },
-    PendingRow {
-        name: FLOAT_DESTINATION,
-        point: "the result format of a Float operation over a binary32 and a binary64 operand",
     },
     PendingRow {
         name: SIGNED_ZERO,
@@ -167,7 +161,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
         | ChosenClass::JsonText => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
-        ChosenClass::FloatDestination => FLOAT_DESTINATION,
         ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
@@ -306,7 +299,6 @@ mod tests {
         for class in [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::FloatDestination,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,

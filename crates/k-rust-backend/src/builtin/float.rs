@@ -301,113 +301,72 @@ impl BinaryOperation {
     }
 }
 
-/// The operands of `minFloat` or `maxFloat` of which one is binary32 and the other binary64, in
-/// their argument order (a hook of [`MIXED_FORMAT_HOOKS`] at two formats is the registry's open
-/// point float-arith-mixed-formats instead, [`mixed_formats`]).
+/// `minFloat` (`minimum`) or `maxFloat` over `left` and `right`, the computed values of
+/// `arguments`, of two different formats (binary32 and binary64, in either order). Three cases,
+/// read from the operands' values alone:
 ///
-/// The maximum (minimum) of two floats is one of the two, the one of larger (smaller) value
-/// where their values differ: the operand itself, in its own format, so no destination format
-/// arises (kk:t523-float-max-min, its ruling and (2): `maxFloat(1.5f, 1.0)` is `1.5f`,
-/// `minFloat(1.5f, 1.0)` is `1.0`; kk:t821-float-max-min-formats (3), settled, at two formats:
-/// `maxFloat(1.0, 2.0f)` is `2.0f`). [`Self::selected`] gives it. Where neither operand's value
-/// is below the other's, two operands of one value (`1.0f` and `1.0`, either zero beside either
-/// zero, two infinities of one sign) or two NaNs, the sentences name no one of the two, so which
-/// operand, and so which format, is the result is unstated (kk:t523-float-max-min (5): "the same
-/// case as the zeros"; kk:t821-float-max-min-formats (4): one of the two data, the text naming
-/// neither, no open point; class `float-destination`). k-rust's pick there, applied only in an
-/// execution, which marks it, is the binary64 operand ([`Self::picked`]). (t821 (7) rules no
-/// NaN or infinite operand; this reading of them is k-rust's, as at one format.)
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct MixedPair {
-    left: KFloat,
-    right: KFloat,
-}
-
-impl MixedPair {
-    /// The pair `left`, `right` when their formats are binary32 and binary64, in either order.
-    fn of(left: KFloat, right: KFloat) -> Option<Self> {
-        matches!(
-            (left, right),
-            (KFloat::Binary32(_), KFloat::Binary64(_)) | (KFloat::Binary64(_), KFloat::Binary32(_))
-        )
-        .then_some(Self { left, right })
-    }
-
-    /// The operand `minimum` (`minFloat`, or `maxFloat` when false) selects: the one of smaller
-    /// (larger) value, compared exactly (every binary32 value is a binary64 value). A NaN operand
-    /// beside a non-NaN one gives the other, as at one format ([`minimum_f64`]). `None` where
-    /// neither is selected: two operands of one value, or two NaNs.
-    fn selected(self, minimum: bool) -> Option<KFloat> {
-        let (left, right) = (self.left.as_f64(), self.right.as_f64());
-        let (low, high) = match (left.is_nan(), right.is_nan()) {
-            (true, true) => return None,
-            (true, false) => return Some(self.right),
-            (false, true) => return Some(self.left),
-            (false, false) if left < right => (self.left, self.right),
-            (false, false) if right < left => (self.right, self.left),
-            (false, false) => return None,
-        };
-        Some(if minimum { low } else { high })
-    }
-
-    /// The operand k-rust takes where [`Self::selected`] gives none: the binary64 one. Under a
-    /// `choice_sampling` seed it is the one the seed chooses, the binary32 or the binary64
-    /// operand, either of which a model of the definition may give (class `float-destination`).
-    fn picked(self) -> KFloat {
-        let (binary32, binary64) = match self.left {
-            KFloat::Binary32(_) => (self.left, self.right),
-            KFloat::Binary64(_) => (self.right, self.left),
-        };
-        if let Some(seed) = choice_sampling::seed() {
-            choice_sampling::taken(super::ChosenClass::FloatDestination);
-            if choice_sampling::bit(seed) {
-                return binary32;
-            }
-        }
-        binary64
-    }
-
-    /// Why the definition leaves `hook`'s value on this pair open, for the unevaluated
-    /// application outside an execution.
-    pub(crate) fn detail(self, hook: &str) -> String {
+/// - Two finite values that differ: the operand of smaller (larger) value, that operand itself,
+///   in its own format, returned as written (kk:t821-float-max-min-formats (3), settled:
+///   `maxFloat(1.0, 2.0f)` is `2.0f`, and `minFloat(0.0f, 1.0)` is the datum the literal `0.0f`
+///   names, whichever that is, so no zero literal's sign is read here, t821 (5)). The values are
+///   compared exactly: every binary32 value is a binary64 value.
+/// - Two finite values that are one value (`1.0f` and `1.0`, a zero beside a zero of the other
+///   format): one of the two data, the text naming neither (t821 (4)): no open point and no
+///   value to compute, so the application is left unevaluated, defined, in every mode, as
+///   `maxValueFloat(1, 1)` is (kk:t525-float-bounds-no-positive-datum (5)).
+/// - A NaN or an infinite operand, two NaNs included: no sentence states the value
+///   (kk:t523-float-max-min (5) and t821 (7) leave them unruled). The application is left
+///   unevaluated as at a hook point no sentence describes (kk:t405-hook-attribute (14)): at a
+///   symbol declared `total`, one value no sentence names (kk:t296-total-silent-hook), defined
+///   at defined arguments; otherwise its definedness unknown, which every reading of
+///   kk:t468-rand-uuid-results allows, so no reading is taken or recorded.
+fn min_max_two_formats(
+    hook: &str,
+    minimum: bool,
+    (left, right): (KFloat, KFloat),
+    arguments: &[Term],
+) -> BuiltinResult {
+    let formats = || {
         format!(
             "{hook} of a Float of precision {} with {} exponent bits and one of precision {} with \
-             {} exponent bits, neither of a value below the other's, is one of the two, which \
-             domains.md does not name (kk:t523-float-max-min (5)); k-rust's pick, the binary64 \
-             operand, applies only in an execution",
-            self.left.precision(),
-            self.left.exponent_bits(),
-            self.right.precision(),
-            self.right.exponent_bits(),
+             {} exponent bits",
+            left.precision(),
+            left.exponent_bits(),
+            right.precision(),
+            right.exponent_bits(),
         )
-    }
-}
-
-/// The binary32 and binary64 operands of `hook` applied to `arguments`, when `hook` is one of the
-/// Float-valued binary hooks the backend evaluates but those of [`MIXED_FORMAT_HOOKS`] (so
-/// `minFloat` and `maxFloat`), the evaluator reads its two arguments as one binary32 and one
-/// binary64 value, and neither is the one the operation selects ([`MixedPair::selected`]: two
-/// operands of one value, or two NaNs); `None` otherwise.
-///
-/// The arguments are read exactly as the evaluator reads them (`read_operands`), and the pair is
-/// the one at which the evaluator takes k-rust's pick ([`MixedPair::picked`], `KFloat::binary`),
-/// so every application on which the evaluator takes it is named here, whatever spelling its
-/// operands use. Where one operand is selected the value is that operand, determined, and not
-/// named. A hook of [`MIXED_FORMAT_HOOKS`] is not named: at two formats it is the open point
-/// float-arith-mixed-formats, a registry reading ([`mixed_formats`]), and the evaluator picks
-/// nothing there. Comparisons are not named: they need no result format.
-pub(crate) fn mixed_destination(hook: &str, arguments: &[Term]) -> Option<MixedPair> {
-    BinaryOperation::of(hook)?;
-    if MIXED_FORMAT_HOOKS.contains(&hook) {
-        return None;
-    }
-    let Ok(Some((Operand::Computed(left), Operand::Computed(right)))) =
-        read_operands(hook, arguments)
-    else {
-        return None;
     };
-    let pair = MixedPair::of(left, right)?;
-    pair.selected(hook == "FLOAT.min").is_none().then_some(pair)
+    let (low, high) = (left.as_f64(), right.as_f64());
+    if !low.is_finite() || !high.is_finite() {
+        return BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+            detail: format!(
+                "{}, one a NaN or an infinity: no sentence states its value \
+                 (kk:t523-float-max-min (5), kk:t821-float-max-min-formats (7))",
+                formats()
+            ),
+            defined: super::total_at_defined_arguments(),
+            defined_at_defined_arguments: super::declared_total(),
+            point: None,
+        });
+    }
+    let smaller_first = if low < high {
+        true
+    } else if high < low {
+        false
+    } else {
+        return BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+            detail: format!(
+                "{} of one value is one of the two data, and the text names neither \
+                 (kk:t821-float-max-min-formats (4))",
+                formats()
+            ),
+            defined: true,
+            defined_at_defined_arguments: true,
+            point: None,
+        });
+    };
+    let index = usize::from(smaller_first != minimum);
+    BuiltinResult::Value(arguments[index].clone())
 }
 
 /// The two formats of `hook` applied to `arguments` when `hook` is one of [`MIXED_FORMAT_HOOKS`]
@@ -496,8 +455,8 @@ pub(crate) fn evident_format(
 /// on the two zeros unspecified, so the value is one the definition leaves open
 /// (`super::chosen_value`, `SignedZero`); the evaluator's `-0.0` for `minFloat` and `+0.0` for
 /// `maxFloat` are k-rust's. Two zeros of one sign, and a zero beside a NaN (the other operand),
-/// are determined, and two zeros of two formats are the operand of the two that no text selects
-/// ([`mixed_destination`]).
+/// are determined, and two zeros of two formats are one of the two data, which the text does
+/// not name ([`min_max_two_formats`]).
 pub(crate) fn signed_zeros(hook: &str, arguments: &[Term]) -> bool {
     if !matches!(hook, "FLOAT.min" | "FLOAT.max") {
         return false;
@@ -746,16 +705,14 @@ impl KFloat {
     }
 
     /// The exact result of `operation` over two operands of one format, rounded once to nearest,
-    /// ties to even, in that format; and `minFloat` or `maxFloat` over a binary32 and a binary64
-    /// operand, the operand it selects, in its own format ([`MixedPair::selected`]), or, where
-    /// it selects none, k-rust's pick ([`MixedPair::picked`]), which the root evaluation
-    /// outside an execution withholds (`super::implementation_chosen`).
+    /// ties to even, in that format.
     ///
     /// A value is computed only when both operands are binary32 or binary64: an operand of any
     /// other format is the unsupported-hook outcome (`binary`) before this, and is never read as
-    /// binary32 or binary64. `+Float`, `-Float`, `*Float` and `/Float` over two formats never
-    /// reach here: they are the open point float-arith-mixed-formats, which `binary` reads
-    /// before any value ([`mixed_formats`]).
+    /// binary32 or binary64. No pair of two formats reaches here: `+Float`, `-Float`, `*Float`
+    /// and `/Float` there are the open point float-arith-mixed-formats ([`mixed_formats`]), and
+    /// `minFloat` and `maxFloat` are [`min_max_two_formats`], both read by `binary` before any
+    /// value.
     fn binary(self, other: Self, operation: BinaryOperation) -> Self {
         match (self, other) {
             (Self::Binary32(left), Self::Binary32(right)) => {
@@ -764,25 +721,13 @@ impl KFloat {
             (Self::Binary64(left), Self::Binary64(right)) => {
                 Self::Binary64(operation.binary64(left, right))
             }
-            // The pairs `MixedPair::of` names, spelled out so that a further format is a build
-            // error here rather than a pair this arm would read as binary32 and binary64.
+            // Spelled out so that a further format is a build error here rather than a pair this
+            // arm would read as binary32 and binary64.
             (Self::Binary32(_), Self::Binary64(_)) | (Self::Binary64(_), Self::Binary32(_)) => {
-                let pair = MixedPair {
-                    left: self,
-                    right: other,
-                };
-                let minimum = match operation {
-                    BinaryOperation::Min => true,
-                    BinaryOperation::Max => false,
-                    BinaryOperation::Add
-                    | BinaryOperation::Sub
-                    | BinaryOperation::Mul
-                    | BinaryOperation::Div => unreachable!(
-                        "an arithmetic hook over two formats is float-arith-mixed-formats, read \
-                         before any value"
-                    ),
-                };
-                pair.selected(minimum).unwrap_or_else(|| pair.picked())
+                unreachable!(
+                    "a binary operation over two formats is read by `binary` before any value \
+                     (`mixed_formats`, `min_max_two_formats`)"
+                )
             }
         }
     }
@@ -1858,8 +1803,8 @@ fn read_format(precision: &Term, exponent_bits: &Term) -> FormatArguments {
     })
 }
 
-/// The two Float operands of a binary hook, as every binary Float evaluator and
-/// [`mixed_destination`] read them; `None` while either is not a Float domain value.
+/// The two Float operands of a binary hook, as every binary Float evaluator reads them; `None`
+/// while either is not a Float domain value.
 fn read_operands<'a>(
     hook: &str,
     arguments: &'a [Term],
@@ -1914,6 +1859,13 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
         ));
     };
     let (left, right) = (*left, *right);
+    if left.format() != right.format() {
+        // Only `minFloat` and `maxFloat` reach here at two formats; the hooks of
+        // `MIXED_FORMAT_HOOKS` are read above. No zero literal's sign and no open point of one
+        // format is read for them (kk:t821-float-max-min-formats (3), (5)).
+        let minimum = matches!(operation, BinaryOperation::Min);
+        return Ok(min_max_two_formats(hook, minimum, (left, right), arguments));
+    }
     let operands = [(left, &arguments[0]), (right, &arguments[1])];
     if let Some((point, pick)) = binary_point(hook, left, right) {
         return binary_at_point(hook, operation, point, pick, &operands);
@@ -1936,9 +1888,8 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
 /// float-arith-mixed-formats ([`mixed_formats`]): exactly those kk:t145-float-arith-two-formats'
 /// ruling names (its `hook` list: `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float` and
 /// `atan2Float`). Every site that asks whether a hook is at that point reads this list: the
-/// evaluator ([`binary`], [`remainder`], [`power_or_arctangent`]), the class `float-destination`
-/// ([`mixed_destination`], which names the other binary hooks, `minFloat` and `maxFloat`), and
-/// the load's warning ([`evident_mixed_formats`]). A hook the entry adds is added here, and
+/// evaluator ([`binary`], [`remainder`], [`power_or_arctangent`]; [`binary`] reads `minFloat`
+/// and `maxFloat` at two formats by [`min_max_two_formats`] instead), and the load's warning ([`evident_mixed_formats`]). A hook the entry adds is added here, and
 /// evaluated where its operands are read: one the evaluator already reads through [`binary`]
 /// needs nothing more; another asks [`mixed_formats`] after reading its two operands.
 pub const MIXED_FORMAT_HOOKS: &[&str] = &[
@@ -4460,7 +4411,6 @@ mod tests {
         let above = [float("1.0e400"), float("-1.0e400")];
         assert!(!float2int_tie(&above[..1]));
         assert!(!signed_zeros("FLOAT.min", &above));
-        assert!(mixed_destination("FLOAT.min", &[float("1.0e400"), float("1.0f")]).is_none());
         // MAX, and a spelling between MAX and the threshold, are values.
         for token in ["1.7976931348623157e308", "1.7976931348623158e308"] {
             assert_eq!(computed(&float(token)).as_f64(), f64::MAX, "{token}");
@@ -4896,25 +4846,26 @@ mod tests {
         }
     }
 
-    /// kk:t523-float-max-min: `minFloat` and `maxFloat` over a binary32 and a binary64 operand
-    /// of different values give the operand of smaller (larger) value itself, in its own format,
-    /// in every spelling and in both orders, and `mixed_destination` names none of them: the
-    /// ruling's points `maxFloat(1.5f, 1.0)` is `1.5f` and `minFloat(1.5f, 1.0)` is `1.0`; a NaN
-    /// beside another value gives the other, as at one format. (Moved: each was k-rust's binary64
-    /// widening, class float-destination.) The contrast differs only in the values being equal:
-    /// `1.0f` beside `1.0`, a zero beside a zero of the other format, two infinities of one sign,
-    /// and two NaNs, where the sentences select no one of the two (t523 (5)), are named, and the
-    /// evaluator's value there is k-rust's pick, the binary64 operand. Not named: one format, a
-    /// comparison, a symbolic operand, a format the evaluator does not read, and a hook of
-    /// `MIXED_FORMAT_HOOKS` (at two formats the registry's point float-arith-mixed-formats).
+    /// kk:t821-float-max-min-formats: `minFloat` and `maxFloat` over a binary32 and a binary64
+    /// operand, in every spelling and in both orders.
+    /// - (3) Finite values that differ: the operand of smaller (larger) value, as written
+    ///   (`maxFloat(1.0, 2.0f)` is `2.0f`, `minFloat(0.0f, 1.0)` is the operand `0.0f`, its zero
+    ///   literal's sign not read, (5)). (Moved: k-rust's binary64 widening, class
+    ///   float-destination.)
+    /// - (4) One finite value (`1.0f` beside `1.0`, a zero beside a zero of the other format):
+    ///   one of the two data, unnamed, so unevaluated, defined, resting on no point. (Moved:
+    ///   class float-destination, k-rust's binary64 operand in an execution.)
+    /// - A NaN or an infinite operand, two NaNs included, which t523 (5) and t821 (7) leave
+    ///   unruled: unevaluated, resting on no point, defined only where the symbol is declared
+    ///   `total` (kk:t296-total-silent-hook), so not under the context-free evaluation, which
+    ///   reads no declaration (kk:t405-hook-attribute (14), kk:t468-rand-uuid-results). (Moved:
+    ///   the other operand, or k-rust's binary64 pick.) The contrast for the cause: the same
+    ///   operands at one format give a value (`maxFloat(1.0f, NaNf)` is `1.0f`).
     #[test]
-    fn min_and_max_over_two_formats_give_the_selected_operand_and_name_only_equal_values() {
-        let value = |hook: &str, left: &str, right: &str| match evaluate(
-            hook,
-            &[float(left), float(right)],
-        ) {
-            Ok(BuiltinResult::Value(value)) => value,
-            other => panic!("{hook}({left}, {right}) has a value: {other:?}"),
+    fn min_and_max_over_two_formats_give_the_selected_operand_and_leave_the_rest_unevaluated() {
+        let result = |hook: &str, left: &str, right: &str| {
+            evaluate(hook, &[float(left), float(right)])
+                .unwrap_or_else(|error| panic!("{hook}({left}, {right}): {error:?}"))
         };
         let binary32 = |spelling: &str| {
             ["f", "F", "p24x8", "p024x008", "P24X8"].map(|suffix| format!("{spelling}{suffix}"))
@@ -4922,29 +4873,26 @@ mod tests {
         let binary64 = |spelling: &str| {
             ["", "d", "D", "p53x11", "p053x0011"].map(|suffix| format!("{spelling}{suffix}"))
         };
-        for hook in MIXED_FORMAT_HOOKS {
-            assert!(
-                mixed_destination(hook, &[float("0.1f"), float("2.0")]).is_none(),
-                "{hook}"
-            );
-        }
-        // Different values: the selected operand, named by no class.
-        for (single, double, minimum, maximum) in [
-            ("1.5", "1.0", KFloat::Binary64(1.0), KFloat::Binary32(1.5)),
-            ("0.5", "2.0", KFloat::Binary32(0.5), KFloat::Binary64(2.0)),
-            ("-3.0", "2.5", KFloat::Binary32(-3.0), KFloat::Binary64(2.5)),
+        // (3): the selected operand, as written.
+        for (single, double, minimum_is_single) in [
+            ("1.5", "1.0", false),
+            ("2.0", "1.0", false),
+            ("0.5", "-3.0", false),
+            ("0.0", "1.0", true),
+            ("-3.0", "2.5", true),
         ] {
             for single in binary32(single) {
                 for double in binary64(double) {
+                    let (low, high) = if minimum_is_single {
+                        (&single, &double)
+                    } else {
+                        (&double, &single)
+                    };
                     for (left, right) in [(&single, &double), (&double, &single)] {
-                        for (hook, expected) in [("FLOAT.min", minimum), ("FLOAT.max", maximum)] {
-                            assert!(
-                                mixed_destination(hook, &[float(left), float(right)]).is_none(),
-                                "{hook}({left}, {right})"
-                            );
+                        for (hook, expected) in [("FLOAT.min", low), ("FLOAT.max", high)] {
                             assert_eq!(
-                                value(hook, left, right),
-                                float_term(expected),
+                                result(hook, left, right),
+                                BuiltinResult::Value(float(expected)),
                                 "{hook}({left}, {right})"
                             );
                         }
@@ -4952,74 +4900,57 @@ mod tests {
                 }
             }
         }
-        for (hook, left, right, expected) in [
-            ("FLOAT.min", "NaNf", "1.0", KFloat::Binary64(1.0)),
-            ("FLOAT.max", "1.0f", "NaN", KFloat::Binary32(1.0)),
-            (
-                "FLOAT.max",
-                "Infinityf",
-                "1.0",
-                KFloat::Binary32(f32::INFINITY),
-            ),
-            ("FLOAT.min", "Infinityf", "1.0", KFloat::Binary64(1.0)),
-        ] {
-            assert!(mixed_destination(hook, &[float(left), float(right)]).is_none());
+        let unevaluated = |hook: &str, left: &str, right: &str, defined: bool| {
+            let outcome = result(hook, left, right);
+            let BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined: is_defined,
+                defined_at_defined_arguments,
+                point: None,
+                ..
+            }) = outcome
+            else {
+                panic!("{hook}({left}, {right}) is unevaluated at no point: {outcome:?}");
+            };
             assert_eq!(
-                value(hook, left, right),
-                float_term(expected),
+                (is_defined, defined_at_defined_arguments),
+                (defined, defined),
                 "{hook}({left}, {right})"
             );
-        }
-        // One value, or two NaNs: named, and k-rust's pick is the binary64 operand.
+        };
         for hook in ["FLOAT.min", "FLOAT.max"] {
+            // (4): one value, two data.
             for single in binary32("1.0") {
                 for double in binary64("1.0") {
-                    for (left, right) in [(&single, &double), (&double, &single)] {
-                        assert!(
-                            mixed_destination(hook, &[float(left), float(right)]).is_some(),
-                            "{hook}({left}, {right})"
-                        );
-                        assert_eq!(
-                            value(hook, left, right),
-                            float_term(KFloat::Binary64(1.0)),
-                            "{hook}({left}, {right})"
-                        );
-                    }
+                    unevaluated(hook, &single, &double, true);
+                    unevaluated(hook, &double, &single, true);
                 }
             }
+            for (left, right) in [("0.0f", "-0.0"), ("-0.0f", "0.0"), ("0.0", "0.0f")] {
+                unevaluated(hook, left, right, true);
+            }
+            // Unruled: a NaN or an infinity at two formats.
             for (left, right) in [
-                ("0.0f", "-0.0"),
-                ("-0.0f", "0.0"),
-                ("0.0", "0.0f"),
+                ("NaNf", "1.0"),
+                ("1.0f", "NaN"),
+                ("Infinityf", "1.0"),
+                ("-Infinity", "1.0f"),
                 ("Infinityf", "Infinity"),
                 ("-Infinity", "-Infinityf"),
                 ("NaNf", "NaN"),
             ] {
-                assert!(
-                    mixed_destination(hook, &[float(left), float(right)]).is_some(),
-                    "{hook}({left}, {right})"
-                );
+                unevaluated(hook, left, right, false);
+                unevaluated(hook, right, left, false);
             }
-            assert_eq!(
-                value(hook, "Infinityf", "Infinity"),
-                float_term(KFloat::Binary64(f64::INFINITY))
-            );
-            for (left, right) in [("0.1f", "2.0p24x8"), ("0.1", "2.0p53x11"), ("1.0f", "1.0f")] {
-                assert!(
-                    mixed_destination(hook, &[float(left), float(right)]).is_none(),
-                    "{hook}({left}, {right})"
-                );
-            }
-            let variable = Term::variable(crate::term::Variable::new(
-                "X",
-                Sort::builtin(BuiltinSort::Float),
-            ));
-            assert!(mixed_destination(hook, &[float("1.0f"), variable]).is_none());
-            assert!(mixed_destination(hook, &[float("1.0f"), float("1.0p113x15")]).is_none());
         }
-        for hook in ["FLOAT.lt", "FLOAT.eq", "FLOAT.rem", "FLOAT.pow"] {
-            assert!(mixed_destination(hook, &[float("1.0f"), float("1.0")]).is_none());
-        }
+        // The contrast: one format.
+        assert_eq!(
+            result("FLOAT.max", "1.0f", "NaNf"),
+            BuiltinResult::Value(float_term(KFloat::Binary32(1.0)))
+        );
+        assert_eq!(
+            result("FLOAT.min", "NaN", "1.0"),
+            BuiltinResult::Value(float_term(KFloat::Binary64(1.0)))
+        );
     }
 
     fn string(text: &str) -> Term {

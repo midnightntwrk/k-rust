@@ -1361,7 +1361,6 @@ fn chosen_value_met(
         ),
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
-        | k_rust_backend::builtin::ChosenClass::FloatDestination
         | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
         | k_rust_backend::builtin::ChosenClass::FloatRounding
