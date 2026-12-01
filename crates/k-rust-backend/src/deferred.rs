@@ -2437,42 +2437,39 @@ mod tests {
         assert_eq!(evaluations(&first, &application), (0, value));
     }
 
-    /// kk:t451-collection-member-order: a read of `choice` of two bindings that only checks its
-    /// definedness (`crate::path_facts::suspend`) takes no reading and does not stop, since every
-    /// reading defines it, but it counts as answering the point, so the memo keeps none of those
-    /// reads: a later read of the value in a default-mode run is evaluated, not served the
-    /// evaluator's member, and answers the point itself (here, at keys of sort `Int`, not
-    /// `KItem`, by leaving the application unevaluated as defined).
+    /// kk:t451-collection-member-order: `choice` of two bindings is the application itself in
+    /// every model (ruling a8, 2026-11-30), so a read that only checks its definedness
+    /// (`crate::path_facts::suspend`) and a later read of its value get the same outcome, the
+    /// application left unevaluated as defined, taking no reading. (Moved: a definedness read
+    /// got the evaluator's member, and counted as answering the point so that the later read of
+    /// the value was evaluated again rather than served it.)
     #[test]
-    fn a_definedness_read_at_collection_member_order_serves_no_later_read() {
+    fn a_definedness_read_at_collection_member_order_reads_the_unevaluated_application() {
         use crate::builtin::UnsupportedHookReason;
         use crate::open_point::{ReadingMode, ReadingScope};
         let definition = definition();
         let application = choice(&definition);
         let _scope = HookValueScope::enter(&definition);
+        let unevaluated = |value: &BuiltinResult| {
+            matches!(
+                value,
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: true,
+                    ..
+                })
+            )
+        };
         crate::evaluation::with_evaluation(EvaluationMode::Execution, || {
             let reading = ReadingScope::enter(ReadingMode::Default);
             let suspended = (0..2)
                 .map(|_| crate::path_facts::suspend(|| evaluations(&definition, &application)))
                 .collect::<Vec<_>>();
             assert!(
-                suspended
-                    .iter()
-                    .all(|(count, value)| *count == 1 && matches!(value, BuiltinResult::Value(_))),
+                suspended.iter().all(|(_, value)| unevaluated(value)),
                 "{suspended:?}"
             );
-            let (count, value) = evaluations(&definition, &application);
-            assert_eq!(count, 1, "the read of the value is evaluated, not served");
-            assert!(
-                matches!(
-                    value,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined: true,
-                        ..
-                    })
-                ),
-                "{value:?}"
-            );
+            let (_, value) = evaluations(&definition, &application);
+            assert!(unevaluated(&value), "{value:?}");
             assert_eq!(reading.readings(), []);
         });
     }

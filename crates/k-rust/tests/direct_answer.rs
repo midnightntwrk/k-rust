@@ -4,15 +4,24 @@
 //! the runs are of hand-written KORE texts whose symbols carry the attributes the backend
 //! executes, which no catalogue text has, and of a compiled K definition for a strict stop.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use k_rust::{
-    backend::{PickOutput, ReadingModeArg, SearchResponse},
+    backend::{
+        Backend, BackendOptions, ChainRequest, ChainStepRequest, CollectionRoleOutput,
+        ExecuteRequest, HeldExecutionMark, HeldExecutionResult, InProcess, KoreExecutionMark,
+        KoreExecutionResult, KoreSearchResponse, ObservationEventOutput, ObservedRequest,
+        PickOutput, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeMark, ProbeRules,
+        ReadingModeArg, SearchPatternRequest, SearchRequest, SearchResponse, StateMatchRequest,
+        UnwritableOutput,
+    },
     builtin::embedded,
     direct_answer::{
-        Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        direct_record_under, normal_end, search_answer, tickets,
+        Budget, DirectAnswer, DirectFailure, DirectRecord, RecordDocument, direct_answer,
+        direct_record, direct_record_under, nomodel_term, normal_end, reason_term, search_answer,
+        tickets,
     },
     kast::Sort,
     kompile::{
@@ -217,8 +226,12 @@ endmodule []
 #[test]
 fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     match answer(TOTAL_CHR_OFF_RANGE, "M", "Lblgo{}()") {
-        DirectAnswer::NoModel { entry, cause } => {
-            assert_eq!(entry, k_rust::direct_answer::TOTAL_CONTRADICTED, "{cause}");
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(
+                entries,
+                BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                "{cause}"
+            );
             assert!(cause.contains("contradicted claim"), "{cause}");
         }
         other => panic!("{other:?}"),
@@ -411,6 +424,652 @@ fn a_run_that_builds_no_list_at_unhooked_keys_answers_its_finals() {
     }
 }
 
+/// The unit is played by no symbol: the empty list the run ends at has no writing.
+const UNIT_UNPLAYED: &[&str] = &["element", "concat"];
+/// Every role is played: the same empty list is written with the unit.
+const EVERY_ROLE: &[&str] = &["unit", "element", "concat"];
+
+/// A backend of the text whose run from `a` ends at `wrap(make(0, 1))`, the empty list, with
+/// `roles` hooked.
+fn empty_list_backend(roles: &[&str]) -> Backend {
+    Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap()
+}
+
+fn start() -> Pattern {
+    parse_pattern("Lbla{}()").unwrap()
+}
+
+/// The reported state of each search form's JSON, from `a`, of the text with `roles` hooked:
+/// `search`, `searchPaths`, `searchPattern` and `searchPatternPaths`.
+fn every_search_form(roles: &[&str]) -> Vec<(&'static str, Value)> {
+    let target = parse_pattern("X:SortS{}").unwrap();
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let mut forms = Vec::new();
+    let mut backend = empty_list_backend(roles);
+    let json = parse(backend.search_json(SearchRequest::new(start())).unwrap());
+    forms.push(("search", json["states"][0].clone()));
+    let json = parse(
+        backend
+            .search_paths_json(SearchRequest::new(start()))
+            .unwrap(),
+    );
+    forms.push(("searchPaths", json["witnesses"][0].clone()));
+    let json = parse(
+        backend
+            .search_pattern_json(SearchPatternRequest::new(start(), target.clone()))
+            .unwrap(),
+    );
+    forms.push(("searchPattern", json["matches"][0]["state"].clone()));
+    let json = parse(
+        backend
+            .search_pattern_paths_json(SearchPatternRequest::new(start(), target))
+            .unwrap(),
+    );
+    forms.push(("searchPatternPaths", json["matches"][0]["witness"].clone()));
+    forms
+}
+
+/// A final of `search_kore` that holds the empty list where no symbol plays the unit carries the
+/// mark `unwritable` (kk:t794-collection-sort-keys): its KORE is the text the same final has
+/// where the unit is played, `wrap(dot())`, which there states the empty list and here applies
+/// the plain symbol `Lbldot`, so the text alone states another value. Where the unit is played,
+/// the same final carries no mark: the cause of the mark is the unplayed role alone.
+#[test]
+fn a_searchs_final_holding_an_unwritable_list_is_marked() {
+    let search = |roles: &[&str]| -> KoreSearchResponse {
+        empty_list_backend(roles)
+            .search_kore(SearchRequest::new(start()))
+            .unwrap()
+    };
+    let unwritable = search(UNIT_UNPLAYED);
+    let written = search(EVERY_ROLE);
+    assert_eq!(unwritable.states.len(), 1, "{unwritable:?}");
+    assert_eq!(written.states.len(), 1, "{written:?}");
+    assert_eq!(
+        unwritable.states[0].unwritable,
+        Some(UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        })
+    );
+    assert_eq!(written.states[0].unwritable, None);
+    assert_eq!(
+        printed(&[unwritable.states[0].state.clone()]),
+        printed(&[written.states[0].state.clone()])
+    );
+}
+
+/// Every search form's JSON marks the reported state that holds the unwritable empty list with
+/// `unwritable: {sort, role, entry}`, and writes no `unwritable` key for the same state where
+/// the unit is played; the state's KORE is the same in both.
+#[test]
+fn every_search_forms_json_marks_a_state_holding_an_unwritable_list() {
+    let mark = json!({
+        "sort": "SortL{}",
+        "role": "unit",
+        "entry": "kk:t794-collection-sort-keys",
+    });
+    let unwritable = every_search_form(UNIT_UNPLAYED);
+    let written = every_search_form(EVERY_ROLE);
+    assert_eq!(unwritable.len(), written.len());
+    for ((form, marked), (_, plain)) in unwritable.iter().zip(&written) {
+        assert_eq!(marked["unwritable"], mark, "{form}: {marked}");
+        assert!(plain.get("unwritable").is_none(), "{form}: {plain}");
+        assert!(!plain["state"].is_null(), "{form}: {plain}");
+        assert_eq!(marked["state"], plain["state"], "{form}");
+    }
+}
+
+/// `Backend::run_cli`, the run of `krun` and `kore-exec`, from `a` on the text whose run ends at
+/// the empty list, with `roles` hooked, as a search where `search`, else as an execution.
+fn run_driver(
+    roles: &[&str],
+    search: Option<k_rust::backend::execution::SearchRunOptions>,
+) -> Result<k_rust::backend::execution::BackendRunOutput, Box<dyn std::error::Error>> {
+    use k_rust::backend::execution::BackendRunOptions;
+    use k_rust_backend::{rewrite::ExecutionMode, simplify::DEFAULT_MAX_SIMPLIFICATION_ITERATIONS};
+    let mut backend = empty_list_backend(roles);
+    let (initial, request_literals) = backend.internalize_executable(None, &start()).unwrap();
+    let function_symbols = backend
+        .select_definition(None)
+        .unwrap()
+        .function_symbol_names();
+    backend.run_cli(
+        None,
+        initial,
+        BackendRunOptions {
+            depth: u64::MAX,
+            max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
+            breadth_limit: None,
+            execute_to_branch: false,
+            cut_point_rules: Default::default(),
+            terminal_rules: Default::default(),
+            strategy: ExecutionMode::Any,
+            search,
+            match_target: None,
+            function_symbols,
+            stop_leaves: None,
+            step_timeout: None,
+            moving_average_timeout: false,
+            capture_stdout: false,
+            execution_input: None,
+            request_literals,
+            start_readings: Vec::new(),
+            reading_mode: Default::default(),
+            named_readings: Default::default(),
+        },
+    )
+}
+
+/// `krun`'s and `kore-exec`'s search (`Backend::run_cli`) prints one pattern, which has no place
+/// for the mark, so a search whose match holds the unwritable empty list is refused, naming the
+/// sort, the role and the entry; where the unit is played, the same search prints its result.
+#[test]
+fn the_run_drivers_search_refuses_a_match_holding_an_unwritable_list() {
+    use k_rust::backend::execution::SearchRunOptions;
+    use k_rust_backend::search::SearchType;
+    let run = |roles: &[&str]| {
+        run_driver(
+            roles,
+            Some(SearchRunOptions {
+                search_type: SearchType::Final,
+                pattern: None,
+                bound: None,
+            }),
+        )
+    };
+    let Err(error) = run(UNIT_UNPLAYED) else {
+        panic!("the search of the unwritable list printed its result");
+    };
+    let error = error.to_string();
+    for part in ["SortL{}", "unit", "kk:t794-collection-sort-keys"] {
+        assert!(error.contains(part), "{error}");
+    }
+    if let Err(error) = run(EVERY_ROLE) {
+        panic!("the search of the written list is refused: {error}");
+    }
+}
+
+/// The mark of a state holding the empty list where no symbol plays the unit.
+fn unit_mark() -> UnwritableOutput {
+    UnwritableOutput {
+        sort: "SortL{}".to_owned(),
+        role: CollectionRoleOutput::Unit,
+        entry: "kk:t794-collection-sort-keys".to_owned(),
+    }
+}
+
+/// The final of `execute_kore` and of `execute_kore_held` that holds the empty list where no
+/// symbol plays the unit carries the mark `unwritable` (kk:t794-collection-sort-keys), and the
+/// same final where the unit is played carries none, its KORE the same text: the cause of the
+/// mark is the unplayed role alone.
+#[test]
+fn an_executes_final_holding_an_unwritable_list_is_marked() {
+    let execute = |roles: &[&str]| -> KoreExecutionResult {
+        empty_list_backend(roles)
+            .execute_kore(ExecuteRequest::new(start()))
+            .unwrap()
+    };
+    let held = |roles: &[&str]| -> HeldExecutionResult {
+        empty_list_backend(roles)
+            .execute_kore_held(
+                ExecuteRequest::new(start()),
+                ProbeRules::default(),
+                InProcess::default(),
+            )
+            .unwrap()
+    };
+    let unwritable = execute(UNIT_UNPLAYED);
+    let written = execute(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1, "{unwritable:?}");
+    assert_eq!(written.leaves.len(), 1, "{written:?}");
+    assert_eq!(unwritable.leaves[0].unwritable, Some(unit_mark()));
+    assert_eq!(written.leaves[0].unwritable, None);
+    assert_eq!(
+        printed(&[unwritable.leaves[0].state.clone()]),
+        printed(&[written.leaves[0].state.clone()])
+    );
+    let unwritable = held(UNIT_UNPLAYED);
+    let written = held(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1);
+    assert_eq!(written.leaves.len(), 1);
+    assert_eq!(unwritable.leaves[0].unwritable, Some(unit_mark()));
+    assert_eq!(written.leaves[0].unwritable, None);
+}
+
+/// `BUILDS_AN_EMPTY_LIST` with the label `mk`, so that a request can stop before it.
+const BUILDS_AN_EMPTY_LIST_AS_MK: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) [label{}("mk")]"#;
+
+/// The state that holds the empty list in each execute form's JSON, from `a`, of the text with
+/// `roles` hooked: the final of `execute` and of `executeObserved`, and the candidate of a
+/// `cut-point` leaf that stops before the rule that builds the list.
+fn every_execute_form(roles: &[&str]) -> Vec<(&'static str, Value)> {
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let mut forms = Vec::new();
+    let mut backend = empty_list_backend(roles);
+    let json = parse(backend.execute_json(ExecuteRequest::new(start())).unwrap());
+    forms.push(("execute", json["leaves"][0].clone()));
+    let json = parse(
+        backend
+            .execute_observed_json(ObservedRequest {
+                request: ExecuteRequest::new(start()),
+                rules: None,
+            })
+            .unwrap(),
+    );
+    forms.push(("executeObserved", json["leaves"][0].clone()));
+    let mut backend = Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST_AS_MK, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap();
+    let json = parse(
+        backend
+            .execute_json(ExecuteRequest {
+                cut_point_rules: vec!["mk".to_owned()],
+                ..ExecuteRequest::new(start())
+            })
+            .unwrap(),
+    );
+    assert_eq!(json["leaves"][0]["reason"], "cut-point", "{json}");
+    forms.push((
+        "execute cut-point candidate",
+        json["leaves"][0]["candidates"][0].clone(),
+    ));
+    forms
+}
+
+/// Every execute form's JSON marks the state that holds the unwritable empty list with
+/// `unwritable: {sort, role, entry}`, and writes no `unwritable` key for the same state where
+/// the unit is played; the state's KORE is the same in both.
+#[test]
+fn every_execute_forms_json_marks_a_state_holding_an_unwritable_list() {
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    let unwritable = every_execute_form(UNIT_UNPLAYED);
+    let written = every_execute_form(EVERY_ROLE);
+    assert_eq!(unwritable.len(), written.len());
+    for ((form, marked), (_, plain)) in unwritable.iter().zip(&written) {
+        assert_eq!(marked["unwritable"], mark, "{form}: {marked}");
+        assert!(plain.get("unwritable").is_none(), "{form}: {plain}");
+        assert!(!plain["state"].is_null(), "{form}: {plain}");
+        assert_eq!(marked["state"], plain["state"], "{form}");
+    }
+}
+
+/// `krun`'s and `kore-exec`'s execution (`Backend::run_cli` without a search) prints the finals
+/// as one pattern, which has no place for the mark, so a run whose final holds the unwritable
+/// empty list is refused, naming the sort, the role and the entry; where the unit is played,
+/// the same run prints its final.
+#[test]
+fn the_run_drivers_execution_refuses_a_final_holding_an_unwritable_list() {
+    let Err(error) = run_driver(UNIT_UNPLAYED, None) else {
+        panic!("the execution of the unwritable list printed its final");
+    };
+    let error = error.to_string();
+    for part in [
+        "an execution final",
+        "SortL{}",
+        "unit",
+        "kk:t794-collection-sort-keys",
+    ] {
+        assert!(error.contains(part), "{error}");
+    }
+    if let Err(error) = run_driver(EVERY_ROLE, None) {
+        panic!("the execution of the written list is refused: {error}");
+    }
+}
+
+/// A probe that latches at every point it is asked and converts each mark it is told of with
+/// [`KoreExecutionMark::of`] and [`HeldExecutionMark::held`], as a caller whose request may end
+/// without a result keeps its marks.
+#[derive(Default)]
+struct LatchingProbe {
+    marks: Vec<KoreExecutionMark>,
+    held: Vec<HeldExecutionMark>,
+}
+
+impl Probe for LatchingProbe {
+    fn observe(&mut self, _: &ProbeArrival<'_>) -> ProbeDecision {
+        ProbeDecision::Latch("latched".to_owned())
+    }
+
+    fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+    fn latched(&mut self, mark: &ProbeMark) {
+        self.marks
+            .push(KoreExecutionMark::of(mark, false, false).unwrap());
+        self.held
+            .push(HeldExecutionMark::held(mark, false, false).unwrap());
+    }
+}
+
+/// The marks of a probe that latches after `mk`, the step that builds the empty list, from `a`
+/// on the text with `roles` hooked: the result's, and those the probe converted when it was
+/// told of them.
+fn latched_marks(roles: &[&str]) -> (KoreExecutionResult, LatchingProbe) {
+    let mut backend = Backend::new(
+        &hooked(BUILDS_AN_EMPTY_LIST_AS_MK, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap();
+    let mut probe = LatchingProbe::default();
+    let result = backend
+        .execute_kore_with_probe(
+            ExecuteRequest::new(start()),
+            ProbeRules {
+                before: Default::default(),
+                after: ["mk".to_owned()].into(),
+            },
+            InProcess {
+                probe: Some(&mut probe),
+                ..InProcess::default()
+            },
+        )
+        .unwrap();
+    (result, probe)
+}
+
+/// A mark made after `mk` observes the successor that holds the empty list: converted inside the
+/// probe's `latched` callback by `ExecutionMark::of` and `ExecutionMark::held`, which are given no
+/// definition, its leaf and its listed leaves carry the mark `unwritable` where no symbol plays
+/// the unit, as the result's own mark does, and none where the unit is played, the leaf's KORE
+/// the same text in both: the cause of the mark is the unplayed role alone.
+#[test]
+fn a_probes_mark_converted_in_its_callback_marks_an_unwritable_list() {
+    let (result, probe) = latched_marks(UNIT_UNPLAYED);
+    let [mark] = probe.marks.as_slice() else {
+        panic!("one mark: {:?}", probe.marks);
+    };
+    // The conversion in the callback is the result's own: the same JSON, marks included.
+    assert_eq!(
+        serde_json::to_value(&result.marks).unwrap(),
+        serde_json::to_value(&probe.marks).unwrap()
+    );
+    assert_eq!(mark.leaf.unwritable, Some(unit_mark()), "{mark:?}");
+    assert!(!mark.leaves.is_empty());
+    for leaf in &mark.leaves {
+        assert_eq!(leaf.unwritable, Some(unit_mark()), "{leaf:?}");
+    }
+    let [held] = probe.held.as_slice() else {
+        panic!("one held mark");
+    };
+    assert_eq!(held.leaf.unwritable, Some(unit_mark()));
+    assert!(
+        held.leaves
+            .iter()
+            .all(|leaf| leaf.unwritable == Some(unit_mark()))
+    );
+
+    let (written_result, written) = latched_marks(EVERY_ROLE);
+    let [written_mark] = written.marks.as_slice() else {
+        panic!("one mark: {:?}", written.marks);
+    };
+    assert_eq!(
+        serde_json::to_value(&written_result.marks).unwrap(),
+        serde_json::to_value(&written.marks).unwrap()
+    );
+    assert_eq!(written_mark.leaf.unwritable, None);
+    let unmarked = |leaf: &k_rust::backend::KoreExecutionLeaf| leaf.unwritable.is_none();
+    assert!(written_mark.leaves.iter().all(unmarked));
+    assert!(
+        written
+            .held
+            .iter()
+            .all(|held| held.leaf.unwritable.is_none())
+    );
+    assert_eq!(
+        printed(std::slice::from_ref(&mark.leaf.state)),
+        printed(std::slice::from_ref(&written_mark.leaf.state))
+    );
+}
+
+/// An observation event's kind and the marks of its `before` and `after`.
+type EventMarks = (
+    &'static str,
+    Option<UnwritableOutput>,
+    Option<UnwritableOutput>,
+);
+
+/// The kind and the `before` and `after` marks of each transition and evaluation event `events`
+/// holds, in order.
+fn observed_marks(events: &[ObservationEventOutput<Pattern>]) -> Vec<EventMarks> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            ObservationEventOutput::Transition {
+                before_unwritable,
+                after_unwritable,
+                ..
+            } => Some((
+                "transition",
+                before_unwritable.clone(),
+                after_unwritable.clone(),
+            )),
+            ObservationEventOutput::Evaluation {
+                before_unwritable,
+                after_unwritable,
+                ..
+            } => Some((
+                "evaluation",
+                before_unwritable.clone(),
+                after_unwritable.clone(),
+            )),
+            ObservationEventOutput::Uncommitted { .. } => None,
+        })
+        .collect()
+}
+
+/// `BUILDS_AN_EMPTY_LIST` and a rule that drops the list: `a => wrap(make(0, 1))` and
+/// `wrap(L) => b`, so the run passes through the empty list and ends at `b`.
+const BUILDS_AND_DROPS_AN_EMPTY_LIST: &str = r#"axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblwrap{}(Lblmake{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))) []
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblwrap{}(VarL:SortL{}), \top{SortS{}}()), Lblb{}()) []"#;
+
+/// A backend of the text whose run from `a` passes through `wrap(make(0, 1))`, the empty list,
+/// and ends at `b`, with `roles` hooked.
+fn passes_an_empty_list_backend(roles: &[&str]) -> Backend {
+    Backend::new(
+        &hooked(BUILDS_AND_DROPS_AN_EMPTY_LIST, roles),
+        "M",
+        BackendOptions::DEFAULT,
+    )
+    .unwrap()
+}
+
+/// An observed run `a => wrap(make(0, 1)) => b` passes through the empty list: the evaluation
+/// that normalizes `make(0, 1)` to it carries the mark on its `after` (`afterUnwritable`) where
+/// no symbol plays the unit, and the transition `wrap(L) => b` on its `before`
+/// (`beforeUnwritable`); the transition from `a` leaves `wrap(make(0, 1))`, an application of
+/// the hooked `make`, which states its value, and carries none, as the final `b` does. Where the
+/// unit is played, no event carries a mark, the events' states the same text. The KORE form, the
+/// JSON form and an observed search's state mark them alike.
+#[test]
+fn an_observation_events_state_holding_an_unwritable_list_is_marked() {
+    let observed = |roles: &[&str]| -> KoreExecutionResult {
+        passes_an_empty_list_backend(roles)
+            .execute_observed_kore(ObservedRequest {
+                request: ExecuteRequest::new(start()),
+                rules: None,
+            })
+            .unwrap()
+    };
+    let unwritable = observed(UNIT_UNPLAYED);
+    let written = observed(EVERY_ROLE);
+    assert_eq!(unwritable.leaves.len(), 1);
+    assert_eq!(unwritable.leaves[0].unwritable, None);
+    let marks = observed_marks(&unwritable.leaves[0].observations);
+    let transitions: Vec<_> = marks
+        .iter()
+        .filter(|(kind, _, _)| *kind == "transition")
+        .collect();
+    assert_eq!(
+        transitions,
+        [
+            &("transition", None, None),
+            &("transition", Some(unit_mark()), None)
+        ],
+        "{marks:?}"
+    );
+    assert!(
+        marks
+            .iter()
+            .any(|(kind, _, after)| *kind == "evaluation" && *after == Some(unit_mark())),
+        "{marks:?}"
+    );
+    let plain = observed_marks(&written.leaves[0].observations);
+    assert_eq!(plain.len(), marks.len());
+    assert!(
+        plain
+            .iter()
+            .all(|(_, before, after)| before.is_none() && after.is_none()),
+        "{plain:?}"
+    );
+    let state = |events: &[ObservationEventOutput<Pattern>]| {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                ObservationEventOutput::Transition { before, .. } => Some(before.clone()),
+                ObservationEventOutput::Evaluation { .. }
+                | ObservationEventOutput::Uncommitted { .. } => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        printed(&state(&unwritable.leaves[0].observations)),
+        printed(&state(&written.leaves[0].observations))
+    );
+
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    let json = |roles: &[&str]| {
+        let mut backend = passes_an_empty_list_backend(roles);
+        let execute = parse(
+            backend
+                .execute_observed_json(ObservedRequest {
+                    request: ExecuteRequest::new(start()),
+                    rules: None,
+                })
+                .unwrap(),
+        );
+        let search = parse(
+            backend
+                .search_observed_json(ObservedRequest {
+                    request: SearchRequest::new(start()),
+                    rules: None,
+                })
+                .unwrap(),
+        );
+        [
+            execute["leaves"][0]["observations"].clone(),
+            search["states"][0]["observations"].clone(),
+        ]
+    };
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    for (events, plain) in json(UNIT_UNPLAYED).iter().zip(json(EVERY_ROLE)) {
+        let transitions: Vec<_> = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["kind"] == "transition")
+            .collect();
+        assert_eq!(transitions.len(), 2, "{events}");
+        assert!(transitions[0].get("beforeUnwritable").is_none(), "{events}");
+        assert_eq!(transitions[1]["beforeUnwritable"], mark, "{events}");
+        assert!(
+            events
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|event| event["kind"] == "evaluation" && event["afterUnwritable"] == mark),
+            "{events}"
+        );
+        for event in plain.as_array().unwrap() {
+            assert!(event.get("afterUnwritable").is_none(), "{plain}");
+            assert!(event.get("beforeUnwritable").is_none(), "{plain}");
+        }
+    }
+}
+
+/// An execution from `a` on the text with `roles` hooked that matches its states against
+/// `wrap(X)`, also as the one-step chain `wrap(X)`.
+fn matched_wrap(roles: &[&str]) -> KoreExecutionResult {
+    let pattern = parse_pattern("Lblwrap{}(VarX:SortL{})").unwrap();
+    empty_list_backend(roles)
+        .execute_kore(ExecuteRequest {
+            match_states: Some(StateMatchRequest {
+                pattern: pattern.clone(),
+                proof_agreement: false,
+                chain: Some(ChainRequest {
+                    steps: vec![ChainStepRequest {
+                        pattern,
+                        imports: Vec::new(),
+                        exports: Vec::new(),
+                        unless: None,
+                    }],
+                    partial_cap: 256,
+                }),
+            }),
+            ..ExecuteRequest::new(start())
+        })
+        .unwrap()
+}
+
+/// The state that reaches `wrap(X)` holds the empty list: where no symbol plays the unit, the
+/// reach carries the mark `unwritable`, and so do the chain completion's step, for its state and
+/// for its binding of `X` to the empty list (`bindingsUnwritable`). Where the unit is played,
+/// none carries a mark, the states and the binding the same text.
+#[test]
+fn a_state_match_and_a_chain_step_holding_an_unwritable_list_are_marked() {
+    let unwritable = matched_wrap(UNIT_UNPLAYED);
+    let written = matched_wrap(EVERY_ROLE);
+    let matches = unwritable.state_matches.as_ref().unwrap();
+    let plain = written.state_matches.as_ref().unwrap();
+    let reach = matches.first_clean_reach.as_ref().unwrap();
+    let plain_reach = plain.first_clean_reach.as_ref().unwrap();
+    assert_eq!(reach.unwritable, Some(unit_mark()));
+    assert_eq!(plain_reach.unwritable, None);
+    assert_eq!(
+        printed(std::slice::from_ref(&reach.state)),
+        printed(std::slice::from_ref(&plain_reach.state))
+    );
+    let first_step = |found: &k_rust::backend::StateMatchesOutput<Pattern>| {
+        let chain = found.chain.as_ref().unwrap();
+        chain.first_clean_completion.as_ref().unwrap().steps[0].clone()
+    };
+    let step = first_step(matches);
+    let plain_step = first_step(plain);
+    assert_eq!(step.unwritable, Some(unit_mark()));
+    assert_eq!(step.bindings_unwritable, Some(unit_mark()), "{step:?}");
+    assert_eq!(plain_step.unwritable, None);
+    assert_eq!(plain_step.bindings_unwritable, None);
+    assert_eq!(step.bindings.len(), 1, "{step:?}");
+    assert_eq!(
+        printed(&[step.bindings[0].value.clone()]),
+        printed(&[plain_step.bindings[0].value.clone()])
+    );
+    let json = serde_json::to_value(&unwritable).unwrap();
+    let mark = serde_json::to_value(unit_mark()).unwrap();
+    assert_eq!(json["stateMatches"]["firstCleanReach"]["unwritable"], mark);
+    let step = &json["stateMatches"]["chain"]["firstCleanCompletion"]["steps"][0];
+    assert_eq!(step["unwritable"], mark);
+    assert_eq!(step["bindingsUnwritable"], mark);
+    let plain = serde_json::to_value(&written).unwrap();
+    assert!(
+        plain["stateMatches"]["firstCleanReach"]
+            .get("unwritable")
+            .is_none()
+    );
+    let plain_step = &plain["stateMatches"]["chain"]["firstCleanCompletion"]["steps"][0];
+    assert!(plain_step.get("unwritable").is_none());
+    assert!(plain_step.get("bindingsUnwritable").is_none());
+}
+
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
 /// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
 /// \top)` have the same instances, since `\top` holds of every element. So the bare text answers
@@ -593,17 +1252,12 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
          Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \
          \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []\nendmodule []\n";
     let default = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Default).unwrap();
-    assert!(
-        matches!(
-            default.answer,
-            DirectAnswer::NoModel {
-                entry: "kk:t100-ctor-unit",
-                ..
-            }
-        ),
-        "{:?}",
-        default.answer
-    );
+    match &default.answer {
+        DirectAnswer::NoModel { entries, .. } => {
+            assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]));
+        }
+        other => panic!("{other:?}"),
+    }
     assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
     let strict = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Strict).unwrap();
     match &strict.answer {
@@ -646,8 +1300,12 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let record =
                     direct_record_under(&text, &module, &start, BUDGET, mode, readings).unwrap();
                 match &record.answer {
-                    DirectAnswer::NoModel { entry, cause } => {
-                        assert_eq!(*entry, "kk:t100-ctor-unit", "{control} {mode:?}: {cause}");
+                    DirectAnswer::NoModel { entries, cause } => {
+                        assert_eq!(
+                            entries,
+                            &BTreeSet::from(["kk:t100-ctor-unit"]),
+                            "{control} {mode:?}: {cause}"
+                        );
                         assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
                     }
                     other => panic!("{control} {mode:?}: {other:?}"),
@@ -656,10 +1314,19 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let document = record.document().unwrap();
                 let json = serde_json::to_value(&document).unwrap();
                 assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
+                // The set's one entry, in `reasons`; `reason` is for refused, unsupported and
+                // unwritable only.
                 assert_eq!(
-                    json["reason"]["value"], "kk:t100-ctor-unit",
+                    json["reasons"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|reason| reason["value"].as_str().unwrap())
+                        .collect::<Vec<_>>(),
+                    ["kk:t100-ctor-unit"],
                     "{control} {mode:?}"
                 );
+                assert!(json.get("reason").is_none(), "{control} {mode:?}");
                 assert_eq!(
                     RecordDocument::from_json(&json.to_string()).unwrap(),
                     document,
@@ -2028,6 +2695,77 @@ fn rangemap_controls_reach_their_ends() {
     }
 }
 
+/// The native controls of kk:t806-rangemap-non-int-arguments (settled) reach end.toml's one end in
+/// both modes, taking no reading: a pair `[A, B)` one of whose bounds is a String is no range, so
+/// `updateRng` (c1789) and `removeRng` (c1790) have no value at it and the start has no final; a
+/// String key is in no range map, so `in_keys` is false and `lookupOrDefault` gives its default
+/// (c1791, `r(false, 9)`), and `lookup` has no value (c1792), which is no point of
+/// rangemap-off-domain. Before, krust read neither a String bound nor a String key, and each run
+/// ended on the unevaluated hook application.
+#[test]
+fn t806_rangemap_controls_at_non_int_arguments_reach_their_ends() {
+    for control in [
+        "c1789-kdt806-t806-update-non-int-bound",
+        "c1790-kdt806-t806-remove-non-int-bound",
+        "c1791-kdt806-t806-key-non-int",
+        "c1792-kdt806-t806-lookup-non-int",
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|taken| taken.contains("rangemap")),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// The native controls of kk:t451-collection-member-order whose end is open on the entry (c1131
+/// `Set2List` of three integers, c1132 `keys_list` and c1133 `values` of two keys whose values are
+/// apart): the listing differs between models, and its application denotes it in each, so krust
+/// leaves it unevaluated in every reading mode. Each run ends at one final holding the
+/// application, which holds in every model, takes no reading of the entry and stops nowhere, and
+/// the strict and default runs give the same final: no order of krust's is taken in either.
+/// (Moved by T451RESID: a strict run stopped at collection-member-order and a default run listed by
+/// krust's order recording `value-order`; this test was
+/// `t451_listing_controls_stop_strictly_at_collection_member_order`.)
+#[test]
+fn t451_listing_controls_end_at_the_unevaluated_listing_in_every_mode() {
+    for control in [
+        "c1131-kdcollq2-t451-set2list-integers",
+        "c1132-kdcollq2b-t451-keys-list-two-keys",
+        "c1133-kdcollq2b-t451-values-apart",
+    ] {
+        let finals = [ReadingModeArg::Strict, ReadingModeArg::Default].map(|mode| {
+            let record = control_record(control, mode);
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|taken| taken.contains("collection-member-order")),
+                "{control} {mode:?}: {record:?}"
+            );
+            match &record.answer {
+                DirectAnswer::Finals(finals) if finals.len() == 1 => printed(finals),
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        });
+        assert_eq!(finals[0], finals[1], "{control}");
+    }
+}
+
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
 /// `Int2Float` at a tie of either parity (c327, c1756) and an inexact `roundFloat` (c1335, a
 /// binary64 0.1 into binary32; c1336, a tie). A strict run stops at float-inexact-conversion; a
@@ -2099,6 +2837,90 @@ fn c1415_default_run_names_krusts_least_first_pick() {
             "{record:?}"
         ),
         other => panic!("{other:?}"),
+    }
+}
+
+/// The native controls of kk:t451-collection-member-order at two or more members: `SET.choice`
+/// and `MAP.choice` (c422 to c425, c780, c781), `Set2List` (c1131), `keys_list` (c1132) and
+/// `values` of two different values (c1133). The text gives each application exactly one value
+/// and names none, and which member or order it is differs between the interpretations of every
+/// reading of the point, so the end is the application itself, unevaluated, which denotes the
+/// right element in every model (ruling a8, 2026-11-30; SCHEMA.md 2.3): settled, in both modes,
+/// with no reading recorded. The finals are those of each control's `end.toml` on KRS's branches
+/// kdchoiceres and kdlistres (batches 2 and 3), not yet on main, whose `end.toml` still refuses
+/// the default-mode end; once they land, read them with `control_finals`. (Moved: krust's
+/// default run took `value-order` and gave its least member or increasing listing, and a strict
+/// run stopped at the point.)
+#[test]
+fn t451_controls_end_at_the_unevaluated_application() {
+    for (control, end) in [
+        (
+            "c422-nd-t451-choice-numerals",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblk{}(\dv{SortN{}}("10"))), Lblit{}(Lblk{}(\dv{SortN{}}("9"))))))"#,
+        ),
+        (
+            "c423-nd-t451-choice-written-order",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblk{}(\dv{SortN{}}("1"))), Lblit{}(Lblk{}(\dv{SortN{}}("2"))))))"#,
+        ),
+        (
+            "c424-nd-t451-map-choice",
+            r#"Lblr{}(Lblch{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+        (
+            "c425-nd-choice-unnamed",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(Lblj{}(Lblf{}())), Lblit{}(Lblk{}(\dv{SortN{}}("1"))))))"#,
+        ),
+        (
+            "c780-nd-t451-choice-int-injections",
+            r#"Lblr{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))"#,
+        ),
+        (
+            "c781-nd-choice-inj-source-below",
+            r#"Lblr2{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortA{}, SortKItem{}}(Lbla{}())), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))), Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblit{}(inj{SortZ{}, SortKItem{}}(Lblz{}())))))"#,
+        ),
+        (
+            "c1131-kdcollq2-t451-set2list-integers",
+            r#"Lblr{}(Lbls2l{}(Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblcat{}(Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))))"#,
+        ),
+        (
+            "c1132-kdcollq2b-t451-keys-list-two-keys",
+            r#"Lblr{}(Lblkl{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+        (
+            "c1133-kdcollq2b-t451-values-apart",
+            r#"Lblr{}(Lblvals{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0"))))))"#,
+        ),
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.iter().all(|taken| !taken.contains("collection-member-order")),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c1130: `keys_list` and `Set2List` of one member or none, and `values` of two bindings that
+/// share one value, list the same in every order, so no reading of kk:t451-collection-member-order
+/// parts the end, which is end.toml's computed listing in both modes.
+#[test]
+fn c1130_listings_that_no_order_parts_are_computed() {
+    let control = "c1130-kdcollq2-t451-lists-value-order";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
     }
 }
 
@@ -2375,6 +3197,35 @@ fn float_controls_answer_their_values_in_kore_ks_spelling() {
     }
 }
 
+/// c323-floatslice-host-format: `go => c(abs(1.5p20x8))`, a Float of the format p20x8, 20 bits
+/// of precision and 8 of exponent (domains.md:1484-1490). 3/2 is `1.1` in binary, a datum of
+/// every format of precision at least 2, so the literal's value is 3/2 and `absFloat` of it is
+/// 3/2 (domains.md:1578), a number, which reads no Float open point: both modes end in the one
+/// final `c` of 3/2 in p20x8, written in kore.k's one spelling. krust computes the exact
+/// operations at every format whose fields are at least 2, so this is the end end.toml's argument
+/// names for a host that computes the format; end.toml still states the ticket kore.k's run
+/// answers, since kore.k calls its host at binary32 and binary64 alone (`ticketFloatFormat`).
+#[test]
+fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
+    let control = "c323-floatslice-host-format";
+    let expected = vec![compact(r#"Lblc{}(\dv{SortF{}}("1.5p20x8"))"#)];
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record = control_record(control, mode);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), expected, "{control} {mode:?}");
+            }
+            other => panic!("{control} {mode:?}: {other:?}"),
+        }
+        // absFloat's points (abs-zero, abs-infinity, abs-nan) are kk:t143-float-special-operands'.
+        assert!(
+            !record.readings.iter().any(|taken| taken.contains("t143")),
+            "{control} {mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
 /// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal
 /// (`llvm_wrap::normalize_llvm_end`), which keys an above-range literal by its format and exact
 /// rational, the element it names under both readings of kk:t90-float-literal-forms's
@@ -2435,7 +3286,7 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
             match control_record(control, mode).answer {
                 DirectAnswer::Finals(finals) => {
                     let finals = printed(&finals);
-                    assert_eq!(finals, [expected.clone()], "{control} {mode:?}");
+                    assert_eq!(finals, std::slice::from_ref(expected), "{control} {mode:?}");
                     assert_eq!(
                         control_finals_by_value(control, &finals),
                         control_finals_by_value(control, &stated),
@@ -2453,4 +3304,131 @@ fn above_range_float_controls_answer_their_ends_in_kore_ks_spelling() {
         }
         other => panic!("c833 strict: {other:?}"),
     }
+}
+
+/// The K text of a KAST term, by k-rust's KAST printer.
+fn kast_text(term: &k_rust::kast::Term) -> String {
+    k_rust::kast::printer::Printer::new()
+        .try_print_term(term)
+        .unwrap()
+}
+
+/// The ids a `nomodel(S)` answer term holds, read back through its structure: `S` is `SetItem`
+/// of one K `String`, or `_Set_` of two sets; each id is decoded by k-rust's `String` reader.
+fn nomodel_ids(term: &k_rust::kast::Term) -> Vec<String> {
+    fn items(term: &k_rust::kast::Term, ids: &mut Vec<String>) {
+        let k_rust::kast::Term::Apply { label, arguments } = term.unannotated() else {
+            panic!("{term:?} is no Set");
+        };
+        match (label.name.as_str(), arguments.as_slice()) {
+            ("SetItem", [id]) => ids.push(k_rust::kast::string_value(id).unwrap()),
+            ("_Set_", [left, right]) => {
+                items(left, ids);
+                items(right, ids);
+            }
+            other => panic!("{other:?} is no Set"),
+        }
+    }
+    let k_rust::kast::Term::Apply { label, arguments } = term.unannotated() else {
+        panic!("{term:?} is no answer");
+    };
+    assert_eq!(label.name, "nomodel");
+    let [set] = arguments.as_slice() else {
+        panic!("nomodel of {} arguments", arguments.len());
+    };
+    let mut ids = Vec::new();
+    items(set, &mut ids);
+    ids
+}
+
+/// kore.k's nomodel answer cell holds a K `Set` of entry ids, a singleton included (a8's ruling
+/// NOMODELSET): one id is `nomodel(SetItem(I))`, two are their `SetItem`s joined by `_Set_`. The
+/// set's denotation is free of order and repetition, so the term is a function of the set: the
+/// same ids in another order, or one twice, give the same term. An empty set is no nomodel
+/// answer; its contrast, one id, is one.
+#[test]
+fn a_nomodel_answer_cell_is_the_set_of_its_entries() {
+    let one = nomodel_term(["kk:t100-ctor-unit"]).unwrap();
+    assert_eq!(nomodel_ids(&one), ["kk:t100-ctor-unit"]);
+    assert_eq!(
+        kast_text(&one),
+        r#"nomodel(`SetItem`(#token("\"kk:t100-ctor-unit\"","String")))"#
+    );
+    let two = nomodel_term(["kk:t9-b", "kk:t12-a"]).unwrap();
+    assert_eq!(nomodel_ids(&two), ["kk:t12-a", "kk:t9-b"]);
+    assert_eq!(
+        kast_text(&two),
+        r#"nomodel(`_Set_`(`SetItem`(#token("\"kk:t12-a\"","String")),`SetItem`(#token("\"kk:t9-b\"","String"))))"#
+    );
+    // Each print reads back, by k-rust's KAST parser, as a term of the same print and ids.
+    for term in [&one, &two] {
+        let text = kast_text(term);
+        let read = k_rust::kast::parser::parse_term(&text).unwrap();
+        assert_eq!(kast_text(&read), text);
+        assert_eq!(nomodel_ids(&read), nomodel_ids(term));
+    }
+    for same in [
+        ["kk:t12-a", "kk:t9-b", "kk:t12-a"].as_slice(),
+        ["kk:t9-b", "kk:t9-b", "kk:t12-a"].as_slice(),
+    ] {
+        assert_eq!(nomodel_term(same.iter().copied()), Ok(two.clone()));
+    }
+    assert!(nomodel_term(std::iter::empty()).is_err());
+}
+
+/// A nomodel record names its entries in `reasons`, each `{value, kast, text}` as a refusal's
+/// `reason` is (the K `String` of the id), sorted by value whatever order the set was built in,
+/// and no `reason`; the document reads back as written. The contrast, a refused record, names
+/// its one entry in `reason` and has no `reasons`. A nomodel record of no entry is a defect.
+#[test]
+fn a_nomodel_record_names_its_entries_in_sorted_reasons() {
+    let record = |entries: &[&'static str]| DirectRecord {
+        answer: DirectAnswer::NoModel {
+            entries: entries.iter().copied().collect(),
+            cause: "c".to_owned(),
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    };
+    let document = record(&["kk:t9-b", "kk:t12-a"]).document().unwrap();
+    assert_eq!(
+        document,
+        record(&["kk:t12-a", "kk:t9-b"]).document().unwrap()
+    );
+    let json = serde_json::to_value(&document).unwrap();
+    assert_eq!(json["answer"], "nomodel", "{json}");
+    assert!(json.get("reason").is_none(), "{json}");
+    let reasons = json["reasons"].as_array().unwrap();
+    let values: Vec<&str> = reasons
+        .iter()
+        .map(|reason| reason["value"].as_str().unwrap())
+        .collect();
+    assert_eq!(values, ["kk:t12-a", "kk:t9-b"], "{json}");
+    for (reason, value) in reasons.iter().zip(values) {
+        let term = reason_term(value);
+        assert_eq!(
+            reason["kast"].as_str().unwrap(),
+            k_rust::kast::json::to_string(&term).unwrap()
+        );
+        assert_eq!(reason["text"].as_str().unwrap(), kast_text(&term));
+    }
+    assert_eq!(
+        RecordDocument::from_json(&json.to_string()).unwrap(),
+        document
+    );
+    assert!(record(&[]).document().is_err());
+
+    let refused = DirectRecord {
+        answer: DirectAnswer::Refused {
+            entry: "kk:t12-a",
+            cause: "c".to_owned(),
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    }
+    .document()
+    .unwrap();
+    let refused = serde_json::to_value(&refused).unwrap();
+    assert_eq!(refused["reason"]["value"], "kk:t12-a", "{refused}");
+    assert!(refused.get("reasons").is_none(), "{refused}");
 }

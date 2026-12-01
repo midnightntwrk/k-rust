@@ -1351,6 +1351,7 @@ fn clean_reach() -> crate::exec::AnyStateRun {
                 diagnostics: Vec::new(),
                 readings: Vec::new(),
                 term_conjunction: false,
+                unwritable: None,
             }),
             first_dirty_reach: None,
             dirty_reaches: 0,

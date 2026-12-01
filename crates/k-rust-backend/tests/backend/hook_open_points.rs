@@ -1,6 +1,7 @@
 //! The hooks whose applications off their described arguments K's text leaves silent.
 //!
-//! A hook with no evaluator (`LIST.fill`, `STRING.replace`, `BYTES.memset`) is a partial
+//! A hook with no evaluator (`LIST.fill`, `STRING.replace`), or one whose evaluator refuses
+//! off its stated values (`BYTES.memset`, here at a run that leaves `dest`), is a partial
 //! function with no equation: a step whose result
 //! holds one of its applications on a symbolic operand takes its successor under `⌈f(a)⌉` and
 //! keeps a leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range
@@ -1193,8 +1194,9 @@ fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
 /// The refusal of a hook without an evaluator names the registry rows whose points are its
 /// applications off their described arguments (`registry_rows::refusal_rows`): `fillList` at a
 /// negative length alone (list-fill-negative-length, beside list-off-range), `replace` at a
-/// negative count, and `memsetBytes` (memset-bounds, memset-value-range,
-/// bytes-negative-start). Contrast: `L[i <- v]` in its range has an evaluator, steps, and names
+/// negative count, and `memsetBytes` off its stated values (memset-bounds, memset-value-range,
+/// bytes-negative-start, memset-negative-count, memset-empty-value-range,
+/// memset-empty-off-range). Contrast: `L[i <- v]` in its range has an evaluator, steps, and names
 /// no row, and no `RANGEMAP` refusal names one: the rows of its hooks are read by their
 /// evaluators (a hook without an evaluator and without rows is `registry_rows`' unit test's).
 #[test]
@@ -1214,7 +1216,8 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         (
             "doneB",
             memset(r#"\dv{SortBytes{}}("ab")"#),
-            "registry row memset-bounds, memset-value-range, bytes-negative-start",
+            "registry row memset-bounds, memset-value-range, bytes-negative-start, \
+             memset-negative-count, memset-empty-value-range, memset-empty-off-range",
         ),
     ] {
         let (depth, message) = halt_message(wrap, &application);
@@ -2075,12 +2078,9 @@ fn a_conversion_off_the_code_points_has_no_value_and_reads_nothing() {
     let applications = [1_114_112, -1]
         .map(|number| ("doneS", format!("{{}}({})", int(number))))
         .into_iter()
-        .chain(["ab", ""].map(|text| {
-            (
-                "doneI",
-                format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#),
-            )
-        }))
+        .chain(
+            ["ab", ""].map(|text| ("doneI", format!(r#"{{}}(\dv{{SortString{{}}}}("{text}"))"#))),
+        )
         .flat_map(|(wrap, arguments)| {
             let (partial, total) = if wrap == "doneS" {
                 ("chrChar", "totalChrChar")
@@ -2953,85 +2953,88 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
 
 /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): `choice` of a
 /// `Set` and of a `Map` of two or more items, `Set2List`, `keys_list` and `values` are the open
-/// point collection-member-order. In an execution (`EvaluationMode::Execution`):
+/// point collection-member-order. The text gives each application exactly one value and names
+/// none, and which member or order it is differs between the interpretations of every reading,
+/// `value-order` included, so the application itself is the end in every model (ruling a8,
+/// 2026-11-30). Every run, an execution in either reading mode and a `Proof` run, leaves it
+/// unevaluated, recording no reading and stopping nowhere: at a closed collection of
+/// constructor-like `KItem` members, at a member that is not constructor-like (`c1(X)`,
+/// `c2(X)`), at keys of a sort other than `KItem`, and beside an opaque rest. (Moved: at a closed
+/// collection of constructor-like `KItem` members a strict run stopped at the point, and a
+/// default-mode run took `value-order`, recorded it, and gave krust's least member `10` or its
+/// increasing listing `10, 9`.)
 ///
-/// - a strict run stops, taking no reading, at a closed collection of constructor-like `KItem`
-///   members, where the default-mode answer rests on `value-order`: before the step at the
-///   partial hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which
-///   keeps the application as written. Elsewhere the answer, the application unevaluated,
-///   rests on no reading, and a strict run does not stop at the point (moved by ruling a8: it
-///   stopped at every collection);
-/// - a default-mode run at a closed collection of constructor-like `KItem` members takes
-///   `value-order` and records it: krust's order is `Term`'s structural order, a domain value
-///   by its text's bytes, so `10` comes before `9` (the least member, the increasing listing,
-///   one value per key in `keys_list`'s order);
-/// - a default-mode run at a member that is not constructor-like (`c1(X)`, `c2(X)`) or at keys
-///   of a sort other than `KItem` leaves the application unevaluated as defined, recording no
-///   reading: no registered reading gives krust's value there.
-///
-/// A `Proof` run leaves the application unevaluated in both modes, which holds in every reading.
-/// (Moved: a strict choice stopped at collection-order-and-choice, a default one took the first
-/// stored member marked `item`, and the listings were marked `order` without a stop.)
+/// Contrasts computed in every run with no reading: `values` of two bindings whose values are
+/// one term, `ListItem(5) ListItem(5)` in every order; and `choice`, `Set2List`, `keys_list` and
+/// `values` of one item.
 #[test]
 fn a_collection_member_or_order_is_the_point_collection_member_order() {
-    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
     let declarations = format!("{SCALARS}\n{MEMBER_ORDER}");
     let closed = [
-        (
-            "doneK",
-            format!("setChoice{{}}({})", set_of(&[9, 10])),
-            item(10),
-        ),
-        (
-            "doneK",
-            format!("mapChoice{{}}({})", bindings(&[9, 10])),
-            item(10),
-        ),
-        (
-            "doneL",
-            format!("setToList{{}}({})", set_of(&[9, 10])),
-            list(&[10, 9]),
-        ),
-        (
-            "doneL",
-            format!("keysList{{}}({})", bindings(&[9, 10])),
-            list(&[10, 9]),
-        ),
-        (
-            "doneL",
-            format!("valuesMap{{}}({})", bindings(&[9, 10])),
-            list(&[110, 109]),
-        ),
+        ("doneK", format!("setChoice{{}}({})", set_of(&[9, 10]))),
+        ("doneK", format!("mapChoice{{}}({})", bindings(&[9, 10]))),
+        ("doneL", format!("setToList{{}}({})", set_of(&[9, 10]))),
+        ("doneL", format!("keysList{{}}({})", bindings(&[9, 10]))),
+        ("doneL", format!("valuesMap{{}}({})", bindings(&[9, 10]))),
     ];
-    for (wrap, application, value) in &closed {
+    for (wrap, application) in &closed {
         let definition = definition(&format!(
             "{declarations}\n{}",
             go("go{}()", wrap, application)
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let stopped = if application.starts_with("setToList") {
-            printed(&format!("{wrap}{{}}({application})"))
-        } else {
-            printed("go{}()")
-        };
+        let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
         assert_eq!(
             strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict)),
-            [(stopped, vec![], Some(point))],
+            std::slice::from_ref(&unevaluated),
             "{application}: strict"
         );
         assert_eq!(
             leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
-            [(
-                printed(&format!("{wrap}{{}}({value})")),
-                vec![("collection-member-order", "value-order")],
-                None
-            )],
+            std::slice::from_ref(&unevaluated),
             "{application}: default"
         );
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(printed(&format!("{wrap}{{}}({application})")), vec![], None)],
+                std::slice::from_ref(&unevaluated),
+                "{application}: proof {mode:?}"
+            );
+        }
+    }
+    let shared = format!(
+        "mapConcat{{}}(mapItem{{}}({}, {}), mapItem{{}}({}, {}))",
+        item(9),
+        item(5),
+        item(10),
+        item(5)
+    );
+    let computed = [
+        ("doneL", format!("valuesMap{{}}({shared})"), list(&[5, 5])),
+        ("doneK", format!("setChoice{{}}({})", set_of(&[9])), item(9)),
+        ("doneK", format!("mapChoice{{}}({})", bindings(&[9])), item(9)),
+        ("doneL", format!("setToList{{}}({})", set_of(&[9])), list(&[9])),
+        ("doneL", format!("keysList{{}}({})", bindings(&[9])), list(&[9])),
+        ("doneL", format!("valuesMap{{}}({})", bindings(&[9])), list(&[109])),
+    ];
+    for (wrap, application, value) in &computed {
+        let definition = definition(&format!(
+            "{declarations}\n{}",
+            go("go{}()", wrap, application)
+        ));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let end = (printed(&format!("{wrap}{{}}({value})")), vec![], None);
+        for reading in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                leaves(&execution(&definition, "go{}()", reading)),
+                std::slice::from_ref(&end),
+                "{application}: {reading:?}"
+            );
+        }
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                std::slice::from_ref(&end),
                 "{application}: proof {mode:?}"
             );
         }
@@ -3133,17 +3136,15 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     }
 }
 
-/// A strict run that stops at collection-member-order while simplifying its starting state
-/// reports that state simplified everywhere but at the open application: `init()`'s equation
-/// gives `doneL(setToList(..))`, and the leaf is that configuration with the `total` `Set2List`
-/// of two items in place, unevaluated, the halt still naming the point. The surroundings have
-/// one value in every reading of the point, so evaluating them answers nothing the halt left
-/// open. (Moved: the leaf was the start as written, `init()`.) Contrasts: a halt met when a
-/// step's result is simplified (`go()`'s successor) keeps the leaf it had, the step's
-/// right-hand side; the default-mode run of the start records `value-order` and lists the set.
+/// A starting state whose simplification meets collection-member-order is simplified everywhere,
+/// the open application included, which stays as written: `init()`'s equation gives
+/// `doneL(setToList(..))`, and in both reading modes the one leaf is that configuration with the
+/// `total` `Set2List` of two items in place, unevaluated, its own value in every model (ruling
+/// a8, 2026-11-30), recording no reading and stopping nowhere; so is `go()`'s successor. (Moved:
+/// a strict run halted there naming the point, and the default-mode run recorded `value-order`
+/// and listed the set. The halt in a starting state's simplification has no other pin here.)
 #[test]
 fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
-    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
     let application = format!("setToList{{}}({})", set_of(&[9, 10]));
     let init = format!(
         r#"symbol init{{}}() : SortC{{}} [function{{}}()]
@@ -3160,7 +3161,7 @@ fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
     for start in ["init{}()", "go{}()"] {
         assert_eq!(
             strict_leaves(&execution(&definition, start, ReadingMode::Strict)),
-            [(configuration.clone(), vec![], Some(point))],
+            [(configuration.clone(), vec![], None)],
             "{start}: strict"
         );
         assert_ne!(
@@ -3170,11 +3171,7 @@ fn a_strict_halt_in_a_starting_state_keeps_the_rest_of_it_simplified() {
         );
         assert_eq!(
             leaves(&execution(&definition, start, ReadingMode::Default)),
-            [(
-                printed(&format!("doneL{{}}({})", list(&[10, 9]))),
-                vec![("collection-member-order", "value-order")],
-                None
-            )],
+            [(configuration.clone(), vec![], None)],
             "{start}: default"
         );
     }

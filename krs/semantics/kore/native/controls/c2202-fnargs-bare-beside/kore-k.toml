@@ -33,11 +33,10 @@
 #   the other in another, and neither is d's, so the finals differ while every pattern without \next or
 #   \rewrites denotes the same set in both (t423 (7)'s limit). So the strict end is open on t400, and the
 #   [default_end] below is under one-value.
-#   What kore.k reaches. kore.k does not give a symbol carrying a function attribute written with
-#   arguments and total{}() its one value from the attributes (t465's reader): it answers
-#   unsupported("KK-EQ-TOTAL-ATTR") (README.md, "Tickets"), as at c2200-fnargs-string-total, under a
-#   native/FLOW.toml expectation waiver. Until the end was stated by meaning (a ticket is never an end)
-#   this control expected that ticket.
+#   What kore.k reaches. Since T465 kore.k gives h t465's one value (rule
+#   t465-total-function-one-value) and reaches the end above (krust krun and answer.ts, T465). Before it
+#   answered unsupported("KK-EQ-TOTAL-ATTR"), under a native/FLOW.toml expectation waiver now removed;
+#   until the end was stated by meaning (a ticket is never an end) this control expected that ticket.
 #   What this control tells. A reader that read the attribute both by its name and as function{}()
 #   alone answered alike here, both holding. Before FNARGS the run ended with no successor where h's
 #   attributes were indexed: the Set of h's attribute names was written as a concatenation holding

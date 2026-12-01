@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3685-floatnan2-max-nan-rest.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2310-libhook-t405-foreign-defined's, with mx declared with hook{}("FLOAT.max") at (F, F) :
+#   F, F a sort hooked FLOAT.Float, function{}() and no total{}(), as K's text declares maxFloat
+#   (domains.md:1622), with no one-value axiom; go => c(mx(NaN, 1.0)) and c(X) => d, NaN and 1.0 \dv's of
+#   F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of mx.
+#   The value of mx(NaN, 1.0). No sentence of K's text states maxFloat's value at a NaN operand
+#   (kk:t523-float-max-min (5) lists it as not ruled; kk:t814-float-max-min-zero and
+#   kk:t821-float-max-min-formats rule finite data alone). So only the declaration's attributes constrain
+#   the application (k-rust-a8's ruling of 2026-11-30; t405 reason (14)): mx is a function and not total,
+#   so mx(NaN, 1.0) is one Float or nothing, and whether it has a value is kk:t468-rand-uuid-results's
+#   point, with its readings closure-none, any-member and rest. minFloat is read so too (one rule,
+#   kore.k's t523-nan-declared).
+#   The steps, per interpretation: as at c2310, {d} where the application has a value; where it has none,
+#   no final under kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block.
+#   The strict end is open on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, random-and-uuid-results's rest and
+#   rule-blocks-with-undefined-result's applied-blocks: the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblmx{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("1.0")))), d
+#   not holding the application, so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF). The count of
+#   d (as at c2310): t400 joins the open set; under one-value, the decided default, the end is the one
+#   above.
+#   What this control tells. Before lane FLOATNAN2 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
+#   t468-any-member-taken-maxmin (the unnamed application) the run gives {d}. c3686, whose text declares
+#   minFloat's symbol total with its one-value axiom, ends at the unnamed application by
+#   kk:t296-total-silent-hook.
+
+[inputs]
+DEF = { "$file" = "c3685-floatnan2-max-nan-rest.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3685-FLOATNAN2-MAX-NAN-REST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblmx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

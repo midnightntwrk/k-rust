@@ -138,35 +138,30 @@ impl<'a> Progress<'a> {
     /// A line per mutant run of a slice's `recording` that made more than one request
     /// (kink-campaign `RunRecording::requests`, A2): its program, its requests, the run's wall
     /// time and its last request's. Printed under `--progress`, and on stderr under
-    /// `KINK_FLOW_PROGRESS` ([`crate::progress::progress_enabled`]) without it.
+    /// `KINK_FLOW_PROGRESS` ([`crate::progress::with_env_sink`]) without it.
     pub(super) fn chains(&self, recording: &kink_campaign::CallRecording) {
-        let line: Option<&(dyn Fn(&str) + Sync)> = match self.line {
-            Some(line) => Some(line),
-            None if crate::progress::progress_enabled() => Some(&|text: &str| {
-                eprintln!("kink-flow progress: {text}");
-            }),
-            None => None,
-        };
-        let Some(line) = line else {
-            return;
-        };
-        let prefix = self
-            .turn
-            .as_ref()
-            .map_or_else(String::new, |(place, count, id)| {
-                format!("run: mutation {place} of {count}, `{id}`: ")
-            });
-        for run in recording.mutants.iter().flat_map(|(_, runs)| runs) {
-            if run.requests > 1 {
-                line(&format!(
-                    "{prefix}program `{}`: {} requests in {:.1}s, the last {:.1}s",
-                    run.test_id,
-                    run.requests,
-                    run.wall.as_secs_f64(),
-                    run.last_request.as_secs_f64()
-                ));
+        crate::progress::with_env_sink(self.line, |line| {
+            let Some(line) = line else {
+                return;
+            };
+            let prefix = self
+                .turn
+                .as_ref()
+                .map_or_else(String::new, |(place, count, id)| {
+                    format!("run: mutation {place} of {count}, `{id}`: ")
+                });
+            for run in recording.mutants.iter().flat_map(|(_, runs)| runs) {
+                if run.requests > 1 {
+                    line(&format!(
+                        "{prefix}program `{}`: {} requests in {:.1}s, the last {:.1}s",
+                        run.test_id,
+                        run.requests,
+                        run.wall.as_secs_f64(),
+                        run.last_request.as_secs_f64()
+                    ));
+                }
             }
-        }
+        });
     }
 
     /// The mutation's row is decided, `done` of the run's `count`: the run-wide rate.
@@ -206,6 +201,11 @@ fn estimate(left: f64, per_second: f64) -> String {
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let seconds = seconds as u64;
+    span(seconds)
+}
+
+/// `seconds` read as a span: `42s`, `2m 05s`, `2h 01m`.
+fn span(seconds: u64) -> String {
     match seconds {
         0..60 => format!("{seconds}s"),
         60..3600 => format!("{}m {:02}s", seconds / 60, seconds % 60),
@@ -219,11 +219,82 @@ pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
     let Some((line, text)) = beat.0 else {
         return work();
     };
+    with_heartbeat_of(Some(line), &|| text.clone(), work)
+}
+
+/// `run --jobs --progress`'s line as a job of the baseline pool ends: `done` of the pool's
+/// `count` jobs ended, `stored` of them with their record written, the program's id, how long
+/// its job took, how long the pool has run, its rate per hour and the time the jobs left take at
+/// that rate (``run: baseline 3 of 71 done (3 stored), `t2` in 4m 10s, 25m 02s elapsed,
+/// 7.2/h, ETA 9h 05m``). Without a line, nothing.
+pub(crate) fn baseline_done(
+    line: Option<Line<'_>>,
+    done: usize,
+    count: usize,
+    stored: usize,
+    id: &str,
+    job: Duration,
+    elapsed: Duration,
+) {
+    let Some(line) = line else {
+        return;
+    };
+    let seconds = elapsed.as_secs_f64();
+    #[allow(clippy::cast_precision_loss)]
+    let per_second = if seconds > 0.0 {
+        done as f64 / seconds
+    } else {
+        0.0
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let eta = estimate(count.saturating_sub(done) as f64, per_second);
+    line(&format!(
+        "run: baseline {done} of {count} done ({stored} stored), `{id}` in {}, {} elapsed, \
+         {:.1}/h, ETA {eta}",
+        span(job.as_secs()),
+        span(elapsed.as_secs()),
+        per_second * 3600.0,
+    ));
+}
+
+/// `work`, the baseline pool's jobs, with its heartbeat printed to `line` every [`HEARTBEAT`]
+/// while it runs: of its `count` jobs, how many ended and were stored and how many run, read
+/// from `counts` (begun, ended, stored) at each beat, and how long since `started`. Without a
+/// line, `work` alone.
+pub(crate) fn with_baseline_heartbeat<R>(
+    line: Option<Line<'_>>,
+    count: usize,
+    started: Instant,
+    counts: &(dyn Fn() -> (usize, usize, usize) + Sync),
+    work: impl FnOnce() -> R,
+) -> R {
+    let text = || {
+        let (begun, done, stored) = counts();
+        format!(
+            "run: {done} of {count} baselines done ({stored} stored), {} running, {} elapsed",
+            begun.saturating_sub(done),
+            span(started.elapsed().as_secs()),
+        )
+    };
+    with_heartbeat_of(line, &text, work)
+}
+
+/// `work`, with the line `text` gives at each beat printed to `line` every [`HEARTBEAT`] while
+/// it runs; without a line, `work` alone. `text` is asked at each beat, so it may read counts
+/// the work moves.
+fn with_heartbeat_of<R>(
+    line: Option<Line<'_>>,
+    text: &(dyn Fn() -> String + Sync),
+    work: impl FnOnce() -> R,
+) -> R {
+    let Some(line) = line else {
+        return work();
+    };
     let (stop, stopped) = channel::<()>();
     std::thread::scope(|scope| {
         scope.spawn(move || {
             while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(HEARTBEAT) {
-                line(&text);
+                line(&text());
             }
         });
         // However `work` ends, a panic included, `stop` is dropped and the heartbeat ends.

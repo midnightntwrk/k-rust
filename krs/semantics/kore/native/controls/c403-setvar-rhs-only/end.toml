@@ -38,4 +38,4 @@ carried over, would end {b}.
 '''
 
 [[end]]
-nomodel = "kk:t91-set-variable-lemmas"
+nomodel = ["kk:t91-set-variable-lemmas"]
