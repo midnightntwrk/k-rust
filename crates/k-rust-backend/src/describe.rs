@@ -786,13 +786,35 @@ impl Display for AtSort<'_, PatternMatchError> {
 impl Display for IncompleteSearch {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (state, reason) = match self {
-            Self::DepthBound(state) => (state, "the depth bound was reached".to_owned()),
-            Self::BreadthBound(states) => {
-                return write!(
+            // The user's limit, and the open point its state's term rests on where a strict
+            // search stopped that claim there.
+            Self::DepthBound { state, open } => (
+                state,
+                match open {
+                    None => "the depth bound was reached".to_owned(),
+                    Some(reason) => format!(
+                        "the depth bound was reached; the term the state reached rests on an \
+                         open point: {}",
+                        reason.at(&state.pattern.term.sort())
+                    ),
+                },
+            ),
+            Self::BreadthBound { states, open } => {
+                write!(
                     formatter,
                     "the breadth bound was exceeded with {} states at the frontier",
                     states.len()
-                );
+                )?;
+                for (index, reason) in open {
+                    if let Some(state) = states.get(*index) {
+                        write!(
+                            formatter,
+                            "\nthe term frontier state {index} reached rests on an open point: {}",
+                            reason.at(&state.pattern.term.sort())
+                        )?;
+                    }
+                }
+                return Ok(());
             }
             Self::Indeterminate { state, reason } => {
                 (state, reason.at(&state.pattern.term.sort()).to_string())

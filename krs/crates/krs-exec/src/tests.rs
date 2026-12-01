@@ -1838,7 +1838,10 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
             state: state(),
             reason: open("rule-with-two-priorities"),
         },
-        IncompleteSearchOutput::DepthBound { state: state() },
+        IncompleteSearchOutput::DepthBound {
+            state: state(),
+            open: None,
+        },
         IncompleteSearchOutput::ResultBound,
     ];
     assert_eq!(

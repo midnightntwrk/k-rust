@@ -1328,8 +1328,9 @@ fn a_result_bound_counts_only_results_whose_count_is_answered() {
 }
 
 /// Each incomplete entry of a search as (kind, the term its state reports, whether the state
-/// records `one-value`), the kind `"depth"` for a depth-bound entry and the open point's name for
-/// an entry stopped at one; `None` for an entry of another kind.
+/// records `one-value`), the kind `"depth"` for a depth-bound entry, `"depth <point>"` for one
+/// carrying the open point its term rests on, and the open point's name for an entry stopped at
+/// one; `None` for an entry of another kind.
 fn entries(
     incomplete: &[k_rust_backend::search::IncompleteSearch],
 ) -> Vec<Option<(String, k_rust_backend::term::Term, bool)>> {
@@ -1337,8 +1338,14 @@ fn entries(
     incomplete
         .iter()
         .map(|entry| match entry {
-            IncompleteSearch::DepthBound(state) => Some((
-                "depth".to_owned(),
+            IncompleteSearch::DepthBound { state, open } => Some((
+                match open {
+                    None => "depth".to_owned(),
+                    Some(IndeterminateReason::OpenPoint { point, .. }) => {
+                        format!("depth {}", point.parameter_name())
+                    }
+                    Some(other) => format!("depth {other:?}"),
+                },
                 state.pattern.term.clone(),
                 records_one_value(&state.readings()),
             )),
@@ -1360,8 +1367,10 @@ fn entries(
 /// it asks the count its path owes (ruling a8, 2026-12-02). From `a` under a depth bound of 1,
 /// `a => b` reaches `b` at the bound: the default `=>!` search, and the path search, list `b` as
 /// a result and as a depth-bound entry, each recording `one-value`; a strict one retains no result
-/// and lists `b` once, at `open(constructor-term-value-count)`, no depth-bound entry beside it,
-/// since that entry would make the same claim. Contrasts, which report a term owing nothing and
+/// and lists `b` once, as a depth-bound entry carrying `open(constructor-term-value-count)`: the
+/// search hit the user's bound, so the entry stays the user's limit (never an `Indeterminate`
+/// failure), and the `=>!` result only the bound selects makes that entry's claim, so it lists
+/// no entry of its own (ruling a8, 2026-12-02). Contrasts, which report a term owing nothing and
 /// so ask nothing in either mode: from `w(b)`, `w(X) => X` reaches `b` through the variable its
 /// match bound, and under a bound of 0 the start `a` itself is the entry, no step having
 /// introduced anything. No search entry reports no term (each depth-bound entry carries its
@@ -1422,7 +1431,10 @@ fn a_depth_bound_entry_reporting_its_term_rests_on_the_count_its_path_introduced
         );
         assert_eq!(
             run("a{}()", ReadingMode::Strict, 1, paths),
-            (vec![], vec![Some((POINT.to_owned(), b.clone(), false))]),
+            (
+                vec![],
+                vec![Some((format!("depth {POINT}"), b.clone(), false))]
+            ),
             "paths {paths} strict"
         );
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -1441,6 +1453,154 @@ fn a_depth_bound_entry_reporting_its_term_rests_on_the_count_its_path_introduced
                     vec![Some(("depth".to_owned(), a.clone(), false))]
                 ),
                 "paths {paths} {mode:?} start"
+            );
+        }
+    }
+    // A `=>*` result at the bound is a result in its own right, not one only the bound selects:
+    // a strict search stops it as any result (its `Indeterminate` entry), and the depth-bound
+    // entry beside it stays the user's limit, carrying the same open point.
+    let strict_star = search_graph(
+        &definition,
+        Pattern {
+            term: a.clone(),
+            constraints: Vec::new(),
+        },
+        k_rust_backend::search::SearchOptions {
+            max_depth: 1,
+            ..search_options(
+                SearchType::Star,
+                ReadingMode::Strict,
+                NamedReadings::default(),
+                None,
+            )
+        },
+    );
+    assert_eq!(
+        entries(&strict_star.incomplete),
+        [
+            Some((POINT.to_owned(), b.clone(), false)),
+            Some((format!("depth {POINT}"), b.clone(), false))
+        ],
+        "{strict_star:#?}"
+    );
+}
+
+/// `c => b` and `c => w(b)`: from `c`, one step reaches a frontier of two states, each holding
+/// applications the step wrote.
+const BREADTH_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol c{}() : SortS{} [constructor{}()]
+  symbol w{}(SortS{}) : SortS{} [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, c{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, w{}(K0:SortS{}))) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(c{}(), \top{SortS{}}()),
+      \and{SortS{}}(b{}(), \top{SortS{}}())
+  ) [label{}("left")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(c{}(), \top{SortS{}}()),
+      \and{SortS{}}(w{}(b{}()), \top{SortS{}}())
+  ) [label{}("right")]
+endmodule []
+"#;
+
+/// A breadth bound's frontier reports the terms its states reached, each claiming, as a
+/// depth-bound entry does, that its term's elements are reached: each asks the count its path
+/// owes (ruling a8, 2026-12-02). From `c` under a breadth bound of 1, the step reaches `b` and
+/// `w(b)`, both written by the step: a default search records `one-value` on each and lists no
+/// open point; a strict one lists both states, each at `open(constructor-term-value-count)`,
+/// still one breadth-bound entry (the user's limit). The contrast: under a breadth bound of 0
+/// the start `c` is the frontier, owing nothing, and asks nothing in either mode.
+#[test]
+fn a_breadth_bound_frontier_reporting_its_terms_rests_on_the_count_their_paths_introduced() {
+    use k_rust_backend::search::{
+        IncompleteSearch, SearchEnd, SearchType, search_graph, search_paths,
+    };
+    let definition = definition_of(BREADTH_TEXT);
+    let start = || Pattern {
+        term: internal_term(&definition, "c{}()"),
+        constraints: Vec::new(),
+    };
+    // Each frontier state as (its term, whether it records `one-value`, the open point its claim
+    // stopped at), and whether the search ended at the breadth bound.
+    let frontier = |incomplete: &[IncompleteSearch]| -> Vec<(k_rust_backend::term::Term, bool, Option<String>)> {
+        let [IncompleteSearch::BreadthBound { states, open }] = incomplete else {
+            panic!("expected one breadth-bound entry: {incomplete:#?}");
+        };
+        states
+            .iter()
+            .enumerate()
+            .map(|(index, state)| {
+                let point = open.iter().find(|(at, _)| *at == index).map(|(_, reason)| {
+                    let IndeterminateReason::OpenPoint { point, .. } = reason else {
+                        panic!("expected an open point: {reason:?}");
+                    };
+                    point.parameter_name().to_string()
+                });
+                (
+                    state.pattern.term.clone(),
+                    records_one_value(&state.readings()),
+                    point,
+                )
+            })
+            .collect()
+    };
+    let options = |mode: ReadingMode, breadth: usize| k_rust_backend::search::SearchOptions {
+        max_breadth: Some(breadth),
+        ..search_options(SearchType::Final, mode, NamedReadings::default(), None)
+    };
+    let b = internal_term(&definition, "b{}()");
+    let wb = internal_term(&definition, "w{}(b{}())");
+    let c = internal_term(&definition, "c{}()");
+    for paths in [false, true] {
+        let run = |mode: ReadingMode, breadth: usize| {
+            if paths {
+                let result = search_paths(&definition, start(), options(mode, breadth));
+                assert!(
+                    matches!(result.end, SearchEnd::BreadthBound(_)),
+                    "{result:#?}"
+                );
+                let mut states = frontier(&result.incomplete);
+                states.sort_by(|left, right| left.0.cmp(&right.0));
+                states
+            } else {
+                let result = search_graph(&definition, start(), options(mode, breadth));
+                assert!(
+                    matches!(result.end, SearchEnd::BreadthBound(_)),
+                    "{result:#?}"
+                );
+                let mut states = frontier(&result.incomplete);
+                states.sort_by(|left, right| left.0.cmp(&right.0));
+                states
+            }
+        };
+        let expected = |recorded: bool, open: Option<&str>| {
+            let mut states = vec![
+                (b.clone(), recorded, open.map(str::to_owned)),
+                (wb.clone(), recorded, open.map(str::to_owned)),
+            ];
+            states.sort_by(|left, right| left.0.cmp(&right.0));
+            states
+        };
+        assert_eq!(
+            run(ReadingMode::Default, 1),
+            expected(true, None),
+            "paths {paths}"
+        );
+        assert_eq!(
+            run(ReadingMode::Strict, 1),
+            expected(false, Some(POINT)),
+            "paths {paths}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run(mode, 0),
+                [(c.clone(), false, None)],
+                "paths {paths} {mode:?}"
             );
         }
     }

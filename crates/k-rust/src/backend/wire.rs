@@ -1035,9 +1035,7 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// The initial configuration, which the request did not assume defined, is defined only
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
     /// instances denote no configuration and have no result.
-    UndefinedInitialInstances {
-        definedness: Vec<K>,
-    },
+    UndefinedInitialInstances { definedness: Vec<K> },
     /// The path read a value of `hook` the definition leaves open, of class `class` (the names
     /// of [`ChosenValueOutput`](super::ChosenValueOutput)): in another model of the definition
     /// that agrees with the request's inputs and k-rust's order of console effects this leaf may
@@ -1290,11 +1288,21 @@ impl<K> SearchFailureOutput<K> {
 #[serde(bound(deserialize = "K: Deserialize<'de>"))]
 pub enum IncompleteSearchOutput<K = Value> {
     ResultBound,
+    /// A state the depth bound stopped, the user's limit. `open` is the open point a strict
+    /// search stopped the claim of the term the state reached at (the count of
+    /// kk:t400-ctor-functional its path owes), absent where it rests on none open; the entry
+    /// stays the user's limit either way (ruling a8, 2026-12-02).
     DepthBound {
         state: SearchStateOutput<K>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        open: Option<SearchFailureOutput<K>>,
     },
+    /// The frontier a breadth bound left unexplored; `open` lists, by index in `states`, the
+    /// states whose term's claim a strict search stopped at an open point, as for `DepthBound`.
     BreadthBound {
         states: Vec<SearchStateOutput<K>>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        open: Vec<(usize, SearchFailureOutput<K>)>,
     },
     Indeterminate {
         state: SearchStateOutput<K>,
@@ -2565,15 +2573,31 @@ fn incomplete_search_output<K: WireKore>(
     incomplete: IncompleteSearch,
 ) -> Result<IncompleteSearchOutput<K>, BackendError> {
     Ok(match incomplete {
-        IncompleteSearch::DepthBound(state) => IncompleteSearchOutput::DepthBound {
-            state: search_state_output(definition, state)?,
-        },
-        IncompleteSearch::BreadthBound(states) => IncompleteSearchOutput::BreadthBound {
-            states: states
+        IncompleteSearch::DepthBound { state, open } => {
+            let result_sort = state.pattern.term.sort();
+            IncompleteSearchOutput::DepthBound {
+                state: search_state_output(definition, state)?,
+                open: open
+                    .map(|reason| indeterminate_failure_output(reason, &result_sort))
+                    .transpose()?,
+            }
+        }
+        IncompleteSearch::BreadthBound { states, open } => {
+            let open = open
                 .into_iter()
-                .map(|state| search_state_output(definition, state))
-                .collect::<Result<_, _>>()?,
-        },
+                .map(|(index, reason)| {
+                    let result_sort = states[index].pattern.term.sort();
+                    Ok((index, indeterminate_failure_output(reason, &result_sort)?))
+                })
+                .collect::<Result<_, BackendError>>()?;
+            IncompleteSearchOutput::BreadthBound {
+                states: states
+                    .into_iter()
+                    .map(|state| search_state_output(definition, state))
+                    .collect::<Result<_, _>>()?,
+                open,
+            }
+        }
         IncompleteSearch::Indeterminate { state, reason } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Indeterminate {

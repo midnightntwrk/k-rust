@@ -9290,9 +9290,11 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     // (1)), first; the step itself asks no successor count, so the path to `c` records nothing,
     // and the absorbing leaf holds the reading once.
     let counted = |diagnostics: &[BackendDiagnostic]| {
-        std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-            .chain(diagnostics.iter().cloned())
-            .collect::<Vec<_>>()
+        std::iter::once(BackendDiagnostic::ParameterReading(
+            crate::support::ONE_VALUE,
+        ))
+        .chain(diagnostics.iter().cloned())
+        .collect::<Vec<_>>()
     };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
@@ -9335,9 +9337,11 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         // step introduced), each written with its one-value sentence (form F1), so every path
         // records the step's t400 reading, `one-value`, first; the merged leaf holds it once.
         let counted = |diagnostics: &[BackendDiagnostic]| {
-            std::iter::once(BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE))
-                .chain(diagnostics.iter().cloned())
-                .collect::<Vec<_>>()
+            std::iter::once(BackendDiagnostic::ParameterReading(
+                crate::support::ONE_VALUE,
+            ))
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
         };
         let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
@@ -11583,7 +11587,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11610,7 +11614,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
             state.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11653,7 +11657,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11679,7 +11683,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
             witness.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();

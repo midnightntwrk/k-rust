@@ -44,8 +44,7 @@ use k_rust_backend::{
     },
     simplify::{
         BudgetSubject, ConditionIndeterminacy, ContradictedTotal, ContradictingAxiom,
-        SimplificationError,
-        SimplificationOptions, simplify_pattern_with_solver,
+        SimplificationError, SimplificationOptions, simplify_pattern_with_solver,
     },
     smt::SmtSolver,
     stop::StopCause,
@@ -2478,11 +2477,15 @@ enum IncompleteDisposition {
 #[deny(clippy::wildcard_enum_match_arm)]
 fn search_incomplete_disposition(incomplete: &IncompleteSearch) -> IncompleteDisposition {
     match incomplete {
-        IncompleteSearch::DepthBound(_) => IncompleteDisposition::UserLimit,
+        // The run hit the bound the user asked for, whether or not a strict search stopped the
+        // claim of the term its state reached at an open point (`open`, noted in the entry's
+        // description): the limit stays the user's, never a failure (ruling a8, 2026-12-02).
+        IncompleteSearch::DepthBound { .. } => IncompleteDisposition::UserLimit,
         // An exceeded `--breadth` fails the run although it is a limit the user asked for, like
         // `--depth` and `--bound`; this arm is where that decision is made, apart from the
-        // engine failures, so that it can be revisited on its own.
-        IncompleteSearch::BreadthBound(_) => IncompleteDisposition::Failure,
+        // engine failures, so that it can be revisited on its own. Its frontier's open points
+        // (`open`) change nothing here.
+        IncompleteSearch::BreadthBound { .. } => IncompleteDisposition::Failure,
         IncompleteSearch::Indeterminate { .. }
         | IncompleteSearch::Stopped { .. }
         | IncompleteSearch::Simplification { .. }

@@ -3242,10 +3242,9 @@ pub fn request_start_readings(
             };
             // A frontend row's reading is one a start may rest on too: the configuration's
             // parse took it (`Parameter::listed`).
-            let row =
-                k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(|| {
-                    refused(format!("{:?} is no parameter krust runs", pair.parameter))
-                })?;
+            let row = k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(
+                || refused(format!("{:?} is no parameter krust runs", pair.parameter)),
+            )?;
             if !row.choice_known() {
                 return Err(refused(format!(
                     "this build of krust knows no rule for {}'s policy, so no run asks it",
@@ -3307,8 +3306,10 @@ pub fn named_readings_apply(
             format!(
                 "krust cannot apply the hypothesis {}: the definition's load read {} by {}, \
                  and its verdicts rest on that reading",
-                k_rust_backend::open_point::Parameter::named(asked.parameter)
-                    .map_or_else(|| asked.parameter.to_owned(), |row| row.reading_id(asked.reading)),
+                k_rust_backend::open_point::Parameter::named(asked.parameter).map_or_else(
+                    || asked.parameter.to_owned(),
+                    |row| row.reading_id(asked.reading)
+                ),
                 asked.parameter,
                 load.reading,
             ),
@@ -6924,8 +6925,17 @@ mod tests {
             IncompleteSearchOutput::ResultBound,
             IncompleteSearchOutput::DepthBound {
                 state: state.clone(),
+                open: None,
+            },
+            IncompleteSearchOutput::DepthBound {
+                state: state.clone(),
+                open: Some(SearchFailureOutput::Requires {
+                    rule: "rule-id".into(),
+                    predicates: Vec::new(),
+                }),
             },
             IncompleteSearchOutput::BreadthBound {
+                open: Vec::new(),
                 states: vec![state.clone()],
             },
             IncompleteSearchOutput::Indeterminate {

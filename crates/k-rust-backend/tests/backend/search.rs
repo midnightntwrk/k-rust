@@ -473,7 +473,7 @@ fn an_incomplete_entry_carries_its_states_path_diagnostics() {
         state_headed(&result.states, "held").diagnostics,
         owing([term_exhausted(3)])
     );
-    let [IncompleteSearch::DepthBound(bounded)] = result.incomplete.as_slice() else {
+    let [IncompleteSearch::DepthBound { state: bounded, .. }] = result.incomplete.as_slice() else {
         panic!(
             "expected one depth-bound entry, found {:?}",
             result.incomplete
@@ -631,7 +631,7 @@ fn a_state_search_keeps_a_request_variable_apart_from_an_introduced_one() {
         .incomplete
         .iter()
         .filter_map(|entry| match entry {
-            IncompleteSearch::DepthBound(state) => Some(state),
+            IncompleteSearch::DepthBound { state, .. } => Some(state),
             _ => None,
         })
         .collect::<Vec<_>>();
@@ -713,7 +713,7 @@ fn solutions(definition: &BackendDefinition, max_results: Option<usize>) -> Vec<
         result
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_))),
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. })),
         "{:?}",
         result.incomplete
     );
@@ -1074,7 +1074,7 @@ fn a_final_search_still_reports_the_depth_bound_of_a_run_that_never_repeats() {
     ]);
     let result = bounded_final_search(&definition, "start{}()", 5, &NoSolver);
 
-    let [IncompleteSearch::DepthBound(cut)] = result.incomplete.as_slice() else {
+    let [IncompleteSearch::DepthBound { state: cut, .. }] = result.incomplete.as_slice() else {
         panic!(
             "expected one depth-bound entry, found {:?}",
             result.incomplete
