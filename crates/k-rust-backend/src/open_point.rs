@@ -867,8 +867,9 @@ impl OpenPoint {
     /// drops or renames a row krust's code names fails the build there), and its choice is no
     /// policy this build does not know ([`KNOWN_POLICIES`]), since a step at the point reads the
     /// choice. A failure is one line naming the row, its entry file and the policy ([`Check`]).
-    /// It is the one constructor of a point; called at run time (the point of a
-    /// [`ParameterReading`]'s name) it checks the same and panics with that line.
+    /// It is the one constructor of a point of [`PARAMETERS`] a step names ([`Self::listed`] and
+    /// [`Self::of_listed`] make the point of a row a reading list carries); called at run time
+    /// (the point of a [`ParameterReading`]'s name) it checks the same and panics with that line.
     pub const fn at(parameter: &'static str) -> Self {
         let row = row(parameter);
         if let Choice::Policy { name, .. } = &row.choice
