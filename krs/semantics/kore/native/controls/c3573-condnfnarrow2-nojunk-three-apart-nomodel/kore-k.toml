@@ -26,11 +26,17 @@
 #   large as the read sentences need (rule [t423-condnf-nojunk-count], which computes no count: by meaning
 #   the read apartness needs three elements and the generators supply at most two); it holds the sentence as
 #   bearing and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"), which is
-#   not this end (FLOW.toml's waiver).
+#   not this end (FLOW.toml's waiver). Since UNSTG1 kore.k decides the no model by meaning, with the
+#   other whole-text no-model checks before any step (rule [t192-nojunk-apart-term]: c, whose written
+#   one-value axiom keeps it non-empty under every reading of kk:t400-ctor-functional, is written apart
+#   from each of the sentence's nullary generators a and b), and answers this end (krust 48414cea98
+#   krun on mac-worker, answer.ts); the gate is no longer reached here.
 #   What this control kills. The mutation t423-condnf-nojunk-base-only-taken (MUTATIONS.toml) sets aside a
 #   no-junk sentence apart from the closure wherever it has a base, the rule as CONDNFNARROW wrote it:
 #   here a is a base, so it takes the split and answers c3570's conditioned list, ys(z) cut by ys(w) and q
-#   under their meet, a value where the end is no model.
+#   under their meet, a value where the end is no model. Since UNSTG1 the whole-text check answers
+#   nomodel before the gate is asked, under the mutation too, so this control no longer kills it
+#   (FLOW.toml's mutation waiver: survivor, needs killer).
 
 [inputs]
 DEF = { "$file" = "c3573-condnfnarrow2-nojunk-three-apart-nomodel.kore" }

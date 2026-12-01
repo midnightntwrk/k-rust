@@ -470,36 +470,18 @@ reason = "depends on c1222's waived expectation: taken, the set is k(a)'s and k(
 # has a base, but c, apart from a and b, is no generator: no model, and kore.k keeps the ticket. Each
 # mutant splits and answers a conditioned list.
 [[waiver]]
-check = "expectation"
-program = "native/controls/c3573-condnfnarrow2-nojunk-three-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote one element and are pairwise apart, and the no-junk sentence \\or{D}(a, b, \\bottom{D}()) makes every element of D a's or b's, c's among them, which its apart axioms deny: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds this one, at a sort apart from the fact and with a base but with c, a symbol at D, no generator of it, as bearing (rule t423-condnf-nojunk-count), so it answers KK-WAVE0-L3-UNSTATED"
-
-[[waiver]]
 check = "mutation"
 mutation = "t423-condnf-nojunk-base-only-taken"
-while_waived = ["native/controls/c3573-condnfnarrow2-nojunk-three-apart-nomodel/kore-k.toml"]
 cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c3573's waived expectation: taken, the sentence at D is set aside on its base a alone, the split on whether ys(z) is ys(w)'s element is made and c3573 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3573's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the over-count test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3571-condnfnarrow-nojunk-no-base-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the no-junk sentence \\or{E}(\\bottom{E}()) denotes nothing, so it holds only where E's carrier is empty, and no carrier is (kk:t192-sort-no-constructor (1)): the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds this one, at a sort apart from the fact and with no base, as bearing (rule t423-condnf-nojunk-apart), so it answers KK-WAVE0-L3-UNSTATED"
+reason = "survivor, needs killer (UNSTG1): c3573 reaches its end nomodel since rule t192-nojunk-apart-term decides it before any step, under this mutant too, so c3573 no longer tells it apart. Before UNSTG1 it depended on c3573's waived expectation: taken, the sentence at D is set aside on its base a alone, the split on whether ys(z) is ys(w)'s element is made and c3573 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3573's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the over-count test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-nojunk-base-dropped"
-while_waived = ["native/controls/c3571-condnfnarrow-nojunk-no-base-nomodel/kore-k.toml"]
 cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel since rule t192-nojunk-empty decides it before any step, under this mutant too, so c3571 no longer tells it apart. Before UNSTG1 it depended on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
 [[waiver]]
 check = "expectation"
