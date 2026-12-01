@@ -744,6 +744,15 @@ t34-list-values-order-free-taken = ["hooks"]
 # HOOKEQ5: LIST.size inside a hook's sentence counting distinct items, against
 # kk:t34-collection-values [ruling] (an item may occur more than once).
 t34-list-size-items-once-taken = ["hooks"]
+# HOOKEQSET: SET's values inside a hook's sentence. The failure where one side has no value named
+# t340's, against kk:t35-set-concat-overlap [ruling.kore] (3)-(4); two sets with an item in common given
+# their union, against t35 [ruling]; two sides with no value read as false, against \equals's meaning
+# (both denote the empty set); two set values compared in written order, against
+# kk:t34-collection-values [ruling] and [ruling.kore] (2)(c).
+t35-set-void-named-t340-taken = ["hooks"]
+t35-set-overlap-defined-taken = ["hooks"]
+t35-set-void-void-fails-taken = ["hooks"]
+t34-set-values-order-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
