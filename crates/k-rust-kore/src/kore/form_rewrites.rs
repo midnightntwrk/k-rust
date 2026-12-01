@@ -24,7 +24,9 @@
 //! writes only declarations of names the text does not declare and a `simplification` axiom).
 //!
 //! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It marks
-//! each symbol declaration the text leaves unmarked as a free constructor, and so takes the named
+//! each symbol declaration the text leaves unmarked as a free constructor (except one whose own
+//! marks show it evaluated, and one whose result sort carries a sort hook, which it reports
+//! left), and so takes the named
 //! hypothesis [`FREE_CONSTRUCTOR_HYPOTHESIS`], "every non-function symbol is a free constructor":
 //! the text written states what the input states and, besides, that each symbol it marked is a
 //! free constructor (distinct applications of it, and its applications and those of every other
@@ -537,8 +539,11 @@ pub struct ConstructorMarked {
     pub hypothesis: &'static str,
 }
 
-/// One symbol declaration [`mark_free_constructors`] found unmarked and left as it is, because a
-/// mark of its own shows its applications are evaluated, so it is no free constructor.
+/// One symbol declaration [`mark_free_constructors`] found unmarked and left as it is: either a
+/// mark of its own shows its applications are evaluated, so it is no free constructor, or its
+/// result sort carries a sort hook, where the hypothesis would make it a generator of a sort whose
+/// elements the hook already fixes. [`kompile_shape`] reports the latter kind too, and also an
+/// anywhere symbol at such a sort, whose constructor axioms would make it a generator likewise.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SymbolLeft {
     /// The module holding the declaration.
@@ -547,10 +552,100 @@ pub struct SymbolLeft {
     pub sentence: usize,
     /// The symbol's name.
     pub symbol: String,
-    /// What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`,
+    /// What shows it: `hooked-symbol` (the keyword), the name of an attribute of its own (`hook`,
     /// `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
-    /// `alias`, `alias-rec`).
+    /// `alias`, `alias-rec`), or [`RESULT_SORT_HOOK`] (its result sort's `hook` attribute).
     pub mark: String,
+    /// Why it is left, in words, naming the symbol (and, for [`RESULT_SORT_HOOK`], the sort and
+    /// its hook).
+    pub reason: String,
+}
+
+/// The [`SymbolLeft::mark`] of a declaration that would otherwise be marked a constructor whose
+/// result sort carries a `hook` attribute ([`mark_free_constructors`], [`kompile_shape`]), or of
+/// an anywhere symbol at such a sort that [`kompile_shape`] would otherwise give a constructor's
+/// axioms.
+pub const RESULT_SORT_HOOK: &str = "result-sort-hook";
+
+/// Each sort whose declaration, in any module of `definition`, carries a `hook` attribute, with
+/// that attribute. Whether a sort is hooked is read from the attribute, not from the
+/// `hooked-sort` keyword.
+fn sort_hooks(definition: &Definition) -> Vec<(&str, &Pattern)> {
+    definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                name, attributes, ..
+            } => attribute(attributes, "hook").map(|hook| (name.as_str(), hook)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The `hook` attribute of `result_sort`'s declaration, among `hooked_sorts` ([`sort_hooks`]).
+fn result_sort_hook<'a>(
+    hooked_sorts: &[(&str, &'a Pattern)],
+    result_sort: &Sort,
+) -> Option<&'a Pattern> {
+    match result_sort {
+        Sort::Application { name, .. } => hooked_sorts
+            .iter()
+            .find(|(sort, _)| sort == name)
+            .map(|(_, hook)| *hook),
+        Sort::Variable(_) => None,
+    }
+}
+
+/// The [`SymbolLeft`] of `symbol`, declared at `sentence` of `module` marked neither function nor
+/// constructor, whose result sort `result_sort` carries `hook`: the hook fixes the sort's
+/// elements, and a constructor mark would make the symbol a generator of the sort, which the text
+/// does not state (see [`mark_free_constructors`]).
+fn left_at_hooked_sort(
+    module: &str,
+    sentence: usize,
+    symbol: &str,
+    result_sort: &Sort,
+    hook: &Pattern,
+) -> SymbolLeft {
+    SymbolLeft {
+        module: module.to_owned(),
+        sentence,
+        symbol: symbol.to_owned(),
+        mark: RESULT_SORT_HOOK.to_owned(),
+        reason: format!(
+            "symbol {symbol} is marked neither function nor constructor and its result sort \
+             {result_sort} carries {hook}, which fixes the sort's elements; marking {symbol} a \
+             free constructor would make it a generator of that sort, which the text does not \
+             state"
+        ),
+    }
+}
+
+/// The [`SymbolLeft`] of `symbol`, an anywhere symbol declared at `sentence` of `module` as
+/// [`kompile_shape`] reads one, whose result sort `result_sort` carries `hook`: the hook fixes the
+/// sort's elements, and the injectivity and no-confusion axioms and the no-junk disjunct a
+/// constructor gets would make the symbol a generator of the sort, which the text does not state.
+fn anywhere_left_at_hooked_sort(
+    module: &str,
+    sentence: usize,
+    symbol: &str,
+    result_sort: &Sort,
+    hook: &Pattern,
+) -> SymbolLeft {
+    SymbolLeft {
+        module: module.to_owned(),
+        sentence,
+        symbol: symbol.to_owned(),
+        mark: RESULT_SORT_HOOK.to_owned(),
+        reason: format!(
+            "anywhere symbol {symbol} has result sort {result_sort}, which carries {hook}, which \
+             fixes the sort's elements; a constructor's injectivity and no-confusion axioms and \
+             its disjunct in the sort's no-junk axiom would make {symbol} a generator of that \
+             sort, which the text does not state"
+        ),
+    }
 }
 
 /// What [`mark_free_constructors`] wrote and reached.
@@ -635,7 +730,27 @@ const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 18] = [
 /// - the `hooked-symbol` keyword, or an attribute of [`EVALUATED_MARKS`]: left as it is and
 ///   reported in `left`, since its applications are evaluated and it is no free constructor;
 /// - otherwise, where every attribute is one a free constructor is consistent with (`total`,
-///   `functional`, `injective`, `cell`, and attributes about how the symbol is written): marked.
+///   `functional`, `injective`, `cell`, and attributes about how the symbol is written), or there
+///   is none: left as it is and reported in `left` with mark [`RESULT_SORT_HOOK`] where its
+///   result sort's declaration carries a `hook` attribute, whichever of those attributes it
+///   carries (below); marked at any other sort.
+///
+/// A sort hook fixes the sort's elements: the sort is the domain its hook names
+/// (kk:t405-hook-attribute, the ruling's D, reasons (6) and (12); the collections' values at a
+/// collection hook). `constructor{}()` makes a symbol one of its result sort's generators, its
+/// terms beside the domain values in that sort's no junk (kk:t396-ctor-attribute-alone, the
+/// statement and reason (13)). At a sort with no hook the text leaves what the sort's elements
+/// are to its constructors, and the hypothesis decides only what it leaves open of the symbol;
+/// at a hooked sort the mark would also restate what the sort's elements are, which the hook has
+/// already fixed, from a symbol of which the text does not state that it generates any. None of
+/// the attributes a free constructor is consistent with states that either: `functional{}()`
+/// says each application denotes one element, `total{}()` at least one, `injective{}()` that
+/// distinct arguments give distinct elements, and each such element may be one the hook already
+/// fixes. The argument does not turn on the attributes, so neither does the rule: a declaration
+/// the hypothesis would mark is left unmarked at a hooked sort whatever attributes of that kind
+/// it carries. Whether a sort carries a hook is read from its
+/// `hook` attribute, not from the `hooked-sort` keyword, as in [`add_has_domain_values`]. Such a
+/// symbol is not evaluated either, so an equation about it is still checked as any other.
 ///
 /// # Errors
 ///
@@ -655,13 +770,16 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
     let mut insertions = Vec::new();
     let mut applied = Vec::new();
     let mut left = Vec::new();
-    // The symbols marked `function`, and those left for a mark of evaluation.
+    // The symbols marked `function`, and those left for a mark of evaluation. A symbol left at a
+    // hooked sort is not among them: it is not evaluated, only not made a generator.
     let mut evaluated_symbols: Vec<&str> = Vec::new();
+    let hooked_sorts = sort_hooks(&definition);
     for (module_position, module) in definition.modules.iter().enumerate() {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let Sentence::SymbolDeclaration {
                 hooked,
                 symbol,
+                result_sort,
                 attributes,
                 ..
             } = sentence
@@ -680,6 +798,11 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
                         module: module.name.clone(),
                         sentence: index,
                         symbol: symbol.name.clone(),
+                        reason: format!(
+                            "symbol {} carries {mark}, which shows its applications are \
+                             evaluated, so it is no free constructor",
+                            symbol.name
+                        ),
                         mark,
                     });
                     continue;
@@ -688,6 +811,16 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
                     return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
                 }
                 SymbolClass::Constructor { marked: false } => {}
+            }
+            if let Some(hook) = result_sort_hook(&hooked_sorts, result_sort) {
+                left.push(left_at_hooked_sort(
+                    &module.name,
+                    index,
+                    &symbol.name,
+                    result_sort,
+                    hook,
+                ));
+                continue;
             }
             let list = spans
                 .modules
@@ -898,6 +1031,10 @@ pub struct KompileShaped {
     pub applied: Vec<ShapeAdded>,
     /// Each sort with constructors or subsorts left without a no-junk axiom, in sort-name order.
     pub skipped: Vec<NoJunkSkipped>,
+    /// Each symbol declaration marked neither function nor constructor that is left unmarked,
+    /// with no axiom written for it, because its result sort carries a sort hook (mark
+    /// [`RESULT_SORT_HOOK`]), in sentence order. Anywhere symbols at such a sort are among them.
+    pub left: Vec<SymbolLeft>,
     /// Each pair of axioms of the control written that contradict each other where the sorts
     /// they quantify over are inhabited, in sentence order; reported on every run, whatever was
     /// added (see [`ShapeContradiction`]).
@@ -951,8 +1088,17 @@ const CELL: &str = "cell";
 /// subsorts). The names change nothing a no-junk axiom states: each binder binds its own variable.
 ///
 /// A constructor is a symbol marked `constructor{}()`, or marked neither function nor constructor
-/// and carrying only attributes a free constructor is consistent with (as for
-/// [`mark_free_constructors`]). Each axiom states what `constructor{}()` means of a sort with no
+/// and carrying only attributes a free constructor is consistent with, at a result sort with no
+/// `hook` attribute: exactly the symbols [`mark_free_constructors`] would mark. One marked neither
+/// way at a sort carrying a `hook` attribute is left as it is, whatever those attributes, and
+/// reported in `left` with mark [`RESULT_SORT_HOOK`]: the hook fixes the sort's elements
+/// (kk:t405-hook-attribute, the ruling's D, reasons (6) and (12)), and the constructor mark,
+/// with the no-confusion axioms that set its applications apart from every other constructor's,
+/// would make it one of the sort's generators (kk:t396-ctor-attribute-alone, the statement and
+/// reason (13)), which the text does not state; no axiom is written for it, and it is not
+/// evaluated, so an equation between it and a constructor is refused as any other. A symbol the
+/// text marks `constructor{}()` at a hooked sort is shaped as the text marks it. Each axiom
+/// states what `constructor{}()` means of a sort with no
 /// domain values: each application denotes one element (functional), distinct arguments give
 /// distinct elements (injectivity), two constructors' applications are disjoint (no confusion),
 /// and the sort's elements are its constructors' applications and its subsorts' elements (no
@@ -1026,6 +1172,20 @@ const CELL: &str = "cell";
 /// without testing inhabitation (see [`ShapeContradiction`]); a downstream conversion must not
 /// take such a control as consistent before it is ruled on.
 ///
+/// An anywhere symbol whose result sort carries a `hook` attribute is left, as a symbol marked
+/// neither way at such a sort is: reported in `left` with mark [`RESULT_SORT_HOOK`], and no axiom
+/// written for it, neither its injectivity axiom, nor a no-confusion axiom with it on either side,
+/// nor its disjunct in a no-junk axiom (the sort gets none: it may have domain values), nor its
+/// functional axiom. The hook fixes the sort's elements (kk:t405-hook-attribute, the ruling's D,
+/// reasons (6) and (12)); the injectivity and no-confusion axioms would set the symbol's
+/// applications apart as the sort's generators do (kk:t396-ctor-attribute-alone, the statement and
+/// reason (13)), restating elements the hook already fixes. Its declaration keeps its own marks,
+/// `functional{}()` among them. Its overload equations the text writes are read and kept as for any
+/// anywhere symbol: each relates the values of two symbols and adds no generator. With no
+/// no-confusion axiom between it and its overload, none of them is reported in `contradictions`.
+/// An equation of its applications that is no overload equation is refused only where the other
+/// operand is headed by a constructor, as for any symbol left.
+///
 /// This is a conversion, not a meaning-preserving rewrite: the text written is a new control that
 /// states these marks and axioms itself, whether or not the input did. Every one it adds is
 /// listed in `applied`. An axiom of the text equal to one it would add (same parameters and
@@ -1091,12 +1251,17 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let mut expected = definition.clone();
     let mut insertions = Vec::new();
     let mut applied = Vec::new();
+    // The symbols left unmarked at a hooked sort. They are not evaluated either, so an equation
+    // between one of them and a constructor is refused as any other.
+    let mut left = Vec::new();
+    let hooked_sorts = sort_hooks(&definition);
     let mut evaluated: Vec<&str> = Vec::new();
     // Each constructor: its declaration's position, name, argument sorts and sort.
     let mut constructors: Vec<(usize, &str, &[Sort], &Sort)> = Vec::new();
     // The constructors and total functions, in declaration order: kompile's order of their axioms.
     let mut declared: Vec<Declared<'_>> = Vec::new();
-    // The anywhere symbols, declared as kompile declares them; each is among the constructors.
+    // The anywhere symbols, declared as kompile declares them, whose overload equations are read:
+    // each is among the constructors, except one left at a hooked sort.
     let mut anywhere_symbols: Vec<&str> = Vec::new();
     // Whether the text declares the sort injection as kompile does.
     let mut injection = false;
@@ -1128,7 +1293,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             });
         }
         // An anywhere symbol declared as kompile declares one gets a constructor's axioms and no
-        // constructor mark; one declared otherwise is refused.
+        // constructor mark, except at a hooked sort, where it is left; one declared otherwise is
+        // refused.
         let anywhere = attribute(attributes, ANYWHERE).is_some();
         if anywhere && !is_kompile_anywhere(*hooked, attributes) {
             return Err(FormRewriteError::Refused {
@@ -1246,6 +1412,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                 .filter(|(name, _)| attribute(attributes, name).is_none())
                 .collect()
         } else {
+            let unmarked = !anywhere && matches!(class, SymbolClass::Constructor { marked: false });
             let evaluated_mark = match class {
                 SymbolClass::Function => None,
                 SymbolClass::Evaluated(mark) => Some(mark),
@@ -1273,6 +1440,35 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                     ),
                 });
             }
+            // A symbol the text marks neither way at a sort carrying a sort hook is left: the hook
+            // fixes the sort's elements, and a constructor's mark and axioms would make the symbol
+            // one of the sort's generators, apart from every other (see the documentation).
+            if unmarked && let Some(hook) = result_sort_hook(&hooked_sorts, result_sort) {
+                left.push(left_at_hooked_sort(
+                    &module.name,
+                    index,
+                    &symbol.name,
+                    result_sort,
+                    hook,
+                ));
+                continue;
+            }
+            if anywhere {
+                // Its overload equations are read whether it is shaped or left.
+                anywhere_symbols.push(symbol.name.as_str());
+            }
+            // An anywhere symbol at a sort carrying a sort hook is left as well: its injectivity,
+            // no-confusion and no-junk disjunct would make it one of the sort's generators.
+            if anywhere && let Some(hook) = result_sort_hook(&hooked_sorts, result_sort) {
+                left.push(anywhere_left_at_hooked_sort(
+                    &module.name,
+                    index,
+                    &symbol.name,
+                    result_sort,
+                    hook,
+                ));
+                continue;
+            }
             if !symbol.sort_parameters.is_empty()
                 || !is_ground(result_sort)
                 || !argument_sorts.iter().all(is_ground)
@@ -1292,7 +1488,6 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             if anywhere {
                 // Kompile's anywhere declaration carries functional and injective, and no
                 // constructor mark (t197 sentence 135, overload OVERLOAD 284 and 285).
-                anywhere_symbols.push(symbol.name.as_str());
                 continue;
             }
             [
@@ -1601,6 +1796,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         text,
         applied,
         skipped,
+        left,
         contradictions,
     })
 }
@@ -4283,6 +4479,78 @@ mod tests {
         assert_eq!(second.left, first.left);
     }
 
+    /// A declaration the hypothesis would mark, at a sort carrying a `hook` attribute, is left with
+    /// a reason naming it, the sort and the hook, whatever attributes a free constructor is
+    /// consistent with it carries: none (`w`, `f`), `functional{}()` (`z`), or `total{}()` and
+    /// `injective{}()` (`g`). The same declarations at the same sort without the hook are marked,
+    /// the hook being the only difference. A declaration the text marks `constructor{}()` (`c`)
+    /// is neither left nor marked at either sort. The sort is read after the symbols.
+    #[test]
+    fn a_symbol_at_a_hooked_sort_is_left_whatever_its_attributes_and_at_a_hookless_sort_is_marked()
+    {
+        let at = |hook: &str| {
+            module(&format!(
+                "  symbol w{{}}() : L{{}} []\n  symbol f{{}}(L{{}}) : L{{}} []\n  \
+                 symbol z{{}}() : L{{}} [functional{{}}()]\n  \
+                 symbol g{{}}(L{{}}) : L{{}} [total{{}}(), injective{{}}()]\n  \
+                 symbol c{{}}() : L{{}} [constructor{{}}()]\n  hooked-sort L{{}} [{hook}]\n"
+            ))
+        };
+        let hooked = at("hook{}(\"LIST.List\")");
+        let first = marked(&hooked);
+        assert_eq!(first.text, hooked);
+        assert!(first.applied.is_empty());
+        assert_eq!(first.hypothesis, None);
+        let left: Vec<_> = first
+            .left
+            .iter()
+            .map(|left| (left.sentence, left.symbol.as_str(), left.mark.as_str()))
+            .collect();
+        assert_eq!(
+            left,
+            [
+                (0, "w", RESULT_SORT_HOOK),
+                (1, "f", RESULT_SORT_HOOK),
+                (2, "z", RESULT_SORT_HOOK),
+                (3, "g", RESULT_SORT_HOOK),
+            ]
+        );
+        for (left, symbol) in first.left.iter().zip(["w", "f", "z", "g"]) {
+            let reason = &left.reason;
+            assert!(
+                reason.starts_with(&format!(
+                    "symbol {symbol} is marked neither function nor constructor and its result \
+                     sort L{{}} carries hook{{}}(\"LIST.List\"), which fixes the sort's elements"
+                )),
+                "{reason}"
+            );
+            assert!(
+                reason.contains(&format!("marking {symbol} a free constructor")),
+                "{reason}"
+            );
+        }
+        let second = marked(&first.text);
+        assert_eq!(second, first);
+        // The keyword alone is no sort hook: the same sort without the attribute.
+        let hookless = at("");
+        let marks = marked(&hookless);
+        assert!(marks.left.is_empty());
+        let applied: Vec<_> = marks
+            .applied
+            .iter()
+            .map(|m| (m.symbol.as_str(), m.marks.clone()))
+            .collect();
+        assert_eq!(
+            applied,
+            [
+                ("w", vec!["constructor", "functional", "injective"]),
+                ("f", vec!["constructor", "functional", "injective"]),
+                ("z", vec!["constructor", "injective"]),
+                ("g", vec!["constructor", "functional"]),
+            ]
+        );
+    }
+
     #[test]
     fn an_equated_symbol_or_an_unknown_mark_refuses_the_whole_text() {
         let equated = module(concat!(
@@ -4359,6 +4627,22 @@ mod tests {
             }) => {
                 assert_eq!(sentence, 1);
                 assert!(reason.contains("carries cellName{}()"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        // topcell{}() is refused only because the classification's list of attributes is closed:
+        // the same declaration with cell{}() in its place is marked (above).
+        let top = module("  sort S{} []\n  symbol y{}(S{}) : S{} [topcell{}()]\n");
+        match mark_free_constructors(&top) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => {
+                assert_eq!(sentence, 1);
+                assert!(reason.contains("carries topcell{}()"), "{reason}");
+                assert!(
+                    reason.contains("this classification does not know"),
+                    "{reason}"
+                );
             }
             other => panic!("expected a refusal, got {other:?}"),
         }
@@ -4632,11 +4916,14 @@ endmodule []
         assert_eq!(shaped(&result.text).text, result.text);
     }
 
+    /// `h` is marked `constructor{}()` by the text itself: one marked neither way at the hooked
+    /// `H` would be left, and `H` would have no constructor to skip.
     #[test]
     fn sorts_that_may_hold_other_elements_get_no_no_junk_axiom() {
         let text = module(
             "  hooked-sort H{} [hook{}(\"INT.Int\")]\n  sort T{} []\n  sort U{} []\n  \
-             symbol h{}() : H{} []\n  symbol t{}() : T{} []\n  symbol u{}() : U{} []\n  \
+             symbol h{}() : H{} [constructor{}()]\n  symbol t{}() : T{} []\n  \
+             symbol u{}() : U{} []\n  \
              axiom{} \\rewrites{T{}} (t{}(), \\dv{T{}}(\"1\")) []",
         );
         let result = shaped(&text);
@@ -4646,6 +4933,7 @@ endmodule []
             .map(|skip| (skip.sort.as_str(), skip.reason))
             .collect();
         assert_eq!(skipped, [("H", "domain-values"), ("T", "dv-in-text")]);
+        assert!(result.left.is_empty());
         let no_junk: Vec<&str> = result
             .applied
             .iter()
@@ -4653,6 +4941,71 @@ endmodule []
             .map(|added| added.sort.as_str())
             .collect();
         assert_eq!(no_junk, ["U{}"]);
+    }
+
+    /// Symbols marked neither way at a sort carrying a `hook` attribute (c2251's shape: constants
+    /// at a sort hooked BOOL.Bool), one bare, one `functional{}()`, one `total{}()` and
+    /// `injective{}()`: none is made a constructor, no axiom is written for any (no no-confusion
+    /// axiom sets them apart), each is in `left` with its reason, and the text is the input's.
+    /// The same text with the sort's hook dropped, the only difference, makes all three
+    /// constructors, pairwise apart.
+    #[test]
+    fn kompile_shape_leaves_the_symbols_at_a_hooked_sort_and_shapes_them_at_a_hookless_one() {
+        let at = |hook: &str| {
+            module(&format!(
+                "  hooked-sort B{{}} [{hook}]\n  symbol a{{}}() : B{{}} []\n  \
+                 symbol b{{}}() : B{{}} [functional{{}}()]\n  \
+                 symbol c{{}}(B{{}}) : B{{}} [total{{}}(), injective{{}}()]\n"
+            ))
+        };
+        let hooked = at("hook{}(\"BOOL.Bool\")");
+        let result = shaped(&hooked);
+        assert_eq!(result.text, hooked);
+        assert!(result.applied.is_empty());
+        assert!(result.skipped.is_empty());
+        let left: Vec<_> = result
+            .left
+            .iter()
+            .map(|left| (left.sentence, left.symbol.as_str(), left.mark.as_str()))
+            .collect();
+        assert_eq!(
+            left,
+            [
+                (1, "a", RESULT_SORT_HOOK),
+                (2, "b", RESULT_SORT_HOOK),
+                (3, "c", RESULT_SORT_HOOK),
+            ]
+        );
+        for left in &result.left {
+            assert!(
+                left.reason.starts_with(&format!(
+                    "symbol {} is marked neither function nor constructor and its result sort \
+                     B{{}} carries hook{{}}(\"BOOL.Bool\"), which fixes the sort's elements",
+                    left.symbol
+                )),
+                "{}",
+                left.reason
+            );
+        }
+        // Step 0c leaves the same declarations with the same reports.
+        assert_eq!(marked(&hooked).left, result.left);
+        assert_eq!(shaped(&result.text), result);
+
+        let hookless = at("");
+        let result = shaped(&hookless);
+        assert!(result.left.is_empty());
+        let marks: Vec<_> = kinds(&result)
+            .into_iter()
+            .filter(|(_, _, _, added)| *added == "constructor-mark")
+            .map(|(_, symbol, _, _)| symbol.unwrap())
+            .collect();
+        assert_eq!(marks, ["a", "b", "c"]);
+        let apart: Vec<_> = kinds(&result)
+            .into_iter()
+            .filter(|(_, _, _, added)| *added == "no-confusion-axiom")
+            .map(|(_, symbol, other, _)| (symbol.unwrap(), other.unwrap()))
+            .collect();
+        assert_eq!(apart, [("a", "b"), ("a", "c"), ("b", "c")]);
     }
 
     #[test]
@@ -5013,6 +5366,180 @@ endmodule []
         assert_eq!(again.text, result.text);
         assert!(again.applied.is_empty(), "{:?}", again.applied);
         assert_eq!(again.contradictions, [contradiction]);
+    }
+
+    /// An anywhere symbol `f` between two constructors at a sort carrying a LIST or INT hook: `f`
+    /// is left with its reason, its declaration as written, and no axiom names it (no functional
+    /// or injectivity axiom, no no-confusion axiom on either side; the sort gets no no-junk axiom
+    /// at all), while `p` and `q` are shaped and set apart. The same text with the sort's hook
+    /// dropped, the only difference, gives `f` every axiom a constructor gets, its disjunct in the
+    /// sort's no-junk axiom among them.
+    #[test]
+    fn an_anywhere_symbol_at_a_hooked_sort_is_left_and_at_a_hookless_one_is_shaped() {
+        let at = |attributes: &str| {
+            module(&format!(
+                "  sort L{{}} [{attributes}]\n  symbol p{{}}() : L{{}} [constructor{{}}()]\n  \
+                 symbol f{{}}(L{{}}) : L{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]\n  \
+                 symbol q{{}}() : L{{}} [constructor{{}}()]\n"
+            ))
+        };
+        let names_f = |result: &KompileShaped| {
+            result.applied.iter().any(|added| {
+                added.symbol.as_deref() == Some("f") || added.other.as_deref() == Some("f")
+            })
+        };
+        for hook in ["hook{}(\"LIST.List\")", "hook{}(\"INT.Int\")"] {
+            let hooked = at(hook);
+            let result = shaped(&hooked);
+            let left: Vec<_> = result
+                .left
+                .iter()
+                .map(|left| (left.sentence, left.symbol.as_str(), left.mark.as_str()))
+                .collect();
+            assert_eq!(left, [(2, "f", RESULT_SORT_HOOK)], "{hook}");
+            assert!(
+                result.left[0].reason.starts_with(&format!(
+                    "anywhere symbol f has result sort L{{}}, which carries {hook}, which fixes \
+                     the sort's elements"
+                )),
+                "{}",
+                result.left[0].reason
+            );
+            assert!(!names_f(&result), "{hook}: {:?}", result.applied);
+            assert!(kinds(&result).iter().any(|&(_, symbol, other, added)| {
+                (symbol, other, added) == (Some("p"), Some("q"), "no-confusion-axiom")
+            }));
+            assert_eq!(
+                result.skipped,
+                [NoJunkSkipped {
+                    module: "M".to_owned(),
+                    sort: "L".to_owned(),
+                    reason: "domain-values",
+                }]
+            );
+            // `f`'s declaration is the input's.
+            assert_eq!(sentences(&result.text)[2], sentences(&hooked)[2]);
+            assert!(result.contradictions.is_empty());
+            // A second run adds nothing and leaves `f` again.
+            let again = shaped(&result.text);
+            assert!(again.applied.is_empty(), "{:?}", again.applied);
+            assert_eq!(again.left, result.left);
+            // Step 0c leaves `f` for its own `anywhere` mark, whatever its sort.
+            let free: Vec<_> = marked(&hooked)
+                .left
+                .into_iter()
+                .map(|left| (left.symbol, left.mark))
+                .collect();
+            assert_eq!(free, [("f".to_owned(), ANYWHERE.to_owned())]);
+        }
+
+        let hookless = at("");
+        let result = shaped(&hookless);
+        assert!(result.left.is_empty());
+        assert!(result.skipped.is_empty());
+        let named: Vec<_> = kinds(&result)
+            .into_iter()
+            .filter(|(_, symbol, other, _)| *symbol == Some("f") || *other == Some("f"))
+            .map(|(_, symbol, other, added)| (symbol, other, added))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                (Some("p"), Some("f"), "no-confusion-axiom"),
+                (Some("f"), None, "functional-axiom"),
+                (Some("f"), None, "injectivity-axiom"),
+                (Some("f"), Some("q"), "no-confusion-axiom"),
+            ]
+        );
+        let sort = Sort::Application {
+            name: "L".to_owned(),
+            arguments: Vec::new(),
+        };
+        let (none, l): (&[Sort], &[Sort]) = (&[], std::slice::from_ref(&sort));
+        let no_junk = no_junk_axiom(&[("p", none), ("f", l), ("q", none)], &[], &sort);
+        assert!(sentences(&result.text).contains(&no_junk));
+    }
+
+    /// The t197-overload-ctor family of the test above with `SortE` hooked: `sumEE` is left, its
+    /// overload equation is kept as the text writes it, and with no no-confusion axiom between
+    /// `sumEE` and `sumEI` none contradicts it. An equation of `sumEE`'s applications that is no
+    /// overload equation is accepted where the other operand is a symbol left too, and refused
+    /// where it is a constructor, the only difference. The same text with `SortE`'s hook dropped,
+    /// the only difference, shapes `sumEE` and reports the overload contradicting its no-confusion
+    /// axiom with `sumEI`.
+    #[test]
+    fn an_anywhere_symbol_at_a_hooked_sort_keeps_its_overload_equation_and_contradicts_nothing() {
+        let family_at = |sort_attributes: &str, constant: &str| {
+            format!(
+                "  sort SortE{{}} [{sort_attributes}]\n  sort SortV{{}} []\n  \
+                 symbol inj{{From, To}}(From) : To [sortInjection{{}}()]\n  \
+                 symbol Lblv{{}}() : SortV{{}} []\n  \
+                 symbol LblsumEE{{}}(SortE{{}}, SortE{{}}) : SortE{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]\n  \
+                 symbol LblsumEI{{}}(SortE{{}}, SortV{{}}) : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n  \
+                 symbol Lblc{{}}() : SortE{{}} [{constant}]\n  \
+                 axiom{{R}} \\exists{{R}}(Val:SortE{{}}, \\equals{{SortE{{}}, R}}(Val:SortE{{}}, inj{{SortV{{}}, SortE{{}}}}(From:SortV{{}}))) [subsort{{SortV{{}}, SortE{{}}}}()]\n  \
+                 axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, inj{{SortV{{}}, SortE{{}}}}(K1:SortV{{}})), LblsumEI{{}}(K0:SortE{{}}, K1:SortV{{}})) [symbol-overload{{}}(LblsumEE{{}}(), LblsumEI{{}}())]\n"
+            )
+        };
+        let family = |constant: &str| family_at("hook{}(\"LIST.List\")", constant);
+        let text = module(&family(""));
+        let result = shaped(&text);
+        let left: Vec<_> = result
+            .left
+            .iter()
+            .map(|left| (left.sentence, left.symbol.as_str()))
+            .collect();
+        assert_eq!(left, [(4, "LblsumEE"), (6, "Lblc")]);
+        // `sumEE`'s declaration and the overload equation (sentence 8) are kept as written; only
+        // `Lblv`'s declaration (sentence 3) gains marks.
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        for index in (0..input.len()).filter(|index| *index != 3) {
+            assert_eq!(written[index], input[index], "sentence {index}");
+        }
+        assert!(!result.applied.iter().any(|added| {
+            added.symbol.as_deref() == Some("LblsumEE")
+                || added.other.as_deref() == Some("LblsumEE")
+        }));
+        assert!(
+            result.contradictions.is_empty(),
+            "{:?}",
+            result.contradictions
+        );
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.contradictions.is_empty());
+
+        let hookless = shaped(&module(&family_at("", "")));
+        assert!(hookless.left.is_empty());
+        assert_eq!(
+            hookless.contradictions,
+            [ShapeContradiction {
+                module: "M".to_owned(),
+                sentence: 8,
+                symbol: "LblsumEE".to_owned(),
+                other: "LblsumEI".to_owned(),
+                sort: "SortE{}".to_owned(),
+                kind: "overload-vs-no-confusion",
+            }]
+        );
+
+        let equated = |constant: &str| {
+            kompile_shape(&module(&format!(
+                "{}  axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, K1:SortE{{}}), Lblc{{}}()) []",
+                family(constant)
+            )))
+        };
+        assert!(equated("").is_ok());
+        match equated("constructor{}()") {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => {
+                assert_eq!(sentence, 9);
+                assert!(reason.contains("equates applications of Lblc"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
     }
 
     #[test]

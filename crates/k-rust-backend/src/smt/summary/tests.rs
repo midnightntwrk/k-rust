@@ -859,9 +859,16 @@ fn constructor_valued_tables_are_summaries_with_constructor_leaves() {
 
 /// Two tables written independently agree exactly where their rows give the same constructor
 /// term; outside one table's rows, its value is unconstrained.
+///
+/// The rows' leaves `a()` and `wrap(b())` are constructor terms whose at most one value no
+/// sentence about their constructors states, but the function equations `opTable(0) = a()` and
+/// `opTable(1) = wrap(b())` equate each with a function's value, which has at most one element:
+/// each denotes exactly one element in every reading (ruling a8, 2026-12-01). So the agreement
+/// rests on no reading, and a strict run reaches it asking nothing.
 #[cfg(feature = "z3")]
 #[test]
 fn independent_constructor_tables_agree_where_their_rows_agree() {
+    use crate::open_point::{ReadingMode, ReadingScope};
     use crate::smt::{SmtSolver, Validity, Z3Solver};
     let d = definition(&op_tables());
     let solver = Z3Solver::new(&d).unwrap();
@@ -876,8 +883,73 @@ fn independent_constructor_tables_agree_where_their_rows_agree() {
             std::slice::from_ref(&agree),
         )
     };
+    let strict = ReadingScope::enter(ReadingMode::Strict);
     assert_eq!(validity(2), Ok(Ok(Validity::Valid)));
+    assert_eq!(strict.opened(), None);
+    assert!(strict.readings().is_empty());
+    drop(strict);
     assert_ne!(validity(3), Ok(Ok(Validity::Valid)));
+}
+
+/// [`op_tables`]' rows written as simplifications instead: a simplification is a claim about
+/// its function and equates nothing by itself (kk:t217), so it establishes no constructor
+/// term's one value.
+#[cfg(feature = "z3")]
+fn op_table_lemmas() -> String {
+    [
+        ("opTable", 0, "a{}()"),
+        ("opTable", 1, "wrap{}(b{}())"),
+        ("opTable2", 0, "a{}()"),
+        ("opTable2", 1, "wrap{}(b{}())"),
+    ]
+    .into_iter()
+    .map(|(table, input, value)| {
+        format!(
+            "axiom{{R}} \\implies{{R}}(\\top{{R}}(), \\equals{{SortOp{{}},R}}({table}{{}}({}), \
+             \\and{{SortOp{{}}}}({value},\\top{{SortOp{{}}}}()))) [simplification{{}}()]",
+            int(input)
+        )
+    })
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
+/// The contrast of [`independent_constructor_tables_agree_where_their_rows_agree`] that differs
+/// only in the rows' attribute: where the tables' rows are simplifications, the leaves' one
+/// value is not established, and the agreement rests on it. `a`, `b` and `wrap` are written
+/// `functional{}()` with no one-value sentence, so the entry that governs their count is
+/// kk:t397-functional-attribute-alone's `functional-axiom` (`open_point::value_count_reading`).
+/// A strict run stops at its point and leaves the agreement undecided: the query naming each
+/// occurrence apart finds it contingent, which `functional-axiom` refutes, so neither answer
+/// holds in every reading. A default-mode run reads it, records it, and keeps the agreement.
+#[cfg(feature = "z3")]
+#[test]
+fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
+    use crate::open_point::{FUNCTIONAL_AXIOM, OpenPoint, ReadingMode, ReadingScope};
+    use crate::smt::{SmtSolver, Validity, Z3Solver};
+    let d = definition(&op_table_lemmas());
+    let solver = Z3Solver::new(&d).unwrap();
+    let agree = Predicate::Equals(
+        term(&d, "opTable{}(X:SortInt{})"),
+        term(&d, "opTable2{}(X:SortInt{})"),
+    );
+    let validity = || {
+        solver.check_predicates(
+            &range(&d, "X", 2),
+            &crate::substitution::Substitution::new(),
+            std::slice::from_ref(&agree),
+        )
+    };
+    let strict = ReadingScope::enter(ReadingMode::Strict);
+    assert!(matches!(validity(), Ok(Ok(Validity::Unknown(_)))));
+    assert_eq!(
+        strict.opened(),
+        Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+    );
+    drop(strict);
+    let default = ReadingScope::enter(ReadingMode::Default);
+    assert_eq!(validity(), Ok(Ok(Validity::Valid)));
+    assert_eq!(default.readings(), [FUNCTIONAL_AXIOM]);
 }
 
 #[test]
