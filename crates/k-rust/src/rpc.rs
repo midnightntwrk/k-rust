@@ -4141,13 +4141,15 @@ endmodule
         )
     }
 
-    /// `execute` is the step primitive of provers, so by default it evaluates no listing whose
-    /// order the definition leaves open: the rule whose `requires` holds only in k-rust's order
-    /// is not taken as one that applies, and the state branches on its condition. With
-    /// `"evaluation-mode": "execution"` the request is an execution, which lists keys in k-rust's
-    /// order and takes the rule.
+    /// kk:t451-collection-member-order: `keys_list` of a map of three keys has one value that
+    /// differs between models of the definition, so no evaluation mode evaluates it: the rule
+    /// whose `requires` holds only in k-rust's listing order is not taken as one that applies, and
+    /// the state branches on its condition, by default, as a proof and as an execution alike.
+    /// (Moved by T451RESID: `"evaluation-mode": "execution"` listed the keys in k-rust's order and
+    /// took the rule; this test was
+    /// `execute_evaluates_an_order_the_definition_leaves_open_only_on_request`.)
     #[test]
-    fn execute_evaluates_an_order_the_definition_leaves_open_only_on_request() {
+    fn execute_evaluates_an_order_the_definition_leaves_open_in_no_mode() {
         let mut service = keys_list_order_service();
         let state = encode_kore(
             &parse_pattern(
@@ -4161,24 +4163,19 @@ endmodule
                 && response["result"]["depth"] == 1
                 && response["result"]["state"].to_string().contains("Lblcond")
         };
-        // By default the condition is undecided, so the state branches on it.
-        let response = request(&mut service, 1, "execute", json!({ "state": state }));
-        assert_eq!(response["result"]["reason"], "branching", "{response}");
-        assert!(!taken(&response), "{response}");
-        let response = request(
-            &mut service,
-            2,
-            "execute",
-            json!({ "state": state, "evaluation-mode": "execution" }),
-        );
-        assert!(taken(&response), "{response}");
-        let response = request(
-            &mut service,
-            3,
-            "execute",
-            json!({ "state": state, "evaluation-mode": "proof" }),
-        );
-        assert_eq!(response["result"]["reason"], "branching", "{response}");
+        // In every mode the condition is undecided, so the state branches on it.
+        for (id, mode) in [(1, None), (2, Some("execution")), (3, Some("proof"))] {
+            let params = match mode {
+                None => json!({ "state": state }),
+                Some(mode) => json!({ "state": state, "evaluation-mode": mode }),
+            };
+            let response = request(&mut service, id, "execute", params);
+            assert_eq!(
+                response["result"]["reason"], "branching",
+                "{mode:?}: {response}"
+            );
+            assert!(!taken(&response), "{mode:?}: {response}");
+        }
     }
 
     fn mixed_float_service() -> RpcService {
