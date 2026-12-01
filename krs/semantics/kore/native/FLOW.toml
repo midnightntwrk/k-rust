@@ -388,7 +388,7 @@ mutation = "t493-criterion-operand-and-unread"
 while_waived = ["native/controls/c1751-kdt396-t493-and-equated/kore-k.toml"]
 cites = "kk:t493-injective-attribute-alone"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1751's waived expectation: taken, k heads no equation through a conjunction as \\equals's left operand, k is one way and c1751 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once the waiver goes c1751 kills it against the conditioned list again, unless k-rust-a8 rules this edit the reading's (t493's statement at ruling hash 73d462b0 reads the body's \\and around the \\equals, never one inside its left operand; READAND2, tabled). Until READAND2 this edit was t493-criterion-and-unread"
+reason = "depends on c1751's waived expectation: taken, k heads no equation through a conjunction as \\equals's left operand, k is one way and c1751 answers {k(b)}, against kore.k's KK-WAVE0-L3-UNSTATED; once the waiver goes c1751 kills it against the conditioned list again (k-rust-a8's ruling of 2026-12-02, option (a): A is read up to \\and(_, \\top), so this edit, the old literal reading, is not the reading's; tabled as that reading). Until READAND2 this edit was t493-criterion-and-unread"
 
 [[waiver]]
 check = "mutation"
