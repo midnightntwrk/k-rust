@@ -21,18 +21,35 @@ eqk's value as kk:t32-keq-ite states it: at arguments A and B that each denote o
 where they denote the same element and false where they denote different ones.
 The arguments. "7" and "07" write the one integer 7 (t405 reason (11)), and two literals of one
 integer are one element ([ruling.kore] (3)), so \dv{N}("7") and \dv{N}("07") denote one element.
-k, kseq and dotk each have exactly one value at every argument (their one-value axioms), so
-kseq(k(\dv{N}("7")), dotk) and kseq(k(\dv{N}("07")), dotk) each denote one element, and it is the
-same element: the two are the same symbols at the same elements, and an application at the same
-elements denotes the same set (introduction-to-matching-logic.tex:728-730).
-The value. Both arguments denote one element, the same, so eqk of them is true (t32: true where they
-denote the same element), the element \dv{B}("true") denotes (t405 [ruling] (D); domains.md:1084).
-The step. go is go's left side, and c(true) denotes one element by c's one-value axiom, so go steps to
-it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by
-the apart axiom, so c(true) is final (kk:t06-final-configuration).
-The end: the finals pattern c(\dv{B}("true")). No unsettled entry bears: the end is the same in every
-model.
+kseq(k(\dv{N}("7")), dotk) and kseq(k(\dv{N}("07")), dotk) are then the same symbols at the same
+elements, and an application at the same elements denotes the same set
+(introduction-to-matching-logic.tex:728-730): eqk's two arguments denote one set, A.
+The count. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects k, a symbol sentence
+at SortKItem with none of the attributes it excludes, and c, at SortS; it reads no symbol of result
+sort SortK, so kseq's and dotk's written one-value axioms are sentences of the text whatever t400's
+reading. Under one-value, the registry's decided default (constructor-term-value-count), k's and
+c's written one-value axioms are stated too (t400 [ruling.kore] (1), (4)). Under at-least-one each
+keeps its at-least part alone.
+Under one-value. k(7) is one element, so A is one element, and eqk of it and itself is true (t32: true
+where they denote the same element), the element \dv{B}("true") denotes (t405 [ruling] (D);
+domains.md:1084). go is go's left side, and c(true) denotes one element by c's one-value axiom, so go
+steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
+element by the apart axiom, so c(true) is final (kk:t06-final-configuration). The end is the finals
+pattern c(\dv{B}("true")), the [default_end] below.
+Under at-least-one. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
+different elements kseq(u1, dotk) and kseq(u2, dotk), and eqk applied to A at both arguments holds its
+value at each pair of their elements (tex:704-715), false at the pair of different ones (t32), beside
+true: go's right side then holds c(false) beside c(true). And c(true) may itself denote two elements,
+as at native/controls/c57-h3-keq-literals-apart (T400REGEN; a8's t400 parting test 3(a), 2026-11-30).
+Whether either happens varies from model to model, so no pattern list gives the finals in every
+model, and the strict end is open on kk:t400-ctor-functional. (This control's earlier argument held
+the end to be the same in every model; it read k's and c's one-value axioms as stated under both
+readings, which t400 does not give.)
 '''
 
 [[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(\dv{SortB{}}("true"))''']
