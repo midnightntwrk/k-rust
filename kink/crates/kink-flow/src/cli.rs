@@ -1873,6 +1873,9 @@ pub struct FrontEnd<'a> {
     /// ([`crate::search::run_front`]). `admit` reports as its tier-1 coverage starts, and with
     /// `--mutations` as the corpus's kill search and each candidate's run start, each run then
     /// reporting its rows as `run` does ([`crate::candidates`]).
+    /// Under `--jobs`, `run` also reports each ended job of the live baseline runs with the
+    /// jobs ended and stored, its rate and an estimate, and a heartbeat at least every minute
+    /// while they run (`results::update_results_with`); those read the clock.
     /// `run` also reports each finished slice of a live call with its rate and an estimate,
     /// a heartbeat at least every minute while a slice runs, and the run's rate after each
     /// mutation's line (`crate::search`'s progress module); those read the clock. The other
