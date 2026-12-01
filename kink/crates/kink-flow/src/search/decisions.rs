@@ -373,6 +373,12 @@ pub(super) enum Undecided {
     /// The work budget cut the mutant's run (FB45-KINK: its last leaf is `poll-bound`;
     /// `RunNotes::poll_bound`, `OutcomeRecord::polls.cut`).
     Cut,
+    /// The pair differs only at a ticket, an end the flow declares incomplete (a8's ruling,
+    /// 2026-12-01: a ticket answer is never a kill): a side ends at a ticket the other does not
+    /// end in (kink-campaign `CrossCause::Ticket`), or both end at one ticket
+    /// (`CrossCause::SameTicket`) and no other cause left the pair undecided
+    /// (`OutcomeRecord::ticket`).
+    Ticket,
     /// Any other reason (a failed run among them).
     Other,
 }
@@ -405,7 +411,13 @@ pub(super) fn entry_opens(live: &LiveCall) -> BTreeMap<String, Undecided> {
                     {
                         return None;
                     }
-                    if open_application_cause(
+                    let ticket = evidence.map_or(AtTicket::None, |evidence| {
+                        at_ticket(&evidence.notes)
+                    });
+                    if ticket == AtTicket::Differs {
+                        // The ticket alone makes the pair unknown, whatever else cut it.
+                        Undecided::Ticket
+                    } else if open_application_cause(
                         &test.run,
                         evidence,
                         live.recording
@@ -416,6 +428,8 @@ pub(super) fn entry_opens(live: &LiveCall) -> BTreeMap<String, Undecided> {
                         Undecided::Open
                     } else if evidence.is_some_and(|evidence| evidence.notes.poll_bound) {
                         Undecided::Cut
+                    } else if ticket == AtTicket::Same {
+                        Undecided::Ticket
                     } else {
                         Undecided::Other
                     }
@@ -426,8 +440,36 @@ pub(super) fn entry_opens(live: &LiveCall) -> BTreeMap<String, Undecided> {
         .collect()
 }
 
+/// How the ticket rule (a8's ruling, 2026-12-01) reads a pair's mutant evidence `notes`
+/// ([`entry_opens`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AtTicket {
+    /// No side ends at a ticket, or the pair is at one ticket beside another cause.
+    None,
+    /// A side ends at a ticket the other does not end in (`CrossCause::Ticket`): the pair is
+    /// compared on no slot.
+    Differs,
+    /// Both sides end at one ticket (`CrossCause::SameTicket`), and no other cross-definition
+    /// cause is recorded: a pair that came out undecided differs beside the ticket.
+    Same,
+}
+
+fn at_ticket(notes: &kink_campaign::RunNotes) -> AtTicket {
+    use kink_campaign::CrossCause;
+    let mut at = AtTicket::None;
+    for refusal in &notes.across {
+        match refusal.cause {
+            CrossCause::Ticket(_) => return AtTicket::Differs,
+            CrossCause::SameTicket(_) => at = AtTicket::Same,
+            _ => return AtTicket::None,
+        }
+    }
+    at
+}
+
 /// The undecided programs of cached records, by id, as [`entry_opens`] gives them for a live
-/// call: each `unknown` record's `open_application`, else its run's cut by the work budget.
+/// call: each `unknown` record's `ticket`, else its `open_application`, else its run's cut by the
+/// work budget.
 pub(super) fn cached_opens<'c>(
     records: &[(usize, OutcomeRecord)],
     id: impl Fn(usize) -> &'c str,
@@ -436,7 +478,9 @@ pub(super) fn cached_opens<'c>(
         .iter()
         .filter(|(_, record)| record.outcome == CachedOutcome::Unknown)
         .map(|(c, record)| {
-            let undecided = if record.open_application {
+            let undecided = if record.ticket {
+                Undecided::Ticket
+            } else if record.open_application {
                 Undecided::Open
             } else if record.polls.cut {
                 Undecided::Cut
@@ -451,8 +495,11 @@ pub(super) fn cached_opens<'c>(
 /// The reason of an `unknown` row every undecided program of which, live or cached, is undecided
 /// for one reason (`opens`, from [`entry_opens`] and [`cached_opens`]): [`OPEN_APPLICATION_REASON`]
 /// when the ends of the mutant's run hold open applications of edited functions,
-/// [`WORK_BUDGET_REASON`] when the work budget cut the mutant's run (FB45-KINK); none when no
-/// program is undecided or they are undecided for different reasons or another.
+/// [`WORK_BUDGET_REASON`] when the work budget cut the mutant's run (FB45-KINK),
+/// [`TICKET_REASON`] when the mutant differs from them only at tickets (a8's ruling, 2026-12-01);
+/// none when no program is undecided or they are undecided for different reasons or another.
+/// The programs undecided at a ticket are left out where others are undecided too: a ticket stays
+/// unknown whatever is done, so the row's reason is what the others need.
 pub(super) fn open_reason(
     report: &MutantReport,
     opens: &BTreeMap<String, Undecided>,
@@ -460,7 +507,15 @@ pub(super) fn open_reason(
     if report.status != MutantStatus::Unknown || opens.is_empty() {
         return None;
     }
-    let all = |reason| opens.values().all(|undecided| *undecided == reason);
+    if opens.values().all(|undecided| *undecided == Undecided::Ticket) {
+        return Some(TICKET_REASON.to_owned());
+    }
+    let all = |reason| {
+        opens
+            .values()
+            .filter(|undecided| **undecided != Undecided::Ticket)
+            .all(|undecided| *undecided == reason)
+    };
     if all(Undecided::Open) {
         Some(OPEN_APPLICATION_REASON.to_owned())
     } else if all(Undecided::Cut) {

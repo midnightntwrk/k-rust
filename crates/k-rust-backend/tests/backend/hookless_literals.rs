@@ -806,8 +806,10 @@ fn a_repeated_hookless_key_reads_the_point() {
 /// element, which kk:t400-ctor-functional's `one-value` states of a constructor no written
 /// sentence gives one value (the simplifier's repeated-collection step asks it, beside the
 /// hookless literal's sentence (b) above): a strict run stops at constructor-term-value-count
-/// and a default-mode run records `one-value`; with the constructor's one-value sentence (F1)
-/// written, neither.
+/// and a default-mode run records `one-value`. With the constructor's one-value sentence (F1)
+/// written, the same: `box` is a constructor kk:t400's reader's test selects, and under
+/// `at-least-one` its F1 sentence states its at-least part alone, so the at most one element is
+/// still t400's point (ruling a8 (1), `open_point::value_count_reading`).
 #[test]
 fn a_repeated_constructor_key_reads_one_value() {
     const BOX: &str = "symbol box{}(SortInt{}) : SortP{} [constructor{}()]";
@@ -839,11 +841,18 @@ fn a_repeated_constructor_key_reads_one_value() {
     let strict = leaves(&run(&stated, &repeated, ReadingMode::Strict));
     assert!(
         !strict.is_empty()
-            && strict.iter().all(|(_, readings, point)| {
-                !readings.contains(&ONE_VALUE)
-                    && *point != Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-            }),
+            && strict
+                .iter()
+                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
         "{strict:#?}"
+    );
+    let default = leaves(&run(&stated, &repeated, ReadingMode::Default));
+    assert!(
+        !default.is_empty()
+            && default
+                .iter()
+                .all(|(_, readings, point)| readings.contains(&ONE_VALUE) && point.is_none()),
+        "{default:#?}"
     );
 }
 

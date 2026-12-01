@@ -1154,6 +1154,24 @@ fn apply_rule_phases(
             },
         )));
     }
+    // A variable bound to a pattern denotes one element of it: an instance that uses it twice,
+    // or in a predicate, is the instance with the pattern written in its place only where the
+    // pattern denotes at most one element (`matching::instance_missing_one_value`). Where that
+    // is not known, whether the rule applies, and to what, is withheld, naming the fact. A fact
+    // missing whatever a constructor's reading says is found first, asking no reading: the
+    // withheld step relies on none (ruling a8, which sites ask t400 (3)).
+    let withheld = |fact| {
+        Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::UnstatedFact {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                fact,
+            },
+        )))
+    };
+    let owed = match crate::matching::instance_one_value_owing(context.rule, &substitution) {
+        Ok(owed) => owed,
+        Err(fact) => return withheld(fact),
+    };
     // One that uses a variable bound to a term holding a constructor whose at most one value
     // only kk:t400-ctor-functional's `one-value` gives more than once reads both copies as one
     // element too: under `at-least-one` the copies may name different elements, and the result
@@ -1165,21 +1183,12 @@ fn apply_rule_phases(
         return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
             IndeterminateReason::OpenPoint {
                 rule_id: context.rule.attributes.unique_id.clone(),
-                point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                point: symbol.attributes.constructor_count_point(),
             },
         )));
     }
-    // A variable bound to a pattern denotes one element of it: an instance that uses it twice,
-    // or in a predicate, is the instance with the pattern written in its place only where the
-    // pattern denotes at most one element (`matching::instance_missing_one_value`). Where that
-    // is not known, whether the rule applies, and to what, is withheld, naming the fact.
-    if let Some(fact) = crate::matching::instance_missing_one_value(context.rule, &substitution) {
-        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
-            IndeterminateReason::UnstatedFact {
-                rule_id: context.rule.attributes.unique_id.clone(),
-                fact,
-            },
-        )));
+    if let Some(fact) = crate::matching::missing_constructor_one_value(&owed) {
+        return withheld(fact);
     }
     let (substitution, conditions) = configuration_bindings(
         context,
@@ -2979,6 +2988,8 @@ fn apply_rhs_alternative(
     if rule.computed_attributes.discharge_rests_on_functional_axiom {
         let _ = crate::open_point::rests_on_functional_axiom();
     }
+    // The right side as the rule writes it, before the match's bindings are put in its place.
+    let rhs_term = rhs;
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
     let io = io.filter(|_| {
         pattern.constraints.is_empty()
@@ -3241,6 +3252,13 @@ fn apply_rhs_alternative(
         ),
         None => DefinedSubcase::whole(applicability),
     };
+    // The step gives a successor here. Whether it reaches every element the built term denotes
+    // rests on the count of the applications the right side as written makes of symbols
+    // kk:t400-ctor-functional's reader's test selects (`Term::written_selected_count`), which is
+    // read here, asking nothing, and asked only where the step's answer is settled
+    // (`step::with_successor_count`): an attempt refused or stopped after this point, or a step
+    // that another rule leaves undecided, gives no successor, so nothing rests on the count.
+    let written_count = rhs_term.written_selected_count();
     let mut constraints = pattern.constraints.clone();
     extend_unique(&mut constraints, rule_predicates.iter().cloned());
     crate::coverage::note_applied(&rule.attributes.unique_id);
@@ -3282,6 +3300,10 @@ fn apply_rhs_alternative(
             // The attempt marks its candidates where its match took one instance
             // (`mark_instance`).
             instance_head: None,
+            written_count,
+            written_right_side: super::WrittenRightSide(
+                written_count.is_some().then(|| rhs_term.clone()),
+            ),
         },
         remainder,
         defined,

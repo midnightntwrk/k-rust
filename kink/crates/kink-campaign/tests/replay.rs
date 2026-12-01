@@ -488,6 +488,7 @@ fn build(file: &str, declaration: &ReplayDeclaration<'_>) -> (CampaignReport, St
         module: declaration.module,
         observation: declaration.observation,
         classify: declaration.classify,
+        tickets: None,
         tests: declaration.tests,
         budget: declaration.budget,
     };

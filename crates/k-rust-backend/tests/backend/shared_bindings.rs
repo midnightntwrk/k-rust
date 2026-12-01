@@ -257,7 +257,9 @@ fn total_equation(rhs: &str) -> String {
 /// element, which only `one-value` states though `c` owes no definedness. A default run takes the
 /// reading and records it once, and the step and the equation give `pair(c, c)`; a strict run
 /// stops at constructor-term-value-count, taking none; outside every run neither is used. With
-/// `c`'s one value written, nothing is read.
+/// `c`'s one-value sentence (form F1) written, the same: `c` is a constructor kk:t400's reader's
+/// test selects, and under `at-least-one` that sentence states its at-least part alone, so its at
+/// most one element is still t400's point (ruling a8 (1), `open_point::value_count_reading`).
 #[test]
 fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_value() {
     let paired = r"pair{}(X:SortS{}, X:SortS{})";
@@ -276,6 +278,9 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the equation applies");
     assert_eq!(result.term, both, "{result:#?}");
+    // The step's right side also writes `pair`, which kk:t400's test selects and whose F1
+    // sentence is written: the successor's count rests on t400's `one-value` too, whatever
+    // `functional{}()` says, so the scope records that one reading.
     assert_eq!((scope.readings(), scope.opened()), (vec![ONE_VALUE], None));
     drop(scope);
 
@@ -323,16 +328,25 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
         &rule(paired),
         &total_equation(paired),
     ]);
-    let both = internal_term(&definition, "pair{}(c{}(), c{}())");
+    let input = internal_term(&definition, "hc{}(c{}())");
     let scope = ReadingScope::enter(ReadingMode::Strict);
     let (step, reached) = step_from(&definition, "f{}(c{}())");
-    assert_eq!(reached, std::slice::from_ref(&both), "{step:#?}");
-    let result = simplify(
-        &definition,
-        &internal_term(&definition, "hc{}(c{}())"),
-        SimplificationOptions::default(),
-    )
-    .expect("the equation applies");
-    assert_eq!(result.term, both, "{result:#?}");
-    assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
+    assert!(reached.is_empty(), "{step:#?}");
+    assert_eq!(
+        (scope.readings(), scope.opened()),
+        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        "{step:#?}"
+    );
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let result = simplify(&definition, &input, SimplificationOptions::default());
+    assert!(
+        matches!(
+            &result,
+            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ),
+        "{result:#?}"
+    );
+    drop(scope);
 }
