@@ -37,22 +37,26 @@ Above 50. e2 restricts e1 at a, so f(a) = b, one element, as :23 asks. d steps t
 ordered between themselves; both premises hold at a, so each states its right side there
 (kk:t11-eq-applies), g(a) = a and g(a) = e, two elements (:11, :14, :18). "Two [owise] equations that
 both apply at an argument state both their right sides there, so a text whose [owise] equations
-disagree where both apply has no model there" (kk:t210-eq-several-owise [ruling], settled; k-rust-a8's
-ruling of 2026-12-01 names t210 for this form). The run reaches g(a) at b: no model, ruled by t210.
+disagree where both apply has no model there" (kk:t210-eq-several-owise [ruling], settled), and the
+two are equations of one number that both apply and state two values the text makes apart (:18),
+t836's clause (a). The run reaches g(a) at b: no model, ruled by both, {t210, t836} (k-rust-a8's
+ruling of 2026-12-02, SINGLESB2, superseding its ruling of 2026-12-01 that named t210 alone).
 f(a) has a model's value b here, so no fact at f(a) bears at the point this run reaches.
 The end. Every class ends in no model, so no interpretation of any number is a model (rule
 t409-unstated-ends), and each class's entry is a reason that alone suffices for its
 interpretations. By k-rust-a8's ruling of 2026-12-01 (NOMODELSET) the end is nomodel of the union of
 the classes' ids, compared as a set: {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}.
-What kore.k reaches. kore.k names t210 at the owise tie above 50 (rule [t210-owise-tie-no-model]) but
+What kore.k reaches. kore.k names t210 and t836 at the owise tie above 50 (rule [t210-owise-tie-no-model]) but
 names no entry at f(a)'s empty value beside its one value (settled) or at the tie of the empty set and
 b (meetJd): t836's clauses (c) and (a') are not yet produced by name. A class whose no model has no
 id gives the interim KK-EQ-NO-MODEL (keptEnd's noModelKept, NOMODEL), which stands under a
 native/FLOW.toml expectation waiver until kore.k names t836 at those two forms.
 What this control kills. The mutation nomodel-some-settled-id-answers, under which the settled
-classes' ids answer whatever the other classes reach: it answers nomodel of kk:t210-eq-several-owise
-alone, a value that drops the classes at and below 50's reason, t836, and so differs from this end
-by meaning. (c129-t409-nomodel-ids-differ, its killer before NOMODELSET, now reaches a settled id in
+classes' ids answer whatever the other classes reach. Before SINGLESB3 it answered nomodel of
+kk:t210-eq-several-owise alone here, which differed from this end by meaning; since the class above
+50 names t836 beside t210 (SINGLESB3), it answers this end's set, so this control no longer kills it
+(survivor, needs killer: a class above 50 whose settled id set lacks an id of an unnamed class's
+reason). (c129-t409-nomodel-ids-differ, its killer before NOMODELSET, now reaches a settled id in
 every class.)
 '''
 
