@@ -512,21 +512,24 @@ reason = "depends on c3571's waived expectation: taken, the sentence at E is set
 # c3981's sentences beside c2093's free start, the pins of section 4b's gate. kore.k keeps the ticket
 # at each; each mutant splits and answers a conditioned list. c3984 (the constructor shape with a
 # no-junk sentence at S) ends at its plain twin c3985's list; kore.k keeps the ticket there.
+# CARRIERBOUND: rule [t842-carrier-bound-nomodel] decides c3980's no model (t842's class (i)) before the
+# start is read, so c3980's expectation waiver is removed; c4281 writes c3980's bound in t842's class
+# (ii), which the rule does not read, and takes over the ticket and the mutation waiver.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"
+program = "native/controls/c4281-carrierbound-class-ii-ticket/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X Y Z. X = Y \\/ Y = Z \\/ X = Z at D denies three distinct elements of D: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds every unread sentence as bearing (rule t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED; the end names kk:t842-carrier-bound-nomodel, the entry that states this no model (k-rust-a8, 2026-12-02), and a follow-up lane decides t842 in kore.k"
+reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, and the split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-L3-UNSTATED"
 
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-unread-apart-set-aside-taken"
-while_waived = ["native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"]
+while_waived = ["native/controls/c4281-carrierbound-class-ii-ticket/kore-k.toml"]
 cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c3980's waived expectation: taken, the unread sentence at D, which meets nothing of the fact's closure, is set aside, the split on whether ys(z) is ys(w)'s element is made and c3980 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3980's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever an unread sentence keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+reason = "depends on c4281's waived expectation: taken, the unread sentence at D, which applies a and b and meets nothing of the fact's closure, is set aside, the split on whether ys(z) is ys(w)'s element is made and c4281 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c4281's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever an unread sentence keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
 # CONDNFDECIDE (k-rust-a8's ruling of 2026-12-02 00:20 on CONDNFINJ): c3981's, c3983's and c4190's
 # expectation waivers, and the mutation waivers resting on them, are removed. Rule
@@ -1231,19 +1234,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-U
 cites = "kk:t839-rewrite-right-only-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "t839 (settled) reads a free element variable that only the right side holds universally, so a => Y steps a to every element and b is final: the end is {b}; kore.k answers the unbound-variable ticket there"
-
-# e5-t842 (2026-12-02): t842's end by meaning, nomodel(kk:t842-carrier-bound-nomodel) (its kore-k.toml).
-# `reaches` is the ticket kore.k gives once kdcondnfinj ([t423-condnf-nojunk-inj]) is on main; measured
-# with that kore.k on krust 48414cea98. Main's kore.k before kdcondnfinj answers a conditioned list here,
-# a value at a text with no model, which is the soundness hole kdcondnfinj closes: land this after it.
-# The waiver goes when kore.k decides a written \forall carrier bound (KRS lane CARRIERBOUND).
-[[waiver]]
-check = "expectation"
-program = "texts/t842-carrier-bound-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "kore.k decides no written \\forall carrier bound yet; t842's no model holds by meaning (a written bound on D's carrier beside more pairwise-apart patterns than it allows, each with an element by the at-least part of a written one-value axiom), under both t400 readings; lane CARRIERBOUND removes this waiver"
 
 # e5-floatformat (2026-12-01): c323's end by meaning, {c(1.5p20x8)}; `reaches` is the answer its
 # kore-k.toml stated before (the ticket kore.k's fFmtTk raises at p20x8). The waiver goes when kore.k

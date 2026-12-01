@@ -139,6 +139,10 @@ t423-condnf-nojunk-inj-passed-taken = ["ends"]
 # apartness step taking two valued symbols for two elements with no written apart sentence.
 t192-nojunk-one-collapse-unread = ["ends"]
 t192-nojunk-one-collapse-apart-dropped = ["ends"]
+# CARRIERBOUND: rule t842-carrier-bound-nomodel answering no model where the apart count reaches the
+# bound (not exceeds it), and counting the valued patterns with no written apartness.
+t842-carrier-bound-count-reached-taken = ["ends"]
+t842-carrier-bound-apart-dropped-taken = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
 ng-split-gate-dropped-taken = ["ends"]
