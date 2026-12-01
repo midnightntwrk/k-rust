@@ -1624,10 +1624,7 @@ pub(crate) fn carry_owed_count(
         .and_then(|(written, bound)| introduced_count(definition, written, bound, &pattern.term));
     let kept = owed.and_then(|owed| {
         let added = fresh.unwrap_or_default();
-        let beyond = crate::term::WrittenSelectedCount {
-            functional_axiom: owed.count.functional_axiom && !added.functional_axiom,
-            one_value: owed.count.one_value && !added.one_value,
-        };
+        let beyond = owed.count.without(added);
         if beyond == crate::term::WrittenSelectedCount::default() {
             return Some(owed);
         }
@@ -1639,10 +1636,7 @@ pub(crate) fn carry_owed_count(
             });
         }
         let held = held.unwrap_or_default();
-        let count = crate::term::WrittenSelectedCount {
-            functional_axiom: owed.count.functional_axiom && held.functional_axiom,
-            one_value: owed.count.one_value && held.one_value,
-        };
+        let count = owed.count.and(held);
         (count != crate::term::WrittenSelectedCount::default()).then_some(OwedCount {
             count,
             rule_id: owed.rule_id,

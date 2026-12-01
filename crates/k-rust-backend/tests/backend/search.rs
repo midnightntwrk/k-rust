@@ -72,11 +72,20 @@ fn counted(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<Back
 /// `diagnostics` followed by [`one_value`]: what a result reports whose path's steps wrote a
 /// constructor term of these fixtures, its path's diagnostics and then the count asked as it is
 /// retained, a result claiming each element of its pattern is reached (ruling a8, which sites
-/// ask t400: search results are ends). An incomplete entry claims no end and asks nothing.
+/// ask t400: search results are ends). A depth-bound entry reports its reached term, the claim
+/// a result makes, and asks too (ruling a8, 2026-12-02); other incomplete entries ask nothing.
+///
+/// Re-recorded (ruling a8, 2026-12-02): these constructors are also written `functional{}()`, so
+/// an end's count rests on the pair, t400's `one-value` or kk:t397's `functional-axiom`, either
+/// sufficing, and a default search records both (`one-value` first, the point its strict stop
+/// names); work other than the end still reads `one-value` alone ([`counted`]).
 fn owing(diagnostics: impl IntoIterator<Item = BackendDiagnostic>) -> Vec<BackendDiagnostic> {
     diagnostics
         .into_iter()
-        .chain(std::iter::once(one_value()))
+        .chain([
+            one_value(),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ])
         .collect()
 }
 
@@ -471,7 +480,9 @@ fn an_incomplete_entry_carries_its_states_path_diagnostics() {
         );
     };
     assert_eq!(head(&bounded.pattern), "held");
-    assert_eq!(bounded.diagnostics, [term_exhausted(3)]);
+    // Re-recorded (ruling a8, 2026-12-02): the depth-bound entry reports `held`, which its
+    // path's step wrote, so it asks the count as the result `held` does.
+    assert_eq!(bounded.diagnostics, owing([term_exhausted(3)]));
 }
 
 /// `pair(X, X /Int 0)` denotes `⌈X /Int 0⌉ ∧ pair(X, X /Int 0)`, and the ceil axiom makes

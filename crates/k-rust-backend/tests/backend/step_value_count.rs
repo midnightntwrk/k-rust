@@ -178,18 +178,22 @@ fn named(ids: &[&str]) -> NamedReadings {
     NamedReadings::from_ids(ids).expect("the readings are named")
 }
 
-/// `q => g` with `g` written `functional{}()` and no one-value sentence: no sentence speaks of
-/// `g`, so the attribute is kk:t397's, whose `functional-axiom` reads it as the sentence
-/// `∃y. g() = y`, and that is the one reading `g()`'s count rests on (ruling a8 (1),
-/// `value_count_reading`); t400 is not asked. Default mode ends at `g` recording
-/// `functional-axiom` and not `one-value`; strict mode with no named reading halts at the leaf
-/// holding `g`, at kk:t397; a strict run naming `functional-axiom` ends at `g` recording it
-/// alone; a strict run naming `one-value` alone halts at the leaf at kk:t397 too, since t400's
-/// reading does not state this count. The strict halts are at the leaf, not short of it: the
+/// `q => g` with `g`, selected by t400's test, written `functional{}()` and no one-value
+/// sentence. `g()` denotes more than one element only where both t400 reads `at-least-one` and
+/// kk:t397's reading of the attribute states nothing; under t397's `functional-axiom` the
+/// attribute is the sentence `∃y. g() = y`, exactly one value, and under t400's `one-value` so
+/// is `g()` (ruling a8, 2026-12-02, from KRS's T400K survey; it replaces ruling a8 (1)'s t397
+/// alone here). So the end rests on the pair, either sufficing. Default mode ends at `g`
+/// recording both readings; a strict run naming neither halts at the leaf holding `g`, its stop
+/// naming `functional-attribute-meaning`, one point of its open set {t397, t400} (a stop names
+/// one point: the gap e1 is told of); a strict run naming either reading alone ends at `g`
+/// recording that one and not the other. The strict halt is at the leaf, not short of it: the
 /// step `q => g` is sound under both readings (its successor lies among `g`'s elements), and
-/// only the leaf's claim that each element of `g` is a reached end parts them.
+/// only the leaf's claim that each element of `g` is a reached end parts them. Contrast:
+/// [`an_injective_term_rests_on_one_value`], `h` written no `functional{}()`, rests on t400
+/// alone.
 #[test]
-fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
+fn a_step_to_a_written_functional_term_rests_on_either_reading_of_the_pair() {
     let definition = definition_of(FUNCTIONAL_TEXT);
     let g = internal_term(&definition, "g{}()");
     let run = |mode, ids: &[&str]| leaves(&definition, "q{}()", mode, named(ids));
@@ -199,7 +203,8 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     };
     let default = run(ReadingMode::Default, &[]);
     assert!(
-        ends_at_g_with(&default, FUNCTIONAL_AXIOM, ONE_VALUE),
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == g && has(readings, FUNCTIONAL_AXIOM) && one_value(readings)),
         "{default:#?}"
     );
     let strict = run(ReadingMode::Strict, &[]);
@@ -218,8 +223,7 @@ fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
     );
     let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
     assert!(
-        matches!(t400.as_slice(), [(term, _, Some(point))]
-            if *term == g && point == "functional-attribute-meaning"),
+        ends_at_g_with(&t400, ONE_VALUE, FUNCTIONAL_AXIOM),
         "{t400:#?}"
     );
     // krust has no code path under `stated-laws-only`: no run is named it.
@@ -263,14 +267,15 @@ fn an_injective_term_rests_on_one_value() {
     );
 }
 
-/// `s => m(b)` writes `b`, of which nothing is written (t400's `one-value`), beside `m`, written
-/// `functional{}()` with no one-value sentence (kk:t397's `functional-axiom`): each application's
-/// count rests on the one reading its symbol's written facts choose (ruling a8 (1)), so the step
-/// rests on both. Default mode ends at `m(b)` recording both; a strict run naming nothing halts
-/// at the leaf `m(b)` at `functional-attribute-meaning`, asked first; one naming
-/// `functional-axiom` alone halts there at `constructor-term-value-count`; one naming both ends
-/// at `m(b)`. The strict halts hold the leaf: the step is sound under both readings, and only
-/// the leaf's end claim parts them.
+/// `s => m(b)` writes `b`, of which nothing is written (t400's `one-value` alone), beside `m`,
+/// written `functional{}()` with no one-value sentence (the pair, t400's `one-value` or
+/// kk:t397's `functional-axiom`, either sufficing; ruling a8, 2026-12-02): the end rests on `b`'s
+/// reading and on `m`'s pair. Default mode ends at `m(b)` recording both readings; a strict run
+/// naming nothing halts at the leaf `m(b)` at `constructor-term-value-count`, `b`'s single
+/// reading asked before the pair; one naming `functional-axiom` alone halts there too, `b`
+/// resting on t400 alone; one naming `one-value` alone ends at `m(b)`, which answers `b` and
+/// `m`'s pair at once; one naming both ends at `m(b)`. The strict halts hold the leaf: the step
+/// is sound under both readings, and only the leaf's end claim parts them.
 #[test]
 fn a_mixed_right_side_rests_on_each_applications_reading() {
     let definition = definition_of(FUNCTIONAL_TEXT);
@@ -282,8 +287,14 @@ fn a_mixed_right_side_rests_on_each_applications_reading() {
             if *term == end && one_value(readings) && has(readings, FUNCTIONAL_AXIOM)),
         "{default:#?}"
     );
+    let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
+    assert!(
+        matches!(t400.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && !has(readings, FUNCTIONAL_AXIOM)),
+        "{t400:#?}"
+    );
     for (ids, stop) in [
-        (&[][..], "functional-attribute-meaning"),
+        (&[][..], POINT),
         (
             &["kk:t397-functional-attribute-alone#functional-axiom"][..],
             POINT,
@@ -1313,6 +1324,125 @@ fn a_result_bound_counts_only_results_whose_count_is_answered() {
                 && contrast.result_bound,
             "{mode:?}: {contrast:#?}"
         );
+    }
+}
+
+/// Each incomplete entry of a search as (kind, the term its state reports, whether the state
+/// records `one-value`), the kind `"depth"` for a depth-bound entry and the open point's name for
+/// an entry stopped at one; `None` for an entry of another kind.
+fn entries(
+    incomplete: &[k_rust_backend::search::IncompleteSearch],
+) -> Vec<Option<(String, k_rust_backend::term::Term, bool)>> {
+    use k_rust_backend::search::IncompleteSearch;
+    incomplete
+        .iter()
+        .map(|entry| match entry {
+            IncompleteSearch::DepthBound(state) => Some((
+                "depth".to_owned(),
+                state.pattern.term.clone(),
+                records_one_value(&state.readings()),
+            )),
+            IncompleteSearch::Indeterminate {
+                state,
+                reason: IndeterminateReason::OpenPoint { point, .. },
+            } => Some((
+                point.parameter_name().to_string(),
+                state.pattern.term.clone(),
+                records_one_value(&state.readings()),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A depth-bounded entry reports the term its state reached: it claims, as a final result does,
+/// that after its depth's steps the configuration is that term's elements (`krun --depth N`), so
+/// it asks the count its path owes (ruling a8, 2026-12-02). From `a` under a depth bound of 1,
+/// `a => b` reaches `b` at the bound: the default `=>!` search, and the path search, list `b` as
+/// a result and as a depth-bound entry, each recording `one-value`; a strict one retains no result
+/// and lists `b` once, at `open(constructor-term-value-count)`, no depth-bound entry beside it,
+/// since that entry would make the same claim. Contrasts, which report a term owing nothing and
+/// so ask nothing in either mode: from `w(b)`, `w(X) => X` reaches `b` through the variable its
+/// match bound, and under a bound of 0 the start `a` itself is the entry, no step having
+/// introduced anything. No search entry reports no term (each depth-bound entry carries its
+/// state), so the entry asking nothing is the one whose term owes nothing.
+#[test]
+fn a_depth_bound_entry_reporting_its_term_rests_on_the_count_its_path_introduced() {
+    use k_rust_backend::search::{SearchType, search_graph, search_paths};
+    let definition = definition();
+    let a = internal_term(&definition, "a{}()");
+    let b = internal_term(&definition, "b{}()");
+    let run = |start: &str, mode: ReadingMode, depth: u64, paths: bool| {
+        let options = k_rust_backend::search::SearchOptions {
+            max_depth: depth,
+            ..search_options(SearchType::Final, mode, NamedReadings::default(), None)
+        };
+        let start = Pattern {
+            term: internal_term(&definition, start),
+            constraints: Vec::new(),
+        };
+        if paths {
+            let result = search_paths(&definition, start, options);
+            let results: Vec<_> = result
+                .witnesses
+                .iter()
+                .map(|witness| {
+                    (
+                        witness.pattern.term.clone(),
+                        records_one_value(&k_rust_backend::diagnostic::parameter_readings(
+                            &witness.diagnostics,
+                        )),
+                    )
+                })
+                .collect();
+            (results, entries(&result.incomplete))
+        } else {
+            let result = search_graph(&definition, start, options);
+            let results: Vec<_> = result
+                .states
+                .iter()
+                .map(|state| {
+                    (
+                        state.pattern.term.clone(),
+                        records_one_value(&state.readings()),
+                    )
+                })
+                .collect();
+            (results, entries(&result.incomplete))
+        }
+    };
+    for paths in [false, true] {
+        assert_eq!(
+            run("a{}()", ReadingMode::Default, 1, paths),
+            (
+                vec![(b.clone(), true)],
+                vec![Some(("depth".to_owned(), b.clone(), true))]
+            ),
+            "paths {paths} default"
+        );
+        assert_eq!(
+            run("a{}()", ReadingMode::Strict, 1, paths),
+            (vec![], vec![Some((POINT.to_owned(), b.clone(), false))]),
+            "paths {paths} strict"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run("w{}(b{}())", mode, 1, paths),
+                (
+                    vec![(b.clone(), false)],
+                    vec![Some(("depth".to_owned(), b.clone(), false))]
+                ),
+                "paths {paths} {mode:?} contrast"
+            );
+            assert_eq!(
+                run("a{}()", mode, 0, paths),
+                (
+                    vec![(a.clone(), false)],
+                    vec![Some(("depth".to_owned(), a.clone(), false))]
+                ),
+                "paths {paths} {mode:?} start"
+            );
+        }
     }
 }
 

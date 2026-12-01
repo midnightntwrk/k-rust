@@ -3249,12 +3249,61 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
 /// not name. Work no run answers with (no scope, or a withholding one) takes the step as built,
 /// the weaker statement holding in every reading. `injective{}()` states no value count
 /// (kk:t493's `injectivity-unless-equated`), so it fixes nothing here.
+///
+/// An application of a selected symbol written `functional{}()` denotes exactly one element
+/// under t400's `one-value` or t397's `functional-axiom`, either sufficing
+/// (`term::WrittenSelectedCount::either_at_functional_axiom`; ruling a8, 2026-12-02): its pair
+/// is asked after the single readings, by [`either_count_answer`].
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
 ) -> Option<OpenPoint> {
-    count.readings().find_map(|reading| {
-        (value_count_answer(reading) == Answer::Open).then(|| reading.point())
-    })
+    use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+    count
+        .readings()
+        .find_map(|reading| (value_count_answer(reading) == Answer::Open).then(|| reading.point()))
+        .or_else(|| {
+            [
+                (count.either_at_functional_axiom, FunctionalAxiom),
+                (count.either_at_one_value, ConstructorOneValue),
+            ]
+            .into_iter()
+            .find_map(|(owed, stop)| {
+                (owed && either_count_answer(stop) == Answer::Open).then(|| stop.point())
+            })
+        })
+}
+
+/// How a run answers an application's exactly one element where t400's `one-value` and t397's
+/// `functional-axiom` each suffice ([`written_successor_count_stop`]): where the run names one
+/// of the two (or `rest` at its point), that one is taken, and the pair rests on it alone;
+/// where it names the other parameter at another reading (t400's `at-least-one`), the pair
+/// rests on the remaining one alone, asked as at any site; elsewhere both are asked together,
+/// so a default-mode run records both, the answer resting on the pair, and a strict one stops.
+///
+/// Known gap: the open set of that stop is both points, but a stop names one
+/// (`rewrite::IndeterminateReason::OpenPoint::point`, the scope's record of its first stop,
+/// [`answer`] taking one point): it names `stop`'s, the point
+/// [`value_count_reading`] chooses at the symbol, one of the two.
+fn either_count_answer(stop: ValueCountReading) -> Answer {
+    use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+    let named = |reading: ValueCountReading| named_reading(reading.point());
+    for reading in [ConstructorOneValue, FunctionalAxiom] {
+        if named(reading).is_some_and(|named| named == reading.reading().reading || named == REST) {
+            return value_count_answer(reading);
+        }
+    }
+    for (reading, other) in [
+        (ConstructorOneValue, FunctionalAxiom),
+        (FunctionalAxiom, ConstructorOneValue),
+    ] {
+        if named(reading).is_some() {
+            return value_count_answer(other);
+        }
+    }
+    answer(
+        stop.point(),
+        &[FunctionalAxiom.reading(), ConstructorOneValue.reading()],
+    )
 }
 
 thread_local! {
@@ -4080,7 +4129,10 @@ mod tests {
                 assert_eq!(facts(false, true, true, functional), None);
             }
             assert_eq!(facts(true, constructor, false, true), Some(FunctionalAxiom));
-            assert_eq!(facts(true, constructor, false, false), Some(ConstructorOneValue));
+            assert_eq!(
+                facts(true, constructor, false, false),
+                Some(ConstructorOneValue)
+            );
         }
         assert_eq!(facts(false, true, false, true), Some(FunctionalAxiom));
         assert_eq!(facts(false, true, false, false), Some(ConstructorOneValue));

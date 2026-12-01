@@ -236,6 +236,21 @@ pub(crate) struct WrittenSelectedCount {
     pub(crate) functional_axiom: bool,
     /// Some application's count rests on kk:t400's `one-value`.
     pub(crate) one_value: bool,
+    /// Some application's count rests on kk:t400's `one-value` or kk:t397's `functional-axiom`,
+    /// either sufficing: a selected symbol written `functional{}()` (ruling a8, 2026-12-02,
+    /// from KRS's T400K survey). Under t400's `at-least-one` its F1 sentence, if written, states
+    /// its at-least part alone, and the attribute, of which no sentence states anything more,
+    /// is t397's, which under `functional-axiom` reads it as `∀x̄ ∃y. f(x̄) = y`, exactly one
+    /// value. So the application denotes more than one element only where both readings fail,
+    /// and the count rests on the pair (`open_point::written_successor_count_stop`). The point
+    /// a strict stop names, the stop naming one point though the open set is both
+    /// (`rewrite::IndeterminateReason::OpenPoint`), is the one
+    /// `open_point::value_count_reading` chooses at the symbol: t400's where an F1 sentence is
+    /// written ([`Self::either_at_one_value`]), t397's where none is
+    /// ([`Self::either_at_functional_axiom`]).
+    pub(crate) either_at_functional_axiom: bool,
+    /// [`Self::either_at_functional_axiom`]'s pair at a symbol with a written F1 sentence.
+    pub(crate) either_at_one_value: bool,
 }
 
 impl WrittenSelectedCount {
@@ -247,21 +262,57 @@ impl WrittenSelectedCount {
             return None;
         }
         let reading = symbol.attributes.value_count_reading();
+        let pair = symbol.attributes.written_count_facts().functional_written;
         Some(Self {
-            functional_axiom: reading == Some(ValueCountReading::FunctionalAxiom),
-            one_value: reading == Some(ValueCountReading::ConstructorOneValue),
+            functional_axiom: !pair && reading == Some(ValueCountReading::FunctionalAxiom),
+            one_value: !pair && reading == Some(ValueCountReading::ConstructorOneValue),
+            either_at_functional_axiom: pair && reading == Some(ValueCountReading::FunctionalAxiom),
+            either_at_one_value: pair && reading == Some(ValueCountReading::ConstructorOneValue),
         })
     }
 
     /// The count of the applications counted by `count` and by `found`.
     pub(crate) fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
         match (count, found) {
-            (Some(count), Some(found)) => Some(Self {
-                functional_axiom: count.functional_axiom || found.functional_axiom,
-                one_value: count.one_value || found.one_value,
-            }),
+            (Some(count), Some(found)) => Some(count.or(found)),
             (count, None) => count,
             (None, found) => found,
+        }
+    }
+
+    /// Each reading either count rests on.
+    #[must_use]
+    pub(crate) const fn or(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+            one_value: self.one_value || other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                || other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value || other.either_at_one_value,
+        }
+    }
+
+    /// The readings of `self` that `other` rests on too.
+    #[must_use]
+    pub(crate) const fn and(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom && other.functional_axiom,
+            one_value: self.one_value && other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                && other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value && other.either_at_one_value,
+        }
+    }
+
+    /// The readings of `self` that `other` does not rest on.
+    #[must_use]
+    pub(crate) const fn without(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom && !other.functional_axiom,
+            one_value: self.one_value && !other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                && !other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value && !other.either_at_one_value,
         }
     }
 
@@ -4038,7 +4089,9 @@ fn held_below(
     if let Some((held, rest)) = held {
         return held || rest.as_ref().is_some_and(|rest| node(rest.attributes()));
     }
-    fold_children(kind, false, |found, child| found || node(child.attributes()))
+    fold_children(kind, false, |found, child| {
+        found || node(child.attributes())
+    })
 }
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
@@ -4755,9 +4808,8 @@ fn apart_step<'t>(
             .map_or_else(
                 || {
                     if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
-                        READING_PAIR.set(Some(
-                            READING_PAIR.get().map_or(pair, |met| met.min(pair)),
-                        ));
+                        READING_PAIR
+                            .set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
                     }
                     ApartStep::Undecided
                 },
@@ -7153,7 +7205,11 @@ mod tests {
             Sort::simple("Pair"),
         ));
         let pair_of = |left: &str, right: &str| {
-            Term::application(Arc::clone(&pair), Vec::new(), vec![float(left), float(right)])
+            Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![float(left), float(right)],
+            )
         };
         let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
         let apart = |left: &Term, right: &Term| left.apart_with(right, &undecided).is_some();
@@ -7529,12 +7585,14 @@ mod tests {
         assert!(wrap.rigid_normal_forms_under_functional_axiom());
         assert!(!wrap.has_rigid_normal_forms());
         {
-            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
             assert!(wrap.has_rigid_normal_forms());
             assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
         }
         {
-            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            let strict =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
             assert!(!wrap.has_rigid_normal_forms());
             assert_eq!(
                 strict.opened(),
@@ -7588,8 +7646,7 @@ mod tests {
         let term = |source: &str| {
             definition
                 .internalize_term(
-                    &k_rust_kore::kore::parser::parse_pattern(source)
-                        .expect("term should parse"),
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("term should parse"),
                     &[],
                 )
                 .expect("term should internalize")
