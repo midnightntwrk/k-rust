@@ -1188,6 +1188,19 @@ cites = "kk:t839-rewrite-right-only-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "t839 (settled) reads a free element variable that only the right side holds universally, so a => Y steps a to every element and b is final: the end is {b}; kore.k answers the unbound-variable ticket there"
 
+# e5-t842 (2026-12-02): t842's end by meaning, nomodel(kk:t842-carrier-bound-nomodel) (its kore-k.toml).
+# `reaches` is the ticket kore.k gives once kdcondnfinj ([t423-condnf-nojunk-inj]) is on main; measured
+# with that kore.k on krust 48414cea98. Main's kore.k before kdcondnfinj answers a conditioned list here,
+# a value at a text with no model, which is the soundness hole kdcondnfinj closes: land this after it.
+# The waiver goes when kore.k decides a written \forall carrier bound (KRS lane CARRIERBOUND).
+[[waiver]]
+check = "expectation"
+program = "texts/t842-carrier-bound-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "kore.k decides no written \\forall carrier bound yet; t842's no model holds by meaning (a written bound on D's carrier beside more pairwise-apart patterns than it allows, each with an element by the at-least part of a written one-value axiom), under both t400 readings; lane CARRIERBOUND removes this waiver"
+
 # e5-floatformat (2026-12-01): c323's end by meaning, {c(1.5p20x8)}; `reaches` is the answer its
 # kore-k.toml stated before (the ticket kore.k's fFmtTk raises at p20x8). The waiver goes when kore.k
 # admits the format, which waits on krust's *Float and /Float at it (branch krust-float-format).
