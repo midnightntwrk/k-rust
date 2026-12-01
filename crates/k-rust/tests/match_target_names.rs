@@ -84,6 +84,7 @@ fn matched(target: &str, searching: bool) -> String {
                     generated_anonymous_variables: BTreeSet::new(),
                     request_names,
                     request_literals: Vec::new(),
+                    readings: Vec::new(),
                 }),
                 function_symbols: BTreeSet::new(),
                 stop_leaves: None,

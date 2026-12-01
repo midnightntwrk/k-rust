@@ -323,7 +323,7 @@ mod document;
 mod entries;
 mod grammar;
 mod kill;
-mod progress;
+pub(crate) mod progress;
 mod projections;
 mod session;
 mod waived;
@@ -540,6 +540,9 @@ pub struct RunOptions {
     /// `--locked`: compare the lock the run would write with the file and leave the lock
     /// unwritten (the cache is written as in any run); a difference is a finding (exit 1).
     pub locked: bool,
+    /// `--from DOCUMENT` (repeatable): run nothing, and settle `--lock` with the run of the whole
+    /// list these run documents of `--only` decide together ([`crate::compose`]).
+    pub from: Vec<PathBuf>,
     /// `--jobs N`: up to N jobs at once, each on a worker thread, as the host's memory admits
     /// them ([`crate::jobs`]; `None` or 1: the serial run, exactly). Every live baseline result
     /// run is such a job (module documentation, "Threads"). Every run document (but its
@@ -579,6 +582,7 @@ impl Default for RunOptions {
             schedule: ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             programs: Vec::new(),
