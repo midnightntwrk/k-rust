@@ -12254,13 +12254,17 @@ module KORE-NATIVE
   syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
   rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (endOrForeign(E) andBool signOrForeign(G))
   // t495's described at bytes2int (rule t495-int2bytes-described's argument): an order, a signedness
-  // or both whose id names no constant, each read at both of its place's constants.
+  // or both whose id names no constant, each read at both of its place's constants. Under
+  // endOrForeign and signOrForeign, "not both a constant" (notBool b2iConsts) is "E or G is \"\"";
+  // the constant rules below require b2iConsts, so the two guards are complementary as written.
   rule [t495-bytes2int-described]: b2iVal(B, E, G) => b2iDesc(B, E, G)
-    requires endOrForeign(E) andBool signOrForeign(G) andBool (E ==String "" orBool G ==String "")
+    requires endOrForeign(E) andBool signOrForeign(G) andBool notBool b2iConsts(E, G)
   syntax Bool ::= endOrForeign(String)  [function, total, symbol(endOrForeign)]   // a constant of the order's place, or no constant ("")
                 | signOrForeign(String) [function, total, symbol(signOrForeign)]
+                | b2iConsts(String, String) [function, total, symbol(b2iConsts)]   // the order and the signedness each name a constant of its place
   rule endOrForeign(E) => isEndian(E) orBool E ==String ""
   rule signOrForeign(G) => isSign(G) orBool G ==String ""
+  rule b2iConsts(E, G) => isEndian(E) andBool isSign(G)
   syntax HVal ::= b2iDesc(Bytes, String, String) [function, total, symbol(b2iDesc)]
   rule b2iDesc(B, E, G) => described2(b2iDesc(B, "littleEndianBytes", G), b2iDesc(B, "bigEndianBytes", G)) requires E ==String ""
   rule b2iDesc(B, E, G) => described2(b2iDesc(B, E, "signedBytes"), b2iDesc(B, E, "unsignedBytes")) requires E =/=String "" andBool G ==String ""
@@ -12268,9 +12272,9 @@ module KORE-NATIVE
   // kk:t445-bytes2int-empty, decided default zero (kcore/open-points.toml bytes-to-int-empty;
   // native/DEFAULTS.toml): Bytes2Int(.Bytes, E, S) = 0 at every order and signedness, never the
   // host's answer there.
-  rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
+  rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool b2iConsts(E, G)
   rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
-    requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
+    requires lengthBytes(B) >Int 0 andBool b2iConsts(E, G)
   // K's constructors of the two sorts (domains.md:2044, 2054), by the keyword the id names
   // (kk:t790-hook-constant-recognition, constMark); each applied only behind isEndian or isSign. The
   // identification of LE, BE, Signed and Unsigned (G16) is t790's point, decided by-id
