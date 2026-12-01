@@ -17,7 +17,10 @@
 //!    the mutant has exactly the specification's models, and the mutation is `equivalent` with
 //!    reason [`VALID_CONDITION_REASON`] instead.
 //! 2. Choose the programs O: the comparable programs of the up-to-date result cache, in
-//!    `FLOW.toml`'s order. Every live call runs first the programs of the call whose cached
+//!    `FLOW.toml`'s order, but a program whose run refutes its own expectation. A program whose
+//!    baseline ends in a ticket, an end the flow declares incomplete, stays in O: kink-campaign's
+//!    ticket rule (`TicketJudge`, `crate::results::BaselineRunner`) makes every pair with a side
+//!    at a ticket unknown (a ticket answer is never a kill, a8's ruling, 2026-12-01). Every live call runs first the programs of the call whose cached
 //!    coverage witnesses the mutant's edit, then the rest, each group in O's order (the search
 //!    order C, README 5.6 step 3): once the mutant's claim-free side
 //!    compiles, the runner gives its compiled edit as a ground program witnesses it
@@ -359,7 +362,7 @@ use crate::{
     projected::{self, Judge, ProjectionStatus, Verdict},
     reparse,
     report::{
-        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, WORK_BUDGET_REASON, action,
+        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, TICKET_REASON, WORK_BUDGET_REASON, action,
         action_spelled, claims_value, executed_cause, horizon_reason, matrix, observation_slot,
         observation_verdict, open_application_cause, refused_action, rules_value, slots_value,
         specification_diagnostics_value, survivor_horizons, survivors, typing_diagnostics_value,
@@ -659,7 +662,9 @@ struct Candidate<'r> {
 
 fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
     // A program whose class cannot kill, or whose run refutes its own expectation, kills nothing
-    // (`ProgramRow::counts`).
+    // (`ProgramRow::counts`). One whose baseline ends in a ticket stays in O: kink-campaign's
+    // ticket rule makes its every difference unknown (a8's ruling: a ticket answer is never a
+    // kill), so a mutant whose only differences are there is `unknown`, not `survived`.
     if !row.counts() {
         return None;
     }

@@ -655,6 +655,69 @@ fn an_expectation_whose_set_or_map_shares_an_element_is_refused() {
     );
 }
 
+/// A definition whose `go` ends in `nomodel(S)`, `S` a K set (the SET hook) of three strings,
+/// built in the order `"c"`, `"a"`, `"b"`: kore.k's `nomodel` of a set of ids.
+const NOMODEL_K: &str = r#"
+module NOMODEL-SYNTAX
+  imports INT-SYNTAX
+  syntax Pgm ::= "go" [symbol(go)]
+endmodule
+
+module NOMODEL
+  imports NOMODEL-SYNTAX
+  imports SET
+  imports STRING
+  syntax KItem ::= nomodel(Set) [symbol(nomodel)]
+  configuration <k> $PGM:Pgm </k>
+  rule [go]: <k> go => nomodel(SetItem("c") SetItem("a") SetItem("b")) ... </k>
+endmodule
+"#;
+
+/// kink-SET-END-TEST: an expected end whose argument is a K set (`SetItem`, `_Set_`, `.Set`)
+/// matches the baseline's end whatever order the expectation writes the elements in, since a
+/// set is its elements: `"a" "b" "c"` and `"b" "c" "a"`, neither the order the rule builds nor,
+/// for one of them, the order the baseline prints, both hold. A set with an element fewer, or
+/// another element, does not, so the match reads the elements and not the shape.
+#[test]
+fn an_expected_set_matches_whatever_the_order_of_its_elements() {
+    let dir = scratch("nomodel-set");
+    write(&dir.join("nomodel.k"), NOMODEL_K);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"nomodel.k\"\nmain_module = \"NOMODEL\"\n\
+         syntax_module = \"NOMODEL-SYNTAX\"\n\n[[program]]\ncases = \"cases/*.toml\"\n",
+    );
+    for (file, set) in [
+        (
+            "abc.toml",
+            r#"SetItem(\"a\") SetItem(\"b\") SetItem(\"c\")"#,
+        ),
+        (
+            "bca.toml",
+            r#"SetItem(\"b\") SetItem(\"c\") SetItem(\"a\")"#,
+        ),
+        ("ab.toml", r#"SetItem(\"a\") SetItem(\"b\")"#),
+        (
+            "abd.toml",
+            r#"SetItem(\"a\") SetItem(\"b\") SetItem(\"d\")"#,
+        ),
+    ] {
+        write(
+            &dir.join("cases").join(file),
+            &case("go", &format!("ends = [\"<k> nomodel({set}) </k>\"]")),
+        );
+    }
+    let (document, _) = coverage(&dir);
+    for (id, holds) in [
+        ("cases/abc.toml", "holds"),
+        ("cases/bca.toml", "holds"),
+        ("cases/ab.toml", "does-not-hold"),
+        ("cases/abd.toml", "does-not-hold"),
+    ] {
+        assert_eq!(verdict(&document, id), holds, "{id}: {document:#}");
+    }
+}
+
 /// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
 /// a cell of sort `Name`, and in `<log>`, a cell of sort `K`.
 const TOKENS_K: &str = r#"

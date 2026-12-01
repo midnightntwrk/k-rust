@@ -706,6 +706,14 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              no program can tell it apart by its end: accept it as unknown, write the \
              misunderstanding as a mutant that ends, or drop the mutation"
         }
+        "unknown" if reason == Some(TICKET_REASON) => {
+            "give the definition a value where the ticket stands, or accept the mutation as \
+             unknown: every program the mutant did not judge differs from it only at a ticket, an \
+             end the flow declares incomplete (each cause names the end and its ticket), where the \
+             definition gives the program no value yet, so a difference there pins a placeholder \
+             and is never a kill; a program the mutant runs to the same ticket with the same ends \
+             agrees"
+        }
         "unknown" if reason == Some(OPEN_APPLICATION_REASON) => {
             "write a program on which the mutant reduces every application it builds of the \
              function the cause names: every program the mutant did not judge ends with such an \
@@ -1228,6 +1236,12 @@ pub fn open_application_cause(
 /// reduces ([`open_application_cause`]): the end is no value, so kink cannot compare it.
 pub const OPEN_APPLICATION_REASON: &str = "open-application";
 
+/// The reason of an `unknown` row that no program kills and every undecided program of which,
+/// live or from the outcome cache, differs from the mutant only at a ticket, an end the flow
+/// declares incomplete (a8's ruling, 2026-12-01: a ticket answer is never a kill, and the same
+/// ticket on both sides agrees): each such program's cause names its ticket.
+pub const TICKET_REASON: &str = "differs-only-at-tickets";
+
 /// The reason of an `unknown` row every undecided program of which, live or from the outcome
 /// cache, is undecided because kink's work budget cut the mutant's run (FB45-KINK: its last leaf
 /// is `poll-bound`, after `max(work_factor × P, P_max)` polls): the program did not stop the
@@ -1519,6 +1533,32 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
     } else {
         ("mutant", "baseline")
     };
+    // A ticket answer is never a kill, and the same ticket on both sides agrees (a8's ruling,
+    // kink-campaign `judge_tickets`).
+    if let CrossCause::SameTicket(ticket) = &refusal.cause {
+        let text = ticket
+            .text
+            .as_deref()
+            .map_or_else(String::new, |text| format!(" ({text})"));
+        return format!(
+            "same ticket: both runs end at `{}`{text}, an end the flow declares incomplete, \
+             where the definition gives the program no value yet; they agree on the ticket, and a \
+             difference beside it is never a kill, so the program is unknown for the mutant",
+            ticket.end
+        );
+    }
+    if let CrossCause::Ticket(ticket) = &refusal.cause {
+        let text = ticket
+            .text
+            .as_deref()
+            .map_or_else(String::new, |text| format!(" ({text})"));
+        return format!(
+            "ticket: the {side}'s run ends at `{}`{text}, an end the flow declares incomplete, \
+             where the definition gives the program no value yet; a ticket answer is never a \
+             kill, so the program is unknown for the mutant",
+            ticket.end
+        );
+    }
     if refusal.cause == CrossCause::NoEnds {
         return format!(
             "the {side}'s state value has no final configurations to judge under the {other}'s \
@@ -1556,7 +1596,10 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
         CrossCause::NotData(Some(failure)) => {
             format!("{head}; there, {}", non_value_text(failure))
         }
-        CrossCause::NotData(None) | CrossCause::NoEnds => format!(
+        CrossCause::NotData(None)
+        | CrossCause::NoEnds
+        | CrossCause::Ticket(_)
+        | CrossCause::SameTicket(_) => format!(
             "{head} (every node passes its own test there, but its canonical form there differs)"
         ),
     }
@@ -2486,7 +2529,8 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// The kill matrix of a full run (`run --full`), from its program rows (the `coverage` rows, in
 /// corpus order) and its mutation rows: `{programs: [{id, kills, sole_killer_of, undecided}]}`,
 /// one entry per program that can kill (`comparable` or `comparable-prefix`), in corpus order (a list, since a JSON
-/// object would order the ids by name): each program that counts ([`crate::results::counts`]),
+/// object would order the ids by name): each program of `run`'s O ([`crate::results::counts`]; one
+/// whose baseline ends in a ticket included, its cells unknown by kink-campaign's ticket rule),
 /// and each waived program that kills outside O ([`crate::results::kills_waived`]), whose entry
 /// says `waived: true`, so that every program a row's `killed_by` names has its entry. `kills`
 /// are the mutations (in row order) whose `killed_by` holds the program, `sole_killer_of` those

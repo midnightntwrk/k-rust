@@ -1517,6 +1517,13 @@ pub(crate) fn tier1_store(
     if manifest.run_determinacy {
         context["determinacy"] = serde_json::json!(true);
     }
+    // The ends the flow declares incomplete: kink-campaign's ticket rule makes every pair with a
+    // side at one unknown (a8's ruling, 2026-12-01: a ticket answer is never a kill), so a
+    // `killed` record decided before the rule, or under other declarations, must not decide.
+    // Absent where the flow declares none, so such a context keeps its bytes, digest and records.
+    if let Some(ends) = spec.ends.as_deref() {
+        crate::digest::with_incomplete_ends(&mut context, &ends.incomplete_items());
+    }
     Ok(OutcomeStore::new(cache, context))
 }
 
