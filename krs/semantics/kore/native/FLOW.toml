@@ -1076,7 +1076,7 @@ program = "native/controls/c323-floatslice-host-format/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
 cites = "kk:t90-float-literal-forms"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "t90 (2) makes 1.5p20x8 the datum 3/2 of p20x8 (a format like any other, kk:t141-float-thin-formats), and absFloat keeps it: the end is c(1.5p20x8); kore.k reads a literal at binary32 and binary64 alone and answers the host-format ticket, since its reader and writer scale by *Float and /Float, which main's krust does not compute at p20x8 (it computes the exact operations there, absFloat among them)"
+reason = "t90 (2) makes 1.5p20x8 the datum 3/2 of p20x8 (20 bits of precision and 8 of exponent, domains.md:1484-1490), and absFloat keeps it: the end is c(1.5p20x8); kore.k reads a literal at binary32 and binary64 alone and answers the host-format ticket, since its reader and writer scale by *Float and /Float, which main's krust does not compute at p20x8 (it computes the exact operations there, absFloat among them)"
 
 [[waiver]]
 check = "expectation"

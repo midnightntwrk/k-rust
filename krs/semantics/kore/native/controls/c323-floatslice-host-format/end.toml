@@ -12,9 +12,10 @@ axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go 
 c(abs(1.5p20x8)), the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
 to (3)).
 The value. The literal is of both of kk:t90-float-literal-forms's readings' forms, its suffix p20x8
-naming 20 bits of precision and 8 of exponent (domains.md:1484-1490), a format like binary32 and
-binary64 (kk:t141-float-thin-formats; both fields positive, so no point of t90's field of 0 or of
-kk:t442-float-nonpositive-format-field). 1.5 is 3/2 = 3 * 2^-1, whose significand 3 needs 2 bits and
+naming 20 bits of precision and 8 of exponent (domains.md:1484-1490: pNxM specifies exactly N bits
+of precision and M of exponent, N and M positive integers, a type represented like an IEEE754 one).
+Both fields are positive and neither is 1, so no point of t90's field of 0, of
+kk:t442-float-nonpositive-format-field or of kk:t141-float-thin-formats is met. 1.5 is 3/2 = 3 * 2^-1, whose significand 3 needs 2 bits and
 whose exponent lies inside p20x8's range, so it is a datum of the format and the literal names it
 exactly (t90 (2): no rounding, no point of t90 (3)). absFloat's value at it is its absolute value
 (domains.md:1578), 3/2 again, the same datum, positive and no zero, so no point of
