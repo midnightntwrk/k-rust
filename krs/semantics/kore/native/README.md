@@ -848,11 +848,10 @@ c170 and c171 (NOMODEL, "The step", "No model under the unit law") hold a symbol
 | `priority-duplicate-is-clash` | | killed | killed | | killed | | 1 |
 | `rule-priority-ignored` | | | killed | | killed | killed | 4 |
 | `final-stutters` | killed | killed | killed | killed | killed | | 4 |
-| `equals-axiom-refused` | killed | killed | killed | killed | killed | killed | 6 |
 
 - c6 does not kill `opens-wherever-the-form-stands`: its form bears, so it is open under the mutant too.
 - c6 alone kills `owise-200-not-a-candidate-beside-two`. That mutant gives c6 the candidates 40 and 60 only, and so the end {b}. c5 gives {c} under both readings.
-- This matrix and the matrix of c7 to c24 below are the record before KD-PRIO, which changed the rows on t410 and t424 and awaits a re-record: `priority-smaller-wins` and `priority-duplicate-is-clash` are removed (MUTATIONS.toml, "t410's decided default"); `priority-larger-wins` is `t410-priority-larger-taken` (killers c6, c121), `owise-pair-has-attribute-number` is `t424-priority-attribute-taken` (c120), `owise-pair-has-200` is `t424-priority-owise-taken` (c38), each now an edit of `ruleNum` that reaches no equation, so c9, c19 and c20 no longer kill them; `owise-200-not-a-candidate-beside-two` is killed by c121, no longer c6; `opens-wherever-the-form-stands` is t409's alone, killed by c1.
+- This matrix and the matrix of c7 to c24 below are the record before KD-PRIO, which changed the rows on t410 and t424 and awaits a re-record: `priority-smaller-wins` and `priority-duplicate-is-clash` are removed (MUTATIONS.toml, "t410's decided default"); `priority-larger-wins` is `t410-priority-larger-taken` (killers c6, c121), `owise-pair-has-attribute-number` is `t424-priority-attribute-taken` (c120), `owise-pair-has-200` is `t424-priority-owise-taken` (c38), each now an edit of `ruleNum` that reaches no equation, so c9, c19 and c20 no longer kill them; `owise-200-not-a-candidate-beside-two` is killed by c121, no longer c6; `opens-wherever-the-form-stands` is t409's alone, killed by c1. `equals-axiom-refused`, which the record has killed by all six controls here and by all eighteen of c7 to c24, is retired (KDRENAME4, k-rust-a8's ruling 2 of 2026-11-30; MUTATIONS.toml's note: it only ever changes which answer is a ticket, so no kill of it is one by value), and its rows are removed from both matrices (CLEAN1, 2026-12-01).
 
 **Kill matrix of c7 to c24** (KORE-K-EQUATIONS re-record, `run --full`, under `answer`; the controls that kill each mutation, and how many other programs do):
 
@@ -878,7 +877,6 @@ c170 and c171 (NOMODEL, "The step", "No model under the unit law") hold a symbol
 | `owise-pair-has-attribute-number`, `owise-pair-has-200` | c19 c20 | 2 |
 | `rule-priority-ignored` | c8 c9 c12 c16 c19 c20 c21 c24 | 9 |
 | `final-stutters` | c7 c8 c9 c10 c11 c12 c15 c18 c19 c20 c23 | 11 |
-| `equals-axiom-refused` | all eighteen | 14 |
 
 - c7 and c8 alone kill `open-wherever-a-parameter-forks`: there t425's form forks and every reading ends alike. c8 is the control where the values at the point differ and the ends agree.
 - Eleven of the sixteen equation mutations are killed by controls only.
