@@ -26,11 +26,12 @@
 #   final \and(d, \ceil(rsame(5p8))), d not holding the application, so the condition is not absorbed
 #   (../SCHEMA.md 2.3, CONDNF). kore.k reads it at rule t562-round-same-width-unnamed (hDeclSilent) through
 #   mintParamAt's declSilentEv, with no one-value fact at the instance: t468's rest.
-#   What this control was written to kill. t562-round-same-width-basis-unread: the unnamed application
-#   whatever the text writes, {d}. Measured 2026-12-02 (branch m-h2none3-5) the mutant answers the ticket
-#   KK-WAVE0-L3-UNSTATED here, not {d}: its edit (hUnnamed at the rule) still passes mintParamAt's unnTotal,
-#   which without a one-value fact gives the unstated ticket. A ticket is no kill; the row is tabled
-#   (MUTATIONS.toml).
+#   What this control kills. t562-round-same-width-basis-unread: the unnamed application whatever the text
+#   writes, one element, so c(X) => d applies, {d}. Its first edit alone (hUnnamed at the rule; branch
+#   m-h2none3-5) answered the ticket KK-WAVE0-L3-UNSTATED here: the reader of the application's one value
+#   (headGuard through hookUnnamedAt) re-reads MINT.round without the result sort and found no unnamed value,
+#   so the missing one-value fact's ticket stood. Its faithful form (H2NONE5, a second edit carrying the
+#   misreading to that reader) answers {d} (branch m-h2none5-2): killed by value (MUTATIONS.toml).
 
 [inputs]
 DEF = { "$file" = "c4252-h2none3-t562-round-same-width-rest.kore" }
