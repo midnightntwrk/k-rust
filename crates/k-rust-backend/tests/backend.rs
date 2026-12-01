@@ -99,6 +99,8 @@ mod simplify;
 mod smt_unknowns;
 #[path = "backend/stated_symbol_facts.rs"]
 mod stated_symbol_facts;
+#[path = "backend/step_value_count.rs"]
+mod step_value_count;
 #[path = "backend/structural_distinctness.rs"]
 mod structural_distinctness;
 #[path = "backend/stuck_instances.rs"]

@@ -425,9 +425,13 @@ all three state the one hypothesis. It returns `{ text, hypothesis, applied, lef
 lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
 order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
 `applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
-`text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
-the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
-`macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
+`text` is the input. `left` lists each unmarked declaration it left, with a `mark` and a `reason`
+naming the symbol. `mark` is `hooked-symbol`, or the attribute `hook`, `sortInjection`,
+`anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias` or `alias-rec`, each
+showing the symbol evaluated; or `result-sort-hook`, for a declaration it would otherwise mark
+(with no attribute, or only `functional`, `total`, `injective` and the like) whose result sort
+carries a `hook` attribute: the hook fixes that sort's elements, and the hypothesis would make
+the symbol one of the sort's generators. It throws, naming the sentence, at an unmarked declaration
 with an attribute it does not classify, and where a symbol it would mark heads an operand of an
 `\equals` on an axiom's spine, since the text then equates that symbol's applications; an
 equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
@@ -435,8 +439,8 @@ value and refuses nothing.
 
 `kompileShape(definitionText)` is a conversion, not a rewrite: it writes a new control, the one
 kompile writes for the same declarations as far as their constructors go, and returns
-`{ text, applied, skipped, contradictions }`. Each constructor (a symbol marked `constructor`, or one
-`markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
+`{ text, applied, skipped, left, contradictions }`. Each constructor (a symbol marked `constructor`,
+or one `markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
 and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
 per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
 axiom with each later constructor of its sort; then per sort a no-junk axiom. The text written
@@ -444,7 +448,10 @@ states these itself, so it takes no hypothesis; `applied` lists every mark and a
 (`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
 given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
 written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
-a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. Kompile's sort
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. A symbol marked
+neither way whose result sort carries a `hook` attribute is no constructor, as for
+`markFreeConstructors`: it is left unmarked, no axiom is written for it, and it is listed in
+`left` (`result-sort-hook`, with the reason). Kompile's sort
 injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
 the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
 written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct

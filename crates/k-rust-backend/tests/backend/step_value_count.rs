@@ -1,0 +1,877 @@
+//! kk:t400-ctor-functional's `one-value` (registry row `constructor-term-value-count`) at a
+//! rewrite step's successor (a8's parting test 3(a), 2026-11-30).
+//!
+//! A rewrite axiom `a => b` states that each element of `a` has a successor among the elements
+//! of `b`, not that every element of `b` is one. Where `b` applies a symbol t400's reader's test
+//! selects ([ruling.kore] (3)), `b` denotes one element under `one-value` and may denote two
+//! under `at-least-one`, the at-most part of `b`'s written one-value sentence being the erratum
+//! there. With two, the finals are `{b1}` in one model and `{b2}` in another, and no list of
+//! patterns, `[b]` included, denotes both: the end `[b]` is the end under `one-value` alone. So
+//! a default-mode run records that reading, a strict run stops at
+//! `open(constructor-term-value-count)` there, and a run under the named reading takes it.
+//!
+//! What does not part the end (TEST.md items 1, 2 and 4): a right side that is a variable, which
+//! denotes one element of the term it is bound to at each match, so that each element of a
+//! two-element start steps; a `function{}()` application, whose at most one value bounds the
+//! selected term its equation gives; and a domain value of a hooked sort.
+
+use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::open_point::{NamedReadings, ReadingMode};
+use k_rust_backend::rewrite::{
+    ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
+};
+use k_rust_kore::kore::parser::parse_definition;
+
+use crate::support::internal_term;
+
+const POINT: &str = "constructor-term-value-count";
+const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+
+/// `a`, `b`, `w`, `p` and `d` are selected by t400's test (symbol sentences at `SortS`, none of
+/// the excluded attributes) and have their one-value sentences written; `f` is `function{}()`
+/// and `total{}()` with the equation `f() = d()`, which bounds `d()`'s count, not `b()`'s (an
+/// equation naming `b()` would bound `b()` too, TEST.md item 4, and `a => b` would part
+/// nothing); and the hooked sort `Int` steps `0` to `1`.
+const TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol a{}() : SortS{} [constructor{}()]
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol w{}(SortS{}) : SortS{} [constructor{}()]
+  symbol p{}() : SortS{} [constructor{}()]
+  symbol d{}() : SortS{} [constructor{}()]
+  symbol f{}() : SortS{} [function{}(), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, a{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, w{}(K0:SortS{}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, p{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, d{}())) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortS{}, R}(f{}(), \and{SortS{}}(d{}(), \top{SortS{}}()))
+  ) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(a{}(), \top{SortS{}}()),
+      \and{SortS{}}(b{}(), \top{SortS{}}())
+  ) [label{}("written")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(w{}(X:SortS{}), \top{SortS{}}()),
+      \and{SortS{}}(X:SortS{}, \top{SortS{}}())
+  ) [label{}("bound")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(p{}(), \top{SortS{}}()),
+      \and{SortS{}}(f{}(), \top{SortS{}}())
+  ) [label{}("function")]
+  axiom{} \rewrites{SortInt{}}(
+      \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}()),
+      \and{SortInt{}}(\dv{SortInt{}}("1"), \top{SortInt{}}())
+  ) [label{}("literal")]
+endmodule []
+"#;
+
+fn definition() -> BackendDefinition {
+    definition_of(TEXT)
+}
+
+fn definition_of(text: &str) -> BackendDefinition {
+    let syntax = parse_definition(text).expect("the definition parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+}
+
+/// kk:t397-functional-attribute-alone's `functional-axiom`, as a leaf records it.
+const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functional-axiom");
+
+/// Every symbol is selected by t400's test. `g` and `m` are written `functional{}()` beside
+/// `constructor{}()`, `h` `injective{}()` beside it, `b` neither. `q => g` writes a functional
+/// application alone; `r => h` an injective one; `s => m(b)` a functional one over `b`.
+const FUNCTIONAL_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol q{}() : SortS{} [constructor{}()]
+  symbol r{}() : SortS{} [constructor{}()]
+  symbol s{}() : SortS{} [constructor{}()]
+  symbol b{}() : SortS{} [constructor{}()]
+  symbol g{}() : SortS{} [constructor{}(), functional{}()]
+  symbol m{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol h{}() : SortS{} [constructor{}(), injective{}()]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(q{}(), \top{SortS{}}()),
+      \and{SortS{}}(g{}(), \top{SortS{}}())
+  ) [label{}("functional")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(r{}(), \top{SortS{}}()),
+      \and{SortS{}}(h{}(), \top{SortS{}}())
+  ) [label{}("injective")]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(s{}(), \top{SortS{}}()),
+      \and{SortS{}}(m{}(b{}()), \top{SortS{}}())
+  ) [label{}("mixed")]
+endmodule []
+"#;
+
+/// A leaf as [`leaves`] gives it: its term, its readings, and the open point it stopped at.
+type Leaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    Option<String>,
+);
+
+/// Each leaf of the run from `start` in `mode` under `named`: its term, its readings, and the
+/// open point it stopped at, if any.
+fn leaves(
+    definition: &BackendDefinition,
+    start: &str,
+    mode: ReadingMode,
+    named: NamedReadings,
+) -> Vec<Leaf> {
+    let leaves: Vec<ExecutionLeaf> = k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            named_readings: named,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves;
+    leaves
+        .into_iter()
+        .map(|leaf| {
+            let readings = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+                .collect();
+            let halted = match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                | HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                ) => Some(point.parameter_name().to_string()),
+                _ => None,
+            };
+            (leaf.pattern.term, readings, halted)
+        })
+        .collect()
+}
+
+fn one_value(readings: &[(String, String)]) -> bool {
+    has(readings, ONE_VALUE)
+}
+
+fn has(readings: &[(String, String)], wanted: (&str, &str)) -> bool {
+    readings
+        .iter()
+        .any(|(parameter, reading)| (parameter.as_str(), reading.as_str()) == wanted)
+}
+
+fn named(ids: &[&str]) -> NamedReadings {
+    NamedReadings::from_ids(ids).expect("the readings are named")
+}
+
+/// `q => g` with `g` written `functional{}()` and no one-value sentence: no sentence speaks of
+/// `g`, so the attribute is kk:t397's, whose `functional-axiom` reads it as the sentence
+/// `∃y. g() = y`, and that is the one reading `g()`'s count rests on (ruling a8 (1),
+/// `value_count_reading`); t400 is not asked. Default mode ends at `g` recording
+/// `functional-axiom` and not `one-value`; strict mode with no named reading stops at the step,
+/// at kk:t397; a strict run naming `functional-axiom` ends at `g` recording it alone; a strict
+/// run naming `one-value` alone stops at kk:t397 too, since t400's reading does not state this
+/// count.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn a_step_to_a_written_functional_term_rests_on_the_functional_axiom_alone() {
+    let definition = definition_of(FUNCTIONAL_TEXT);
+    let g = internal_term(&definition, "g{}()");
+    let run = |mode, ids: &[&str]| leaves(&definition, "q{}()", mode, named(ids));
+    let ends_at_g_with = |leaves: &[Leaf], wanted: (&str, &str), other: (&str, &str)| {
+        matches!(leaves, [(term, readings, None)]
+            if *term == g && has(readings, wanted) && !has(readings, other))
+    };
+    let default = run(ReadingMode::Default, &[]);
+    assert!(
+        ends_at_g_with(&default, FUNCTIONAL_AXIOM, ONE_VALUE),
+        "{default:#?}"
+    );
+    let strict = run(ReadingMode::Strict, &[]);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term != g && readings.is_empty() && point == "functional-attribute-meaning"),
+        "{strict:#?}"
+    );
+    let t397 = run(
+        ReadingMode::Strict,
+        &["kk:t397-functional-attribute-alone#functional-axiom"],
+    );
+    assert!(
+        ends_at_g_with(&t397, FUNCTIONAL_AXIOM, ONE_VALUE),
+        "{t397:#?}"
+    );
+    let t400 = run(ReadingMode::Strict, &["kk:t400-ctor-functional#one-value"]);
+    assert!(
+        matches!(t400.as_slice(), [(term, _, Some(point))]
+            if *term != g && point == "functional-attribute-meaning"),
+        "{t400:#?}"
+    );
+    // krust has no code path under `stated-laws-only`: no run is named it.
+    assert!(matches!(
+        NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#stated-laws-only"]),
+        Err(k_rust_backend::open_point::NamedReadingError::NoCodePath { .. })
+    ));
+}
+
+/// `injective{}()` states no value count (kk:t493's `injectivity-unless-equated`), and nothing
+/// else is written of `h`, so `r => h` rests on t400's `one-value` alone. It ends at `h` in
+/// default mode recording `one-value` and not `functional-axiom`, and a strict run stops at
+/// `constructor-term-value-count`.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn an_injective_term_rests_on_one_value() {
+    let definition = definition_of(FUNCTIONAL_TEXT);
+    let (start, end) = ("r{}()", "h{}()");
+    let end = internal_term(&definition, end);
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && !has(readings, FUNCTIONAL_AXIOM)),
+        "{start}: {default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, _, Some(point))]
+            if *term != end && point == POINT),
+        "{start}: {strict:#?}"
+    );
+}
+
+/// `s => m(b)` writes `b`, of which nothing is written (t400's `one-value`), beside `m`, written
+/// `functional{}()` with no one-value sentence (kk:t397's `functional-axiom`): each application's
+/// count rests on the one reading its symbol's written facts choose (ruling a8 (1)), so the step
+/// rests on both. Default mode ends at `m(b)` recording both; a strict run naming nothing stops
+/// at `functional-attribute-meaning`, asked first; one naming `functional-axiom` alone stops at
+/// `constructor-term-value-count`; one naming both ends at `m(b)`.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn a_mixed_right_side_rests_on_each_applications_reading() {
+    let definition = definition_of(FUNCTIONAL_TEXT);
+    let end = internal_term(&definition, "m{}(b{}())");
+    let run = |mode, ids: &[&str]| leaves(&definition, "s{}()", mode, named(ids));
+    let default = run(ReadingMode::Default, &[]);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && has(readings, FUNCTIONAL_AXIOM)),
+        "{default:#?}"
+    );
+    for (ids, stop) in [
+        (&[][..], "functional-attribute-meaning"),
+        (
+            &["kk:t397-functional-attribute-alone#functional-axiom"][..],
+            POINT,
+        ),
+    ] {
+        let strict = run(ReadingMode::Strict, ids);
+        assert!(
+            matches!(strict.as_slice(), [(term, _, Some(point))]
+                if *term != end && point == stop),
+            "{ids:?}: {strict:#?}"
+        );
+    }
+    let both = run(
+        ReadingMode::Strict,
+        &[
+            "kk:t397-functional-attribute-alone#functional-axiom",
+            "kk:t400-ctor-functional#one-value",
+        ],
+    );
+    assert!(
+        matches!(both.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings) && has(readings, FUNCTIONAL_AXIOM)),
+        "{both:#?}"
+    );
+}
+
+/// `a => b` with `b` selected: default mode ends at `b` recording `one-value`; strict mode stops
+/// at the step, short of `b`, taking no reading; a strict run under the named reading
+/// `one-value` ends at `b` and records it.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn a_step_to_a_written_selected_term_rests_on_one_value() {
+    let definition = definition();
+    let b = internal_term(&definition, "b{}()");
+    let default = leaves(
+        &definition,
+        "a{}()",
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == b && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        "a{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term != b && !one_value(readings) && point == POINT),
+        "{strict:#?}"
+    );
+    let granted = NamedReadings::from_ids(&["kk:t400-ctor-functional#one-value"])
+        .expect("the reading is named");
+    let granted = leaves(&definition, "a{}()", ReadingMode::Strict, granted);
+    assert!(
+        matches!(granted.as_slice(), [(term, readings, None)]
+            if *term == b && one_value(readings)),
+        "{granted:#?}"
+    );
+}
+
+/// Steps whose right side writes the selected `doneB`, `doneS` or `doneI`, at which the step's
+/// answer is settled by something else before any successor exists: `refused` writes
+/// `memsetBytes` (`BYTES.memset`, no equation) at constructor-like arguments past the end of its
+/// bytes (kk:t179-memset-bounds, off the hook's stated values, which it is not evaluated at), so
+/// the step is the unsupported-hook refusal; `held`'s `requires` reads `2 ^Int -1`
+/// (int-pow-negative, kk:t202-int-pow-negative), at which a strict run stops before the step;
+/// `blocked` writes `chrChar(-1)`, which has no value under chr-ord-off-range's default
+/// `no-value`, so a default-mode step has no successor and takes `applied-blocks`.
+const SETTLED_TEXT: &str = r#"
+[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-symbol memsetBytes{}(SortBytes{}, SortInt{}, SortInt{}, SortInt{}) : SortBytes{}
+    [function{}(), hook{}("BYTES.memset")]
+  hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow")]
+  hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+    [function{}(), total{}(), hook{}("INT.eq")]
+  hooked-symbol chrChar{}(SortInt{}) : SortString{} [function{}(), hook{}("STRING.chr")]
+  sort SortC{} []
+  symbol refused{}() : SortC{} [constructor{}()]
+  symbol held{}() : SortC{} [constructor{}()]
+  symbol blocked{}() : SortC{} [constructor{}()]
+  symbol doneB{}(SortBytes{}) : SortC{} [constructor{}()]
+  symbol doneS{}(SortString{}) : SortC{} [constructor{}()]
+  symbol doneI{}(SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(refused{}(), \top{SortC{}}()),
+      doneB{}(memsetBytes{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("1"), \dv{SortInt{}}("5"),
+          \dv{SortInt{}}("120")))
+  ) [label{}("refused")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(held{}(), \equals{SortBool{}, SortC{}}(
+          eqInt{}(pow{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("-1")), \dv{SortInt{}}("0")),
+          \dv{SortBool{}}("true"))),
+      doneI{}(\dv{SortInt{}}("1"))
+  ) [label{}("held")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(blocked{}(), \top{SortC{}}()),
+      doneS{}(chrChar{}(\dv{SortInt{}}("-1")))
+  ) [label{}("blocked")]
+endmodule []
+"#;
+
+/// The named reading `one-value`, or none.
+fn granted(grant: bool) -> NamedReadings {
+    if grant {
+        named(&["kk:t400-ctor-functional#one-value"])
+    } else {
+        NamedReadings::default()
+    }
+}
+
+/// `readings` as a run with or without the named `one-value` lists them: a run under named
+/// readings takes each before its first step and lists it on every path, whatever its steps ask
+/// (`open_point::take_load_readings`), so a granted run's leaves list `one-value` beside what its
+/// steps recorded, and nothing else. That listing is by design and is not a step's record: a
+/// named reading is the run's, stated of the whole run by its request, so every path is under
+/// it; what a step records is only what that step used. So the grant moves nothing but the
+/// listed reading: the records of the steps and the halts are those of the unnamed run.
+fn listed(grant: bool, readings: &[(String, String)]) -> Vec<(String, String)> {
+    let mut readings = readings.to_vec();
+    if grant && !one_value(&readings) {
+        readings.push((ONE_VALUE.0.to_string(), ONE_VALUE.1.to_string()));
+        readings.sort_unstable();
+    }
+    readings
+}
+
+/// The depth and halt of each leaf of the run from `start` of [`SETTLED_TEXT`] in `mode`, with or
+/// without the named `one-value`.
+fn halts(start: &str, mode: ReadingMode, grant: bool) -> Vec<(u64, HaltReason)> {
+    let definition = definition_of(SETTLED_TEXT);
+    k_rust_backend::rewrite::execute_with_solver(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            named_readings: granted(grant),
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| (leaf.depth, leaf.halt_reason))
+    .collect()
+}
+
+/// `refused => doneB(memsetBytes(...))`: the step is the unsupported-hook refusal of
+/// `BYTES.memset`, no step taken, in both modes, with or without the named reading; no
+/// successor exists, so nothing rests on its count: the leaf records no reading of the step
+/// (a granted run lists its named one alone, [`listed`]) and stops at no point.
+#[test]
+fn a_refused_step_records_no_count() {
+    let definition = definition_of(SETTLED_TEXT);
+    let start = internal_term(&definition, "refused{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for grant in [false, true] {
+            let leaves = leaves(&definition, "refused{}()", mode, granted(grant));
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == start && *readings == listed(grant, &[])),
+                "{mode:?} {grant}: {leaves:#?}"
+            );
+            let halts = halts("refused{}()", mode, grant);
+            assert!(
+                matches!(halts.as_slice(), [(0, HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::UnsupportedHook { hook, .. },
+                ))] if hook == "BYTES.memset"),
+                "{mode:?} {grant}: {halts:#?}"
+            );
+        }
+    }
+}
+
+/// `held => doneI(1) requires 2 ^Int -1 ==Int 0`: a strict run stops before the step at
+/// int-pow-negative, with or without the named `one-value`, and reports that point, not the
+/// step's count, recording nothing of the step (a granted run lists its named reading alone,
+/// [`listed`]): the step is not taken.
+#[test]
+fn a_hook_stop_before_the_step_reports_the_hook_point_and_records_no_count() {
+    let definition = definition_of(SETTLED_TEXT);
+    let start = internal_term(&definition, "held{}()");
+    for grant in [false, true] {
+        let leaves = leaves(&definition, "held{}()", ReadingMode::Strict, granted(grant));
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, Some(point))]
+                if *term == start && *readings == listed(grant, &[])
+                    && point == "int-pow-negative"),
+            "{grant}: {leaves:#?}"
+        );
+    }
+}
+
+/// `blocked => doneS(chrChar(-1))` in default mode: `chrChar(-1)` has no value under
+/// `no-value`, so the step has no successor and takes `applied-blocks`; nothing rests on a
+/// successor's count, so no leaf of the unnamed run records `one-value`, and naming that
+/// reading changes nothing a default run ends with, nor what its steps record: its leaves list
+/// the named reading beside the same records ([`listed`]).
+#[test]
+fn a_default_step_with_no_successor_records_no_count_named_or_not() {
+    let definition = definition_of(SETTLED_TEXT);
+    let unnamed = leaves(
+        &definition,
+        "blocked{}()",
+        ReadingMode::Default,
+        granted(false),
+    );
+    let named = leaves(
+        &definition,
+        "blocked{}()",
+        ReadingMode::Default,
+        granted(true),
+    );
+    assert!(
+        !unnamed.is_empty() && unnamed.iter().all(|(_, readings, _)| !one_value(readings)),
+        "{unnamed:#?}"
+    );
+    let unnamed_listed: Vec<_> = unnamed
+        .iter()
+        .map(|(term, readings, point)| (term.clone(), listed(true, readings), point.clone()))
+        .collect();
+    assert_eq!(unnamed_listed, named);
+    assert_eq!(
+        halts("blocked{}()", ReadingMode::Default, false),
+        halts("blocked{}()", ReadingMode::Default, true)
+    );
+}
+
+/// The non-parting controls: `w(X) => X` from `w(b)` (the right side a variable, so each
+/// element of the start steps to itself and the finals are `[b]` in every model), `p => f` with
+/// `f() = d()` (`f`'s at most one value bounds `d()`'s count), and `0 => 1` (a domain value of a
+/// hooked sort). In both modes each ends at its final, recording no `one-value` and stopping
+/// nowhere.
+#[test]
+fn a_bound_variable_a_function_and_a_domain_value_rest_on_no_count() {
+    let definition = definition();
+    for (start, end) in [
+        ("w{}(b{}())", "b{}()"),
+        ("p{}()", "d{}()"),
+        (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortInt{}}("1")"#),
+    ] {
+        let end = internal_term(&definition, end);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = leaves(&definition, start, mode, NamedReadings::default());
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == end && !one_value(readings)),
+                "{start} {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// Steps whose right side writes the selected `done`, at which only the successor's own
+/// normalization settles the step: `nothing` and `power` are `function{}()` and `total{}()`, so
+/// the step carries no definedness obligation of them (the attribute is trusted) and their
+/// equations are first evaluated in the successor's normalization. `gone => done(nothing())`:
+/// `nothing() = \bottom`, so the successor is undefined and the step has none.
+/// `held => done(power())`: `power() = doneI(2 ^Int -1)`, at which a strict run stops at
+/// int-pow-negative (kk:t202-int-pow-negative) in the successor's normalization.
+/// `7 => size(done(z()))`: `size(X) = 1` at every `X`, so the normalized successor is the domain
+/// value `1`, which holds no application of a selected symbol.
+const PRODUCER_TEXT: &str = r#"
+[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow")]
+  sort SortC{} []
+  symbol gone{}() : SortC{} [constructor{}()]
+  symbol held{}() : SortC{} [constructor{}()]
+  symbol z{}() : SortC{} [constructor{}()]
+  symbol done{}(SortC{}) : SortC{} [constructor{}()]
+  symbol doneI{}(SortInt{}) : SortC{} [constructor{}()]
+  symbol nothing{}() : SortC{} [function{}(), total{}()]
+  symbol power{}() : SortC{} [function{}(), total{}()]
+  symbol size{}(SortC{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortC{}, R}(nothing{}(), \and{SortC{}}(\bottom{SortC{}}(), \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortC{}, R}(power{}(), \and{SortC{}}(
+          doneI{}(pow{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("-1"))), \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, Y:SortC{}), \top{R}())),
+      \equals{SortInt{}, R}(size{}(X0:SortC{}), \and{SortInt{}}(\dv{SortInt{}}("1"),
+          \top{SortInt{}}()))
+  ) []
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(gone{}(), \top{SortC{}}()),
+      \and{SortC{}}(done{}(nothing{}()), \top{SortC{}}())
+  ) [label{}("undefined")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(held{}(), \top{SortC{}}()),
+      \and{SortC{}}(done{}(power{}()), \top{SortC{}}())
+  ) [label{}("held")]
+  axiom{} \rewrites{SortInt{}}(
+      \and{SortInt{}}(\dv{SortInt{}}("7"), \top{SortInt{}}()),
+      \and{SortInt{}}(size{}(done{}(z{}())), \top{SortInt{}}())
+  ) [label{}("evaluated")]
+endmodule []
+"#;
+
+/// The depth and halt of each leaf of the run from `start` of [`PRODUCER_TEXT`] in `mode`, with
+/// no named reading.
+fn producer_halts(start: &str, mode: ReadingMode) -> Vec<(u64, HaltReason)> {
+    let definition = definition_of(PRODUCER_TEXT);
+    k_rust_backend::rewrite::execute_with_solver(
+        &definition,
+        Pattern {
+            term: internal_term(&definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| (leaf.depth, leaf.halt_reason))
+    .collect()
+}
+
+/// `gone => done(nothing())` with `nothing() = \bottom` and `nothing` `total{}()`: the step
+/// applies, and only its successor's normalization finds `done(nothing())` undefined, so the
+/// step is undefined on `gone` and has no successor. Nothing rests on the count of a successor
+/// that does not exist: in both modes, with no named reading, the run ends at `gone` with the
+/// undefined step's `Trivial` leaf, recording no `one-value` and stopping at no point.
+#[test]
+fn a_successor_its_normalization_shows_undefined_records_no_count() {
+    let definition = definition_of(PRODUCER_TEXT);
+    let start = internal_term(&definition, "gone{}()");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(&definition, "gone{}()", mode, NamedReadings::default());
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == start && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+        let halts = producer_halts("gone{}()", mode);
+        assert!(
+            matches!(
+                halts.as_slice(),
+                [(
+                    _,
+                    HaltReason::Trivial {
+                        rule_id: Some(_),
+                        ..
+                    }
+                )]
+            ),
+            "{mode:?}: {halts:#?}"
+        );
+    }
+}
+
+/// `held => done(power())` with `power() = doneI(2 ^Int -1)`: a strict run with no named
+/// reading meets int-pow-negative in the successor's normalization, before the step's answer is
+/// settled, and stops there: it reports that point, not the step's count, which nothing has yet
+/// rested on.
+#[test]
+fn a_strict_stop_in_the_successors_normalization_comes_before_the_count() {
+    let definition = definition_of(PRODUCER_TEXT);
+    let leaves = leaves(
+        &definition,
+        "held{}()",
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(leaves.as_slice(), [(_, readings, Some(point))]
+            if !one_value(readings) && point == "int-pow-negative"),
+        "{leaves:#?}"
+    );
+    // The step is taken and the stop is the successor's: its leaf is at depth 1, the halt of its
+    // normalization, as for any point a successor's normalization meets.
+    let halts = producer_halts("held{}()", ReadingMode::Strict);
+    assert!(
+        matches!(
+            halts.as_slice(),
+            [(
+                1,
+                HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { .. }
+                )
+            )]
+        ),
+        "{halts:#?}"
+    );
+}
+
+/// `7 => size(done(z()))` with `size(X) = 1`: the right side as written applies the
+/// selected `done`, but the successor's normalization, a chain of equalities, shows it the one
+/// domain value `1`, which holds no selected application: its count is fixed whatever t400
+/// reads, so no run records `one-value` and a strict run with no named reading ends at `1`.
+#[test]
+fn a_written_selected_application_normalization_evaluates_away_rests_on_no_count() {
+    let definition = definition_of(PRODUCER_TEXT);
+    let end = internal_term(&definition, r#"\dv{SortInt{}}("1")"#);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = leaves(
+            &definition,
+            r#"\dv{SortInt{}}("7")"#,
+            mode,
+            NamedReadings::default(),
+        );
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == end && !one_value(readings)),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
+/// A selected application the match binds beside one the right side writes. `keep(A, N) = A`,
+/// `pick(A, B) = B` and `size(X) = 1`, each `function{}()` and `total{}()`.
+/// `wrap(X) => keep(X, size(done(z())))`: the written `done(z())` is evaluated away and the
+/// successor is the term bound to `X`. `swap(X) => pick(X, done(z()))`: the successor is the
+/// written `done(z())`, equal to the term bound to `X` from `swap(done(z()))`. `mk() = done(z())`,
+/// `function{}()` and `total{}()`, and `again(X) => pick(X, pick(z(), mk()))`, whose written
+/// `z()` is evaluated away: the equation's right side is ground, so every evaluation of `mk()`
+/// gives the equation's own node. From `again(mk())`, the match binds `X` to that node, and the
+/// step's normalization gives the written `mk()` as the same node.
+const BOUND_TEXT: &str = r#"
+[]
+module MAIN
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortC{} []
+  symbol wrap{}(SortC{}) : SortC{} [constructor{}()]
+  symbol swap{}(SortC{}) : SortC{} [constructor{}()]
+  symbol again{}(SortC{}) : SortC{} [constructor{}()]
+  symbol mk{}() : SortC{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortC{}, R}(mk{}(),\and{SortC{}}(done{}(z{}()), \top{SortC{}}()))
+  ) []
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(again{}(X:SortC{}), \top{SortC{}}()),
+      \and{SortC{}}(pick{}(X:SortC{}, pick{}(z{}(), mk{}())), \top{SortC{}}())
+  ) [label{}("given-as-the-bound-node")]
+  symbol z{}() : SortC{} [constructor{}()]
+  symbol done{}(SortC{}) : SortC{} [constructor{}()]
+  symbol keep{}(SortC{}, SortInt{}) : SortC{} [function{}(), total{}()]
+  symbol pick{}(SortC{}, SortC{}) : SortC{} [function{}(), total{}()]
+  symbol size{}(SortC{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, VarA:SortC{}),
+          \and{R}(\in{SortInt{}, R}(X1:SortInt{}, VarN:SortInt{}), \top{R}()))),
+      \equals{SortC{}, R}(keep{}(X0:SortC{}, X1:SortInt{}),
+          \and{SortC{}}(VarA:SortC{}, \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, VarA:SortC{}),
+          \and{R}(\in{SortC{}, R}(X1:SortC{}, VarB:SortC{}), \top{R}()))),
+      \equals{SortC{}, R}(pick{}(X0:SortC{}, X1:SortC{}),
+          \and{SortC{}}(VarB:SortC{}, \top{SortC{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortC{}, R}(X0:SortC{}, Y:SortC{}), \top{R}())),
+      \equals{SortInt{}, R}(size{}(X0:SortC{}), \and{SortInt{}}(\dv{SortInt{}}("1"),
+          \top{SortInt{}}()))
+  ) []
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(wrap{}(X:SortC{}), \top{SortC{}}()),
+      \and{SortC{}}(keep{}(X:SortC{}, size{}(done{}(z{}()))), \top{SortC{}}())
+  ) [label{}("evaluated-beside-bound")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(swap{}(X:SortC{}), \top{SortC{}}()),
+      \and{SortC{}}(pick{}(X:SortC{}, done{}(z{}())), \top{SortC{}}())
+  ) [label{}("written-equal-to-bound")]
+endmodule []
+"#;
+
+/// `wrap(done(z())) => keep(done(z()), size(done(z())))`: the successor is `done(z())`, the term
+/// the match bound to `X`, and the written `done(z())` is evaluated away, so by meaning the step
+/// rests on no count. The gate reads by position (`Term::introduced_selected_count`), and the
+/// root `keep` is a function the normalization rewrote: nothing in the normalized `done(z())`
+/// says it came from `X` and not from the written side, as `pick`'s does in
+/// `again(X) => pick(X, pick(z(), mk()))` below. So this is an over-ask, pinned as one: a default-mode run
+/// ends at `done(z())` recording `one-value`, and a strict run with no named reading stops at the
+/// count. Telling it apart needs the normalization to say which argument an equation gave.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn a_bound_selected_application_beside_a_written_one_evaluated_away_is_an_over_ask() {
+    let definition = definition_of(BOUND_TEXT);
+    let end = internal_term(&definition, "done{}(z{}())");
+    let start = "wrap{}(done{}(z{}()))";
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(_, readings, Some(point))]
+            if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
+}
+
+/// `swap(done(z())) => pick(done(z()), done(z()))`: the successor is the written `done(z())`,
+/// equal to the bound one but another occurrence, whose count is the step's. Default mode ends
+/// at `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn a_written_selected_application_equal_to_a_bound_one_rests_on_one_value() {
+    let definition = definition_of(BOUND_TEXT);
+    let end = internal_term(&definition, "done{}(z{}())");
+    let start = "swap{}(done{}(z{}()))";
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(_, readings, Some(point))]
+            if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
+}
+
+/// `again(done(z())) => pick(done(z()), pick(z(), done(z())))`, the start `again(mk())`
+/// normalized to `again(done(z()))`: the written `z()` is evaluated away, and the successor is the written `mk()`'s `done(z())`, whose count is the
+/// step's, though its normalization gives it as the very node the match bound to `X` (the
+/// equation's ground right side, which the start's normalization gave too). A gate that told
+/// bound from introduced by node identity took the step asking nothing. Default mode ends at
+/// `done(z())` recording `one-value`; a strict run with no named reading stops at the count.
+#[test]
+#[ignore = "t400: no state-counting site yet (a8 to place), see T400-J"]
+fn a_written_application_given_as_the_bound_node_still_rests_on_one_value() {
+    let definition = definition_of(BOUND_TEXT);
+    let end = internal_term(&definition, "done{}(z{}())");
+    let start = "again{}(mk{}())";
+    let default = leaves(
+        &definition,
+        start,
+        ReadingMode::Default,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end && one_value(readings)),
+        "{default:#?}"
+    );
+    let strict = leaves(
+        &definition,
+        start,
+        ReadingMode::Strict,
+        NamedReadings::default(),
+    );
+    assert!(
+        matches!(strict.as_slice(), [(_, readings, Some(point))]
+            if point == POINT && !one_value(readings)),
+        "{strict:#?}"
+    );
+}
