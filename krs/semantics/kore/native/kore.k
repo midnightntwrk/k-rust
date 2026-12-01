@@ -5961,7 +5961,8 @@ module KORE-NATIVE
   //     5b's set-aside argument holds of it ([t423-condnf-nojunk-apart], CONDNFNARROW2): a base
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
   //     generator, S plain, nothing below it, else KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
-  //     S of a covered form injecting nothing into S (njReadsAt over the whole List, else
+  //     S of a covered form injecting nothing into S (njReadsAt over the whole List; one-way
+  //     sentences of a symbol no equation equates are covered, [t423-condnf-nojunk-oneway]; else
   //     KK-WHOLETEXT-NOJUNK-READS), and no other
   //     unread sentence at S but a read constructor equation of a covered form (wtNjAlone; another
   //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
@@ -6063,13 +6064,14 @@ module KORE-NATIVE
   rule [a8-wholetext-nojunk-base]: wtNjA(false, _, _, _, _) => SetItem(ticketWtNjBase())
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(njOnlyGens(Fa, Pf), Fa, All, Pf, P)
   rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
-  rule wtNjB(true, facts(_, _, _, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAt(Sy, Pf, All), wtNjAlone(At, Sy, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
+  rule wtNjB(true, facts(Fu, _, _, At, Sy), All, Pf, P)
+    => wtNjC(njReadsAt(Fu, Sy, Pf, All), wtNjAlone(At, Sy, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
   // A measurement mark, deciding nothing (WHOLETEXT's table): the read forms would be covered but
-  // for one-way sentences (factOf's form, a constructor's injectivity), which njFormOk leaves out.
+  // for one-way sentences (wtOneWay's shape, a constructor's injectivity) that njOneWayOk leaves out
+  // (since ONEWAY: a symbol an equation equates, or not factOf's exact form).
   syntax KItem ::= "wtOneWayOnly" [symbol(wtOneWayOnly)]
   syntax Set ::= wtOwDiag(Bool) [function, total, symbol(wtOwDiag)]
   rule wtOwDiag(true) => SetItem(wtOneWayOnly)
@@ -7452,9 +7454,10 @@ module KORE-NATIVE
   //   - every read sentence at S is one the establishment covers (njReadsAt, rule
   //     [t423-condnf-nojunk-readforms]; k-rust-a8's ruling of 2026-12-01 on CONDNF3's measure (b)).
   //     The argument above holds the sentences kore.k reads at S to one-value, equation, equality
-  //     and apart sentences of S's symbols. A read sentence at S of another form is not shown to
-  //     hold at the generators' carrier, and the set-aside fails there: the one way form, a
-  //     no-junk sentence section 3b reads, and a one-value sentence of a symbol applied at sort
+  //     and apart sentences of S's symbols, and one-way sentences of a symbol no equation equates
+  //     (rule [t423-condnf-nojunk-oneway], ONEWAY). A read sentence at S of another form is not
+  //     shown to hold at the generators' carrier, and the set-aside fails there: the one way form
+  //     of a symbol heading an equation's left side, a no-junk sentence section 3b reads, and a one-value sentence of a symbol applied at sort
   //     arguments (factInst). The last is an existential at S that names no generator's element:
   //     inj{E, S}(X) is no generator (injections are left to the written subsort relation,
   //     sortHasBelow, and njNoOther passes them over), so its one-value sentence puts an element
@@ -7518,24 +7521,26 @@ module KORE-NATIVE
   syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
   rule njKeep(.List, _, _, _) => .List
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
   rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
   // element), each of a form the establishment covers and none injecting into S (njInjInto).
-  syntax Bool ::= njReadsAt(Map, KorePattern, List)   [function, total, symbol(njReadsAt)]
-                | njReadForms(Map, KoreSort, List)    [function, total, symbol(njReadForms)]
+  syntax Bool ::= njReadsAt(Set, Map, KorePattern, List)   [function, total, symbol(njReadsAt)]   // the facts' first Set (equatedSym items), symbols, the sentence, the List
+                | njReadForms(Set, Map, KoreSort, List)    [function, total, symbol(njReadForms)]
                 | njFormOk(KorePattern)               [function, total, symbol(njFormOk)]
+                | njOneWayOk(Set, KorePattern)        [function, total, symbol(njOneWayOk)]
+                | njOneWayFree(Set, KoreSymbolId)     [function, total, symbol(njOneWayFree)]
                 | njInjInto(Map, KoreSort, KorePattern) [function, total, symbol(njInjInto)]
                 | njInjIntoAll(Map, KoreSort, List)   [function, total, symbol(njInjIntoAll)]
                 | njInjAt(KoreSort, SymDecl, KoreSorts) [function, total, symbol(njInjAt)]
-  rule njReadsAt(Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Sy, S, As)
-  rule njReadsAt(_, _, _) => false [owise]
-  rule njReadForms(_, _, .List) => true
-  rule [t423-condnf-nojunk-readforms]: njReadForms(Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
-    => (notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set) orBool (njFormOk(P) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Sy, S, L)
-  rule njReadForms(Sy, S:KoreSort, ListItem(_) L) => njReadForms(Sy, S, L) [owise]
+  rule njReadsAt(Fu, Sy, \or { S:KoreSort } ( _:KorePatterns ), As:List) => njReadForms(Fu, Sy, S, As)
+  rule njReadsAt(_, _, _, _) => false [owise]
+  rule njReadForms(_, _, _, .List) => true
+  rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
+    => (notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set) orBool ((njFormOk(P) orBool njOneWayOk(Fu, P)) andBool notBool njInjInto(Sy, S, P))) andBool njReadForms(Fu, Sy, S, L)
+  rule njReadForms(Fu, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, Sy, S, L) [owise]
   // An application, anywhere in the sentence, of a symbol whose declared result is a sort
   // parameter, at an instance whose result is S or holds a sort variable.
   rule njInjInto(Sy, S:KoreSort, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
@@ -7561,6 +7566,37 @@ module KORE-NATIVE
   rule njFormOk(\forall { _:KoreSort } ( _:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ,
                   \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ) )) => true
   rule njFormOk(_) => false [owise]
+  // One way (ONEWAY; k-rust-a8's ruling of 2026-12-02 on WHOLETEXT's flips): a read sentence
+  // \implies{T}(\and{T}(c{}(X1, .., Xn), c{}(Y1, .., Yn)), c{}(\and(X1, Y1), .., \and(Xn, Yn))),
+  // factOf's one-way form exactly (section 3: c with no sort parameters, the Xi and Yi distinct
+  // element variables, the i-th argument of the conclusion the \and of Xi and Yi), is covered where
+  // c heads the left side of no no-claim equation of the theory (njOneWayFree: no equatedSym(c) in
+  // the facts' first Set, equatedOf's criterion, section 3, which also marks a symbol a unit-law
+  // convention equates). By meaning: the sentence is the no confusion of c with itself, c(x) and
+  // c(y) meeting only in c(x and y) (introduction-to-matching-logic.tex:1011-1024, as
+  // kk:t396-ctor-attribute-alone (2) and kk:t710-ctor-terms-finite (2) read it), so c's
+  // injectivity: at distinct x and y, c(x) and c(y) share no element. The free term algebra
+  // satisfies it, distinct arguments giving distinct terms, so beside a no-junk sentence it is
+  // consistent by form wherever c is otherwise free, meaning no equation equates c-terms (k-rust-a8,
+  // 2026-12-02). In the set-aside's terms ([t423-condnf-nojunk-apart], above): the sentence states
+  // an inclusion, at every valuation, between two patterns built of c, element variables and \and
+  // alone, with no \not and no quantifier over S. Restricting S's carrier to the generators' image
+  // (every symbol of result S a generator, njOnlyGens; nothing below S) leaves each such pattern's
+  // value at a valuation into the restricted carriers what it was (c's values at those arguments
+  // are unchanged: in S's generators' image where c's result is S, c being then a generator, and
+  // in a carrier left as it was otherwise), and the valuations are fewer, so the inclusion still
+  // holds there, as an equation's does. Where some equation equates c's terms (c heads its left
+  // side) the sentence is not covered here, and READS holds as before (kk:t396-ctor-attribute-alone
+  // (4), (7): an equation of two c-terms beside c's no confusion is the point the readings part).
+  // Alternative (MUTATIONS.toml oneway-nojunk-reads-uncovered): the one-way form not covered, as
+  // before ONEWAY.
+  rule [t423-condnf-nojunk-oneway]: njOneWayOk(Fu, \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ,
+                  `kore'App`(F, .KoreSorts, Zs:KorePatterns) ))
+    => njOneWayFree(Fu, F)
+    requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)
+  rule njOneWayOk(_, _) => false [owise]
+  rule njOneWayFree(Fu, F:KoreSymbolId) => notBool equatedSym(F) in Fu
   rule njSet(true, _) => .List
   rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
   rule unreadBears(ListItem(njEmpty(_)) _, _, _, _) => true
