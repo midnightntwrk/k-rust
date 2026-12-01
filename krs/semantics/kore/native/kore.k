@@ -17060,9 +17060,20 @@ module KORE-NATIVE
   syntax Int ::= fRound(Int, Int, Int) [function, total, symbol(fRound)]   // floor(A / B * 2^-U + 1/2)
   rule fRound(A, B, U) => (A *Int (2 ^Int (1 -Int U)) +Int B) /Int (2 *Int B) requires U <=Int 0
   rule fRound(A, B, U) => (2 *Int A +Int B *Int (2 ^Int U)) /Int (B *Int (2 ^Int (U +Int 1))) requires U >Int 0
+  // fScale(F, U, N, M): F * 2^U, F and F * 2^U data of (N, M), so every intermediate, between them in
+  // magnitude and in its least bit, is one too and each step is exact. A step multiplies or divides
+  // by 2^K, K at most emax = 2^(M-1) - 1, the format's largest power of two (a datum of one bit), so
+  // its Int2Float is exact at every format with M >= 2 (emax >= 1, so each step moves U). At M = 1
+  // (emax = 0) no power of two but 1 is a datum, so no step can be taken in the format: F is read in
+  // (N, 2), whose data hold every datum of (N, 1) (each below 2, a multiple of 2^(2-N); (N, 2)'s minE
+  // is 1 - N and its largest value 4 - 2^(2-N) >= 2), scaled there, and the result, a datum of (N, 1), read back by roundFloat, which at a datum of
+  // its format is that datum.
   rule fScale(F, U, _, _) => F requires U ==Int 0
-  rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, 64), N, M), U -Int minInt(U, 64), N, M) requires U >Int 0
-  rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, 64), N, M), U +Int minInt(0 -Int U, 64), N, M) requires U <Int 0
+  rule fScale(F, U, N, M) => fScale(F *Float Int2Float(2 ^Int minInt(U, fEmax(M)), N, M), U -Int minInt(U, fEmax(M)), N, M)
+    requires U >Int 0 andBool M >=Int 2
+  rule fScale(F, U, N, M) => fScale(F /Float Int2Float(2 ^Int minInt(0 -Int U, fEmax(M)), N, M), U +Int minInt(0 -Int U, fEmax(M)), N, M)
+    requires U <Int 0 andBool M >=Int 2
+  rule fScale(F, U, N, M) => roundFloat(fScale(roundFloat(F, N, 2), U, N, 2), N, M) requires U =/=Int 0 andBool M <Int 2
   // Midway between two data (fcTie): kk:t90-float-literal-forms (3), settled (a8, 2026-11-30, read
   // with kk:t537-rat2float-nearest (4)): "rounded to the nearest possible value in a floating-point
   // type represented like an IEEE754 floating-point type" (1481-1483) is rounding to nearest with ties
