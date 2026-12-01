@@ -4185,43 +4185,50 @@ fn pattern_supports_execution_io(pattern: &Pattern) -> bool {
 /// that simplification does not give a configuration of the same instances: it fails or is
 /// stopped, finds `\bottom`, conjoins a refuted condition, exhausts its budget or would take an
 /// effect.
+///
+/// Whether a conjoined condition is refuted is part of that work, in the same scope: it only
+/// chooses which of two descriptions of the halted state the leaf shows (the simplified one,
+/// whose conditions the simplification conjoined, or the state as it was, which denotes the same
+/// instances), so the leaf rests on no reading the test would take. Withheld, a test that some
+/// reading would decide is undecided, and the simplified state is shown.
 fn halted_simplification_state(
     definition: &BackendDefinition,
     pattern: &Pattern,
     max_simplification_iterations: usize,
     solver: &dyn SmtSolver,
 ) -> Option<Pattern> {
-    let simplified = crate::path_facts::discarded(|| {
+    crate::path_facts::discarded(|| {
         let _withholding = crate::open_point::ReadingScope::withholding();
-        simplify_with_solver(
+        let simplified = simplify_with_solver(
             definition,
             &pattern.term,
             &pattern.constraints,
             SimplificationOptions::keep_partial(max_simplification_iterations),
             solver,
         )
-    });
-    let simplified = simplified.ok()?.ok()?;
-    if simplified.bottom.is_some() {
-        return None;
-    }
-    let simplified = simplified.into_parts();
-    if simplified.undefined_term.is_some()
-        || simplified.exhausted.is_some()
-        || !simplified.effects.is_empty()
-    {
-        return None;
-    }
-    let mut halted = Pattern {
-        term: simplified.term,
-        constraints: pattern.constraints.clone(),
-    };
-    halted.constraints.extend(simplified.conditions);
-    if predicates_truth(&halted.constraints) == Truth::False {
-        return None;
-    }
-    normalize_pattern_substitution(&mut halted, definition.sort_graph());
-    Some(halted)
+        .ok()?
+        .ok()?;
+        if simplified.bottom.is_some() {
+            return None;
+        }
+        let simplified = simplified.into_parts();
+        if simplified.undefined_term.is_some()
+            || simplified.exhausted.is_some()
+            || !simplified.effects.is_empty()
+        {
+            return None;
+        }
+        let mut halted = Pattern {
+            term: simplified.term,
+            constraints: pattern.constraints.clone(),
+        };
+        halted.constraints.extend(simplified.conditions);
+        if predicates_truth(&halted.constraints) == Truth::False {
+            return None;
+        }
+        normalize_pattern_substitution(&mut halted, definition.sort_graph());
+        Some(halted)
+    })
 }
 
 /// The leaves a result reports under `modality`. A path-set result is the per-path leaves as
