@@ -96,8 +96,8 @@ const LIGHT: &[&str] = &[
 /// either.
 ///
 /// definition-exclusion v11: the `String2Bytes`/`Bytes2String` pair left the census. KCore's
-/// registry decides its map (row `bytes-string-char-map`, `latin1`) and k-rust evaluates exactly
-/// it, so a run that evaluates the pair reads the decided value or, above code point 255, none,
+/// text settles its map (kk:t461-bytes-string-char-map, latin1; a registry row
+/// `bytes-string-char-map` until T461ROWS) and k-rust evaluates exactly it, so a run that evaluates the pair reads the decided value or, above code point 255, none,
 /// which its `unsupportedHooks` list names. `t12probe`, `runlist/iop` and `runlist/lhs`, flagged
 /// for the pair alone, are no longer flagged, and no hook is left that the census reads: the list
 /// is empty.
@@ -160,7 +160,7 @@ const REPRESENTATION: &[(&str, &str)] = &[
 ];
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 /// The census rows pinned for a fixture: its findings as (class, symbol), empty for Natural;

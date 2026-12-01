@@ -8,16 +8,35 @@ The text: a sort F declared with hook{}("FLOAT.Float"); max at (F, F) : F declar
 hook{}("FLOAT.max"), function and not total, as K's text declares maxFloat (domains.md:1622);
 constructors go and c of one argument, K-shaped; and the one rewrite axiom go => c(max(-0.0, 0.0)),
 each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
--0.0 and 0.0 are the two zeros of binary64, two data of one value (0.0 ==Float -0.0 is true, 1638).
-kk:t523-float-max-min (settled) states maxFloat at two finite data of one format, neither a zero, and
-at one datum twice; two floats of one value that are two data, where the sentences name no one of
-the two, are not ruled there (t523 (5)), and no other entry rules them. So the catalogue gives no
-value of max(-0.0, 0.0) to compute, and kore.k does not ask its host for one: the host's choice of a
-zero would be a sign no sentence states. The application answers ticketFloatPointUnread
-(fMaxMinBy), open work of kore.k's, never coverage; it moves when an entry rules the point.
-What this control tells. A reader that drops the zero guard of maxFloat and minFloat (mutation
-t523-zero-called) writes the host's zero in the c-term in place of the ticket.
+-0.0 and 0.0 are the two zeros of binary64 under kk:t290-float-literal-neg-zero's decided
+written-sign, two data of one value (0.0 ==Float -0.0 is true, 1638).
+The value, by kk:t814-float-max-min-zero (settled, 2026-11-30), its (4): both operands have the value
+0, so the maximum is 0 and the result is one of the two operands, a datum of binary64 of value 0;
+where they are the format's two zeros, "the maximum of two floats" names the larger value, which both
+have, and so names neither of them: max(-0.0, 0.0) is a zero of binary64 whose sign is unstated. No
+sentence orders the two zeros (t814 (4), (6)). maxFloat is a function, so the application is one datum
+of the two, the text naming none (../SCHEMA.md 2.2, "A value the text leaves open"; t814 has no open
+point and no [ruling.kore]). So max(-0.0, 0.0) is exactly one element, which the text names none of
+(../SCHEMA.md 2.3, "A value the text names none of"), and c of it is one element, final
+(kk:t06-final-configuration): the end holds the application itself, each operand in its one spelling,
+as c1561 holds floor(0.5) and c1337 mx(1, 1). Before KDFLOATZERO, with t523 (5) leaving the pair
+unruled, this control recorded KK-WAVE0-S2-FLOAT-POINT-UNREAD.
+The strict end. Under t290's rest (mutation t290-rest-taken) the two literals name zeros the text does
+not name, one datum or two, and t814 (5) gives an unnamed zero either way, but which data the operands
+are, and so how they are written, is t290's point. So the strict end is open on
+kk:t290-float-literal-neg-zero, and the end above is the default end, under t290's decided
+written-sign (row float-zero-literal-sign).
+What this control tells. A reader that orders the two zeros, the negative below the positive (t814
+(6)'s reversal; mutation t814-two-zeros-ordered-taken), writes 0.0 in the c-term; a reader that tells
+one zero twice from the two zeros by ==Float, true at both (mutation t814-zero-sign-by-value-taken),
+takes the two for one datum and writes the first operand, -0.0; a reader that drops
+the zero guard and asks the host (mutation t523-zero-called) writes the host's zero, a sign no sentence
+states.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+open = "kk:t290-float-literal-neg-zero"
+
+[default_end]
+defaults = { float-zero-literal-sign = "written-sign" }
+finals = ['Lblc{}(Lblmax{}(\dv{SortF{}}("-0.0p53x11"), \dv{SortF{}}("0.0p53x11")))']

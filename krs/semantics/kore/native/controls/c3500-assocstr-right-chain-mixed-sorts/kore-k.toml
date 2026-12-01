@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3500-assocstr-right-chain-mixed-sorts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S, T and R, constructors q(T, S) : S, s : S, t, u : T, go : R and r(S) : R,
+#   with kompile's one-value, injectivity, no-confusion and no-junk axioms. One rewrite axiom:
+#   go => r(\right-assoc{}(q(t, u, s))).
+#   What the argument stands for. q is declared binary, so \right-assoc{}(q(t, u, s)) stands for the chain
+#   nested on the right, q(t, q(u, s)) (kk:t691-assoc-chain (1)(b), (d)).
+#   Validity. Condition 1b is read of each application of that chain (t691 (2)): q(u, s) has u of sort T
+#   and s of sort S, as q(T, S) asks, and is of sort S; q(t, q(u, s)) has t of sort T and q(u, s) of sort
+#   S. Every application agrees with the declaration (for \right-assoc, (2) asks q's second argument sort
+#   to be its result sort, and it is), r's argument is of sort S, and the text is valid.
+#   The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side is one
+#   element, every symbol in it a constructor with one value, so go has the one successor
+#   r(q(t, q(u, s))) (kk:t02-step-successors), and no point of kk:t03-applied-rule-blocks is met. No left
+#   side holds an r-term, so it is final (kk:t06-final-configuration). The end is that one final.
+#   What this control tells. Reading the construct as the chain nested on the left, q(q(t, u), s), puts u
+#   of sort T where q asks an S, and refuses the text (kk:t412-ill-sorted-application); so does reading 1b
+#   of the written application q(t, u, s), which has three arguments where q declares two.
+
+[inputs]
+DEF = { "$file" = "c3500-assocstr-right-chain-mixed-sorts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3500-ASSOCSTR-RIGHT-CHAIN-MIXED-SORTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblu\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbls\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

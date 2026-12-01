@@ -1463,6 +1463,7 @@ fn dispatch_match(
                 | UndecidedReason::OpenSorts(..)
                 | UndecidedReason::HooklessLiteral
                 | UndecidedReason::ReadingPair(_)
+                | UndecidedReason::ConstructorAttribute
                 | UndecidedReason::RangeMapWriting(..) => IndeterminateReason::Match {
                     rule_id,
                     substitution: Substitution::new(),

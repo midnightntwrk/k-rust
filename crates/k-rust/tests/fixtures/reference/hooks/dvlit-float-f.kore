@@ -1,0 +1,7 @@
+[]
+module DVLIT
+  // "f" is a literal of Float under no reading of kk:t90-float-literal-forms
+  hooked-sort SortFloat{} [hasDomainValues{}(), hook{}("FLOAT.Float")]
+  symbol Lbla{}() : SortFloat{} [function{}(), total{}()]
+  axiom{R} \equals{SortFloat{}, R}(Lbla{}(), \dv{SortFloat{}}("f")) []
+endmodule []

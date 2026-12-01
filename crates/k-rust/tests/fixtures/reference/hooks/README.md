@@ -2085,7 +2085,26 @@ LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sa
 - Base2String gives `"101"` (5 in radix 2), `"0"` (0 in radix 2), `"ff"` (255 in radix 16), `"-101"` (-5 in radix 2), `"z"` (35 in radix 36) and `"10"` (8 in radix 8).
 - `lengthString` is 1 for `Int2String(7)` and 3 for `Base2String(5, 2)`.
 
-## PROBE28 · FLOAT.rat2float to nearest (kk:t537-rat2float-nearest, row rat2float-above-range)
+## PROBE28 · A domain value whose string names no element of its sort's domain (kk:t815-dv-outside-domain)
+
+Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lbla` and one axiom equating `Lbla{}()` to a `\dv`. They differ only in the `\dv` and its sort's declaration. Each was loaded with `kore-exec` 0.1.155 (K 7.1.337) at the start `Lbla{}()` ([dvlit-start.kore](dvlit-start.kore)), as `kore-exec dvlit-<name>.kore --module DVLIT --pattern dvlit-start.kore --output OUT +RTS -M1g -RTS`, on 2026-11-30. The five refused texts were refused at that heap size. The three accepted texts (control, Float, hasDomainValues) stopped there with "heap overflow", so they were run again at `+RTS -M6g -RTS`, and the table shows that second run. In the table, a refusal is kore-exec's `ErrorVerify` at definition load, exit 1, with the line of its message that names the cause. Process ids are not shown.
+
+| Text | The `\dv` and its sort | kore-exec |
+|---|---|---|
+| [dvlit-int-7.kore](dvlit-int-7.kore) | control: `"7"` at a sort hooked `INT.Int` | exit 0, `\dv{SortInt{}}("7")` |
+| [dvlit-int-7.0.kore](dvlit-int-7.0.kore) | `"7.0"` at `INT.Int` | refused: "Verifying builtin sort 'INT.Int': While parsing domain value: ... unexpected '.' expecting digit or end of input" |
+| [dvlit-int-empty.kore](dvlit-int-empty.kore) | `""` at `INT.Int` | refused: "Verifying builtin sort 'INT.Int': ... unexpected end of input expecting '+', '-', or integer" |
+| [dvlit-bool-1.kore](dvlit-bool-1.kore) | `"1"` at `BOOL.Bool` | refused: "Verifying builtin sort 'BOOL.Bool': ... unexpected '1' expecting \"false\" or \"true\"" |
+| [dvlit-float-f.kore](dvlit-float-f.kore) | `"f"` at `FLOAT.Float` | exit 0, `\dv{SortFloat{}}("f")` |
+| [dvlit-bytes-u0100.kore](dvlit-bytes-u0100.kore) | `"Ā"` at `BYTES.Bytes` | refused: "Verifying builtin sort 'BYTES.Bytes': ... unexpected 'Ā' expecting 8-bit value or end of input" |
+| [dvlit-nohook.kore](dvlit-nohook.kore) | `"x"` at a sort with no attribute | refused: "Sorts used with domain value must have the hasDomainValues attribute." |
+| [dvlit-hdv.kore](dvlit-hdv.kore) | `"x"` at a sort with `hasDomainValues{}()` and no hook | exit 0, `\dv{SortT{}}("x")` |
+
+The kore engine verifies a `\dv` at load by its sort's hook. The messages name the builtin sorts INT.Int, BOOL.Bool and BYTES.Bytes. From the source, `haskell-backend/kore/src/Kore/Builtin/` has modules for Int, Bool and InternalBytes but none for Float, which fits `"f"` being loaded as written. A sort with no `hasDomainValues` attribute holds no `\dv` at all.
+
+LLVM was not measured. `llvm-kompile-matching dvlit-int-7.0.kore qbaL DT 1` writes its decision trees with exit 0. `llvm-kompile dvlit-int-7.0.kore DT main` aborts with `std::out_of_range` (`map::at`), and so does the control `dvlit-int-7.kore`. Since the control aborts the same way, the abort says nothing about the `\dv`: the hand-written text likely lacks something the code generator expects from a kompiled text (not investigated). The booster (`kore-rpc-booster`) was not run.
+
+## PROBE29 · FLOAT.rat2float to nearest (kk:t537-rat2float-nearest, row rat2float-above-range)
 
 [evidence-rat2float.k](evidence-rat2float.k) measures the hook `FLOAT.rat2float` at 21 probes: t537's four points, ties to even at binary32 and binary64 (4), the overflow threshold MAX plus half a unit in its last place and one below it (5), half and three halves of the least subnormal (4), and a tiny negative and 0 (4). It was kompiled with K 7.1.337 for the LLVM backend (main module `R2F`; kompile warned that `R2F-SYNTAX` is missing and used `R2F`) and run with `krun` on an empty program (2026-11-30). Haskell was not run. Each probe is `r(Label, Value, Value ==Float Expected, signFloat(Value))`, and the hook is applied through the variables of the function `c`, so kompile's constant folder, which has no `FLOAT.rat2float`, never meets a ground application. [LLVM stdout](evidence-rat2float.llvm.out) · [LLVM stderr](evidence-rat2float.llvm.err) (empty) · [Catalogue entry](../../../../../../krs/semantics/kore/texts/t537-rat2float-nearest/entry.toml)
 

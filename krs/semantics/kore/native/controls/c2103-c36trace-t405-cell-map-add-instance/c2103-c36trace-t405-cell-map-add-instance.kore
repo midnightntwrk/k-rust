@@ -1,0 +1,27 @@
+[]
+module C2103-C36TRACE-T405-CELL-MAP-ADD-INSTANCE
+  sort SortS{} []
+  // I is Int's domain by its sort hook
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  sort SortXCell{} []
+  // XM is Map's domain by its sort hook; its element symbol xbind is declared at (I, XCell), the
+  // instance cell's first argument sort and result sort, not at KItem; its name says nothing
+  hooked-sort SortXM{} [concat{}(Lblxconcat{}()), element{}(Lblxbind{}()), hook{}("MAP.Map"), unit{}(Lblxunit{}())]
+  // the instance cell x and the collection cell xs, declared with cell{}(); r is no cell
+  symbol Lblx{}(SortI{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblxs{}(SortXM{}) : SortS{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortXM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the unit, element and concatenation as kompile writes a cell collection's: function{}() and the
+  // hook, no functional{}() or total{}() (c36-cell-key-twice/kore.txt:32, 56, 62)
+  hooked-symbol Lblxunit{}() : SortXM{} [function{}(), hook{}("MAP.unit")]
+  hooked-symbol Lblxbind{}(SortI{}, SortXCell{}) : SortXM{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol Lblxconcat{}(SortXM{}, SortXM{}) : SortXM{} [function{}(), hook{}("MAP.concat")]
+  // every x-, xs- and r-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortXCell{}, \equals{SortXCell{}, R} (Val:SortXCell{}, Lblx{}(K0:SortI{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblxs{}(K0:SortXM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortXM{}))) [functional{}()]
+  // no element is both an xs-term and an r-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXM{}), Lblr{}(Y0:SortXM{}))) [constructor{}()]
+  // xs(M) steps to r(1 |-> x(1) M), an instance added beside the rest as kk:c36-cell-key-twice's R_new adds one
+  axiom{} \rewrites{SortS{}} (Lblxs{}(M:SortXM{}), Lblr{}(Lblxconcat{}(Lblxbind{}(\dv{SortI{}}("1"), Lblx{}(\dv{SortI{}}("1"))), M:SortXM{}))) []
+endmodule []

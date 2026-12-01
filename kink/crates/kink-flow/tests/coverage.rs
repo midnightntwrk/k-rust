@@ -31,8 +31,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -184,7 +184,9 @@ fn manifest_spec_digest(manifest: &FlowManifest) -> String {
     spec_digest(manifest, &loaded.files).to_string()
 }
 
-const CALC_FLOW: &str = include_str!("../../../testdata/flow/calc/FLOW.toml");
+fn calc_flow() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/flow/calc/FLOW.toml")
+}
 
 /// The calc manifest with every value unchanged: other key order, comments, inline tables,
 /// and the defaults written out.
@@ -222,7 +224,7 @@ id = "inline"
 #[test]
 fn digests_ignore_formatting_and_program_ids() {
     let dir = fixture("calc", "digests-format");
-    let original = FlowManifest::decode(CALC_FLOW, &dir).unwrap();
+    let original = FlowManifest::decode(calc_flow(), &dir).unwrap();
     let reformatted = FlowManifest::decode(CALC_FLOW_REFORMATTED, &dir).unwrap();
     assert_eq!(
         manifest_spec_digest(&original),
@@ -240,7 +242,7 @@ fn digests_ignore_formatting_and_program_ids() {
         assert_eq!(digest(&original, id), digest(&reformatted, id), "{id}");
     }
     // Renaming a program changes no digest.
-    let renamed = FlowManifest::decode(&CALC_FLOW.replace("\"add\"", "\"plus\""), &dir).unwrap();
+    let renamed = FlowManifest::decode(&calc_flow().replace("\"add\"", "\"plus\""), &dir).unwrap();
     assert_eq!(digest(&original, "add"), digest(&renamed, "plus"));
     assert_eq!(
         manifest_spec_digest(&original),
@@ -573,13 +575,6 @@ fn a_flagged_definition_judges_each_program_by_its_short_circuit_readings() {
     for program in checked["programs"].as_array().unwrap() {
         assert_eq!(program["outcome"], "ok", "{program:#}");
     }
-}
-
-/// The build identity of the executable at `path`, as its records name it.
-fn build_of(path: &Path) -> String {
-    kink_campaign::identity::build_identity_of(path)
-        .unwrap()
-        .to_string()
 }
 
 /// The empty generation a zero-mutant campaign runs (as kink-corpus `baseline_only`).
@@ -1345,7 +1340,7 @@ endmodule
     fn an_array_declaration_is_comparable() {
         let dir = scratch("cause-subterm-simple");
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/k/overload/simple.md"),
+            kink_patch::repo::kink_root().join("testdata/k/overload/simple.md"),
             dir.join("simple.md"),
         )
         .unwrap();
@@ -2914,24 +2909,29 @@ endmodule
         assert_eq!(run(&manifest, true).1, EXIT_YES);
     }
 
-    /// Packet CACHE-ID-fix-1 (CACHE-ID review 1 major): every record key holds the build that wrote
-    /// it (`kink_build`, the executable's digest), so a record another build wrote is recomputed even
+    /// Packet CACHE-ID-fix-1 (CACHE-ID review 1 major): every record key holds the code that wrote
+    /// it (`evaluation`, the evaluation identity since 2026-11-30; before, `kink_build`, the
+    /// executable's digest), so a record other code wrote is recomputed even
     /// when every semantics-identity component is equal; the code that decides a result class mostly
     /// has no version constant. Forged first: each forged record claims `unknown` under another
     /// build, or under none (the key of a build before CACHE-ID-fix-1), and the row is the live
     /// `comparable`. Then two real builds: the `kink-flow` binary and this test binary write the
-    /// same cache in turn, and each recomputes every record the other wrote.
+    /// same cache in turn, and each recomputes every record the other wrote: this test binary's
+    /// identity digests its executable, since it runs no declared front end (`evaluation`,
+    /// "Front ends"), and the binary's does not.
     #[test]
     #[ignore = "kink"]
     fn a_record_written_by_another_build_is_recomputed() {
         let manifest = fixture("calc", "build").join("FLOW.toml");
         let programs = ["add", "nested", "sub", "inline"];
-        let this_build = build_of(&std::env::current_exe().unwrap());
+        let this_build = kink_flow::evaluation::evaluation_identity()
+            .unwrap()
+            .to_string();
         let (first, status) = run(&manifest, false);
         assert_eq!(status, EXIT_YES, "{first:#}");
         for id in programs {
             assert_eq!(
-                read_json(&record_path(&manifest, &first, id))["key"]["kink_build"],
+                read_json(&record_path(&manifest, &first, id))["key"]["evaluation"],
                 this_build,
                 "{id}"
             );
@@ -2945,9 +2945,9 @@ endmodule
                 let path = record_path(&manifest, &first, id);
                 let mut record = read_json(&path);
                 match build {
-                    Some(build) => record["key"]["kink_build"] = json!(build),
+                    Some(build) => record["key"]["evaluation"] = json!(build),
                     None => {
-                        record["key"].as_object_mut().unwrap().remove("kink_build");
+                        record["key"].as_object_mut().unwrap().remove("evaluation");
                     }
                 }
                 record["class"] = json!("unknown");
@@ -2970,14 +2970,15 @@ endmodule
             );
             for id in forged {
                 let record = read_json(&record_path(&manifest, &first, id));
-                assert_eq!(record["key"]["kink_build"], this_build, "{build:?}");
+                assert_eq!(record["key"]["evaluation"], this_build, "{build:?}");
                 assert_eq!(record["class"], "comparable", "{build:?}");
             }
         }
-        // Two real builds share the cache.
+        // Two real builds share the cache: this test binary and the `kink-flow` binary, each
+        // keying its records on its own evaluation identity. The binary's identity is not
+        // computable here (it declares its own front end, and its crates' features and graph
+        // witness are its build's, not this harness's), so it is read from the records it writes.
         let binary = Path::new(env!("CARGO_BIN_EXE_kink-flow"));
-        let binary_build = build_of(binary);
-        assert_ne!(binary_build, this_build);
         let results_by_binary = || {
             let output = Command::new(binary)
                 .arg("coverage")
@@ -2995,9 +2996,19 @@ endmodule
         };
         let by_binary = results_by_binary();
         assert_eq!(rows(&by_binary), all(false));
+        let binary_build =
+            read_json(&record_path(&manifest, &first, programs[0]))["key"]["evaluation"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+        assert!(
+            binary_build.len() == 64 && binary_build.bytes().all(|b| b.is_ascii_hexdigit()),
+            "{binary_build}"
+        );
+        assert_ne!(binary_build, this_build);
         for id in programs {
             assert_eq!(
-                read_json(&record_path(&manifest, &first, id))["key"]["kink_build"],
+                read_json(&record_path(&manifest, &first, id))["key"]["evaluation"],
                 binary_build,
                 "{id}"
             );

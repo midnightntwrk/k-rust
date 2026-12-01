@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c1261-str2tok-t529-hooked-values (README.md,
+# "Controls"; STR2TOK): the module whose theory is read, one [[end]] block, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C1261-STR2TOK-T529-HOOKED-VALUES"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String"), and sorts N, B and V declared with
+hasDomainValues{}() and hook{}("INT.Int"), hook{}("BOOL.Bool") and hook{}("KVAR.KVar"), token sorts
+with a hook (kk:t529-string2token-hooked-sort (1)); s2n, s2b and s2v declared with
+hook{}("STRING.string2token") at (T) : N, (T) : B and (T) : V, each function{}() and total{}() with
+its one-value axiom written, as kompile writes one for a symbol declared total; constants go and c of
+seven arguments (N, N, N, B, B, V, V); the one-value axioms of go and of every c-term, the apart axiom
+\not(\and(go, c(X0, .., X6))); and the rewrite axiom go => c(s2n("07"), s2n("+7"), s2n("abc"),
+s2b("true"), s2b("maybe"), s2v("x1"), s2v("1x")), each argument a \dv of T. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The hook. kk:t405-hook-attribute (A) gives STRING.string2token at any token sort, a sort with a hook
+among them (t529 (2)): the token of the sort whose text is the string, with no parsing or validation
+(user_manual.md:634-635; kk:t528-string2token (2), (3)). Each conversion is a function with its one
+value stated, so it has exactly one value at every string (user_manual.md:546-551;
+kk:t296-total-silent-hook (1)).
+At a literal of the sort's token syntax. 07 and +7 are strings of Int's token syntax
+r"[\+\-]?[0-9]+" (domains.md:1215), true of Bool's, and x1 an identifier of KVar's form
+(kk:t742-kvar-sort (3)): the token of that text is a literal, which denotes the element it writes
+(kk:t405-hook-attribute D), under every reading of t529 ((3)). So s2n("07") and s2n("+7") are both 7,
+written \dv{N}("7"), the one spelling of the integer; s2b("true") is true; s2v("x1") is the KVar x1.
+Off the literals. abc is no string of Int's token syntax, maybe none of Bool's, and 1x no identifier
+of KVar's form (t742 (3)): t529 (4)'s open point, decided by the registry, parameter
+string-to-token-no-element, default unnamed-element: each application is one element of its sort
+that no sentence names, so the value is the application itself, an unnamed value
+(kk:t14-total-no-equation's shape), as at a total function no sentence covers (t296 (3)). Under
+no-model the text has no model there; under rest only what holds under both is a consequence, and
+off the literals nothing does (mutations t529-no-model-taken and t529-rest-taken).
+The end. go steps to the one c-term of the seven values (kk:t02-step-successors [ruling.kore] (2)
+and (3)), final by the apart axiom (kk:t06-final-configuration): a final holding an application whose
+value the text names none of is a complete answer, the term denoting that value (../SCHEMA.md 2.3).
+'''
+
+[[end]]
+defaults = { string-to-token-no-element = "unnamed-element" }
+finals = ['''Lblc{}(\dv{SortN{}}("7"), \dv{SortN{}}("7"), Lbls2n{}(\dv{SortT{}}("abc")), \dv{SortB{}}("true"), Lbls2b{}(\dv{SortT{}}("maybe")), \dv{SortV{}}("x1"), Lbls2v{}(\dv{SortT{}}("1x")))''']

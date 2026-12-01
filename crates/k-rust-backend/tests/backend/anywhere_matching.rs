@@ -46,9 +46,43 @@ fn definition_without_injective() -> BackendDefinition {
     internalize(&source)
 }
 
+/// The text is kompile-shaped (anywhere rules with `\in` binders), so it takes kompile's F2/F3
+/// for its constructors: `z`, `s(..)`, `addr(..)` and `done` are apart by a written sentence,
+/// kk:t396 not being these tests' subject. `wrap` and `into` carry neither `function{}()` nor
+/// `constructor{}()` and head equations that carry the axiom attribute `anywhere{}()` with no
+/// requires clause, so a constructor against one of their applications no equation rewrites is
+/// kk:t818-kore-anywhere-apart's pair ([`assert_decided_by_anywhere_row`]).
 fn internalize(source: &str) -> BackendDefinition {
-    let syntax = parse_definition(source).expect("definition should parse");
+    let syntax = crate::support::with_constructor_axioms(
+        parse_definition(source).expect("definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// Ruling a8, case (d), decided by kk:t818-kore-anywhere-apart's row `kore-anywhere-apart`: a
+/// free constructor against an application of `wrap` or `into` at which no equation applies.
+/// The congruence the anywhere equations generate relates no such normal form to a
+/// constructor's term (`collapse` relates `wrap` terms alone, `into` relates `into(s(n))` to
+/// `addr(n)` and nothing to `into(z)`), so under the row's default `congruence-apart` the two
+/// share no element; under `written-only` they may. Outside every run the match is left open on
+/// the row; a default run refutes it and records `congruence-apart`.
+fn assert_decided_by_anywhere_row(result: impl Fn() -> MatchResult, context: &str) {
+    let open = result();
+    assert!(
+        crate::support::open_on_anywhere_row(&open),
+        "{context}, outside a run: {open:?}"
+    );
+    let scope = crate::support::default_run();
+    let refuted = result();
+    assert!(
+        matches!(refuted, MatchResult::Failed(_)),
+        "{context}, default run: {refuted:?}"
+    );
+    assert!(
+        scope.readings().contains(&crate::support::CONGRUENCE_APART),
+        "{context}: {:?}",
+        scope.readings()
+    );
 }
 
 /// The KORE text of [`definition_with`].
@@ -206,10 +240,14 @@ fn instance_normal_anywhere_applications_are_decided() {
     );
 }
 
-/// `into(s(X))` equals `addr(X)`, so a different rigid pattern head does not refute it; an
-/// application no equation rewrites keeps its own head.
+/// `into(s(X))` equals `addr(X)`, so a different constructor pattern head does not refute it:
+/// the equation decides the head's value (ruling a8, case (a)). At an application no equation
+/// rewrites, `into(z)` or `wrap(s(s(X)))`, no sentence states the anywhere production's value
+/// apart from `addr`'s by a written axiom, and the absence of an applicable equation states
+/// nothing: case (d), which kk:t818-kore-anywhere-apart's row decides (refuted under its default
+/// `congruence-apart`, [`assert_decided_by_anywhere_row`]).
 #[test]
-fn a_different_pattern_head_refutes_only_an_instance_normal_application() {
+fn a_different_constructor_head_is_decided_by_the_anywhere_row_against_a_normal_application() {
     for mode in MODES {
         let result = nested(mode, "addr{}(z{}())", "into{}(s{}(X:SortNat{}))");
         assert!(
@@ -218,10 +256,9 @@ fn a_different_pattern_head_refutes_only_an_instance_normal_application() {
         );
     }
     for subject in ["into{}(z{}())", "wrap{}(s{}(s{}(X:SortNat{})))"] {
-        let result = matching(MatchMode::Rewrite, "addr{}(z{}())", subject);
-        assert!(
-            matches!(result, MatchResult::Failed(_)),
-            "{subject}: {result:?}"
+        assert_decided_by_anywhere_row(
+            || matching(MatchMode::Rewrite, "addr{}(z{}())", subject),
+            subject,
         );
     }
 }
@@ -277,9 +314,12 @@ fn equation_matching_compares_arguments_by_value_and_the_root_as_written() {
 }
 
 /// Equation matching reads the ground pattern `wrap(z)` of `fhit`, a normal form (`collapse`
-/// rewrites only `wrap(s(z))`), as the value it denotes, as it reads an equal subject: another
-/// root refutes it in either orientation. An implication pattern stays read up to equations
-/// (Q7), and `wrap(s(z))`, which `collapse` rewrites, is no normal form to read.
+/// rewrites only `wrap(s(z))`), as the value it denotes, as it reads an equal subject: against
+/// a constructor root it is read in either orientation as an anywhere application no equation
+/// rewrites, ruling a8's case (d), which kk:t818-kore-anywhere-apart's row decides apart from
+/// `addr(z)` and `done` ([`assert_decided_by_anywhere_row`]). An implication pattern stays read up to
+/// equations (Q7), and `wrap(s(z))`, which `collapse` rewrites, is no normal form to read: the
+/// equation decides it (case (a)).
 #[test]
 fn equation_matching_reads_a_ground_normal_form_pattern_as_its_value() {
     for (pattern, subject) in [
@@ -287,10 +327,9 @@ fn equation_matching_reads_a_ground_normal_form_pattern_as_its_value() {
         ("f{}(addr{}(z{}()))", "f{}(wrap{}(z{}()))"),
         ("f{}(wrap{}(z{}()))", "f{}(done{}())"),
     ] {
-        let result = matching(MatchMode::Evaluate, pattern, subject);
-        assert!(
-            matches!(result, MatchResult::Failed(_)),
-            "{pattern} against {subject}: {result:?}"
+        assert_decided_by_anywhere_row(
+            || matching(MatchMode::Evaluate, pattern, subject),
+            &format!("{pattern} against {subject}"),
         );
     }
     let result = nested(MatchMode::Implies, "wrap{}(z{}())", "addr{}(z{}())");
@@ -320,32 +359,38 @@ fn simplified(definition: &BackendDefinition, source: &str) -> Term {
 }
 
 /// A normal form the simplifier certified (its `evaluated` bit) keeps its head without the
-/// equation scan: rewrite matching refutes a different head on it, rewrite and implication
-/// matching refute different arguments, and a pattern variable binds through it, exactly as for
-/// the unsimplified instance-normal term.
+/// equation scan: rewrite and implication matching refute different arguments (`z` against
+/// `s(s(z))`, apart by the written F2), and a pattern variable binds through it, exactly as for
+/// the unsimplified instance-normal term. A different constructor head on it is ruling a8's case
+/// (d): certification says no equation applies, which states nothing of the value by itself;
+/// kk:t818-kore-anywhere-apart's row decides it ([`assert_decided_by_anywhere_row`]).
 #[test]
 fn a_certified_normal_form_is_decided_by_its_head_and_arguments() {
     let definition = definition();
     let subject = simplified(&definition, "wrap{}(s{}(s{}(z{}())))");
     assert!(subject.attributes().evaluated);
-    for mode in [MatchMode::Rewrite, MatchMode::Implies] {
-        let patterns: &[&str] = if mode == MatchMode::Rewrite {
-            &["wrap{}(z{}())", "addr{}(z{}())"]
-        } else {
-            &["wrap{}(z{}())"]
-        };
-        for pattern in patterns {
-            let result = match_terms_in_definition(
-                mode,
+    assert_decided_by_anywhere_row(
+        || {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
                 &definition,
-                &internal_term(&definition, pattern),
+                &internal_term(&definition, "addr{}(z{}())"),
                 &subject,
-            );
-            assert!(
-                matches!(result, MatchResult::Failed(_)),
-                "{mode:?} {pattern}: {result:?}"
-            );
-        }
+            )
+        },
+        "addr(z) against the certified wrap(s(s(z)))",
+    );
+    for mode in [MatchMode::Rewrite, MatchMode::Implies] {
+        let result = match_terms_in_definition(
+            mode,
+            &definition,
+            &internal_term(&definition, "wrap{}(z{}())"),
+            &subject,
+        );
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{mode:?}: {result:?}"
+        );
         assert_eq!(
             match_terms_in_definition(
                 mode,

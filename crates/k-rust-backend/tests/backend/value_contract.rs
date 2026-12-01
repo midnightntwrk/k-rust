@@ -42,6 +42,20 @@ fn definition(declarations: &str, axioms: &[String]) -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("the probe internalizes")
 }
 
+/// [`definition`] with kompile's F2/F3 for every constructor
+/// ([`crate::support::with_constructor_axioms`]): two constructors of one sort are apart by a
+/// written sentence, as in every kompiled text.
+fn kompiled_definition(declarations: &str, axioms: &[String]) -> BackendDefinition {
+    let source = format!(
+        "[] module MAIN {PRELUDE} {declarations} {} endmodule []",
+        axioms.join("\n")
+    );
+    let syntax = crate::support::with_constructor_axioms(
+        parse_definition(&source).expect("the probe parses"),
+    );
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the probe internalizes")
+}
+
 /// The equation `head(X0, ..., Xn) = right`, each `Xi` bound to `patterns[i]` of sort
 /// `sorts[i]`, with `requires` (a KORE predicate over the patterns' variables, or `\top`) and
 /// the axiom attributes `attributes`.
@@ -1650,6 +1664,15 @@ fn an_equation_on_a_hooked_symbol_agrees_with_the_hook_where_claims_are_kept() {
 // `functional`). Re-expected under the never-rigid ruling: `anywhere{}()` adds no sentence
 // (`kk:t490`), so no normal form of a plain head is a value apart from another one, and every
 // verdict that needs `h(1)` apart from `k()`, `h(2)` or `j(1)` is left open there.
+//
+// Every definition here takes kompile's F2/F3 ([`kompiled_definition`]), so `k()` and `k2()` are
+// apart by a written sentence (kk:t396 is not these tests' subject). Ruling a8: a constructor
+// against a non-constructor head is never kk:t396's; `h(1)` against `k()`, with no equation
+// deciding `h` there, is case (d). `h` (as `j`, `g` and `hb` below) heads no equation carrying
+// the axiom attribute `anywhere{}()`, so it is outside kk:t818-kore-anywhere-apart's scope (its
+// (7)), and the pair is withheld naming KK-KRUST-L3-UNSTATED-APARTNESS in every declaration,
+// the rigid one included. The rigid
+// readings these tests keep are between two equation-head normal forms.
 
 /// `k` and `k2` constructors of `A`; `h` and `j` plain `anywhere` value productions of `A` with
 /// no equation.
@@ -1739,7 +1762,7 @@ fn first_or_owise(declarations: &str, extra: &[String], pattern: &str) -> Backen
         r"\top{R}()",
         "owise{}()",
     ));
-    definition(declarations, &axioms)
+    kompiled_definition(declarations, &axioms)
 }
 
 /// Invariant 1 of K12, metamorphic: for two distinct ground normal forms `a` and `b`,
@@ -1749,7 +1772,8 @@ fn first_or_owise(declarations: &str, extra: &[String], pattern: &str) -> Backen
 /// the `owise` one gives `mk(2)` (losing precision on both sides would keep the answers equal,
 /// and fails here). With the plain heads only the pair of constructors is two values; at every
 /// pair holding an `h` or `j` application the first equation's match stays open in both
-/// directions, so neither equation applies and `f(b)` is returned as written.
+/// directions, so neither equation applies and `f(b)` is returned as written. `k()` against
+/// `h(1)` stays open with the rigid heads too (ruling a8, case (d)), symmetrically.
 #[test]
 fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer() {
     let h = |value: i64| format!("h{{}}({})", int(value));
@@ -1773,7 +1797,10 @@ fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer()
                 );
             }
             let constructors = left.starts_with('k') && right.starts_with('k');
-            let (expected_one, expected_other) = if rigid || constructors {
+            // One constructor against an `h` application: case (d), withheld.
+            let against_constructor = left.starts_with('k') != right.starts_with('k');
+            let (expected_one, expected_other) = if constructors || (rigid && !against_constructor)
+            {
                 let mk2 = simplified(&forward, &format!("mk{{}}({})", int(2)));
                 (mk2.clone(), mk2)
             } else {
@@ -1797,12 +1824,14 @@ fn exchanging_the_ground_value_of_a_pattern_and_of_the_query_changes_no_answer()
 }
 
 /// The reproducer of the item (FOLLOWUPS 2.2 "Value-claim precision limits", second bullet):
-/// `f(h(1)) = mk(1)` beside `f(X) = mk(2) [owise]`, where `h(1)` is a normal form other than
-/// `k()`, so `f(k())` fails the first equation and the `owise` one applies. The control writes
-/// the constructor `k2()` in the pattern. With the plain `h` the pattern `h(1)` is not refuted
-/// against `k()`, so `f(k())` is returned as written; the control is unchanged.
+/// `f(h(1)) = mk(1)` beside `f(X) = mk(2) [owise]` queried at `f(k())`. The control writes the
+/// constructor `k2()` in the pattern, apart from `k()` by the written F2, so the `owise`
+/// equation applies. Ruling a8 withdraws the item's refutation: `h(1)` is an application of an
+/// anywhere production at which no equation applies, which states nothing of its value, so the
+/// pattern against `k()` is case (d), withheld naming KK-KRUST-L3-UNSTATED-APARTNESS, with the
+/// rigid `h` as with the plain one, and `f(k())` is returned as written.
 #[test]
-fn an_equation_head_pattern_against_a_constructor_fails_to_match() {
+fn an_anywhere_head_pattern_against_a_constructor_is_withheld() {
     let mk2 = format!("mk{{}}({})", int(2));
     for (declarations, rigid) in GROUND_VALUE_DECLARATIONS {
         let control = first_or_owise(declarations, &[], "k2{}()");
@@ -1820,14 +1849,9 @@ fn an_equation_head_pattern_against_a_constructor_fails_to_match() {
                 .all(|pair| !pair.relevant()),
             "the definition has no relevant pair"
         );
-        let expected = if rigid {
-            simplified(&definition, &mk2)
-        } else {
-            unevaluated(&definition, "f{}(k{}())")
-        };
         assert_eq!(
             simplified(&definition, "f{}(k{}())"),
-            expected,
+            unevaluated(&definition, "f{}(k{}())"),
             "rigid {rigid}: f(k())"
         );
     }
@@ -1835,14 +1859,15 @@ fn an_equation_head_pattern_against_a_constructor_fails_to_match() {
 
 /// A left-hand side may name a ground subterm with a variable to reuse it on its right-hand side,
 /// `f(h(\and(1, G))) = mk(G)`: an instance of the conjunction is an instance of `1`, so with the
-/// rigid `h` the pattern denotes the one normal form `h(1)` and reads as it does written ground.
-/// With the plain `h` the pattern is neither refuted against `k()` nor decomposed against
-/// `h(1)`, so both queries are returned as written.
+/// rigid `h` the pattern denotes the one normal form `h(1)` and reads as it does written ground:
+/// `f(h(1))` is `mk(1)`. With the plain `h` the pattern is not decomposed against `h(1)`, so
+/// that query is returned as written. Against `k()` the pattern is ruling a8's case (d) with
+/// either `h` (no equation decides `h(1)`), withheld, so `f(k())` is returned as written.
 #[test]
 fn a_pattern_that_names_a_ground_subterm_reads_as_its_value() {
     let pattern = format!(r"h{{}}(\and{{SortInt{{}}}}({}, VarG:SortInt{{}}))", int(1));
     for (declarations, rigid) in GROUND_VALUE_DECLARATIONS {
-        let definition = definition(
+        let definition = kompiled_definition(
             declarations,
             &[
                 equation(
@@ -1867,8 +1892,9 @@ fn a_pattern_that_names_a_ground_subterm_reads_as_its_value() {
         );
         assert_rigid_heads(&definition, &["h"], rigid);
         for (query, value) in [("k{}()".to_owned(), 2), (format!("h{{}}({})", int(1)), 1)] {
+            let against_constructor = query.starts_with('k');
             let query = format!("f{{}}({query})");
-            let expected = if rigid {
+            let expected = if rigid && !against_constructor {
                 simplified(&definition, &format!("mk{{}}({})", int(value)))
             } else {
                 unevaluated(&definition, &query)
@@ -1885,12 +1911,14 @@ fn a_pattern_that_names_a_ground_subterm_reads_as_its_value() {
 /// A ground left-hand-side application whose normality the scan shows only through another
 /// recorded one. `b1` a constructor of `B`, `g` an `anywhere` value production of `B` with no
 /// equation, and the lemma `h(g(2)) = k()`: the scan of `h(b1())` meets the pattern `g(2)` against
-/// `b1()`, which only `g(2)`'s own token refutes. So with the rigid heads `h(b1())` is recorded in
-/// a round after `g(2)`, and `f(h(b1())) = mk(1)` fails on `f(k())` as the exchanged definition
-/// does. With the plain heads neither `hb(b1())` against `k()` nor `k()` against `hb(b1())` is
-/// refuted, so both queries are returned as written.
+/// `b1()`, which only `g(2)`'s own token refuted. Ruling a8 withdraws both refutations the old
+/// reading chained: `g(2)` against `b1()` and `hb(b1())` against `k()` are each an anywhere
+/// production at which no equation applies against a constructor, case (d), withheld naming
+/// KK-KRUST-L3-UNSTATED-APARTNESS. So with the rigid heads as with the plain ones neither
+/// `f(h(b1())) = mk(1)` on `f(k())` nor the exchanged definition is decided, and both queries
+/// are returned as written: the withhold is symmetric.
 #[test]
-fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value() {
+fn a_ground_pattern_normal_through_another_recorded_pattern_is_withheld_against_a_constructor() {
     for (ground_values, rigid) in GROUND_VALUE_DECLARATIONS {
         // `g` and `hb` declared as `h` is in `ground_values`: plain, `functional{}()` alone, or
         // `functional{}()` with the one-value sentence.
@@ -1924,15 +1952,10 @@ fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value()
         assert_rigid_heads(&forward, &["g", "hb"], rigid);
         let forward_query = "f{}(k{}())";
         let backward_query = format!("f{{}}({normal})");
-        let (expected_forward, expected_backward) = if rigid {
-            let mk2 = simplified(&forward, &format!("mk{{}}({})", int(2)));
-            (mk2.clone(), mk2)
-        } else {
-            (
-                unevaluated(&forward, forward_query),
-                unevaluated(&backward, &backward_query),
-            )
-        };
+        let (expected_forward, expected_backward) = (
+            unevaluated(&forward, forward_query),
+            unevaluated(&backward, &backward_query),
+        );
         assert_eq!(
             simplified(&forward, forward_query),
             expected_forward,
@@ -1954,7 +1977,8 @@ fn a_ground_pattern_normal_through_another_recorded_pattern_reads_as_its_value()
 /// with no equation. For two distinct ground normal forms `a` and `b` of the rigid heads, the
 /// predicate `\equals(fp(b), Z)` under the lemma written with `a`, and the exchanged pair, both
 /// reach the second lemma. With the plain heads the first lemma's match stays open, so neither
-/// lemma applies and neither direction is `\bottom`.
+/// lemma applies and neither direction is `\bottom`; so does `k()` against `h(1)` with either
+/// head (ruling a8, case (d), withheld as KK-KRUST-L3-UNSTATED-APARTNESS).
 #[test]
 fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
     let lemma = |pattern: &str, result: &str, priority: u32| {
@@ -1996,7 +2020,7 @@ fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
                 lemma(pattern, r"\top{Q}()", 40),
                 lemma("VarY:SortA{}", r"\bottom{Q}()", 60),
             ];
-            let definition = definition(&declarations, &axioms);
+            let definition = kompiled_definition(&declarations, &axioms);
             assert_eq!(definition.predicate_simplification_theory().len(), 2);
             assert_rigid_heads(&definition, &["h", "j"], rigid);
             definition
@@ -2004,10 +2028,11 @@ fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
         for (left, right) in &pairs {
             let one = query(&definition(left), right);
             let other = query(&definition(right), left);
-            // Rigid: both directions reach the second lemma. Plain: no lemma applies, and the
-            // equality is kept.
+            // Rigid: both directions reach the second lemma, but for a constructor against an
+            // `h` application (case (d)). Plain: no lemma applies, and the equality is kept.
+            let against_constructor = left.starts_with('k') != right.starts_with('k');
             let expected = |answer: &Predicate| {
-                if rigid {
+                if rigid && !against_constructor {
                     *answer == Predicate::False
                 } else {
                     matches!(answer, Predicate::Equals(..))
@@ -2030,10 +2055,12 @@ fn a_predicate_lemma_reads_a_ground_normal_form_in_its_terms_as_its_value() {
 /// and to `\bottom` by the second one, at a lower priority, which applies only where the first one
 /// fails to match. For two distinct ground normal forms `a` and `b`, the predicate
 /// `\equals(b, Z)` under the lemma written with `a`, and the exchanged pair, both reach the second
-/// lemma: `k()` is a constructor, and with the rigid heads `h(1)` and `j(1)` are certified normal
-/// forms of two equation heads, so each pair is two distinct values. With the plain heads each
-/// pair holds a plain-head application, whose first-lemma match stays open, so neither direction
-/// is `\bottom`.
+/// lemma: with the rigid heads `h(1)` and `j(1)` are certified normal forms of two equation
+/// heads, so the pair is two distinct values. `k()` against `h(1)` is a constructor against an
+/// anywhere production no equation decides, ruling a8's case (d), withheld as
+/// KK-KRUST-L3-UNSTATED-APARTNESS with either head. With the plain heads each pair holds a
+/// plain-head application, whose first-lemma match stays open, so neither direction is
+/// `\bottom`.
 #[test]
 fn a_predicate_lemma_term_that_is_a_ground_normal_form_is_read_as_its_value() {
     let lemma = |pattern: &str, result: &str, priority: u32| {
@@ -2069,7 +2096,7 @@ fn a_predicate_lemma_term_that_is_a_ground_normal_form_is_read_as_its_value() {
                 lemma(pattern, r"\top{Q}()", 40),
                 lemma("VarY:SortA{}", r"\bottom{Q}()", 60),
             ];
-            let definition = definition(declarations, &axioms);
+            let definition = kompiled_definition(declarations, &axioms);
             assert_eq!(definition.predicate_simplification_theory().len(), 2);
             assert_rigid_heads(&definition, &["h", "j"], rigid);
             definition
@@ -2077,10 +2104,11 @@ fn a_predicate_lemma_term_that_is_a_ground_normal_form_is_read_as_its_value() {
         for (left, right) in &pairs {
             let one = query(&definition(left), right);
             let other = query(&definition(right), left);
-            // Rigid: both directions reach the second lemma. Plain: no lemma applies, and the
-            // equality is kept.
+            // Rigid: both directions reach the second lemma, but for a constructor against an
+            // `h` application (case (d)). Plain: no lemma applies, and the equality is kept.
+            let against_constructor = left.starts_with('k') != right.starts_with('k');
             let expected = |answer: &Predicate| {
-                if rigid {
+                if rigid && !against_constructor {
                     *answer == Predicate::False
                 } else {
                     matches!(answer, Predicate::Equals(..))

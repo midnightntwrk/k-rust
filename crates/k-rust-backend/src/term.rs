@@ -352,6 +352,13 @@ impl StatedSymbolFacts {
     pub fn apart_from(&self, other: &str) -> bool {
         self.apart_from.contains(other)
     }
+
+    /// A sentence states the symbol apart from some other symbol (form F2): kompile writes one
+    /// for every pair of constructors of a sort, a hand-written text without them none.
+    #[must_use]
+    pub fn states_some_apartness(&self) -> bool {
+        !self.apart_from.is_empty()
+    }
 }
 
 /// What the declaration and identifying axioms imply about applications, computed by [`SymbolAttributes::head_role`].
@@ -517,6 +524,13 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// The symbol heads the left side of an equation that carries the axiom attribute
+    /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
+    /// every such equation it heads has no requires clause: the scope of
+    /// kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` (its (7)). Read by
+    /// [`Self::anywhere_production`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) anywhere_equated: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -591,6 +605,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            anywhere_equated: false,
         }
     }
 }
@@ -626,6 +641,7 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            anywhere_equated: false,
         }
     }
 
@@ -1071,6 +1087,24 @@ impl SymbolAttributes {
         self.constructor_equated
     }
 
+    /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
+    /// declared with neither `function{}()` nor `constructor{}()`, an equation head
+    /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
+    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause
+    /// (`anywhere_equated`). The declaration's `anywhere{}()` is not the key: it states nothing
+    /// (kk:t490-anywhere-symbol-attribute). Under the row's default `congruence-apart` (K's
+    /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
+    /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
+    /// shares no element with a free constructor's application of its sort; the matcher reads
+    /// the row where a refutation rests on it.
+    #[must_use]
+    pub(crate) fn anywhere_production(&self) -> bool {
+        self.anywhere_equated
+            && !self.declared_function
+            && !self.declared_constructor
+            && self.head_role() == HeadRole::EquationHead
+    }
+
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
     /// denotes a value apart from every other normal form, so its root and arguments decide
     /// equality. The role is operational (the head's equations fire, the critical-pair check
@@ -1159,6 +1193,8 @@ impl SymbolAttributes {
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.
             constructor_equated: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            anywhere_equated: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -3810,6 +3846,14 @@ pub(crate) fn rigid_apart_skeleton_walk<'t>(
                 else {
                     unreachable!("an application root is an application");
                 };
+                // Two keys of one skeleton are apart without a call only where no decomposition
+                // on the way rests on `constructor{}()` alone; such a key is decided pairwise,
+                // where the reading is asked
+                // (`head::ConstructorGround::decomposes_on_attribute_alone`).
+                if head::ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) {
+                    pending.clear();
+                    return None;
+                }
                 2_u8.hash(&mut hasher);
                 symbol.name.hash(&mut hasher);
                 sort_arguments.hash(&mut hasher);
@@ -4382,7 +4426,12 @@ pub(crate) fn key_header_walk(key: &Term) -> bool {
             TermKind::Injection { term, .. } => node = term,
             TermKind::Application {
                 symbol, arguments, ..
-            } if symbol.attributes.head_role() == HeadRole::FreeConstructor => {
+            } if symbol.attributes.head_role() == HeadRole::FreeConstructor
+                // A decomposition that rests on `constructor{}()` alone separates two keys of
+                // one skeleton only under a reading the header cannot record
+                // (`head::ConstructorGround::decomposes_on_attribute_alone`).
+                && !head::ConstructorGround::decomposes_on_attribute_alone(symbol, arguments) =>
+            {
                 match arguments.split_first() {
                     Some((first, others)) => {
                         pending.extend(others);
@@ -6311,7 +6360,9 @@ mod tests {
     /// without a rest and without a repeat is `ceil_free`, read from the items' summary: key
     /// cells `id(1)`, `id(2)`, alone, injected, or nested in another constructor. Keys of two
     /// constructors, of one constructor over two sorts, under an equation head (`anywhere`), or
-    /// holding a variable share none.
+    /// holding a variable share none. Each constructor's injectivity is written (form F3, as
+    /// kompile writes it); keys of a constructor whose injectivity rests on `constructor{}()`'s
+    /// reading alone share none either, so their pairs go to a decision that records it.
     #[test]
     fn keys_of_one_free_constructor_skeleton_share_a_header() {
         let map_definition = Arc::new(MapDefinition {
@@ -6326,16 +6377,24 @@ mod tests {
             list_sort: "Set".into(),
             set_kind: crate::term::SetSortKind::Library,
         });
-        let symbol = |name: &str, anywhere: bool| {
+        let unwritten = |name: &str| {
             let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
-            symbol.attributes = SymbolAttributes::constructor().with_anywhere(anywhere);
+            symbol.attributes = SymbolAttributes::constructor();
             Arc::new(symbol)
         };
-        let (id, jd, pair, tag) = (
+        let symbol = |name: &str, anywhere: bool| {
+            let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
+            symbol.attributes = SymbolAttributes::constructor()
+                .with_anywhere(anywhere)
+                .with_stated_facts(StatedSymbolFacts::new(false, true, BTreeSet::new()));
+            Arc::new(symbol)
+        };
+        let (id, jd, pair, tag, kd) = (
             symbol("id", false),
             symbol("jd", false),
             symbol("pair", false),
             symbol("tag", true),
+            unwritten("kd"),
         );
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), vec![], arguments)
@@ -6374,6 +6433,10 @@ mod tests {
             ),
             (
                 vec![apply(&tag, vec![int("1")]), apply(&tag, vec![int("2")])],
+                false,
+            ),
+            (
+                vec![apply(&kd, vec![int("1")]), apply(&kd, vec![int("2")])],
                 false,
             ),
             (

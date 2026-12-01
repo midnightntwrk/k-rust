@@ -15,7 +15,6 @@
 #![allow(dead_code)]
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use k_rust::kompile::CompileOptions;
@@ -43,8 +42,7 @@ pub fn validator_at(relative: &str, module: &str) -> &'static NativeValidator {
     cache
         .entry((relative.to_owned(), module.to_owned()))
         .or_insert_with(|| {
-            let baseline =
-                crate::support::load_path(&Path::new(crate::support::DIR).join(relative), module);
+            let baseline = crate::support::load_path(&crate::support::dir().join(relative), module);
             Box::leak(Box::new(NativeValidator::bind(
                 baseline,
                 CompileOptions::default(),

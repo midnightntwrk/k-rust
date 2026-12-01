@@ -33,7 +33,7 @@
   The sort row `INT.Int` (DOM 1196-1199, 1209-1210, 1215): every integer is a value of Int
   (`int_value`), two integers are two values (`int_inj`), nothing else is one (`int_only`); a sort
   has no argument list, so no key of `silentTable` (a list of symbols) is about it. The reader's
-  literal texts are at `reader_canonical` and `reader_other`.
+  literal texts are at `reader_other_lit`.
 
   The three rows `INT.shr`, `INT.shl`, `INT.log2` (`shiftRows`, the last section), none declared
   `total` (DOM 1269, 1270, 1304). The prose: "Compute the arithmetic right shift `>>Int` of two
@@ -184,17 +184,15 @@ theorem reader_canonical (i : Int) : intLit? (intRepr i) = some i := intLit?_int
 example : intLit? "0" = some 0 ∧ intLit? "12" = some 12 ∧ intLit? "-12" = some (-12) := by
   decide +kernel
 
-/-- Texts of DOM 1215's syntax that are not canonical (`+1`, `05`, `-0`) are not read: `intLit?`
-gives none, so `Parse.lit?` at Int gives none (`reader_other_lit`), which the reader of a `\dv`
-turns into the refusal `literal` (Parse.lean, `need (lit? …) .literal`): no value is given to it.
-Whether a kompiled text holds such a literal is not established here. -/
+/-- The inverse used to distinguish canonical output spellings in ModelDen.lean. -/
 theorem reader_other : intLit? "+1" = none ∧ intLit? "05" = none ∧ intLit? "-0" = none ∧
     intLit? "" = none := by
   decide +kernel
 
-theorem reader_other_lit : Parse.lit? Srt.int "+1" = none ∧ Parse.lit? Srt.int "05" = none ∧
-    Parse.lit? Srt.int "-0" = none := by
-  decide +kernel
+/-- INT-SYNTAX gives these spellings their signed base-ten values (t405 D). -/
+theorem reader_other_lit : Parse.lit? Srt.int "+1" = some (.int 1) ∧
+    Parse.lit? Srt.int "05" = some (.int 5) ∧ Parse.lit? Srt.int "-0" = some (.int 0) ∧
+    Parse.lit? Srt.int "" = none := by decide +kernel
 
 /-! ## The two divisions, by the property the prose names -/
 
@@ -1105,7 +1103,7 @@ theorem lib_pow_none (vs : List GroundTerm) : HookParams.lib.app intPow vs = non
 /-- info: 'KCore.HooksIntTest.covered_abs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms covered_abs
 
-/-- info: 'KCore.HooksIntTest.int_not_silent' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'KCore.HooksIntTest.int_not_silent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms int_not_silent
 
 /-- info: 'KCore.HooksIntTest.emod_rule' depends on axioms: [propext, Classical.choice, Quot.sound] -/

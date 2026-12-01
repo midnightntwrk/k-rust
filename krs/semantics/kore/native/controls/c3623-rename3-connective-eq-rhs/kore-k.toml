@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3623-rename3-connective-eq-rhs.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sort S, a constant a, f a function of one argument from S to S; a written sentence states
+#   that a has one value. The one equation is f(X) = \exists Z. X, Z an element variable of S that the
+#   body does not hold: kk:t312-eq-exists-unconfined (3)'s form (its p(X0) = \exists Z:S. X). The start is
+#   f(a).
+#   {a()}. By kk:t312-eq-exists-unconfined [ruling] (3) (settled), a binder over a variable of a sort with
+#   elements that the body does not hold adds no condition: S has an element in every model, so
+#   \exists Z. x denotes what x does, and the equation states f(x) = x at every element x of S. a denotes
+#   one element (its one-value sentence), so f(a) denotes it. No rewrite axiom stands, so the value is
+#   final (kk:t06-final-configuration). No open point is met: the end is {a()} whatever is started.
+#   What kore.k reaches. It evaluates f(a) by the equation and meets the right side's \exists, a
+#   connective ev does not read there: KK-WAVE0-S2-CONNECTIVE (formTicket, KDRENAME2; KK-EQ-S1 before),
+#   waived in FLOW.toml. A reader that read the binder as a condition no witness meets would end at no
+#   value of f(a).
+
+[inputs]
+DEF = { "$file" = "c3623-rename3-connective-eq-rhs.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3623-RENAME3-CONNECTIVE-EQ-RHS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

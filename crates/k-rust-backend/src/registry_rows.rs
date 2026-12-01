@@ -23,17 +23,10 @@ pub struct PendingRow {
     pub point: &'static str,
 }
 
-/// `STRING.string2int` of a text off `INT`'s syntax.
-pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
-/// `STRING.string2base` and `STRING.base2string` at a radix outside 2..36, or of a text off the
-/// radix's digit syntax.
-pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
-/// `BYTES.string2bytes` of a string holding a code point above 255.
-pub const STRING_TO_BYTES_WIDE_CHAR: &str = "string-to-bytes-wide-char";
 /// `BYTES.int2bytes` at a negative length.
 pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
 /// `FLOAT.root` at a degree of 0 or below, or an even degree of a negative value or `-0.0`.
@@ -93,20 +86,8 @@ pub const FLOAT_ROUNDING: &str = "float-rounding";
 /// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
-        name: STRING_TO_INT_OFF_SYNTAX,
-        point: "String2Int of a text off INT's syntax",
-    },
-    PendingRow {
-        name: RADIX_CONVERSION_OFF_DOMAIN,
-        point: "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax",
-    },
-    PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
         point: "decodeBytes of a byte sequence its encoding does not decode",
-    },
-    PendingRow {
-        name: STRING_TO_BYTES_WIDE_CHAR,
-        point: "String2Bytes of a string holding a code point above 255",
     },
     PendingRow {
         name: INT_TO_BYTES_NEGATIVE_LENGTH,
@@ -200,8 +181,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
 /// default table's entries that declare the class).
 fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
-        "STRING.string2int" => STRING_TO_INT_OFF_SYNTAX,
-        "STRING.string2base" | "STRING.base2string" => RADIX_CONVERSION_OFF_DOMAIN,
         "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
@@ -395,10 +374,22 @@ mod tests {
             None
         );
         assert!(is_known_row(STRING_TO_TOKEN_NO_ELEMENT));
+        // Moved: STRING.string2int named the pending row string-to-int-off-syntax, and
+        // STRING.string2base and STRING.base2string the pending row radix-conversion-off-domain;
+        // both rows are gone (kk:t466-string-int-conversions-off-syntax and
+        // kk:t173-string2base-sign settle their points: no value off the stated domains, no
+        // class), so the three hooks name none.
+        for hook in [
+            "STRING.string2int",
+            "STRING.string2base",
+            "STRING.base2string",
+        ] {
+            assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
+        }
+        for name in ["string-to-int-off-syntax", "radix-conversion-off-domain"] {
+            assert!(!is_known_row(name), "{name}");
+        }
         for (hook, expected) in [
-            ("STRING.string2int", STRING_TO_INT_OFF_SYNTAX),
-            ("STRING.string2base", RADIX_CONVERSION_OFF_DOMAIN),
-            ("STRING.base2string", RADIX_CONVERSION_OFF_DOMAIN),
             ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
             ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
         ] {

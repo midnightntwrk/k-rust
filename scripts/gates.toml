@@ -579,7 +579,7 @@ paths = ["@krust", "@krs-native", "@krs-harness", "@krs-ports", '^krs/semantics/
 # The native kore.k flow's document checks (krs/semantics/kore/native/check-documents.sh): every
 # case document is the one its stated end and krust's kcompile of kore.k give (tools/expect.ts,
 # bun and node), every mutation's premises are listed and every premise broken (premises.ts),
-# N3.json and N1.json are current (n3.ts, n1.ts), and parse-cases.sh exits 0. It builds krust and
+# N3.json is current (n3.ts), n1 runs with N1.json's staleness reported (n1.ts), and parse-cases.sh exits 0. It builds krust and
 # a debug napi binding into target/kore-native-documents, so krust's sources, the binding's crates,
 # and the documents and tools the checks read owe it. n1 and n3 read the kompiled caches under
 # /artifacts (their READMEs), which no commit holds, and the build uses the host's Nix and npm
@@ -612,10 +612,11 @@ paths = [
 # gates, `KRUST_GATE_Z3=system` linking the Z3 the build environment provides) and the portable
 # one (`--portable`).
 [[gate]]
-# kink's per-change tier: light and kink in one run, both solver profiles.
+# kink's per-change tier: light and kink in one run, both solver profiles, after `lint` (tier
+# membership and the input sets' triggers and terms, kink/.config/kink-tiers.toml).
 name = "kink"
 run = "certification"
-command = "kink/scripts/kink-tier.py run gate --measure && kink/scripts/kink-tier.py run gate --portable --measure"
+command = "kink/scripts/kink-tier.py lint && kink/scripts/kink-tier.py lint --portable && kink/scripts/kink-tier.py run gate --measure && kink/scripts/kink-tier.py run gate --portable --measure"
 paths = ["@kink"]
 
 [[gate]]

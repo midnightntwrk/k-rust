@@ -197,7 +197,8 @@
 //!
 //! A `killed` record of the outcome store keeps its evidence, and serves it in place of a
 //! recomputation, so the tier-1 context must name every input of the document. The ends are the
-//! record's own; kink's build (`kink_build`, the running executable) fixes the renderer's code;
+//! record's own; kink's code (`evaluation`, `crate::evaluation`, which digests the executable whenever a front
+//! end's renderer may be in use) fixes the renderer's code;
 //! the execution digest names the K definition, up to positions. A front end's documents can
 //! depend on more than that K: the krs front end names cells, constructors and fields by the
 //! Definition IR's Rust names, and a constructor's field names never reach the K it emits. So
@@ -258,8 +259,8 @@ pub trait EndRenderer {
     fn format(&self) -> &'static str;
 
     /// Every input of the documents [`Self::difference`] writes besides the ends, the K
-    /// definition the execution digest names (up to positions) and the running executable
-    /// (`kink_build`), as a JSON value that differs whenever such an input does (module
+    /// definition the execution digest names (up to positions) and the code (`evaluation`, which
+    /// digests the running executable in a front end's process), as a JSON value that differs whenever such an input does (module
     /// documentation, "The format of the evidence"); `null` when there is none. It enters the
     /// tier-1 context with the format, so a stored document is served only where this renderer
     /// would write it again.

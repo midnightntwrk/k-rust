@@ -221,10 +221,12 @@ async function replayTranscript(transcript: Transcript, def: string, pgm: string
 // Two answer cells are one term: each K text read back by the binding, compared as KAST.
 const sameCell = (left: string, right: string) =>
   binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
-// A kompiled case's end is at its top cell's sort, the start's, at the module CASE.
+// A kompiled case's end is at its top cell's sort, the start's, at the module CASE; it is the end
+// of the start `pgm` (the run's PGM), whose free variables its normal form keeps.
 const TOP = { module: "CASE", sort: JSON.stringify({ tag: "SortApp", name: "SortGeneratedTopCell", args: [] }) };
-const doneOf = (def: string, ...finals: string[]) =>
-  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), TOP, finals.map((name) => ({ text: fixture(name) }))).text;
+const startOf = (pgm: string) => binding.parseKoreNative(pgm).json;
+const doneOf = (def: string, init: string, ...finals: string[]) =>
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), { ...TOP, start: startOf(fixture(init)) }, finals.map((name) => ({ text: fixture(name) }))).text;
 const cell = (a: Answer) => {
   if (a.end !== "final") throw new Error(`the answer is ${JSON.stringify(a)}, not final`);
   return a.cells.answer;
@@ -234,15 +236,15 @@ describe("a final answer", () => {
   test.skipIf(!definitions.c100)("c100: one final, ok(1), from simplify's start", async () => {
     const { answer, premise } = await replay("c100", definitions.c100!, fixture("c100.init.kore"));
     expect(answer.readings).toEqual([START_READING]);
-    expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
+    expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.init.kore", "c100.final.kore"))).toBe(true);
     expect(premise?.start_by).toBe("simplify");
     expect(premise?.init.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   test.skipIf(!definitions.c49)("c49: the two finals, b(..) and c(\"ac\")", async () => {
     const { answer } = await replay("c49", definitions.c49!, fixture("c49.init.kore"));
-    expect(sameCell(cell(answer), doneOf(definitions.c49!, "c49.final-1.kore", "c49.final-2.kore"))).toBe(true);
-    expect(sameCell(cell(answer), doneOf(definitions.c49!, "c49.final-1.kore"))).toBe(false);
+    expect(sameCell(cell(answer), doneOf(definitions.c49!, "c49.init.kore", "c49.final-1.kore", "c49.final-2.kore"))).toBe(true);
+    expect(sameCell(cell(answer), doneOf(definitions.c49!, "c49.init.kore", "c49.final-1.kore"))).toBe(false);
   });
 
   test.skipIf(!definitions.c21)("c21: finals holding Maps", async () => {
@@ -257,7 +259,7 @@ describe("a final answer", () => {
     if (answer.end !== "final") throw new Error(`the answer is ${JSON.stringify(answer)}, not final`);
     expect(answer.metrics).toEqual({ ...formMetrics(form), [FINALS_UNDER_PREDICATE]: 0 });
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
-    const fromStart = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c111.def), { module: c111.module, sort }, [{ text: c111.pgm }]).text;
+    const fromStart = doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c111.def), { module: c111.module, sort, start: startOf(c111.pgm) }, [{ text: c111.pgm }]).text;
     expect(sameCell(answer.cells.answer, fromStart)).toBe(true);
   });
 
@@ -265,11 +267,12 @@ describe("a final answer", () => {
     const dir = path.resolve(native, "../cases/c08-undef-rhs-blocks");
     const def = fs.readFileSync(path.join(dir, "definition.kompile-7.1.337-haskell.kore"), "utf8");
     const form = formRewrites(binding, def) as Form;
-    const { answer } = await replay("c08-undef-rhs-blocks", def, fs.readFileSync(path.join(dir, "start.kore"), "utf8"), "CASE", form);
+    const pgm = fs.readFileSync(path.join(dir, "start.kore"), "utf8");
+    const { answer } = await replay("c08-undef-rhs-blocks", def, pgm, "CASE", form);
     expect(answer.readings).toEqual([START_READING]);
     expect(answer.assumes).toBeUndefined(); // a kompiled text: nothing marked
     // The end with no final, built by finals-answer.mts from no finals.
-    expect(sameCell(cell(answer), doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), TOP, []).text)).toBe(true);
+    expect(sameCell(cell(answer), doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), { ...TOP, start: startOf(pgm) }, []).text)).toBe(true);
   });
 
   // Recorded with the binding at 26bfc65106, whose markFreeConstructors adds constructor, functional
@@ -281,7 +284,7 @@ describe("a final answer", () => {
     const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls", id, "end.toml"), "utf8")) as { end: { finals?: string[] }[]; default_end?: { finals: string[] } };
     const finals = end.end[0].finals ?? end.default_end!.finals;
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
-    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort }, finals.map((text) => ({ text }))).text };
+    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort, start: startOf(c.pgm) }, finals.map((text) => ({ text }))).text };
   };
 
   test("c703, marked: r1's right side is \\bottom, so the start's step is vacuous and the end is the control's {}", async () => {
@@ -317,7 +320,7 @@ describe("a final answer", () => {
     const search = transcript.find((e) => e.call === "search")!.reply as SearchReply;
     const solutions = JSON.parse(binding.searchSolutionsNative(binding.parseKoreNative(search.output!).json, "X")) as { configuration: unknown; predicate: unknown }[];
     const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
-    const done = (finals: string[]) => doneAnswer(binding, koreK(), object, { module: c.module, sort }, finals.map((json) => ({ json }))).text;
+    const done = (finals: string[]) => doneAnswer(binding, koreK(), object, { module: c.module, sort, start: startOf(c.pgm) }, finals.map((json) => ({ json }))).text;
     return { answer, executed: backend.executed, solutions, done };
   };
 
@@ -768,5 +771,5 @@ test.skipIf(process.env.REFERENCE_K_DIRECT_LIVE !== "1" || !definitions.c100)("l
   const r = run(request("kink-implementation/6", fs.readFileSync(def, "utf8"), fixture("c100.init.kore"), "CASE"));
   expect(r.status).toBe(0);
   const answer = JSON.parse(r.stdout) as Answer;
-  expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
+  expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.init.kore", "c100.final.kore"))).toBe(true);
 }, 300000);

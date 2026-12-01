@@ -405,7 +405,7 @@ theorem lit_unique_self (hl : LitsApart c = true) {s : Srt} (hs : c.lib.carrier 
         x ≠ Srt.kconfigVar → x ≠ Srt.string → x ≠ Srt.bytes → s ≠ x := by
       intro x h1 h2 h3 h4 h5 hx
       subst hx
-      rcases h with ((h | h) | h) | ⟨h | h, -⟩
+      rcases h with ((h | h) | ⟨h, -⟩) | ⟨h | h, -⟩
       · exact h3 h
       · exact h4 h
       · rw [h1] at h; cases h
@@ -517,7 +517,7 @@ theorem HypModelCore.dvSort (h : HypModelCore c) {s : Srt} {l : Lit} (hd : dvOK 
   | bool _ => simp only [dvOK_self hs] at hd; rw [beq_iff_eq.mp hd]; exact Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
   | tok t =>
     simp only [dvOK_self hs, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at hd
-    rcases hd with ((hd | hd) | hd) | ⟨hd | hd, -⟩
+    rcases hd with ((hd | hd) | ⟨hd, -⟩) | ⟨hd | hd, -⟩
     · rw [hd]; exact Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
     · rw [hd]; exact Nat.lt_of_lt_of_le (by decide) (Nat.le_add_right _ _)
     · exact h.litSorts (List.mem_append_left _ (List.contains_iff_mem.mp hd))

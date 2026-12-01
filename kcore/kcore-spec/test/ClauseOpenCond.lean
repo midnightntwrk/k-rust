@@ -195,7 +195,7 @@ theorem eval_f3 : Eval c 385 [.dv Srt.int (.int 3)] (some (.dv Srt.int (.int 3))
   .clause (σ := [(0, .dv Srt.int (.int 3)), (1, hole)]) lookupF (List.mem_singleton_self _)
     (fun i s hs => by
       match i, hs with
-      | 0, hs => cases (show some Srt.int = some s from hs); exact ⟨_, rfl, sortOf_int 3⟩
+      | 0, hs => cases (show some Srt.int = some s from hs); exact ⟨_, rfl, sortOf_int (c := c) 3⟩
       | 1, hs => cases (show some Srt.k = some s from hs); exact ⟨_, rfl, hole_sort⟩
       | _ + 2, hs => cases (show (none : Option Srt) = some s from hs))
     (.cons (.var rfl) .nil) (fun _ ht => by cases ht; exact req_true rfl) .top
@@ -241,7 +241,7 @@ theorem int_value {v : GroundTerm} (h : c.sortOf v = some Srt.int) : ∃ n, v = 
     | bool _ => simp only [dvOK, hs.2.2.2.1] at hok; exact absurd hok (by decide)
     | float _ _ _ => simp only [dvOK, hs.2.2.2.1, Bool.and_eq_true] at hok; exact absurd hok.1 (by decide)
     | tok _ =>
-      simp only [dvOK, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2, Bool.or_false,
+      simp only [dvOK, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2, Bool.false_and, Bool.or_false,
         Bool.or_eq_true, Bool.and_eq_true] at hok
       rcases hok with (hok | hok) | ⟨hok, -⟩
       · exact absurd hok (by decide)
@@ -385,7 +385,7 @@ theorem no_E (v : GroundTerm) : c.sortOf v ≠ some 33 := by
     | float _ _ _ => simp only [dvOK, hcs, Bool.and_eq_true, beq_iff_eq] at hd; exact absurd hd.1 (by decide)
     | tok t =>
       simp only [dvOK, hcs, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hd
-      rcases hd with ((hd | hd) | hd) | ⟨hd | hd, -⟩
+      rcases hd with ((hd | hd) | ⟨hd, -⟩) | ⟨hd | hd, -⟩
       · exact absurd hd (by decide)
       · exact absurd hd (by decide)
       · exact absurd hd (by decide +kernel)

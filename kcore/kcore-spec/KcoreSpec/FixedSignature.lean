@@ -515,9 +515,14 @@ structure Lib where
   ctors : List CtorSig := []
   /-- sorts hooked under their own name to a library sort with domain values: `(s, b)` -/
   carriers : List (Srt × Srt) := []
+  /-- Own token sorts declared with the KVAR.KVar hook (kk:t742). -/
+  kvarSorts : List Srt := []
   deriving Repr, DecidableEq, Inhabited
 
 namespace Lib
+
+/-- A locally numbered token sort with the KVar domain. -/
+def isKVar (l : Lib) (s : Srt) : Bool := decide (nRegSorts ≤ s) && l.kvarSorts.contains s
 
 /-- The library's constructors of sort KItem, which kompile places with `#KConfigValue` (they come
 from builtin modules named before `K-RUST-CONFIGURATION-VALUES`, `K-IO` for `#systemResult`). -/

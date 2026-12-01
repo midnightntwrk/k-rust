@@ -1,6 +1,6 @@
 //! CS-16 R1-R26: collection mutations through flow resolution and the campaign runner.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use kink_campaign::{
     Campaign, CampaignFailureKind, MutantStatus, OracleOutcome, ScheduleMode, TestRun, run_campaign,
@@ -23,8 +23,8 @@ struct Row {
 }
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 

@@ -18,8 +18,12 @@
 // zero-result-sign of `kk:t143-float-special-operands`, class `signed-zero`) and every quotient by
 // a zero (point zero-divisor, class `outside-domain`), so each of those baselines read a marked
 // value and was refused (`implementation-chosen-value`). Every row reaches the element it did.
-// kompile folds `fold`'s `0.1 +Float 0.2` into a literal, so no `FLOAT.add` application is left;
-// FLOATMIXED's sum of a binary32 and a binary64 literal is not folded, and its run is marked.
+// kompile folded `fold`'s `0.1 +Float 0.2` into a literal until k-rust FLOATBATCH; the sum is
+// inexact, the point `kk:t804-float-inexact-arithmetic` decided `nearest-even`, which the fold now
+// leaves to the run: the run computes the same element and records that reading.
+// FLOATMIXED's sum of a binary32 and a binary64 literal is not folded; since k-rust FLOATBATCH
+// its run records the decided reading `kk:t145-float-arith-two-formats#some-value` and leaves the
+// sum unevaluated, so whether `mpoint` applies is undecided and the baseline's end is unknown.
 module FLOATZERO-SYNTAX
   imports INT-SYNTAX
   imports FLOAT-SYNTAX
