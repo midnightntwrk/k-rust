@@ -23,8 +23,9 @@
 #   varies by valuation, and section 4b's split (rule [ng-split-verdict-varies]) takes section 5b's gate
 #   with the same arguments as rule [t423-condnf-var-split]: the no-junk sentence at D meets nothing of
 #   the fact's element closure and has a base (a), but c, a symbol of result sort D, is no generator, so
-#   rule [t423-condnf-nojunk-count] holds it as bearing and the ticket stands: kore.k answers the interim
-#   ticket of the run, which is not this end (FLOW.toml's waiver).
+#   rule [t423-condnf-nojunk-count] holds it as bearing and the ticket stands: kore.k answers the
+#   non-ground start's interim unsupported("KK-WAVE0-S2-NONGROUND"), which is not this end (FLOW.toml's
+#   waiver).
 #   What this control kills. The mutation ng-split-gate-dropped-taken (MUTATIONS.toml) drops section 5b's
 #   unread-sentence gate from rule [ng-split-verdict-varies]: taken, the split is made and the answer is
 #   c2093's list, found under W2's predicate and other under its \not, a value where the end is no model.

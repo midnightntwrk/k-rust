@@ -516,6 +516,46 @@ reason = "depends on c3981's waived expectation: taken, inj{E, D}'s one-value se
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-S2-NONGROUND"
+reason = "a, b and c each denote an element and are pairwise apart, and \\or{D}(a, b, \\bottom{D}()) makes c's elements a's or b's: the text has no model at every valuation of the start's variable and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and section 4b's split gate, section 5b's with the same arguments (rule ng-split-verdict-varies), holds the no-junk sentence as bearing (c is no generator, rule t423-condnf-nojunk-count), so the varying verdict is not split on and kore.k answers the non-ground start's KK-WAVE0-S2-NONGROUND"
+
+[[waiver]]
+check = "mutation"
+mutation = "ng-split-gate-dropped-taken"
+while_waived = ["native/controls/c3982-condnfgaps-ng-nojunk-three-apart-nomodel/kore-k.toml"]
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-S2-NONGROUND"
+reason = "depends on c3982's waived expectation: taken, section 4b splits with no gate on the unread sentences and c3982 answers c2093's list, found under W2's predicate and other under its \\not, a value against c3982's end nomodel and against kore.k's KK-WAVE0-S2-NONGROUND; wherever the gate keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3983-condnfgaps-ng-nojunk-exists-inst-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-S2-NONGROUND"
+reason = "\\or{D}(a, \\bottom{D}()), inj{E, D}'s one-value sentence and f(inj{E, D}(X)) = X make e1 and e2 share an element, which their apart axiom denies: the text has no model at every valuation of the start's variable and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and section 4b's split gate, section 5b's with the same arguments (rule ng-split-verdict-varies), holds the no-junk sentence as bearing (inj{E, D}'s one-value sentence is a read sentence at D at sort arguments, rule t423-condnf-nojunk-readforms), so kore.k answers the non-ground start's KK-WAVE0-S2-NONGROUND"
+
+[[waiver]]
+check = "mutation"
+mutation = "ng-split-readforms-dropped-taken"
+while_waived = ["native/controls/c3983-condnfgaps-ng-nojunk-exists-inst-nomodel/kore-k.toml"]
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-S2-NONGROUND"
+reason = "depends on c3983's waived expectation: taken, section 4b's gate is given no read sentences, the no-junk sentence at D is set aside and c3983 answers c2093's list, found under W2's predicate and other under its \\not, a value against c3983's end nomodel and against kore.k's KK-WAVE0-S2-NONGROUND; wherever the read-forms test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3984-condnfgaps-ctor-nojunk-at-s/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the no-junk sentence at S holds in both of c3985's models and decides nothing the step at d(k) reads, so the end is c3985's conditioned list, open on t400 (end.toml's argument); kore.k reads no no-junk sentence, and this one applies go, e and d, symbols of the split's terms, so it stays in section 5b's gate's List and bears (rule t423-condnf-unread): kore.k answers KK-WAVE0-L3-UNSTATED until it reads a no-junk sentence at the split's own sort (L3COND)"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
