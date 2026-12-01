@@ -540,7 +540,10 @@ pub enum ChosenClass {
     /// rangemap-choice-which-key, which an execution answers at the evaluator
     /// (`rangemap::chosen_key`).
     Item,
-    /// The result format of a Float operation over a binary32 and a binary64 operand.
+    /// The result format of a Float operation over a binary32 and a binary64 operand: today
+    /// only `minFloat` and `maxFloat` over two such operands neither of which they select (two
+    /// of one value, or two NaNs), where the value is one of the two and no text names which
+    /// (kk:t523-float-max-min (5)).
     FloatDestination,
     /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, which `fp.min` and `fp.max` leave open.
     SignedZero,
@@ -809,10 +812,12 @@ pub enum HookOutcome<'a> {
 ///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
 ///   an execution the class leaves the application unevaluated as defined.
 /// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
-///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
-///   rounded to some destination format, which no text names (`float::mixed_destination`, the
-///   reading the evaluator widens). (A hook of [`MIXED_FORMAT_HOOKS`] at two formats is no
-///   class: it is the open point float-arith-mixed-formats, a registry reading.)
+///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand neither of which the
+///   operation selects, two operands of one value or two NaNs: the value is one of the two, and
+///   no text names which, so neither which format (kk:t523-float-max-min (5);
+///   `float::mixed_destination`). Where the values differ the value is the selected operand
+///   itself, in its own format, no class (t523 (2)). (A hook of [`MIXED_FORMAT_HOOKS`] at two
+///   formats is no class: it is the open point float-arith-mixed-formats, a registry reading.)
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
 ///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
 ///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
@@ -6917,8 +6922,8 @@ mod tests {
             }
         }
         // An operand of a format the backend does not read is never read as binary64, whichever
-        // operand it is (`minFloat`, the class float-destination); a comparison with one is the
-        // same gap.
+        // operand it is (`minFloat`, whose value is one operand, kk:t523-float-max-min (2)); a
+        // comparison with one is the same gap.
         for (left, right) in [("1.0", "0.1p11x5"), ("0.1p11x5", "1.0")] {
             assert_uncomputed_format(
                 evaluate_hook("FLOAT.min", &[float_term(left), float_term(right)]),
@@ -8376,7 +8381,8 @@ mod tests {
     /// `minFloat` and `maxFloat` of `+0.0` and `-0.0`, in either order and one format, are left
     /// unspecified by their `smt-hook`s `fp.min` and `fp.max`: `signed-zero`. Two zeros of one
     /// sign, a zero beside another value, and a NaN beside a zero (the other operand) are
-    /// determined; two formats are `float-destination`.
+    /// determined; two zeros of two formats are `float-destination` (two operands of one value,
+    /// kk:t523-float-max-min (5)), and a zero beside a value of the other format is determined.
     #[test]
     fn min_and_max_of_the_two_zeros_are_signed_zero() {
         for (hook, left, right) in [
@@ -8421,6 +8427,10 @@ mod tests {
             chosen_class("FLOAT.min", &[float_term("0.0f"), float_term("-0.0")]),
             Some(ChosenClass::FloatDestination)
         );
+        assert_eq!(
+            chosen_class("FLOAT.min", &[float_term("0.0f"), float_term("1.0")]),
+            None
+        );
     }
 
     /// GAP A1: how many characters a `#read` returns is the file's, as the characters are: the
@@ -8454,8 +8464,9 @@ mod tests {
     /// Every class that is a hook's value is withheld outside an execution.
     #[test]
     fn every_value_class_is_withheld_in_proofs() {
-        let mixed = [float_term("0.1f"), float_term("2.0")];
-        // `minFloat` at two formats: `/Float` there is the point float-arith-mixed-formats.
+        let mixed = [float_term("2.0f"), float_term("2.0")];
+        // `minFloat` at two formats and one value, which no text selects
+        // (kk:t523-float-max-min (5)): `/Float` there is the point float-arith-mixed-formats.
         let mixed_value = evaluator_value("FLOAT.min", &mixed);
         let destination =
             chosen_value("FLOAT.min", &mixed, HookOutcome::Value(&mixed_value), false).unwrap();

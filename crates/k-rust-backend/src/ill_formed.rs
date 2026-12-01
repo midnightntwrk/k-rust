@@ -5,10 +5,10 @@
 //! Neither is refused, since K's text does not forbid writing one: the load names each (a host
 //! prints them as warnings), and evaluation treats them as before. The value of a hook of
 //! `builtin::MIXED_FORMAT_HOOKS` (the operations kk:t145-float-arith-two-formats names) at two
-//! formats is the registry's open point float-arith-mixed-formats (decided `some-value`); that
-//! of `minFloat` and `maxFloat` is class `float-destination`, which an execution marks where
-//! it takes k-rust's result format (`builtin::chosen_value`); the element of a literal outside its
-//! width is class
+//! formats is the registry's open point float-arith-mixed-formats (decided `some-value`).
+//! `minFloat` and `maxFloat` over two formats are not named: their declaration takes every pair
+//! of floats and their value is one of the operands (kk:t523-float-max-min (2)). The element of
+//! a literal outside its width is class
 //! `literal`, which an execution marks on every attempt of the sentence holding it
 //! (`crate::literal`). Only what the sentence's form shows is named: a literal's own text, and an
 //! application whose operands' formats are fixed by their form (`builtin::evident_mixed_formats`);
@@ -28,8 +28,9 @@ use crate::{
 /// What a sentence holds that the text does not type or bound.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IllFormed {
-    /// `hook`, one of `+Float`, `-Float`, `*Float`, `/Float`, `minFloat` and `maxFloat`, applied
-    /// (`application`) to operands whose forms fix the two different formats `left` and `right`.
+    /// `hook`, one of `builtin::MIXED_FORMAT_HOOKS` (`+Float`, `-Float`, `*Float`, `/Float`,
+    /// `%Float`, `^Float`, `atan2Float`), applied (`application`) to operands whose forms fix the
+    /// two different formats `left` and `right`.
     MixedFormats {
         hook: String,
         application: Term,

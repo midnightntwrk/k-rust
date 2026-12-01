@@ -579,7 +579,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
     // arm and the `zero_difference` disjunct (`mixed_destination`'s -> 884dd9d7 at FLOATBATCH, its
-    // early return at `MIXED_FORMAT_HOOKS`); -> adce228c at the decided String rows, the
+    // early return at `MIXED_FORMAT_HOOKS`; -> e6f440ba at k-rust's T523MINMAX, which names only
+    // the operands of one value or two NaNs, kk:t523-float-max-min (5): over two that differ
+    // the value is the selected operand, no class; still only `FLOAT.min` and `FLOAT.max`, so
+    // the derived list is unchanged); -> adce228c at the decided String rows, the
     // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
     // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
@@ -614,7 +617,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
             ),
             (
                 "float::mixed_destination",
-                "884dd9d74bf127dd0cf97a405efce98ab5181e2d44f5e11d7f54dc8d212a90e1".to_owned()
+                "e6f440ba6434b1e001c3ca0c61b6c0c9597807920a7233e6ce1071cf7ff38803".to_owned()
             ),
             (
                 "BinaryOperation::of",

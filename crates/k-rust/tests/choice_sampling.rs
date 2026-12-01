@@ -236,7 +236,10 @@ const CONSOLE: &[u8] = b"ABC";
 
 /// Programs whose run reads a value of the class.
 const POWER: &[Program] = &[
-    program("float-destination", PROBES, "mixed(0.1f)"),
+    // `minFloat(2.0f, 2.0)`: two operands of one value and two formats, of which no text
+    // selects one (kk:t523-float-max-min (5)); a seed takes the binary32 operand or the binary64
+    // one. (Moved from `mixed(0.1f)`, now a control: `minFloat(0.1f, 2.0)` is `0.1f`, t523 (2).)
+    program("float-destination", PROBES, "mixed(2.0f)"),
     program("signed-zero", PROBES, "mz(0.0)"),
     program("fresh-name", PROBES, "sub(lam(y, app(x, y)), 1, x)"),
     program("fresh-association", FRESH, "mk(3)"),
@@ -271,6 +274,7 @@ const CONTROLS: &[Program] = &[
     program("collection-member-order", PROBES, "keysOne(1)"),
     program("collection-member-order", PROBES, "choiceOne(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
+    program("float-destination", PROBES, "mixed(0.1f)"),
     // Moved from the probes, where it was the mark `nan-sign`: `signFloat` of a NaN is the
     // decided point nan-literal-sign, whose default `one-positive-nan` a default-mode run
     // records, no class, which no seed changes.

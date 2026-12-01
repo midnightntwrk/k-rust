@@ -463,13 +463,23 @@ module MAIN
 endmodule
 "#;
 
+/// Values an execution computes at run time from operands the rule binds, and marks.
+///
+/// `mixed(2.0f)` is `minFloat(2.0f, 2.0)`: two operands of one value and two formats, of which
+/// the sentences select no one, so which operand, and so which format, is the minimum is open
+/// (kk:t523-float-max-min (5)), class float-destination; the run takes k-rust's binary64 operand
+/// and marks it. The contrast `mixed(0.1f)` differs only in the values: `minFloat(0.1f, 2.0)` is
+/// `0.1f`, the operand itself, which t523 (2) states, and nothing marks it. (Moved: FLOATBATCH
+/// had pinned `mixed(0.1f)` as float-destination, k-rust's binary64 widening, which t523 does
+/// not leave open.)
 #[test]
 fn float_and_substitution_values_computed_at_run_time_are_marked() {
     assert_marked(
         VALUES,
-        "mixed(0.1f)",
+        "mixed(2.0f)",
         &[mark("FLOAT.min", "float-destination")],
     );
+    assert_marked(VALUES, "mixed(0.1f)", &[]);
     // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
     // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that
     // NaN is the decided point nan-literal-sign, recorded as `one-positive-nan`, no mark
@@ -552,7 +562,10 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
     for (program, row) in [
         // `minFloat` of the two zeros is the class signed-zero, whose row is signed-zero.
         ("mz(0.0)", "signed-zero"),
-        ("mixed(0.1f)", "float-destination"),
+        // `minFloat(2.0f, 2.0)`, two operands of one value, no text selecting one
+        // (kk:t523-float-max-min (5)), is the class float-destination, whose row is
+        // float-destination.
+        ("mixed(2.0f)", "float-destination"),
     ] {
         let (kore, initial) = compile(VALUES, program);
         let result = execute(&kore, &initial, ResultModalityOutput::PathSet);
