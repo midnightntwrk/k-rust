@@ -270,12 +270,26 @@ pub(super) fn no_width(operation: &str) -> BuiltinResult {
 /// (kk:t296-total-silent-hook's form): left unevaluated, defined at defined arguments, and no
 /// reading is taken. Where it is not, whether it has a value is kk:t468-rand-uuid-results' point
 /// (t823 (9)), read at `at` ([`undescribed_rest`]).
+///
+/// Where the totality rests on `functional{}()` alone and a strict run takes no reading of
+/// kk:t397-functional-attribute-alone, the run lacks that point first: t468's point is asked only
+/// under t397's readings other than `functional-axiom`, so the run stops at t397's point, at `at`,
+/// and asks nothing of t468 (a8's ruling, 2026-12-02; once a stop names a set of points, it is
+/// {t397, t468}).
 pub(super) fn no_width_conversion(
     operation: &str,
-    total: bool,
+    total: super::Totality,
     at: &Term,
 ) -> HookResult<BuiltinResult> {
-    if !total {
+    let stops = open_point::stops();
+    if !declared(total) {
+        if let Some(point) = open_point::stopped_since(&stops) {
+            return Err(super::BuiltinError::OpenPoint {
+                point,
+                term: at.clone(),
+            }
+            .into());
+        }
         return undescribed_rest(at);
     }
     Ok(unnamed(
@@ -324,7 +338,7 @@ fn integer(
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
         Some(MIntWidth::NoWidth) => {
-            return no_width_conversion("Int2MInt", declared(total), &arguments[0]);
+            return no_width_conversion("Int2MInt", total, &arguments[0]);
         }
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
@@ -358,7 +372,7 @@ fn bitwidth(arguments: &[Term], total: super::Totality) -> HookResult<BuiltinRes
     let result = match mint_width(&sort) {
         None => return Ok(BuiltinResult::NotApplicable),
         Some(MIntWidth::NoWidth) => {
-            return no_width_conversion("bitwidthMInt", declared(total), &arguments[0]);
+            return no_width_conversion("bitwidthMInt", total, &arguments[0]);
         }
         Some(MIntWidth::Bits(width)) => BuiltinResult::Value(int_term(BigInt::from(width))),
         Some(MIntWidth::Unrepresentable) => {
@@ -758,7 +772,7 @@ fn round(
     let target = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
         Some(MIntWidth::NoWidth) => {
-            return no_width_conversion("roundMInt", declared(total), &arguments[0]);
+            return no_width_conversion("roundMInt", total, &arguments[0]);
         }
         Some(_) => numeral_width(sort).expect("a numeral width"),
     };
@@ -766,7 +780,7 @@ fn round(
     // too: the operand is no machine integer K's text describes, so it is never read as one, and
     // the application at any operand of that sort is what [`no_width_conversion`] gives.
     if let Some(MIntWidth::NoWidth) = mint_width(&arguments[0].sort()) {
-        return no_width_conversion("roundMInt", declared(total), &arguments[0]);
+        return no_width_conversion("roundMInt", total, &arguments[0]);
     }
     let Some(word) = read_mint(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
@@ -911,9 +925,10 @@ mod tests {
     /// contrast differs only in the sort's width: at `MInt{SortFoo}`, which names none, the
     /// application is left unevaluated, defined at defined arguments exactly where the symbol is
     /// total (kk:t823-mint-no-width), so the strict run opens kk:t397's point there and, taking
-    /// no reading, does not hold the symbol total; where it is not, whether the application has a
-    /// value is kk:t468-rand-uuid-results' point (t823 (9), kk:t405-hook-attribute (14)), at
-    /// which the strict run stops.
+    /// no reading, stops there: whether the application has a value is
+    /// kk:t468-rand-uuid-results' point (t823 (9), kk:t405-hook-attribute (14)) only under t397's
+    /// readings other than `functional-axiom`, so t397's is the point the run lacks first, and
+    /// t468's is not asked (a8's ruling, 2026-12-02).
     #[test]
     fn a_functional_attribute_alone_is_read_only_where_the_machine_integer_answer_depends_on_it() {
         use crate::builtin::{Application, Totality};
@@ -937,13 +952,15 @@ mod tests {
         );
         assert_eq!(opened, None);
         let (result, opened) = bitwidth("SortFoo");
+        // The stop names t397's point alone until a stop can name a set of points (STOPSET);
+        // then it is {functional-attribute-meaning, random-and-uuid-results}.
         assert!(
             matches!(
                 &result,
                 Err(Unwind::Fail(error)) if matches!(
                     &**error,
                     BuiltinError::OpenPoint { point, .. }
-                        if *point == OpenPoint::RANDOM_AND_UUID_RESULTS
+                        if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
                 )
             ),
             "{result:?}"
