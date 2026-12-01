@@ -22,7 +22,10 @@
 #   literal; String2Int reads its string by the same Int decoder, so "07" is then off INT's syntax and
 #   s2i("07") has no value (t466 (5)'s kind): the c-term denotes nothing, the rule applies at go and
 #   gives it no successor (kk:t03-applied-rule-blocks, decided applied-blocks), and the end is {} against
-#   {c(7)}. native/controls/c39-h1-int-add-02 tells it apart only by its ticket.
+#   {c(7)} (AUDIT5, measured). At native/controls/c39-h1-int-add-02 the mutant answers
+#   undetermined("kk:t423-unstated-fact-conditional-end (7)") against the finals {c(3)} (AUDIT5,
+#   measured): no ticket, but an end the text's models do not give; this control kills it by a plain
+#   value, through a hook that reads its string as an Int literal.
 
 [inputs]
 DEF = { "$file" = "c4054-audit5-string2int-leading-zero.kore" }
