@@ -308,6 +308,19 @@ impl ConstructorCountAsks {
         }
     }
 
+    /// Whether nothing is owed.
+    #[must_use]
+    pub(crate) fn owes_nothing(self) -> bool {
+        !self.functional_axiom && !self.one_value
+    }
+
+    /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
+    /// `functional-axiom`, a reading of another parameter.
+    #[must_use]
+    pub(crate) fn owes_one_value_alone(self) -> bool {
+        self.one_value && !self.functional_axiom
+    }
+
     /// What both owe.
     #[must_use]
     pub(crate) fn join(self, other: Self) -> Self {
