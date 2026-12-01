@@ -127,9 +127,8 @@ use crate::{
         AppliedRule, IndeterminateReason, InitialDefinedness, Pattern, RemainderBranch,
         RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
         UndecidedStep, conjoins_bottom, initial_definedness, note_undefined_result,
-        path_trace::PathTrace, polled_phase,
-        predicates_truth, rewrite_step_restricted, rewrite_step_with_options,
-        simplify_result_pattern, stuck,
+        path_trace::PathTrace, polled_phase, predicates_truth, rewrite_step_restricted,
+        rewrite_step_with_options, simplify_result_pattern, stuck,
     },
     rule::Predicate,
     simplify::{

@@ -5982,7 +5982,10 @@ mod tests {
                     }),
                     readings,
                 )) => {
-                    assert!(detail.contains("kk:t814-float-max-min-zero (4)"), "{detail}");
+                    assert!(
+                        detail.contains("kk:t814-float-max-min-zero (4)"),
+                        "{detail}"
+                    );
                     assert!(readings.is_empty(), "{readings:?}");
                 }
                 other => panic!("min of the two zeros {mode:?}: {other:?}"),
