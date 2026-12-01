@@ -2480,7 +2480,7 @@ fn kast_text(term: &k_rust::kast::Term) -> String {
 /// of one K `String`, or `_Set_` of two sets; each id is decoded by k-rust's `String` reader.
 fn nomodel_ids(term: &k_rust::kast::Term) -> Vec<String> {
     fn items(term: &k_rust::kast::Term, ids: &mut Vec<String>) {
-        let k_rust::kast::Term::Apply { label, arguments } = term else {
+        let k_rust::kast::Term::Apply { label, arguments } = term.unannotated() else {
             panic!("{term:?} is no Set");
         };
         match (label.name.as_str(), arguments.as_slice()) {
@@ -2492,7 +2492,7 @@ fn nomodel_ids(term: &k_rust::kast::Term) -> Vec<String> {
             other => panic!("{other:?} is no Set"),
         }
     }
-    let k_rust::kast::Term::Apply { label, arguments } = term else {
+    let k_rust::kast::Term::Apply { label, arguments } = term.unannotated() else {
         panic!("{term:?} is no answer");
     };
     assert_eq!(label.name, "nomodel");
@@ -2515,14 +2515,21 @@ fn a_nomodel_answer_cell_is_the_set_of_its_entries() {
     assert_eq!(nomodel_ids(&one), ["kk:t100-ctor-unit"]);
     assert_eq!(
         kast_text(&one),
-        r#"nomodel(SetItem(#token("\"kk:t100-ctor-unit\"","String")))"#
+        r#"nomodel(`SetItem`(#token("\"kk:t100-ctor-unit\"","String")))"#
     );
     let two = nomodel_term(["kk:t9-b", "kk:t12-a"]).unwrap();
     assert_eq!(nomodel_ids(&two), ["kk:t12-a", "kk:t9-b"]);
     assert_eq!(
         kast_text(&two),
-        r#"nomodel(_Set_(SetItem(#token("\"kk:t12-a\"","String")),SetItem(#token("\"kk:t9-b\"","String"))))"#
+        r#"nomodel(`_Set_`(`SetItem`(#token("\"kk:t12-a\"","String")),`SetItem`(#token("\"kk:t9-b\"","String"))))"#
     );
+    // Each print reads back, by k-rust's KAST parser, as a term of the same print and ids.
+    for term in [&one, &two] {
+        let text = kast_text(term);
+        let read = k_rust::kast::parser::parse_term(&text).unwrap();
+        assert_eq!(kast_text(&read), text);
+        assert_eq!(nomodel_ids(&read), nomodel_ids(term));
+    }
     for same in [
         ["kk:t12-a", "kk:t9-b", "kk:t12-a"].as_slice(),
         ["kk:t9-b", "kk:t9-b", "kk:t12-a"].as_slice(),
