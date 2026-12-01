@@ -1174,6 +1174,16 @@ pub(crate) fn terms_apart(sorts: Option<&SortGraph>, left: &Term, right: &Term) 
     })
 }
 
+/// Whether [`terms_apart`] separates the two terms in the work's scope, its route's free
+/// constructor ground asked where a reading of kk:t396-ctor-attribute-alone gives it
+/// ([`ConstructorGround::separates`]): a reader that keeps only the yes or no, and not the
+/// route, never takes a separation that rests on `constructor{}()` alone unread, nor one the
+/// default `constructors-unless-equated` states nothing of.
+pub(crate) fn terms_apart_read(sorts: Option<&SortGraph>, left: &Term, right: &Term) -> bool {
+    terms_apart(sorts, left, right)
+        .is_some_and(|apart| ConstructorGround::separates(apart.constructor_ground()))
+}
+
 /// [`terms_apart`] without a reading: hookless literals decide nothing, and no point is answered
 /// (`Term::apart_reading_free`).
 pub(crate) fn terms_apart_reading_free(

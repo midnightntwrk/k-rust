@@ -41,9 +41,9 @@ pub use crate::collection_role::{
     CollectionKind, CollectionRole, RoleDeclaration, misfit as collection_role_misfit,
 };
 pub(crate) use bytes::constant_marks_part;
-pub(crate) use string::stated_no_value_entry;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
+pub(crate) use string::stated_no_value_entry;
 
 pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
@@ -949,9 +949,10 @@ pub fn chosen_value(
                 _ => None,
             }
         }
-        "JSON.json2string" => {
-            fires(ChosenClass::JsonText, matches!(outcome, HookOutcome::Value(_)))
-        }
+        "JSON.json2string" => fires(
+            ChosenClass::JsonText,
+            matches!(outcome, HookOutcome::Value(_)),
+        ),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
             float::root_outside_domain(arguments),
@@ -1452,6 +1453,7 @@ fn evaluate_with_context(
     let unread_pair = crate::term::head::unread_pair_mark();
     let constructor_unread = crate::open_point::constructor_unread_mark();
     let attribute_unread = crate::open_point::attribute_unread_mark();
+    let default_silent = crate::open_point::default_silent_mark();
     let stops = crate::open_point::stops();
     let outcome = evaluate_composed(
         hook,
@@ -1507,12 +1509,27 @@ fn evaluate_with_context(
                     .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
             })
     };
+    // Otherwise, the separation of two constructor-like values that the reading the work took,
+    // `constructors-unless-equated`, states nothing of where `no-confusion` states it
+    // (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01): under the
+    // reading taken, and recorded, the text leaves the value open there.
+    let open_under_reading =
+        unread_point.is_none() && crate::open_point::default_silent_since(default_silent);
+    let unread_point = unread_point
+        .map(|point| (point, "read by no reading"))
+        .or_else(|| {
+            open_under_reading.then_some((
+                crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                "whose reading constructors-unless-equated states nothing there",
+            ))
+        });
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and
-        // took none, did not leave the application unreduced for want of an evaluation: a
-        // strict run stops there, and work that withholds the point leaves the value open, as
-        // the text does.
-        BuiltinResult::NotApplicable if let Some(unread_point) = unread_point => {
+        // took none, or took one that states nothing there, did not leave the application
+        // unreduced for want of an evaluation: a strict run stops there, and work that withholds
+        // the point, or takes a reading that leaves it so, leaves the value open, as the text
+        // does.
+        BuiltinResult::NotApplicable if let Some((unread_point, why)) = unread_point => {
             if let Some(point) = crate::open_point::stopped_since(&stops) {
                 return Err(BuiltinError::OpenPoint {
                     point,
@@ -1521,9 +1538,7 @@ fn evaluate_with_context(
                 .into());
             }
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                detail: format!(
-                    "the value rests on the open point {unread_point}, read by no reading"
-                ),
+                detail: format!("the value rests on the open point {unread_point}, {why}"),
                 // Whether a value exists at all may rest on the reading too (a `Map`
                 // concatenation whose keys differ only in hookless literals has one under
                 // `distinct-elements` and none where two of them name one element), so neither
@@ -3436,11 +3451,56 @@ pub(crate) fn asked_once_settled<T>(
     answers: impl FnOnce(&T) -> bool,
     mut compute: impl FnMut() -> T,
 ) -> T {
+    // The answers of `constructors-unless-equated` where it states nothing
+    // (`open_point::default_silent_since`) stand only where their asks are recorded: dropped or
+    // asked again, they are forgotten.
+    let silent = crate::open_point::default_silent_mark();
     let (value, pending) = crate::open_point::provisionally(&mut compute);
-    if pending.is_empty() || !answers(&value) || pending.record() {
+    if pending.is_empty() {
         return value;
     }
+    if !answers(&value) {
+        crate::open_point::forget_default_silent_since(silent);
+        return value;
+    }
+    if pending.record() {
+        return value;
+    }
+    crate::open_point::forget_default_silent_since(silent);
     compute()
+}
+
+/// What `compare` decides of one pair, and whether, deciding nothing, it took
+/// `constructors-unless-equated` at a separation that reading states nothing of while
+/// `no-confusion` states it (`open_point::default_silent_since`,
+/// `head::ConstructorGround::DefaultStatesNothing`): such a pair is undecided under the
+/// reading taken, and decided apart under `no-confusion`. A decider over several pairs
+/// (`asked_once_settled`) that finds every other pair decided gives an answer open under the
+/// reading taken, which rests on it, so it is asked (ruling a8 2026-12-01); a pair undecided
+/// otherwise leaves the decider undecided asking nothing.
+pub(super) fn undecided_by_default_silence<T: Decided>(compare: impl FnOnce() -> T) -> (T, bool) {
+    let mark = crate::open_point::default_silent_mark();
+    let decision = compare();
+    let silent = !decision.decided() && crate::open_point::default_silent_since(mark);
+    (decision, silent)
+}
+
+/// A comparison's outcome, decided or not ([`undecided_by_default_silence`]).
+pub(super) trait Decided {
+    fn decided(&self) -> bool;
+}
+
+impl Decided for bool {
+    /// `true`: shown apart; `false` leaves the pair undecided.
+    fn decided(&self) -> bool {
+        *self
+    }
+}
+
+impl<T> Decided for Option<T> {
+    fn decided(&self) -> bool {
+        self.is_some()
+    }
 }
 
 /// Whether a hook's evaluation gives an answer: a value, `\bottom`, an effect, a failure, or the
@@ -4135,7 +4195,7 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
         && !left.holds_reading_pair_value()
         && !right.holds_reading_pair_value()
         && left.constructor_like_terms_separate(right))
-        || crate::definedness::terms_apart(sorts, left, right).is_some()
+        || crate::definedness::terms_apart_read(sorts, left, right)
 }
 
 /// A collection hook's `answer`, computed by term identity, where it rests on reading each of
@@ -4200,8 +4260,9 @@ fn equality_by_shape(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
         };
     }
     // Strict hook operands have values. Separate every pair the predicate layer separates,
-    // so `a ==K b` is never less decided than `\equals(a, b)`.
-    if crate::definedness::terms_apart(sort_graph, left, right).is_some() {
+    // so `a ==K b` is never less decided than `\equals(a, b)`, and on the ground the predicate
+    // layer reads (`definedness::terms_apart_read`).
+    if crate::definedness::terms_apart_read(sort_graph, left, right) {
         return Some(false);
     }
     evaluate_equality_by_roots(left, right, sort_graph)
@@ -5129,6 +5190,60 @@ mod tests {
         assert_eq!(evaluate_equality(&left, &pair("B", 1), None), None);
         assert_eq!(evaluate_equality(&left, &left, None), Some(true));
         assert_eq!(evaluate_equality(&pair("B", 2), &left, None), Some(false));
+    }
+
+    /// `KEQUAL` on `cell(a, a)` against `b`, where `cell` carries the unit law
+    /// (`SymbolAttributes::unit_law`): the default `constructors-unless-equated` states no
+    /// distinctness of `cell` (kk:t396 (11), ruling a8 2026-12-01), while `no-confusion` states
+    /// it, so the equality is open under the reading a default-mode run takes: the reading is
+    /// recorded and the application's value is left open at kk:t396's point, not uncomputed.
+    /// A strict run stops there. The contrast differs only in the binary constructor, `pair`,
+    /// which carries no unit law: `false` in either mode, reading nothing (kk:t396 (4)).
+    #[test]
+    fn equality_the_default_states_nothing_of_is_open_under_the_reading_taken() {
+        use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode};
+        use open_point_scopes::in_mode;
+        let s = Sort::simple("SortS");
+        let constant = |name: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(name, vec![], s)),
+                vec![],
+                vec![],
+            )
+        };
+        let (a, b) = (constant("a"), constant("b"));
+        let binary = |name: &str, unit_law: bool| {
+            let mut symbol = Symbol::constructor(name, vec![s, s], s);
+            symbol.attributes.unit_law = unit_law;
+            Term::application(Arc::new(symbol), vec![], vec![a.clone(), a.clone()])
+        };
+        let equality =
+            |left: Term| hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, b.clone()]);
+        let celled = equality(binary("cell", true));
+        let evaluated =
+            |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        match in_mode(ReadingMode::Default, || evaluated(&celled)) {
+            Ok((
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { point, .. }),
+                readings,
+            )) => {
+                assert_eq!(point, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+                assert_eq!(readings, [CONSTRUCTORS_UNLESS_EQUATED]);
+            }
+            other => panic!("default: {other:?}"),
+        }
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluated(&celled)),
+            Err(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
+        );
+        let paired = equality(binary("pair", false));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, || evaluated(&paired)),
+                Ok((BuiltinResult::Value(bool_term(false)), vec![])),
+                "{mode:?}"
+            );
+        }
     }
 
     /// `KEQUAL`'s `true` on two copies of a term holding a constructor no written sentence
@@ -8325,17 +8440,19 @@ mod tests {
         let c_one = apply(&c, vec![one.clone()]);
         let wrap_one = apply(&wrap, vec![one.clone()]);
         let certified_wrap_one = wrap_one.with_evaluated_mark_for_test();
-        // `c` and certified `wrap` have different fixed roots: they are apart, so the
-        // defined operands of the strict equality hook differ. Without the certificate,
-        // `wrap` may reduce to a value rooted at `c`, and the comparison stays undecided.
-        assert_eq!(
-            evaluate_equality(&c_one, &certified_wrap_one, None),
-            Some(false)
-        );
-        assert_eq!(
-            evaluate_equality(&certified_wrap_one, &c_one, None),
-            Some(false)
-        );
+        // `c` and certified `wrap` have different fixed roots: apart on the clash's ground,
+        // which no written sentence gives (`c`'s F2 names `c`, `d` and `k` only) and the
+        // apartness route grounds on `constructor{}()` alone (`ConstructorGround::AttributeOnly`),
+        // so the defined operands of the strict equality hook differ where the work takes
+        // kk:t396's default, and work outside a run withholds it (moved: the route's ground was
+        // not read, `definedness::terms_apart_read`). Without the certificate, `wrap` may reduce
+        // to a value rooted at `c`, and the comparison stays undecided.
+        for (left, right) in [(&c_one, &certified_wrap_one), (&certified_wrap_one, &c_one)] {
+            assert_eq!(evaluate_equality(left, right, None), None);
+            let _scope =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(evaluate_equality(left, right, None), Some(false));
+        }
         assert_eq!(evaluate_equality(&c_one, &wrap_one, None), None);
         assert_eq!(evaluate_equality(&wrap_one, &c_one, None), None);
         let base = vec![

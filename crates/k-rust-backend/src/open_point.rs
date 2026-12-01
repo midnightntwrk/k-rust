@@ -3101,13 +3101,17 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
 /// separation is not made in any scope, but that answer rests on the reading, so the point is
 /// asked as at any other ([`answer`]): default mode records it on the path, strict mode stops
 /// there. Taken, the reading decides nothing here, so an unread answer is counted as
-/// [`rests_on_constructors_unless_equated`]'s is, and a read one is not.
+/// [`rests_on_constructors_unless_equated`]'s is, and a read one is counted apart
+/// ([`default_silent_since`]): what the work left undecided there is open under the reading it
+/// took, so a hook that reduced nothing for that cause left its value open, not uncomputed.
 pub(crate) fn constructors_unless_equated_states_nothing() {
     let read = answer(
         OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
         &[CONSTRUCTORS_UNLESS_EQUATED],
     ) == Answer::Read;
-    if !read {
+    if read {
+        DEFAULT_SILENT.set(DEFAULT_SILENT.get().wrapping_add(1));
+    } else {
         ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
     }
 }
@@ -3116,6 +3120,29 @@ thread_local! {
     /// How many times work on this thread took no reading where it asked
     /// [`rests_on_constructors_unless_equated`]: it stopped there or withheld the decision.
     static ATTRIBUTE_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many times work on this thread took `constructors-unless-equated` where it states
+    /// nothing of the separation asked ([`constructors_unless_equated_states_nothing`]).
+    static DEFAULT_SILENT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the answers of [`constructors_unless_equated_states_nothing`] that took the
+/// reading on this thread so far ([`default_silent_since`]).
+pub(crate) fn default_silent_mark() -> u64 {
+    DEFAULT_SILENT.get()
+}
+
+/// Whether work on this thread took `constructors-unless-equated` at a separation it states
+/// nothing of since `mark` ([`default_silent_mark`]): what the work left undecided there is
+/// open under that reading, where `no-confusion` would decide it.
+pub(crate) fn default_silent_since(mark: u64) -> bool {
+    DEFAULT_SILENT.get() != mark
+}
+
+/// Forgets the answers counted since `mark` ([`default_silent_mark`]): provisional work whose
+/// asks were dropped unasked or asked again (`builtin::asked_once_settled`) took no reading
+/// that stands.
+pub(crate) fn forget_default_silent_since(mark: u64) {
+    DEFAULT_SILENT.set(mark);
 }
 
 /// A mark of the unread answers of [`rests_on_constructors_unless_equated`] on this thread so

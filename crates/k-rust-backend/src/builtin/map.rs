@@ -288,21 +288,36 @@ fn absent(
     // is compared with every entry, and `values_differ` reads the point. The key is absent only
     // where it differs from every entry: what one comparison reads is asked only once every
     // comparison has decided (`asked_once_settled`), so that an entry left undecided after it
-    // leaves the key's absence undecided asking nothing.
+    // leaves the key's absence undecided asking nothing. An entry left undecided only where the
+    // reading taken, `constructors-unless-equated`, states nothing of its separation from the key
+    // (`super::undecided_by_default_silence`) leaves the absence open under that reading, which
+    // is asked once every other entry is decided apart.
     rest.is_none()
         && super::asked_once_settled(
-            |absent: &bool| *absent,
+            |&(absent, silent): &(bool, bool)| absent || silent,
             || {
+                let compared = |entries: &mut dyn Iterator<Item = &(Term, Term)>| {
+                    let mut silent = false;
+                    for entry in entries {
+                        match super::undecided_by_default_silence(|| differs(entry)) {
+                            (true, _) => {}
+                            (false, true) => silent = true,
+                            (false, false) => return (false, false),
+                        }
+                    }
+                    (!silent, silent)
+                };
                 if key.attributes().constructor_like
                     && !(key.holds_reading_pair_value()
                         && entries.summary().extra.holds_reading_pair_key())
                 {
-                    entries.symbolic_keyed().all(differs)
+                    compared(&mut entries.symbolic_keyed())
                 } else {
-                    entries.iter().all(differs)
+                    compared(&mut entries.iter())
                 }
             },
         )
+        .0
 }
 
 /// The result map of `entries`, edited from a map argument's entries as the result's sorts
@@ -1064,23 +1079,41 @@ fn difference(
     };
     // Each binding is kept or removed; what one binding's decision reads (values or keys apart)
     // is asked only once every binding is decided (`asked_once_settled`): a binding left
-    // undecided after it leaves the difference undecided, asking nothing.
-    let Some(removed) = super::asked_once_settled(Option::is_some, || {
-        let mut removed = Vec::new();
-        for (index, (key, value)) in entries.iter().enumerate() {
-            let remove = match bound_at(right_entries, key).and_then(|at| right_entries.get(at)) {
-                Some((_, other)) if value == other => true,
-                Some((_, other)) if values_differ(sorts, value, other) => false,
-                Some(_) => return None,
-                None if absent(sorts, key, right_entries, right_rest) => false,
-                None => return None,
-            };
-            if remove {
-                removed.push(index);
+    // undecided after it leaves the difference undecided, asking nothing. A binding left
+    // undecided only where the reading taken, `constructors-unless-equated`, states nothing of a
+    // separation (`super::undecided_by_default_silence`) is kept, as `no-confusion` would keep
+    // it, to decide the others: where every other is decided, the difference is open under that
+    // reading, which is asked.
+    let (Some(removed), _) = super::asked_once_settled(
+        |(removed, silent): &(Option<Vec<usize>>, bool)| removed.is_some() || *silent,
+        || {
+            let mut removed = Vec::new();
+            let mut silent = false;
+            for (index, (key, value)) in entries.iter().enumerate() {
+                let (remove, silenced) =
+                    match bound_at(right_entries, key).and_then(|at| right_entries.get(at)) {
+                        Some((_, other)) if value == other => (Some(true), false),
+                        Some((_, other)) => super::undecided_by_default_silence(|| {
+                            values_differ(sorts, value, other).then_some(false)
+                        }),
+                        None => super::undecided_by_default_silence(|| {
+                            absent(sorts, key, right_entries, right_rest).then_some(false)
+                        }),
+                    };
+                match remove {
+                    Some(true) => removed.push(index),
+                    Some(false) => {}
+                    None if silenced => silent = true,
+                    None => return (None, false),
+                }
             }
-        }
-        Some(removed)
-    }) else {
+            if silent {
+                (None, true)
+            } else {
+                (Some(removed), false)
+            }
+        },
+    ) else {
         return Ok(None);
     };
     if removed.is_empty() {
@@ -1190,9 +1223,14 @@ mod tests {
         // reading two of their terms as one key rests on no reading of kk:t400.
         let application = |name, variable| {
             let mut symbol = crate::term::Symbol::constructor(name, vec![int], key_sort);
-            symbol.attributes = symbol.attributes.with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
             Term::application(
                 Arc::new(symbol),
                 Vec::new(),
@@ -2246,6 +2284,84 @@ mod tests {
                 .collect(),
             None,
         )
+    }
+
+    /// `-Map` of `{1 |-> cell(a, a)}` and `{1 |-> b}`, where `cell` carries the unit law
+    /// (`SymbolAttributes::unit_law`): whether the binding stays rests on `cell(a, a)` and `b`
+    /// being apart, which the default `constructors-unless-equated` does not state (kk:t396
+    /// (11), ruling a8 2026-12-01) and `no-confusion` does. The difference is open under the
+    /// reading a default-mode scope takes, which it records; a strict scope stops there. Beside
+    /// a binding left undecided for another cause (a variable value against `b`), in either
+    /// order of the two keys, the difference is undecided whatever the reading: nothing is
+    /// recorded and no strict scope stops.
+    #[test]
+    fn difference_open_only_where_the_default_states_nothing_records_it() {
+        use super::super::open_point_scopes::in_scope;
+        use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode};
+        use crate::term::Symbol;
+        let definition = definition("SortMap");
+        let sort = Sort::simple("SortValue");
+        let constant = |name: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(name, vec![], sort)),
+                vec![],
+                vec![],
+            )
+        };
+        let (a, b) = (constant("a"), constant("b"));
+        let mut cell = Symbol::constructor("cell", vec![sort, sort], sort);
+        cell.attributes.unit_law = true;
+        let celled = Term::application(Arc::new(cell), vec![], vec![a.clone(), a]);
+        let open = Term::variable(Variable::new("V", sort));
+        let map = |entries: Vec<(&str, Term)>| {
+            Term::map(
+                definition.clone(),
+                entries
+                    .into_iter()
+                    .map(|(bound, to)| (key(bound), to))
+                    .collect(),
+                None,
+            )
+        };
+        let difference = |left: Term, right: Term| {
+            move || {
+                super::super::evaluate_hook("MAP.difference", &[left, right])
+                    .unwrap()
+                    .unwrap()
+            }
+        };
+        let alone = || {
+            difference(
+                map(vec![("1", celled.clone())]),
+                map(vec![("1", b.clone())]),
+            )
+        };
+        assert_eq!(
+            in_scope(ReadingMode::Default, alone()),
+            (
+                BuiltinResult::NotApplicable,
+                vec![CONSTRUCTORS_UNLESS_EQUATED],
+                None
+            )
+        );
+        let (_, readings, opened) = in_scope(ReadingMode::Strict, alone());
+        assert_eq!(readings, []);
+        assert_eq!(opened, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
+        for (silent_key, open_key) in [("1", "2"), ("2", "1")] {
+            let beside = || {
+                difference(
+                    map(vec![(silent_key, celled.clone()), (open_key, open.clone())]),
+                    map(vec![(silent_key, b.clone()), (open_key, b.clone())]),
+                )
+            };
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_scope(mode, beside()),
+                    (BuiltinResult::NotApplicable, vec![], None),
+                    "{mode:?}, the silent value at {silent_key}"
+                );
+            }
+        }
     }
 
     /// `-Map` removes a binding only where the other map binds its key to the same value: a key
