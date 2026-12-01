@@ -10542,6 +10542,7 @@ mod tests {
         let test = TestCase {
             id: "t".into(),
             initial_state: end("v"),
+            start_readings: Vec::new(),
             oracles: vec![
                 OracleDeclaration::new(
                     CrashPolicy::Reject,
