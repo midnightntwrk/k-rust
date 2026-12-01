@@ -2728,6 +2728,7 @@ module KORE-NATIVE
   syntax DPair ::= dpair(KoreSymbolId, KoreSymbolId) [symbol(dpair)]
                  | ovlPair(KoreSymbolId, KoreSymbolId) [symbol(ovlPair)]   // Q, P: P a more specific overload of Q (section 3b)
                  | ovlMember(KoreSymbolId)             [symbol(ovlMember)] // a symbol of an overload family (section 3b)
+                 | ovlInj(KoreSymbolId, KoreSymbolId, KoreSymbolId) [symbol(ovlInj)]   // Q, P, I: Q and P's overload axiom writes the injection I (section 3b, t841)
 
   rule factOf(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
@@ -3004,10 +3005,22 @@ module KORE-NATIVE
   syntax KoreSorts ::= declArgSorts(SymDecl) [function, total, symbol(declArgSorts)]
   rule declArgSorts(sym(_, Ss:KoreSorts, _, _)) => Ss
   rule declArgSorts(ali(_, Ss:KoreSorts, _)) => Ss
-  rule ovlRecord(facts(Fu, Di, In, At, Sy), \equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, _:KorePatterns) ,
+  rule ovlRecord(facts(Fu, Di, In, At, Sy), \equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) ,
                   `kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns) ))
-    => facts(Fu, Di |Set SetItem(ovlPair(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)), In, At, Sy)
+    => facts(Fu, Di |Set SetItem(ovlPair(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)) |Set ovlInjsWritten(Q, P, As), In, At, Sy)
   rule ovlRecord(Fa, _) => Fa [owise]
+  // The injection symbols the axiom's left side writes, one item each (kk:t841-several-sort-
+  // injections [ruling] (2): an application written inj{..}(..) is an application of the symbol
+  // declared inj, so the axiom states its fact of that symbol's terms and of no other's). ovlAxiom
+  // has read every covered position as an application of a symbol carrying sortInjection{}() and
+  // every other position as the variable itself, so the applications here are exactly the covered
+  // positions' injections. A Set: the items are read by membership alone (ovlInjOf, below), never
+  // by an order.
+  syntax Set ::= ovlInjsWritten(KoreSymbolId, KoreSymbolId, KorePatterns) [function, total, symbol(ovlInjsWritten)]
+  rule ovlInjsWritten(_, _, .KorePatterns) => .Set
+  rule ovlInjsWritten(Q:KoreSymbolId, P:KoreSymbolId, `kore'Patterns`(`kore'App`(I:KoreSymbolId, _:KoreSorts, _:KorePatterns), As:KorePatterns))
+    => SetItem(ovlInj(Q, P, I)) |Set ovlInjsWritten(Q, P, As)
+  rule ovlInjsWritten(Q:KoreSymbolId, P:KoreSymbolId, `kore'Patterns`(_:KorePattern, As:KorePatterns)) => ovlInjsWritten(Q, P, As) [owise]
   rule ovlBoth(Di, F:KoreSymbolId, G:KoreSymbolId) => ovlMember(F) in Di andBool ovlMember(G) in Di
   // Two members of overload families, of one family or not, that no overload axiom links (the
   // match's first rule; a linked pair takes section 4's three rules): no fact states them apart
@@ -3397,42 +3410,77 @@ module KORE-NATIVE
 
   // The terms the restriction relates (section 4's two rules). ovlUp(I, P's sorts, Q's sorts, Ts):
   // P(Ts)'s arguments as Q's, each where the sorts differ under inj{S_pi, S_qi}, I the injection
-  // symbol. ovlDown(At, P's sorts, Q's sorts, Ts): Q(Ts)'s arguments as P's where each position whose
-  // sorts differ holds inj{S_pi, S_qi}(t) (an application of a symbol carrying sortInjection{}()),
-  // else noOvlArgs.
+  // symbol. ovlDown(At, M, P's sorts, Q's sorts, Ts), M the injection the overload axiom writes
+  // (ovlInjOf): Q(Ts)'s arguments as P's where each position whose sorts differ holds
+  // I{S_pi, S_qi}(t), I that injection; ovlOtherInj where each such position holds it or another
+  // symbol carrying sortInjection{}() at those sorts, and one at least the other; else noOvlArgs.
+  //
+  // kk:t841-several-sort-injections [ruling] (2) and (6): the overload axiom states its fact of the
+  // injection it writes, so Q(.., inj(t), ..) is P(.., t, ..), and of another injection's terms it
+  // states nothing. Whether Q(.., inj2(u), ..) is some P-term turns on whether inj2(u) shares an
+  // element with some inj(t) (t841 point (3)), which no sentence states either way: an unstated fact,
+  // whose end is kk:t423-unstated-fact-conditional-end's conditioned one (t841 [ruling] (8),
+  // [ruling.kore] (2)). The match answers it as kore.k answers every unstated fact, the missing
+  // fact's ticket, on which section 5b splits and writes that end (rule
+  // [t841-other-injection-unstated] in section 4; control c4136). A position holding neither
+  // (another symbol, a variable) gives noOvlArgs, and the uncovered test reads the term (ovlDownBy).
+  // The alternative "strip any injection" (KEYSORDER5's reading, which read Q(a, inj2(v)) as
+  // P(a, v)) is mutation t841-strip-any-injection-taken.
   syntax OvlArgs ::= ovlArgsOf(KorePatterns) [symbol(ovlArgsOf)]
                    | "noOvlArgs"             [symbol(noOvlArgs)]
+                   | "ovlOtherInj"           [symbol(ovlOtherInj)]
                    | ovlCons(KorePattern, OvlArgs) [function, total, symbol(ovlCons)]
+                   | ovlOther(OvlArgs)             [function, total, symbol(ovlOther)]
   rule ovlCons(T, ovlArgsOf(Ts)) => ovlArgsOf(`kore'Patterns`(T, Ts))
   rule ovlCons(_, noOvlArgs) => noOvlArgs
+  rule ovlCons(_, ovlOtherInj) => ovlOtherInj
+  rule ovlOther(noOvlArgs) => noOvlArgs
+  rule ovlOther(_) => ovlOtherInj [owise]
   syntax KorePatterns ::= ovlUp(KoreSymbolId, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlUp)]
   rule ovlUp(I:KoreSymbolId, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts), `kore'Patterns`(T:KorePattern, Ts:KorePatterns))
     => `kore'Patterns`(#if PS ==K QS #then T #else `kore'App`(I, `kore'Sorts`(PS, `kore'Sorts`(QS, .KoreSorts)), `kore'Patterns`(T, .KorePatterns)) #fi,
                        ovlUp(I, PSs, QSs, Ts))
   rule ovlUp(_, _, _, Ts) => Ts [owise]   // the numbers agree: the overload axiom was read at both signatures
-  syntax OvlArgs ::= ovlDown(Map, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlDown)]
-  rule ovlDown(_, .KoreSorts, .KoreSorts, .KorePatterns) => ovlArgsOf(.KorePatterns)
-  rule ovlDown(At, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts), `kore'Patterns`(T:KorePattern, Ts:KorePatterns))
-    => ovlCons(T, ovlDown(At, PSs, QSs, Ts)) requires PS ==K QS
-  rule ovlDown(At, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts),
+  syntax OvlArgs ::= ovlDown(Map, MaybeSym, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlDown)]
+  rule ovlDown(_, _, .KoreSorts, .KoreSorts, .KorePatterns) => ovlArgsOf(.KorePatterns)
+  rule ovlDown(At, M, `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts), `kore'Patterns`(T:KorePattern, Ts:KorePatterns))
+    => ovlCons(T, ovlDown(At, M, PSs, QSs, Ts)) requires PS ==K QS
+  rule [t841-strip-written-injection]: ovlDown(At, someSym(J:KoreSymbolId), `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts),
                `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(U:KorePattern, .KorePatterns)), Ts:KorePatterns))
-    => ovlCons(U, ovlDown(At, PSs, QSs, Ts))
+    => ovlCons(U, ovlDown(At, someSym(J), PSs, QSs, Ts))
     requires PS =/=K QS andBool A1 ==K PS andBool A2 ==K QS andBool symHasNamed(At, I, #token("sortInjection", "KoreId"))
-  rule ovlDown(_, _, _, _) => noOvlArgs [owise]
-  // The injection symbol: the symbol the text declares with sortInjection{}(), read where exactly
-  // one is declared (someSym). Where the overload axiom was read, one exists (ovlArg). The callers
-  // pass symIds(At) (section 2: every declared symbol name once, in the text's order), and the
-  // answer is the set of those carrying the attribute, so it reads no visit order. A text that
-  // declares two or more (nothing in KORE forbids it) is not ruled: kk:t399-inj-coherence-convention
-  // [ruling.kore] (4) keys its conventions by "a text declaring one such symbol; one that declares
-  // none or several is not ruled there", and no entry says which of several writes an injected
-  // term (two such symbols denote two functions unless a sentence equates them). So no first-met
-  // symbol is taken (KEYSORDER5, k-rust-a8's ruling of 2026-12-01): severalSyms, which every caller
-  // answers with the ticket KK-WAVE0-S2-SEVERAL-INJECTIONS (ticketSeveralInj; control c4134). noSym
-  // where none is declared.
+             andBool I ==K J
+  rule [t841-other-injection]: ovlDown(At, someSym(J:KoreSymbolId), `kore'Sorts`(PS:KoreSort, PSs:KoreSorts), `kore'Sorts`(QS:KoreSort, QSs:KoreSorts),
+               `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)), Ts:KorePatterns))
+    => ovlOther(ovlDown(At, someSym(J), PSs, QSs, Ts))
+    requires PS =/=K QS andBool A1 ==K PS andBool A2 ==K QS andBool symHasNamed(At, I, #token("sortInjection", "KoreId"))
+             andBool I =/=K J
+  rule ovlDown(_, _, _, _, _) => noOvlArgs [owise]
+  // The injection symbol of an overload pair: the one its overload axiom writes (ovlInj items,
+  // ovlRecord above; kk:t841-several-sort-injections [ruling] (2): each sentence is about the symbol
+  // its application names, so the axiom's restriction is a fact of that injection's terms, whatever
+  // other symbols carry sortInjection{}()). The declared injections (symIds, section 2: every
+  // declared symbol name once) are filtered by membership of the pair's items, a count with no
+  // visit order: someSym where the pair's axioms write one, severalSyms where they write two or more
+  // (two overload axioms of one pair, or one axiom writing two injections at two positions), which
+  // the callers answer with KK-WAVE0-S2-SEVERAL-INJECTIONS (ticketSeveralInj): each such axiom
+  // states its own fact, and no rule here reads the pair's terms through several at once. noSym
+  // where none (not reached: an overload axiom with no covered position is not read, ovlAxiom).
+  // KEYSORDER5's reading (one sortInjection{}() symbol declared in the text, else the ticket) is
+  // mutation t841-several-injections-ticket-taken.
   syntax MaybeSym ::= someSym(KoreSymbolId) [symbol(someSym)]
                     | "noSym"               [symbol(noSym)]
                     | "severalSyms"         [symbol(severalSyms)]
+  syntax MaybeSym ::= ovlInjOf(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlInjOf)]   // .., Q, P
+  syntax List ::= ovlInjsIn(Set, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(ovlInjsIn)]   // the apart pairs' Set, Q, P, the declared injections
+  rule [t841-overload-axiom-injection]: ovlInjOf(facts(_, Di, _, At, _), Q:KoreSymbolId, P:KoreSymbolId) => injSymOne(ovlInjsIn(Di, Q, P, injSymsIn(At, symIds(At))))
+  rule ovlInjOf(_, _, _) => noSym [owise]
+  rule ovlInjsIn(_, _, _, .List) => .List
+  rule ovlInjsIn(Di, Q:KoreSymbolId, P:KoreSymbolId, ListItem(I:KoreSymbolId) L) => #if ovlInj(Q, P, I) in Di #then ListItem(I) #else .List #fi ovlInjsIn(Di, Q, P, L)
+  rule ovlInjsIn(Di, Q:KoreSymbolId, P:KoreSymbolId, ListItem(_) L) => ovlInjsIn(Di, Q, P, L) [owise]
+  // The declared injection symbols: those of symIds(At) carrying sortInjection{}(), the set of them,
+  // so no visit order is read. injSymIn counts them over the whole text (one: someSym; none: noSym;
+  // two or more: severalSyms); the RANGEMAP writers read it (section 12, rmInjSym).
   syntax MaybeSym ::= injSymIn(Map, List)  [function, total, symbol(injSymIn)]   // attributes, the declared symbols
                     | injSymOne(List)      [function, total, symbol(injSymOne)]   // the declared injections
   syntax List ::= injSymsIn(Map, List)     [function, total, symbol(injSymsIn)]
@@ -4543,14 +4591,14 @@ module KORE-NATIVE
   // distinct (the restriction dropped: apart, t197-distinct-taken), as-written (both the
   // restriction and the written no-confusion hold: no model at the pair, t197-as-written-taken).
   rule [t197-overload-equal]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
-    => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
+    => ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlInjOf(Fa, G, F), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
   // A P-pattern against a Q-term: the Q-term is P's term where each covered position holds its
   // injection (ovlDown); otherwise the term may still be P's at arguments not written as the
   // injection, and is apart from it only under overload-equal at uncovered arguments (section 3b,
   // rule [t407-overload-equal-uncovered]).
   rule [t197-overload-equal-down]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
-    => ovlDownMatch(Fa, `kore'App`(G, Gs, Gp), G, F, Ts, ovlDown(cxAtOf(Fa), ovlSorts(cxSyOf(Fa), G), ovlSorts(cxSyOf(Fa), F), Ts))
+    => ovlDownMatch(Fa, `kore'App`(G, Gs, Gp), G, F, Ts, ovlDown(cxAtOf(Fa), ovlInjOf(Fa, F, G), ovlSorts(cxSyOf(Fa), G), ovlSorts(cxSyOf(Fa), F), Ts))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool ovlLinked(Fa, F, G)
   // An overload axiom each way between two symbols: no restriction is read.
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
@@ -4570,13 +4618,20 @@ module KORE-NATIVE
   rule ovlUpMatch(Fa, L:KorePattern, Q:KoreSymbolId, someSym(I:KoreSymbolId), PSs:KoreSorts, QSs:KoreSorts, Ts:KorePatterns)
     => match(Fa, L, `kore'App`(Q, .KoreSorts, ovlUp(I, PSs, QSs, Ts)))
   rule ovlUpMatch(_, _, _, noSym, _, _, _) => undecided(unsupported(ticketOvlUncovered()))
-  // Two or more injection symbols declared: which writes P's argument under Q is not ruled
-  // (injSymIn's note, section 3b).
+  // The pair's overload axioms write two or more injection symbols (ovlInjOf's note, section 3b).
   rule ovlUpMatch(_, _, _, severalSyms, _, _, _) => undecided(unsupported(ticketSeveralInj()))
   rule ovlDownMatch(Fa, L:KorePattern, P:KoreSymbolId, _:KoreSymbolId, _:KorePatterns, ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))
-  rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs) => ovlDownBy(Fa, P, Q, Ts, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
-  // The uncovered test reads the injected elements of P's argument sorts, written by the text's
-  // one injection symbol; where it declares several, the same ticket as ovlUpMatch's.
+  rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs) => ovlDownBy(Fa, P, Q, Ts, ovlInjOf(Fa, Q, P))
+  // A covered position holds another injection's term than the one the overload axiom writes
+  // (ovlDown's note, section 3b; kk:t841-several-sort-injections [ruling] (6)): whether the Q-term
+  // is some P-term turns on t841's point (3), which no sentence states, so the verdict is the
+  // missing fact's (kk:t423-unstated-fact-conditional-end), on which section 5b splits (control
+  // c4136). Its alternative, the term read as P's of the stripped arguments, is mutation
+  // t841-strip-any-injection-taken.
+  rule [t841-other-injection-unstated]: ovlDownMatch(_, _, _, _, _, ovlOtherInj) => undecided(unsupported(ticketUnstated()))
+  // The uncovered test reads the injected elements of P's argument sorts, written by the injection
+  // the pair's overload axiom writes; where its axioms write several, the same ticket as
+  // ovlUpMatch's.
   syntax Match ::= ovlDownBy(Facts, KoreSymbolId, KoreSymbolId, KorePatterns, MaybeSym) [function, total, symbol(ovlDownBy)]
   rule ovlDownBy(_, _, _, _, severalSyms) => undecided(unsupported(ticketSeveralInj()))
   rule ovlDownBy(Fa, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, M:MaybeSym)
@@ -16558,7 +16613,8 @@ module KORE-NATIVE
   //     sortInjection{}(), injSymIn) from the range constructor's result sort to SortKItem{}
   //     (rmInjRange; rule [t736-keys]); where the text declares no such injection at those sorts
   //     (injLink), KK-WAVE0-S2-COLL-UNWRITTEN; where it declares two or more sortInjection{}()
-  //     symbols, KK-WAVE0-S2-SEVERAL-INJECTIONS (KEYSORDER5; injSymIn's note, section 3b).
+  //     symbols, the unstated point's answer (kk:t841-several-sort-injections (4); rule
+  //     [t841-range-injection-unstated]).
   //   - keys_list(M) and values(M) (kk:t566-rangemap-keys-list-values, settled, over the same merged
   //     pairs): at none or one pair the list of them, .List or the one item; values where every value
   //     is one element with the first (sameAll, the matcher's verdict) is that value once per pair, the
@@ -16593,12 +16649,18 @@ module KORE-NATIVE
   rule rmListBy("RANGEMAP.values", Cx, R:KoreSort, decItems(L)) => rmValuesOut(Cx, R, sameAll(cxFa(Cx), rmVals(L)), rmVals(L))
   rule rmListBy(_, _, _, D) => rmDecEnd(D) [owise]   // decNone or decStop; rmOnBy's three hooks
   rule rmRangesOut(Cx, K, R:KoreSort, someSym(I:KoreSymbolId), L) => collOut(Cx, K, R, rmInjAll(Cx, I, L)) requires rmInjOk(Cx, I, L)
-  // Two or more injection symbols declared: which writes a range as a KItem is not ruled (injSymIn's
-  // note, section 3b); under two, the two writings are two terms no sentence equates.
-  rule rmRangesOut(_, _, _, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))
+  // Two or more injection symbols declared: the range as a KItem is the hook's value, written by
+  // the injection K's account of subsorts speaks of, and which of several sortInjection{}() symbols
+  // that account is about is unstated (kk:t841-several-sort-injections [ruling] (4)): no sentence of
+  // the text writes the hook's value, so t841 (2)'s reading (a sentence is about the symbol it
+  // writes) names none, and keying it by the symbol a written subsort or one-value sentence names is
+  // the choice of scope t841 (4) declines. Under two the two writings are two terms no sentence
+  // equates (t841 point (3)), so the value turns on an unstated point, whose end is an unstated
+  // fact's (t841 [ruling.kore] (2)): the missing fact's answer, as kore.k gives every unstated fact.
+  rule [t841-range-injection-unstated]: rmRangesOut(_, _, _, severalSyms, _) => evStop(unsupported(ticketUnstated()))
   rule rmRangesOut(_, _, _, _, _) => evStop(unsupported(ticketCollUnwritten())) [owise]
   rule rmRangeOne(Cx, someSym(I:KoreSymbolId), X:RItem) => vals(ListItem(rmInjRange(Cx, I, X))) requires rmInjOk(Cx, I, ListItem(X))
-  rule rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketSeveralInj()))
+  rule [t841-range-one-injection-unstated]: rmRangeOne(_, severalSyms, _) => evStop(unsupported(ticketUnstated()))   // as rmRangesOut's, above
   rule rmRangeOne(_, _, _) => evStop(unsupported(ticketCollUnwritten())) [owise]
   rule [t566-values]: rmValuesOut(Cx, R:KoreSort, kSame, Vs) => collOut(Cx, collList, R, Vs)
   rule [t566-values-unnamed]: rmValuesOut(_, _, kApart, _) => evRangeUnnamed

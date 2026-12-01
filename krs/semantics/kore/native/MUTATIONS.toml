@@ -3512,7 +3512,7 @@ id = "t197-distinct-taken"
 misunderstanding = "kk:t197-overload-ctor's reading distinct is taken at a covered pair: the overload restriction is dropped and the family's productions build different terms everywhere, so a pattern of the general production Q is apart from a term of its more specific overload P (against the registry's decided default overload-equal, parameter overload-covered-arguments, OVLSLICE: P(t) is the element Q(.., inj(t), ..) at covered arguments, user_manual.md:387-389). The edit is rule [t197-overload-equal]'s right side, which becomes apart. native/controls/c380-ovl-covered-lower kills it: the start sumEI(a, v) against r = sumEE(X, Y) => c; under the default r applies at X = a, Y = inj(v) and the end is {c}; taken, r does not apply and the end is {sumEI(a, v)}, kore.k's answer before OVLSLICE"
 [[mutation.edit]]
 file = "kore.k"
-find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
+find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlInjOf(Fa, G, F), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
 replace = "=> apart"
 
 [[mutation]]
@@ -3520,7 +3520,7 @@ id = "t197-as-written-taken"
 misunderstanding = "kk:t197-overload-ctor's reading as-written is taken at a covered pair: both kompiled sentences hold, the overload axiom (kore.txt:90) and the no-confusion of the two productions at all arguments (kore.txt:78), so where a pattern of Q meets a term of P the theory has no model (against the registry's decided default overload-equal, parameter overload-covered-arguments, under which :78 is false at covered arguments). The edit is rule [t197-overload-equal]'s right side, which becomes the no-model interim, undecided(noModelAnswer()). It parts from the default only where :78 is written. native/controls/c380-ovl-covered-lower kills it: under the default the end is {c}; taken, unsupported(\"KK-EQ-NO-MODEL\")"
 [[mutation.edit]]
 file = "kore.k"
-find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
+find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlInjOf(Fa, G, F), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
 replace = "=> undecided(noModelAnswer())"
 
 [[mutation]]
@@ -3544,7 +3544,7 @@ id = "t407-distinct-taken"
 misunderstanding = "kk:t407-overload-uncovered's reading distinct is taken (kk:t197-overload-ctor#distinct): the restriction is dropped, and the productions of a family are constructors like any other, sharing no element at any arguments, so a pattern of one production is apart from a term of another of its family whichever is the general one (against the registry's decided policy meet-closed-family, whose picks both hold the restriction at covered arguments). The edits make both covered-direction rules apart: rule [t197-overload-equal]'s right side, and ovlDownMatch's at arguments written as their injections. native/controls/c380-ovl-covered-lower kills it from the specific term's side (the end {c}; taken, {sumEI(a, v)}), and native/controls/c641-ovl-covered-down from the general term's side: the start sumEE(a, inj(v)) against r = sumEI(E, I) => c; under the default the start is sumEI(a, v), r applies and the end is {c}; taken, r does not apply and the end is {sumEE(a, inj(v))}. At uncovered arguments of a meet-closed family the reading agrees with the default (rule [t407-overload-equal-uncovered] apart under both)"
 [[mutation.edit]]
 file = "kore.k"
-find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
+find = "=> ovlUpMatch(Fa, `kore'App`(G, Gs, Gp), G, ovlInjOf(Fa, G, F), ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), G), Ts)"
 replace = "=> apart"
 [[mutation.edit]]
 file = "kore.k"
