@@ -540,6 +540,16 @@ pub struct SymbolAttributes {
     /// [`Self::anywhere_production`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) anywhere_equated: bool,
+    /// The source symbol writes the KORE `function` attribute, whatever else it carries:
+    /// `declared_function` with what `value-production{}()` masks of it, so that a declared
+    /// function always writes it. Read only by [`Self::anywhere_production`]:
+    /// kk:t818-kore-anywhere-apart's scope is keyed on what the declaration writes (ruling a8),
+    /// while the role ([`Self::head_role`]) reads `declared_function`. Not part of the
+    /// declaration ([`SymbolDeclaration`]), so that a finding name's digest, which names the
+    /// declaration's fields, is the same as before it: the internalizer sets it from the
+    /// written attribute (`definition::symbol_attributes`), and every other builder from
+    /// `declared_function`.
+    pub(crate) written_function: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -617,6 +627,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             equated_with_variable: false,
             unit_law: false,
             anywhere_equated: false,
+            written_function: declared_function,
         }
     }
 }
@@ -655,6 +666,7 @@ impl SymbolAttributes {
             equated_with_variable: false,
             unit_law: false,
             anywhere_equated: false,
+            written_function: false,
         }
     }
 
@@ -999,6 +1011,7 @@ impl SymbolAttributes {
     #[must_use]
     pub fn with_declared_function(mut self, declared: bool) -> Self {
         self.declared_function = declared;
+        self.written_function = declared;
         self
     }
 
@@ -1147,7 +1160,7 @@ impl SymbolAttributes {
     }
 
     /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
-    /// declared with neither `function{}()` nor `constructor{}()`, an equation head
+    /// written with neither `function{}()` nor `constructor{}()`, an equation head
     /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
     /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause
     /// (`anywhere_equated`). The declaration's `anywhere{}()` is not the key: it states nothing
@@ -1156,10 +1169,16 @@ impl SymbolAttributes {
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
     /// shares no element with a free constructor's application of its sort; the matcher reads
     /// the row where a refutation rests on it.
+    ///
+    /// kk:t818 keys on what the declaration writes (ruling a8): a written `function{}()`
+    /// makes the symbol a function, whatever else it carries, so `value-production{}()`,
+    /// which masks it for the role ([`Self::head_role`]), masks nothing here
+    /// (`written_function`). Such a symbol is an equation head no row speaks of
+    /// ([`super::head::UnvaluedHead::UnstatedAnywhereApartness`]).
     #[must_use]
     pub(crate) fn anywhere_production(&self) -> bool {
         self.anywhere_equated
-            && !self.declared_function
+            && !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
     }
@@ -1258,6 +1277,9 @@ impl SymbolAttributes {
             unit_law: _,
             // Read from the definition's axioms, not declared by this symbol.
             anywhere_equated: _,
+            // `declared_function` with what `value-production{}()` masks of it, which the
+            // declaration reads as `declared_function`; kept out of the digest.
+            written_function: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,

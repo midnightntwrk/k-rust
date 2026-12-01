@@ -6666,7 +6666,7 @@ fn symbol_attributes(
     // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
     // until the internalizer decides it from the declaration (`cell_collection_instance` is not
     // declared: `attach_cell_collections` sets it).
-    Ok(SymbolDeclaration {
+    let mut symbol: SymbolAttributes = SymbolDeclaration {
         symbol_type,
         declared_constructor: attributes.has(KoreAttribute::Constructor),
         anywhere: attributes.has(KoreAttribute::Anywhere),
@@ -6687,7 +6687,12 @@ fn symbol_attributes(
         stated,
         parted_constant_keywords,
     }
-    .into())
+    .into();
+    // kk:t818-kore-anywhere-apart's scope reads what the declaration writes: a written
+    // `function{}()` makes the symbol a function there, whatever `value-production{}()` masks
+    // of it for the role (ruling a8; `SymbolAttributes::anywhere_production`).
+    symbol.written_function = function;
+    Ok(symbol)
 }
 
 fn validate_binder_attribute(

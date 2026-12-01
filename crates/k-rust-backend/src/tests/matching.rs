@@ -1823,6 +1823,7 @@ fn an_absent_member_or_a_conflicting_binding_rests_on_the_ground_of_its_two_term
             }
         }
         assert!(strict_read.is_empty(), "{shape}: {strict_read:?}");
+        assert_eq!(default_open, None, "{shape}");
     }
 }
 

@@ -1295,8 +1295,10 @@ pub(crate) enum ConstructorGround {
     /// [`Self::weakest`] reads it as [`Self::Unstated`]: undecided, which holds in
     /// every reading.
     ///
-    /// The scope this reads is [`super::SymbolAttributes::anywhere_production`]'s: equations
-    /// carrying the axiom attribute `anywhere{}()`, none with a requires clause. kk:t818 (7)
+    /// The scope this reads is [`super::SymbolAttributes::anywhere_production`]'s: a symbol
+    /// that writes neither `function{}()` (whatever `value-production{}()` masks of it) nor
+    /// `constructor{}()`, heading equations carrying the axiom attribute `anywhere{}()`, none
+    /// with a requires clause. kk:t818 (7)
     /// also bounds the symbols of those equations' sides (no function symbol, no
     /// assoc/comm/idem/unit or overload); that check is not made here yet.
     AnywhereCongruence,
@@ -1595,7 +1597,8 @@ pub enum UnvaluedHead {
     /// equation applies, outside kk:t818-kore-anywhere-apart's scope
     /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
     /// axiom attribute `anywhere{}()`, or one with a requires clause, or it carries
-    /// `constructor{}()`): no sentence states its value apart from the constructor's. Ticket
+    /// `constructor{}()`, or it writes `function{}()`, which `value-production{}()` masks for
+    /// the role only): no sentence states its value apart from the constructor's. Ticket
     /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
     UnstatedAnywhereApartness,
 }
