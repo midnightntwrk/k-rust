@@ -2145,7 +2145,7 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
         return binary_at_point(hook, operation, point, pick, &operands);
     }
     if at_a_nan_operand(hook, &left, &right) {
-        return nan_operand_at_one_format(&operands);
+        return nan_operand_at_one_format(&operands, None);
     }
     let result = left.binary(right, operation);
     // At one format the result is the exact one where that is a datum of the format, and
@@ -2185,7 +2185,7 @@ fn generic_binary(
         return binary_at_point(hook, operation, point, pick, &operands);
     }
     if at_a_nan_operand(hook, left, right) {
-        return nan_operand_at_one_format(&operands);
+        return nan_operand_at_one_format(&operands, None);
     }
     let computed = match generic::arithmetic(operation, left, right) {
         Ok(Some(computed)) => computed,
@@ -2241,10 +2241,12 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// (kk:t145-float-arith-two-formats names `^Float`), read as [`mixed_formats`] says; with a NaN
 /// operand they read float-arith-nan-operand first ([`nan_operand_at_two_formats`]), which
 /// needs no power computed. At one format a NaN operand is that row's point too
-/// (kk:t837-float-arith-nan-operand), but the backend has no evaluator there yet. Every other
+/// (kk:t837-float-arith-nan-operand), read as [`nan_operand_at_one_format`] says: under the
+/// default `nan-propagates` the power is the format's NaN, at the unit pairs `NaN ^Float 0.0`,
+/// `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason). Every other
 /// application is one t535 and t826 rule nothing of (their reasons (5)) and no registry parameter
 /// names: a zero operand, a negative exponent, a negative base at an exponent that is no integer
-/// (`-4.0 ^Float 0.5`), an infinite or NaN operand, and a power that is the value of no datum of the
+/// (`-4.0 ^Float 0.5`), an infinite operand, and a power that is the value of no datum of the
 /// format (irrational, as `2.0 ^Float 0.5`; with more significant bits than the format holds, as
 /// `3.0 ^Float 40.0`; beyond the format's range, as `2.0 ^Float 2000.0`). The backend has no
 /// evaluator there and answers `NotImplemented`: the application is left unevaluated, its
@@ -2264,6 +2266,15 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             );
         }
         return mixed_formats(hook, &base.format(), &exponent.format(), &arguments[1]);
+    }
+    if let (Some(base), Some(exponent)) = (base.exact(), exponent.exact())
+        && at_a_nan_operand(hook, &base, &exponent)
+    {
+        let unit = unit_pair_power(&base, &exponent);
+        return nan_operand_at_one_format(
+            &[(base, &arguments[0]), (exponent, &arguments[1])],
+            unit,
+        );
     }
     let power = match (base.exact(), exponent.exact()) {
         (Some(base), Some(exponent)) => exact_power(&base, &exponent),
@@ -2449,8 +2460,7 @@ fn mixed_formats(
 /// The hooks whose application at a NaN operand is the point float-arith-nan-operand
 /// (kk:t837-float-arith-nan-operand): `+Float`, `-Float`, `*Float`, `/Float` and `^Float`, the
 /// entry's `hook` list. `%Float`, `--Float`, `absFloat`, `minFloat` and `maxFloat` at a NaN are
-/// other entries' points. `^Float` at one format has no evaluator ([`power`]), so only its
-/// applications at two formats read the point.
+/// other entries' points.
 const NAN_OPERAND_HOOKS: &[&str] = &[
     "FLOAT.add",
     "FLOAT.sub",
@@ -2480,13 +2490,11 @@ fn two_formats_at_a_nan_operand(hook: &str, left: &Operand<'_>, right: &Operand<
         if at_a_nan_operand(hook, &left, &right))
 }
 
-/// The answer `reading`, a reading of kk:t837-float-arith-nan-operand, gives at `+Float`,
-/// `-Float`, `*Float` or `/Float` with a NaN operand: `Some(true)` a NaN of the operands' format
-/// (`nan-propagates`, and `unit-power-one`, which differs from it at `^Float`'s unit pairs
-/// alone), `Some(false)` no value (`nan-no-value`, "denote nothing"); `None` for a reading
-/// krust does not compute. At `^Float`, read only at two formats ([`nan_operand_at_two_formats`]),
-/// `Some(true)` means a value: a NaN, or 1.0 at a unit pair under `unit-power-one`, either of a
-/// format no text names, which krust leaves unevaluated alike.
+/// Whether `reading`, a reading of kk:t837-float-arith-nan-operand, gives a value at a hook of
+/// [`NAN_OPERAND_HOOKS`] with a NaN operand: `Some(true)` a value, a NaN of the operands' format
+/// (`nan-propagates`; `unit-power-one` too, but at `^Float`'s unit pairs, where it gives 1.0 of
+/// the format, [`unit_pair_power`]), `Some(false)` no value (`nan-no-value`, "denote nothing");
+/// `None` for a reading krust does not compute.
 fn nan_operand_gives_a_nan(reading: &str) -> Option<bool> {
     use crate::open_point::{NAN_NO_VALUE, NAN_PROPAGATES, UNIT_POWER_ONE};
     match reading {
@@ -2496,24 +2504,50 @@ fn nan_operand_gives_a_nan(reading: &str) -> Option<bool> {
     }
 }
 
-/// `+Float`, `-Float`, `*Float` or `/Float` of `operands` (each beside the argument it is read
-/// from), two operands of one format with a NaN among them ([`at_a_nan_operand`]): the point
+/// A hook of [`NAN_OPERAND_HOOKS`] over `operands` (each beside the argument it is read from),
+/// two operands of one format with a NaN among them ([`at_a_nan_operand`]): the point
 /// float-arith-nan-operand, read as `super::at_open_point` says. A default-mode run takes the
 /// registry's default `nan-propagates`, records it and gives the format's NaN; a strict run
-/// stops at the application; work in no scope withholds. A NaN answer is the same datum at
-/// either zero a zero-token operand names, so it reads no zero's sign.
-fn nan_operand_at_one_format<V: Datum>(operands: &[(V, &Term); 2]) -> HookResult<BuiltinResult> {
+/// stops at the application; work in no scope withholds. `unit` is 1.0 of the format at a unit
+/// pair of `^Float` ([`unit_pair_power`]), which `unit-power-one` gives there in place of the
+/// NaN. Neither answer rests on which zero a zero-token operand names (a NaN is the same datum
+/// at both, and 1.0 is the power at both zero exponents), so no zero's sign is read.
+fn nan_operand_at_one_format<V: Datum>(
+    operands: &[(V, &Term); 2],
+    unit: Option<V>,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::UNIT_POWER_ONE;
     let point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], operands[1].1, || {
+        let reading = reading?;
         Some(super::Stated::Answer(
-            if nan_operand_gives_a_nan(reading?)? {
+            if reading == UNIT_POWER_ONE
+                && let Some(one) = &unit
+            {
+                BuiltinResult::Value(datum_term(one))
+            } else if nan_operand_gives_a_nan(reading)? {
                 BuiltinResult::Value(datum_term(&operands[0].0.nan_of()))
             } else {
                 BuiltinResult::Bottom(super::Undefinedness::Stated)
             },
         ))
     })
+}
+
+/// 1.0 of the operands' format where `base ^Float exponent`, two operands of one format with a
+/// NaN among them, is a unit pair of kk:t837-float-arith-nan-operand (4): `NaN ^Float 0.0`,
+/// `NaN ^Float -0.0` (an exponent of value 0, the product of no factors, 1 at every base) and
+/// `1.0 ^Float NaN` (1 to every power is 1); `None` elsewhere, `-1.0 ^Float NaN` and
+/// `NaN ^Float NaN` among them. The reading `unit-power-one` gives this value there.
+fn unit_pair_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
+    let format = &base.format;
+    let Ok(Rounding::Value(one)) = round_to_format(false, 1_u8.into(), 1_u8.into(), format) else {
+        return None;
+    };
+    let unit_pair = (base.not_a_number() && exponent.zero())
+        || (exponent.not_a_number() && base.same_value(&one));
+    unit_pair.then_some(one)
 }
 
 /// A hook of [`NAN_OPERAND_HOOKS`] (`hook`) over operands of the two different formats `left`
@@ -4423,6 +4457,110 @@ mod tests {
         );
     }
 
+    /// `^Float` with a NaN operand, two operands of one format, is the point
+    /// float-arith-nan-operand (kk:t837-float-arith-nan-operand names `^Float`): a default-mode
+    /// run takes `nan-propagates`, records it and gives the format's NaN, at the unit pairs
+    /// `NaN ^Float 0.0`, `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason: the
+    /// default holds there); a strict run stops there; work in no scope withholds. Before, the
+    /// application was left `NotImplemented`, a refusal no registry row names. Contrasts, each
+    /// differing in the NaN alone: `2.0 ^Float 3.0` is still t535's `8.0`, reading nothing, and
+    /// `Infinity ^Float 2.0` and `2.0 ^Float 0.0` are still not evaluated. The value
+    /// `unit-power-one` would give at a unit pair is 1.0 of the format, and only there.
+    #[test]
+    fn power_at_a_nan_operand_reads_float_arith_nan_operand() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{NAN_PROPAGATES, ParameterReading, ReadingMode};
+        let point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
+        for (base, exponent, nan) in [
+            ("NaN", "1.0", "NaN"),
+            ("1.0", "NaN", "NaN"),
+            ("NaN", "NaN", "NaN"),
+            ("NaN", "0.0", "NaN"),
+            ("NaN", "-0.0", "NaN"),
+            ("-1.0", "NaN", "NaN"),
+            ("Infinity", "NaN", "NaN"),
+            ("NaNf", "2.0f", "NaNf"),
+            ("1.0f", "NaNf", "NaNf"),
+            ("NaNp20x4", "0.0p20x4", "NaNp20x4"),
+        ] {
+            let arguments = [float(base), float(exponent)];
+            let evaluation = || evaluate("FLOAT.pow", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((
+                    datum(nan),
+                    vec![ParameterReading::of(point, NAN_PROPAGATES)]
+                )),
+                "{base} ^Float {exponent} default"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(point),
+                "{base} ^Float {exponent} strict"
+            );
+            let result = evaluation().expect("work in no scope");
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{base} ^Float {exponent} in no scope: {result:?}"
+            );
+        }
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(
+                "FLOAT.pow",
+                &[float("2.0"), float("3.0")]
+            )),
+            Ok((datum("8.0"), Vec::new()))
+        );
+        for (base, exponent) in [("Infinity", "2.0"), ("2.0", "0.0")] {
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(
+                    "FLOAT.pow",
+                    &[float(base), float(exponent)]
+                )),
+                Ok((
+                    BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
+                    Vec::new()
+                )),
+                "{base} ^Float {exponent}"
+            );
+        }
+        let value = |text: &str| {
+            read_float("FLOAT.pow", &float(text))
+                .expect("a Float")
+                .expect("a Float value")
+                .exact()
+                .expect("read exactly")
+        };
+        for (base, exponent) in [
+            ("NaN", "0.0"),
+            ("NaN", "-0.0"),
+            ("1.0", "NaN"),
+            ("NaNf", "0.0f"),
+        ] {
+            let one = unit_pair_power(&value(base), &value(exponent));
+            assert!(
+                one.as_ref()
+                    .is_some_and(|one| one.same_value(&value("1.0"))),
+                "{base} ^Float {exponent}: {one:?}"
+            );
+        }
+        for (base, exponent) in [
+            ("NaN", "1.0"),
+            ("-1.0", "NaN"),
+            ("NaN", "NaN"),
+            ("2.0", "NaN"),
+        ] {
+            assert_eq!(
+                unit_pair_power(&value(base), &value(exponent)),
+                None,
+                "{base} ^Float {exponent}"
+            );
+        }
+    }
+
     /// A NaN operand at two formats: float-arith-mixed-formats decides only the result's format,
     /// so the answer is the one-format answer at those operands with its format unnamed (a8's
     /// ruling, 2026-12-01). `+Float`, `-Float`, `*Float`, `/Float` and `^Float` read
@@ -4619,12 +4757,13 @@ mod tests {
     /// reasons (5)), which no registry parameter names: the backend has no evaluator there, and
     /// leaves the application unevaluated, `NotImplemented`, reading nothing. A zero operand, a
     /// negative exponent (at either sign of base), a negative base at an exponent that is no
-    /// integer, an infinite or NaN operand; a power that is the value of no datum, at either sign
+    /// integer, an infinite operand; a power that is the value of no datum, at either sign
     /// of base: irrational (`2.0 ^Float 0.5`, `8.0 ^Float 0.25`),
     /// of more significant bits than the format holds (3^34 needs 54, `1.5 ^Float 100.0`), beyond
     /// the largest finite value (`2.0 ^Float 1024.0`, `2.0 ^Float 1.0e300`) or below the least
     /// subnormal (`0.5 ^Float 1075.0`). A rounded power names a datum at every one of these; the
-    /// text names none.
+    /// text names none. A NaN operand is no longer among them: it is row float-arith-nan-operand's
+    /// (`power_at_a_nan_operand_reads_float_arith_nan_operand`).
     #[test]
     fn power_where_t535_states_nothing_is_not_evaluated() {
         for (base, exponent) in [
@@ -4642,8 +4781,6 @@ mod tests {
             ("Infinity", "2.0"),
             ("-Infinity", "3.0"),
             ("2.0", "Infinity"),
-            ("NaN", "1.0"),
-            ("1.0", "NaN"),
             ("2.0", "0.5"),
             ("8.0", "0.25"),
             ("3.0", "34.0"),

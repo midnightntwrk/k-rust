@@ -536,14 +536,14 @@ open_points! {
     /// format's NaN.
     pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
 
-    /// kk:t837-float-arith-nan-operand: `+Float`, `-Float`, `*Float` and `/Float` with a NaN
-    /// operand, two operands of one format, but `NaN /Float 0.0` and `NaN /Float -0.0`, which
-    /// stay [`Self::FLOAT_ZERO_DIVISOR`]'s (the entry's (5)) (`builtin::float`). No sentence
-    /// names a value there or writes its absence: [`NAN_PROPAGATES`], the registry's default,
-    /// gives a NaN of the operands' format, [`NAN_NO_VALUE`] no value. At two formats the
-    /// application reads this point and then [`Self::FLOAT_ARITH_MIXED_FORMATS`] for the
-    /// result's format (a8's ruling, 2026-12-01), at `^Float` too; `^Float` at one format has no
-    /// evaluator, so no step reads the point there.
+    /// kk:t837-float-arith-nan-operand: `+Float`, `-Float`, `*Float`, `/Float` and `^Float` with
+    /// a NaN operand, two operands of one format, but `NaN /Float 0.0` and `NaN /Float -0.0`,
+    /// which stay [`Self::FLOAT_ZERO_DIVISOR`]'s (the entry's (5)) (`builtin::float`). No
+    /// sentence names a value there or writes its absence: [`NAN_PROPAGATES`], the registry's
+    /// default, gives a NaN of the operands' format, [`NAN_NO_VALUE`] no value, and
+    /// [`UNIT_POWER_ONE`] 1.0 of the format at `^Float`'s unit pairs. At two formats the
+    /// application reads this point and [`Self::FLOAT_ARITH_MIXED_FORMATS`] for the result's
+    /// format (a8's ruling, 2026-12-01).
     pub const FLOAT_ARITH_NAN_OPERAND: Self = Self::at("float-arith-nan-operand");
 
     /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
