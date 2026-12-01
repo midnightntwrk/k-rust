@@ -672,6 +672,95 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     );
 }
 
+/// [`overload_family_text`] closed under meets, with the constructor `two` of `SortInt` and the
+/// production `wrap(Int)`, which carries neither `function{}()` nor `constructor{}()` and heads
+/// the equation `wrap(two()) = wrap(one())` carrying the axiom attribute `anywhere{}()`, with no
+/// requires clause and its sides built from symbols with no overload attribute: the production
+/// kk:t818-kore-anywhere-apart speaks of (its (7)). `wrap` states its one value by the sentence
+/// kompile writes for a `functional` production, so nothing here reads kk:t397.
+fn overload_family_with_anywhere_production() -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        r#"
+  symbol two{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol wrap{}(SortInt{}) : SortInt{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(V:SortInt{}, \equals{SortInt{}, R}(V:SortInt{}, wrap{}(X:SortInt{}))) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, two{}()), \top{R}())),
+      \equals{SortInt{}, R}(wrap{}(X0:SortInt{}), \and{SortInt{}}(wrap{}(one{}()), \top{SortInt{}}()))
+  ) [label{}("collapse"), anywhere{}()]
+"#,
+    )
+}
+
+/// A free constructor against an anywhere production's normal form below a decomposition of an
+/// overloaded production: the pattern `m(two(), Y)` against `m(wrap(one()), one())`. `m` is a
+/// production of a family closed under meets, so the two `m` applications share an element only
+/// at equal arguments by its injectivity at uncovered arguments (kk:t407-overload-uncovered,
+/// overload-uncovered-arguments' `overload-equal`). Below it, `two()` against `wrap(one())`, which
+/// no equation rewrites (`two()` and `one()` are apart by a written sentence), is apart under
+/// kk:t818-kore-anywhere-apart's `congruence-apart`: the congruence its equation generates relates
+/// `wrap(one())` to `wrap(two())` and to nothing headed by a constructor. Both rows are decided,
+/// so a default scope refutes the match and records both readings, without handing it to a
+/// solver; a strict scope stops at the first it asks, the family's, and does not refute; with no
+/// scope nothing is read and nothing refuted. Contrast: the pair alone, with no decomposition
+/// above it, is refuted under `congruence-apart` alone and reads nothing of the family's row.
+#[test]
+fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_both_rows() {
+    let definition = overload_family_with_anywhere_production();
+    let matching = |pattern: &str, subject: &str| {
+        match_terms_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            &internal_term(&definition, pattern),
+            &internal_term(&definition, subject),
+        )
+    };
+    let nested = || matching("m{}(two{}(), Y:SortInt{})", "m{}(wrap{}(one{}()), one{}())");
+    let alone = || matching("two{}()", "wrap{}(one{}())");
+
+    // The pair alone: left open on kk:t818's row outside a scope, refuted by a default scope
+    // under `congruence-apart` alone.
+    let open = alone();
+    assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = alone();
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+
+    // Below the decomposition the refutation rests on both rows: a default scope takes both.
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = nested();
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(
+            scope.readings(),
+            [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
+        );
+    }
+    // A strict scope stops at the family's row, taking nothing, and refutes nothing.
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = nested();
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{result:?}"
+        );
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+        );
+    }
+    // With no scope nothing is read, so nothing is refuted.
+    let unscoped = nested();
+    assert!(
+        matches!(unscoped, MatchResult::Indeterminate { .. }),
+        "{unscoped:?}"
+    );
+}
+
 /// The reading `overload-covered-arguments#overload-equal`.
 const COVERED_OVERLOAD_EQUAL: ParameterReading = ParameterReading {
     parameter: "overload-covered-arguments",
