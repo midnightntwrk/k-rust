@@ -297,13 +297,24 @@ misunderstanding = "an alias sentence's left side and right side are not checked
   find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), aliasesFail(names(So, Sy), Ss))"
   replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss), false)"
 
-[[mutation]]
-id = "t691-zero-operand-accepted-taken"
-misunderstanding = "kk:t691-assoc-chain (1)(f) is not taken: a \\left-assoc or \\right-assoc of no operand is read as a valid pattern (some unit of the head, \\bottom, or a construct left unread), so the text is not refused at check 2b and goes on to the reader, whose sortOf answers the construct ticket KK-WAVE0-S2-ASSOC (against t691 (1)(f): a fold of no operand has no value and no sort, so the text is no valid KORE text and is refused naming kk:t691-assoc-chain). The edit is rule [t691-no-operand-invalid], which no longer finds the form. c1914-kdt691-assoc-no-operand kills it (go => r(\\left-assoc{}(p()), a): refused against the ticket)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => chainOfNone(P) orBool patsNoOperand(subPatterns(P))'''
-  replace = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => patsNoOperand(subPatterns(P))'''
+# t691-zero-operand-accepted-taken is retired by construction (AUDIT4; k-rust-a8's rule of 2026-12-01:
+#   a ticket answer is never a kill; its one kill, c1914-kdt691-assoc-no-operand, was kore.k's refusal
+#   naming kk:t691-assoc-chain against the mutant's KK-WAVE0-S2-ASSOC). Its edit made rule
+#   [t691-no-operand-invalid] drop chainOfNone, so check 2b (assocNoOperandIn) never holds and a text
+#   with a \left-assoc or \right-assoc of no operand in an axiom, a claim or an alias's side goes on.
+#   Read against kore.k: 2b searches exactly the patterns the eager validity checks read, in every
+#   module, attributes in neither. Past 2b such a chain is read only by sortOf (section 2), whose
+#   rules at no operand answer unsorted(partial(KK-WAVE0-S2-ASSOC)), and sortOf is consumed as AUDIT3
+#   read it for the alias heads (below): checkAt/checkAny in checkPatterns (every axiom and claim
+#   pattern, every module), aliasBody (bodyCheck(unsorted) adds KK-VALIDITY-UNDECIDED-4C), the alias
+#   sentence's 4a-4d (an operandless chain in a left side's argument list fails 4a: kk:t419's
+#   refusal), the start's sortChecked and lazyRead (a start is not searched by 2b in kore.k either).
+#   So the mutant's verdict is kore.k's with the 2b refusal replaced by a partial at the chain: a
+#   fault elsewhere in the text dominates it (&&C) and the mutant refuses naming that fault, which
+#   stands in the same text beside t691's (either is right: k-rust-a8's ruling (3) on ASSOCSTR), or
+#   the partial reaches verdict(partial(T)) and answers a ticket before any run. No value, no model or
+#   refusal by meaning tells it from kore.k. Its PREMISES.toml row and its READINGS-BASELINE.toml
+#   [code_mutant] row went with it.
 
 [[mutation]]
 id = "t691-one-operand-written-application-taken"
@@ -329,13 +340,23 @@ misunderstanding = "kk:t691-assoc-chain (1)(e) is taken for validity only: a one
   find = '''rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)'''
   replace = '''rule [t691-one-operand-read]: oneHead(_, binHead(_, _, _), Q:KorePattern, _) => Q'''
 
-[[mutation]]
-id = "t691-one-operand-unmatched-head-ticket-taken"
-misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only where the head matches a declaration: a one-operand chain whose head has no declaration, or is a symbol declared binary written with sort arguments of another number than its parameters or naming an undeclared sort, is left unread and answers the construct ticket KK-WAVE0-S2-ASSOC (KDT691K's own choice; against (1)(e) as k-rust-a8's ruling (b) on KDT691K reads it: the chain is its operand, so the head as written is judged as the bare application F{Ss}(P1) is, whose fault refuses the text). The edit is rule [t691-one-operand-bare], which answers the ticket. c1916-kdt691k2-assoc-one-operand-param-count (p{S}(b), p with no sort parameter: refused naming kk:t412-ill-sorted-application), c1917-kdt691k2-assoc-one-operand-undeclared-symbol (q undeclared) and c1918-kdt691k2-assoc-one-operand-undeclared-sort (cat{U}(b), U undeclared: each refused naming kk:t417-undeclared-use) kill it: the refusal against the ticket"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(F:KoreSymbolId, Ss:KoreSorts), P:KorePattern) => sortOf(Ns, `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)))'''
-  replace = '''rule [t691-one-operand-bare]: oneSort(Ns, bareHead(_, _), P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))'''
+# t691-one-operand-unmatched-head-ticket-taken is retired by construction (AUDIT4; k-rust-a8's rule of
+#   2026-12-01; its kills, c1916 refused naming kk:t412-ill-sorted-application and c1917 and c1918
+#   refused naming kk:t417-undeclared-use, were each kore.k's refusal against the mutant's
+#   KK-WAVE0-S2-ASSOC). Its edit made rule [t691-one-operand-bare] give unsorted(partial(KK-WAVE0-S2-ASSOC)
+#   &&C checkAny(Ns, P)) at a bareHead, where kore.k gives sortOf of the bare application F{Ss}(P).
+#   Read against kore.k: oneSort's one caller is sortOf at a one-operand chain (section 2), and at a
+#   bareHead every such application fails condition 1a, 2 or 3 (an undeclared F, Ss of another number
+#   than the declaration's, a sort of Ss undeclared or of another arity), so kore.k's SortOf there
+#   always holds a fault beside the operand's check; the mutant's is the operand's check with a
+#   partial in place of that fault. sortOf is consumed exactly as for the two alias-head mutants
+#   retired below (AUDIT3): eagerly, by checkPatterns, aliasBody and the alias sentence's 4c over
+#   every module, and at the start by sortChecked and lazyRead, which only add tickets; oneHead's
+#   bareHead rule is reached only at a faulty start. So the mutant refuses as kore.k does where a
+#   fault elsewhere dominates (&&C), names another refusal that stands in the same text (k-rust-a8's
+#   ruling (3) on ASSOCSTR: either is right), or answers the ticket before any run. No value, no model
+#   or refusal by meaning tells it from kore.k. Its PREMISES.toml row and its READINGS-BASELINE.toml
+#   [code_mutant] row went with it.
 
 [[mutation]]
 id = "t492-raw-read-as-escape-taken"
@@ -1110,7 +1131,7 @@ misunderstanding = "of two unsupported verdicts that meet in the matcher's facts
 
 [[mutation]]
 id = "worseev-t12-text-alone-taken"
-misunderstanding = "a no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so kk:t12-eq-priority-owise's no model dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; t12's is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket (f(a) given j(a) by its equation and j(b) by a bare equality, j(a) and j(b) apart only by kk:t493-injective-attribute-alone's decided default, beside h(go)'s KK-EQ-TOTAL-ATTR) kills it: the mutant answers nomodel(kk:t12-eq-priority-owise) where the text has a model under t493's attribute-only"
+misunderstanding = "a no model ruled by a settled entry is taken to rest on the text alone because the entry is settled, so kk:t12-eq-priority-owise's no model dominates an unsupported answer beside it (against k-rust-a8's principle, WORSEEV 2026-11-30: a no model dominates a ticket only where it holds under every reading of every point; t12's is judged apart over facts a decided default may state, which do not carry their source, rule [worseev-other-id-not-text]). native/controls/c2206-worseev-t12-default-nomodel-beside-ticket no longer kills it: since its end is stated by meaning (t465 gives h(go) its one element), its [default_end] is nomodel(kk:t12-eq-priority-owise), the mutant's answer there, while kore.k answers h(go)'s KK-EQ-TOTAL-ATTR under a FLOW waiver. AUDIT4 (krust 48414cea98 krun of the mutant's own kcompile and of main's, answer.ts) measured e5's counter-texts: a priority-40 sibling U of e restricting it at a (f(a) = j(b) by U, agreeing with q) is read or ticketed by kore.k in every form tried (plain and premise \\not(\\not(\\in)): value {d(j(b), b)}; premise \\ceil or right side \\exists: KK-WAVE0-S2-CONNECTIVE), so the mutant equals kore.k there. But a sentence equating j's terms in the form kk:t493-injective-attribute-alone's injectivity-unless-equated counts as an equation (a left-side \\and: \\and(\\equals(j(a), j(b)), \\top)) is not read by kore.k's facts, which keep j(a) and j(b) apart by the default: kore.k answers nomodel(kk:t12-eq-priority-owise) there with no ticket beside (a reader defect, the default states nothing where the text equates j's terms, and f(a) = j(a) = j(b) has a model), and beside an uncovered f(c) (KK-EQ-OFF-FORM) the mutant answers that no model where kore.k answers the ticket: the counter-text (scratch gaps/AUDIT4/t/W2) is its killer once it is a control with its end by meaning (owed; READINGS-BASELINE.toml [code_mutant])"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [worseev-other-id-not-text]: noModelByText(Id) => false requires Id =/=String hookEqValues()"
@@ -1128,7 +1149,7 @@ misunderstanding = "an Int value is written back with a + before a non-negative 
 
 [[mutation]]
 id = "int-literal-plus-unread"
-misunderstanding = "a + before an Int literal's digits makes it no literal, so \\dv(\"+007\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, and \"7\", \"07\", \"+7\" and \"+007\" write one integer). native/controls/c29-h0-int-add kills it"
+misunderstanding = "a + before an Int literal's digits makes it no literal, so \\dv(\"+007\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, and \"7\", \"07\", \"+7\" and \"+007\" write one integer). native/controls/c29-h0-int-add tells it apart only by its ticket (no kill, k-rust-a8 2026-12-01). native/controls/c276-strslice-conv-values kills it by value: String2Int(\"+007\") reads its string as an Int literal (intLit), so under the mutant it is off INT's syntax and has no value (rule [t466-string2int-off-syntax-no-value]), the rule applying it blocks, and the finals are {} against {c(7, -12, 255, 5, 35)} (AUDIT4, krust 48414cea98 krun of the mutant's own kcompile, answer.ts; kore.k answers the end)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(D, false) requires C ==String "+"'''
@@ -1136,7 +1157,7 @@ misunderstanding = "a + before an Int literal's digits makes it no literal, so \
 
 [[mutation]]
 id = "int-literal-minus-unread"
-misunderstanding = "a - before an Int literal's digits makes it no literal, so \\dv(\"-50\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, so \"-50\" writes the integer -50). native/controls/c33-h0b-int-negative kills it"
+misunderstanding = "a - before an Int literal's digits makes it no literal, so \\dv(\"-50\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, so \"-50\" writes the integer -50). native/controls/c33-h0b-int-negative tells it apart only by its ticket (no kill, k-rust-a8 2026-12-01). native/controls/c276-strslice-conv-values kills it by value: String2Int(\"-12\") is off INT's syntax under the mutant, has no value, and the finals are {} against {c(7, -12, 255, 5, 35)} (AUDIT4, krust 48414cea98 krun of the mutant's own kcompile, answer.ts)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(D, true) requires C ==String "-"'''
@@ -4911,7 +4932,7 @@ misunderstanding = "a BOOL hook's own equation or equality is taken as true of t
 
 [[mutation]]
 id = "hook-eq-bool-ticket-kept"
-misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true kills it: the finals c(true, true) against the ticket; native/controls/c1840-hookeqb-t340-bool-eq-false too: nomodel(kk:t340-hook-eq-values) against the ticket [premise: hooks]"
+misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true and c1840-hookeqb-t340-bool-eq-false tell it apart only by its ticket (c(true, true) and nomodel(kk:t340-hook-eq-values) against KK-WAVE0-S2-HOOK-EQ), no kill (k-rust-a8, 2026-12-01). native/controls/c4053-audit4-t340-bool-eq-false-unapplied kills it by value: c1840's false sentence with no application of or in the run, the end nomodel(kk:t340-hook-eq-values) whatever the run applies; taken, no sentence is decided before the start and the finals are {c(false)} (AUDIT4, krust 48414cea98 krun of the mutant's own kcompile, answer.ts; kore.k answers the end) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))'''
