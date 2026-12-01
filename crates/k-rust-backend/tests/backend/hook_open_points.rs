@@ -652,9 +652,12 @@ fn range_map_choice_reads_its_rows() {
         );
         assert_eq!(
             leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
+            // The end the step wrote also records its count ([`END_COUNT`]; re-recorded,
+            // ruling a8).
             [(
                 end,
                 vec![
+                    END_COUNT,
                     (
                         OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(),
                         "choice-key"
@@ -772,13 +775,15 @@ fn range_map_keys_list_and_values_at_one_pair_are_determined() {
             "{:?}",
             internal_term(&definition, &format!("doneL{{}}({value})"))
         );
+        // The end the step wrote asks only its count: recorded in default mode, a strict run's
+        // stop at the end ([`END_COUNT`]; re-recorded, ruling a8).
         for mode in MODES {
             let result = execution(&definition, "go{}()", mode);
-            assert_eq!(
-                leaves(&result),
-                [(end.clone(), vec![], None)],
-                "{application}: {mode:?}"
-            );
+            let expected = match mode {
+                ReadingMode::Default => (end.clone(), vec![END_COUNT], None),
+                ReadingMode::Strict => stopped_at_end(end.clone()),
+            };
+            assert_eq!(leaves(&result), [expected], "{application}: {mode:?}");
             assert!(
                 result.implementation_chosen_values.is_empty(),
                 "{application}: {mode:?}"
@@ -813,9 +818,14 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
         let definition = definition(&go("go{}()", "doneL", &application));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
         let default = execution(&definition, "go{}()", ReadingMode::Default);
+        // The end the step wrote records its count ([`END_COUNT`]; re-recorded, ruling a8).
         assert_eq!(
             leaves(&default),
-            [(printed(&format!("doneL{{}}({value})")), vec![], None)],
+            [(
+                printed(&format!("doneL{{}}({value})")),
+                vec![END_COUNT],
+                None
+            )],
             "{application}: default"
         );
         let [chosen] = default.implementation_chosen_values.as_slice() else {
@@ -867,8 +877,16 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
         // `the_range_map_order_cites_its_ruling`); the leaf, a final state holding it over the
         // range map argument, which stands as the map's writing, is no refusal (before, it was
         // refused at the element).
+        // The final the step wrote asks its count ([`END_COUNT`]): the strict run stops there,
+        // its state kept (re-recorded, ruling a8).
         assert!(
-            matches!(leaf.halt_reason, HaltReason::Stuck),
+            matches!(
+                leaf.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                    point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                    ..
+                })
+            ),
             "{application}: strict halt: {:?}",
             leaf.halt_reason
         );
@@ -912,11 +930,15 @@ fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
         let default = execution(&definition, "go{}()", ReadingMode::Default);
+        // The end the step wrote also records its count ([`END_COUNT`]; re-recorded, ruling a8).
+        let mut ended = readings;
+        ended.push(END_COUNT);
+        ended.sort_unstable();
         assert_eq!(
             leaves(&default),
             [(
                 printed(&format!("doneS{{}}({})", string(text))),
-                readings,
+                ended,
                 None
             )],
             "{token}: default"
@@ -953,12 +975,17 @@ fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
                 "{token}: strict"
             );
         } else {
+            // The end the step wrote asks its count: the strict run stops there ([`END_COUNT`]).
             assert_eq!(
                 term,
                 printed(&format!("doneS{{}}({application})")),
                 "{token}: strict"
             );
-            assert_eq!(point, None, "{token}: strict");
+            assert_eq!(
+                point,
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT),
+                "{token}: strict"
+            );
         }
     }
 }
@@ -1306,12 +1333,32 @@ fn range_map_writings_stand_in_a_final_state() {
                 printed,
                 "{map} {mode:?}"
             );
-            assert!(
-                matches!(leaf.halt_reason, HaltReason::Stuck),
-                "{map} {mode:?}: {:?}",
-                leaf.halt_reason
-            );
-            assert!(leaf.readings().is_empty(), "{map} {mode:?}");
+            // The final `goR(map)` the step wrote asks only its count, never a point of the
+            // map: recorded in default mode, the strict run's stop at the end, the writing kept
+            // ([`END_COUNT`]; re-recorded, ruling a8).
+            let (count_asked, readings) = match mode {
+                ReadingMode::Default => (
+                    matches!(leaf.halt_reason, HaltReason::Stuck),
+                    vec![END_COUNT],
+                ),
+                ReadingMode::Strict => (
+                    matches!(
+                        leaf.halt_reason,
+                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                            point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                            ..
+                        })
+                    ),
+                    vec![],
+                ),
+            };
+            assert!(count_asked, "{map} {mode:?}: {:?}", leaf.halt_reason);
+            let listed = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            assert_eq!(listed, readings, "{map} {mode:?}");
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{map} {mode:?}: {leaf:#?}"
@@ -1367,7 +1414,33 @@ fn an_observer_reads_a_range_map_standing_in_the_configuration() {
                 "{observe} {mode:?}"
             );
             assert_eq!(leaf.depth, 2, "{observe} {mode:?}");
-            assert!(leaf.readings().is_empty(), "{observe} {mode:?}");
+            // The end `wrap(value)` the second step wrote asks its count (`goR(M)`'s left the
+            // term with that step): recorded in default mode, the strict run's stop at the end
+            // ([`END_COUNT`]; re-recorded, ruling a8).
+            let listed = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            match mode {
+                ReadingMode::Default => {
+                    assert_eq!(listed, [END_COUNT], "{observe} {mode:?}");
+                }
+                ReadingMode::Strict => {
+                    assert!(listed.is_empty(), "{observe} {mode:?}");
+                    assert!(
+                        matches!(
+                            leaf.halt_reason,
+                            HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                                point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                                ..
+                            })
+                        ),
+                        "{observe} {mode:?}: {:?}",
+                        leaf.halt_reason
+                    );
+                }
+            }
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{observe} {mode:?}: {leaf:#?}"
