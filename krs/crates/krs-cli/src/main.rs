@@ -264,8 +264,9 @@ Usage:
                    [--verify] [--cache DIR] [--output json|text|verdicts] [--locked]
   krs kink run     --package P --definition D [--corpus DIR] [--mutations PATH] [--baselines-only]
                    [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]]
-                   [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]]
-                   [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] [--locked]
+                   [--from DOCUMENT]... [--lock FILE] [--compile-workers N]
+                   [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]
+                   [--output json|verdicts] [--locked]
   krs kink report  --package P --definition D [--corpus DIR] [--cache DIR]
                    [--output json|verdicts]
   krs kink query   --package P --definition D [--corpus DIR] [--patterns PATH] [--only ID]...
@@ -479,8 +480,9 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
         "run",
         "krs kink run --package P --definition D [--corpus DIR] [--mutations PATH] \
          [--baselines-only] [--only ID]... [--verify] [--full [--program ID]... [--programs-from \
-         SUMMARY]] [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] [--locked]",
+         SUMMARY]] [--from DOCUMENT]... [--lock FILE] [--compile-workers N] [--jobs N|auto \
+         [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] \
+         [--locked]",
     ),
     (
         "report",

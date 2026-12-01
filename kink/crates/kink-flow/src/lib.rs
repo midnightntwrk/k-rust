@@ -63,6 +63,7 @@ pub mod check;
 pub mod cli;
 pub mod clock;
 pub mod compare;
+pub mod compose;
 pub mod coverage;
 pub mod declared_ends;
 pub mod determination;
