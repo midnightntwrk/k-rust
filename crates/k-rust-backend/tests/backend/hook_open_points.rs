@@ -4324,99 +4324,59 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         }
     }
     let partial = [
-        (
-            "partialFloor",
-            format!("partialFloor{{}}({})", float("NaN")),
+        format!("partialFloor{{}}({})", float("NaN")),
+        format!("partialExp{{}}({})", float("NaNf")),
+        format!("partialLog{{}}({})", float("NaN")),
+        format!(
+            "partialRound{{}}({}, {}, {})",
+            float("NaN"),
+            int(24),
+            int(8)
         ),
-        ("partialExp", format!("partialExp{{}}({})", float("NaNf"))),
-        ("partialLog", format!("partialLog{{}}({})", float("NaN"))),
-        (
-            "partialRound",
-            format!(
-                "partialRound{{}}({}, {}, {})",
-                float("NaN"),
-                int(24),
-                int(8)
-            ),
-        ),
-        (
-            "partialRound",
-            format!("partialRound{{}}({}, {}, {})", float("NaN"), int(1), int(8)),
-        ),
-        (
-            "partialRoot",
-            format!("partialRoot{{}}({}, {})", float("NaN"), int(2)),
-        ),
-        (
-            "partialMax",
-            format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
-        ),
-        (
-            "partialAtan2",
-            format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
-        ),
+        format!("partialRound{{}}({}, {}, {})", float("NaN"), int(1), int(8)),
+        format!("partialRoot{{}}({}, {})", float("NaN"), int(2)),
+        format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
+        format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
         // Two formats: the one-format answer, read after float-arith-mixed-formats (a8's ruling
         // 2026-12-02; below). Moved: it read the declaration's row alone.
-        (
-            "partialAtan2",
-            format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
-        ),
+        format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
     ];
-    for (hooked, application) in &partial {
+    for application in &partial {
         let definition = definition_of(application);
         let two_formats = application.contains("1.0f");
+        // The application is `rest`'s answer, recorded: no unsupported hook is reported, and its
+        // definedness, which `rest` leaves to each interpretation, is the condition the step
+        // carries, so the run splits on it as at every partial application
+        // ([`assert_splits_on_definedness`]): the successor `doneF(app)` under `\ceil(app)`, and
+        // the instances under `\not \ceil(app)`, where the right side has no value and the step
+        // records kk:t03-applied-rule-blocks's default; with no solver nothing shows those
+        // exist, so their leaf is undecided, no final. The successor's leaf writes its condition
+        // in the normal form of a conditioned end (krs/semantics/kore/SCHEMA.md, CONDNF law 5,
+        // absorption): the state holds `app` under the constructor `doneF` alone and an
+        // application whose argument denotes nothing denotes nothing, so
+        // `\and(doneF(app), \ceil(app))` is `doneF(app)` in every model. The control c3682's end
+        // keeps its `\ceil` only because its final `d` does not hold the application.
         let default = run(&definition, "go{}()", ReadingMode::Default);
-        assert!(!default.leaves.is_empty(), "{application}");
-        let mut holds = false;
-        let applied = internal_term(&definition, application);
-        for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
-            // The step's right side may have no value, so where no other rule applies the leaf
-            // also records kk:t03-applied-rule-blocks's default, as the controls' ends list.
-            assert!(
-                readings.contains(&("random-and-uuid-results", "rest")),
-                "{application} default: {readings:?}"
-            );
-            if two_formats {
-                assert!(
-                    readings.contains(&("float-arith-mixed-formats", "some-value")),
-                    "{application} default: {readings:?}"
-                );
-            }
-            assert_eq!(stop, None, "{application} default");
-            // The application is `rest`'s answer, recorded: no unsupported hook is reported, and
-            // its definedness, which `rest` leaves to each interpretation, is the leaf's
-            // condition: where it is defined the step is taken and the application kept; where
-            // it is not, the step's right side has no value and the rule blocks, the leaf
-            // keeping no application. Open at the FLOATMERGE lane's hand-back (merge of main): the
-            // stepped leaf `doneF(partialFloor(NaN))` carries no `\ceil` of the application (its
-            // constraints are empty, its readings rest and applied-blocks), beside a blocked leaf
-            // under `\not \ceil`; the acceptance of that blocked leaf here is provisional.
+        for leaf in &default.leaves {
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{application} default: {:?}",
                 leaf.diagnostics
             );
-            let defined =
-                leaf.pattern.constraints.iter().any(
-                    |constraint| matches!(constraint, Predicate::Ceil(term) if *term == applied),
-                );
-            let undefined = leaf.pattern.constraints.iter().any(|constraint| {
-                matches!(constraint, Predicate::Not(inner)
-                    if matches!(inner.as_ref(), Predicate::Ceil(term) if *term == applied))
-            });
-            let mut kept = false;
-            leaf.pattern
-                .term
-                .visit_symbols(&mut |symbol| kept |= symbol.name.as_ref() == *hooked);
-            assert!(
-                (defined && kept) || (undefined && !kept),
-                "{application} default: {:?} under {:?}, reading {readings:?}",
-                leaf.pattern.term,
-                leaf.pattern.constraints
-            );
-            holds |= defined && kept;
         }
-        assert!(holds, "{application} default: the application kept");
+        let mut readings = Vec::new();
+        if two_formats {
+            readings.push(("float-arith-mixed-formats", "some-value"));
+        }
+        readings.extend([("random-and-uuid-results", "rest"), APPLIED_BLOCKS]);
+        assert_splits_in(
+            &definition,
+            "go{}()",
+            "doneF",
+            application,
+            ReadingMode::Default,
+            &readings,
+        );
         let strict = strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict));
         assert!(!strict.is_empty(), "{application}");
         // At two formats the format's question comes first.
