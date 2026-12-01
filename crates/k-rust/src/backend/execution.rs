@@ -2062,6 +2062,23 @@ fn run_backend_in_execution(
         }
         report_unprinted_marks(backend, &result.implementation_chosen_values, &run_wide);
         report_unprinted_claims(&result.contradicted_claims, &run_wide);
+        // A depth-bound entry is the user's limit and lists no result; where a strict search
+        // stopped the claim of the term its state reached at an open point (a `=>!` result only
+        // the bound selects is that claim), the note names the point, so that the reader learns
+        // why no result stands for that state.
+        for incomplete in &result.incomplete {
+            if let IncompleteSearch::DepthBound {
+                state,
+                open: Some(reason),
+            } = incomplete
+            {
+                eprintln!(
+                    "warning: search reached the depth bound at depth {}; the term the state reached rests on an open point, listed as no result: {}",
+                    state.depth,
+                    reason.at(&state.pattern.term.sort())
+                );
+            }
+        }
         // The claims' warnings are printed; no match is (`NoModel`).
         if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
             return Err(no_model.into());
@@ -2173,7 +2190,10 @@ fn run_backend_in_execution(
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            | HaltReason::DepthBound
+            // The bound the user asked for, whether or not a strict run stopped its state's
+            // claim at an open point (`open`, noted below): the limit stays the user's, never a
+            // failure (ruling a8, 2026-12-02).
+            | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
             | HaltReason::WorkBound => false,
         })
@@ -2204,6 +2224,17 @@ fn run_backend_in_execution(
     }
     report_unprinted_marks(backend, &execution.implementation_chosen_values, &run_wide);
     report_unprinted_claims(&execution.contradicted_claims, &run_wide);
+    // A depth-bound state a strict run stopped the claim of at an open point is printed with the
+    // others, as the state the bound stopped at; the note names the point its claim rests on.
+    for leaf in &execution.leaves {
+        if let HaltReason::DepthBound { open: Some(_) } = &leaf.halt_reason {
+            eprintln!(
+                "warning: execution state at depth {}: {}",
+                leaf.depth,
+                leaf.halt_reason.at(&leaf.pattern.term.sort())
+            );
+        }
+    }
     // The claims' warnings are printed; no final state is, nor the `--stop-leaves` file, the
     // captured output, the exit code or the `--pattern` match, each of which reads the finals
     // (`NoModel`).
@@ -2233,7 +2264,7 @@ fn run_backend_in_execution(
         let depth_bounded = execution
             .leaves
             .iter()
-            .filter(|leaf| matches!(leaf.halt_reason, HaltReason::DepthBound))
+            .filter(|leaf| matches!(leaf.halt_reason, HaltReason::DepthBound { .. }))
             .collect::<Vec<_>>();
         let sort = depth_bounded
             .first()
@@ -2360,7 +2391,7 @@ fn run_backend_in_execution(
                 | HaltReason::ProbeDifference { .. }
                 | HaltReason::ProbeDone { .. }
                 | HaltReason::ProbeMark { .. }
-                | HaltReason::DepthBound
+                | HaltReason::DepthBound { .. }
                 | HaltReason::BreadthBound
                 | HaltReason::WorkBound
                 | HaltReason::Indeterminate(_)
@@ -2915,7 +2946,11 @@ mod captured_stdout_tests {
         let two = leaf(configuration(&[b"1", b"2"]), Vec::new(), HaltReason::Stuck);
         let constrained = leaf(configuration(&[b"out"]), vec![Predicate::True], terminal());
         let one = leaf(configuration(&[b"out"]), Vec::new(), HaltReason::Stuck);
-        let bounded = leaf(configuration(&[b"out"]), Vec::new(), HaltReason::DepthBound);
+        let bounded = leaf(
+            configuration(&[b"out"]),
+            Vec::new(),
+            HaltReason::DepthBound { open: None },
+        );
         for (finals, message) in [
             (vec![], "found 0 leaves"),
             (

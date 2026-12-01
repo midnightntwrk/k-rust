@@ -1120,7 +1120,16 @@ pub enum HaltReason {
         side: StopSide,
         reason: String,
     },
-    DepthBound,
+    /// The path reached the depth bound the request asked for: the leaf is the state there, not
+    /// stepped. It is the user's limit whatever the state's claim rests on. `open` is the open
+    /// point a strict run stopped that claim at (each element of the state's pattern is a reached
+    /// state, which rests on the count the path owes: `step::ask_owed_count`), taking no reading
+    /// of it: the state is still the one the bound stopped at, and the leaf carries the point so
+    /// that a reader of the state learns its claim is open there. `None` where the claim owes
+    /// nothing or a reading answered it.
+    DepthBound {
+        open: Option<IndeterminateReason>,
+    },
     BreadthBound,
     /// The request's `ExecutionOptions::max_work` was reached before this state was visited: the
     /// leaf's pattern is the state where exploration stopped, as it was taken from the worklist,

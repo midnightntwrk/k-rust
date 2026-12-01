@@ -975,7 +975,9 @@ impl RpcService {
                     HaltReason::Trivial { .. } | HaltReason::Vacuous { .. } => {
                         ("vacuous", None, None)
                     }
-                    HaltReason::DepthBound => ("depth-bound", None, None),
+                    // The user's limit, an open point its state's claim rests on included (named
+                    // below as `open-point`).
+                    HaltReason::DepthBound { .. } => ("depth-bound", None, None),
                     // An RPC request sets no work budget; a budget-stopped run is incomplete as
                     // a breadth-bound one is.
                     HaltReason::BreadthBound | HaltReason::WorkBound => ("aborted", None, None),
@@ -1051,11 +1053,18 @@ impl RpcService {
                 output.insert("reason".into(), Value::String(reason.into()).into());
                 // k-rust extension: the parameter P of an `aborted` leaf that stopped at a step
                 // depending on P, taking no reading of it (`open-point`): no larger budget passes
-                // that step.
+                // that step. A `depth-bound` leaf names the point its state's claim stopped at
+                // the same way: the bound is the user's, the claim open there.
                 let open_point = match &leaf.halt_reason {
                     HaltReason::Indeterminate(
                         k_rust_backend::rewrite::IndeterminateReason::OpenPoint { point, .. },
                     )
+                    | HaltReason::DepthBound {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                point, ..
+                            }),
+                    }
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
                         point, ..
                     }) => Some(point.parameter_name()),
@@ -2141,7 +2150,7 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
         | HaltReason::Branch { .. }
         | HaltReason::CutPointRule { .. }
         | HaltReason::TerminalRule { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => return None,
     };

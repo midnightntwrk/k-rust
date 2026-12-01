@@ -228,7 +228,16 @@ impl Display for AtSort<'_, HaltReason> {
                 "the probe latched a difference at the point {} {rule}: {reason}",
                 side_word(*side)
             ),
-            HaltReason::DepthBound => formatter.write_str("the depth bound was reached"),
+            HaltReason::DepthBound { open: None } => {
+                formatter.write_str("the depth bound was reached")
+            }
+            // The user's limit, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::DepthBound { open: Some(reason) } => write!(
+                formatter,
+                "the depth bound was reached; the state reached rests on an open point: {}",
+                reason.at(self.sort)
+            ),
             HaltReason::BreadthBound => formatter.write_str("the breadth bound was exceeded"),
             HaltReason::WorkBound => formatter.write_str("the work budget was reached"),
             HaltReason::Indeterminate(reason) => write!(formatter, "{}", reason.at(self.sort)),

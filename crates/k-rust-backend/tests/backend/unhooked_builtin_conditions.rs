@@ -262,7 +262,7 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 let (halt, readings) = step(&definition, vec![not_true.clone()], mode);
                 assert!(
-                    matches!(halt, HaltReason::DepthBound),
+                    matches!(halt, HaltReason::DepthBound { open: None }),
                     "hooked: the rule applies unconditionally: {mode:?}: {halt:#?}"
                 );
                 assert_eq!(readings, [], "hooked: {mode:?}");

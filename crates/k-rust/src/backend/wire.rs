@@ -2368,7 +2368,7 @@ fn execution_candidates_output<K: WireKore>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
         | HaltReason::Indeterminate(_)
@@ -2929,7 +2929,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
         | HaltReason::Indeterminate(_)
@@ -2955,7 +2955,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
         | HaltReason::Indeterminate(_)
@@ -2963,7 +2963,9 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     };
     let result_sort = leaf.pattern.term.sort();
     let cause = match &leaf.halt_reason {
-        HaltReason::Indeterminate(reason) => {
+        // A depth-bound leaf whose state's claim a strict run stopped at an open point stays
+        // the user's limit; its cause names the point.
+        HaltReason::Indeterminate(reason) | HaltReason::DepthBound { open: Some(reason) } => {
             Some(indeterminate_failure_output(reason.clone(), &result_sort)?)
         }
         HaltReason::Simplification(error) => {
@@ -2983,7 +2985,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { open: None }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => None,
     };

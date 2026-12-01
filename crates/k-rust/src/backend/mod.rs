@@ -5215,7 +5215,9 @@ fn halt_reason(
         HaltReason::ProbeDifference { .. } => (HaltReasonOutput::ProbeDifference, detail()),
         HaltReason::ProbeDone { .. } => (HaltReasonOutput::ProbeDone, detail()),
         HaltReason::ProbeMark { .. } => (HaltReasonOutput::ProbeMark, detail()),
-        HaltReason::DepthBound => (HaltReasonOutput::DepthBound, None),
+        HaltReason::DepthBound { open: None } => (HaltReasonOutput::DepthBound, None),
+        // The user's limit; the detail names the open point the state's claim rests on.
+        HaltReason::DepthBound { open: Some(_) } => (HaltReasonOutput::DepthBound, detail()),
         HaltReason::BreadthBound => (HaltReasonOutput::BreadthBound, None),
         HaltReason::WorkBound => (HaltReasonOutput::WorkBound, None),
         HaltReason::Indeterminate(_) => (HaltReasonOutput::Indeterminate, detail()),
