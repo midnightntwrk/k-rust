@@ -1257,17 +1257,29 @@ pub(crate) enum ConstructorGround {
     /// ([`super::StatedSymbolFacts::one_way`]). kompile writes both, tagged `constructor{}()`, for
     /// every constructor it declares. No reading is taken.
     WrittenAxiom,
-    /// No sentence states it, but every reading of kk:t396 gives it: `kseq` and `dotk` (ruling
-    /// a8), the only constructors of a kompiled text without written no-confusion sentences. No
-    /// reading is taken.
+    /// No sentence states it, but every reading of kk:t396 gives it. Where no sentence of the
+    /// theory equates a `c`-term with a `d`-term, `c` and `d` two symbols of one sort that carry
+    /// `constructor{}()`, the attribute states under every reading that no element is both, and
+    /// where none equates two `c`-terms, that `c` is injective
+    /// (krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml, reason (4), "Where no
+    /// sentence stands against it, it holds"; the readings part only where such a sentence
+    /// stands, and on no junk). A free constructor ([`HeadRole::FreeConstructor`]) heads the
+    /// left side of no equation of the theory that is no claim, the unit law a convention adds
+    /// at `unit{}()` included (`SymbolAttributes::constructor_equated`), so this is the ground of
+    /// a clash of two free constructors, or one's decomposition, with no written sentence:
+    /// `kseq` and `dotk` in a kompiled text, and every free constructor of a hand-written text
+    /// without the sentences, two applications of one parametric name at distinct sort
+    /// arguments included (two symbols that carry the attribute, reason (4)'s pairwise test;
+    /// the corrected ruling a8 of 2026-12-01 is that the readings agree wherever no sentence
+    /// equates). No reading is taken.
     ReadingFree,
-    /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it: a hand-written
-    /// text without the sentences, a constructor whose written no confusion is an erratum
-    /// (kk:t100-ctor-unit's `unit{}()` without `assoc{}()`), a constructor against a root no
-    /// sentence of the forms can name (a domain value or a collection), or two applications of
-    /// one parametric name with distinct sort arguments. A constructor against an injection is
-    /// none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled (ruling a8), so that
-    /// leaf reads nothing ([`ApartLeaf::Injection`]).
+    /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it, where the
+    /// readings of kk:t396 part: a free constructor against a constructor that heads an
+    /// equation of the theory (`SymbolAttributes::constructor_equated`, the unit law of
+    /// kk:t100-ctor-unit included), or against a root no sentence of the forms can name (a
+    /// domain value or a collection), which the no confusion of constructors does not speak of.
+    /// A constructor against an injection is none of these: kk:t401-inj-ctor-distinct and
+    /// kk:t399 are settled (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
     AttributeOnly,
 }
 
@@ -1277,7 +1289,9 @@ impl ConstructorGround {
     fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
         if left.name != right.name && left.attributes.stated_facts().apart_from(&right.name) {
             Self::WrittenAxiom
-        } else if k_sequence_constructor(left) && k_sequence_constructor(right) {
+        } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
+            || (free_constructor(left) && free_constructor(right))
+        {
             Self::ReadingFree
         } else {
             Self::AttributeOnly
@@ -1373,7 +1387,7 @@ impl ConstructorGround {
     pub(crate) fn of_decomposition(symbol: &super::Symbol) -> Self {
         if symbol.attributes.stated_facts().one_way() {
             Self::WrittenAxiom
-        } else if k_sequence_constructor(symbol) {
+        } else if k_sequence_constructor(symbol) || free_constructor(symbol) {
             Self::ReadingFree
         } else {
             Self::AttributeOnly
@@ -1511,6 +1525,14 @@ impl UnvaluedHead {
             Self::FunctionWithoutEquation
         })
     }
+}
+
+/// Whether `symbol` is a free constructor ([`HeadRole::FreeConstructor`]): no sentence of the
+/// theory that is no claim equates its terms with others of its sort, so kk:t396's readings all
+/// state its injectivity and its distinctness from every other such constructor
+/// ([`ConstructorGround::ReadingFree`]).
+fn free_constructor(symbol: &super::Symbol) -> bool {
+    symbol.attributes.head_role() == HeadRole::FreeConstructor
 }
 
 /// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
