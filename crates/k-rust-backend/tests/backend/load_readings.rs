@@ -1180,15 +1180,22 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
 /// At a constructor also declared `functional{}()` with no one-value sentence written (in a
 /// kompiled text, the prelude's `kseq` and `dotk`), no sentence speaks of it, so its at most one
 /// value is kk:t397's `functional-axiom` alone (ruling a8 (1), `value_count_reading`;
-/// superseding a8's earlier "both readings"): a default-mode run records it alone, and a strict
-/// run stops at `twice`, where `m(z())`'s repeated use asks kk:t397's point.
+/// superseding a8's earlier "both readings"): a default-mode run records it for `m`, not
+/// kk:t400's reading, and a strict run stops at `twice`, where `m(z())`'s repeated use asks
+/// kk:t397's point first. `m(z())` is one element only where `z()` is one too: `z` is selected,
+/// and its written F1 sentence states its at-least part alone under `at-least-one` (ruling a8
+/// (ii)), so the same repetition also rests on kk:t400's `one-value` at `z`, recorded beside it.
 #[test]
 fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_value_is_used() {
     let functional = value_count_definition(", functional{}()", "");
     assert_eq!(functional.load_readings(), []);
     let default = run_from(&functional, "dup{}(m{}(z{}()))", ReadingMode::Default);
     assert_eq!(trace(&default), ["twice", "same"], "{default:#?}");
-    assert_eq!(default.readings(), [FUNCTIONAL_AXIOM], "{default:#?}");
+    assert_eq!(
+        default.readings(),
+        [ONE_VALUE, FUNCTIONAL_AXIOM],
+        "{default:#?}"
+    );
     let strict = run_from(&functional, "dup{}(m{}(z{}()))", ReadingMode::Strict);
     assert!(
         matches!(

@@ -767,10 +767,15 @@ impl Rendering<'_> {
 }
 
 /// The value of a ground predicate by the simplifier, `None` when it is not decided. It is
-/// evaluated outside any run, taking no reading: the witnesses and the sorts' constructors state
-/// their one value (F1, [`one_value`]), so no binding of a witness rests on
-/// constructor-term-value-count (kk:t400-ctor-functional).
+/// evaluated in a default-mode scope, which takes kk:t400-ctor-functional's `one-value`: the
+/// witnesses and the sorts' constructors are selected, so their written F1 sentences
+/// ([`one_value`]) state their at-least part alone under `at-least-one` (ruling a8 (ii)), and a
+/// near miss whose `requires` reads its bound witness (`NearMiss::ConditionalTrue`) is an
+/// instance of its equation only under `one-value`. Outside a run that reading is withheld and
+/// such an atom is left undecided. So the oracle checks the reader's refutations against the
+/// models of `one-value` alone.
 fn evaluate(definition: &BackendDefinition, predicate: &Predicate) -> Option<bool> {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let simplified = simplify_predicate_with_solver(
         definition,
         predicate,
