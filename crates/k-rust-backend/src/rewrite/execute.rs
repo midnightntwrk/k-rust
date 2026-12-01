@@ -1754,7 +1754,7 @@ impl<'a> Execution<'a> {
             }
             let pattern = state.pattern.clone();
             // An end: each element of its pattern is claimed a reached state.
-            let halt_reason = end_halt(&mut state, HaltReason::DepthBound);
+            let halt_reason = end_halt(&mut state, HaltReason::DepthBound { open: None });
             return Err(Box::new(externalise_leaf(
                 self.definition,
                 state,
@@ -4531,7 +4531,7 @@ fn merge_class(halt: &HaltReason) -> MergeClass {
         }
         // The budget ended the run: the leaf also stands for the pending states it dropped.
         HaltReason::WorkBound => MergeClass::RunEnding,
-        HaltReason::DepthBound
+        HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::Indeterminate(_)
         | HaltReason::Simplification(_) => MergeClass::Unexplored,
@@ -5658,14 +5658,20 @@ fn carry_owed_count(
 /// ([`OwedCount`]). The count is asked there (`step::ask_owed_count`): a default-mode run
 /// records its readings on the leaf, a strict run with no named reading stops at the leaf, its
 /// pattern kept, naming the latest rule that added to the count; work no run answers with takes
-/// the leaf as it is.
+/// the leaf as it is. A depth-bound leaf stays one where the strict run stops: the bound is the
+/// user's limit, so the stop is carried on it (`HaltReason::DepthBound::open`), never made a halt
+/// of its own (ruling a8, 2026-12-02).
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
         return halt;
     };
     let (stopped, facts) = super::step::ask_owed_count(&owed);
     state.diagnostics.extend(&facts);
-    stopped.map_or(halt, HaltReason::Indeterminate)
+    match (stopped, halt) {
+        (None, halt) => halt,
+        (Some(open), HaltReason::DepthBound { .. }) => HaltReason::DepthBound { open: Some(open) },
+        (Some(open), _) => HaltReason::Indeterminate(open),
+    }
 }
 
 /// The points of a step a probe observes ([`ExecutionState::probing`]): the rule of its before
@@ -6750,9 +6756,9 @@ mod tests {
         let leaves = merge_equal_final_leaves(
             &RequestNames::default(),
             vec![
-                leaf("depth-before", HaltReason::DepthBound),
+                leaf("depth-before", HaltReason::DepthBound { open: None }),
                 leaf("stuck", HaltReason::Stuck),
-                leaf("depth-after", HaltReason::DepthBound),
+                leaf("depth-after", HaltReason::DepthBound { open: None }),
             ],
         );
 
@@ -6763,9 +6769,9 @@ mod tests {
         assert_eq!(
             halt_reasons,
             [
-                HaltReason::DepthBound,
+                HaltReason::DepthBound { open: None },
                 HaltReason::Stuck,
-                HaltReason::DepthBound
+                HaltReason::DepthBound { open: None }
             ]
         );
     }
@@ -6806,7 +6812,12 @@ mod tests {
                     HaltReason::Stuck,
                     vec![exhausted(2), exhausted(1)],
                 ),
-                leaf("same", 3, HaltReason::DepthBound, vec![exhausted(3)]),
+                leaf(
+                    "same",
+                    3,
+                    HaltReason::DepthBound { open: None },
+                    vec![exhausted(3)],
+                ),
             ],
         );
 
@@ -6866,7 +6877,7 @@ mod tests {
         assert_eq!(
             keys(vec![
                 leaf("same", HaltReason::Stuck),
-                leaf("same", HaltReason::DepthBound)
+                leaf("same", HaltReason::DepthBound { open: None })
             ]),
             (1, 2)
         );
@@ -7262,7 +7273,7 @@ mod tests {
         // bound, stop or branching leaf does not: it is absorbed only by a stuck or terminal
         // leaf, in either order.
         for earlier in [
-            HaltReason::DepthBound,
+            HaltReason::DepthBound { open: None },
             breadth,
             stack,
             deadline,
@@ -7304,7 +7315,7 @@ mod tests {
         for open in [
             undecided.clone(),
             failed.clone(),
-            HaltReason::DepthBound,
+            HaltReason::DepthBound { open: None },
             deadline.clone(),
         ] {
             assert_eq!(
@@ -7323,7 +7334,10 @@ mod tests {
             [(1, undecided)]
         );
         assert_eq!(
-            halts(vec![leaf(1, deadline), leaf(2, HaltReason::DepthBound)]),
+            halts(vec![
+                leaf(1, deadline),
+                leaf(2, HaltReason::DepthBound { open: None })
+            ]),
             [(
                 1,
                 HaltReason::Stopped(StopCause::Deadline(
@@ -8903,7 +8917,7 @@ mod tests {
                 HaltReason::Stuck => "stuck",
                 HaltReason::Trivial { .. } => "trivial",
                 HaltReason::Branch { .. } => "branch",
-                HaltReason::DepthBound => "depth-bound",
+                HaltReason::DepthBound { .. } => "depth-bound",
                 HaltReason::WorkBound => "work-bound",
                 HaltReason::BreadthBound => "breadth-bound",
                 HaltReason::ProbeDifference { .. } => "probe-difference",
@@ -10361,7 +10375,7 @@ mod tests {
             assert_eq!(told_, Told::new());
             assert!(matches!(
                 result.leaves.as_slice(),
-                [leaf] if leaf.halt_reason == HaltReason::DepthBound && leaf.depth == 6
+                [leaf] if leaf.halt_reason == (HaltReason::DepthBound { open: None }) && leaf.depth == 6
             ));
         }
 
@@ -11589,7 +11603,7 @@ mod tests {
         match halt {
             HaltReason::CutPointRule { .. } | HaltReason::TerminalRule { .. } => "stop",
             HaltReason::Stuck => "stuck",
-            HaltReason::DepthBound => "depth-bound",
+            HaltReason::DepthBound { .. } => "depth-bound",
             _ => "other",
         }
     }

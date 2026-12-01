@@ -2440,7 +2440,7 @@ impl ProofState {
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
             | HaltReason::ProbeMark { .. }
-            | HaltReason::DepthBound
+            | HaltReason::DepthBound { .. }
             | HaltReason::BreadthBound
             | HaltReason::WorkBound
             | HaltReason::Simplification(_) => (None, None, None, ProofLeafOutcome::Trivial),

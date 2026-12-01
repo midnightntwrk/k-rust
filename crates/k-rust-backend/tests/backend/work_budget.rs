@@ -504,7 +504,7 @@ fn a_path_set_run_expands_every_visited_state_but_those_ended_without_a_step() {
         let unstepped = result
             .leaves
             .iter()
-            .filter(|leaf| leaf.halt_reason == HaltReason::DepthBound)
+            .filter(|leaf| leaf.halt_reason == HaltReason::DepthBound { open: None })
             .count() as u64;
         assert!(unstepped > 0, "max_depth {max_depth}");
         assert_eq!(

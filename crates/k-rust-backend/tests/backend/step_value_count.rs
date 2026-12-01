@@ -1034,6 +1034,81 @@ fn a_count_introduced_then_discarded_is_owed_at_no_end() {
     );
 }
 
+/// An execution's depth-bound leaf is an end the user's bound made: its pattern is the state the
+/// bound stopped at, which claims each element of its term is a reached state, so it asks the
+/// count its path owes (ruling a8, 2026-12-02). From `a` under a depth bound of 1, `a => b`
+/// reaches `b` at the bound: default mode ends at the depth-bound leaf `b` recording `one-value`
+/// and naming no open point; a strict run ends at the same depth-bound leaf, `b` at depth 1,
+/// carrying `open(constructor-term-value-count)` and recording nothing: the run hit the user's
+/// limit, so the leaf stays that limit, never an `Indeterminate` halt of its own. Contrasts, which
+/// owe nothing and so ask nothing in either mode: from `w(b)`, `w(X) => X` reaches `b` through
+/// the variable its match bound; under a bound of 0 the start `a` itself is the leaf.
+#[test]
+fn an_execution_depth_bound_leaf_stays_the_users_limit_carrying_its_open_point() {
+    let definition = definition();
+    let (a, b) = (
+        internal_term(&definition, "a{}()"),
+        internal_term(&definition, "b{}()"),
+    );
+    // Each leaf as its term, its depth, the open point a depth-bound leaf carries (`Ok`) or the
+    // leaf's other halt (`Err`), and whether it records `one-value`.
+    type BoundLeaf = (
+        k_rust_backend::term::Term,
+        u64,
+        Result<Option<String>, HaltReason>,
+        bool,
+    );
+    let run = |start: &str, mode: ReadingMode, depth: u64| -> Vec<BoundLeaf> {
+        k_rust_backend::rewrite::execute_with_solver(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                max_depth: depth,
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+        )
+        .leaves
+        .into_iter()
+        .map(|leaf| {
+            let one_value = records_one_value(&leaf.readings());
+            let halt = match leaf.halt_reason {
+                HaltReason::DepthBound { open: None } => Ok(None),
+                HaltReason::DepthBound {
+                    open: Some(IndeterminateReason::OpenPoint { point, .. }),
+                } => Ok(Some(point.parameter_name().to_string())),
+                other => Err(other),
+            };
+            (leaf.pattern.term, leaf.depth, halt, one_value)
+        })
+        .collect()
+    };
+    assert_eq!(
+        run("a{}()", ReadingMode::Default, 1),
+        [(b.clone(), 1, Ok(None), true)]
+    );
+    assert_eq!(
+        run("a{}()", ReadingMode::Strict, 1),
+        [(b.clone(), 1, Ok(Some(POINT.to_owned())), false)]
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            run("w{}(b{}())", mode, 1),
+            [(b.clone(), 1, Ok(None), false)],
+            "{mode:?} contrast"
+        );
+        assert_eq!(
+            run("a{}()", mode, 0),
+            [(a.clone(), 0, Ok(None), false)],
+            "{mode:?} start"
+        );
+    }
+}
+
 /// What a search reports, as [`searched`] and [`searched_paths`] give it.
 #[derive(Debug)]
 struct Searched {

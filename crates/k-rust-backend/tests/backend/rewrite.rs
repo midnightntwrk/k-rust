@@ -2318,7 +2318,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             defined.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 ..
             }]
         ),
@@ -2351,7 +2351,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             undecided.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 depth: 0,
                 ..
             }]
@@ -8948,7 +8948,10 @@ fn stops_exactly_at_the_requested_depth_bound() {
     assert_eq!(result.leaves.len(), 1);
     assert_eq!(result.leaves[0].depth, 3);
     assert_eq!(result.leaves[0].trace.len(), 3);
-    assert_eq!(result.leaves[0].halt_reason, HaltReason::DepthBound);
+    assert_eq!(
+        result.leaves[0].halt_reason,
+        HaltReason::DepthBound { open: None }
+    );
 }
 
 #[test]
@@ -8995,7 +8998,7 @@ fn stuck_branch_and_depth_bounded_branch_are_both_results() {
         .find(|leaf| leaf.pattern == subject(&definition, "loop"))
         .expect("the branch stopped at the bound is a result");
     assert_eq!(looping.depth, 2);
-    assert_eq!(looping.halt_reason, HaltReason::DepthBound);
+    assert_eq!(looping.halt_reason, HaltReason::DepthBound { open: None });
 }
 
 fn stop_rule_definition() -> BackendDefinition {
@@ -9218,7 +9221,10 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     for (rules, expected) in [
         (
             [through_b.as_str(), direct.as_str()].concat(),
-            vec![(2, HaltReason::DepthBound), (1, HaltReason::Stuck)],
+            vec![
+                (2, HaltReason::DepthBound { open: None }),
+                (1, HaltReason::Stuck),
+            ],
         ),
         (
             [direct.as_str(), through_b.as_str()].concat(),
@@ -9301,7 +9307,11 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
             (1, HaltReason::Stuck, Vec::new()),
-            (2, HaltReason::DepthBound, counted(&condition)),
+            (
+                2,
+                HaltReason::DepthBound { open: None },
+                counted(&condition)
+            ),
         ]
     );
     let state_set = run(ResultModality::StateSet);
@@ -9462,7 +9472,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
             run(2, modality),
             [
                 ("c".to_owned(), 1, terminal()),
-                ("c".to_owned(), 2, HaltReason::DepthBound)
+                ("c".to_owned(), 2, HaltReason::DepthBound { open: None })
             ],
             "{modality:?}"
         );
@@ -10564,7 +10574,10 @@ fn depth_bound_leaf_anchors_its_normalization_at_its_branch_length() {
     let [leaf] = result.leaves.as_slice() else {
         panic!("expected one depth-bound leaf: {:?}", result.leaves);
     };
-    assert!(matches!(leaf.halt_reason, HaltReason::DepthBound));
+    assert!(matches!(
+        leaf.halt_reason,
+        HaltReason::DepthBound { open: None }
+    ));
     assert_eq!(
         observed(leaf),
         [
@@ -13870,7 +13883,7 @@ fn explore_all_covers_the_distinct_final_states_of_generated_reachability_graphs
                     assert_eq!(leaf.pattern, subject(&definition, &node));
                     let bounded = match leaf.halt_reason {
                         HaltReason::Stuck => false,
-                        HaltReason::DepthBound => true,
+                        HaltReason::DepthBound { open: None } => true,
                         ref other => panic!("unexpected halt reason: {other:?}"),
                     };
                     let labels = leaf
@@ -15631,7 +15644,7 @@ fn updating_a_map_value_beside_an_opaque_rest_keeps_the_absence_obligation() {
             result.leaves
         );
     };
-    assert_eq!(leaf.halt_reason, HaltReason::DepthBound);
+    assert_eq!(leaf.halt_reason, HaltReason::DepthBound { open: None });
     assert_eq!(leaf.depth, 20);
     assert_eq!(
         leaf.pattern.constraints,
@@ -15732,7 +15745,7 @@ fn a_consumed_map_split_by_unification_is_charged_as_the_binding_builds_it() {
             result.leaves
         );
     };
-    assert_eq!(frame.halt_reason, HaltReason::DepthBound);
+    assert_eq!(frame.halt_reason, HaltReason::DepthBound { open: None });
     // `R = (K |-> V) F`, `a` distinct from `K`, and `a` absent from `F`; `K` absent from `F` is
     // the binding's own consequence.
     assert_eq!(
@@ -16184,7 +16197,7 @@ fn a_depth_bounded_leaf_is_externalised_in_the_simplifier_normal_form() {
             ..ExecutionOptions::default()
         },
         &NoSolver,
-        |halt_reason| matches!(halt_reason, HaltReason::DepthBound),
+        |halt_reason| matches!(halt_reason, HaltReason::DepthBound { open: None }),
     );
 }
 
