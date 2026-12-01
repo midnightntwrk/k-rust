@@ -44,9 +44,6 @@
 //                               predicate-alone.kore: two solutions, each a constructor term under
 //                               a predicate alone; the bare start steps (the server answers
 //                               `branching`), its conjunction with the negated condition is stuck;
-//   c246-load-refused           recorded live (same build) on the native control
-//                               c246-collslice-list-index-arg: step 0c marks Lblz, at the INT.Int
-//                               sort SortN, a constructor, and the server refuses to load DEF;
 //   n21-load-refused, c113-load recorded live (kore-rpc, binding of main's crates/k-rust-napi,
 //                               2026-11-30), each on DEF after step 0a and 0b, where 0c stops:
 //                               the server refuses n21's (ErrorVerify), loads c113's;
@@ -357,15 +354,20 @@ describe("a final answer", () => {
     for (const [i, state] of executed.entries()) expect(sameCell(done([state]), done([bare[i]]))).toBe(false);
   });
 
-  test("c246, recorded live on this binding: step 0c marks Lblz, a functional{}() symbol at the INT.Int sort SortN, a constructor, and the server refuses to load DEF, so no search runs", async () => {
+  // Re-derived for k-rust FORMRW-3 (8dc4114cc6): step 0c leaves every symbol it would mark at a
+  // hooked sort, mark `result-sort-hook`. A sort hook fixes the sort's elements (kk:t405 D), and
+  // marking Lblz a free constructor would make it a generator of SortN, which the text does not
+  // state. Before FORMRW-3 step 0c marked Lblz, and the server refused to load DEF ("Cannot
+  // define constructor Lblz for hooked sort SortN{}"). That recorded replay (c246-load-refused) is
+  // dropped: the form no longer makes that request. FORMRW-5 writes Lblz's functional axiom in its
+  // place (kk:t397-functional-attribute-alone's default reading), so c246 now reaches the server
+  // as a loadable definition, and its answer is the leg's live one.
+  test("c246: step 0c leaves Lblz, a functional{}() symbol at the INT.Int sort SortN, unmarked (result-sort-hook), so no free-constructor hypothesis is taken", () => {
     const c246 = control("c246-collslice-list-index-arg", "C246-COLLSLICE-LIST-INDEX-ARG");
     const form = formRewrites(binding, c246.def) as Form;
-    expect(form.marks.applied.map((m) => m.symbol)).toContain("Lblz");
-    const { answer } = await replay("c246-load-refused", c246.def, c246.pgm, c246.module, form);
-    expect(answer.end).toBe("could-not-apply");
-    if (answer.end !== "could-not-apply") return;
-    expect(answer.class).toBe("backend-refused");
-    expect(answer.reason).toContain("Cannot define constructor Lblz for hooked sort SortN{}");
+    expect(form.marks.applied.map((m) => m.symbol)).not.toContain("Lblz");
+    expect(form.marks.left.filter((m) => m.symbol === "Lblz").map((m) => m.mark)).toEqual(["result-sort-hook"]);
+    expect(form.marks.hypothesis).toBeNull();
   });
 
   test("only `vacuous` at depth 0 explains an empty search by no final; depth-bound, or vacuous past depth 0, still fails", async () => {
