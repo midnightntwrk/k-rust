@@ -1602,27 +1602,57 @@ pub(crate) struct OwedCount {
     rule_id: String,
 }
 
-/// A step's rule's right side as written with its match, where the right side writes an
-/// application of a selected symbol ([`written_successor`]).
-pub(crate) type WrittenSuccessor = (Term, Arc<Substitution>);
+/// What a step adds to the count its successor owes ([`written_successor`]): its rule's right
+/// side as written with its match, where the right side writes an application of a selected
+/// symbol, and the count of the constructors in the bindings the right side writes more than
+/// once (`AppliedRule::repeated_count`).
+#[derive(Clone, Debug)]
+pub(crate) struct WrittenSuccessor {
+    written: Option<(Term, Arc<Substitution>)>,
+    repeated: Option<crate::term::WrittenSelectedCount>,
+}
 
-/// The right side as written of `applied`'s rule with its match, where it writes an application
-/// of a selected symbol (`AppliedRule::written_count`): read beside the successor's normalized
-/// term for what the step adds to the count its successor owes ([`carry_owed_count`]).
+impl WrittenSuccessor {
+    /// What the step adds to the count of `term`, its successor as its normalization settles
+    /// it: the selected applications it introduced ([`introduced_count`]) and the repeated
+    /// bindings' count.
+    fn added(
+        &self,
+        definition: &BackendDefinition,
+        term: &Term,
+    ) -> Option<crate::term::WrittenSelectedCount> {
+        let introduced = self
+            .written
+            .as_ref()
+            .and_then(|(written, bound)| introduced_count(definition, written, bound, term));
+        crate::term::WrittenSelectedCount::joined(introduced, self.repeated)
+    }
+}
+
+/// What `applied`'s step adds to the count its successor owes, read beside the successor's
+/// normalized term ([`carry_owed_count`]): its rule's right side as written with its match,
+/// where it writes an application of a selected symbol (`AppliedRule::written_count`), and the
+/// count of the bindings it writes more than once (`AppliedRule::repeated_count`). `None` where
+/// it adds nothing.
 pub(crate) fn written_successor(applied: &AppliedRule) -> Option<WrittenSuccessor> {
-    applied
+    let written = applied
         .written_count
         .and(applied.written_right_side.0.clone())
-        .map(|written| (written, applied.substitution.clone()))
+        .map(|written| (written, applied.substitution.clone()));
+    (written.is_some() || applied.repeated_count.is_some()).then_some(WrittenSuccessor {
+        written,
+        repeated: applied.repeated_count,
+    })
 }
 
 /// The count `pattern` owes ([`OwedCount`]), `pattern` being the successor of a step by
 /// `rule_id` once its normalization shows it defined, `owed` what the state before the step
-/// owed, and `written` the step's rule's right side as written with its match
-/// ([`written_successor`]). The step adds the count of the selected applications it introduced
-/// ([`introduced_count`]); a reading owed before the step is kept only where the successor's
-/// term or constraints still hold a selected application whose count rests on it, an owed one
-/// being able to reach the successor only through a variable the match bound.
+/// owed, and `written` what the step adds ([`written_successor`]). The step adds the count of
+/// the selected applications it introduced ([`introduced_count`]) and of the constructors in
+/// the bindings its right side writes more than once; a reading owed before the step is kept
+/// only where the successor's term or constraints still hold a selected application whose count
+/// rests on it, an owed one being able to reach the successor only through a variable the match
+/// bound.
 pub(crate) fn carry_owed_count(
     definition: &BackendDefinition,
     owed: Option<OwedCount>,
@@ -1630,8 +1660,7 @@ pub(crate) fn carry_owed_count(
     written: Option<&WrittenSuccessor>,
     rule_id: &str,
 ) -> Option<OwedCount> {
-    let fresh = written
-        .and_then(|(written, bound)| introduced_count(definition, written, bound, &pattern.term));
+    let fresh = written.and_then(|written| written.added(definition, &pattern.term));
     let kept = owed.and_then(|owed| {
         let added = fresh.unwrap_or_default();
         let beyond = owed.count.without(added);
@@ -1724,10 +1753,11 @@ pub(crate) fn owed_count_answered(owed: &OwedCount) -> bool {
     crate::open_point::written_successor_count_read(owed.count)
 }
 
-/// [`introduced_count`] of `applied`'s successor once its normalization settles it, where a
+/// What `applied`'s step adds to its successor's count once its normalization settles it
+/// ([`written_successor`]: [`introduced_count`] and the repeated bindings' count), where a
 /// decision about the step itself rests on the count: that the candidate is its state's one
 /// successor (`execute`, a single candidate under `StopAtBranch` or a stop rule). `None` where
-/// the successor is not shown defined, or holds no selected application the step introduced.
+/// the successor is not shown defined, or the step adds nothing.
 ///
 /// The normalization is the step's own where it did one of this successor, else one done here
 /// under the step's options and console, kept on the candidate where it shows the successor
@@ -1747,21 +1777,15 @@ pub(super) fn successor_introduced_count(
     io: Option<&ExecutionIoState>,
     applied: &mut AppliedRule,
 ) -> Stoppable<Option<crate::term::WrittenSelectedCount>> {
-    if applied.written_count.is_none() {
+    let Some(written) = written_successor(applied) else {
         return Ok(None);
-    }
-    let Some(written) = applied.written_right_side.0.clone() else {
-        return Ok(None);
-    };
-    let introduced = |applied: &AppliedRule, term: &Term| {
-        introduced_count(definition, &written, &applied.substitution, term)
     };
     if let Some(normalization) = &applied.normalized.0
         && normalization.is_of(&applied.pattern)
     {
         return Ok(normalization
             .term()
-            .and_then(|term| introduced(applied, term)));
+            .and_then(|term| written.added(definition, term)));
     }
     let mark = crate::open_point::stops();
     let stack_stops = crate::stop::StackStopCount::start();
@@ -1809,7 +1833,7 @@ pub(super) fn successor_introduced_count(
     drop(stack_stops);
     let count = normalization
         .term()
-        .and_then(|term| introduced(applied, term));
+        .and_then(|term| written.added(definition, term));
     applied.normalized = NormalizedSuccessor(Some(Arc::new(normalization)));
     Ok(count)
 }

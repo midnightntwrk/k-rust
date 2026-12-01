@@ -254,12 +254,19 @@ fn total_equation(rhs: &str) -> String {
 
 /// `f(X) => pair(X, X)` at `f(c)` and `hc(X) = pair(X, X)` at `hc(c)`: each instance uses `X`
 /// twice, so it is the instance with `c` in place of `X` only where `c` denotes at most one
-/// element, which only `one-value` states though `c` owes no definedness. A default run takes the
-/// reading and records it once, and the step and the equation give `pair(c, c)`; a strict run
-/// stops at constructor-term-value-count, taking none; outside every run neither is used. With
-/// `c`'s one-value sentence (form F1) written, the same: `c` is a constructor kk:t400's reader's
-/// test selects, and under `at-least-one` that sentence states its at-least part alone, so its at
-/// most one element is still t400's point (ruling a8 (1), `open_point::value_count_reading`).
+/// element, which only `one-value` states though `c` owes no definedness. The equation is an
+/// equality, `hc(c) = pair(c, c)`, which rests on that: a default run takes the reading and
+/// records it once, and the equation gives `pair(c, c)`; a strict run stops at
+/// constructor-term-value-count, taking none; outside every run it is not used. The step is no
+/// equality: `pair(c, c)` holds `pair(x, x)` at each element `x` of `c` in every reading, and a
+/// step `a => b` states only that each successor is among `b`'s elements, so the step gives
+/// `pair(c, c)` in every mode, asking nothing; the claim that each of its elements is reached
+/// rests on the count, asked at the end the run reaches (ruling a8, which sites ask t400: the
+/// end, not the step; `step_value_count`'s
+/// `a_binding_the_right_side_writes_twice_owes_its_count_at_the_end_not_the_step`). With `c`'s
+/// one-value sentence (form F1) written, the same: `c` is a constructor kk:t400's reader's test
+/// selects, and under `at-least-one` that sentence states its at-least part alone, so its at most
+/// one element is still t400's point (ruling a8 (1), `open_point::value_count_reading`).
 #[test]
 fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_value() {
     let paired = r"pair{}(X:SortS{}, X:SortS{})";
@@ -278,18 +285,16 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the equation applies");
     assert_eq!(result.term, both, "{result:#?}");
-    // The step's right side also writes `pair`, which kk:t400's test selects and whose F1
-    // sentence is written: the successor's count rests on t400's `one-value` too, whatever
-    // `functional{}()` says, so the scope records that one reading.
+    // The equation's reading, the step taking none.
     assert_eq!((scope.readings(), scope.opened()), (vec![ONE_VALUE], None));
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
     let (step, reached) = step_from(&definition, "f{}(c{}())");
-    assert!(reached.is_empty(), "{step:#?}");
+    assert_eq!(reached, std::slice::from_ref(&both), "{step:#?}");
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        (Vec::new(), None),
         "{step:#?}"
     );
     drop(scope);
@@ -313,7 +318,7 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     drop(scope);
 
     let (step, reached) = step_from(&definition, "f{}(c{}())");
-    assert!(reached.is_empty(), "{step:#?}");
+    assert_eq!(reached, std::slice::from_ref(&both), "{step:#?}");
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("the withheld equation leaves the subject");
     assert_eq!(result.term, input, "{result:#?}");
@@ -331,10 +336,14 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     let input = internal_term(&definition, "hc{}(c{}())");
     let scope = ReadingScope::enter(ReadingMode::Strict);
     let (step, reached) = step_from(&definition, "f{}(c{}())");
-    assert!(reached.is_empty(), "{step:#?}");
+    assert_eq!(
+        reached,
+        [internal_term(&definition, "pair{}(c{}(), c{}())")],
+        "{step:#?}"
+    );
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        (Vec::new(), None),
         "{step:#?}"
     );
     drop(scope);
