@@ -1618,6 +1618,20 @@ fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
         && !(declared_total && attributes.declaration().declared_function)
 }
 
+/// The names of a definition's symbols that carry a hook ([`BackendDefinition::hooked_symbols`]):
+/// the symbols that may play a collection role, since a symbol plays a role only by the role's
+/// hook (kk:t794-collection-sort-keys). They decide which values have a writing in the text's
+/// symbols, so a holder of them marks a state as the definition does, without the definition.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HookedSymbols(Arc<BTreeSet<Name>>);
+
+impl HookedSymbols {
+    /// [`BackendDefinition::unwritable_value`] of the definition these were taken from.
+    pub fn unwritable_value(&self, pattern: &Pattern) -> Option<externalize::UnwritableValue> {
+        externalize::unwritable_value(pattern, &|name| self.0.contains(name))
+    }
+}
+
 /// A validated immutable semantic snapshot of a selected KORE module closure.
 ///
 /// Its signature, source sentences, executable theories, constructor-domain facts and lazy
@@ -3949,6 +3963,21 @@ impl BackendDefinition {
                     .copied()
                     .unwrap_or_default();
                 let name = symbol.name.as_str();
+                // An F1 written at less than every instance, over its axiom's sort variables,
+                // which stand for any sort there (`StatedSymbolFacts::one_value_at`).
+                let one_value_instances = stated_facts
+                    .one_value_instances(name)
+                    .map(|instance| {
+                        let mut variables = BTreeSet::new();
+                        for sort in instance {
+                            kore_sort_variables(sort, &mut variables);
+                        }
+                        instance
+                            .iter()
+                            .map(|sort| internalize_sort(sort, &sorts, &variables))
+                            .collect::<Result<Vec<_>, _>>()
+                    })
+                    .collect::<Result<BTreeSet<_>, _>>()?;
                 let stated = StatedSymbolFacts::new(
                     stated_facts.one_value(name),
                     stated_facts.one_way(name),
@@ -3957,7 +3986,8 @@ impl BackendDefinition {
                         .into_iter()
                         .map(Name::from)
                         .collect(),
-                );
+                )
+                .with_one_value_instances(one_value_instances);
                 let attributes = symbol_attributes(name, attributes, facts, stated)?;
                 validate_binder_attribute(&attributes, &argument_sorts, &sorts)?;
                 let internal = Arc::new(Symbol {
@@ -4873,6 +4903,18 @@ impl BackendDefinition {
                 .get(name)
                 .is_some_and(|symbol| symbol.attributes.hook.is_some())
         })
+    }
+
+    /// The names of the symbols that carry a hook, all that [`Self::unwritable_value`] reads of
+    /// the definition, kept apart from it ([`HookedSymbols`]).
+    pub fn hooked_symbols(&self) -> HookedSymbols {
+        HookedSymbols(Arc::new(
+            self.symbols
+                .iter()
+                .filter(|(_, symbol)| symbol.attributes.hook.is_some())
+                .map(|(name, _)| name.clone())
+                .collect(),
+        ))
     }
 
     /// The symbols a range map of `sort` is written with, where `sort` is hooked
@@ -6391,6 +6433,20 @@ fn rule_sentence_indices(module: &kore::Module) -> Vec<usize> {
         })
         .map(|(index, _)| index)
         .collect()
+}
+
+/// Adds the name of every sort variable of `sort` to `variables`.
+fn kore_sort_variables(sort: &kore::Sort, variables: &mut BTreeSet<Name>) {
+    match sort {
+        kore::Sort::Variable(name) => {
+            variables.insert(Name::from(name.as_str()));
+        }
+        kore::Sort::Application { arguments, .. } => {
+            for argument in arguments {
+                kore_sort_variables(argument, variables);
+            }
+        }
+    }
 }
 
 pub(crate) fn internalize_sort(

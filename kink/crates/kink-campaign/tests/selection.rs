@@ -155,11 +155,13 @@ fn branch_generation(b: &Baseline) -> CandidateGeneration<'_> {
 fn two_tests() -> Vec<TestCase> {
     vec![
         TestCase {
+            start_readings: Vec::new(),
             id: "t1".into(),
             initial_state: counter_state(),
             oracles: vec![whole_term()],
         },
         TestCase {
+            start_readings: Vec::new(),
             id: "t2".into(),
             initial_state: choose_state(),
             oracles: vec![whole_term()],
@@ -231,6 +233,7 @@ fn assert_global(validator: &NativeValidator, patch: &Patch, row: &str) {
 
 fn coveq_test(id: &str, op: &str, address: i64) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: support::initial_state(
             support::app(
@@ -799,6 +802,7 @@ mod kink_tier {
                 NativeValidator::bind(support::load("counter.k"), CompileOptions::default());
             let specs = step_support::counter(true);
             let selected = |id: &str, value: &str| TestCase {
+                start_readings: Vec::new(),
                 id: id.into(),
                 initial_state: support::initial_state(
                     support::app(
@@ -868,6 +872,7 @@ mod kink_tier {
             let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
             let tests = vec![
                 TestCase {
+                    start_readings: Vec::new(),
                     id: "terminal".into(),
                     initial_state: support::initial_state(
                         support::app(
@@ -882,6 +887,7 @@ mod kink_tier {
                     oracles: vec![whole_term()],
                 },
                 TestCase {
+                    start_readings: Vec::new(),
                     id: "depth-bound".into(),
                     initial_state: counter_state(),
                     oracles: vec![occurs(&vocabulary, "increment")],
@@ -924,11 +930,13 @@ mod kink_tier {
             let specs = step_support::counter(true);
             let tests = [
                 TestCase {
+                    start_readings: Vec::new(),
                     id: "first".into(),
                     initial_state: counter_state(),
                     oracles: vec![whole_term()],
                 },
                 TestCase {
+                    start_readings: Vec::new(),
                     id: "second".into(),
                     initial_state: support::initial_state(
                         support::app("Lblcounter", vec![z(), s(z())]),
@@ -1024,6 +1032,7 @@ mod kink_tier {
                 ],
             );
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "X".into(),
                 initial_state: support::initial_state(program, "SortProg"),
                 oracles: vec![oracle],

@@ -1,8 +1,9 @@
 # The end the native kore.k must give the control c798-kd790-t790-id-renamed (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file. It kills t790-by-kywd-taken, t790-rest-taken and t495-rest-taken
-# (MUTATIONS.toml).
+# beside it from this file, from [default_end]. It kills t790-by-kywd-taken and
+# t495-one-treatment-taken by a Bytes value written as its \dv (kk:t835-bytes-end-written-form;
+# MUTATIONS.toml); t790-rest-taken and t495-rest-taken give its end's pattern (see the argument).
 module = "C798-KD790-T790-ID-RENAMED"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
@@ -20,28 +21,53 @@ symbol'Kywd' names LE and its id names none of the constants, LE's id renamed. T
 kk:t790-hook-constant-recognition's point (5), unsettled, its readings by-kywd (le is LE: the bytes
 <02 01>), by-id (le is none of BYTES' constants, a value outside them:
 kk:t495-bytes-foreign-enum-value's point) and rest (the application has no stated value).
-The strict end. The text does not choose, and the readings give different ends: the end is open on
-kk:t790-hook-constant-recognition.
-The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
-parameter hook-constant-recognition). The symbol is the constant its id names, and Lblle names none,
-so le is a constructor of E outside BYTES' constants: kk:t495-bytes-foreign-enum-value's point. Its
-decided default described (parameter bytes-conversion-added-enum-constructor) treats le as one of
-BYTES' two orders, the text not saying which, so the application is <02 01> in some interpretations
-and <01 02> in others, and go's one final c(..) holds that Bytes value; kore.k carries no value that
-is one of two, and an end holding a Bytes value has no written form besides (gap G10, as at
-c301-bytesslice-g10-bytes-end). The default is not computed (KK-WAVE0-S2-BYTES-ENUM): no kore.k
-rule computes described, an unsupported end states no end, and its ticket is t495's point itself
-(TICKETS.toml; DEFAULTS-EXEMPT.toml lists the row as owed).
-What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value,
-KK-WAVE0-S2-BYTES-END (G10). t790-rest-taken leaves the application a residual of unknown
-definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. t495-rest-taken reads t495's rest at
-le: i2b is total, so the application has exactly one value, which no sentence names, and it stays as
-the unnamed application, {c(i2b(2, 258, le))}. None of the three is KK-WAVE0-S2-BYTES-ENUM.
+The end under by-id (the registry's decided default, row hook-constant-recognition). The symbol is
+the constant its id names, and Lblle names none, so le is a value of E outside BYTES' constants
+(t790's by-id answer): kk:t495-bytes-foreign-enum-value's point, whose readings part.
+- closed-sort: the definition adds a value outside BYTES' constants and is outside the text, the
+  request refused naming t495.
+- described (the registry's decided default, row bytes-conversion-added-enum-constructor): le is
+  treated as one of BYTES' two orders, the text not saying which. So in each interpretation
+  i2b(2, 258, le) is one Bytes value: the two low-order bytes of 258 = 1 * 256 + 2, least significant
+  first, <02 01>, where le is treated as LE, and most significant first, <01 02>, where as BE
+  (domains.md:2038-2040, 2065-2072). Which one varies across the text's models, and no sentence
+  names it.
+- rest: i2b is total there too, and the application has exactly one value, which no sentence names.
+Under described and under rest alike the application is one element in every model, unnamed. Under
+kk:t400-ctor-functional's one-value (its test selects go and c, which carry no attribute, as at
+c797) c of it is one element, go steps to it and to no other (kk:t02-step-successors [ruling.kore]
+(2), (3)), apart from go and final (kk:t06-final-configuration). Nothing inspects the Bytes value,
+so the final holds the application itself (../SCHEMA.md 2.3, "A value the text names none of"): the
+one pattern c(i2b(\dv{N}("2"), \dv{N}("258"), le)) denotes the final in every model, <02 01>'s
+c-term in one and <01 02>'s in another, as the element any unnamed application denotes varies.
+kk:t835-bytes-end-written-form writes a Bytes value the final holds as its \dv; here no one Bytes
+value is the text's, so no \dv is written and no condition on le's order is needed. Under
+at-least-one c's written axiom keeps its at-least part alone, and c of the value may denote two
+elements, t423 (7)'s pair (c797's argument): no list.
+The strict end. t790's readings part it (by-kywd {c(<02 01>)}, rest no stated value, by-id the
+above), t495's under by-id (closed-sort refused, described the held application), and t400's under
+every reading that reaches a c-term: open on the three. Under the registry's defaults the end is
+{c(i2b(2, 258, le))}, the [default_end] below.
+kore.k computes it (rules t495-int2bytes-described and t495-described-part: the conversions at LE
+and BE part, the unnamed application). Before this end was derived kore.k answered
+KK-WAVE0-S2-BYTES-ENUM; a ticket is never an end.
+What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), and
+t495-one-treatment-taken gives the same: one Bytes value, written as its \dv
+(kk:t835-bytes-end-written-form), c(\dv{SortB{}}("\x02\x01")), a value against the unnamed
+application.
+t790-rest-taken leaves the application a residual of unknown definedness, the same pattern
+{c(i2b(2, 258, le))}, so against this end only its definedness, which the normal form does not
+write, would tell it (c796, c797 and c799 tell it apart). t495-rest-taken reads
+t495's rest at le: the application has exactly one value, which no sentence names, and it stays as
+the unnamed application, {c(i2b(2, 258, le))}: described's end here too, since nothing inspects the
+value, so this control no longer tells t495's rest from described.
 '''
 
 [[end]]
-open = "kk:t790-hook-constant-recognition"
+open = ["kk:t400-ctor-functional", "kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
 
 [default_end]
-unsupported = "KK-WAVE0-S2-BYTES-ENUM"
-defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }
+finals = [
+  '''Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))''',
+]
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described", constructor-term-value-count = "one-value" }

@@ -1,0 +1,51 @@
+id = "t831-inj-ctor-common-lower"
+kind = "text"
+family = "sorts"
+subject = "Two injections into one sort T from sorts A and B that have a common lower sort C (C < A, C < B, A < T, B < T), at inj{A,T}(a), a a constructor of A, against inj{B,T}(b): whether the two share an element, which kk:t401-inj-ctor-distinct (3) leaves aside since coherence through C makes the two images meet; what the K text states, and the sentence that carries it at the KORE level."
+rests_on = ["kk:t401-inj-ctor-distinct", "kk:t399-inj-coherence-convention", "kk:t298-inj-triangle-chains"]
+
+[text]
+files = ["t831-inj-ctor-common-lower.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) Let S1 < S and S2 < S be two pairs of the subsort relation, S not K, with S1 not below or equal to S2, and let c be a production of sort S1 in the scope of kk:t401-inj-ctor-distinct [ruling] (1): no function, no macro or alias, no anywhere rule, no overload attribute, neither idem nor unit. Then for all elements x of c's arguments and v of S2, no element of S is both among those inj{S1,S}(c(x)) denotes and inj{S2,S}(v). This holds whether or not S1 and S2 have a common lower sort. In this entry's text, inj{SortA{}, SortT{}}(a) and inj{SortB{}, SortT{}}(b) share no element, C being below both A and B.
+(2) What is not ruled. Where S1 and S2 have a common lower sort D, the images of inj{S1,S} and inj{S2,S} meet at the elements injected from D (kk:t401-inj-ctor-distinct (3)). Whether they meet at any other element, an element of S1 that no production in (1)'s scope builds (a function's value, an element no constructor builds) against an element of S2, is not ruled here: this entry does not state that the two images meet only at the common lower sorts.
+(3) The KORE level. The written text holds no sentence of (1): its injections have their subsort axioms only (t831-inj-ctor-common-lower.kore:13-16), and inj carries sortInjection only. kk:t401-inj-ctor-distinct [ruling.kore] (6) adds its sentence of [ruling] (2) only at pairs with no common lower sort, so it adds none at A < T and B < T here. (1) is a convention of kk:t401-inj-ctor-distinct's class, held at the pairs of the written relation and the symbols its scope test selects ([ruling.kore] below).'''
+reason = '''(1) The projection. kk:t401-inj-ctor-distinct reason (1): K generates for every sort Foo the projection {K}:>Foo, which casts F to Foo if F is of sort Foo and is #Bottom otherwise (user_manual.md:1373-1377), and the tutorial says the same of the cast (11_casts/README.md:187-190). "F is of sort Foo" is read as the sort of the term F by its productions and the sorts of its variables, as kk:t401-inj-ctor-distinct reads it (its reason (6), the step it names open to reversal; a reversal there reaches this entry too).
+(2) Point (1). Take Foo = S2, and the two terms of sort K, T1 = inj{S1,S}(c(X)) and T2 = inj{S2,S}(V), each as a K sequence of one item, X and V variables. T1 is a term built by c's production, of sort S1: c is no function, so no equation turns T1 into another term; c carries no overload attribute, so its term has no more specific sort (user_manual.md:387-389); and it carries neither idem nor unit, so no law equates its term with an argument of it (kk:t401-inj-ctor-distinct reason (5)). S1 is not below or equal to S2, so T1 is of no sort below or equal to S2, at every value of X, and {T1}:>S2 is #Bottom. T2 gives {T2}:>S2 = V at every value of V (by coherence at S2 < S < KItem, kk:t399-inj-coherence-convention). Both have a value: c(x) at arguments with values has at least one, and an injection gives each element one (kk:t401-inj-ctor-distinct reason (2); kk:t298-inj-triangle-chains reason (1)). Suppose an element e were among those T1 denotes at x and were T2 at v. A symbol applied to a set is the union of its applications to each element (introduction-to-matching-logic.tex:704-715), so the projection is empty at e by T1 and is v at e by T2. No model holds both, so no such e exists.
+(3) Why the common lower sort does not bear. kk:t401-inj-ctor-distinct reason (4) states (2) of its ruling at all injected elements, and reason (5) leaves out pairs with a common lower sort D because T1 = inj{S1,S}(V1) at V1 = inj{D,S1}(d) is of sort D, below S2. Here T1's argument is no variable of S1 but c(X), a term of sort S1 built by c, so no value of X makes T1 a term of D: (2) needs only that S1 is not below or equal to S2, and the common lower sort plays no part. That c(x) is no injected element of D is kk:t401-inj-ctor-distinct (1) at D < S1, which agrees.
+(4) Why (2) of the statement is left. For an element u of S1 that no production in scope builds, the term that denotes it may be a function's application, whose value may be inj{D,S1}(d) for a D below S2; reason (2)'s step from the term's sort does not reach it, and no sentence read speaks to it.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1373-1377 (K 7.1.337)"
+quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`, `{F}:>Foo` will cast `F` to sort `Foo` if `F` is of sort `Foo` and will be undefined (i.e., theoretically defined as `#Bottom`, the bottom symbol in matching logic) otherwise."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:187-190 (K 7.1.337)"
+quote = "What this means is that you take any term of sort `S2` and **cast** it to sort `S`. If the term of sort S2 consists of an injection containing a term of sort `S`, then this will return that term. Otherwise, an error occurs and rewriting fails, returning the projection function which failed to apply."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:387-389 (K 7.1.337)"
+quote = "That is, a term from production `P` is a restriction of one from production `Q`; when its arguments are more precise, we can give the result a more precise sort."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-715 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. ... We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
+
+[ruling.kore]
+statement = '''(1) The sentence the convention adds. At each pair S1 < S and S2 < S of the written subsort relation closed under transitivity (kk:t399-inj-coherence-convention's relation), with S1 not below or equal to S2 in it, and at each symbol c : S1' ... Sn' -> S1 that the scope test of kk:t401-inj-ctor-distinct [ruling.kore] (4) selects (declared by a symbol sentence with result sort S1, not SortK; none of function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}(), alias-rec{}(), idem{}() and unit{}(); named by no symbol-overload{}() attribute): axiom{} \not{S}(\and{S}(inj{S1,S}(c(X1:S1', ..., Xn:Sn')), inj{S2,S}(Y0:S2))). Its element variables range over every element, so it states (1) of the ruling with no premise on how many elements c(x) denotes, the form kk:t401-inj-ctor-distinct [ruling.kore] (6) uses for the same reason.
+(2) Where it adds something. At a pair with no common lower sort, kk:t401-inj-ctor-distinct [ruling.kore] (6)'s sentence at S1 < S and S2 < S already states it, every inj{S1,S}(c(x)) being some inj{S1,S}(y). It adds a sentence at the pairs that one leaves out: S1 and S2 with a common lower sort, as here, and S2 below S1. At S2 below S1, inj{S2,S}(v) is inj{S1,S}(inj{S2,S1}(v)) by coherence, and the sentence states that inj{S1,S}(c(x)) is none of these, which (2) of the reason gives as it does at any S2 not above S1.
+(3) This text. Lbla{}() : SortA{} carries no attribute (t831-inj-ctor-common-lower.kore:8), so the test selects it, and A < T and B < T are pairs of the written relation (:13-14) with A not below or equal to B (the relation is C < A, C < B, A < T, B < T and C < T). So the theory holds axiom{} \not{SortT{}}(\and{SortT{}}(inj{SortA{}, SortT{}}(Lbla{}()), inj{SortB{}, SortT{}}(Y0:SortB{}))), and by the same test at Lblb{}() the sentence with A and B exchanged: inj{SortA{}, SortT{}}(Lbla{}()) and inj{SortB{}, SortT{}}(Lblb{}()) share no element. A rewrite axiom whose left side is the one, at a state that is the other, does not apply there (native/controls/c702-inj-inj-common-lower).
+(4) Consistency with coherence. kk:t399-inj-coherence-convention equates inj{S1,S}(inj{D,S1}(d)) with inj{D,S}(d) at a common lower sort D. The sentence of (1) speaks of inj{S1,S} at c's terms only, and kk:t401-inj-ctor-distinct [ruling.kore] (6)'s sentence of its [ruling] (1) at D < S1 states that c's terms are no inj{D,S1}(d); so no coherence sentence equates a term the sentence of (1) states apart. A written sentence that does equate the two is kk:t401-inj-ctor-distinct [ruling.kore] (7)'s case: the text has no model there.'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:50 (K 7.1.337)"
+quote = "symbol inj{From, To}(From) : To [sortInjection{}()]"

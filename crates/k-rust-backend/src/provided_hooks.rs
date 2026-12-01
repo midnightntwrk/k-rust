@@ -191,7 +191,7 @@ pub(crate) fn capture<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
 pub(crate) struct Evaluation<'a> {
     host: &'a HookHost,
     hook: &'a str,
-    declared_defined: bool,
+    declared_defined: crate::builtin::Totality,
     recorded: bool,
 }
 
@@ -199,18 +199,40 @@ impl<'a> Evaluation<'a> {
     /// The evaluation of an application of `hook` by the host that serves it (`host`), which
     /// its declaration alone states defined exactly when `declared_defined` holds: its symbol is
     /// declared `total` and every argument is defined by its own construction ([`records`]).
-    pub(crate) fn enter(host: &'a HookHost, hook: &'a str, declared_defined: bool) -> Self {
+    pub(crate) fn enter(
+        host: &'a HookHost,
+        hook: &'a str,
+        declared_defined: impl Into<crate::builtin::Totality>,
+    ) -> Self {
         Self {
             host,
             hook,
-            declared_defined,
+            declared_defined: declared_defined.into(),
             recorded: true,
         }
     }
 
     /// `result`, the result the evaluation returns, recorded unless [`records`] exempts it.
+    ///
+    /// The record asks nothing: a totality that rests on `functional{}()` alone
+    /// (kk:t397-functional-attribute-alone) is asked where the result's definedness is used,
+    /// if anywhere ([`crate::builtin::Totality::read`]), not to decide whether a provider is
+    /// recorded. Where a site of this application asked it already, its answer is the
+    /// declaration ([`crate::builtin::declared_total_as_asked`]); where none did, the result
+    /// is recorded unless every reading's declaration exempts it, which over-reports the
+    /// provider in the one reading under which it would be exempt (sound, as [`records`] says
+    /// of a record beyond the declaration's statement).
     pub(crate) fn exit(mut self, result: HookResult<BuiltinResult>) -> HookResult<BuiltinResult> {
-        self.recorded = records(&result, self.declared_defined);
+        let declared_defined = match self.declared_defined {
+            crate::builtin::Totality::Stated(declared) => Some(declared),
+            crate::builtin::Totality::RestsOnFunctionalAttribute => {
+                crate::builtin::declared_total_as_asked()
+            }
+        };
+        self.recorded = match declared_defined {
+            Some(declared) => records(&result, declared),
+            None => records(&result, true) || records(&result, false),
+        };
         result
     }
 }
@@ -435,5 +457,50 @@ mod tests {
                 })));
             assert!(records(&failed, total));
         }
+    }
+
+    /// The exit of an evaluation whose totality rests on `functional{}()` alone asks nothing
+    /// (the a8 ruling of 2026-12-01 (2)): at an unspecified result outside any application
+    /// that asked, a default-mode scope records no reading and a strict one opens no point,
+    /// and the provider is recorded, as under one of the two readings. The contrast asks the
+    /// same totality ([`crate::builtin::Totality::read`]) in the same scopes and records and
+    /// opens it, so the exit's not asking is the cause.
+    #[test]
+    fn the_exit_asks_no_totality_that_rests_on_the_functional_attribute() {
+        use crate::builtin::Totality;
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        let unspecified = || {
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified {
+                    detail: String::new(),
+                    defined: true,
+                    defined_at_defined_arguments: true,
+                    point: None,
+                },
+            ))
+        };
+        let host = crate::hook_table::context_free();
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let evaluation = Evaluation::enter(host, "TOY.a", Totality::RestsOnFunctionalAttribute);
+            let _ = evaluation.exit(unspecified());
+            assert!(scope.readings().is_empty());
+            assert!(Totality::RestsOnFunctionalAttribute.read());
+            assert_eq!(scope.readings().len(), 1);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let evaluation = Evaluation::enter(host, "TOY.a", Totality::RestsOnFunctionalAttribute);
+            let _ = evaluation.exit(unspecified());
+            assert_eq!(scope.opened(), None);
+            let _ = Totality::RestsOnFunctionalAttribute.read();
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
+        }
+        // Unasked, the defined unspecified result is recorded: exempt only under the reading
+        // that declares the symbol total.
+        assert!(!records(&unspecified(), true) && records(&unspecified(), false));
     }
 }

@@ -8,21 +8,17 @@
 //!
 //! Every choice is a function of the seed and of the application's arguments (the collection's
 //! value, whose stored order is canonical; the substitution's terms; the rule), so one seed is
-//! one model: one listing order per collection value, one item, one zero, one destination format
+//! one model: one item, one zero, one destination format
 //! for operands of two formats, one renaming of the binders of
 //! each substitution, one association of each rule's fresh names, one integer per `Float2Int`
 //! tie, one value per hook application outside its described domain, and a value of the sort
 //! for each `\bottom` k-rust takes there where the hook's arguments give one.
 //!
-//! The listing order and the item (classes `order` and `item`) are no mark in an execution: they
-//! are the open point collection-member-order (kk:t451-collection-member-order), which a strict
-//! run stops at, seed or none, where krust's order is one (a closed collection of
-//! constructor-like `KItem` members; elsewhere no answer rests on it and nothing stops), and
-//! whose reading `value-order` an unseeded default-mode run
-//! records. A sampled listing or item permutes the stored items by their count and the seed,
-//! which follows no one total order on values, so it is no `value-order`: a seeded default-mode
-//! run takes it recording no reading (`crate::builtin`'s `member_order`);
-//! [`taken`] still counts it under its class.
+//! The listing order and the item of a map or set of two or more items (classes `order` and
+//! `item`) have no site here: they are the open point collection-member-order
+//! (kk:t451-collection-member-order), where every evaluation leaves the application unevaluated,
+//! its own value in every model (`crate::builtin`'s `member_order`), so no value is taken, seed
+//! or none, and a run there is unchanged by every seed.
 //!
 //! Two classes have no other value here. `literal`: a literal's element is fixed when the
 //! definition is loaded, before any seed scope of a run, and the load runs in `Proof`, so no
@@ -36,10 +32,7 @@
 //! Only the cargo feature `choice-sampling` (enabled by no shipped crate) has a seed; without it
 //! [`seed`] is the constant `None`, every site computes k-rust's value, and nothing changes.
 
-use crate::{
-    builtin::ChosenClass,
-    term::{Items, chunked::Item},
-};
+use crate::builtin::ChosenClass;
 
 #[cfg(feature = "choice-sampling")]
 use std::{
@@ -111,8 +104,10 @@ pub(crate) fn seed() -> Option<u64> {
 pub(crate) fn taken(class: ChosenClass) {
     #[cfg(feature = "choice-sampling")]
     {
-        if class.defined_at_defined_arguments(crate::builtin::declared_total())
-            && crate::path_facts::suspended()
+        // The declaration is read last, only where the class may give no value and the
+        // evaluation is suspended: nowhere else does the answer depend on it (kk:t400's rule).
+        if crate::path_facts::suspended()
+            && (!class.may_be_undefined() || crate::builtin::declared_total())
         {
             return;
         }
@@ -136,32 +131,6 @@ pub fn take_counts() -> BTreeMap<&'static str, u64> {
     TAKEN.take()
 }
 
-/// An order of `n` items, as indices into their stored order: reversed when `seed % 3 == 1`,
-/// rotated left by one when `seed % 3 == 2`, and shuffled by a generator seeded from `seed` and
-/// `n` otherwise.
-pub(crate) fn permutation(seed: u64, n: usize) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..n).collect();
-    match seed % 3 {
-        1 => order.reverse(),
-        2 => order.rotate_left(1.min(n)),
-        _ => {
-            let mut state = seed ^ n as u64;
-            for last in (1..n).rev() {
-                let other = (split_mix_64(&mut state) % (last as u64 + 1)) as usize;
-                order.swap(last, other);
-            }
-        }
-    }
-    order
-}
-
-/// The stored `items` in the order [`permutation`] gives for `seed`.
-pub(crate) fn permuted<T: Item>(seed: u64, items: &Items<T>) -> impl Iterator<Item = &T> {
-    permutation(seed, items.len())
-        .into_iter()
-        .map(|index| items.get(index).expect("a permuted index is in range"))
-}
-
 /// The index of the item a choice among `n >= 1` stored items takes.
 pub(crate) fn item(seed: u64, n: usize) -> usize {
     (seed % n as u64) as usize
@@ -180,29 +149,9 @@ pub(crate) fn defines(seed: u64) -> bool {
     seed & 2 == 2
 }
 
-/// One step of SplitMix64.
-fn split_mix_64(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    let mut mixed = *state;
-    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    mixed ^ (mixed >> 31)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn every_order_is_a_permutation() {
-        for seed in 0..12 {
-            for n in 0..9 {
-                let mut order = permutation(seed, n);
-                order.sort_unstable();
-                assert_eq!(order, (0..n).collect::<Vec<_>>(), "seed {seed}, n {n}");
-            }
-        }
-    }
 
     #[test]
     fn items_stay_in_range() {

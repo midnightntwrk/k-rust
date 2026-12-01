@@ -531,6 +531,23 @@ pub(crate) fn run_session(
             listed: list.mutations.len(),
         },
     );
+    // A run of a selection records what `run --from` needs to compose the lock from it and the
+    // runs of the list's other parts ([`crate::compose`]): the selection, the written list's
+    // identity, and every id of the list it judged, the generated ones included, in list order.
+    let list_part = (!only.is_empty()).then(|| {
+        json!({
+            "only": options.only,
+            "list_sha256": list.identity_sha256(),
+            "list": list
+                .mutations
+                .iter()
+                .map(|mutation| mutation.id.as_str())
+                .chain(expansions.iter().flat_map(|expansion| {
+                    expansion.rows.iter().map(|row| row.mutation.id.as_str())
+                }))
+                .collect::<Vec<_>>(),
+        })
+    });
     let expanded = crate::grammar_set::expanded_list(list, &expansions);
     let mut resolution_mismatches = BTreeMap::new();
     // On the calling thread first: a mutation `--only` leaves unresolved, one a front end
@@ -1029,6 +1046,9 @@ pub(crate) fn run_session(
     // corpus's largest baseline polls.
     document["work_factor"] = json!(manifest.budget.work_factor);
     document["poll_floor"] = json!(search.floor);
+    if let Some(part) = &list_part {
+        document[crate::compose::SELECTION] = part.clone();
+    }
     // The programs each listed projection with a `domain` holds, which the lock's clock rule
     // reads (absent where none has one, and in a flow that declares no projection).
     if let Some(domains) = projection_domains(manifest) {

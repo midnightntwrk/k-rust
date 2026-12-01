@@ -1,0 +1,19 @@
+[]
+module C3686-FLOATNAN2-MIN-NAN-TOTAL
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // mn is hooked FLOAT.min, declared function and total here (K's text declares minFloat not total, domains.md:1623)
+  hooked-symbol Lblmn{}(SortF{}, SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.min"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every mn-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblmn{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  // go steps to c of mn at 2.0 and the NaN literal, the NaN second
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblmn{}(\dv{SortF{}}("2.0"), \dv{SortF{}}("NaN")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -44,14 +44,14 @@ three is go's one successor, which no axiom rewrites: final (kk:t06-final-config
 has none, c of it has none (kk:t10-fn-innermost (2)) and go has no final. So in every model the
 c-term denotes exactly the finals, its definedness condition absorbed, each residual under an
 application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-The written form. Each residual's argument emp() is a Bytes value, and no written form of a Bytes
-value in an end is given (HOOK-PLAN.md 6.2 (a), gap G10; c301-bytesslice-g10-bytes-end). The final
-is written here with emp() as the text writes it, the pattern the text gives that value by, which
-denotes it (its functional axiom); that is this document's choice of spelling, pending G10, and not a
-ruling of G10. kore.k carries the value as its internal carrier and stops where the end is written,
-KK-WAVE0-S2-BYTES-END (native/FLOW.toml's waiver of this control). If G10 gives a written form, the
-end is respelled in it.
-What this control tells, once the end is written. t788-closure-none-taken gives go no successor, {}.
+The written form. Each residual's argument emp() is a Bytes value, the sequence of no byte, at Bytes,
+declared with hook BYTES.Bytes. kk:t835-bytes-end-written-form (settled; gap G10) writes a Bytes value
+as its \dv: \dv{SortBytes{}}("") denotes exactly that value (kk:t405-hook-attribute [ruling.kore]
+(3)), so the final is written with it in emp()'s place. emp() denotes the same value (its functional
+axiom and t720), so the earlier spelling with emp() was the same end (t835 (5)); the \dv is the form
+every end writer uses. kore.k's carrier is that \dv, and since BYTESEND its end writer keeps it
+(rule t835-bytes-end-dv; it answered the retired KK-WAVE0-S2-BYTES-END before).
+What this control tells. t788-closure-none-taken gives go no successor, {}.
 The reading any-member has this end's pattern by meaning, so this control does not tell it; c1281
 does (t788-any-member-taken). A reading that gives #write #free's .K departs from this end
 too (t778 (9)).
@@ -61,5 +61,5 @@ too (t778 (9)).
 open = "kk:t788-ffi-world-results"
 
 [default_end]
-finals = ['''Lblc{}(Lblad{}(Lblemp{}()), Lblnr{}(\dv{SortInt{}}("0"), Lblemp{}()), Lblnw{}(\dv{SortInt{}}("0"), Lblemp{}()))''']
+finals = ['''Lblc{}(Lblad{}(\dv{SortBytes{}}("")), Lblnr{}(\dv{SortInt{}}("0"), \dv{SortBytes{}}("")), Lblnw{}(\dv{SortInt{}}("0"), \dv{SortBytes{}}("")))''']
 defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

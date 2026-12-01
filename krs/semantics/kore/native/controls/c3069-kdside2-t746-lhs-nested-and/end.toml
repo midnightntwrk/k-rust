@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c3069-kdside2-t746-lhs-nested-and (README.md,
+# "Controls"; lane SIDE2, KK-WAVE0-S2-SIDE's second slice): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C3069-KDSIDE2-T746-LHS-NESTED-AND"
+argument = '''
+A hand-written text, not passed through tools/kshape.ts: c2278-kdside1-t234-lhs-ceil-defined's text
+with its conjunct a nested conjunction of predicates, as c1040-gram-iff-forall-floor's first left
+side holds one; the
+derivation below uses only the sentences written here.
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int the hooked sort INT.Int, and tdiv the hook
+INT.tdiv at (Int, Int) : Int, declared function and not total. r1 = \and{S}(go(X), \and{S}(A, F))
+=> b (50), with A = \implies{S}(\equals{Int, S}(X, 0), \bottom{S}()) and
+F = \floor{S, S}(\exists{S}(Y:Int, \in{Int, S}(tdiv(4, X), 2))); r2 = go(X) => c [priority(60)].
+The start is go(2).
+Each operand is a predicate, the whole of S or nothing at each valuation:
+\equals{Int, S} and \in{Int, S} by kk:t746-definedness-equality-membership [ruling] (1), \in holding
+where its operands have an element in common; \implies{S}(P, \bottom{S}()) is the complement of [P]
+joined with the empty set, \exists{S}(Y, P) the union over Y's values of [P], and \and{S} the
+intersection (kk:t745-propositional-connectives-quantifiers [ruling] (2)). Y is not free in the \in,
+and the carrier of Int is not empty, so the \exists denotes what the \in denotes. \floor{S, S}(Q)
+denotes the whole of S where [Q] is the whole of S (t746 (1)), which for a predicate Q is where Q
+holds. So r1's left side denotes go(X)'s element where X is not 0 and 4 /Int X is 2, and nothing
+elsewhere (kk:t234-lhs-and-pred [ruling] (1)). At X = 2: 2 is not 0, and 4 /Int 2 is 2
+(kk:t31-int-division), so both hold, and r1 applies (kk:t01-rule-applies [ruling]): go(2) steps to b,
+a constructor no rule rewrites, final (kk:t06-final-configuration). r2, of a larger number, is
+tried only where no rule of a smaller number applies (kk:t08-priority-order), so it states nothing
+here.
+The end: {b}. A reader that judged the nested conjunction as holding nowhere would give {c}.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

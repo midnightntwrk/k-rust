@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3067-kdside2-t234-inner-ceil-undefined.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A hand-written text, not passed through tools/kshape.ts, as c3066-kdside2-t234-inner-ceil-defined,
+#   whose text this is; the derivation below uses only the sentences written here.
+#   The text: c3066-kdside2-t234-inner-ceil-defined's. At sort S go of one Int argument, at sort T w of
+#   one S argument and the constants b and c, each term stated to denote exactly one element and any two
+#   of w-terms, b and c apart; Int the hooked sort INT.Int, and tdiv the hook INT.tdiv at (Int, Int) :
+#   Int, declared function and not total. r1 = w(\and{S}(go(X), \ceil{Int, S}(tdiv(1, X)))) => b (50),
+#   and r2 = w(go(X)) => c [priority(60)]. The start is w(go(0)).
+#   r1's left side is the cut w(Z) with Z in \and{S}(go(X), \ceil{Int, S}(tdiv(1, X))), which holds
+#   where Z is go(X)'s element and the \ceil holds (kk:t234-lhs-and-pred [ruling] (1) and (5);
+#   kk:t233-rule-conn-cut [ruling] (1)). Its term part w(go(X)) matches w(go(0)) at X = 0. 1 /Int 0 has
+#   no value (kk:t31-int-division), so \ceil{Int, S} of it denotes nothing
+#   (kk:t746-definedness-equality-membership [ruling] (1)), and the left side denotes nothing at X = 0:
+#   r1 does not apply (kk:t01-rule-applies [ruling]). r2, tried where no rule of a smaller number
+#   applies (kk:t08-priority-order), steps w(go(0)) to c, final (kk:t06-final-configuration).
+#   The end: {c}. A reader that set the inner \ceil conjunct aside would apply r1 and give {b}.
+
+[inputs]
+DEF = { "$file" = "c3067-kdside2-t234-inner-ceil-undefined.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3067-KDSIDE2-T234-INNER-CEIL-UNDEFINED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

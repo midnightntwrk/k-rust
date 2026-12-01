@@ -37,11 +37,9 @@ use super::{
     values_differ,
 };
 use crate::{
-    choice_sampling,
     matching::SortGraph,
     term::{Items, MapDefinition, Term, TermKind, chunked::Item},
 };
-use k_rust_kore::names::BuiltinSort;
 
 pub(super) fn evaluate(
     hook: &str,
@@ -192,17 +190,14 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
 /// A map of two or more bindings has two or more keys wherever it is defined (map concatenation
 /// binds each key once), and which of them the hook gives is not a consequence of the definition
 /// (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
-/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: at
-/// constructor-like `KItem` keys and no rest a strict run stops, and a default-mode run takes
-/// `value-order` and records it; elsewhere nothing rests on the point and nothing stops). The
-/// evaluator's choice is the key `keys_list` lists first, the first of the map's stored entries
-/// (`ordered_entries`), so the two hooks agree: the least key in k-rust's term order. With every
-/// key constructor-like and no rest, the stored order is an order of the keys' values (domain
-/// values are canonical), so the choice is a function of the map, as the `function` declaration
-/// requires. Outside an execution the application is a defined value left unevaluated
-/// (`super::implementation_chosen`). A key that is not constructor-like, or an opaque rest, may
-/// put another key first in an instance, so the evaluator waits. The first entry is one descent
-/// of the tree, `O(log n)`.
+/// (kk:t451-collection-member-order), where every evaluation leaves the application unevaluated
+/// (`super::member_order` in an execution, `super::implementation_chosen` elsewhere), its own
+/// value in every model, so nothing rests on the point and nothing stops. The evaluator still
+/// gives the key `keys_list` lists first, the first of the map's stored entries
+/// (`ordered_entries`), which no evaluation takes as the application's value: the classification
+/// reads only that there is one. A key that is not constructor-like, or an opaque rest, may put
+/// another key first in an instance, so the evaluator waits. The first entry is one descent of
+/// the tree, `O(log n)`.
 fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("MAP.choice", arguments, 1)?;
     let TermKind::Map { entries, rest, .. } = arguments[0].kind() else {
@@ -222,14 +217,7 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
             let (key, _) = entries.get(0).expect("a one-binding map's entry");
             BuiltinResult::Value(key.clone())
         }
-        _ => match ordered_entries(&arguments[0]).and_then(|(_, entries)| {
-            if let Some(seed) = choice_sampling::seed() {
-                choice_sampling::taken(super::ChosenClass::Item);
-                entries.get(choice_sampling::item(seed, entries.len()))
-            } else {
-                entries.first()
-            }
-        }) {
+        _ => match ordered_entries(&arguments[0]).and_then(|(_, entries)| entries.first()) {
             Some((key, _)) => BuiltinResult::Value(key.clone()),
             None => BuiltinResult::NotApplicable,
         },
@@ -774,33 +762,22 @@ pub(super) fn lists_several_items(arguments: &[Term]) -> bool {
     matches!(arguments, [map] if ordered_entries(map).is_some_and(|(_, entries)| entries.len() >= 2))
 }
 
-/// Where `choice`, `keys_list` and `values` of `arguments` depend on collection-member-order
+/// Whether `choice`, `keys_list` and `values` of `arguments` depend on collection-member-order
 /// (kk:t451-collection-member-order, `super::member_order`): a map that stores two or more
-/// bindings, whose stored order is a value order on `KItem` keys exactly when it is a closed map
-/// of constructor-like keys (`ordered_entries`) whose key sort is `KItem` (a cell collection's
-/// keys are of a cell sort).
-pub(super) fn member_order_site(arguments: &[Term]) -> Option<super::MemberOrder> {
-    let [map] = arguments else {
-        return None;
-    };
-    let TermKind::Map {
-        definition,
-        entries,
-        ..
-    } = map.kind()
-    else {
-        return None;
-    };
-    if entries.len() < 2 {
-        return None;
-    }
-    Some(
-        if definition.key_sort.is_builtin(BuiltinSort::KItem) && ordered_entries(map).is_some() {
-            super::MemberOrder::ValueOrder
-        } else {
-            super::MemberOrder::Elsewhere
-        },
-    )
+/// bindings, which has two or more keys wherever it is defined.
+pub(super) fn member_order_site(arguments: &[Term]) -> bool {
+    matches!(arguments, [map] if matches!(map.kind(), TermKind::Map { entries, .. } if entries.len() >= 2))
+}
+
+/// Whether `values` of `arguments` lists two or more bindings of a closed map of constructor-like
+/// keys (`ordered_entries`, where the evaluator lists them) whose values are all one term: every
+/// order of the bindings lists that term once per binding, so the listing is the same in every
+/// model, and no reading of collection-member-order parts it.
+pub(super) fn values_are_one_term(arguments: &[Term]) -> bool {
+    matches!(arguments, [map] if ordered_entries(map).is_some_and(|(_, entries)| {
+        let mut values = entries.iter().map(|(_, value)| value);
+        entries.len() >= 2 && values.next().is_some_and(|first| values.all(|value| value == first))
+    }))
 }
 
 fn keys_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
@@ -811,16 +788,7 @@ fn keys_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Opt
     let Some(into) = result.list(None) else {
         return Ok(None);
     };
-    let keys = if let Some(seed) = choice_sampling::seed()
-        && entries.len() >= 2
-    {
-        choice_sampling::taken(super::ChosenClass::Order);
-        choice_sampling::permuted(seed, entries)
-            .map(|(key, _)| key.clone())
-            .collect()
-    } else {
-        entries.iter().map(|(key, _)| key.clone()).collect()
-    };
+    let keys = entries.iter().map(|(key, _)| key.clone()).collect();
     Ok(into
         .owned_elements(keys, &definition.key_sort)
         .and_then(|keys| into.build(keys, None)))
@@ -856,16 +824,7 @@ fn values(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option
     let Some(into) = result.list(None) else {
         return Ok(None);
     };
-    let values = if let Some(seed) = choice_sampling::seed()
-        && entries.len() >= 2
-    {
-        choice_sampling::taken(super::ChosenClass::Order);
-        choice_sampling::permuted(seed, entries)
-            .map(|(_, value)| value.clone())
-            .collect()
-    } else {
-        entries.iter().map(|(_, value)| value.clone()).collect()
-    };
+    let values = entries.iter().map(|(_, value)| value.clone()).collect();
     Ok(into
         .owned_elements(values, &definition.value_sort)
         .and_then(|values| into.build(values, None)))
@@ -2117,7 +2076,7 @@ mod tests {
                 "MAP.choice",
                 &[map],
                 &Sort::simple("SortKey"),
-                false,
+                super::super::Totality::Stated(false),
                 None,
                 super::super::Loaded::default(),
                 Some(mode),

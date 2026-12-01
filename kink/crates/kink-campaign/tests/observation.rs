@@ -96,6 +96,7 @@ fn test(id: &str) -> TestCase {
 /// The test `id` from the count `count`, whose one whole-term slot declares `crashes`.
 fn test_from(id: &str, count: i64, crashes: CrashPolicy) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: console_from(count),
         oracles: vec![
@@ -1027,6 +1028,7 @@ fn a_vacuous_leaf_kills_nothing_by_what_it_holds() {
     on_a_big_stack(|| {
         let validator = validator();
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "vacuous".into(),
             initial_state: console_holding(
                 r#"Lblf{}(Lblh{}(\dv{SortInt{}}("0")))"#,
@@ -1499,6 +1501,7 @@ mod several_paths {
 
     fn test(count: i64) -> TestCase {
         TestCase {
+            start_readings: Vec::new(),
             id: format!("choice-{count}"),
             initial_state: choice_from(count),
             oracles: vec![
@@ -1695,6 +1698,7 @@ mod several_paths {
             support::app(&format!("Lbl'-LT-'{name}'-GT-'"), vec![content])
         };
         TestCase {
+            start_readings: Vec::new(),
             id: format!("discard-{count}"),
             initial_state: Pattern::Application {
                 symbol: symbol.clone(),
@@ -1877,6 +1881,7 @@ mod several_paths {
             unreachable!("a configuration is an application");
         };
         TestCase {
+            start_readings: Vec::new(),
             id: format!("paths-{program}"),
             initial_state: Pattern::Application {
                 symbol: symbol.clone(),
@@ -2656,6 +2661,7 @@ mod latch {
             support::app(&format!("Lbl'-LT-'{name}'-GT-'"), vec![content])
         };
         TestCase {
+            start_readings: Vec::new(),
             id: format!("choice-{count}"),
             initial_state: Pattern::Application {
                 symbol: symbol.clone(),

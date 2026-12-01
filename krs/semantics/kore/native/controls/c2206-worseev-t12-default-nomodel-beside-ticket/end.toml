@@ -26,23 +26,53 @@ h(x) = 0 at every x and y, with 2 stepping to 3, satisfies every written sentenc
 apart sentences, e (f(a) = 3 = j(a)), q (f(a) = 3 = j(b)) and the rewrite axiom; d and j carry no
 attribute another entry reads as distinctness. So the text has a model there, and the no model rests
 on the decided default.
-h(go): no equation of h applies, and h carries total{}() with no one-value axiom, a point kore.k does
-not read: unsupported("KK-EQ-TOTAL-ATTR").
-The end. The no model is not on the text alone: it rests on t493's decided default, and whether the
-text has a model then depends on what the readings and the unread construct leave, so by k-rust-a8's
-principle (WORSEEV) it does not dominate the ticket beside it, and the ticket stands:
-unsupported("KK-EQ-TOTAL-ATTR"). kore.k cannot tell this no model from c2069's, which rests on written
-apart facts: its facts do not carry their source, so every kk:t12-eq-priority-owise no model keeps the
-ticket beside it (rule [worseev-other-id-not-text]; native/TICKETS.toml KK-NOMODEL-BESIDE-TICKET).
-What this control pins. Base and new kore.k answer the ticket here (krust krun of kdreadctor's kore.k
-at 986c6a16e7 and of kdworseev's, answer.ts, WORSEEV). A rule that took every settled id's no model as
-on the text alone, the mutation worseev-t12-text-alone-taken (MUTATIONS.toml), answers
-nomodel("kk:t12-eq-priority-owise") here (krust krun of the mutant's own kcompile and answer.ts,
-WORSEEV), a no model where the text has a model under t493's attribute-only: this control kills it.
+h(go): no equation of h applies, and h carries function{}() and total{}(): h(go) is exactly one
+element, which no sentence names (kk:t465-total-with-function, settled). No ticket is the end there.
+The end under attribute-only. f(a) is j(a) by e, one element, and j(b) by q; h(go) is one element;
+so go steps to d(h(go), f(a)), one element by d's one-value axiom under kk:t400-ctor-functional's
+one-value, apart from go, to which no rule applies: the finals {d(h(go), f(a))}. Under t400's
+at-least-one, d's written one-value axiom keeps its at-least part alone (d is declared by a symbol
+sentence with no attribute, so t400's reader's test selects it), so d(h(go), f(a)) may be two
+elements, go steps to one of them in one model and to the other in another, every pattern without
+\next or \rewrites denoting the same set in both: no list is the end there
+(kk:t423-unstated-fact-conditional-end (7)).
+The strict end. Under t493's injectivity-unless-equated the text has no model whatever t400 reads
+(j(a) and j(b) are non-empty under both readings, apart, and both f(a)); under attribute-only it has
+the finals above under one-value and no end of the finals kind under at-least-one. So t493's point
+bears (no model against finals) and so does t400's (finals against none, under attribute-only): the
+strict end is open on kk:t400-ctor-functional and kk:t493-injective-attribute-alone. Under the
+registry's decided defaults, one-value (constructor-term-value-count) and injectivity-unless-equated
+(injective-attribute-meaning), the text has no model: an equation axiom and a bare equality give one
+application two apart values, the no model kk:t836-written-facts-no-denotation states (its clause
+(e), on e5-entries3, an equation axiom that applies against a written \equals; k-rust-a8's ruling of
+2026-12-01, NOMODELSET: the end names the entry that states the no model, and
+kk:t12-eq-priority-owise's 3rd bullet, named before, gives the restriction it rests on):
+nomodel(["kk:t836-written-facts-no-denotation"]), the [default_end] below.
+What kore.k reaches. Since T465 (2026-12-01) kore.k gives h(go) t465's one value (rule
+t465-total-function-one-value), no ticket stands beside the no model, and it answers the
+[default_end], nomodel(["kk:t836-written-facts-no-denotation"]) (krust krun of the kore.k of kdt465
+merged with main at 2200662f70, and answer.ts --expect, T465RESTACK; e against q is the shape of
+rule [t836-equality-against-equations]); the FLOW.toml waiver is removed. So this control no longer shows
+a no model beside a ticket. Before T465 it answered unsupported("KK-EQ-TOTAL-ATTR") at h(go) (krust krun of kdreadctor's
+kore.k at 986c6a16e7 and of kdworseev's, answer.ts, WORSEEV): by k-rust-a8's principle (WORSEEV) a no
+model that is not on the text alone does not dominate a ticket beside it, and kore.k cannot tell this
+no model from c2069's, which rests on written apart facts (rule [worseev-other-id-not-text];
+native/TICKETS.toml KK-NOMODEL-BESIDE-TICKET). That answer stood under a native/FLOW.toml expectation
+waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
+end, and t465 gives h(go) its value) this control expected that ticket, and so killed the mutation
+worseev-t12-text-alone-taken (MUTATIONS.toml), which answers that no model (named by t836 since NOMODELSET) here
+(krust krun of the mutant's own kcompile and answer.ts, WORSEEV): that answer is now this control's
+default end, so the control no longer kills it by its end. Since T465 kore.k answers that end too, and
+the mutant's own kcompile answers it here as well (krust krun and answer.ts --expect, T465RESTACK):
+no kill at all.
 Two probes of this text with h(go) replaced by go (WORSEEV, krust krun and answer.ts): it answers
-nomodel("kk:t12-eq-priority-owise"), and with j's injective{}() also removed it answers
+nomodel("kk:t12-eq-priority-owise") (kk:t836-written-facts-no-denotation since NOMODELSET), and with j's injective{}() also removed it answers
 unsupported("KK-WAVE0-L3-UNSTATED"), so the no model rests on that attribute's decided default.
 '''
 
 [[end]]
-unsupported = "KK-EQ-TOTAL-ATTR"
+open = ["kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { constructor-term-value-count = "one-value", injective-attribute-meaning = "injectivity-unless-equated" }

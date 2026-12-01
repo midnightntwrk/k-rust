@@ -34,7 +34,9 @@ use std::{
 use num_bigint::BigInt;
 
 use k_rust_backend::{
-    builtin::{BuiltinResult, DeclarationFacts, HookOutcome, chosen_value, evaluate_declared},
+    builtin::{
+        BuiltinResult, DeclarationFacts, HookOutcome, Totality, chosen_value, evaluate_declared,
+    },
     evaluation::EvaluationMode,
     term::{DomainKind, Sort as BackendSort, Term as BackendTerm, TermKind},
 };
@@ -391,7 +393,24 @@ impl<'view, 'definition> Folder<'view, 'definition> {
             tokens,
             argument_sorts,
             result_sort: substitute_sort(sort, &substitution),
-            total: attributes.has(AttributeKey::Total) || attributes.has(AttributeKey::Functional),
+            // The fold reads the totality from the sentence the emitted definition writes, not
+            // from an attribute: what it writes is what the backend evaluates. A labelled
+            // `function` production declared `total` or `functional` is classified
+            // `ProductionKind::Function { totality: Total }`, its claims are `functional`
+            // (`module_to_kore::roles`, `SymbolClaims::defined_by_equations`), and emission
+            // writes its one-value sentence `\exists Val. Val = f(K0, ..., Kn)` (form F1,
+            // `module_to_kore::axioms::functional_axiom`) into the semantic module of the KORE
+            // text krust loads and evaluates. That sentence is in the theory and states exactly
+            // one value at every argument (introduction-to-matching-logic.tex:960-964; kk:t296),
+            // whatever any attribute is read to state, so the totality is stated, in every
+            // reading of kk:t397-functional-attribute-alone: it is no internal side-channel
+            // claim (the a8 ruling of 2026-12-01 (3)). The test
+            // `a_hooked_functional_function_is_emitted_with_its_one_value_sentence`
+            // (tests/module_to_kore.rs) checks the sentence is written and read. A production
+            // with neither attribute has no such sentence and is not declared total.
+            total: Totality::Stated(
+                attributes.has(AttributeKey::Total) || attributes.has(AttributeKey::Functional),
+            ),
         })
     }
 
@@ -483,7 +502,7 @@ struct Application<'a> {
     tokens: Vec<(&'a str, &'a Sort)>,
     argument_sorts: Vec<Option<Sort>>,
     result_sort: Sort,
-    total: bool,
+    total: Totality,
 }
 
 /// The KORE sort the emitted definition writes for `sort`, as the backend holds it, and the

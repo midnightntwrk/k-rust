@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c3487-unnamed-nan-other-format (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3487-UNNAMED-NAN-OTHER-FORMAT"
+argument = '''
+The text: c3481-unnamed-neg-nan-number-rule's, with binary32's NaN literal NaNf in place of 1.0 in the
+second rewrite axiom: go => c(neg(NaN)) and c(NaNf) => e, each literal a \dv of F; neg declared with
+hook{}("FLOAT.neg"), function and total, at the sorts K's text declares --Float (domains.md:1562), with
+the functional axiom kompile writes for a symbol declared total. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+neg(NaN). NaN has no suffix and names one NaN of binary64 (kk:t90-float-literal-forms (3);
+domains.md:1484-1490). --Float is declared total and its functional axiom states one element. Under
+kk:t143-float-special-operands's point neg-nan, decided neg-nan (registry parameter float-neg-nan), it
+is a NaN of the operand's format, binary64, which NaN datum not said (nan-sign-after-negation, decided
+rest).
+The step at c(neg(NaN)). The rule c(NaNf) => e meets c(neg(NaN)) exactly where neg(NaN) is NaNf's
+element (c's one-way axiom). NaNf names one NaN of binary32 (t90 (3)). precisionFloat is a function,
+declared total (domains.md:1516-1520), 53 at every datum of binary64 and 24 at every datum of binary32
+(1484-1490; kk:t141-float-thin-formats), so no element is of both formats: neg(NaN), whichever NaN of
+binary64 it is, is not NaNf's element, the rule does not meet the state, and c(neg(NaN)) is final
+(kk:t06-final-configuration): the default end {c(neg(NaN))}. Every member of the value's class gives
+that one verdict, so the end is not conditioned on which member it is.
+The strict end. Under neg-nan's other reading, rest, neg(NaN) is one Float an interpretation gives,
+which no sentence states to be of binary64, so it may be NaNf's element in an interpretation: there the
+end is the conditioned list, c(neg(NaN)) cut by c(NaNf) and e under their meet
+(kk:t423-unstated-fact-conditional-end), not {c(neg(NaN))}. So the strict end is open on
+kk:t143-float-special-operands, and the default end follows from the registry's decided reading.
+What this control tells. The other-format NaN branch of rule t143-unnamed-nan-class-apart (lane
+UNNAMEDDATA, probed only; measured by lane FLOATNAN): a NaN of a format against a NaN literal of another
+is apart. Unread (mutation t143-unnamed-nan-class-unread), the verdict rests on which element neg(NaN)
+is and the end is the conditioned list.
+'''
+
+[[end]]
+open = "kk:t143-float-special-operands"
+
+[default_end]
+finals = ['Lblc{}(Lblneg{}(\dv{SortF{}}("NaN")))']
+defaults = { float-neg-nan = "neg-nan" }

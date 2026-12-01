@@ -306,6 +306,7 @@ use rustc_hash::FxHashMap;
 
 use super::{ExecutionLeaf, HaltReason, PassedStop, StopSide, unread_cells::UnreadCell};
 use crate::builtin::ChosenValue;
+use crate::definition::HookedSymbols;
 use crate::path_facts::{ContradictedClaim, ShortCircuitReading, UnevaluatedHook};
 use crate::term::{Term, TermKind};
 use crate::transition::{EffectJournal, ExecutionIoState};
@@ -487,6 +488,13 @@ pub struct ProbeMark {
     /// as they stood at the point. At a terminal rule's point they are taken when the expansion
     /// that asked it returns, as the `Differs` request's would be.
     pub leaves: Vec<ExecutionLeaf>,
+    /// The symbols of the run's definition that carry a hook
+    /// ([`BackendDefinition::hooked_symbols`](crate::definition::BackendDefinition::hooked_symbols)),
+    /// by which a reader that holds the mark but not the definition tells which of the mark's
+    /// states, its leaves' and their candidates' and remainders', hold a value with no writing in
+    /// the text's symbols ([`HookedSymbols::unwritable_value`]): a symbol plays a collection role
+    /// only by the role's hook (kk:t794-collection-sort-keys). The same for every mark of a run.
+    pub hooked_symbols: HookedSymbols,
 }
 
 /// The run-level facts as they stood at a mark's point ([`ProbeMark::facts`]): what the result's

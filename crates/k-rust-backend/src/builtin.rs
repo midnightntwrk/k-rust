@@ -262,8 +262,9 @@ pub enum UnsupportedHookReason {
     /// where the application has a value in every model (`ChosenValue::defined`;
     /// `crate::evaluation`). In an execution `keys_list`, `values`, `Set2List` and `choice` of
     /// two or more items are the open point collection-member-order
-    /// (kk:t451-collection-member-order): this is also their outcome there wherever no reading is
-    /// taken, `defined` set where the collection is defined (`member_order`).
+    /// (kk:t451-collection-member-order): this is also their outcome there, in every mode, the
+    /// application itself being their value in every model, `defined` set where the collection
+    /// is defined (`member_order`).
     Unspecified {
         detail: String,
         /// The application is defined, so its `\ceil` holds although its value is not computed.
@@ -307,6 +308,15 @@ pub enum UnsupportedHookReason {
         /// work that does so depends on none.
         point: Option<crate::open_point::OpenPoint>,
     },
+}
+
+impl UnsupportedHookReason {
+    /// Whether the application has a value the backend declines to build only because a
+    /// resource bound of the build is below it ([`Self::ResultTooLarge`]): the value exists, so
+    /// a run that meets it was stopped by a resource limit, not by a lack of meaning (ruling a8).
+    pub fn is_resource_bound(&self) -> bool {
+        matches!(self, Self::ResultTooLarge { .. })
+    }
 }
 
 impl fmt::Display for UnsupportedHookReason {
@@ -436,11 +446,12 @@ pub fn evaluate_declared(
     hook: &str,
     arguments: &[Term],
     result_sort: &Sort,
-    total: bool,
+    total: impl Into<Totality>,
     facts: &dyn DeclarationFacts<Sort = Sort>,
     mode: EvaluationMode,
     result_bound: Option<u64>,
 ) -> Stoppable<Result<BuiltinResult, BuiltinError>> {
+    let total = total.into();
     if !matches!(
         HookName::parse(hook).map(HookName::kind),
         Some(
@@ -531,9 +542,9 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 #[non_exhaustive]
 pub enum ChosenClass {
     /// The order in which `keys_list`, `values` and `Set2List` list two or more items: the open
-    /// point collection-member-order (kk:t451-collection-member-order), which an execution
-    /// answers without a mark (`member_order`); the class says why an evaluation outside an
-    /// execution leaves the application unevaluated.
+    /// point collection-member-order (kk:t451-collection-member-order), where an execution
+    /// leaves the application unevaluated without a mark (`member_order`); the class says why an
+    /// evaluation outside an execution leaves it unevaluated.
     Order,
     /// The item `choice` gives of a map or set of two or more items: as for [`Self::Order`]. Also
     /// the key `choice` gives of a range map that binds two or more keys, the open point
@@ -669,8 +680,9 @@ impl ChosenClass {
     /// ([`ChosenValue::defined`]). Application is pointwise: at an argument that denotes nothing
     /// the application denotes nothing too, whatever the class and the declaration, so this
     /// decides the application's definedness only where every argument is defined.
-    pub(crate) fn defined_at_defined_arguments(self, total: bool) -> bool {
-        total || !self.may_be_undefined()
+    /// The declaration is read only where the class may give no value ([`Totality::read`]).
+    pub(crate) fn defined_at_defined_arguments(self, total: impl Into<Totality>) -> bool {
+        !self.may_be_undefined() || total.into().read()
     }
 }
 
@@ -709,7 +721,11 @@ impl ChosenValue {
 
     /// The value of class `class` of an application of `hook`, whose symbol is declared `total`
     /// exactly when `total` holds.
-    pub(crate) fn of_application(hook: Arc<str>, class: ChosenClass, total: bool) -> Self {
+    pub(crate) fn of_application(
+        hook: Arc<str>,
+        class: ChosenClass,
+        total: impl Into<Totality>,
+    ) -> Self {
         Self {
             hook,
             class,
@@ -805,9 +821,11 @@ pub enum HookOutcome<'a> {
 ///   answers it at the evaluator, recording krust's pick `least-first`, and notes no mark.
 ///
 ///   Both are the open point collection-member-order (kk:t451-collection-member-order,
-///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
-///   classification ([`evaluate_composed`], `member_order`) and notes no mark for them; outside
-///   an execution the class leaves the application unevaluated as defined.
+///   kk:t206-collection-order-choice (3) and (5)): an execution leaves them unevaluated before
+///   this classification ([`evaluate_composed`], `member_order`) and notes no mark for them;
+///   outside an execution the class leaves the application unevaluated as defined. `values` of
+///   a map whose values are all one term is no class: every order lists that term once per
+///   binding (`map::values_are_one_term`).
 /// - `FloatDestination`: `minFloat` and `maxFloat` (the Float-valued binary hooks but those of
 ///   [`MIXED_FORMAT_HOOKS`]) over a binary32 and a binary64 operand are the exact result
 ///   rounded to some destination format, which no text names (`float::mixed_destination`, the
@@ -868,8 +886,9 @@ pub fn chosen_value(
     hook: &str,
     arguments: &[Term],
     outcome: HookOutcome<'_>,
-    total: bool,
+    total: impl Into<Totality>,
 ) -> Option<ChosenValue> {
+    let total = total.into();
     if let HookOutcome::Served(class) = outcome {
         return class.map(|class| ChosenValue::of_application(hook.into(), class, total));
     }
@@ -889,9 +908,11 @@ pub fn chosen_value(
         }
         // Every other `\bottom` is the application's value in every model.
         _ if matches!(outcome, HookOutcome::Bottom(_)) => None,
-        "MAP.keys_list" | "MAP.values" => {
-            fires(ChosenClass::Order, map::lists_several_items(arguments))
-        }
+        "MAP.keys_list" => fires(ChosenClass::Order, map::lists_several_items(arguments)),
+        "MAP.values" => fires(
+            ChosenClass::Order,
+            map::lists_several_items(arguments) && !map::values_are_one_term(arguments),
+        ),
         "SET.set2list" => fires(ChosenClass::Order, set::lists_several_items(arguments)),
         "MAP.choice" => fires(ChosenClass::Item, map::lists_several_items(arguments)),
         "SET.choice" => fires(ChosenClass::Item, set::lists_several_items(arguments)),
@@ -960,7 +981,7 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
     let several = |what: &str| {
         format!(
             "{hook} of two or more items {what} domains.md does not fix (the open point \
-             collection-member-order), which only an execution reads"
+             collection-member-order), so the application itself is its value in every model"
         )
     };
     match chosen.class {
@@ -1021,7 +1042,9 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
 /// `STRING.string2token` at its open point, `string::names_no_element`).
 pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return None;
@@ -1031,10 +1054,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -1059,7 +1079,9 @@ pub fn withheld_in_proof(
     definition: &BackendDefinition,
 ) -> Stoppable<Option<ChosenValue>> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(None);
@@ -1088,10 +1110,7 @@ pub fn withheld_in_proof(
         hook,
         arguments,
         outcome,
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof))
 }
@@ -1282,9 +1301,9 @@ pub(crate) enum HookDefinedness {
 /// implementation and its class gives it one ([`implementation_chosen`], `defined`); or the
 /// evaluator's verdict says so ([`evaluated_definedness`]). Also `Defined`: `choice`,
 /// `Set2List`, `keys_list` and `values` of a collection that stores two or more items, whatever
-/// they are ([`member_order_site`]): on a defined argument it has two or more members, so every
-/// reading of collection-member-order (kk:t451-collection-member-order) gives the application a
-/// member and a listing, although which one is open.
+/// they are ([`member_order_site`]): on a defined argument it has two or more members, so the
+/// application has a member and a listing in every model, although which one is open
+/// (kk:t451-collection-member-order).
 /// [`Undefined`](HookDefinedness::Undefined) and every other answer: the evaluator's verdict.
 /// The readings without an evaluation come first, since only the last evaluates the hook.
 /// A failure of the evaluator is returned: the simplifier reports it, the solver reads it as an
@@ -1300,7 +1319,7 @@ pub(crate) fn hook_definedness(
             .attributes
             .hook
             .as_deref()
-            .is_some_and(|hook| member_order_site(hook, arguments).is_some()),
+            .is_some_and(|hook| member_order_site(hook, arguments)),
         _ => false,
     };
     if defined_on_every_argument(definition, term)
@@ -1426,7 +1445,9 @@ fn evaluate_with_context(
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(BuiltinResult::NotApplicable);
@@ -1442,10 +1463,7 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        symbol.attributes.is_computed()
-            && symbol
-                .attributes
-                .has_one_value(crate::term::OneValue::Exactly),
+        Totality::of(&symbol.attributes, sort_arguments),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,
@@ -1530,7 +1548,7 @@ fn evaluate_composed(
     hook: &str,
     arguments: &[Term],
     result_sort: &Sort,
-    total: bool,
+    total: Totality,
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     loaded: Loaded<'_>,
     mode: Option<EvaluationMode>,
@@ -1548,8 +1566,14 @@ fn evaluate_composed(
         Some(definition) => definition.hook_host(),
         None => crate::hook_table::context_free(),
     };
-    let evaluation =
-        crate::provided_hooks::Evaluation::enter(hooks, hook, total && arguments_defined());
+    // Declared defined where every argument is defined and the symbol is total; the totality is
+    // read only at the exit whose recording depends on it (`Evaluation::exit`).
+    let declared_defined = if arguments_defined() {
+        total
+    } else {
+        Totality::Stated(false)
+    };
+    let evaluation = crate::provided_hooks::Evaluation::enter(hooks, hook, declared_defined);
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
     // of `SortInt` for an integer, one of `SortBool` for a Boolean, one of `SortFloat` for a
     // Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and `bitwidthMInt` takes 8 for any
@@ -1643,7 +1667,8 @@ fn evaluate_composed(
     // pointwise, so it is defined only where every argument is (`arguments_defined`): a
     // provider's evaluator may answer `Undescribed` over an argument it reads as opaque, a
     // residual partial application among them.
-    if total && result == BuiltinResult::Bottom(Undefinedness::Undescribed) {
+    // The declaration is read only here, at the outcome it decides ([`Totality::read`]).
+    if result == BuiltinResult::Bottom(Undefinedness::Undescribed) && declared_total() {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(
@@ -1658,22 +1683,16 @@ fn evaluate_composed(
     }
     // The member `choice` gives of a collection of two or more items, and the order in which
     // `Set2List`, `keys_list` and `values` list two or more, are the open point
-    // collection-member-order, which an execution answers (`member_order`); every other
-    // evaluation leaves them as below.
+    // collection-member-order, where an execution leaves the application unevaluated
+    // (`member_order`); every other evaluation leaves them as below.
     if mode == Some(EvaluationMode::Execution)
-        && let Some(site) = member_order_site(hook, arguments)
-        && let [collection] = arguments
-        && match site {
-            MemberOrder::ValueOrder => matches!(result, BuiltinResult::Value(_)),
-            MemberOrder::Elsewhere => {
-                matches!(
-                    result,
-                    BuiltinResult::Value(_) | BuiltinResult::NotApplicable
-                )
-            }
-        }
+        && member_order_site(hook, arguments)
+        && matches!(
+            result,
+            BuiltinResult::Value(_) | BuiltinResult::NotApplicable
+        )
     {
-        return evaluation.exit(member_order(hook, collection, site, result));
+        return evaluation.exit(Ok(member_order(hook)));
     }
     let outcome = composed_outcome(&result, provided.as_ref());
     // Every scoped site's hook is named in `chosen_value`, so its `\bottom` is never taken as
@@ -1685,7 +1704,8 @@ fn evaluate_composed(
                 hook,
                 arguments,
                 HookOutcome::Bottom(Undefinedness::Undescribed),
-                total
+                // The class does not depend on the declaration, which is not asked here.
+                false
             )
             .is_some_and(|chosen| chosen.class == ChosenClass::OutsideDomain),
         "{hook}: an undescribed \\bottom that chosen_value does not classify"
@@ -1693,10 +1713,12 @@ fn evaluate_composed(
     // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`],
     // `HookOutcome::Served`); every other hook's is `chosen_value`'s reading of its evaluator's
     // outcome.
-    let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
+    // The declaration as this application's sites left it: asked once, if any asked it.
+    let chosen =
+        outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, DECLARED_TOTAL.get()));
     if let Some(chosen) = chosen {
-        // An execution answers the member and the order of a collection of two or more items as
-        // the open point collection-member-order above, and the key `choice` gives of a range
+        // An execution leaves the member and the order of a collection of two or more items
+        // unevaluated at the open point collection-member-order above, and answers the key `choice` gives of a range
         // map of two or more keys at the open point rangemap-choice-which-key, in its evaluator
         // (`rangemap::chosen_key`), which records the reading: none of them is marked.
         let answered_at_its_row = hook == "RANGEMAP.choice";
@@ -1714,7 +1736,7 @@ fn evaluate_composed(
         // described domain) is
         // computed only inside an execution, which runs a program and may take any outcome the
         // definition admits (the listing order and the item, collection-member-order, are
-        // answered above instead, kk:t451-collection-member-order). Elsewhere a verdict that read it would hold only in k-rust's
+        // left unevaluated above instead, kk:t451-collection-member-order). Elsewhere a verdict that read it would hold only in k-rust's
         // choice, not in every model of the definition, so the application stays unevaluated
         // (`crate::evaluation`): defined where every model gives it a value and every argument
         // is defined, of unknown definedness otherwise (`ChosenValue::defined`). The outcome is
@@ -2104,9 +2126,10 @@ fn evaluate_hook_with_context(
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     definition: Option<&BackendDefinition>,
     execution: Option<&mut ExecutionEvaluationContext>,
-    total: bool,
+    total: impl Into<Totality>,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
+    let total = total.into();
     let _application = Application::enter(total, arguments);
     crate::stop::check()?;
     // A name the hook table serves is its provider's, before any namespace of the dispatch.
@@ -2219,15 +2242,9 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
-                Some(HookNamespace::String) => string::evaluate(
-                    hook,
-                    arguments,
-                    string::Declaration {
-                        result_sort,
-                        facts,
-                        total,
-                    },
-                ),
+                Some(HookNamespace::String) => {
+                    string::evaluate(hook, arguments, string::Declaration { result_sort, facts })
+                }
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
@@ -2914,10 +2931,68 @@ fn int_pow(arguments: &[Term]) -> HookResult<BuiltinResult> {
     int_pow_within(arguments, bounded_floor(MAX_INT_RESULT_BITS))
 }
 
+/// Whether a hook application's symbol is declared `total`, that is has exactly one value at
+/// every argument (`SymbolAttributes::exactly_one_value`), as the dispatch hands it to the
+/// evaluation: stated by the symbol's attributes or written sentences, or resting on
+/// `functional{}()` alone (`SymbolAttributes::one_value_rests_on_functional_axiom`), a reading
+/// of kk:t397-functional-attribute-alone.
+///
+/// The reading is not asked when the application is dispatched, since most outcomes of most hooks
+/// do not depend on the declaration: it is asked by [`Self::read`] at the site whose outcome the
+/// declaration decides ([`declared_total`], [`ChosenClass::defined_at_defined_arguments`], an
+/// undescribed `\bottom` in [`evaluate_composed`]), so that a default-mode run records it only on
+/// a result that rests on it, and a strict run stops only there and nowhere else.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Totality {
+    /// The attributes or a written sentence state it (`true`), or nothing does (`false`).
+    Stated(bool),
+    /// Only `functional{}()` states it, under kk:t397's reading `functional-axiom`.
+    RestsOnFunctionalAttribute,
+}
+
+impl Totality {
+    /// The totality of an application of a symbol with `attributes` at its instance
+    /// `sort_arguments`, read from them without asking anything: a computed symbol with exactly
+    /// one value at this instance is total (`SymbolAttributes::exactly_one_value_at`: a written
+    /// F1 sentence counts where it is written at this instance or at every one), and one whose
+    /// one value rests on `functional{}()` alone is total under kk:t397's reading.
+    #[must_use]
+    pub fn of(attributes: &crate::term::SymbolAttributes, sort_arguments: &[Sort]) -> Self {
+        if !attributes.is_computed() {
+            Self::Stated(false)
+        } else if attributes.exactly_one_value_at(sort_arguments) {
+            Self::Stated(true)
+        } else if attributes.one_value_rests_on_functional_axiom_at(sort_arguments) {
+            Self::RestsOnFunctionalAttribute
+        } else {
+            Self::Stated(false)
+        }
+    }
+
+    /// Whether the symbol is total, asking kk:t397's reading where only `functional{}()` states
+    /// it (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it,
+    /// a strict run stops here, and work that must hold in every reading answers no.
+    #[must_use]
+    pub fn read(self) -> bool {
+        match self {
+            Self::Stated(total) => total,
+            Self::RestsOnFunctionalAttribute => crate::open_point::rests_on_functional_axiom(),
+        }
+    }
+}
+
+impl From<bool> for Totality {
+    fn from(total: bool) -> Self {
+        Self::Stated(total)
+    }
+}
+
 thread_local! {
     /// Whether the symbol of the innermost hook application under evaluation on this thread is
-    /// declared `total` ([`Application`]).
-    static DECLARED_TOTAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// declared `total` ([`Application`]), its reading asked once where it is read
+    /// ([`declared_total`]).
+    static DECLARED_TOTAL: std::cell::Cell<Totality> =
+        const { std::cell::Cell::new(Totality::Stated(false)) };
     /// Whether every argument of the innermost hook application under evaluation on this thread
     /// is defined by its own construction ([`Application`]).
     static ARGUMENTS_DEFINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -2935,12 +3010,13 @@ thread_local! {
 /// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: (bool, bool),
+    enclosing: (Totality, bool),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
 impl Application {
-    pub(crate) fn enter(total: bool, arguments: &[Term]) -> Self {
+    pub(crate) fn enter(total: impl Into<Totality>, arguments: &[Term]) -> Self {
+        let total = total.into();
         // `ceil_free`: no node of the argument owes definedness (its constructors, total
         // functions, domain values and element variables each denote exactly one element), so
         // it has a value in every model, whatever the path condition. An argument defined only
@@ -3011,9 +3087,24 @@ impl Drop for HookSorts {
 }
 
 /// Whether the symbol of the hook application under evaluation on this thread is declared `total`
-/// ([`Application`]); `false` outside one, where no declaration is read.
+/// ([`Application`]); `false` outside one, where no declaration is read. A totality that rests on
+/// `functional{}()` alone is asked here ([`Totality::read`]), at the first site of the application
+/// that reads it, and its answer kept for the application's other sites.
 pub(crate) fn declared_total() -> bool {
-    DECLARED_TOTAL.get()
+    let total = DECLARED_TOTAL.get().read();
+    DECLARED_TOTAL.set(Totality::Stated(total));
+    total
+}
+
+/// [`declared_total`] without asking: `Some` where the declaration is stated or a site of this
+/// application asked kk:t397's reading already, `None` where it rests on `functional{}()` alone
+/// and no site asked. A nested application's scope keeps its own answer, so a site of the inner
+/// scope that asked leaves the outer one `None`.
+pub(crate) fn declared_total_as_asked() -> Option<bool> {
+    match DECLARED_TOTAL.get() {
+        Totality::Stated(total) => Some(total),
+        Totality::RestsOnFunctionalAttribute => None,
+    }
 }
 
 /// Whether every argument of the hook application under evaluation on this thread is defined by
@@ -3032,7 +3123,7 @@ pub(crate) fn arguments_defined() -> bool {
 /// partial application in particular, the application's definedness is that argument's, which
 /// the declaration does not decide.
 fn total_at_defined_arguments() -> bool {
-    declared_total() && arguments_defined()
+    arguments_defined() && declared_total()
 }
 
 /// What the reading an open point's choice takes states of the hook application at the
@@ -3137,7 +3228,7 @@ fn at_open_points(
             },
         ));
     }
-    if declared_total() && readings.iter().all(|(_, reading)| reading.is_some()) {
+    if readings.iter().all(|(_, reading)| reading.is_some()) && declared_total() {
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
@@ -3198,7 +3289,7 @@ fn at_open_points(
 /// as at a step that reads the value.
 fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bool {
     let holds = crate::path_facts::suspended()
-        && (declared_total() || !crate::open_point::some_reading_gives_no_value(point));
+        && (!crate::open_point::some_reading_gives_no_value(point) || declared_total());
     if holds {
         crate::open_point::holds_in_every_reading();
     }
@@ -3211,14 +3302,19 @@ fn definedness_holds_in_every_reading(point: crate::open_point::OpenPoint) -> bo
 /// elsewhere its definedness is unknown. An argument holding a repeated set element (`set`'s
 /// repeat, `\bottom` under `hook-carries`) is not defined by its construction, so the
 /// declaration decides nothing there.
+///
+/// The declaration is read only where the application is left unevaluated, the one answer whose
+/// definedness it decides: a reading's value is the answer whatever the declaration, and a stop
+/// at `point` is one whatever it, so neither asks a totality that rests on `functional{}()` alone
+/// (kk:t397; kk:t400's rule, a reading is asked only where the answer changes with it).
 fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
     at: &Term,
     outcome: impl FnOnce() -> Option<Stated>,
 ) -> HookResult<BuiltinResult> {
-    let defined = total_at_defined_arguments();
     let unknown = || {
+        let defined = total_at_defined_arguments();
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
             detail: if defined {
                 format!(
@@ -3441,111 +3537,59 @@ pub(crate) fn gives_an_answer(result: &HookResult<BuiltinResult>) -> bool {
     }
 }
 
-/// What krust's evaluator gives of `SET.choice`, `MAP.choice`, `SET.set2list`, `MAP.keys_list`
-/// or `MAP.values` of a collection that stores two or more items, as the reading `value-order`
-/// of collection-member-order (kk:t451-collection-member-order) reads it ([`member_order`]).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum MemberOrder {
-    /// A closed collection of the library's `Set` (element sort `KItem`) or a map whose key
-    /// sort is `KItem`, every element (key) constructor-like: krust's stored order, `Term`'s
-    /// structural order (variant rank, then fields; a domain value by its sort, then its
-    /// canonical text's raw bytes), is a total order on those `KItem` values, one for every such
-    /// collection, so the evaluator's least member and increasing listing are value-order's.
-    ValueOrder,
-    /// Any other collection of two or more stored items: an element (key) that is not
-    /// constructor-like (a variable, an unevaluated function application), an opaque rest, or
-    /// an element (key) sort other than `KItem` (a cell collection, any other `SET.Set` sort).
-    /// The result exists, but krust's order there is no order on `KItem` values: a member held
-    /// at a sort `Zed` as a constructor application precedes every injected one, while their
-    /// `KItem` images compare by their source sorts.
-    Elsewhere,
-}
-
-/// Where `hook` applied to `arguments` depends on collection-member-order: one of the five hooks
-/// above, applied to a collection that stores two or more items. `None` elsewhere, and at a
+/// Whether `hook` applied to `arguments` depends on collection-member-order
+/// (kk:t451-collection-member-order): `SET.choice`, `MAP.choice`, `SET.set2list`,
+/// `MAP.keys_list` or `MAP.values` applied to a collection that stores two or more items,
+/// except `values` of a closed map whose values are all one term, whose listing is that term
+/// once per binding in every order ([`map::values_are_one_term`]). `false` elsewhere, and at a
 /// collection of fewer stored items (with an opaque rest it may hold one member, so the
 /// application waits for an instance).
-fn member_order_site(hook: &str, arguments: &[Term]) -> Option<MemberOrder> {
+fn member_order_site(hook: &str, arguments: &[Term]) -> bool {
     match hook {
         "SET.choice" | "SET.set2list" => set::member_order_site(arguments),
+        "MAP.values" if map::values_are_one_term(arguments) => false,
         "MAP.choice" | "MAP.keys_list" | "MAP.values" => map::member_order_site(arguments),
-        _ => None,
+        _ => false,
     }
 }
 
-/// An execution's answer at the open point collection-member-order
-/// (kk:t451-collection-member-order; kk:t206-collection-order-choice (3) and (5)): `hook` of the
-/// collection `at`, which stores two or more items, where the evaluator gave `result` (krust's
-/// least member or increasing listing, or no result at a collection it does not order).
+/// An execution's outcome at the open point collection-member-order
+/// (kk:t451-collection-member-order; kk:t206-collection-order-choice (3) and (5)): `hook` of a
+/// collection that stores two or more items ([`member_order_site`]).
 ///
-/// - Where krust's order is one ([`MemberOrder::ValueOrder`]) a default-mode run takes
-///   `value-order`, records it, and gives the evaluator's result, which rests on it: a strict
-///   run stops there, taking no reading.
-/// - Elsewhere ([`MemberOrder::Elsewhere`]) the application has a value in every reading where
-///   the collection has one (a collection of two or more members has a member and a listing),
-///   but no registered reading gives the one krust would compute, so it is left unevaluated.
-///   That answer rests on no reading: it holds in every one, so in every mode and scope nothing
-///   is recorded and nothing stops (ruling a8: a hook records or stops only where its answer
-///   rests on the reading).
-/// - Work that must hold in every reading (a withholding scope) and work in no scope, which is
-///   no default mode, leave it unevaluated at a [`MemberOrder::ValueOrder`] collection too.
+/// The text gives the application exactly one value, a member of the collection or a listing of
+/// it, the same for the same collection (the hooks are functions of the collection alone), and
+/// names none: which member, or which order, differs between the interpretations of every
+/// reading of the point, `value-order` included, whose one total order on `KItem` is one the
+/// interpretation fixes and the text does not name. So no value krust could compute holds in
+/// every model, while the application itself denotes the right element in each one. The outcome
+/// is the application left unevaluated, the end it gives in every model of every reading
+/// (ruling a8, 2026-11-30): it rests on no reading, so in every mode, scope and seed nothing is
+/// recorded and nothing stops, and an evaluation that reads only the application's definedness
+/// (`crate::path_facts::suspend`) reads this same outcome.
 ///
-/// An application left unevaluated is `defined` only where the collection is defined by its own
+/// The application left unevaluated is `defined` only where the collection is defined by its own
 /// construction (`arguments_defined`). Application is pointwise: a collection one of whose items
 /// denotes nothing denotes nothing, and so does its `choice` or listing, in every reading, so
 /// over a residual partial application among the items (or a map's values) the application's
-/// definedness is that item's, which the point does not decide.
-/// - Under a `choice_sampling` seed the evaluator gave another model's member or listing,
-///   chosen per application, which is no value-order: a default-mode run takes it, recording no
-///   reading (and no mark); a strict run still stops.
-/// - An evaluation that reads only the application's definedness (`crate::path_facts::suspend`)
-///   reads what holds in every reading, since every reading of the point gives the application
-///   a value ([`definedness_holds_in_every_reading`], the rule of every discarded operand): it
-///   neither stops nor records, and counts as answering the point so that no cache serves its
-///   result to a read of the value (`open_point::holds_in_every_reading`).
+/// definedness is that item's, which the point does not decide. At a defined collection of two
+/// or more members the application is defined, whatever its symbol's declaration says: the
+/// collection has a member and a listing.
 ///
-/// The marks `order` and `item` ([`ChosenClass::Order`], [`ChosenClass::Item`]) are no longer
-/// noted by an execution: a mark no registry row names would be a silent pick. Outside an
-/// execution those classes still say why the application is left unevaluated (`Proof`).
-fn member_order(
-    hook: &str,
-    at: &Term,
-    site: MemberOrder,
-    result: BuiltinResult,
-) -> HookResult<BuiltinResult> {
-    use crate::open_point::{Answer, OpenPoint, VALUE_ORDER, answer};
-    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
-    if definedness_holds_in_every_reading(point) {
-        return Ok(result);
-    }
-    let sampled = choice_sampling::seed().is_some();
-    let reading = (site == MemberOrder::ValueOrder && !sampled).then(|| {
-        crate::open_point::parameter_reading!(OpenPoint::COLLECTION_MEMBER_ORDER, VALUE_ORDER)
-    });
-    let unspecified = || {
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            detail: format!(
-                "{hook} of two or more items is at the open point {point}, whose reading \
-                 value-order krust computes only on a closed collection of constructor-like \
-                 KItem members"
-            ),
-            defined: arguments_defined(),
-            defined_at_defined_arguments: true,
-            point: Some(point),
-        })
-    };
-    if site == MemberOrder::Elsewhere {
-        return Ok(unspecified());
-    }
-    match answer(point, reading.as_slice()) {
-        Answer::Open => Err(BuiltinError::OpenPoint {
-            point,
-            term: at.clone(),
-        }
-        .into()),
-        Answer::Withhold => Ok(unspecified()),
-        Answer::Read => Ok(result),
-    }
+/// The marks `order` and `item` ([`ChosenClass::Order`], [`ChosenClass::Item`]) are not noted
+/// by an execution: no value is taken. Outside an execution those classes still say why the
+/// application is left unevaluated (`Proof`).
+fn member_order(hook: &str) -> BuiltinResult {
+    let point = crate::open_point::OpenPoint::COLLECTION_MEMBER_ORDER;
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail: format!(
+            "{hook} of two or more items is one member or listing that K's text names none of \
+             (the open point {point}), so the application itself is its value in every model"
+        ),
+        defined: arguments_defined(),
+        defined_at_defined_arguments: true,
+        point: Some(point),
+    })
 }
 
 /// Whether an evaluator's open point is answered at the application itself (every point a
@@ -3566,6 +3610,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
         OpenPoint::FLOAT_INEXACT_CONVERSION,
+        OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
         OpenPoint::FLOAT_REM_ZERO_DIVISOR,
@@ -4932,6 +4977,37 @@ fn reads_as_builtin(sort: &Sort, builtin: BuiltinSort, kind: DomainKind) -> bool
                 .as_ref()
                 .is_some_and(|sorts| crate::definition::has_domain_in(sorts, sort, kind))
         })
+}
+
+/// Whether a domain value of `sort` is known to be no Int, in the definition under evaluation
+/// ([`HookSorts`]): `sort` is a builtin domain by its hook other than `Int`, and shares no subsort
+/// with any sort of the definition that is `Int`'s (by its hook, or by `SortInt`'s name), so no
+/// injection of one of its values into a common supersort is an Int's (kk:t401-inj-ctor-distinct
+/// (2)). `false` outside such a scope, at a sort of no builtin domain, and wherever the order
+/// does not decide an overlap.
+pub(super) fn domain_apart_from_int(sort: &Sort, graph: &SortGraph) -> bool {
+    if sort.is_builtin(BuiltinSort::Int) {
+        return false;
+    }
+    HOOK_SORTS.with_borrow(|sorts| {
+        let Some(sorts) = sorts.as_ref() else {
+            return false;
+        };
+        if !crate::definition::domain_kind_in(sorts, sort)
+            .is_some_and(|kind| kind != DomainKind::Int)
+        {
+            return false;
+        }
+        sorts
+            .iter()
+            .filter(|(_, info)| info.parameters.is_empty())
+            .map(|(name, _)| Sort::simple(name.clone()))
+            .filter(|other| {
+                other.is_builtin(BuiltinSort::Int)
+                    || crate::definition::has_domain_in(sorts, other, DomainKind::Int)
+            })
+            .all(|int| graph.known_overlap(sort, &int) == Some(false))
+    })
 }
 
 pub(super) fn read_bool(term: &Term) -> Option<bool> {
@@ -6886,13 +6962,23 @@ mod tests {
             evaluate_hook("FLOAT.abs", &[float_term("-1.0p2x8")]),
             Ok(Ok(BuiltinResult::Value(float_term("1e0p2x8"))))
         );
-        assert_uncomputed_format(
+        // So is the quotient of two values of one such format (re-pinned: `/Float` there was the
+        // unsupported-hook outcome before the arithmetic was computed at every format), and
+        // `rootFloat`, not computed there, is the outcome naming the format.
+        assert_eq!(
             evaluate_hook(
                 "FLOAT.div",
                 &[float_term("1.0p113x15"), float_term("1.0p113x15")],
             ),
-            &["FLOAT.div", "p113x15"],
-            "div(1.0p113x15, 1.0p113x15)",
+            Ok(Ok(BuiltinResult::Value(float_term("1e0p113x15"))))
+        );
+        assert_uncomputed_format(
+            evaluate_hook(
+                "FLOAT.root",
+                &[float_term("2.0p113x15"), int_term(BigInt::from(2))],
+            ),
+            &["FLOAT.root", "p113x15"],
+            "root(2.0p113x15, 2)",
         );
         // A value the literal reader holds exactly at a huge precision is negated exactly.
         assert_eq!(
@@ -7359,12 +7445,13 @@ mod tests {
         );
     }
 
-    /// A format argument names a format when both its fields are positive: binary32 and
-    /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
-    /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
-    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float`, `maxValueFloat` and
-    /// `minValueFloat`,
-    /// whatever the value, even a symbolic one or one of a format the backend does not compute.
+    /// A format argument names a format when both its fields are positive: every format whose
+    /// fields are at least 2 is computed, a field of 1 is the uncomputed format's outcome
+    /// (`ArgumentOutOfRange`) naming it, and a format whose arithmetic is beyond
+    /// `MAX_FLOAT_CANONICAL_BITS` is a resource bound (`ResultTooLarge`). A field of zero or below
+    /// is the open point float-format-nonpositive-field for `roundFloat`, `Int2Float`,
+    /// `maxValueFloat` and `minValueFloat`, whatever the value, even a symbolic one or one of a
+    /// format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
         let int = |value: i64| int_term(BigInt::from(value));
@@ -7447,11 +7534,6 @@ mod tests {
                 vec![float_term("1.0"), int(24), int(1)],
                 "p24x1",
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("1.0"), int(1 << 40), int(8)],
-                "p1099511627776x8",
-            ),
             ("FLOAT.int2float", vec![int(1), int(11), int(1)], "p11x1"),
             ("FLOAT.maxValue", vec![int(2), int(1)], "p2x1"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
@@ -7462,6 +7544,26 @@ mod tests {
                 &[hook, format],
                 &case(hook, &arguments),
             );
+        }
+        // A precision of 2^40 names a format, at which 1.0 is a value; rounding to it needs exact
+        // arithmetic beyond MAX_FLOAT_CANONICAL_BITS, a resource bound of the build (ruling a8),
+        // so the outcome is a result above a size bound, not an argument out of range.
+        let beyond = vec![float_term("1.0"), int(1 << 40), int(8)];
+        let outcome = evaluate_hook("FLOAT.round", &beyond);
+        let Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { detail }))) =
+            &outcome
+        else {
+            panic!(
+                "{}: expected ResultTooLarge, got {outcome:?}",
+                case("FLOAT.round", &beyond)
+            );
+        };
+        for needle in [
+            "FLOAT.round",
+            "p1099511627776x8",
+            "MAX_FLOAT_CANONICAL_BITS",
+        ] {
+            assert!(detail.contains(needle), "{detail:?} lacks {needle:?}");
         }
         let undefined = [
             ("FLOAT.round", vec![float_term("1.0"), int(0), int(8)]),

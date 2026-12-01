@@ -413,6 +413,7 @@ fn whole_term() -> OracleDeclaration {
 
 fn case(id: &str, initial_state: Pattern, oracles: &[OracleDeclaration]) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state,
         oracles: oracles.to_vec(),

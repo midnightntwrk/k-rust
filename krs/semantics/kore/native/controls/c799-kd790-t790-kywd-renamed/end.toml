@@ -28,18 +28,20 @@ parameter hook-constant-recognition). The symbol is the constant its id names, L
 the two low-order bytes of 258 in two's complement, least significant first, <02 01>
 (kk:t180-int2bytes-length, settled). go's rule has no requires, so it applies at go, and
 c(<02 01>) is go's one successor, a c-term no rule rewrites: the one final
-(kk:t06-final-configuration). That final holds a Bytes value, and no written form of a Bytes value
-in an end is given (gap G10, as at c301-bytesslice-g10-bytes-end), so the end is not written:
-KK-WAVE0-S2-BYTES-END.
+(kk:t06-final-configuration). That final holds a Bytes value, written as its \dv at B, declared with
+hook BYTES.Bytes (kk:t835-bytes-end-written-form, settled; gap G10): \dv{B}("\x02\x01") denotes
+exactly <02 01> (kk:t405-hook-attribute [ruling.kore] (3)). The end is {c(\dv{B}("\x02\x01"))}.
+kore.k writes it since BYTESEND (rule t835-bytes-end-dv; it answered the retired
+KK-WAVE0-S2-BYTES-END before).
 What this control tells. t790-by-kywd-taken reads the symbol as a value outside BYTES' constants,
 KK-WAVE0-S2-BYTES-ENUM (t495's point). t790-rest-taken leaves the application a residual of unknown
-definedness, {c(i2b(2, 258, LbllittleEndianBytes))}, which holds no Bytes value. Neither is
-KK-WAVE0-S2-BYTES-END.
+definedness, {c(i2b(2, 258, LbllittleEndianBytes))}, which holds no Bytes value. Neither is this
+end.
 '''
 
 [[end]]
 open = "kk:t790-hook-constant-recognition"
 
 [default_end]
-unsupported = "KK-WAVE0-S2-BYTES-END"
+finals = ['''Lblc{}(\dv{SortB{}}("\x02\x01"))''']
 defaults = { hook-constant-recognition = "by-id" }

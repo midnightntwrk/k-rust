@@ -274,19 +274,19 @@ fn a_key_leaves_a_clash_on_the_constructor_attribute_alone_to_the_matcher() {
 fn key_refutations(definition: &BackendDefinition) -> usize {
     let mut refutations = 0;
     for source in subjects() {
-        let subject = internal_term(&definition, &source);
-        for rule in equations(&definition) {
+        let subject = internal_term(definition, &source);
+        for rule in equations(definition) {
             if rule
                 .computed_attributes
                 .left_side_key
-                .refutes(&definition, &subject)
+                .refutes(definition, &subject)
                 .is_none()
             {
                 continue;
             }
             refutations += 1;
             let matched =
-                match_terms_in_definition(MatchMode::Evaluate, &definition, &rule.lhs, &subject);
+                match_terms_in_definition(MatchMode::Evaluate, definition, &rule.lhs, &subject);
             assert!(
                 matches!(matched, MatchResult::Failed(_)),
                 "the key of {:?} refutes {source}, which the matcher gives {matched:?}",

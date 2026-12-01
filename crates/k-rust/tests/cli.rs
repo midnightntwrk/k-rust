@@ -2641,7 +2641,9 @@ fn kprove_proves_nothing_through_two_spellings_of_one_wide_float_value() {
 const WIDE_FLOAT_KEYS: &str = r#"
 module WIDE-SYNTAX
   imports FLOAT-SYNTAX
-  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | fl(Float) | done() | bad()
+  imports INT-SYNTAX
+  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | fl(Float) | rt(Float, Int)
+               | done() | bad()
 endmodule
 module WIDE
   imports WIDE-SYNTAX
@@ -2654,6 +2656,7 @@ module WIDE
   rule <k> dv(X, Y) => r(X /Float Y) ... </k>
   rule <k> ab(X) => r(absFloat(X)) ... </k>
   rule <k> fl(X) => r(floorFloat(X)) ... </k>
+  rule <k> rt(X, N) => r(rootFloat(X, N)) ... </k>
 endmodule
 "#;
 
@@ -2671,43 +2674,53 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `floorFloat` of its argument into a cell no later rule
-/// reads, and whose second step ends the program: the application stays in the final
-/// configuration.
+/// A definition whose first step writes `ceilFloat` (`go`) or `expFloat` (`ex`) of its argument
+/// into a cell no later rule reads, and whose second step ends the program: the application
+/// stays in the final configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
 module WIDEEND-SYNTAX
   imports FLOAT-SYNTAX
-  syntax Pgm ::= go(Float) | next() | done()
+  syntax Pgm ::= go(Float) | ex(Float) | next() | done()
 endmodule
 module WIDEEND
   imports WIDEEND-SYNTAX
   imports DOMAINS
   imports FLOAT
   configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
-  rule <k> go(X) => next() ... </k> <out> _ => floorFloat(X) </out>
+  rule <k> go(X) => next() ... </k> <out> _ => ceilFloat(X) </out>
+  rule <k> ex(X) => next() ... </k> <out> _ => expFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
 
-/// A Float of a format the backend does not compute has a value the definition gives: `/Float`
-/// of two p113x15 values (inexact arithmetic there, under the ticket
+/// A Float of a format the backend does not compute has a value the definition gives:
+/// `rootFloat` of a p113x15 value (an inexact operation there, under the ticket
 /// krust-float-arbitrary-format-arithmetic) halts with the unsupported-hook error naming the hook
-/// and the format, not a builtin error, on the canonical text of its operands as on the written
-/// one, and so does `floorFloat` there. `floorFloat` is total, so its application is left
-/// unevaluated where it is computed and the run goes on (`next()` reaches `done()`); it is
-/// refused only at the end, where the final configuration holds it.
+/// and the format, not a builtin error.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2): the
 /// total hook was `absFloat`, which is now computed exactly at p113x15 (`ab(-1.0p113x15)` ends in
 /// `r(1e0p113x15)`). A format with a field of 1 cannot stand in, since a program's literal of one
-/// is refused at load. `floorFloat` at p113x15 is still refused, an exact operation not yet
-/// computed there; computing it moves this pin again.
+/// is refused at load.
+///
+/// Re-pinned (cause: `+Float`, `-Float`, `*Float`, `/Float` and the integral roundings are
+/// computed at every format whose fields are at least 2): `dv(1.0p113x15, 3.0p113x15)` and
+/// `fl(1.5p113x15)` halted here; the quotient is now 1/3 rounded once to nearest
+/// (float-inexact-arithmetic-rounding's default `nearest-even`), and `floorFloat(1.5p113x15)` is
+/// 1. Their places are taken by `rt(1.5p113x15, 3)` and, at the end, `ceilFloat(3.5p11x2)`.
+///
+/// Re-pinned (cause: an integral rounding whose integer lies past the format's range reads
+/// rat2float-above-range, kk:t537-rat2float-nearest (4)): `ceilFloat(3.5p11x2)`, whose integer 4
+/// is above `p11x2`'s largest value 2047/512, was refused at the end of the run; the default run
+/// now takes `overflow-to-infinity` and ends with `Infinityp11x2` in `<out>`. No total `FLOAT`
+/// hook is left that the backend computes at binary64 and refuses at a format whose fields are
+/// at least 2, so the refusal deferred to the end of the run is pinned by a total hook the
+/// backend computes at no format
+/// (`krun_refuses_at_its_end_a_total_application_it_carried_uncomputed`).
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for (program, hook) in [
-        ("dv(1.0p113x15, 3.0p113x15)", "FLOAT.div"),
-        ("fl(1.5p113x15)", "FLOAT.floor"),
-    ] {
+    {
+        let (program, hook) = ("rt(1.5p113x15, 3)", "FLOAT.root");
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -2720,24 +2733,48 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
             "{program}: {stderr}"
         );
     }
-    let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", "ab(-1.0p113x15)");
+    for (program, value) in [
+        ("ab(-1.0p113x15)", "1e0p113x15"),
+        ("fl(1.5p113x15)", "1e0p113x15"),
+        ("dv(1.0p113x15, 4.0p113x15)", "25e-2p113x15"),
+    ] {
+        let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
+        assert!(
+            output.status.success(),
+            "{program}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains(value),
+            "{program}: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+    }
+}
+
+/// A `total` application the backend does not compute (`expFloat`, which has no evaluator at any
+/// format) is a defined value, so the step that writes it into `<out>` neither reads nor waits on
+/// it, and the run goes on: `next()` steps to `done()`. A final configuration holding it would
+/// read as the semantics' answer, so the run is refused at its end, after that second step,
+/// naming the hook. The control differs only in the hook: `ceilFloat(3.5p11x2)` is computed
+/// (its integer 4 lies past `p11x2`'s range, and the default `overflow-to-infinity` of
+/// rat2float-above-range gives `Infinityp11x2`), and the same two steps end with it in `<out>`.
+#[test]
+fn krun_refuses_at_its_end_a_total_application_it_carried_uncomputed() {
+    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(3.5p11x2)");
+    let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
-        "{}",
+        "{stdout}{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(
-        String::from_utf8_lossy(&output.stdout).contains("1e0p113x15"),
-        "{}",
-        String::from_utf8_lossy(&output.stdout)
-    );
-    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(1.5p113x15)");
+    let out = r#"Lbl'-LT-'out'-GT-'{}(\dv{SortFloat{}}("Infinityp11x2"))"#;
+    let done = r#"inj{SortPgm{}, SortKItem{}}(Lbldone'LParRParUnds'WIDEEND-SYNTAX'Unds'Pgm{}())"#;
+    assert!(stdout.contains(out) && stdout.contains(done), "{stdout}");
+    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "ex(3.5p11x2)");
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("unsupported hook 'FLOAT.floor'") && stderr.contains("p113x15"),
-        "{stderr}"
-    );
+    assert!(stderr.contains("unsupported hook 'FLOAT.exp'"), "{stderr}");
     assert!(
         stderr.contains("halted at depth 2"),
         "the run is refused at its end, after next() steps to done(): {stderr}"
@@ -7452,9 +7489,14 @@ endmodule
 
 #[test]
 fn a_discarded_choice_over_a_ground_map_is_decided_by_the_hook() {
-    // `choice` of a closed map of literal keys is one of its keys, which an execution chooses
+    // `choice` of a closed map of one literal key is that key, which an execution computes
     // without an equation: the discarded operand is defined and the conditional is a bare `7`.
-    // The empty map has no key, so `choice(.Map)` is undefined and the conditional is `\bottom`.
+    // Of two keys it is one of them, which differs between models, so it stays unevaluated
+    // (kk:t451-collection-member-order, ruling a8, 2026-11-30): the conditional is `7` under the
+    // definedness of the discarded `{choice(..)}:>Int`, which holds in every model, since both
+    // keys are Int, but which the run does not discharge, the expected loss of leaving the member
+    // open. (Moved: `pickTwo()` gave a bare `7` too, through k-rust's order's member.) The empty
+    // map has no key, so `choice(.Map)` is undefined and the conditional is `\bottom`.
     let (root, _) = fixture();
     let choice = compiled_for_execution(
         &root,
@@ -7463,14 +7505,23 @@ fn a_discarded_choice_over_a_ground_map_is_decided_by_the_hook() {
         "CHOICEHOOK",
         "CHOICEHOOK",
     );
-    for expression in ["pickTwo()", "pickOne()"] {
+    let seven = k_cell_output(r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7"))"#);
+    let int = |value: &str| {
+        format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#)
+    };
+    let two = format!(
+        r#"\and{{SortGeneratedTopCell{{}}}}({seven}, \ceil{{SortInt{{}}, SortGeneratedTopCell{{}}}}(Lblproject'Coln'Int{{}}(kseq{{}}(LblMap'Coln'choice{{}}(Lbl'Unds'Map'Unds'{{}}(Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {}), Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {}))), dotk{{}}()))))"#,
+        int("1"),
+        int("10"),
+        int("3"),
+        int("30")
+    );
+    for (expression, expected) in [("pickTwo()", &two), ("pickOne()", &seven)] {
         let output = bounded_krun(&choice, "Exp", expression, &["-w", "all"]);
         assert!(output.status.success(), "{expression}: {output:?}");
         assert_eq!(
             squashed(&String::from_utf8_lossy(&output.stdout)),
-            squashed(&k_cell_output(
-                r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7"))"#
-            )),
+            squashed(expected),
             "{expression}"
         );
     }
@@ -11242,10 +11293,48 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
     ),
     ("FLOAT.neg", &["Float"], "Float", &[&["0.0"], &["1.5f"]]),
     (
+        "FLOAT.pow",
+        &["Float", "Float"],
+        "Float",
+        // kk:t535-float-pow-exact (settled): the left operand is the base, and where the real
+        // power f^g of positive operands is a datum of their format, the application is that
+        // datum: 2^3 = 8 (8.0, and 8.0f in binary32), 4^(1/2) = 2 (2.0), and 3^2 = 9 (9.0 in a
+        // format other than binary32 and binary64). kk:t826-float-pow-negative-base (settled):
+        // at a negative base and a positive integer exponent the power is the product of that
+        // many factors, (-2)^3 = -8 (-8.0). A power that is no datum (`2.0 ^Float 0.5`) is no
+        // case: its rounding is unnamed and the backend gives no value there.
+        &[
+            &["2.0", "3.0"],
+            &["4.0", "0.5"],
+            &["-2.0", "3.0"],
+            &["2.0f", "3.0f"],
+            &["3.0p113x15", "2.0p113x15"],
+        ],
+    ),
+    (
         "FLOAT.precision",
         &["Float"],
         "Int",
         &[&["1.0p113x15"], &["1.0p2x2"], &["1.0f"]],
+    ),
+    (
+        "FLOAT.rem",
+        &["Float", "Float"],
+        "Float",
+        // kk:t536-float-rem-non-tie (settled): `f - n*g`, `n` the one integer nearest `f/g`,
+        // exact. 5/3 is nearest 2 (-1.0), -5/3 nearest -2 (1.0), 7.5/2 = 3.75 nearest 4
+        // (-0.5f), and 1/3 nearest 0 (1.0 in a format other than binary32 and binary64). No
+        // quotient is a tie (kk:t146-float-rem-tie) and no operand is a zero, an infinity or a
+        // NaN (kk:t809-float-rem-special-operands). `6.0 %Float 3.0`, an exact quotient whose
+        // remainder is zero, is t809's point zero-result-sign, a reading only a run records, so
+        // the fold leaves it as written ([`FOLD_LEAVES`]).
+        &[
+            &["5.0", "3.0"],
+            &["-5.0", "3.0"],
+            &["7.5f", "2.0f"],
+            &["1.0p113x15", "3.0p113x15"],
+            &["6.0", "3.0"],
+        ],
     ),
     (
         "FLOAT.root",
@@ -11555,6 +11644,10 @@ fn folded_and_evaluated_applications_agree() {
 ///   `4.9406564584124654e-324 *Float 0.5` (half the least subnormal, to +0); a run takes
 ///   nearest-even. Moved: the fold computed them to that value while arithmetic rounding was
 ///   no open point (cause: FLOATARITH made an inexact result the registry's row).
+/// - float-rem-zero-result-sign (kk:t809-float-rem-special-operands, decided `dividend-sign`),
+///   which zero a zero remainder is: `6.0 %Float 3.0`, whose quotient is exactly 2, so
+///   `f - n*g` is 0; a run takes dividend-sign, the dividend's positive zero, which the other
+///   reading, positive-zero, also gives.
 ///
 /// Beside them, the cases whose value is of a class no registry row reads, with no reading:
 /// `Float2String(1.5)` and `Float2String(1.5p20x8)`, one string each that reads back as the Float,
@@ -11600,6 +11693,12 @@ const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
         "FLOAT.mul",
         &["4.9406564584124654e-324", "0.5"],
         Some("float-inexact-arithmetic-rounding=nearest-even"),
+        r#"\dv{SortFloat{}}("0e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.rem",
+        &["6.0", "3.0"],
+        Some("float-rem-zero-result-sign=dividend-sign"),
         r#"\dv{SortFloat{}}("0e+00p53x11")"#,
     ),
     (
@@ -12241,40 +12340,84 @@ module CHOICEREQ
 endmodule
 "#;
 
-/// An execution evaluates `choice` of two or more items as the item the collection's listing
-/// (`keys_list`, `Set2List`) puts first, k-rust's documented order: 1 of the keys 3, 1 and 2,
-/// and 1 of the set. The fold over a map's values through `choice` sums them whatever the
-/// choice. At the base each run halted with the unsupported-hook error on `MAP.choice` or
-/// `SET.choice`.
+/// kk:t451-collection-member-order: which item `choice` gives of a collection of two or more
+/// items differs between the models of the definition, and the application itself denotes it in
+/// each, so an execution ends with it unevaluated (ruling a8, 2026-11-30). The fold over a map's
+/// values through `choice` is 60 in every model, but its steps read `M[choice(M)]` and remove
+/// `choice(M)`, which stay unevaluated, so the run ends on the residual sum under the condition
+/// that the chosen key is in the map: the expected loss of leaving the member open. (Moved: an
+/// execution took the item k-rust's listing order puts first, 1 of the keys 3, 1 and 2, and 1 of
+/// the set, and summed the fold to 60.)
 #[test]
-fn krun_evaluates_choice_as_the_first_listed_key() {
-    for (program, value) in [("mchoice", "1"), ("schoice", "1"), ("sum", "60")] {
+fn krun_leaves_choice_of_several_items_unevaluated() {
+    for (program, application) in [
+        ("mchoice", "LblMap'Coln'choice"),
+        ("schoice", "LblSet'Coln'choice"),
+        ("sum", "LblMap'Coln'choice"),
+    ] {
         let output = krun_sorted_program(CHOICE_OF_SEVERAL, "CHOICES", "Op", program, &[]);
         assert!(
-            output.contains("Lblres") && printed_ints(&output).first() == Some(&value.to_owned()),
+            output.contains("Lblres") && output.contains(application),
             "{program}: {output}"
         );
-        assert!(!output.contains("choice"), "{program}: {output}");
+        if program == "sum" {
+            assert!(
+                output.contains("LblsumValues") && !output.contains(r#"\dv{SortInt{}}("60")"#),
+                "{output}"
+            );
+        }
     }
 }
 
-/// An execution evaluates `choice` also in the conditions it decides: a rule `requires` (on 1)
-/// and a function equation's `requires` (on 2), with `krun` and with `krun --search-final`.
+/// `krun` of `source` (main and syntax module `main`, `$PGM` of sort Int) on `program`, with the
+/// `extra` arguments: the process's output, whether or not it succeeded.
+fn krun_int_output(source: &str, main: &str, program: &str, extra: &[&str]) -> Output {
+    let (root, definition) = fixture();
+    fs::write(&definition, source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["krun", definition.to_str().unwrap()])
+        .args(["--main-module", main, "--syntax-module", main])
+        .args(["--sort", "Int", "--expression", program, "--io", "off"])
+        .args(extra)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
+    output
+}
+
+/// kk:t451-collection-member-order: a condition on `choice` or `keys_list` of several items holds
+/// in some models of the definition and fails in others, and the application stays unevaluated,
+/// so an execution decides neither, with `krun` and with `krun --search-final`. A rule `requires`
+/// (on 1) splits the run: the rule's result under the condition (`cond(true)`) and the start kept
+/// under its negation. A function equation's `requires` (on 2), beside an `owise` equation, is
+/// undecided at a ground application, so the run stops there, taking no reading. (Moved: an
+/// execution decided both conditions in k-rust's order, giving `cond(true)` and `fres(1)`; this
+/// test was `krun_evaluates_choice_in_rule_and_equation_conditions` and
+/// `krun_keeps_the_order_in_rule_and_equation_conditions`.)
 #[test]
-fn krun_evaluates_choice_in_rule_and_equation_conditions() {
-    let cond = Regex::new(r#"Lblcond[^(]*\(\\dv\{SortBool\{\}\}\("true"\)\)"#).unwrap();
-    let fres = Regex::new(r#"Lblfres[^(]*\(\\dv\{SortInt\{\}\}\("1"\)\)"#).unwrap();
-    for extra in [&[][..], &["--search-final"][..]] {
-        let output = krun_int_program(CHOICE_IN_CONDITIONS, "CHOICEREQ", "1", extra);
-        assert!(
-            cond.is_match(&output) && !output.contains("choice"),
-            "{extra:?}: {output}"
-        );
-        let output = krun_int_program(CHOICE_IN_CONDITIONS, "CHOICEREQ", "2", extra);
-        assert!(
-            fres.is_match(&output) && !output.contains("choice"),
-            "{extra:?}: {output}"
-        );
+fn krun_decides_no_condition_on_an_open_member_or_order() {
+    for (source, main, application) in [
+        (CHOICE_IN_CONDITIONS, "CHOICEREQ", "LblMap'Coln'choice"),
+        (KEYS_LIST_ORDER_IN_CONDITIONS, "ORDREQ", "Lblkeys'Unds'list"),
+    ] {
+        for extra in [&[][..], &["--search-final"][..]] {
+            let output = krun_int_program(source, main, "1", extra);
+            assert!(
+                output.contains("Lblcond")
+                    && output.contains(application)
+                    && output.contains(r#"\not{"#),
+                "{main} {extra:?}: {output}"
+            );
+            let output = krun_int_output(source, main, "2", extra);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{main} {extra:?}: {stderr}");
+            assert!(
+                stderr.contains("owise equation's premise is undecided")
+                    && stderr.contains("krust takes no reading"),
+                "{main} {extra:?}: {stderr}"
+            );
+        }
     }
 }
 
@@ -16619,24 +16762,14 @@ fn krun_sorted_program(
     stdout
 }
 
-/// The Int domain values of `output`, in the order they are printed.
-fn printed_ints(output: &str) -> Vec<String> {
-    Regex::new(r#"\\dv\{SortInt\{\}\}\("(-?[0-9]+)"\)"#)
-        .unwrap()
-        .captures_iter(output)
-        .map(|found| found[1].to_owned())
-        .collect()
-}
-
-/// An execution lists the keys of a map in k-rust's documented order, the decimal text order
-/// for Int keys: -1, 10, 2.
+/// kk:t451-collection-member-order: the order `keys_list` lists three keys in differs between
+/// the models of the definition, and the application itself denotes it in each, so an execution
+/// ends with it unevaluated (ruling a8, 2026-11-30). (Moved: an execution listed the keys in
+/// k-rust's order, the decimal text order for Int keys: -1, 10, 2.)
 #[test]
-fn krun_lists_keys_in_the_documented_order() {
+fn krun_leaves_keys_list_of_several_keys_unevaluated() {
     let output = krun_int_program(KEYS_LIST_ORDER, "ORD", "-1", &[]);
-    assert!(
-        printed_ints(&output).starts_with(&["-1".into(), "10".into(), "2".into()]),
-        "{output}"
-    );
+    assert!(output.contains("Lblkeys'Unds'list"), "{output}");
 }
 
 /// Both results of the search read the tie `Float2Int(2.5)` (class `float-rounding`), a value
@@ -16738,35 +16871,6 @@ endmodule
         );
     }
     fs::remove_dir_all(root).unwrap();
-}
-
-/// An execution evaluates every listing in its documented order, also in the conditions it
-/// decides: a rule `requires` (on 1) and a function equation's `requires` (on 2), with `krun` and
-/// with `krun --search-final`.
-#[test]
-fn krun_keeps_the_order_in_rule_and_equation_conditions() {
-    let cond = Regex::new(r#"Lblcond[^(]*\(\\dv\{SortBool\{\}\}\("true"\)\)"#).unwrap();
-    let fres = Regex::new(r#"Lblfres[^(]*\(\\dv\{SortInt\{\}\}\("1"\)\)"#).unwrap();
-    let source = KEYS_LIST_ORDER_IN_CONDITIONS;
-    let listed = krun_int_program(source, "ORDREQ", "0", &[]);
-    assert!(
-        listed.contains("Lblres")
-            && printed_ints(&listed).starts_with(&["-1".into(), "10".into(), "2".into()]),
-        "{listed}"
-    );
-    for extra in [&[][..], &["--search-final"][..]] {
-        // The condition is decided, not carried as a constraint on the result.
-        let output = krun_int_program(source, "ORDREQ", "1", extra);
-        assert!(
-            cond.is_match(&output) && !output.contains("Lblkeys"),
-            "{extra:?}: {output}"
-        );
-        let output = krun_int_program(source, "ORDREQ", "2", extra);
-        assert!(
-            fres.is_match(&output) && !output.contains("Lblkeys"),
-            "{extra:?}: {output}"
-        );
-    }
 }
 
 /// Float operations over a binary32 and a binary64 operand, whose result format domains.md does
@@ -29263,7 +29367,10 @@ fn kcompile_reads_the_catalogue_texts_literal_with_its_own_prec_in_a_rule_litera
         };
         let (success, text, readings) = run(definition, program, &[]);
         assert!(success && text.contains("dotk{}()"), "{text}");
-        assert!(readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{readings:?}: {text}"
+        );
         let (success, text, readings) = run(definition, program, &strict);
         assert!(
             !success
@@ -29273,12 +29380,560 @@ fn kcompile_reads_the_catalogue_texts_literal_with_its_own_prec_in_a_rule_litera
                 ),
             "{text}"
         );
-        assert!(!readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{readings:?}: {text}"
+        );
         let (success, text, readings) = run(definition, program, &granted);
         assert!(success && text.contains("dotk{}()"), "{text}");
-        assert!(readings.iter().any(|row| row == ROW), "{readings:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{readings:?}: {text}"
+        );
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+/// The krun twin of module_to_kore's
+/// `a_rule_a_macro_expands_into_lists_the_macro_rules_readings`: the macro rule
+/// `lit() => kw(abc)` lexes `abc` as `Kw`'s literal by literal-own-prec-in-rule-view's default
+/// (literal-first), so the rule `lit() => .K`, which does not write `abc`, is once expanded
+/// `kw(abc) => .K` only under that reading (t435's rule, written through a macro). A default
+/// krun of `kw(abc)` records the reading at that step; a strict krun granted only its start's
+/// reading stops there, naming the row; granted the row's default too
+/// (`--reading kk:t435-literal-rule-view#literal-first`) it runs to `.K` and records it. A
+/// configuration writing `lit()` rests the whole start on the reading as one writing `kw(abc)`
+/// does. The control `plain() => .K`, through a macro `plain() => done()` whose parse takes no
+/// reading, runs `done()` strict to `.K` granted only its start's reading and records nothing of
+/// the row.
+#[test]
+fn krun_asks_the_literal_reading_a_macro_rule_took_where_its_expansion_steps() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
+    const GRANT: [&str; 2] = ["--reading", "kk:t435-literal-rule-view#literal-first"];
+    let declarations = "  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax KItem ::= kw(Kw) | done() \
+                        | lit() [macro] | plain() [macro]\n  rule lit() => kw(abc)\n  rule \
+                        plain() => done()\n";
+    let (root, _) = fixture();
+    let compiled = root.join("expanded");
+    let expanded_source = root.join("expanded.k");
+    fs::write(
+        &expanded_source,
+        format!(
+            "module EXPANDED\n{declarations}  configuration <k> $PGM:KItem </k>\n  rule <k> lit() \
+             => .K </k>\n  rule <k> plain() => .K </k>\nendmodule\n"
+        ),
+    )
+    .unwrap();
+    kcompile_for_krun(&expanded_source, &["--main-module", "EXPANDED"], &compiled);
+    let configured = root.join("configured");
+    let configured_source = root.join("configured.k");
+    fs::write(
+        &configured_source,
+        format!(
+            "module CONFIGURED\n{declarations}  configuration <k> lit() </k>\n  rule <k> kw(_) => \
+             .K </k>\nendmodule\n"
+        ),
+    )
+    .unwrap();
+    kcompile_for_krun(
+        &configured_source,
+        &["--main-module", "CONFIGURED"],
+        &configured,
+    );
+    let run = |definition: &Path, program: &[&str], extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(definition)
+                .args(program)
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let granted = [&strict[..], &GRANT[..]].concat();
+    for definition in [&compiled, &configured] {
+        // The configured definition declares no `$PGM`, so krun reads no program; its command
+        // line still names a sort.
+        let program: &[&str] = if definition == &compiled {
+            &["--sort", "KItem", "--expression", "kw(abc)"]
+        } else {
+            &["--sort", "KItem"]
+        };
+        let (success, text, readings) = run(definition, program, &[]);
+        assert!(success && text.contains("dotk{}()"), "{text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{readings:?}: {text}"
+        );
+        let (success, text, readings) = run(definition, program, &strict);
+        assert!(
+            !success
+                && text.contains(
+                    "stopped at a step depending on literal-own-prec-in-rule-view, taking no \
+                     reading of it"
+                ),
+            "{text}"
+        );
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{readings:?}: {text}"
+        );
+        let (success, text, readings) = run(definition, program, &granted);
+        assert!(success && text.contains("dotk{}()"), "{text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{readings:?}: {text}"
+        );
+    }
+    let control: &[&str] = &["--sort", "KItem", "--expression", "done()"];
+    let (success, text, readings) = run(&compiled, control, &strict);
+    assert!(success && text.contains("dotk{}()"), "{text}");
+    assert!(
+        !readings.iter().any(|row| row == ROW),
+        "{readings:?}: {text}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A program, and a search pattern, that a macro expands rest on the readings the macro rule's
+/// parse took, as a sentence does: the macro rule `lit() => kw(abc)` lexes `abc` as `Kw`'s
+/// literal by literal-own-prec-in-rule-view's default (literal-first), so the program `lit()` is
+/// `kw(abc)` only under that reading, and so is the pattern `<k> lit() </k>`. No rule of the
+/// definition writes `abc` (`kw(_) => done()`), so the program's or the pattern's expansion is
+/// the only work that rests on the row. A default krun of the program records the reading; a
+/// strict one granted only its start's other reading stops before its first step, naming the
+/// row; granted the row's default too (`--reading kk:t435-literal-rule-view#literal-first`) it
+/// runs and records it. The same holds of the program `done()` matched (`--pattern`) against
+/// `<k> lit() </k>`, and searched (`--search-all --pattern`) for `<k> _ </k> requires litOk()`,
+/// whose condition is `chk(abc)` only under the reading (a search reports its readings on its
+/// matches, so the searched pattern is one the states match). The controls, the program
+/// `plain()` and the pattern `<k> plain() </k>` (through `plain() => done()`, whose parse takes
+/// no reading), run strict recording nothing of the row. kast, whose KORE output lists no
+/// reading, refuses the program `lit()` and the pattern `<k> lit() </k>`, naming the reading,
+/// and prints the controls.
+#[test]
+fn krun_takes_the_literal_reading_a_macro_rule_took_where_it_expands_the_program_or_the_pattern() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
+    const GRANT: [&str; 2] = ["--reading", "kk:t435-literal-rule-view#literal-first"];
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    let source = root.join("pgmmacro.k");
+    fs::write(
+        &source,
+        "module PGMMACRO\n  imports BOOL\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax \
+         KItem ::= kw(Kw) | done() | lit() [macro] | plain() [macro]\n  syntax Bool ::= chk(Kw) \
+         [function, total] | litOk() [macro]\n  rule chk(_) => true\n  rule lit() => kw(abc)\n  \
+         rule litOk() => chk(abc)\n  rule plain() => done()\n  configuration <k> $PGM:KItem \
+         </k>\n  rule <k> kw(_) => done() </k>\nendmodule\n",
+    )
+    .unwrap();
+    kcompile_for_krun(&source, &["--main-module", "PGMMACRO"], &compiled);
+    let run = |arguments: &[&str], extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .args(["--sort", "KItem"])
+                .args(arguments)
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let granted = [&strict[..], &GRANT[..]].concat();
+    let resting: [&[&str]; 3] = [
+        &["--expression", "lit()"],
+        &["--expression", "done()", "--pattern", "<k> lit() </k>"],
+        &[
+            "--expression",
+            "done()",
+            "--search-all",
+            "--pattern",
+            "<k> _ </k> requires litOk()",
+        ],
+    ];
+    for arguments in resting {
+        let (success, text, readings) = run(arguments, &[]);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(
+            !success && text.contains("literal-own-prec-in-rule-view, taking no reading of it"),
+            "{arguments:?}: {text}"
+        );
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &granted);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let controls: [&[&str]; 3] = [
+        &["--expression", "plain()"],
+        &["--expression", "done()", "--pattern", "<k> plain() </k>"],
+        &[
+            "--expression",
+            "done()",
+            "--search-all",
+            "--pattern",
+            "<k> plain() </k>",
+        ],
+    ];
+    for arguments in controls {
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let kast = |input: &str, text: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args(["kast", "--definition"]).arg(&compiled);
+        command.args(["--input", input]);
+        if input == "program" {
+            command.args(["--sort", "KItem"]);
+        }
+        let output = command
+            .args(["--output", "kore", "-e", text])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    for (input, refused, printed) in [
+        ("program", "lit()", "plain()"),
+        ("pattern", "<k> lit() </k>", "<k> plain() </k>"),
+    ] {
+        let (success, stderr) = kast(input, refused);
+        assert!(
+            !success && stderr.contains("literal-own-prec-in-rule-view=literal-first"),
+            "{input}: {stderr}"
+        );
+        let (success, stderr) = kast(input, printed);
+        assert!(success, "{input}: {stderr}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A program, and a `-c` value, rest on the readings their own parse took: with t434's lexemes
+/// (`kk:t434-literal-equal-prec-regex`), `Kw ::= "abc"` and `Name ::= r"[a-c]+"` both at
+/// `prec(2)`, `kw(abc)` is `kw` of a `Kw` only under literal-equal-prec-regex's default
+/// (literal-first). No rule writes `abc` (`kw(_) => done()`), so the parse is the only work that
+/// rests on the row. Whether `kw(abc)` is `$PGM` or `$V`, a default krun records the reading; a
+/// strict one granted only its start's other reading stops before its first step, naming the
+/// row; granted the row's default too it runs and records it. The control, `name(cab)` for both,
+/// holds no such token and runs strict recording nothing of the row. kast, whose KORE output
+/// lists no reading, refuses the program `kw(abc)`, naming the reading, and prints the control.
+#[test]
+fn krun_takes_the_literal_reading_a_programs_own_parse_took() {
+    const ROW: &str = "literal-equal-prec-regex=literal-first";
+    const GRANT: [&str; 2] = [
+        "--reading",
+        "kk:t434-literal-equal-prec-regex#literal-first",
+    ];
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    let source = root.join("pgmlit.k");
+    fs::write(
+        &source,
+        "module PGMLIT\n  syntax Name ::= r\"[a-c]+\" [token, prec(2)]\n  syntax Kw ::= \"abc\" \
+         [token, prec(2)]\n  syntax Pgm ::= kw(Kw) | name(Name) | done()\n  configuration <k> \
+         $PGM:Pgm </k> <v> $V:Pgm </v>\n  rule <k> kw(_) => done() </k>\nendmodule\n",
+    )
+    .unwrap();
+    kcompile_for_krun(&source, &["--main-module", "PGMLIT"], &compiled);
+    let run = |arguments: &[&str], extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .args(["--sort", "Pgm"])
+                .args(arguments)
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let granted = [&strict[..], &GRANT[..]].concat();
+    let resting: [&[&str]; 2] = [
+        &["--expression", "kw(abc)", "-c", "V=name(cab)"],
+        &["--expression", "name(cab)", "-c", "V=kw(abc)"],
+    ];
+    for arguments in resting {
+        let (success, text, readings) = run(arguments, &[]);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(
+            !success && text.contains("literal-equal-prec-regex, taking no reading of it"),
+            "{arguments:?}: {text}"
+        );
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &granted);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let control = ["--expression", "name(cab)", "-c", "V=name(cab)"];
+    let (success, text, readings) = run(&control, &strict);
+    assert!(success, "{text}");
+    assert!(
+        !readings.iter().any(|row| row == ROW),
+        "{readings:?}: {text}"
+    );
+    let kast = |text: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["kast", "--definition"])
+            .arg(&compiled)
+            .args([
+                "--input", "program", "--sort", "Pgm", "--output", "kore", "-e", text,
+            ])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (success, stderr) = kast("kw(abc)");
+    assert!(!success && stderr.contains(ROW), "{stderr}");
+    let (success, stderr) = kast("name(cab)");
+    assert!(success, "{stderr}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A search pattern rests on the readings its own parse took: with `Kw ::= "abc"` at `prec(1)`,
+/// below K's `#LowerId` at `prec(2)` in the rule view, the pattern `<k> kw(abc) </k>` is `kw` of
+/// a `Kw` only under literal-own-prec-in-rule-view's default (literal-first,
+/// `kk:t435-literal-rule-view`), and so is the condition `chk(abc)`. The program `done()` takes
+/// no reading, and no rule writes `abc`, so the pattern's parse is the only work that rests on
+/// the row. Matched (`--pattern`) and searched (`--search-all --pattern`), a default krun records
+/// the reading; a strict one granted only its start's other reading stops, naming the row;
+/// granted the row's default too it runs and records it. The control pattern `<k> done() </k>`
+/// runs strict recording nothing of the row. kast refuses the pattern, naming the reading, and
+/// prints the control.
+#[test]
+fn krun_takes_the_literal_reading_a_search_patterns_own_parse_took() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
+    const GRANT: [&str; 2] = ["--reading", "kk:t435-literal-rule-view#literal-first"];
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    let source = root.join("patlit.k");
+    fs::write(
+        &source,
+        "module PATLIT\n  imports BOOL\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax \
+         KItem ::= kw(Kw) | done()\n  syntax Bool ::= chk(Kw) [function, total]\n  rule chk(_) \
+         => true\n  configuration <k> $PGM:KItem </k>\n  rule <k> kw(_) => done() </k>\n\
+         endmodule\n",
+    )
+    .unwrap();
+    kcompile_for_krun(&source, &["--main-module", "PATLIT"], &compiled);
+    let run = |arguments: &[&str], extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .args(["--sort", "KItem", "--expression", "done()"])
+                .args(arguments)
+                .args(extra)
+                .stdin(Stdio::null()),
+        );
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.success(), text, readings)
+    };
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let granted = [&strict[..], &GRANT[..]].concat();
+    let resting: [&[&str]; 2] = [
+        &["--pattern", "<k> kw(abc) </k>"],
+        &["--search-all", "--pattern", "<k> _ </k> requires chk(abc)"],
+    ];
+    for arguments in resting {
+        let (success, text, readings) = run(arguments, &[]);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(
+            !success && text.contains("literal-own-prec-in-rule-view, taking no reading of it"),
+            "{arguments:?}: {text}"
+        );
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+        let (success, text, readings) = run(arguments, &granted);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let controls: [&[&str]; 2] = [
+        &["--pattern", "<k> done() </k>"],
+        &["--search-all", "--pattern", "<k> done() </k>"],
+    ];
+    for arguments in controls {
+        let (success, text, readings) = run(arguments, &strict);
+        assert!(success, "{arguments:?}: {text}");
+        assert!(
+            !readings.iter().any(|row| row == ROW),
+            "{arguments:?}: {readings:?}: {text}"
+        );
+    }
+    let kast = |text: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["kast", "--definition"])
+            .arg(&compiled)
+            .args(["--input", "pattern", "--output", "kore", "-e", text])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (success, stderr) = kast("<k> kw(abc) </k>");
+    assert!(!success && stderr.contains(ROW), "{stderr}");
+    let (success, stderr) = kast("<k> done() </k>");
+    assert!(success, "{stderr}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// kprove's twin of the t435 pins: a specification importing the catalogue's text
+/// (`kk:t435-literal-rule-view`) with the claim `<k> kw(abc) => .K </k>`, which writes the literal
+/// `abc` of `Kw ::= "abc" [token, prec(1)]` where `#LowerId` at `prec(2)` is in view. The claim
+/// states its counter and its modality, so it reads no claim row. It parses literal-first, the
+/// registry's default of `literal-own-prec-in-rule-view`, which the claim's parse records and its
+/// KORE lists (`kRustClaimReadings`): the claim is `kw` of a `Kw` only under that reading, so its
+/// proof rests on it. A default run proves it and records
+/// `literal-own-prec-in-rule-view=literal-first`, a strict run stops at the claim naming the row,
+/// and the grant `kk:t435-literal-rule-view#literal-first` proves it, recording the reading. At a
+/// tie, the literal also written by a second token production without `prec` beside `Kw` at
+/// `prec(0)`, which `literal-two-token-productions` does not order, kprove stops at the claim that
+/// writes `abc`, naming the sentence, its place and the row; the definition module writes no
+/// `abc`.
+#[test]
+fn kprove_reads_the_catalogue_texts_literal_in_a_claim_literal_first_recording_the_reading() {
+    const ROW: &str = "literal-own-prec-in-rule-view=literal-first";
+    let text = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../krs/semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k"),
+    )
+    .unwrap();
+    let spec = "module T435-SPEC\n  imports T435-LITERAL-RULE-VIEW\n  claim [lit]: <k> kw(abc) \
+                => .K </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]\nendmodule\n";
+    let source = format!("{text}\n{spec}");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source, "T435-LITERAL-RULE-VIEW", "T435-SPEC", &[]);
+    assert_eq!(claim_verdict(&verdicts, "lit", &output), "proven");
+    assert_eq!(readings, [ROW], "{output}");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        &source,
+        "T435-LITERAL-RULE-VIEW",
+        "T435-SPEC",
+        &["--strict-readings"],
+    );
+    assert_undecided(&verdicts, "lit", &output);
+    assert!(
+        output.contains("open(literal-own-prec-in-rule-view)"),
+        "{output}"
+    );
+    assert!(readings.is_empty(), "{readings:?}: {output}");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        &source,
+        "T435-LITERAL-RULE-VIEW",
+        "T435-SPEC",
+        &[
+            "--strict-readings",
+            "--reading",
+            "kk:t435-literal-rule-view#literal-first",
+        ],
+    );
+    assert_eq!(claim_verdict(&verdicts, "lit", &output), "proven");
+    assert_eq!(readings, [ROW], "{output}");
+
+    let tie = "module TIE\n  syntax Kw ::= \"abc\" [token, prec(0)]\n  syntax Other ::= \"abc\" \
+               [token]\n  syntax Pgm ::= kw(Kw)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n\
+               module TIE-SPEC\n  imports TIE\n  claim [lit]: <k> kw(abc) => .K </k> \
+               <generatedCounter> _C => ?_D </generatedCounter> [all-path]\nendmodule\n";
+    let (root, definition) = fixture();
+    fs::write(&definition, tie).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args([
+            "kprove",
+            definition.to_str().unwrap(),
+            "--main-module",
+            "TIE-SPEC",
+            "--definition-module",
+            "TIE",
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let headline = tied_tokens_halt_headline(
+        "abc",
+        "9:",
+        TWO_LITERAL_TOKENS_ENTRY,
+        "two token productions of different sorts",
+        0,
+    );
+    let (before, after) = headline
+        .split_once("9:)")
+        .expect("the headline has a place");
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains(&format!(": claim in module \"TIE-SPEC\": {before}9:"))
+            && stderr.contains(after),
+        "{stderr}"
+    );
 }
 
 /// A literal token production that writes its own precedence beside K's `#LowerId` at `prec(2)`

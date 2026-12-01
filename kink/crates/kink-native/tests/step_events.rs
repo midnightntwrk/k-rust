@@ -15,7 +15,7 @@ use k_rust::kast::{Sort as KastSort, Term};
 use k_rust::kompile::CompileOptions;
 use k_rust::kompile::initial_configuration::kore_sort;
 use k_rust::kore::{ast::Pattern, parser::parse_definition};
-use kink_native::bridge::{BridgeContext, BridgeFailure, paths_from_steps};
+use kink_native::bridge::{BridgeContext, BridgeFailure, paths_from_steps, tree_from_steps};
 use kink_native::execution::{ExecutionAdapter, ExecutionBudget, SolverProfile, SteppedExecution};
 use kink_native::feasibility::{BackendRelations, TestInitialState};
 use kink_native::step_events::{
@@ -128,6 +128,17 @@ fn paths_for(
     specs: Vec<StepEventSpec>,
 ) -> Vec<PathInput> {
     let execution = run_steps(side, module, state);
+    bridge_steps(baseline, module, state, specs, &execution).expect("steps bridge")
+}
+
+/// `execution` bridged with `specs` under `baseline`'s decider.
+fn bridge_steps(
+    baseline: &ValidatedDefinition,
+    module: &str,
+    state: &Pattern,
+    specs: Vec<StepEventSpec>,
+    execution: &SteppedExecution,
+) -> Result<Vec<PathInput>, BridgeFailure> {
     let mut baseline_backend = Backend::new(
         &baseline.artifacts().definition_kore,
         module,
@@ -150,14 +161,105 @@ fn paths_for(
                     classify: &normal,
                     sorts: &sorts,
                 },
-                &execution,
+                execution,
                 &observation,
                 &decider,
-            )
-            .expect("steps bridge");
-            Ok::<_, k_rust::backend::BackendError>(bridged.paths)
+            );
+            // The shared-prefix bridge the runner uses reads the same paths, or refuses alike.
+            let tree = tree_from_steps(
+                &BridgeContext {
+                    test_id: "identity",
+                    classify: &normal,
+                    sorts: &sorts,
+                },
+                execution,
+                &observation,
+                &decider,
+            );
+            match (&bridged, &tree) {
+                (Ok(bridged), Ok(tree)) => assert_eq!(tree.tree.paths(), bridged.paths),
+                (Err(_), Err(_)) => {}
+                _ => panic!("the bridges disagree: {bridged:?} {tree:?}"),
+            }
+            Ok::<_, k_rust::backend::BackendError>(bridged.map(|bridged| bridged.paths))
         })
         .expect("baseline decider")
+}
+
+/// EXECUNWRIT-2: a stepped state k-rust marks `unwritable` (a rewrite's `beforeUnwritable` or
+/// `afterUnwritable`, or the leaf's own mark; kink-native `SteppedExecution::unwritable`) is not
+/// its KORE, so every event of a step it begins or ends is undecided, never certain or absent;
+/// the steps beside it are judged as before. Marks out of the states' shape refuse the bridge.
+/// The same run unmarked gives its certain events.
+#[test]
+fn a_marked_stepped_state_leaves_its_steps_events_undecided() {
+    let state = support::initial_state(symmem_program(), "SortProg");
+    let side = cache::validator("symmem.k")
+        .compile_baseline()
+        .expect("symmem compiles");
+    let mut execution = run_steps(&side, "SYMMEM", &state);
+    let presences = |execution: &SteppedExecution| {
+        bridge_steps(
+            &side,
+            "SYMMEM",
+            &state,
+            step_support::symmem(true),
+            execution,
+        )
+        .map(|paths| {
+            paths
+                .iter()
+                .map(|path| {
+                    path.events
+                        .iter()
+                        .map(|event| (event.step, event.presence.clone()))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let unmarked = presences(&execution).expect("bridges");
+    let [events] = unmarked.as_slice() else {
+        panic!("one path: {unmarked:?}")
+    };
+    assert!(
+        events.len() == 2
+            && events
+                .iter()
+                .all(|(_, presence)| *presence == EventPresence::Certain),
+        "{events:?}"
+    );
+    assert_eq!(execution.unwritable[0].len(), execution.states[0].len());
+    assert!(execution.unwritable[0].iter().all(Option::is_none));
+    // Mark the last state: the last step's events are undecided, the earlier ones certain.
+    let last = execution.states[0].len() - 1;
+    let last_step = u64::try_from(last - 1).expect("step");
+    execution.unwritable[0][last] = Some(k_rust::backend::UnwritableOutput {
+        sort: "SortL{}".to_owned(),
+        role: k_rust::backend::CollectionRoleOutput::Unit,
+        entry: "kk:t794-collection-sort-keys".to_owned(),
+    });
+    let marked = presences(&execution).expect("bridges");
+    let [marked_events] = marked.as_slice() else {
+        panic!("one path: {marked:?}")
+    };
+    assert!(
+        marked_events.iter().any(|(step, _)| *step == last_step),
+        "{marked_events:?}"
+    );
+    for (step, presence) in marked_events {
+        let expected = if *step == last_step {
+            EventPresence::Undecided
+        } else {
+            EventPresence::Certain
+        };
+        assert_eq!(*presence, expected, "step {step}: {marked_events:?}");
+    }
+    execution.unwritable[0].pop();
+    assert!(matches!(
+        presences(&execution),
+        Err(BridgeFailure::UndecodableState(_))
+    ));
 }
 
 #[test]
@@ -1233,9 +1335,12 @@ mod kink_tier {
         ));
     }
 
+    /// A user sort hooked `STRING.String` holds strings: k-rust evaluates the STRING hooks at it
+    /// and keeps two different strings apart (E-13), while kink's own relation and step
+    /// classification at the sort's values stay undecided, never deciding the two equal.
     #[test]
     #[ignore = "kink"]
-    fn hooked_string_sort_identity_is_undecided() {
+    fn hooked_string_sort_values_are_strings_and_identity_is_undecided() {
         let directory = std::env::temp_dir().join(format!(
             "so03-mystr-{}-{}",
             std::process::id(),
@@ -1259,24 +1364,45 @@ mod kink_tier {
         let equality_state =
             support::initial_state(app("Lblstep", vec![support::int(1)]), "SortProg");
         let equality_steps = run_steps(&side, "MYSTR", &equality_state);
-        // Re-pin R0a (finding E-13): at 927b9ce6 the run evaluated the ill-sorted MyStr hooks and
-        // reached `verdict(false)` beside `done` payloads that were byte-equal for the two different
-        // strings (the old two-reading bug). At 501f18b9 k-rust leaves `chrM` unevaluated
-        // (UnsupportedHook, `the evaluator did not reduce constructor-like arguments`), so no Bool
-        // verdict is formed and the `eqM` application stays in the state.
-        let mut equality_symbols = std::collections::BTreeSet::new();
-        for state in &equality_steps.states[0] {
-            k_rust::kore::walk::for_each_post_order(state, |node| {
-                if let Pattern::Application { symbol, .. } = node {
-                    equality_symbols.insert(symbol.name.clone());
-                }
-            });
+        // The sort's hook says what its values are: `MyStr [hook(STRING.String)]` is the finite
+        // sequences of code points, one value per string and different strings different values
+        // (kk:t405-hook-attribute D). k-rust reads the sort so since 599988d350 (FLOATBATCH,
+        // d8946b7fab): the STRING readers key on the hook, so `chrM`, `+M` and `==M`, hooked
+        // STRING.chr, concat and eq, are evaluated at MyStr as at String. `chrM(937)` is "Ω", one code point; `chrM(206) +M chrM(169)`
+        // is "Î©", two code points, whose numbers are the bytes of Ω's UTF-8. Two different
+        // strings: `done` holds two different values and `==M` is false.
+        //
+        // Finding E-13 (re-pin R0a) stays guarded. At 927b9ce6 the run reached `verdict(false)`
+        // beside `done` payloads that were byte-equal for these two strings (the two-reading bug:
+        // the code points 206, 169 read as the bytes of Ω). Each payload is pinned to its own
+        // string's UTF-8 storage, the two differ, and the verdict is false and never true. From
+        // 501f18b9 to 599988d350 k-rust left `chrM` unevaluated at MyStr and this test pinned the
+        // absence of a verdict.
+        let [_, done] = steps.states[0].as_slice() else {
+            panic!("step(0) takes one step: {:?}", steps.states[0]);
+        };
+        let omega = "\u{03a9}".as_bytes();
+        let two_points = "\u{00ce}\u{00a9}".as_bytes();
+        assert_ne!(omega, two_points);
+        assert!(contains_symbol(done, "Lbldone"));
+        assert!(contains_domain_value(done, "SortMyStr", omega));
+        assert!(contains_domain_value(done, "SortMyStr", two_points));
+        let [_, verdict] = equality_steps.states[0].as_slice() else {
+            panic!("step(1) takes one step: {:?}", equality_steps.states[0]);
+        };
+        assert!(contains_symbol(verdict, "Lblverdict"));
+        assert!(contains_domain_value(verdict, "SortBool", b"false"));
+        assert!(!contains_domain_value(verdict, "SortBool", b"true"));
+        for name in ["LblchrM", "LblconcatM", "LbleqM"] {
+            assert!(
+                !contains_symbol(done, name) && !contains_symbol(verdict, name),
+                "{name} is left unevaluated"
+            );
         }
-        assert!(equality_symbols.contains("LbleqM"), "{equality_symbols:?}");
-        assert!(equality_steps.states[0].iter().all(|state| {
-            !contains_domain_value(state, "SortBool", b"false")
-                && !contains_domain_value(state, "SortBool", b"true")
-        }));
+        // kink's side is unchanged by the evaluation: the `done(X, X)` probe against
+        // `done("Ω", "Î©")`, and the relations between the two payloads' storages, stay undecided,
+        // as before the evaluation. Undecided is sound (not decided absent); a decided equality of
+        // the two would be E-13 again, on kink's side.
         let path = paths_for(&side, &side, "MYSTR", &state, vec![]).remove(0);
         let spec = StepEventSpec {
             constructor: "probe".into(),

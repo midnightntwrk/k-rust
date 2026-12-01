@@ -14,7 +14,11 @@
 //!   ([`DirectAnswer::Unsupported`]);
 //! - `exhausted`, a deterministic budget of krust's own spent before the run ended
 //!   ([`DirectAnswer::Exhausted`]);
-//! - `nomodel(<entry>)`, read from the theory before any search, at one place only: a unit law
+//! - `nomodel(<entries>)`, the K `Set` of the full ids of the settled entries whose rulings the
+//!   absence of a model follows from, one id or several (a8's ruling NOMODELSET: every nomodel
+//!   end is a set of entry ids, a singleton included), written by [`nomodel_term`]. It is found
+//!   in one of two ways.
+//! - `nomodel({<entry>})`, read from the theory before any search, at one place only: a unit law
 //!   (kk:t100-ctor-unit [ruling.kore] (2)) that meets the theory's facts in one of the ways
 //!   `kore::unit_law::unit_law_no_model` reads, each of which leaves the theory no model
 //!   ([`DirectAnswer::NoModel`]). Where the meeting reads a fact of `constructor{}()`, the answer
@@ -26,9 +30,10 @@
 //!   inside a fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
-//! - `nomodel(kk:t190-eq-ens-total)`, found in the search: a `total` declaration that an
+//! - `nomodel({kk:t190-eq-ens-total})`, found in the search: a `total` declaration that an
 //!   equation or a hook refutes at a ground input ([`claim_reason`]), the gate `krun` answers
-//!   "no model" by (`backend::execution::claim_means_no_model`).
+//!   "no model" by (`backend::execution::claim_means_no_model`). Where the search finds the
+//!   absence under several entries, the answer names their union (`combine`).
 //!
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
 //! strict run meets, so it cannot tell whether the readings' ends differ; a `total` claim
@@ -71,6 +76,8 @@
 //! (the native flow's leg) uses none.
 
 #![deny(clippy::wildcard_enum_match_arm)]
+
+use std::collections::BTreeSet;
 
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
@@ -236,14 +243,41 @@ pub mod tickets {
 }
 
 /// The K `String` whose value is `reason`, a full entry id or a ticket: the term kore.k's
-/// `refused(_)` and `unsupported(_)` hold (kore.k, `syntax Answer`), its token spelled as K
-/// quotes a string.
+/// `refused(_)` and `unsupported(_)` hold (kore.k, `syntax Answer`), and each element of the
+/// `Set` `nomodel(_)` holds ([`nomodel_term`]), its token spelled as K quotes a string.
 #[must_use]
 pub fn reason_term(reason: &str) -> crate::kast::Term {
     crate::kast::Term::Token {
         token: crate::kast::string::quote(reason),
         sort: crate::kast::Sort::new("String"),
     }
+}
+
+/// kore.k's answer of a theory with no model, `nomodel(S)`, `S` the K `Set` of the entries' ids,
+/// each the K `String` [`reason_term`] writes: `SetItem(I)` for one id, and for several their
+/// items joined by `_Set_`, nested to the right. A set's denotation does not depend on the order
+/// or the nesting of its items (the `Set` sort is associative and commutative), so the ids are
+/// written in code-point order, each once, which makes the term a function of the set. The
+/// set is never empty (a theory with no model has it by at least one ruling), so an empty
+/// `entries` is a defect of the caller.
+///
+/// # Errors
+/// [`DirectFailure`] where `entries` is empty.
+pub fn nomodel_term<'a>(
+    entries: impl IntoIterator<Item = &'a str>,
+) -> Result<crate::kast::Term, DirectFailure> {
+    let entries: BTreeSet<&str> = entries.into_iter().collect();
+    let apply = |label: &str, arguments: Vec<crate::kast::Term>| crate::kast::Term::Apply {
+        label: crate::kast::Label::new(label),
+        arguments,
+    };
+    let set = entries
+        .iter()
+        .rev()
+        .map(|entry| apply("SetItem", vec![reason_term(entry)]))
+        .reduce(|rest, item| apply("_Set_", vec![item, rest]))
+        .ok_or_else(|| DirectFailure("a nomodel answer names no entry".to_owned()))?;
+    Ok(apply("nomodel", vec![set]))
 }
 
 /// What one refusal of krust's answers.
@@ -255,8 +289,9 @@ pub enum Reason {
     Unsupported(&'static str),
     /// `exhausted`: a deterministic budget of krust's own.
     Exhausted,
-    /// `nomodel(<entry>)`: the full id of the settled catalogue entry whose ruling the absence
-    /// of a model follows from, found in the search ([`claim_reason`]).
+    /// The absence of a model, by the full id of the settled catalogue entry whose ruling it
+    /// follows from, found in the search ([`claim_reason`]). One path's reason names one entry;
+    /// the answer names the union of every path's (`combine`).
     NoModel(&'static str),
     /// No answer: the stop depends on the host, not on the case and the build.
     HostDependent,
@@ -310,15 +345,17 @@ pub enum DirectAnswer<K = Pattern> {
     Exhausted {
         cause: String,
     },
-    /// `nomodel(<entry>)`: the theory has no model, so no start has a final configuration in a
-    /// model of it; `entry` is the full id of the catalogue entry whose ruling the absence
-    /// follows from, `cause` how. Decided from the theory before any search
+    /// `nomodel(<entries>)`: the theory has no model, so no start has a final configuration in
+    /// a model of it; `entries` is the set of the full ids of the catalogue entries whose rulings
+    /// the absence follows from, never empty, a singleton included (a8's ruling NOMODELSET), and
+    /// `cause` how. Decided from the theory before any search
     /// (`kore::unit_law::unit_law_no_model`), or in it, from a `total` declaration refuted at a
-    /// ground input ([`claim_reason`]); the record lists kk:t396's `constructors-for-sort`
-    /// where the derivation reads a fact of `constructor{}()`, given only where the request
-    /// names that reading (`unit_law_answer`).
+    /// ground input ([`claim_reason`]); where the search finds it under several entries, the set
+    /// is their union (`combine`). The record lists kk:t396's `constructors-for-sort` where the
+    /// derivation reads a fact of `constructor{}()`, given only where the request names that
+    /// reading (`unit_law_answer`). The answer cell is [`nomodel_term`] of `entries`.
     NoModel {
-        entry: &'static str,
+        entries: BTreeSet<&'static str>,
         cause: String,
     },
     /// krust cannot give the end under the request's named readings ([`direct_record_under`]):
@@ -345,7 +382,8 @@ pub enum DirectAnswer<K = Pattern> {
 /// The entry an `unwritable` answer names: kk:t794-collection-sort-keys rules that a
 /// collection's unit, element and concatenation are the symbols at its sort hooked with the
 /// role's hook, so a sort with no such symbol has no writing for the values that need the role.
-pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
+/// The search's per-state mark names the same entry ([`crate::backend::UnwritableOutput`]).
+pub const UNWRITABLE_ENTRY: &str = crate::backend::UNWRITABLE_ENTRY;
 
 /// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
 /// took a reading), or a malformed list of named readings. The text says which.
@@ -438,6 +476,11 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
         // A machine-integer literal its width cannot hold, read by no reading: the strict stop of
         // the parameter mint-literal-out-of-range, at load.
         DefinitionError::OpenLiteral(_) => Reason::Unsupported(tickets::STRICT_STOP),
+        // A Float literal of a format with a field of 1 is no size bound: k-rust reads no value
+        // of that format, whatever its size.
+        DefinitionError::DomainValueTooLarge { bound, .. } if !bound.is_resource_bound() => {
+            Reason::Unsupported(tickets::LOAD)
+        }
         // Resource bounds of k-rust fixed by the build: a function of the text.
         DefinitionError::AliasUnfoldingTooLarge { .. }
         | DefinitionError::DomainValueTooLarge { .. }
@@ -504,7 +547,11 @@ pub fn search_error_reason(error: &BackendError) -> Reason {
         Some(BackendErrorKind::InvalidState | BackendErrorKind::StateNotInternalized) => {
             Reason::Unsupported(tickets::START)
         }
-        Some(BackendErrorKind::InsufficientStack) => Reason::Exhausted,
+        // A literal of the start beyond a resource bound of the build names an element the
+        // build declines to compute (ruling a8).
+        Some(BackendErrorKind::InsufficientStack | BackendErrorKind::DomainValueTooLarge) => {
+            Reason::Exhausted
+        }
         Some(BackendErrorKind::StackSegmentRefused | BackendErrorKind::SolverInit) => {
             Reason::HostDependent
         }
@@ -558,6 +605,12 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         SearchFailureOutput::UnstatedApartness { entry, .. } => {
             Reason::Unsupported(apartness_ticket(entry))
         }
+        // A value beyond a resource bound of the build exists; the run stopped at a resource
+        // limit, not at a lack of meaning (ruling a8).
+        SearchFailureOutput::UnsupportedHook {
+            resource_bound: true,
+            ..
+        } => Reason::Exhausted,
         SearchFailureOutput::Builtin { .. }
         | SearchFailureOutput::InvalidBuiltinResultSymbol { .. }
         | SearchFailureOutput::UnsupportedHook { .. } => Reason::Unsupported(tickets::HOOK),
@@ -625,6 +678,10 @@ pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Option<R
         BackendDiagnosticOutput::SimplificationBudgetExhausted { .. }
         | BackendDiagnosticOutput::RuleConditionUnsimplified { .. } => Reason::Exhausted,
         BackendDiagnosticOutput::RuleConditionFailed { failure, .. } => failure_reason(failure),
+        BackendDiagnosticOutput::UnsupportedHookUnevaluated {
+            resource_bound: true,
+            ..
+        } => Reason::Exhausted,
         BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => {
             Reason::Unsupported(tickets::HOOK)
         }
@@ -821,12 +878,19 @@ fn kore_k_float_spelling(
 
 /// Combines the reasons of one case into its answer, whatever their order:
 /// 1. a stop of the host anywhere: no answer, since another host may answer otherwise;
-/// 2. else an established absence of a model anywhere: `nomodel(<entry>)`, the first found,
-///    since it is a fact of the theory whatever any path left undone ([`claim_reason`]);
+/// 2. else an established absence of a model anywhere: `nomodel(<entries>)`, the set of every
+///    entry any reason names, since each is a fact of the theory whatever any path left undone
+///    ([`claim_reason`]), and the theory has no model by each of them (a8's ruling NOMODELSET:
+///    paths that end in nomodel under different entries answer the union). The cause is each
+///    entry's least cause in String order, in the entries' order, so neither the set nor the
+///    cause depends on the reasons' order;
 /// 3. else an `unsupported` anywhere: the least ticket in String order (kore.k's rule for two
 ///    tickets that meet, native/README.md, "Where tickets meet"), with the first cause that
 ///    names it; an `unsupported` branch is unsupported whatever the budget gives the others;
-/// 4. else a spent budget anywhere: `exhausted`;
+/// 4. else a spent budget anywhere, or a result beyond a resource bound of the build (a value
+///    that exists and that the build declines to build: ruling a8): `exhausted`. A branch that
+///    is unsupported for another reason stays so whatever a bound refused elsewhere, since a
+///    larger build would still answer it `unsupported`;
 /// 5. else `finals`.
 ///
 /// A refusal is decided before any search (at load, or reading the start against the module), so
@@ -845,13 +909,22 @@ fn combine<K>(
     }
     // An established absence of a model is a fact of the theory, not of one path: whatever
     // else the search left undone, the theory has no model, so no start has a final in one.
-    if let Some((Reason::NoModel(entry), cause)) = reasons
-        .iter()
-        .find(|(reason, _)| matches!(reason, Reason::NoModel(_)))
-    {
+    // Every entry found is named: the end is the set of them.
+    let mut no_model: std::collections::BTreeMap<&'static str, &str> =
+        std::collections::BTreeMap::new();
+    for (reason, cause) in &reasons {
+        if let Reason::NoModel(entry) = reason {
+            let least = no_model.entry(*entry).or_insert(cause.as_str());
+            if cause.as_str() < *least {
+                *least = cause.as_str();
+            }
+        }
+    }
+    if !no_model.is_empty() {
+        let cause = no_model.values().copied().collect::<Vec<_>>().join("; ");
         return Ok(DirectAnswer::NoModel {
-            entry,
-            cause: cause.clone(),
+            entries: no_model.into_keys().collect(),
+            cause,
         });
     }
     let least = reasons
@@ -1029,10 +1102,20 @@ pub fn search_answer_under<K: Clone>(
         ));
     }
     for hook in &response.unsupported_hooks {
-        reasons.push((
-            Reason::Unsupported(tickets::HOOK),
-            format!("an unsupported hook {}: {}", hook.hook, hook.reason),
-        ));
+        reasons.push(if hook.resource_bound {
+            (
+                Reason::Exhausted,
+                format!(
+                    "a resource bound of the build refused a result of {}: {}",
+                    hook.hook, hook.reason
+                ),
+            )
+        } else {
+            (
+                Reason::Unsupported(tickets::HOOK),
+                format!("an unsupported hook {}: {}", hook.hook, hook.reason),
+            )
+        });
     }
     if !response.short_circuit_readings.is_empty() {
         reasons.push((
@@ -1166,7 +1249,7 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::RuleConditionFailed { failure, .. } => {
             format!("rule-condition-failed: {}", failure_cause(failure))
         }
-        BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason } => {
+        BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason, .. } => {
             format!("unsupported-hook-unevaluated {hook}: {reason}")
         }
         BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
@@ -1286,8 +1369,10 @@ pub enum AnswerKind {
     Unwritable,
 }
 
-/// The reason of a refused, unsupported or nomodel answer: the entry id or ticket, and the K `String`
-/// kore.k's answer holds for it ([`reason_term`]) as KAST JSON v4 and as K text.
+/// The reason of a refused, unsupported or unwritable answer, or one of the entries of a nomodel
+/// answer: the entry id or ticket, and the K `String` kore.k's answer holds for it
+/// ([`reason_term`]; for nomodel, as an element of its `Set`, [`nomodel_term`]) as KAST JSON v4
+/// and as K text.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReasonDocument {
@@ -1297,11 +1382,14 @@ pub struct ReasonDocument {
 }
 
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
-/// `{answer, finals?, reason?, cause?, parameter?, sort?, readings, picks}`, `finals` each a
-/// KORE JSON v1 document (a string), `sort` an `unwritable` answer's sort as KORE text, `picks`
-/// each `{row, pick}`. `readings` is required: a document without it does
-/// not read. `picks` is always written, `[]` when none; a document without it reads as one with
-/// none, as a record written before the member was.
+/// `{answer, finals?, reason?, reasons?, cause?, parameter?, sort?, readings, picks}`, `finals`
+/// each a KORE JSON v1 document (a string), `reason` the one entry or ticket of a `refused`,
+/// `unsupported` or `unwritable` answer, `reasons` the entries of a `nomodel` answer (never
+/// empty, each once, sorted by `value` in code-point order: the elements of the `Set` kore.k's
+/// `nomodel(_)` holds, [`nomodel_term`]), `sort` an `unwritable` answer's sort as KORE text,
+/// `picks` each `{row, pick}`. `readings` is required: a document without it does not read.
+/// `picks` is always written, `[]` when none; a document without it reads as one with none, as a
+/// record written before the member was.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecordDocument {
@@ -1310,6 +1398,9 @@ pub struct RecordDocument {
     pub finals: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<ReasonDocument>,
+    /// The entries of a `nomodel` answer, sorted by `value`; absent on every other answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasons: Option<Vec<ReasonDocument>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
     /// The registry parameter a `could-not-apply` answer names; absent on every other answer.
@@ -1340,7 +1431,7 @@ impl DirectRecord {
     /// # Errors
     /// [`DirectFailure`] where a final or a reason cannot be written.
     pub fn document(&self) -> Result<RecordDocument, DirectFailure> {
-        let reason = |value: &str| -> Result<ReasonDocument, DirectFailure> {
+        let reason_document = |value: &str| -> Result<ReasonDocument, DirectFailure> {
             let term = reason_term(value);
             Ok(ReasonDocument {
                 value: value.to_owned(),
@@ -1372,31 +1463,28 @@ impl DirectRecord {
             DirectAnswer::Refused { entry, cause } => (
                 AnswerKind::Refused,
                 None,
-                Some(reason(entry)?),
+                Some(reason_document(entry)?),
                 Some(cause.clone()),
             ),
             DirectAnswer::Unsupported { ticket, cause } => (
                 AnswerKind::Unsupported,
                 None,
-                Some(reason(ticket)?),
+                Some(reason_document(ticket)?),
                 Some(cause.clone()),
             ),
             DirectAnswer::Exhausted { cause } => {
                 (AnswerKind::Exhausted, None, None, Some(cause.clone()))
             }
-            DirectAnswer::NoModel { entry, cause } => (
-                AnswerKind::NoModel,
-                None,
-                Some(reason(entry)?),
-                Some(cause.clone()),
-            ),
+            DirectAnswer::NoModel { cause, .. } => {
+                (AnswerKind::NoModel, None, None, Some(cause.clone()))
+            }
             DirectAnswer::CouldNotApply { cause, .. } => {
                 (AnswerKind::CouldNotApply, None, None, Some(cause.clone()))
             }
             DirectAnswer::Unwritable { entry, cause, .. } => (
                 AnswerKind::Unwritable,
                 None,
-                Some(reason(entry)?),
+                Some(reason_document(entry)?),
                 Some(cause.clone()),
             ),
         };
@@ -1405,10 +1493,26 @@ impl DirectRecord {
         } else {
             None
         };
+        // A set's elements in code-point order (`BTreeSet<&str>` orders by bytes, which UTF-8
+        // keeps in code-point order); an empty set is no nomodel answer.
+        let reasons = if let DirectAnswer::NoModel { entries, .. } = &self.answer {
+            if entries.is_empty() {
+                return Err(DirectFailure("a nomodel answer names no entry".to_owned()));
+            }
+            Some(
+                entries
+                    .iter()
+                    .map(|entry| reason_document(entry))
+                    .collect::<Result<Vec<_>, _>>()?,
+            )
+        } else {
+            None
+        };
         Ok(RecordDocument {
             answer,
             finals,
             reason,
+            reasons,
             cause,
             parameter,
             sort,
@@ -1423,7 +1527,10 @@ fn reason_answer<K>(reason: Reason, cause: String) -> Result<DirectAnswer<K>, Di
         Reason::Refused(entry) => Ok(DirectAnswer::Refused { entry, cause }),
         Reason::Unsupported(ticket) => Ok(DirectAnswer::Unsupported { ticket, cause }),
         Reason::Exhausted => Ok(DirectAnswer::Exhausted { cause }),
-        Reason::NoModel(entry) => Ok(DirectAnswer::NoModel { entry, cause }),
+        Reason::NoModel(entry) => Ok(DirectAnswer::NoModel {
+            entries: BTreeSet::from([entry]),
+            cause,
+        }),
         Reason::HostDependent => Err(DirectFailure(format!(
             "the run stopped for a reason of the host: {cause}"
         ))),
@@ -1815,7 +1922,7 @@ const CONSTRUCTORS_FOR_SORT: ParameterReading = ParameterReading::at(
 const ONE_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
 
-/// The answer of a request whose theory `found` shows to have no model: `nomodel(<entry>)`,
+/// The answer of a request whose theory `found` shows to have no model: `nomodel({<entry>})`,
 /// recording `ids`, the request's named readings, and the readings the derivation rests on.
 ///
 /// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
@@ -1885,7 +1992,7 @@ fn unit_law_answer(
     }
     Ok(Some(DirectRecord {
         answer: DirectAnswer::NoModel {
-            entry: UNIT_LAW_ENTRY,
+            entries: BTreeSet::from([UNIT_LAW_ENTRY]),
             cause,
         },
         readings: ids,
@@ -2041,6 +2148,68 @@ mod tests {
     use super::*;
     use k_rust_backend::open_point::{Choice, Parameter, RowKind};
 
+    /// A result beyond any of the build's three resource bounds (`MAX_INT_RESULT_BITS`, the
+    /// `Bytes` allowance, `MAX_FLOAT_CANONICAL_BITS`) is a value that exists: wherever a run
+    /// reports it, in its run record, a diagnostic or a failed step, it answers `exhausted`
+    /// (ruling a8). Every other unsupported-hook reason still names the hook ticket, and a
+    /// start literal beyond a bound is a resource stop, not an unsupported start.
+    #[test]
+    fn a_result_beyond_a_resource_bound_answers_exhausted() {
+        use k_rust_backend::builtin::UnsupportedHookReason;
+        use k_rust_backend::path_facts::{ObservedIn, UnevaluatedHook};
+        let too_large = |detail: &str| UnsupportedHookReason::ResultTooLarge {
+            detail: detail.to_owned(),
+        };
+        for (hook, reason) in [
+            ("INT.pow", too_large("MAX_INT_RESULT_BITS")),
+            ("BYTES.padRight", too_large("the Bytes allowance")),
+            ("FLOAT.int2float", too_large("MAX_FLOAT_CANONICAL_BITS")),
+        ] {
+            let record = crate::backend::UnevaluatedHookOutput::from(&UnevaluatedHook {
+                hook: hook.to_owned(),
+                reason: reason.clone(),
+                observed_in: ObservedIn::Run,
+            });
+            assert!(record.resource_bound, "{hook}");
+            let diagnostic =
+                BackendDiagnosticOutput::<serde_json::Value>::UnsupportedHookUnevaluated {
+                    hook: hook.to_owned(),
+                    reason: reason.to_string(),
+                    resource_bound: reason.is_resource_bound(),
+                };
+            assert_eq!(
+                diagnostic_reason(&diagnostic),
+                Some(Reason::Exhausted),
+                "{hook}"
+            );
+            let failure = SearchFailureOutput::<serde_json::Value>::UnsupportedHook {
+                hook: hook.to_owned(),
+                reason: reason.to_string(),
+                resource_bound: reason.is_resource_bound(),
+                term: serde_json::Value::Null,
+            };
+            assert_eq!(failure_reason(&failure), Reason::Exhausted, "{hook}");
+        }
+        let unsupported = UnsupportedHookReason::NotImplemented;
+        assert!(!unsupported.is_resource_bound());
+        let diagnostic = BackendDiagnosticOutput::<serde_json::Value>::UnsupportedHookUnevaluated {
+            hook: "FLOAT.div".to_owned(),
+            reason: unsupported.to_string(),
+            resource_bound: false,
+        };
+        assert_eq!(
+            diagnostic_reason(&diagnostic),
+            Some(Reason::Unsupported(tickets::HOOK))
+        );
+        let start = BackendError::of_kind(BackendErrorKind::DomainValueTooLarge, "beyond");
+        assert_eq!(search_error_reason(&start), Reason::Exhausted);
+        let unread = BackendError::of_kind(BackendErrorKind::StateNotInternalized, "unread");
+        assert_eq!(
+            search_error_reason(&unread),
+            Reason::Unsupported(tickets::START)
+        );
+    }
+
     /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
     /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the
     /// same helper [`reading_id`] calls. No registry row carries a point yet, so the pointed
@@ -2064,5 +2233,41 @@ mod tests {
             "kk:t900-two-points/neg-special#neg-flips"
         );
         assert!(reading_id("no-such-parameter", "rest").is_err());
+    }
+
+    /// Paths that end in nomodel under different entries answer nomodel of their union, each
+    /// entry once (a8's ruling NOMODELSET; c129, where t409's fork classes reach nomodel under
+    /// different entries): the theory has no model by each, so the end names all of them. Neither
+    /// the set nor the cause depends on the reasons' order, and an `unsupported` beside them does
+    /// not decide the answer. The contrast, one entry found on two paths, is the singleton.
+    #[test]
+    fn paths_that_end_in_nomodel_under_different_entries_answer_their_union() {
+        const A: &str = "kk:t12-a";
+        const B: &str = "kk:t9-b";
+        let reasons = vec![
+            (Reason::NoModel(B), "b found".to_owned()),
+            (Reason::Unsupported(tickets::HOOK), "a hook".to_owned()),
+            (Reason::NoModel(A), "a found later".to_owned()),
+            (Reason::NoModel(A), "a found".to_owned()),
+        ];
+        let mut reversed = reasons.clone();
+        reversed.reverse();
+        let union = DirectAnswer::<()>::NoModel {
+            entries: BTreeSet::from([A, B]),
+            cause: "a found; b found".to_owned(),
+        };
+        assert_eq!(combine(reasons, Vec::<()>::new()), Ok(union.clone()));
+        assert_eq!(combine(reversed, Vec::<()>::new()), Ok(union));
+        let one = vec![
+            (Reason::NoModel(A), "a found".to_owned()),
+            (Reason::NoModel(A), "a found again".to_owned()),
+        ];
+        assert_eq!(
+            combine(one, Vec::<()>::new()),
+            Ok(DirectAnswer::NoModel {
+                entries: BTreeSet::from([A]),
+                cause: "a found".to_owned(),
+            })
+        );
     }
 }

@@ -65,6 +65,7 @@ fn initial() -> Pattern {
 
 fn tests() -> [TestCase; 1] {
     [TestCase {
+        start_readings: Vec::new(),
         id: "bus".into(),
         initial_state: initial(),
         oracles: vec![

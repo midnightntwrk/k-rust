@@ -1,0 +1,122 @@
+id = "t835-bytes-end-written-form"
+kind = "text"
+family = "tokens"
+subject = "How a Bytes value is written in a run's end (HOOK-PLAN.md 6.2 (a), gap G10): which pattern of the text, at the start's sort, denotes a final that holds a Bytes value, such as the one byte 5 that i2b(1, 5, LE) gives in this entry's text. Whether the \\dv of the Bytes sort, its string the bytes as code points, is that pattern; whether it is so at every Bytes value, or only where the text declares the sort with hook BYTES.Bytes; and whether a text with no Bytes symbol able to write the value leaves it unwritable, as a collection value is (SCHEMA.md 2.3)."
+rests_on = ["kk:t405-hook-attribute", "kk:t180-int2bytes-length", "kk:t06-final-configuration"]
+
+[text]
+files = ["t835-bytes-end-written-form.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''A Bytes value is an element of a sort S declared with hook{}("BYTES.Bytes") and no sort parameter: a finite sequence of bytes b1, ..., bn, each an integer from 0 to 255. At every such value, at every text that declares S, the pattern \dv{S}(L), L a string literal whose decoded code points are b1, ..., bn in order, denotes that value and nothing else: \dv{S}("\x05") denotes the one byte 5, \dv{S}("ab") the bytes 97 and 98, \dv{S}("") the sequence of no byte. Such an L exists at every value, a code point from 0x00 to 0xff being written \xhh and a printable ASCII character but " and \ also as itself. So the end of a run whose final holds a Bytes value is finals, the final written with that value as its \dv in place, the context of the text's own symbols kept: in this entry's text, started at go, the end is the one final k(\dv{SortB{}}("\x05")). A \dv needs no symbol of the text, so a Bytes value is never unwritable, whatever symbols at S the text declares: this entry's text declares none hooked BYTES.empty or BYTES.concat. Two literals that decode to one string ("\x05" and "\u0005") are one pattern, and other patterns that denote the value (i2b(1, 5, LE), or an application hooked BYTES.empty for the sequence of no byte) are other spellings of the same final, not other ends. The condition "the sort is declared with hook BYTES.Bytes" adds nothing to "a Bytes value": a run meets a Bytes value at such a sort only.'''
+reason = '''
+(1) The question. An end is a list of finals, patterns of the text at the start's sort, which denote, in every model of the text's theory, exactly the states reachable from the start to which no rule applies (kk:t06-final-configuration; SCHEMA.md 2.3, the finals row). A final that holds a Bytes value is written only if some pattern of the text denotes that value and nothing else. So the questions are: which pattern does (the Bytes \dv, its string the bytes as code points, being the candidate); at which values and which sorts; and whether a text whose signature has no Bytes symbol able to write the value leaves it unwritable, as SCHEMA.md 2.3's unwritable end says of a collection value no symbol of the text writes.
+(2) Where a Bytes value is. By kk:t405-hook-attribute D, a sort declared with hook BYTES.Bytes is the finite sequences of bytes, a byte an integer in [0..255] (domains.md:1987-1988, 2103-2104), different sequences different elements, and no other element; t405 [ruling.kore] (3) states this at a sort with no sort parameter, whichever keyword declares it. A run reaches a Bytes value by a hooked operation or by a \dv. The symbol convention gives a BYTES hook its value only at sorts at which K's text states the hook, for a Bytes result a sort declared with hook BYTES.Bytes (t405 [ruling.kore] (2)), and a \dv denotes a sequence of bytes only at such a sort (t405 [ruling.kore] (3)). At any other sort neither gives a Bytes value: a symbol hooked BYTES.int2bytes whose result sort has no such hook has no value stated by the convention, and a \dv there is kk:t440-hookless-token-dv's or kk:t815-dv-outside-domain's point. So every Bytes value a run meets is an element of a sort S declared with hook BYTES.Bytes, and "every Bytes value" and "where the text declares the sort with hook BYTES.Bytes" are one condition. A sort hooked BYTES.Bytes with a sort parameter is outside t405 [ruling.kore] (3) and outside this entry.
+(3) The \dv denotes the value. t405 [ruling.kore] (3) at S: "\dv{S}(L) denotes the sequence of bytes whose values are the code points of the string L decodes to, in order, where each is at most 0xff", with the first literal sentence at every such L, so each such \dv is one element. t405 (12) gives the reason: KORE's escapes are K's, so the \dv of a string names the code points the Bytes literal b"L" of the same characters names, and the Bytes literal denotes the sequence of those integers. KORE's string literal writes every code point from 0x00 to 0xff: its escape \xhh decodes to the "8-bit character (Unicode U+00hh)" (kore-syntax.md:66-67), and its printable ASCII characters but " and \ stand for themselves (kore-syntax.md:19-28). So for every sequence of bytes b1, ..., bn there is a string literal L, at least the one of the \x escapes of b1, ..., bn, whose decoded code points are b1, ..., bn, each at most 0xff, and \dv{S}(L) denotes exactly that sequence, one element, in every model. t405 (12) says the same of K's own literals: "Every sequence of bytes is the value of a literal, its bytes written as \x escapes, so the literals reach every value". \dv{S}(L) is a pattern of the text by KORE's grammar (kore-syntax.md:209-210) and its sort signature, \dv{S}(#String) : S (kore-implicits.md:59-62).
+(4) So the \dv writes the final. A final is a term of the text's own symbols applied to arguments; where an argument is the Bytes value v, the same term with \dv{S}(L) in v's place denotes the same state in every model, an application denoting its symbol's interpretation at what its arguments denote (introduction-to-matching-logic.tex:728-730) and \dv{S}(L) denoting exactly v. In this entry's text, go's one rewrite axiom gives k(i2b(1, 5, LE)); i2b(1, 5, LE) is the one byte 5 (kk:t180-int2bytes-length, the length 1 low-order bytes of 5), which \dv{SortB{}}("\x05") denotes; k of it is no left side, so it is final and go's only successor (kk:t06-final-configuration), and the end is the finals list of k(\dv{SortB{}}("\x05")).
+(5) The written form is one up to spelling. Two string literals that decode to one string are one pattern by KORE's text (t405 (12): \dv{S}("ÿ") and \dv{S}("\xff") decode to one string), so the choice among "\x05", "\u0005" and "\U00000005" is a spelling of one pattern. Other patterns can denote v too: i2b(1, 5, LE) in this text, or, at a text that declares one, the symbol hooked BYTES.empty for the sequence of no byte (kk:t720-bytes-empty-length-concat-reverse). Each denotes v only through a hooked operation's value, a fact of the text's theory; the \dv denotes it by the sort's convention alone, at every text that declares S. Finals that differ only so denote one set of states, so they are one end; which of them an end writer spells is a writing convention, not a reading of the text (SCHEMA.md 2.2, "unsettled"; 2.3, ends compared by meaning, a Bytes \dv by its decoded value). The convention this entry records is the \dv, the one pattern that every text holding S has for every value.
+(6) Never unwritable. SCHEMA.md 2.3's unwritable end is for a value that the run reaches and that "the text's signature names no symbol to write": a collection value is no \dv literal (t405 (4)), so it is written only by the text's own unit, element and concatenation symbols, found by hook (kk:t794-collection-sort-keys), and a text without them cannot write it. A \dv is no symbol of the signature: KORE's grammar gives it at every sort (kore-syntax.md:209-210; kore-implicits.md:59-62), and its denotation at S is keyed on S's hook attribute alone (t405 [ruling.kore] (3)). So a text that declares S writes every Bytes value, whatever symbols it declares at S; this entry's text declares no symbol hooked BYTES.empty or BYTES.concat, and its end is still written. The premise that makes a collection value unwritable fails here.
+(7) The other side, weighed.
+  - The \dv's string read as the UTF-8 bytes of the code points is no meaning of it (t405 (12)), so it names no other written form.
+  - K's text writes a Bytes value as b"..." (domains.md:2002). That is K's syntax, not a pattern of a KORE text; the KORE sentence for a K literal b"ab" holds \dv{SortBytes{}}("ab") (t405 [ruling.kore] (1) and [ruling.kore] here), the string inside the b"..." with K's escapes, which are KORE's. So K's literal and the \dv agree.
+  - A \dv whose decoded string holds a code point above 0xff denotes no Bytes (t405 (12)). No Bytes value needs one: every byte is at most 0xff ((3)).
+  - The end has no form of its own beside the run's states: a pattern that denotes the final state in every model is a written final (1). Nothing in K's or KORE's text sets apart a form a Bytes value has between steps and one it has in an end.
+  - Silence on "the" written form is no reading: the end's meaning is fixed by (3) and (4), and only the spelling is left, which (5) names a convention.
+(8) The controls this settles, each end rewritten to finals by meaning (each was KK-WAVE0-S2-BYTES-END, an end not written): native/controls/c301-bytesslice-g10-bytes-end, k(\dv{SortB{}}("\x05")), this entry's text K-shaped; c521-mintslice-t473-mint2bytes-host, the 32 bytes of 258p256, thirty 0x00 and then 0x01, 0x02 (kk:t473-mint-bytes-conversion); c796-kd790-t790-endian-swapped and c799-kd790-t790-kywd-renamed, under kk:t790-hook-constant-recognition's decided by-id, the bytes 0x01, 0x02 and 0x02, 0x01 (kk:t180-int2bytes-length). c1430-world-t788-ffi-bytes-rest wrote the sequence of no byte as the text's own emp(), pending this entry; it is respelled \dv{SortBytes{}}(""), one end with the earlier by (5).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1987-1988 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of fixed-width arrays of Bytes
+in K. This type is hooked to an implementation of bytes provided by the backend.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2103-2104 (K 7.1.337)"
+quote = '''The result is `#False` if `value` is
+not in the range [0..255]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2001-2002 (K 7.1.337)"
+quote = '''  syntax Bytes [hook(BYTES.Bytes)]
+  syntax Bytes ::= r"b[\\\"](([ !#-\\[\\]-~])|([\\\\][tnfr\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2}))*[\\\"]"      [token]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1698-1699 (K 7.1.337)"
+quote = '''* \xFF - \x followed by two hexadecimal characters indicates a code point
+  between 0x00 and 0xff'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:19-28 (K 7.1.337)"
+quote = '''```
+<string-literal>
+  ::= ['"'] <char>* ['"']
+
+<char>
+  ::= <escape-sequence>
+    | <printable-ascii-char> except ['"', '\']
+
+<printable-ascii-char>
+  ::= U+0020 through U+007E'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:66-67 (K 7.1.337)"
+quote = '''  <td><code>\xhh</code></td>
+  <td>8-bit character (Unicode <code>U+00hh</code>)</td>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ... \dv{S}(#String) : S'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:728-730 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\sigma(\varphi_{1},\ldots,\varphi_{n}))=
+\sigma_M(\overline{\rho}(\varphi_1),\ldots \overline{\rho}(\varphi_n))$ for all
+$\sigma\in\Sigma_{s_1...s_n,s}$ and appropriate $\varphi_1,...,\varphi_n$'''
+
+[ruling.kore]
+rests_on = ["kk:t405-hook-attribute"]
+statement = '''(1) The written form. At a sort S declared with hook{}("BYTES.Bytes") and no sort parameter, the Bytes value b1, ..., bn is written \dv{S}(L), L a KORE string literal whose decoded code points are b1, ..., bn in order; L is written with \xhh for each byte, or with the byte's printable ASCII character where it is one other than " and \ (kore-syntax.md:19-28, 66-67). By kk:t405-hook-attribute [ruling.kore] (3) the \dv denotes exactly that value, one element, in every model. Two literals of one decoded string are one pattern, so the literal's spelling is no part of the form.
+(2) In an end. A final that holds a Bytes value is written with the value's \dv in its place, its context of the text's own symbols kept; the end is finals. In this entry's text, started at Lblgo{}(), it is ["Lblk{}(\dv{SortB{}}(\"\x05\"))"]. The \dv is a pattern of KORE's grammar at every sort (kore-syntax.md:209-210; kore-implicits.md:59-62) and needs no symbol of the signature, so no Bytes value is unwritable.
+(3) K's literals. The K literal b"ab" is written \dv{SortBytes{}}("ab") in the sentence that holds it (../t495-bytes-foreign-enum-value/kore.txt:175): the string inside b"..." with K's escapes, which KORE's decode alike, so it is the form (1) gives the bytes 97 and 98.'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:66-67 (K 7.1.337)"
+quote = '''  <td><code>\xhh</code></td>
+  <td>8-bit character (Unicode <code>U+00hh</code>)</td>'''
+
+[[ruling.kore.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ... \dv{S}(#String) : S'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t495-bytes-foreign-enum-value/kore.txt:175 (K 7.1.337)"
+quote = '''       LblBytes2Int'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Endianness'Unds'Signedness{}(\dv{SortBytes{}}("ab"),LblmiddleEndianBytes{}(),LblunsignedBytes{}()),'''
+
+[[note]]
+implementation = "kore.k"
+text = '''Since BYTESEND (main c7b7205c4f) kore.k writes this entry's end. It carries a Bytes value between steps as a \dv of its sort spelled as strDv spells the string of its bytes, one code point per byte, the form (1) gives, and canonP keeps that \dv where the end is written (rule t835-bytes-end-dv; HOOK-PLAN.md 6.2 (a), "A Bytes value in an end (G10)"). So the controls of reason (8) reach their ends, c301-bytesslice-g10-bytes-end at {k(\dv{SortB{}}("\x05"))}, with no FLOW expectation waiver, and native/controls/c3973-bytesend-t835-escapes pins the literal's canonical spelling at bytes that take each kind of character of a KORE literal. KK-WAVE0-S2-BYTES-END, the answer before (canonP stopped at the \dv), is retired (native/TICKETS.toml). kore.k still reads no \dv a text writes at a Bytes sort, which answers KK-WAVE0-S2-DV, a separate gap.'''
