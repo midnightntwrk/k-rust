@@ -5693,7 +5693,8 @@ fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
         return halt;
     };
-    let (stopped, facts) = super::step::ask_owed_count(&owed);
+    // The leaf's own claim alone rests on the count: its readings are this leaf's only.
+    let (stopped, facts) = super::step::ask_owed_count_at_end(&owed);
     state.diagnostics.extend(&facts);
     match (stopped, halt) {
         (None, halt) => halt,

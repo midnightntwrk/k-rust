@@ -1688,6 +1688,29 @@ pub(crate) fn ask_owed_count(
     )
 }
 
+/// [`ask_owed_count`] at an execution's end leaf, whose own claim alone rests on the count: the
+/// readings are given to the caller for that leaf and reach no collection and no run record
+/// (`path_facts::aside`). The count decides no successor set and no path (a step `a => b` holds
+/// in every reading, and a merge of equal states rests on no count, `b ∨ b = b`), so no other
+/// leaf rests on it: neither one of the same step's that a collection around the end would give
+/// it, nor one that the run's end gives every fact the run noted (a state-set leaf another may
+/// absorb, a leaf of a run bounded by its work), such as the undecided undefined part of a split
+/// that stays at the start and claims no end.
+pub(crate) fn ask_owed_count_at_end(
+    owed: &OwedCount,
+) -> (Option<IndeterminateReason>, Vec<BackendDiagnostic>) {
+    let mark = crate::path_facts::marker();
+    let stopped =
+        crate::path_facts::aside(|| crate::open_point::written_successor_count_stop(owed.count));
+    (
+        stopped.map(|point| IndeterminateReason::OpenPoint {
+            rule_id: owed.rule_id.clone(),
+            point,
+        }),
+        crate::path_facts::diagnostics(&crate::path_facts::since(mark)),
+    )
+}
+
 /// [`introduced_count`] of `applied`'s successor once its normalization settles it, where a
 /// decision about the step itself rests on the count: that the candidate is its state's one
 /// successor (`execute`, a single candidate under `StopAtBranch` or a stop rule). `None` where
