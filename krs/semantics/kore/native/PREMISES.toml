@@ -840,12 +840,12 @@ t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
 t471-round-trip-nan-some-nan-taken = ["hooks"]
 t725-nan-builtin-total-taken = ["hooks"]
 # FLOATNAN4: expFloat at a finite nonzero datum read from K's declaration rather than the text's own;
-# since FLOATROUND (2026-12-02) against the decided nearest-even (registry row float-transcendental-rounding).
+# since FLOATROUND (2026-12-02) against the decided nearest-even (registry parameter float-exp-sin-cos-atan-rounding).
 t725-total-builtin-total-taken = ["defaults"]
-# FLOATROUND: the declaration reading FLOATNAN4 took at a finite nonzero operand of exp, sin, cos, atan,
-# and FLOATNAN3/H2NONE2 took at atan2's irrational angles, against the decided nearest-even.
-t725-nonzero-declaration-taken = ["defaults"]
-t532-irrational-angle-declaration-taken = ["defaults"]
+# FLOATROUND: t725's unnamed and t532's irrational-angle rest, read through the text's declaration as
+# FLOATNAN4 and FLOATNAN3/H2NONE2 read them, against the decided nearest-even.
+t725-unnamed-taken = ["defaults"]
+t532-irrational-angle-rest-taken = ["defaults"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
 # KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.

@@ -19637,7 +19637,7 @@ module KORE-NATIVE
   rule hookValue("STRING.string2float", ListItem(hF2s(D))) => fS2fBack(D)
   rule hookValue("STRING.string2float", ListItem(hStr(S))) => fS2fStr(fLit(S, fSufAt(S)), S)
   // expFloat, cosFloat, sinFloat and atanFloat, each total (1613, 1615, 1616, 1620), by
-  // kk:t725-float-exp-sin-cos-atan (settled), at binary64 alone (its (8)). At either zero exp and cos
+  // kk:t725-float-exp-sin-cos-atan, at binary64 alone (its (8)). At either zero exp and cos
   // are 1.0, the one datum of binary64 of value 1 (its (3); rule t725-exp-cos-zero-one), sin and atan
   // a zero of binary64 whose sign no sentence names (t725-sin-atan-zero-sign-unnamed).
   //   At a finite nonzero datum (every fVal is finite; FLOATROUND, k-rust-a8's ruling of 2026-12-02,
@@ -19651,10 +19651,12 @@ module KORE-NATIVE
   // ticket, below): krust evaluates none of the eight hooks (NOT_EVALUATED, above) and kore.k computes
   // no transcendental function in K, so the nearest datum is not reached and the application answers
   // ticketFloatPointUnread (rule t725-nonzero-rounding-unread), at every format, as logFloat's does.
-  // Alternatives: the declaration reading FLOATNAN4 took (hDeclSilent: the unnamed application where
-  // the text writes the functional axiom, t468's rest where it writes none),
-  // t725-nonzero-declaration-taken; the unnamed application whatever the text declares (t725 (4)'s
-  // one value none names, read from K's declaration, total), t725-total-builtin-total-taken.
+  // The point is t725's own since e5's restatement (its (4), (6): readings nearest-even and unnamed,
+  // registry parameter float-exp-sin-cos-atan-rounding, decided nearest-even). Alternatives: t725's
+  // reading unnamed, read through the text's own declaration as FLOATNAN4 did (hDeclSilent: the
+  // unnamed application where the text writes the functional axiom, t468's rest where it writes none),
+  // t725-unnamed-taken; unnamed read from K's declaration whatever the text declares (exactly one
+  // Float none names), t725-total-builtin-total-taken.
   //   At a NaN the value is no datum and no rounding applies (its (5)), so no sentence states a value
   // and t725 reads one value there from K's declaration, total. The text kore.k evaluates may declare
   // the symbol otherwise, and its own declaration is what constrains the application (k-rust-a8's
@@ -19716,7 +19718,7 @@ module KORE-NATIVE
   // and the operation is not total: since FLOATROUND the irrational angles' rounding (below,
   // t532-irrational-angle-rounding-unread). Elsewhere (a negative or a negative zero operand, the
   // origin, other formats at the angle zero, two formats; t532 (3), (6)) not read yet.
-  // Alternative: abscissa-first, t532-abscissa-first-taken (the ordinate second).
+  // Alternative: abscissa-first, t532-argument-order-abscissa-first-taken (the ordinate second).
   syntax HVal ::= fAtan2(FDat, FDat)       [function, total, symbol(fAtan2)]
                 | fAtan2Pt(Float, Float)   [function, total, symbol(fAtan2Pt)]   // the ordinate, the abscissa
   rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)
@@ -19745,18 +19747,20 @@ module KORE-NATIVE
   // declaration reading at the quarter turn and H2NONE2's at (1.0, 1.0)): under the decided
   // ordinate-first (registry parameter atan2-argument-order) atan2Float(O, A), O > 0, is the angle of
   // the point (A, O): pi/2 at A the positive zero (the quarter turn), arctan(O/A) at A > 0
-  // (kk:t532-float-atan2 (3): pi/4 at (1.0, 1.0)). Each is irrational: arctan of a nonzero rational is
-  // (kk:t725-float-exp-sin-cos-atan (4)), and pi/2 is twice arctan 1; so each is the value of no datum
-  // of any binary format (1478-1490), and the operation has to put it into the operands' format.
-  // Rounding a computed irrational result is one question across FLOAT, answered nearest-even
-  // (kk:t804-float-inexact-arithmetic, kk:t142-float-inexact-rounding, kk:t90-float-literal-forms,
-  // kk:t824-float-log-tan-asin-acos-operands's registry parameter float-transcendental-rounding): the
-  // datum nearest the angle, as logFloat(2.0) is. kore.k answers these points as it answers
-  // logFloat(2.0): krust does not evaluate FLOAT.atan2 and kore.k computes no arctangent in K, so the
-  // application answers ticketFloatPointUnread (rule t532-irrational-angle-rounding-unread), the
-  // same ticket as fPart's. Alternative: the declaration reading FLOATNAN3 took at the quarter turn
-  // (hDeclSilent: the unnamed application where the text writes atan2's functional axiom, t468's rest
-  // where it writes none), t532-irrational-angle-declaration-taken. Two formats (fOneFmt false) fall to
+  // (kk:t532-float-atan2 (3), (3a): pi/4 at (1.0, 1.0)). Each is irrational (t532 (3a): arctan of a
+  // nonzero rational is transcendental, and pi/2 is irrational); so each is the value of no datum of
+  // any binary format (1478-1490), and the operation has to put it into the operands' format: t532's
+  // point irrational-angle (readings nearest-even and rest, registry parameter
+  // float-atan2-irrational-rounding, decided nearest-even). Rounding a computed irrational result is
+  // one question across FLOAT, answered nearest-even (kk:t804-float-inexact-arithmetic,
+  // kk:t142-float-inexact-rounding, kk:t90-float-literal-forms, kk:t824-float-log-tan-asin-acos-operands,
+  // kk:t725-float-exp-sin-cos-atan): the datum nearest the angle, as logFloat(2.0) is. kore.k answers
+  // these points as it answers logFloat(2.0): krust does not evaluate FLOAT.atan2 and kore.k computes
+  // no arctangent in K, so the application answers ticketFloatPointUnread (rule
+  // t532-irrational-angle-rounding-unread), the same ticket as fPart's. Alternative: t532's reading
+  // rest, read through the text's own declaration as FLOATNAN3 read the quarter turn (hDeclSilent: the
+  // unnamed application where the text writes atan2's functional axiom, t468's rest where it writes
+  // none), t532-irrational-angle-rest-taken. Two formats (fOneFmt false) fall to
   // the ticket below: kk:t145-float-arith-two-formats decides only the result's format, which this
   // rule does not read.
   rule [t532-irrational-angle-rounding-unread]: fAtan2By(false, true) => hTicket(ticketFloatPointUnread())

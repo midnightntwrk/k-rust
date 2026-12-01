@@ -17,17 +17,16 @@ nearest datum is 4866610526750348 * 2^-53 = 1216652631687587 * 2^-51. Its spelli
 writer, as c505 derives): I = 1216652631687587, J = -51; I * 5^51 =
 540302305868139765010482733487151563167572021484375, 51 digits: the end is
 {c(0.540302305868139765010482733487151563167572021484375p53x11)}, the pinned [default_end].
-The end under the alternative (t725 (4)'s one Float none names): {c(cs(1.0))}; not the datum.
-The strict end: open on the rounding point, named by the registry row's entry
-kk:t824-float-log-tan-asin-acos-operands (c4266's argument).
+The end under t725's reading unnamed (one Float none names): {c(cs(1.0))}; not the datum.
+The strict end: open on kk:t725-float-exp-sin-cos-atan (its point (4); c4266's argument).
 What kore.k answers: rule t725-nonzero-rounding-unread, ticketFloatPointUnread, as at logFloat(2.0), under
-the FLOW.toml expectation waiver. What this control tells: under t725-nonzero-declaration-taken and
+the FLOW.toml expectation waiver. What this control tells: under t725-unnamed-taken and
 t725-total-builtin-total-taken, {c(cs(1.0))}, a value, not the datum.
 '''
 
 [[end]]
-open = "kk:t824-float-log-tan-asin-acos-operands"
+open = "kk:t725-float-exp-sin-cos-atan"
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("0.540302305868139765010482733487151563167572021484375p53x11"))']
-defaults = { float-transcendental-rounding = "nearest-even" }
+defaults = { float-exp-sin-cos-atan-rounding = "nearest-even" }
