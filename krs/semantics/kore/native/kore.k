@@ -9656,12 +9656,14 @@ module KORE-NATIVE
   // A list value (HOOKEQ4): hSeq(L), L its items in order, each an integer or a Boolean read
   // (hInt, hBool: KItem's own domain, the element's argument sort at libSig). kk:t34-collection-values
   // [ruling] and [ruling.kore] (3): the empty sequence, the one of one item, the concatenation, and the
-  // number of items, which counts an item as often as it occurs.
+  // number of items, which counts an item as often as it occurs. The number is written by LIST.size's
+  // own label, `sizeList`: size(L) has more than one parse beside the parametric sizeMInt production,
+  // and the no-Z3 frontend does not choose (NOZ3).
   rule hbList("LIST.unit", .List) => hSeq(.List)
   rule hbList("LIST.element", ListItem(hInt(I))) => hSeq(ListItem(hInt(I)))
   rule hbList("LIST.element", ListItem(hBool(B))) => hSeq(ListItem(hBool(B)))
   rule hbList("LIST.concat", ListItem(hSeq(A:List)) ListItem(hSeq(B:List))) => hSeq(A:List B:List)
-  rule [t34-hook-eq-list-size]: hbList("LIST.size", ListItem(hSeq(A:List))) => hInt(size(A:List))
+  rule [t34-hook-eq-list-size]: hbList("LIST.size", ListItem(hSeq(A:List))) => hInt(`sizeList`(A:List))
   rule hbList(_, _) => hNone [owise]
   rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
   rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))
