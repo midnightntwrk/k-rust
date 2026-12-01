@@ -34,8 +34,18 @@
 #   and (3)), final by the apart axiom (kk:t06-final-configuration): a final holding an application whose
 #   value the text names none of is a complete answer, the term denoting that value (../SCHEMA.md 2.3).
 #   t529's point parts that end: under no-model the text has no model, under unnamed-element the end is
-#   the finals above. So the strict end is open on kk:t529-string2token-hooked-sort beside t400 (below),
-#   and the end above is the [default_end] under both decided defaults.
+#   the finals above. The run reaches it: the step's right side holds s2n("abc"), s2b("maybe") and
+#   s2v("1x"), three strings that are no literal of the hooked sort they are converted into, so the
+#   conversion is met off the literals, where t529's readings differ ((4)); were every string reached a
+#   literal, the three readings would give the same value and t529 would not part the end. Existence
+#   basis (e) (k-rust-a8's ruling of 2026-12-02 05:00: function{}() with total{}() gives exactly one
+#   value at every argument, kk:t465-total-with-function's settled point, reaching hooked symbols) does not decide t529's
+#   point: each of its three readings takes s2n, s2b and s2v as total functions (t529 (1)), and its
+#   no-model reading arises from that totality, total forbidding "no value" where the token of a text
+#   that is no literal is no element of the sort ((4), its second reading). So (e) is a premise the
+#   readings share, not a choice among them. So the strict end is open on
+#   kk:t529-string2token-hooked-sort beside t400 (below), and the end above is the [default_end] under
+#   both decided defaults.
 #   Here the final term T is the c-term above, headed by c.
 #   The count of the final term (T400K3, 2026-12-02; k-rust-a8's rulings of 2026-12-01 23:20, BYTES2
 #   narrowed, and 2026-12-02 07:15, with kk:t423-unstated-fact-conditional-end (7)'s pair). The final
