@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4262-hoursland5-t441-udiv-instance-total-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: udiv{W} is hooked MINT.udiv at (M{W}, M{W}) : M{W}, declared at one sort parameter W with
+#   function{}() and total{}(), and no axiom states that udiv has a value, at any instance or as a schema.
+#   The rewrite axioms are go => c(udiv{SixtyFour}(7p64, 0p64)) and c(X) => d. The run starts at go.
+#   The instance. A declaration with sort parameters is one operation for each assignment of sorts to its
+#   parameters, and its instance at sorts Ss is the symbol a declaration without sort parameters at those
+#   sorts is (kk:t454-sort-parametric-hook-signature (1)). So udiv{SixtyFour} is hooked MINT.udiv at
+#   (M{SixtyFour}, M{SixtyFour}) : M{SixtyFour}, and its attributes are the declaration's, that is, every
+#   member's of the family.
+#   The value of udiv{SixtyFour}(7p64, 0p64). The divisor is zero: kk:t441-mint-division-by-zero's point,
+#   where K's text states no value and no absence of one (its (3)-(5)); its readings choose between them,
+#   and its registry default no-value argues from K's declaration being function and not total (t441 (2),
+#   domains.md:3005-3008). This text's declaration writes total{}() beside function{}(): the symbol has
+#   exactly one value at every argument (kk:t465-total-with-function, settled; function{}() the upper
+#   bound, total{}() the lower), read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, keyed on
+#   the attribute strings and the signature, hooked or not (k-rust-a8's existence basis (e), 2026-12-02
+#   05:00), at every instance of the family. A decided reading chooses only where the text is silent and
+#   keeps every written sentence; here the text is not silent about whether the application has a value
+#   (k-rust-a8, 2026-12-02, HOURSLAND5). So udiv{SixtyFour}(7p64, 0p64) is one element v of M{SixtyFour}
+#   that no sentence names (kk:t296-total-silent-hook's point at a total hooked symbol), not a no model.
+#   t441 is not open: its readings each take the text's sentences with them, and with total{}() written
+#   each gives v one value (no-value's and rest's "none" contradict the declaration, some-value's "some
+#   value" is v, modulus-dividend's quotient is as rest leaves it): every reading gives {d}.
+#   The steps. go's one successor is c(v); c(X) => d gives c(v) the successor d, final (no left side holds
+#   d): the finals are {d}. go's right side always has a value, so kk:t03-applied-rule-blocks does not part
+#   the end, and d does not hold the application, so no condition stands beside it.
+#   The counts of go, c and d are c4261-hoursland3-t465-mint2bytes-instance-total's: kk:t400-ctor-functional's
+#   test selects them, and they carry functional{}(), so the end parts only where t400's at-least-one and
+#   kk:t397-functional-attribute-alone's stated-laws-only are both taken (a t423 (7) pair: d two elements,
+#   finals {d1} against {d1, d2}; k-rust-a8's ruling on t400 with t397, 2026-12-02 07:15; c126's test). So
+#   the strict end is open on kk:t400-ctor-functional and kk:t397-functional-attribute-alone. t441, t468
+#   and t03 are not open: udiv{SixtyFour}(7p64, 0p64)'s existence is t465's, settled.
+#   The end under t400's one-value and t397's functional-axiom: {d}.
+#   What this control tells. Keeping t441's decided no value against the declared total{}() (mutation
+#   t441-total-declared-unread) gives the application no element, go no successor, and the end {}, which is
+#   not this end. Reading t465's one-value fact only where the symbol is applied at no sort arguments
+#   (mutation t465-instance-unread) gives the instance no one value, so t441's default stands and the end
+#   is {} too. The same text less total{}() ends in {} (t441's default, the declaration silent).
+
+[inputs]
+DEF = { "$file" = "c4262-hoursland5-t441-udiv-instance-total-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4262-HOURSLAND5-T441-UDIV-INSTANCE-TOTAL-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
