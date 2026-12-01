@@ -760,6 +760,14 @@ misunderstanding = "A \\mu or \\nu whose body is not its bound variable is given
     => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))'''
 
 [[mutation]]
+id = "t91-set-variable-empty-unchecked"
+misunderstanding = "A sentence with a free set variable is not tested at the assignment of the empty set, as kore.k did before SINGLESA3, against kk:t91-set-variable-lemmas (settled): a sentence holds at every assignment of a set of elements to its set variable, the empty set among them; there an application over the variable denotes nothing (kk:t308-rule-rhs-bottom-inside [ruling] (1), kk:t10-fn-innermost (2)), so an equation equating it with a term that has a value, or a rewrite axiom whose right side is so empty from a left side that has one, fails in every model and the text has none. The edit is rule [t91-set-variable-empty] (kore.k section 5, after t840's check), which then finds no such sentence. native/controls/c4452-setvar-eq-empty-unapplied kills it by value: nomodel(kk:t91-set-variable-lemmas) against a's step to b, done({b}), f(@X) = b being read as f's equation and never applied. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t91-set-variable-empty]: svEmptyNoModel(Fa, St, Hs) => svEmptyStated(Fa, St) orBool svEmptyRules(Fa, Hs)'''
+  replace = '''rule [t91-set-variable-empty]: svEmptyNoModel(_, _, _) => false'''
+
+[[mutation]]
 id = "t336-ite-sentence-unread"
 misunderstanding = "A sentence of the text's own that applies a KEQUAL.ite symbol at a sort instance, \\equals(ite{N}(true, X, Y), X) with Y an element variable or a read literal, is left unread, as kore.k did before SINGLESA3, against kk:t336-ite-own-hook [ruling] and reason (4) with kk:t32-keq-ite at the instance (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)) and kk:t30-hooks-strict: the left side is the chosen branch at every valuation, so the sentence is true of the hook's value, adds no value and denies no model. The edit is rule [t336-ite-sentence-true] (kore.k section 11, KEQSLICE), which then reads no such sentence, so the hook is applied nowhere the sentence's symbol is (eqTicket at iteStrict). native/controls/c624-keqite-sentence-applies is the expected killer (end {c(1)}); the mutant's answer there is the ticket KK-WAVE0-S2-HOOK-EQ, which is no kill (OVERASK): survivor, needs killer, until a text where the unread sentence changes a value or a no model. [premise: kequal]"
   [[mutation.edit]]

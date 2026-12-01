@@ -5596,11 +5596,17 @@ module KORE-NATIVE
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)       [symbol(modelOf)]
                  | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
                  | emptyAxBy(Bool, Ctx, KoreSort, KorePattern) [symbol(emptyAxBy)]
+                 | svEmptyBy(Bool, Ctx, KoreSort, KorePattern) [symbol(svEmptyBy)]
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => emptyAxBy(emptyAxiomIn(St), Cx, S, P) </k>
        <stated> St </stated>
   rule <k> emptyAxBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(SetItem(emptyAxiomEntry())) </answer>
-  rule <k> emptyAxBy(false, Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> emptyAxBy(false, Cx, S:KoreSort, P:KorePattern) => svEmptyBy(svEmptyNoModel(cxFa(Cx), St, Hs), Cx, S, P) </k>
+       <stated> St </stated>
+       <rules> Hs </rules>
+  rule <k> svEmptyBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem(svEmptyEntry())) </answer>
+  rule <k> svEmptyBy(false, Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
   // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
   // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
@@ -5630,6 +5636,63 @@ module KORE-NATIVE
   rule emptyPattern(_) => false [owise]
   rule negOf(P:KorePattern, \not { _:KoreSort } ( Q:KorePattern )) => P ==K Q
   rule negOf(_, _) => false [owise]
+  // A sentence with a free set variable holds at every assignment of a set of elements of the
+  // variable's sort to it, the empty set among them (kk:t91-set-variable-lemmas, settled; lane
+  // SINGLESA3). At the assignment that gives every free set variable the empty set, a pattern built
+  // of symbol applications and \and over an occurrence of one denotes the empty set: an application
+  // to the empty set is empty (kk:t308-rule-rhs-bottom-inside [ruling] (1), kk:t10-fn-innermost (2),
+  // settled) and \and is intersection (svNone; only applications and \and are walked, so every set
+  // variable met is free). Two forms then fail at that assignment in every model, and the theory has
+  // no model whatever its other sentences state (nomodel naming t91, after t840's check, before the
+  // rules and the start are read):
+  //   - a rewrite axiom L => R (any sort) whose R is so empty while L is a term with no set variable
+  //     that has a value in every model at every valuation (svSome: someIn gives noWhy, a term's
+  //     existence by written facts or a decided reading needing nothing recorded): every element of
+  //     L's set must have a successor in the empty set, under either reading of
+  //     kk:t411-rewrite-free-set-variable (it parts the step's closure, not whether the axiom holds);
+  //   - an equation \equals(A, B), alone or under \implies(\top, _), one side so empty and the other
+  //     such a term (\and(T, \top) read as T): \equals of two patterns denoting different sets denotes
+  //     nothing (introduction-to-matching-logic.tex:882-883), so the axiom denotes nothing there.
+  // A simplification axiom is a claim (kk:t217-simp-ens) and states nothing of the theory. Any other
+  // form, a premise other than \top among them, is read as before.
+  syntax String ::= svEmptyEntry() [function, total, symbol(svEmptyEntry)]
+  rule svEmptyEntry() => "kk:t91-set-variable-lemmas"
+  syntax Bool ::= svEmptyNoModel(Facts, List, List)          [function, total, symbol(svEmptyNoModel)]   // facts, stated, rules
+                | svEmptyStated(Facts, List)                 [function, total, symbol(svEmptyStated)]
+                | svEmptyRules(Facts, List)                  [function, total, symbol(svEmptyRules)]
+                | svEmptyAxiom(Facts, KorePattern)           [function, total, symbol(svEmptyAxiom)]
+                | svEqFails(Facts, KorePattern, KorePattern) [function, total, symbol(svEqFails)]
+                | svNone(KorePattern)                        [function, total, symbol(svNone)]
+                | svNoneAny(KorePatterns)                    [function, total, symbol(svNoneAny)]
+                | svSome(Facts, KorePattern)                 [function, total, symbol(svSome)]
+                | svTerm(KorePattern)                        [function, total, symbol(svTerm)]
+                | svTermAll(KorePatterns)                    [function, total, symbol(svTermAll)]
+  rule [t91-set-variable-empty]: svEmptyNoModel(Fa, St, Hs) => svEmptyStated(Fa, St) orBool svEmptyRules(Fa, Hs)
+  rule svEmptyStated(_, .List) => false
+  rule svEmptyStated(Fa, ListItem(stated(_, P:KorePattern, As:List)) L)
+    => (svEmptyAxiom(Fa, P) andBool notBool hasNamed(As, #token("simplification", "KoreId"))) orBool svEmptyStated(Fa, L)
+  rule svEmptyStated(Fa, ListItem(_) L) => svEmptyStated(Fa, L) [owise]
+  rule svEmptyRules(_, .List) => false
+  rule svEmptyRules(Fa, ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Hs) => (svNone(R) andBool svSome(Fa, L)) orBool svEmptyRules(Fa, Hs)
+  rule svEmptyRules(Fa, ListItem(_) Hs) => svEmptyRules(Fa, Hs) [owise]
+  rule svEmptyAxiom(Fa, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => svEqFails(Fa, A, B)
+  rule svEmptyAxiom(Fa, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => svEqFails(Fa, A, B)
+  rule svEmptyAxiom(_, _) => false [owise]
+  rule svEqFails(Fa, A:KorePattern, B:KorePattern) => (svNone(A) andBool svSome(Fa, B)) orBool (svNone(B) andBool svSome(Fa, A))
+  rule svNone(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
+  rule svNone(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => svNoneAny(Ps)
+  rule svNone(\and { _:KoreSort } ( Ps:KorePatterns )) => svNoneAny(Ps)
+  rule svNone(_) => false [owise]
+  rule svNoneAny(.KorePatterns) => false
+  rule svNoneAny(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => svNone(P) orBool svNoneAny(Ps)
+  rule svSome(Fa, \and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => svSome(Fa, P)
+  rule svSome(Fa, P:KorePattern) => svTerm(P) andBool someIn(Fa, P) ==K noWhy [owise]
+  rule svTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => svTermAll(Ps)
+  rule svTerm(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule svTerm(\dv { _:KoreSort } ( _:KoreString )) => true
+  rule svTerm(_) => false [owise]
+  rule svTermAll(.KorePatterns) => true
+  rule svTermAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => svTerm(P) andBool svTermAll(Ps)
   rule <k> modelBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(unitNoModelIds(St, Hs, At, Sy)) </answer>
        <stated> St:List </stated>
