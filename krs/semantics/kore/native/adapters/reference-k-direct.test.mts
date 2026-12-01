@@ -51,7 +51,9 @@
 //                               loads DEF, the search answers the start under \ceil(get(.., z)),
 //                               executed as its conjunction, stuck: a final. (Before FORMRW-3,
 //                               c246-load-refused: 0c marked Lblz a constructor and the server
-//                               refused DEF; the refusal path stays pinned by t410 and n21.)
+//                               refused DEF. A load refusal stays pinned: t410 and n21-load-refused
+//                               recorded live, and the malformed n21-n31 tests, whose capturing
+//                               backend refuses DEF as step 0 left it.)
 //   n21-load-refused, c113-load recorded live (kore-rpc, binding of main's crates/k-rust-napi,
 //                               2026-11-30), each on DEF after step 0a and 0b, where 0c stops:
 //                               the server refuses n21's (ErrorVerify), loads c113's;

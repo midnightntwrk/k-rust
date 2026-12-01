@@ -6,7 +6,7 @@
 //   bun native/tools/kshape.ts apply   --binding BINDING ID...
 //
 // Run from native/. BINDING is the napi binding's entry (dist/index.js) of a build that has
-// `kompileShape`; DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
+// `kompileShape` with its `left` (main at FORMRW-3, 8dc4114cc6, or later); DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
 //
 // A control's text is controls/<id>/<id>.kore (README.md, "Controls"). `kompileShape` writes the control
 // kompile writes for the same declarations: each constructor's marks (constructor, functional, injective)
@@ -146,6 +146,7 @@ function classify(id: string): { row: Row; text?: string } {
   if (violation) return { row: { id, status: "invalid", reason: JSON.stringify(violation) } };
   if (b.kompileShape(conv.text).applied.length !== 0) return { row: { id, status: "not-fixed-point" } };
   const marked = b.markFreeConstructors(b.wrapRewriteSides(b.addHasDomainValues(conv.text).text).text);
+  if (!Array.isArray(conv.left)) throw new Error("the binding's kompileShape reports no `left`: use a build from main at FORMRW-3 (8dc4114cc6) or later");
   const leftByShape = new Set(conv.left.map((l: any) => `${l.module}\u0000${l.symbol}\u0000${l.mark}`));
   const left = marked.left.filter((l: any) => !leftByShape.has(`${l.module}\u0000${l.symbol}\u0000${l.mark}`));
   if (marked.applied.length || left.length) {
