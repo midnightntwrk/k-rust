@@ -15,10 +15,9 @@
 #   which is non-empty: introduction-to-matching-logic.tex:704-707, 767-786). The end is
 #   nomodel("kk:t840-axiom-denotes-empty-set"), before any step.
 #   What kore.k reaches. Since SMALLI3 kore.k reads the axiom as \bottom{S}() (rule t690-mu-identity-read;
-#   before, the fixpoint's ticket KK-WAVE0-S2-FIXPOINT), and then answers as at
-#   c4024-smalli3-bottom-axiom-no-model: no rule reads a whole axiom denoting nothing as no model, so it
-#   steps a to b and answers done({b}), waived in FLOW.toml. The reading of the fixpoint is right; the
-#   gap is the one c4024 pins.
+#   before, the fixpoint's ticket KK-WAVE0-S2-FIXPOINT), and since SMALLI3b answers as at
+#   c4024-smalli3-bottom-axiom-no-model: the end (rule t840-bottom-axiom). Between the two, kore.k kept
+#   the sentence, stepped a to b, and answered done({b}) (measured at 962682e019).
 
 [inputs]
 DEF = { "$file" = "c4023-smalli3-mu-axiom-no-model.kore" }

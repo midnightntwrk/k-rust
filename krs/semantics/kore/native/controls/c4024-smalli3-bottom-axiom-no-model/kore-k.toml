@@ -13,8 +13,9 @@
 #   model, whatever its other sentences state. kk:t840-axiom-denotes-empty-set, settled, states this: an
 #   axiom that denotes the empty set in every model gives no model. The end is
 #   nomodel("kk:t840-axiom-denotes-empty-set"), before any step.
-#   What kore.k reaches. kore.k has no rule that reads a whole axiom denoting nothing as no model: it
-#   keeps the sentence, steps a to b, and answers done({b}), waived in FLOW.toml.
+#   What kore.k reaches. Since SMALLI3b the end (rule t840-bottom-axiom, read before any step). Before,
+#   kore.k kept the sentence, stepped a to b, and answered done({b}) (measured at 642e529bb1 and
+#   962682e019): the mutation t840-bottom-axiom-ignored-taken, which this control kills.
 
 [inputs]
 DEF = { "$file" = "c4024-smalli3-bottom-axiom-no-model.kore" }

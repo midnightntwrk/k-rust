@@ -5162,7 +5162,41 @@ module KORE-NATIVE
        <rules> Hs </rules>
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)       [symbol(modelOf)]
                  | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
-  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+                 | emptyAxBy(Bool, Ctx, KoreSort, KorePattern) [symbol(emptyAxBy)]
+  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => emptyAxBy(emptyAxiomIn(St), Cx, S, P) </k>
+       <stated> St </stated>
+  rule <k> emptyAxBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(emptyAxiomEntry()) </answer>
+  rule <k> emptyAxBy(false, Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+  // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
+  // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
+  // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
+  // 767-786), so an axiom that denotes the empty set at every valuation of every model is satisfied by
+  // none, and the theory has no model whatever its other sentences state: nomodel, first of the checks
+  // above, before the rules and the start are read. Two forms are decided, each empty by the
+  // connectives' denotations alone (introduction-to-matching-logic.tex:679-681, 732-736): \bottom{S}()
+  // (rule t840-bottom-axiom), and \and{S}(P, \not{S}(P)) of two operands, one the \not of the other,
+  // the same pattern as written, in either order (rule t840-and-not-axiom, negOf), its denotation [P]
+  // intersected with its complement. The axiom is a stated one (a rewrite axiom is a rule, never
+  // these forms' meaning), read after the readers of section 15 (a fixpoint at the identity body,
+  // \mu{}(@X:S, @X:S), reaches here as \bottom{S}()), and carries no simplification attribute (a
+  // claim, kk:t217-simp-ens, which states nothing of the theory). Any other axiom is read as before,
+  // whether or not it is empty in every model.
+  syntax String ::= emptyAxiomEntry() [function, total, symbol(emptyAxiomEntry)]
+  rule emptyAxiomEntry() => "kk:t840-axiom-denotes-empty-set"
+  syntax Bool ::= emptyAxiomIn(List)                   [function, total, symbol(emptyAxiomIn)]   // a List of Held
+                | emptyPattern(KorePattern)            [function, total, symbol(emptyPattern)]
+                | negOf(KorePattern, KorePattern)      [function, total, symbol(negOf)]   // whether the second is \not of the first
+  rule emptyAxiomIn(.List) => false
+  rule emptyAxiomIn(ListItem(stated(_, P:KorePattern, As:List)) L)
+    => (emptyPattern(P) andBool notBool hasNamed(As, #token("simplification", "KoreId"))) orBool emptyAxiomIn(L)
+  rule emptyAxiomIn(ListItem(_) L) => emptyAxiomIn(L) [owise]
+  rule [t840-bottom-axiom]: emptyPattern(\bottom { _:KoreSort } ( )) => true
+  rule [t840-and-not-axiom]: emptyPattern(\and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ))
+    => negOf(P1, P2) orBool negOf(P2, P1)
+  rule emptyPattern(_) => false [owise]
+  rule negOf(P:KorePattern, \not { _:KoreSort } ( Q:KorePattern )) => P ==K Q
+  rule negOf(_, _) => false [owise]
   rule <k> modelBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(unitLawEntry()) </answer>
   // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and

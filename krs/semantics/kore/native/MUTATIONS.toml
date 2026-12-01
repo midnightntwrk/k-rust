@@ -661,6 +661,14 @@ misunderstanding = "An alias application is expanded by replacing the parameters
     => rebuild(P, Th, expandAll(Ad, Vi, Th, Sb[X <- undef], Fn, subPatterns(P)))'''
 
 [[mutation]]
+id = "t840-bottom-axiom-ignored-taken"
+misunderstanding = "A whole axiom \\bottom{S}() is kept as a stated sentence that adds no fact, and the run goes on by the other sentences, as kore.k did before SMALLI3b. Against kk:t840-axiom-denotes-empty-set, settled: the axiom denotes the empty set at every valuation of every model, a model satisfies an axiom only where it denotes the whole carrier, and every carrier is non-empty, so no model satisfies it and the theory has none (SMALLI3b, kore.k section 5, rule [t840-bottom-axiom]). A regression mutant, not a reading: no entry reads such an axiom as stating nothing. The edit makes the rule answer false, so emptyAxiomIn finds no \\bottom axiom. native/controls/c4024-smalli3-bottom-axiom-no-model kills it: a => b beside axiom{} \\bottom{S}(), a and b one value each and apart, the start a: nomodel(kk:t840-axiom-denotes-empty-set); taken, done({b()}). So does c4023-smalli3-mu-axiom-no-model, whose \\mu{}(@X:S, @X:S) axiom is read as \\bottom{S}() (kk:t690-mu-nu-meaning (2))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t840-bottom-axiom]: emptyPattern(\bottom { _:KoreSort } ( )) => true'''
+  replace = '''rule [t840-bottom-axiom]: emptyPattern(\bottom { _:KoreSort } ( )) => false'''
+
+[[mutation]]
 id = "t481-named-before-t751-taken"
 misunderstanding = "k-rust-a8's ruling (3) on ASSOCSTR is not taken: where kk:t481-recursive-alias's refusal (an axiom of $MODULE's scope applies a recursive alias) and kk:t751-string-literal-pattern's (an axiom of the scope is a string literal alone) both stand, t481 is named, by String order of the entries' ids (against the ruling: the refusal named is the one resting on the fewest unsettled readings; t751 is settled and refuses under every reading of t481's point, while t481 is unsettled and refuses only under its default reading undefined, so t751 is named). The edit is rule [t751-before-t481], whose literal test no longer sets t481's refusal aside. native/controls/c3506-alias-rec-literal-axiom kills it: refused naming kk:t481-recursive-alias against refused naming kk:t751-string-literal-pattern"
   [[mutation.edit]]
