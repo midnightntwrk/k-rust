@@ -5912,3 +5912,11 @@ misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at I
   file = "kore.k"
   find = '''rule [t468-log-string-rest]: logStrValue(false) => hRest'''
   replace = '''rule [t468-log-string-rest]: logStrValue(false) => hUnnamed'''
+
+[[mutation]]
+id = "unstated-tok-at-most-ticket"
+misunderstanding = "UNSTATED: the rule t423-tok-at-most-held is removed: at STRING.string2token off its result sort's literals, at a symbol carrying function{}() with no one-value fact written, the application is not held as a residual of unknown definedness; the missing fact's ticket KK-WAVE0-L3-UNSTATED stands instead. By meaning function{}() bounds the application to at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)) and the held application denotes exactly the element where there is one and nothing where there is none (kk:t423-unstated-fact-conditional-end (5), the final's condition absorbed). native/controls/c1265-str2tok-t529-off-literal-unstated is expected to kill it by value: under the defaults go ends {c(s2n(\"abc\"))}; removed, the ticket"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t423-tok-at-most-held]: tokOff(tcAtMost) => hRest'''
+  replace = '''rule [t423-tok-at-most-held]: tokOff(tcAtMost) => hTicket(ticketUnstated())'''
