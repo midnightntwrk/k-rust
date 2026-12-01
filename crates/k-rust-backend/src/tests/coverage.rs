@@ -1977,6 +1977,11 @@ fn every_priority_group_selection_offers_what_it_never_tries() {
         // The solver's domain lemmas read the conditional ceil equations at an application as
         // facts of the query (GAP K15); they apply none and must not fabricate rule coverage.
         ("definedness.rs", "conditional_ceil_lemmas"),
+        // The solver prelude's equated constructor terms read the first group of each
+        // function's equations once per definition, to learn which ground constructor terms an
+        // unconditioned equation equates with a function's value; they apply none and must not
+        // fabricate rule coverage.
+        ("smt.rs", "equated_constructor_terms"),
         // The former lazy step, a differential-test oracle compiled only in tests.
         ("rewrite/step.rs", "rewrite_step_all_first_group_for_tests"),
     ];

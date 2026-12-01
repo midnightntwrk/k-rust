@@ -9563,12 +9563,14 @@ fn a_sort_hooked_int_under_another_name_is_the_integers_and_its_hooks_compute_th
 /// sort named `SortBytes` one byte per code point, hooked `BYTES.Bytes` or not. At an unhooked
 /// `SortBytes` that is storage only: it is injective on code points up to U+00FF and decoded the
 /// same way, so `é` and `e` are two hookless literals there, as two texts of any hookless sort
-/// are, and `é` is the one byte `0xE9`, as at the hooked sort. A code point above U+00FF names
-/// no byte, so the parser refuses `\dv{SortBytes{}}("ā")` whatever the hook, a refusal of
-/// a text that at an unhooked sort is a value; the same text at a hookless sort of another name
-/// parses (the contrast: the cause is the name).
+/// are, and `é` is the one byte `0xE9`, as at the hooked sort. `\dv{SortBytes{}}("ā")` is
+/// well-formed KORE, so it parses whatever the hook; a code point above U+00FF names no byte, so
+/// the payload is stored wide. At the unhooked sort it is a token, a hookless literal as the
+/// same text is at a hookless sort of another name; at the sort hooked `BYTES.Bytes` no byte
+/// array is spelled so (kk:t405-hook-attribute (12)), and the load refuses it as an invalid
+/// domain value (the contrast: the cause is the hook).
 #[test]
-fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_larger_ones() {
+fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_larger_ones_wide() {
     for hooked in [true, false] {
         let declaration = if hooked {
             r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#
@@ -9591,10 +9593,19 @@ fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_l
             panic!("a domain value: {accented:?}")
         };
         assert_eq!(value.as_bytes(), [0xe9], "hooked: {hooked}");
-        assert!(
-            parse_pattern(r#"\dv{SortBytes{}}("ā")"#).is_err(),
-            "hooked: {hooked}"
-        );
+        let wide = parse_pattern(r#"\dv{SortBytes{}}("ā")"#).expect("a \\dv of any string parses");
+        let loaded = definition.admit_unverified(&wide, &[]).internalize_term();
+        if hooked {
+            let error = loaded.expect_err("no byte array is spelled so").to_string();
+            assert!(error.starts_with("Invalid domain value"), "{error}");
+        } else {
+            let token = loaded.expect("a token of the unhooked sort");
+            assert!(token.holds_hookless_literal());
+            let TermKind::DomainValue { value, .. } = token.kind() else {
+                panic!("a domain value: {token:?}")
+            };
+            assert!(value.is_wide());
+        }
         let text = term(&definition, r#"\dv{SortText{}}("ā")"#);
         assert!(text.holds_hookless_literal());
     }

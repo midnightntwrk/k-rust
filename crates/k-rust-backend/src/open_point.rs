@@ -168,6 +168,21 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
+    /// kk:t800-mint-kore-width: the width a machine-integer sort `SortMInt{X}` has where no
+    /// literal reaches it, read from `X`'s name (`by-name`, the registry's default): `Int2MInt`,
+    /// `roundMInt`, `lengthMInt` and `size(L)` at their result sort, and `bitwidthMInt` over an
+    /// argument that is no literal (`builtin::mint::by_name`). The entry is not settled, so a
+    /// run records the reading in a default-mode scope and stops at it in a strict one.
+    pub const MINT_KORE_WIDTH: Self = Self::at("mint-kore-width");
+
+    /// kk:t468-rand-uuid-results: whether an application of a hooked symbol declared `function`
+    /// and not `total`, at which K's text states no value, has one (decided `rest`). Besides the
+    /// hooks the entry names, kk:t405-hook-attribute (14) routes here a hook K's text describes
+    /// nowhere at the instance's signature: krust reads it at `Int2MInt`, `roundMInt`,
+    /// `bitwidthMInt`, `lengthMInt` and `size(L)` at a sort that names no width
+    /// (`builtin::mint::undescribed_rest`, kk:t823-mint-no-width (9)).
+    pub const RANDOM_AND_UUID_RESULTS: Self = Self::at("random-and-uuid-results");
+
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
@@ -1510,6 +1525,13 @@ pub(crate) const FUNCTIONAL_AXIOM: ParameterReading =
 /// constructor no written sentence states one value of ([`rests_on_constructor_one_value`]).
 pub(crate) const ONE_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
+/// kk:t400-ctor-functional's reading `at-least-one`, the alternative to [`ONE_VALUE`]: a
+/// constructor term denotes at least one element, and may denote several (the entry's
+/// [ruling.kore] (4)). Taken only where a scope's named readings name it
+/// ([`reads_constructor_at_least_one`]). No run can name it yet: krust's other sites at the
+/// point compute by [`ONE_VALUE`], so [`NamedReadings::from_ids`] refuses it (`NoCodePath`).
+pub(crate) const AT_LEAST_ONE: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "at-least-one");
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
 /// zero or a negative field is as `rest` leaves it.
@@ -1992,6 +2014,16 @@ impl NamedReadings {
         }
         readings.sort();
         Ok(Self(readings.into()))
+    }
+
+    /// The named readings `readings`, one per parameter, without asking whether krust's code
+    /// takes each ([`Self::from_ids`] refuses one it has no path for): for a unit test of a
+    /// site prepared for a reading no run can name yet.
+    #[cfg(test)]
+    pub(crate) fn unchecked(readings: &[ParameterReading]) -> Self {
+        let mut readings = readings.to_vec();
+        readings.sort();
+        Self(readings.into())
     }
 
     /// The readings, sorted, one per parameter.
@@ -3168,6 +3200,26 @@ pub(crate) fn value_count_decides_symbolically(reading: ValueCountReading) -> bo
     }
 }
 
+/// Whether the innermost scope's named readings name [`AT_LEAST_ONE`], asking and recording
+/// nothing: there a constructor term's count is that reading's, and a query that names each
+/// occurrence of such a term apart is the reading's own query (`smt::Occurrences::Fresh`).
+/// Work no run answers with (a withholding scope, whose named readings are none) names none.
+#[must_use]
+pub(crate) fn names_constructor_at_least_one() -> bool {
+    named_reading(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT) == Some(AT_LEAST_ONE.reading)
+}
+
+/// Whether work whose answer rests on [`AT_LEAST_ONE`] takes it: only where the innermost
+/// scope's named readings name it ([`names_constructor_at_least_one`]), in either mode, and the
+/// scope records it ([`answer`]). Elsewhere false, asking nothing: the registry's choice is
+/// [`ONE_VALUE`], and a scope that does not name the reading neither takes it nor stops at it
+/// here, the caller keeping an answer that holds in every reading.
+#[must_use]
+pub(crate) fn reads_constructor_at_least_one() -> bool {
+    names_constructor_at_least_one()
+        && answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, &[AT_LEAST_ONE]) == Answer::Read
+}
+
 /// Whether work that uses the one way of a symbol whose one way rests on `injective{}()` alone
 /// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`: two applications at
 /// arguments of which some pair is apart are apart, and `f(s̄) = f(t̄)` with one side defined is
@@ -3599,6 +3651,31 @@ pub(crate) fn withdraw_stops(mark: StopMark) {
             }
         });
     }
+}
+
+/// Run `work`, a phase of a run outside its rule attempts (the decision of its start's facts or
+/// definedness), and poll the stops it recorded: its value, with the last point the run's scope
+/// stopped at during it, which the caller raises at the phase as an `open(<parameter>)` halt,
+/// so that no end is stated from work whose outcome may differ between the readings. A stop
+/// is recorded where the work read it as an undecided outcome and raised nothing (a definedness
+/// fold, a solver's domain, an apartness not taken), so the work went on; unpolled it is lost.
+///
+/// Where `refutes` says the value is a refutation, the stops are withdrawn and `None` is given:
+/// each such route reads the stop as no information about the point, so a refutation reached
+/// all the same rests on the rest of the work and holds in every reading, as a rule attempt's
+/// does (`rewrite::apply::apply_rule_reporting`).
+pub(crate) fn polled<T>(
+    work: impl FnOnce() -> T,
+    refutes: impl FnOnce(&T) -> bool,
+) -> (T, Option<OpenPoint>) {
+    let mark = stops();
+    let value = work();
+    if refutes(&value) {
+        withdraw_stops(mark);
+        return (value, None);
+    }
+    let point = stopped_since(&mark);
+    (value, point)
 }
 
 /// The number of points work on this thread answered so far: a cache of evaluations compares
