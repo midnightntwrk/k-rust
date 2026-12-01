@@ -592,6 +592,20 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the premise b = d at the start k(b) is a fact the theory does not decide, but no rewrite axiom rests on it, so [k(b)] denotes the finals in every model and the end is the strict {k(b)} (end.toml's argument; k-rust-a8's ruling (1) of 2026-12-02); from inside an evaluation kore.k cannot tell whether a later step rests on the premise's fact, so the premise's answer, the missing fact's ticket, stands (rule t12-ctor-premise-undecided)"
 
+# CTORPREM3 (k-rust-a8's ruling (1) of 2026-12-02, binding: a constructor's application beside a
+# sentence no reader takes that applies the constructor answers the ticket, never the bare value).
+# c4380: c2069's text with its sentence on k written with a \not(\not(..)) conclusion, which no reader
+# takes; the text has no model by e and q alone, and kore.k answers KK-EQ-OFF-FORM at the start k(b)
+# (rule ctorprem3-unread-ctor-ticket) until it reads the form. `reaches` by krust 48414cea98 krun of
+# this branch's kore.k plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4380-ctorprem3-unread-ctor-equation-no-model/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-OFF-FORM"
+reason = "e's f(a) = b beside q's bare f(a) = c, b and c apart, leaves the text no model (t836 (e); end.toml's argument); the run evaluates only the start k(b), and u, \\forall X. \\implies(\\equals(X, f(a)), \\not(\\not(\\equals(k(X), k(a))))), is a sentence no reader of kore.k takes that applies k, so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem3-unread-ctor-ticket) instead of the bare value {k(b)}"
+
 # r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2)
 # (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear). t469 (1) makes the two range maps two
 # elements under every reading, so the text settles the start final. Until T469APART kore.k read no
