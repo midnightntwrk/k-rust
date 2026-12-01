@@ -3203,10 +3203,12 @@ fn at_open_point(
 /// [`at_open_point`] where the outcome rests on the readings of several parameters: `readings`
 /// pairs each parameter's point with the reading its choice takes there
 /// ([`crate::open_point::chosen_reading`]), `point`'s own among them, and every one is recorded,
-/// or stopped at, together. `point` names the halt and the definedness of the application, as at
-/// [`at_open_point`]. One shared choice that several sites read (search-at-length, whether `""`
-/// occurs at the length, at `findString`, `rfindString` and `countAllOccurrences`) is recorded
-/// at each of them so.
+/// or stopped at, together. `point` names the definedness of the application, as at
+/// [`at_open_point`], and the halt, but where the run takes `point`'s own reading and not
+/// another's: the halt names that other row, the one the run lacks
+/// ([`crate::open_point::halt_point_of`]). One shared choice that several sites read
+/// (search-at-length, whether `""` occurs at the length, at `findString`, `rfindString` and
+/// `countAllOccurrences`) is recorded at each of them so.
 fn at_open_points(
     point: crate::open_point::OpenPoint,
     readings: &[(crate::open_point::OpenPoint, Option<&'static str>)],
@@ -3345,8 +3347,9 @@ fn answered_at_open_point(
             None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
+        // The stop names the row whose reading the run lacks, as the scope records it.
         crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
-            point,
+            point: crate::open_point::halt_point_of(point, readings),
             term: at.clone(),
         }
         .into()),

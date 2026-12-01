@@ -3343,13 +3343,84 @@ pub(crate) enum Answer {
 /// the run was not asked for, so the point is never read there: a run stops at it, and work that
 /// takes no reading withholds ([`answer_in`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
+    let decided = decided_at(point, readings, |parameter| {
+        SCOPE.with_borrow(|scope| {
+            scope
+                .as_ref()
+                .and_then(|record| record.named.reading_of(parameter))
+        })
+    });
+    answer_decided(point, decided, readings)
+}
+
+/// Whether `readings`, passed at `point`, are decided there ([`answer`]), where `named` gives a
+/// parameter's named reading, if any: `point`'s parameter is decided or named, and each reading
+/// is one its row's choice admits, krust's own pick, or the named one.
+fn decided_at(
+    point: OpenPoint,
+    readings: &[ParameterReading],
+    named: impl Fn(&str) -> Option<&'static str>,
+) -> bool {
+    (point.parameter().choice != Choice::Undecided || named(point.parameter).is_some())
         && readings.iter().all(|reading| {
             Parameter::listed(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            }) || named_reading(OpenPoint::listed(reading)) == Some(reading.reading)
+            }) || named(reading.parameter) == Some(reading.reading)
+        })
+}
+
+/// The point a stop at `point` names, where what `point` decides rests on `readings` and a
+/// scope of `mode` answering by `named` takes them not all ([`answer_in`]): the point whose
+/// reading the scope lacks. Where it takes `point`'s own reading, that is the first of
+/// `readings`, in the order the site passes them, that it does not take alone: a strict run
+/// granted kk:t145-float-arith-two-formats's `some-value` stops at `NaNf +Float 1.0` at
+/// float-arith-nan-operand, the row it was not granted, and granting that row is what lets it
+/// go on. Elsewhere, and where it takes each reading alone, it is `point`.
+fn halt_point(
+    mode: ReadingMode,
+    point: OpenPoint,
+    readings: &[ParameterReading],
+    named: &NamedReadings,
+) -> OpenPoint {
+    let taken = |reading: &ParameterReading| {
+        let alone = std::slice::from_ref(reading);
+        let decided = decided_at(OpenPoint::listed(reading), alone, |parameter| {
+            named.reading_of(parameter)
         });
-    answer_decided(point, decided, readings)
+        takes_in(mode, decided, alone, named)
+    };
+    let own_taken = readings
+        .iter()
+        .filter(|reading| reading.parameter == point.parameter)
+        .all(|reading| taken(reading));
+    if !own_taken {
+        return point;
+    }
+    readings
+        .iter()
+        .find(|reading| !taken(reading))
+        .map_or(point, OpenPoint::listed)
+}
+
+/// [`halt_point`] in the innermost scope, at `readings` as [`answer_readings_of`] takes them:
+/// the point a stop there names. `point` outside a scope, and where a reading is `None` (the
+/// point undecided, which no step reads).
+pub(crate) fn halt_point_of(
+    point: OpenPoint,
+    readings: &[(OpenPoint, Option<&'static str>)],
+) -> OpenPoint {
+    let Some(readings) = readings
+        .iter()
+        .map(|(of, reading)| reading.map(|reading| ParameterReading::of(*of, reading)))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return point;
+    };
+    SCOPE.with_borrow(|scope| {
+        scope.as_ref().map_or(point, |record| {
+            halt_point(record.mode, point, &readings, &record.named)
+        })
+    })
 }
 
 /// How the named readings `named` stand to `readings`, the readings a site passes at a point in
@@ -3663,7 +3734,7 @@ fn answer_in(
         record.used.extend(readings.iter().copied());
         Answer::Read
     } else if answers_open {
-        stop(record, point)
+        stop(record, halt_point(mode, point, readings, named))
     } else {
         Answer::Withhold
     }
@@ -4918,6 +4989,52 @@ mod tests {
             .as_slice()
         );
         assert!(NamedReadings::from_ids::<&str>(&[]).unwrap().is_empty());
+    }
+
+    /// A stop at a point whose answer rests on the readings of two rows names the row the run
+    /// lacks ([`halt_point`]): a strict run granted float-arith-mixed-formats's `some-value`
+    /// stops at float-arith-nan-operand, in its scope's record and in [`halt_point_of`], which
+    /// the halt's error reads. Contrasts differing in the grant alone: granted nothing, or the
+    /// second row alone, it stops at the first; granted both, it reads both and stops nowhere.
+    #[test]
+    fn a_stop_names_the_row_whose_reading_the_run_lacks() {
+        let format_point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let nan_point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
+        let some_value = parameter_reading!(OpenPoint::FLOAT_ARITH_MIXED_FORMATS, SOME_VALUE);
+        let propagates = parameter_reading!(OpenPoint::FLOAT_ARITH_NAN_OPERAND, NAN_PROPAGATES);
+        let readings = [
+            (format_point, Some(SOME_VALUE)),
+            (nan_point, Some(NAN_PROPAGATES)),
+        ];
+        let format_id = format_point.parameter().reading_id(SOME_VALUE);
+        let nan_id = nan_point.parameter().reading_id(NAN_PROPAGATES);
+        for (granted, stop) in [
+            (vec![], Some(format_point)),
+            (vec![format_id.as_str()], Some(nan_point)),
+            (vec![nan_id.as_str()], Some(format_point)),
+            (vec![format_id.as_str(), nan_id.as_str()], None),
+        ] {
+            let named = NamedReadings::from_ids(granted.as_slice()).unwrap();
+            let run = ReadingScope::enter_named(ReadingMode::Strict, named);
+            let halt = halt_point_of(format_point, &readings);
+            let answered = answer_readings_of(format_point, &readings);
+            match stop {
+                Some(stop) => {
+                    assert_eq!(answered, Answer::Open, "{granted:?}");
+                    assert_eq!(halt, stop, "{granted:?}");
+                    assert_eq!(run.opened(), Some(stop), "{granted:?}");
+                }
+                None => {
+                    assert_eq!(answered, Answer::Read, "{granted:?}");
+                    assert_eq!(run.opened(), None, "{granted:?}");
+                    let mut read = run.readings();
+                    read.sort();
+                    let mut both = vec![some_value, propagates];
+                    both.sort();
+                    assert_eq!(read, both, "{granted:?}");
+                }
+            }
+        }
     }
 
     /// A run under named readings takes their reading at a point they name in either mode, even
