@@ -718,13 +718,9 @@ cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "every reading of t451 and t206 states keys_list a list of each key once, values a list of each key's value once and Set2List an ordering of the set's members, and no point here has two items that differ: the end is r(li(k(1)), lnil, lcat(li(k(5)), li(k(5))), lnil, li(k(1)), lnil) under every reading; kore.k reads none of MAP.keys_list, MAP.values or SET.set2list and answers the hook ticket"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1100-minthost-t499-wrap-shift-not/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t499-mint-result-outside-width"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t497, t499 and t500 (settled) give ~MInt, the wrapping +MInt, -MInt, *MInt, --MInt, <<MInt and both right shifts their values at width 8; the end is open on t427's spelling of the half-range results as \\dv literals, and c(250p8, 128p8, 0p8, 251p8, 1p8, 255p8, 254p8, 253p8, 125p8) under its decided default residue; kore.k has no signature row of these MINT hooks and answers the hook ticket"
+# HOOK (2026-12-01) applies MINT.not, neg, add, sub, mul, shl, ashr and lshr on the host: c1100
+# equals its default end (krust 48414cea98 krun of kore.k at kdhook b30518b174 on mac-worker,
+# answer.ts --expect), and its waiver is gone.
 
 # MINTHOST (2026-11-30) applies MINT.pow, smax, smin, umax and umin on the host (krust evaluates them
 # since main 48414cea98): c1101, c1102, c1103 and c1104 equal their ends (krust krun of kore.k at
