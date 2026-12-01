@@ -1066,3 +1066,69 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
         );
     }
 }
+
+/// `decodeBytes` declared `function{}()` and `functional{}()` and not `total{}()`, with no
+/// written one-value sentence: its totality rests on `functional{}()` alone, kk:t397's reading
+/// `functional-axiom`. The dispatch hands that totality to the evaluation unasked, and it is
+/// asked only where the outcome depends on it: at `\xff`, outside the arguments the hook's
+/// description covers, whether the application has a value is the declaration's; at `a`, the
+/// description gives the value in every reading.
+#[test]
+fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depends_on_it() {
+    use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    let source = OUTSIDE_BOTTOMS.replace(
+        "endmodule []",
+        "hooked-symbol funcDec{}(SortString{}, SortBytes{}) : SortString{}\n    [function{}(), functional{}(), hook{}(\"BYTES.decodeBytes\")]\nendmodule []",
+    );
+    let syntax = parse_definition(&source).expect("the fixture parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("it internalizes");
+    let application = |bytes: &str| {
+        internal_term(
+            &definition,
+            &format!(
+                r#"funcDec{{}}(\dv{{SortString{{}}}}("UTF-8"), \dv{{SortBytes{{}}}}("{bytes}"))"#
+            ),
+        )
+    };
+    let reading = ParameterReading {
+        parameter: "functional-attribute-meaning",
+        reading: "functional-axiom",
+    };
+    let simplify = |term: &Term| {
+        let _ =
+            k_rust_backend::simplify::simplify(&definition, term, SimplificationOptions::default());
+    };
+    // Where the declaration decides the outcome, a default-mode scope takes the reading and
+    // records it, and a strict scope stops there.
+    let outside = application(r"\xff");
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        simplify(&outside);
+        assert_eq!(scope.readings(), [reading]);
+        assert_eq!(scope.opened(), None);
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        simplify(&outside);
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        );
+    }
+    // Where the description gives the value, the same symbol's totality does not matter: no
+    // mode records or stops at it. The contrast differs only in the argument.
+    let inside = application("a");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let scope = ReadingScope::enter(mode);
+        let simplified =
+            unstopped::simplify(&definition, &inside, SimplificationOptions::default())
+                .expect("the application simplifies");
+        assert!(
+            matches!(simplified.term.kind(), TermKind::DomainValue { .. }),
+            "{mode:?}: {:?}",
+            simplified.term
+        );
+        assert!(scope.readings().is_empty(), "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+    }
+}

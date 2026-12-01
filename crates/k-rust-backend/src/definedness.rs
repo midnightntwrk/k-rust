@@ -215,10 +215,15 @@ fn only_top(obligations: &[Predicate]) -> bool {
 /// [`BackendDefinition::ground_defined`] is the judgement. It runs in `Proof` mode, as that does.
 #[must_use]
 pub fn application_owes_nothing(definition: &BackendDefinition, term: &Term) -> bool {
-    let TermKind::Application { symbol, .. } = term.kind() else {
+    let TermKind::Application {
+        symbol,
+        sort_arguments,
+        ..
+    } = term.kind()
+    else {
         return true;
     };
-    !symbol.attributes.owes_definedness()
+    !symbol.attributes.owes_definedness_at(sort_arguments)
         || crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
             crate::open_point::reading_free(|| {
                 crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
@@ -647,9 +652,11 @@ fn ceil_term_node<'a>(
     let skip = at_ceil_free == AtCeilFree::Skip;
     match term.kind() {
         TermKind::Application {
-            symbol, arguments, ..
+            symbol,
+            sort_arguments,
+            arguments,
         } => {
-            if symbol.attributes.owes_definedness() {
+            if symbol.attributes.owes_definedness_at(sort_arguments) {
                 before.extend(
                     apply_ceil_equation(definition, term)
                         .unwrap_or_else(|| vec![Predicate::Ceil(term.clone())]),
