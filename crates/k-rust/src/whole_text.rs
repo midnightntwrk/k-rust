@@ -32,7 +32,10 @@
 //!   and MAP, each with its variables at the places the law names. Any other such sentence at a
 //!   concatenation ([`UndecidedForm::CollectionLaw`]) is a sentence about the hook's values krust
 //!   does not read; one at another hooked symbol is [`UndecidedForm::HookAlgebraic`]. A sentence
-//!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling.
+//!   an erratum's ruling leaves out of the theory (`kore::errata`) is decided by that ruling, and
+//!   so is kk:t35-set-concat-overlap's idempotency sentence at any SET concatenation the laws
+//!   recognise, a cell collection's among them: the law is keyed on the hook, not on who wrote
+//!   it (k-rust-a8's ruling (2) of 2026-12-02).
 //! - **A no-junk sentence that counts** (kk:t192-sort-no-constructor (3)). `\or{D}(g1, .., gn,
 //!   \bottom{D}())` carrying `constructor{}()` states that every element of `D` is a generator's.
 //!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
@@ -71,10 +74,10 @@ pub enum UndecidedForm {
     /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
     /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
     CollectionLaw,
-    /// `concat(A, A) = A` at a SET or MAP concatenation that no erratum's ruling leaves out (the
-    /// cell collection's, at c131): false of the hook where `A` is not empty
-    /// (kk:t35-set-concat-overlap), but whether kk:t35's erratum leaves it out of the theory as
-    /// it does the library SET's is a8's to rule.
+    /// `concat(A, A) = A` at a commutative concatenation (a MAP's) that is not the idempotency
+    /// sentence of a SET concatenation, which the hook decides (k-rust-a8's ruling (2) of
+    /// 2026-12-02, [`algebraic_sentences`]): false of a nilpotent hook where `A` is not empty
+    /// (kk:t35-set-concat-overlap (4): K's text gives `_Map_` no `idem`).
     CollectionIdempotence,
     /// An algebraic sentence at a hooked symbol that is no collection concatenation.
     HookAlgebraic,
@@ -388,6 +391,16 @@ fn algebraic_sentences(
                 Some(commutes) => {
                     if is_collection_law(&laws, root, commutes, left, right)
                         || is_collection_law(&laws, root, commutes, right, left)
+                    {
+                        continue;
+                    }
+                    // Idempotency at a SET concatenation, keyed on its hook (k-rust-a8's ruling
+                    // (2) of 2026-12-02): the sentence of kk:t35-set-concat-overlap's form is
+                    // SET's own law whoever wrote it, decided by t35's ruling at a cell Set
+                    // collection as at the library's. Under kk:t207-hook-result-sort (5)'s
+                    // reading dedup it holds; under nilpotence it is t35's erratum.
+                    if errata::set_concatenation_idempotency(&errata_declarations, sentence)
+                        .is_some()
                     {
                         continue;
                     }

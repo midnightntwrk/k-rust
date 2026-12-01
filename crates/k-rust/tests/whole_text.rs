@@ -12,7 +12,9 @@ use k_rust::direct_answer::{
     Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
 };
 use k_rust::k_rust_backend::definition::BackendDefinition;
+use k_rust::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust::kore::parser::parse_definition;
+use k_rust::kore::query::{attribute_string, cell_collection_sort};
 use k_rust::whole_text::{UndecidedForm, UndecidedSentence, undecided_sentences};
 
 const BUDGET: Budget = Budget {
@@ -170,6 +172,153 @@ fn a_collection_sentence_of_no_laws_form_is_refused_in_both_modes() {
 #[test]
 fn a_collection_law_of_the_hooks_form_leaves_the_finals() {
     finals_stand("c1617-hookeqc-t34-list-order-eqs");
+}
+
+/// The collection forms found in `definition`'s theory of `module`, with `loaded` a load of
+/// `module`: these forms are read from the written sentences and declarations of `definition`.
+fn collection_forms(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<UndecidedForm> {
+    undecided_sentences(definition, module, loaded)
+        .into_iter()
+        .map(|found| found.form)
+        .filter(|form| {
+            matches!(
+                form,
+                UndecidedForm::CollectionLaw
+                    | UndecidedForm::CollectionIdempotence
+                    | UndecidedForm::HookAlgebraic
+            )
+        })
+        .collect()
+}
+
+/// c131's text: kompile writes the idempotency sentence `K K = K` [idem] at the concatenation of
+/// a cell Set collection (`<x multiplicity="*" type="Set">`), hooked `SET.concat`. It is SET's
+/// own law, keyed on the hook whoever wrote it (k-rust-a8's ruling (2) of 2026-12-02, widening
+/// kk:t35-set-concat-overlap's erratum past the library's Set sort), so it is decided: no
+/// collection sentence is found and no run refuses for one. The default run gives its finals;
+/// the strict one stops at kk:t207-hook-result-sort (5)'s open point, not at this sentence.
+#[test]
+fn a_cell_set_idempotency_sentence_is_decided_by_its_hook() {
+    let inputs = case_inputs(
+        &kore_root::kore_root()
+            .join("cases/c131-set-overlap-library-and-cell")
+            .join("kore-k.toml"),
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let forms = collection_forms(&parsed, &inputs.2, &loaded);
+    assert!(forms.is_empty(), "{forms:?}");
+    let default = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(matches!(default, DirectAnswer::Finals(_)), "{default:?}");
+    if let DirectAnswer::Unsupported { ticket, .. } = record(&inputs, ReadingModeArg::Strict).answer
+    {
+        assert_ne!(ticket, tickets::COLLECTION_SENTENCE);
+    }
+}
+
+/// The contrast: the same text with only the cell collection's concatenation hooked otherwise
+/// (`MAP.concat`): its idempotency sentence is no longer SET's law, and it is found again, at a
+/// hooked symbol the collection laws name no concatenation of.
+#[test]
+fn an_idempotency_sentence_at_a_concatenation_not_hooked_set_is_still_found() {
+    let inputs = case_inputs(
+        &kore_root::kore_root()
+            .join("cases/c131-set-overlap-library-and-cell")
+            .join("kore-k.toml"),
+    );
+    let mut parsed = parse_definition(&inputs.0).unwrap();
+    // The load refuses a Set sort's concatenation hooked otherwise (a collection role misfit), so
+    // the changed text's forms are read beside the load of the unchanged one.
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let cell_concatenations: Vec<(usize, usize, String)> = parsed
+        .modules
+        .iter()
+        .enumerate()
+        .flat_map(|(module_index, module)| {
+            module
+                .sentences
+                .iter()
+                .enumerate()
+                .filter_map(move |(sentence_index, sentence)| match sentence {
+                    Sentence::SymbolDeclaration {
+                        symbol,
+                        result_sort: Sort::Application { name, .. },
+                        attributes,
+                        ..
+                    } if attribute_string(attributes, "hook") == Some("SET.concat") => {
+                        Some((module_index, sentence_index, symbol.name.clone(), name))
+                    }
+                    _ => None,
+                })
+        })
+        .filter(|(_, _, _, sort)| cell_collection_sort(&parsed, sort))
+        .map(|(module_index, sentence_index, symbol, _)| (module_index, sentence_index, symbol))
+        .collect();
+    let [(module_index, sentence_index, concatenation)] = cell_concatenations.as_slice() else {
+        panic!("c131 declares one cell Set concatenation: {cell_concatenations:?}");
+    };
+    // The algebraic sentences the text writes at that concatenation, by their attribute keys: the
+    // idempotency sentence is one of them.
+    let algebraic: Vec<Vec<&str>> = parsed
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } => match pattern.as_ref() {
+                Pattern::Equals { left, .. } => match left.as_ref() {
+                    Pattern::Application { symbol, .. } if symbol.name == *concatenation => {
+                        let keys: Vec<&str> = ["assoc", "comm", "idem", "unit"]
+                            .into_iter()
+                            .filter(|key| {
+                                attributes.0.iter().any(|attribute| {
+                                    matches!(attribute, Pattern::Application { symbol, .. }
+                                        if symbol.name == *key)
+                                })
+                            })
+                            .collect();
+                        (!keys.is_empty()).then_some(keys)
+                    }
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        algebraic.iter().filter(|keys| keys == &&["idem"]).count(),
+        1,
+        "{algebraic:?}"
+    );
+    let algebraic_count = algebraic.len();
+    let Sentence::SymbolDeclaration { attributes, .. } =
+        &mut parsed.modules[*module_index].sentences[*sentence_index]
+    else {
+        unreachable!();
+    };
+    for attribute in &mut attributes.0 {
+        if let Pattern::Application { symbol, arguments } = attribute
+            && symbol.name == "hook"
+        {
+            *arguments = vec![Pattern::String("MAP.concat".into())];
+        }
+    }
+    // Hooked otherwise, the symbol is no concatenation the collection laws recognise, so each of
+    // its algebraic sentences is found, the idempotency sentence among them.
+    let forms = collection_forms(&parsed, &inputs.2, &loaded);
+    assert_eq!(
+        forms,
+        vec![UndecidedForm::HookAlgebraic; algebraic_count],
+        "{algebraic:?}"
+    );
 }
 
 /// A no-junk sentence of two generators beside a third constant written apart from both: whether
