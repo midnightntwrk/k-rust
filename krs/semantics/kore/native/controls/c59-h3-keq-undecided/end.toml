@@ -23,9 +23,36 @@ kk:t423-unstated-fact-conditional-end's kind, whose conditioned end no executor 
 normal form of a conditioned pattern is ruled (../SCHEMA.md 2.3, "The patterns"). Neither a nor e
 carries constructor{}(), so kk:t396-ctor-attribute-alone's point is not met (README.md, "The step",
 Matching).
-The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where an apart fact is missing; a
-false here would read the two spellings as two elements, which K's text does not state.
+Until L3-COND the end was unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where an apart
+fact is missing; a false here would read the two spellings as two elements, which K's text does not
+state.
+The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+Under kk:t400-ctor-functional's default one-value (its test selects go, c, kseq, dotk, a and e) the
+theory is fixed, and whether a and e are one element is a fact it does not decide:
+kk:t423-unstated-fact-conditional-end (6)(ii)'s kind, whose end (5) is one conditioned list, the
+condition that fact written as a pattern of the text's symbols. kseq's one-way axiom makes
+kseq(a, dotk) and kseq(e, dotk) one element exactly where a and e are, so eqk's value is true where
+a and e share an element and false where they do not (t32). In both cases the result is one
+element, go steps to it (c's one-value axiom), and it is final (apart from go). So the end is c(true)
+under \ceil of the meet of a and e, and c(false) under its \not, each predicate at the end's sort
+(a and e being of KItem, \ceil{SortKItem{}, SortS{}}): in every model one of the two denotes
+the final and the other nothing. kk:t03-applied-rule-blocks does not bear: every right side has a
+value.
+t400's point bears (as at c14-t14-silent). Under at-least-one a may be two elements, a = {x, y} and
+e = {x}; then kseq(a, dotk) holds two elements, eqk of the pair holds true and false, and c of it
+both c(true) and c(false); two models alike in every symbol's interpretation, go stepping to c(true)
+alone in one and to c(false) alone in the other, satisfy every kept sentence, and their finals
+differ while every pattern without \next, \rewrites or \mu denotes one set in both: t423 (7)'s pair.
+So the strict end is open on kk:t400-ctor-functional, and its default gives the [default_end]
+below. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml expectation waiver.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+open = "kk:t400-ctor-functional"
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblc{}(\dv{SortB{}}("true")), \ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lble{}())))''',
+  '''\and{SortS{}}(Lblc{}(\dv{SortB{}}("false")), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lble{}()))))''',
+]
+defaults = { constructor-term-value-count = "one-value" }
