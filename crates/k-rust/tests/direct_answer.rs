@@ -2789,6 +2789,40 @@ fn strict_t396_stop(mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
         )
 }
 
+/// The strict stops of t451 controls at a point their end does not rest on, each a named
+/// incompleteness: the control, and the parameter its strict run stops at.
+///
+/// - c425 (`f : -> P`, function and functional, no equation; the start
+///   `r(ch(cat(it(k(1)), it(j(f())))))`) stops at kk:t397-functional-attribute-alone's point
+///   (`functional-attribute-meaning`), asked by the `\ceil` of `f()` when the start's facts are
+///   decided (`search::initial_state_definedness`, its `open_point::polled` facts phase, through
+///   `definedness::apply_ceil_equation`'s `rests_on_functional_axiom`). The same phase stops
+///   first at t396's point (the apartness of `k(1)` and `j(f())` for `cat`'s definedness), and
+///   the poll raises the last stop. Under `functional-axiom` the `\ceil` is `\top`; elsewhere it
+///   stays undecided, and the poll raises the stop, since whether the start's facts are refuted
+///   may differ between the readings. The end does not rest on it (end.toml's argument): the
+///   final holds the start's pattern unevaluated, `f()` as the text writes it, and where `f()`
+///   has no value or several (t397's other readings, kk:t13-fn-no-equation) it denotes the finals
+///   pointwise, as the start does; where `k(1)` and `j(f())` are one, `cat` has no value and
+///   both denote nothing. So the one final holds in every model under every reading, strict and
+///   default alike, and the stop is needless. Follow-up: the start phases' poll
+///   (`initial_state_definedness`, `rewrite::initial_definedness`) stops wherever the start's
+///   definedness differs between readings, even where every final keeps that definedness as its
+///   own pattern's; withdrawing it there is a change to a8's stop-poll ruling, not to this test.
+fn strict_needless_stop(control: &str, mode: ReadingModeArg, answer: &DirectAnswer) -> bool {
+    const STOPS: [(&str, &str); 1] = [("c425-nd-choice-unnamed", "functional-attribute-meaning")];
+    mode == ReadingModeArg::Strict
+        && STOPS.iter().any(|(stopping, point)| {
+            *stopping == control
+                && matches!(
+                    answer,
+                    DirectAnswer::Unsupported { ticket, cause }
+                        if *ticket == tickets::STRICT_STOP
+                            && cause.contains(&format!("strict stop at the parameter {point})"))
+                )
+        })
+}
+
 /// The native FLOAT controls whose ends are open on kk:t142-float-inexact-rounding: an inexact
 /// `Int2Float` at a tie of either parity (c327, c1756) and an inexact `roundFloat` (c1335, a
 /// binary64 0.1 into binary32; c1336, a tie). A strict run stops at float-inexact-conversion; a
@@ -2922,6 +2956,8 @@ fn t451_controls_end_at_the_unevaluated_application() {
                 }
                 // The strict stop at t396's point, a named incompleteness ([`strict_t396_stop`]).
                 answer if strict_t396_stop(mode, answer) => {}
+                // A strict stop at a point the end does not rest on ([`strict_needless_stop`]).
+                answer if strict_needless_stop(control, mode, answer) => {}
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
             assert!(
