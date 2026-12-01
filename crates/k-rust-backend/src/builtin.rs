@@ -2634,7 +2634,17 @@ fn int_compare(
     // where the term is not; the caller states that as the argument's definedness
     // (`simplify::hook_argument_definedness`), so `true = (t <=Int t)` reads `\ceil(t)`, and
     // `true = (t <Int t)` reads `\bottom`.
-    if arguments[0] == arguments[1] {
+    //
+    // The application compares each integer the term denotes with each, so that value is the
+    // comparison's only where the term denotes one integer: a variable does, and a term in
+    // which no count rests on a reading. Where the term holds a constructor no written sentence
+    // states one value of, or a hookless literal, it denotes one integer only under
+    // kk:t400-ctor-functional's `one-value`, or kk:t440-hookless-token-dv's sentence (b) (ruling
+    // a8, which sites ask t400 (3')): under `at-least-one`, `t <Int t` with `t` denoting 1 and 2
+    // compares 1 with 2 too. Each is asked here, where the value rests on it
+    // ([`Term::at_most_one_element_read`]); not read, the application is left unevaluated,
+    // which holds in every reading.
+    if arguments[0] == arguments[1] && arguments[0].at_most_one_element_read() {
         return Ok(Some(bool_term(holds(Ordering::Equal))));
     }
     Ok(None)
@@ -5182,6 +5192,41 @@ mod tests {
                 ));
         let stated = term(&Arc::new(stated));
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
+    }
+
+    /// An `Int` term compared with itself takes the comparison's value at equal operands only
+    /// where it denotes one integer (ruling a8, which sites ask t400 (3')). A variable does in
+    /// every reading: no scope stops or records. A constructor application of sort `Int` whose
+    /// one value no written sentence states does only under kk:t400-ctor-functional's
+    /// `one-value`: a strict run stops at it and leaves the comparison unevaluated, a
+    /// default-mode run takes the value and records the reading. The contrast differs only in
+    /// the compared term.
+    #[test]
+    fn an_int_term_compared_with_itself_asks_the_count_unless_it_denotes_one_integer() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let int = Sort::builtin(BuiltinSort::Int);
+        let symbol = Arc::new(Symbol::constructor("c", vec![], int));
+        let constant = Term::application(symbol, vec![], vec![]);
+        let variable = Term::variable(Variable::new("I", int));
+        let le =
+            |term: &Term| int_compare("INT.le", &[term.clone(), term.clone()], Ordering::is_le);
+        let truth = Ok(Some(bool_term(true)));
+        {
+            let stops = crate::open_point::stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(le(&variable), truth);
+            assert_eq!(crate::open_point::stopped_since(&stops), None);
+            assert_eq!(le(&constant), Ok(None));
+            assert_eq!(
+                crate::open_point::stopped_since(&stops),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+        }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(le(&variable), truth);
+        assert!(scope.readings().is_empty());
+        assert_eq!(le(&constant), truth);
+        assert_eq!(scope.readings(), [ONE_VALUE]);
     }
 
     /// `KEQUAL` over operands 20,000 free-constructor applications deep, on a 256 KiB thread:
