@@ -1055,6 +1055,19 @@ point = "min-no-positive-datum"
 reading = "kk:t525-float-bounds-no-positive-datum/min-no-positive-datum#no-value"
 labels = ["KORE-NATIVE.t525-min-no-positive-datum-no-value"]
 
+# T525MUT (kore.k, fMaxTk and fMinTk): p1x1's finite data are those of IEEE 754's binary encoding at
+# one bit of precision and one of exponent, its two zeros (t525 (3)), the premise both p1x1 rules
+# read: t525-p1x1-max-zero-unnamed (the largest finite value exists and is 0, t525 (5)) and
+# t525-min-no-positive-datum-no-value (no positive datum, so min-no-positive-datum's question).
+# Alternative: rest, (7)'s reading, t525-thin-format-data-rest-taken (both rules answer a residual
+# of unknown definedness), killed by native/controls/c1333-float-minvalue-t525-p1x1.
+[[default]]
+entry = "kk:t525-float-bounds-no-positive-datum"
+parameter = "float-thin-format-finite-data"
+point = "thin-format-finite-data"
+reading = "kk:t525-float-bounds-no-positive-datum/thin-format-finite-data#ieee-encoding"
+labels = ["KORE-NATIVE.t525-p1x1-max-zero-unnamed", "KORE-NATIVE.t525-min-no-positive-datum-no-value"]
+
 # TOKENSLICE (kore.k, last section; HOOK-PLAN.md 6.1 (b), the token rows): litOf at a sort declared
 # with hasDomainValues{}() and no hook{}(), its \dv one element and apart from one of another decoded
 # string. Alternatives: unconstrained, t440-unconstrained-taken (c360-tokslice-hookless-value,
