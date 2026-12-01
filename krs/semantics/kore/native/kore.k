@@ -5961,10 +5961,11 @@ module KORE-NATIVE
   //     5b's set-aside argument holds of it ([t423-condnf-nojunk-apart], CONDNFNARROW2): a base
   //     (njBase, else KK-WHOLETEXT-NOJUNK-BASE), no over-count (njOnlyGens, every symbol at S a
   //     generator, S plain, nothing below it, else KK-WHOLETEXT-NOJUNK-COUNT), every read sentence at
-  //     S of a covered form injecting nothing into S (njReadsAt over the whole List), and no other
+  //     S of a covered form injecting nothing into S (njReadsAt over the whole List, else
+  //     KK-WHOLETEXT-NOJUNK-READS), and no other
   //     unread sentence at S but a read constructor equation of a covered form (wtNjAlone; another
   //     no-junk sentence whose generator takes S's elements is one: shrinking S's carrier to the
-  //     generators' image could empty that sentence's generators), else KK-WHOLETEXT-NOJUNK-READS.
+  //     generators' image could empty that sentence's generators), else KK-WHOLETEXT-NOJUNK-ALONE.
   //     Then, in any model of the other sentences, the elements the generators build are a carrier
   //     for S at which the read sentences and this one hold (section 5b's argument), so the sentence
   //     denies no model the others leave. njOnlyGens alone is not that argument (no base: S empty,
@@ -5981,6 +5982,7 @@ module KORE-NATIVE
                   | ticketWtNjBase()     [function, total, symbol(ticketWtNjBase)]
                   | ticketWtNjCount()    [function, total, symbol(ticketWtNjCount)]
                   | ticketWtNjReads()    [function, total, symbol(ticketWtNjReads)]
+                  | ticketWtNjAlone()    [function, total, symbol(ticketWtNjAlone)]
                   | wtTicket(Set)        [function, total, symbol(wtTicket)]
                   | wtPick(List, Set)    [function, total, symbol(wtPick)]
                   | wtPickBy(Bool, String, List, Set) [function, total, symbol(wtPickBy)]
@@ -5990,9 +5992,10 @@ module KORE-NATIVE
   rule ticketWtNjBase()     => "KK-WHOLETEXT-NOJUNK-BASE"
   rule ticketWtNjCount()    => "KK-WHOLETEXT-NOJUNK-COUNT"
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
+  rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
-                              ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
+                              ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
@@ -6018,7 +6021,7 @@ module KORE-NATIVE
                | wtSenNot(Bool, Bool)                       [function, total, symbol(wtSenNot)]   // a read constructor equation, applies a hook
                | wtNjA(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjA)]   // a base, .., flattened, as written
                | wtNjB(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjB)]   // no over-count
-               | wtNjC(Bool)                                [function, total, symbol(wtNjC)]      // read forms covered, alone at S
+               | wtNjC(Bool, Bool, Map, KoreSort, List)     [function, total, symbol(wtNjC)]      // read forms covered, alone at S, symbols, S, the List
   syntax Map ::= wtEqs(Ctx)   [function, total, symbol(wtEqs)]
                | wtEqls(Ctx)  [function, total, symbol(wtEqls)]
   syntax Bool ::= wtHasSen(List)                            [function, total, symbol(wtHasSen)]
@@ -6061,9 +6064,26 @@ module KORE-NATIVE
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(njOnlyGens(Fa, Pf), Fa, All, Pf, P)
   rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
   rule wtNjB(true, facts(_, _, _, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAt(Sy, Pf, All) andBool wtNjAlone(At, Sy, wtNjSort(Pf), P, All))
-  rule [a8-wholetext-nojunk-reads]: wtNjC(false) => SetItem(ticketWtNjReads())
-  rule [a8-wholetext-nojunk-consistent]: wtNjC(true) => .Set
+    => wtNjC(njReadsAt(Sy, Pf, All), wtNjAlone(At, Sy, wtNjSort(Pf), P, All), Sy, wtNjSort(Pf), All)
+  rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
+  rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
+  rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
+  // A measurement mark, deciding nothing (WHOLETEXT's table): the read forms would be covered but
+  // for one-way sentences (factOf's form, a constructor's injectivity), which njFormOk leaves out.
+  syntax KItem ::= "wtOneWayOnly" [symbol(wtOneWayOnly)]
+  syntax Set ::= wtOwDiag(Bool) [function, total, symbol(wtOwDiag)]
+  rule wtOwDiag(true) => SetItem(wtOneWayOnly)
+  rule wtOwDiag(false) => .Set
+  syntax Bool ::= wtReadsNoOw(Map, KoreSort, List) [function, total, symbol(wtReadsNoOw)]
+                | wtOneWay(KorePattern)            [function, total, symbol(wtOneWay)]
+  rule wtReadsNoOw(_, _, .List) => true
+  rule wtReadsNoOw(Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
+    => (wtOneWay(P) orBool notBool (S in elemFactSorts(Sy, P) orBool termSortVars(P) =/=K .Set)
+        orBool (njFormOk(P) andBool notBool njInjInto(Sy, S, P))) andBool wtReadsNoOw(Sy, S, L)
+  rule wtReadsNoOw(Sy, S:KoreSort, ListItem(_) L) => wtReadsNoOw(Sy, S, L) [owise]
+  rule wtOneWay(\implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns),
+                  `kore'Patterns`(`kore'App`(F, .KoreSorts, _:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, _:KorePatterns) )) => true
+  rule wtOneWay(_) => false [owise]
   rule wtNjSort(\or { S:KoreSort } ( _:KorePatterns )) => S
   // no other unread sentence at S, but a read constructor equation of a covered form
   rule wtNjAlone(_, _, _, _, .List) => true

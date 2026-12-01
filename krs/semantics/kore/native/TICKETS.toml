@@ -1137,6 +1137,13 @@ prose = "An unread no-junk sentence with a base, at a sort S where njOnlyGens fa
 [[ticket]]
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 family = "KK-WHOLETEXT"
-construct = "an unread no-junk sentence beside a sentence at its sort that the set-aside does not cover"
+construct = "an unread no-junk sentence beside a read sentence at its sort of a form the set-aside does not cover"
 function = "ticketWtNjReads"
-prose = "An unread no-junk sentence with a base and no over-count, at a sort S where a read sentence at S is of a form section 5b's argument does not cover or injects into S (njReadsAt, [t423-condnf-nojunk-readforms], [t423-condnf-nojunk-inj]), or another unread sentence is at S (wtNjAlone; another no-junk sentence whose generator takes S's elements among them), but a read constructor equation of a covered form. The generators' image is then not shown a carrier at which every sentence holds, so whether the text has a model is open, and the run's value end is this ticket (rule a8-wholetext-nojunk-reads). Where every condition holds the sentence is consistent by form and decides nothing (rule a8-wholetext-nojunk-consistent)."
+prose = "An unread no-junk sentence with a base and no over-count, at a sort S where a read sentence at S is of a form section 5b's argument does not cover or injects into S (njReadsAt, [t423-condnf-nojunk-readforms], [t423-condnf-nojunk-inj]),. The generators' image is then not shown a carrier at which every sentence holds, so whether the text has a model is open, and the run's value end is this ticket (rule a8-wholetext-nojunk-reads). Where every condition holds the sentence is consistent by form and decides nothing (rule a8-wholetext-nojunk-consistent)."
+
+[[ticket]]
+ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
+family = "KK-WHOLETEXT"
+construct = "an unread no-junk sentence beside another unread sentence at its sort"
+function = "ticketWtNjAlone"
+prose = "An unread no-junk sentence with a base, no over-count and every read sentence at S covered, at a sort S another unread sentence is at (wtNjAlone: S among its sorts as the element closure takes them, or a sort variable of it; another no-junk sentence whose generator takes S's elements among them), but a read constructor equation of a covered form: shrinking S's carrier to the generators' image is not shown to keep that sentence true, so whether the text has a model is open, and the run's value end is this ticket (rule a8-wholetext-nojunk-alone)."
