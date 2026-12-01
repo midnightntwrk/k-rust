@@ -360,8 +360,8 @@ fn a_strict_step_by_a_rule_discharged_through_the_reading_halts_naming_it() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                if rule_id == "go" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                if rule_id == "go" && *points == OpenPoint::ANYWHERE_PRODUCTION_VALUE
         ),
         "{strict:#?}"
     );
@@ -422,8 +422,8 @@ fn a_strict_run_time_use_of_the_discharge_halts_naming_the_parameter() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                if rule_id == "late" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                if rule_id == "late" && *points == OpenPoint::ANYWHERE_PRODUCTION_VALUE
         ),
         "{strict:#?}"
     );
@@ -470,9 +470,9 @@ fn stops_at_go_before_its_first_step(
         incomplete,
         [IncompleteSearch::Indeterminate {
             state,
-            reason: IndeterminateReason::OpenPoint { rule_id, point },
+            reason: IndeterminateReason::OpenPoint { rule_id, points },
         }] if rule_id == "go"
-            && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+            && *points == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             && state.pattern == start(definition)
             && state.depth == 0
             && state.trace.is_empty()
@@ -778,8 +778,8 @@ fn a_step_using_a_functional_alone_one_value_records_it_and_a_strict_run_stops_t
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                    if rule_id == "ask-j" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                    if rule_id == "ask-j" && *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
             ),
             "{j}: {strict:#?}"
         );
@@ -978,8 +978,8 @@ fn a_strict_refutation_resting_on_the_reading_halts_and_owise_does_not_fire() {
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                    if rule_id == "deny" && *point == OpenPoint::ANYWHERE_PRODUCTION_VALUE
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                    if rule_id == "deny" && *points == OpenPoint::ANYWHERE_PRODUCTION_VALUE
             ),
             "{attributes}: {strict:#?}"
         );
@@ -1019,7 +1019,7 @@ fn a_withholding_judgement_inside_a_strict_request_answers_as_the_request() {
     let marked = definition(PLAIN_VALUE_PRODUCTION);
     assert_eq!(
         ground_defined_in(&marked, "vp{}(s{}(z{}()))", ReadingMode::Strict),
-        RequestAnswer::Open(OpenPoint::ANYWHERE_PRODUCTION_VALUE)
+        RequestAnswer::Open(OpenPoint::ANYWHERE_PRODUCTION_VALUE.into())
     );
     assert_eq!(
         ground_defined_in(&marked, "vp{}(s{}(z{}()))", ReadingMode::Default),
@@ -1146,8 +1146,8 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                if rule_id == "twice" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                if rule_id == "twice" && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{strict:#?}"
     );
@@ -1169,8 +1169,8 @@ fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
         assert!(
             matches!(
                 &strict.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                    if rule_id == stop && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                    if rule_id == stop && *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
             ),
             "{subject}: {strict:#?}"
         );
@@ -1200,8 +1200,8 @@ fn a_functional_constructor_rests_on_the_functional_axiom_alone_where_its_one_va
     assert!(
         matches!(
             &strict.halt_reason,
-            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-                if rule_id == "twice" && *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points })
+                if rule_id == "twice" && *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
         "{strict:#?}"
     );

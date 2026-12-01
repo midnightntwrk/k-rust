@@ -8,7 +8,7 @@
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::fresh::FreshCounter;
 use k_rust_backend::open_point::{
-    NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    NamedReadings, OpenPoint, OpenPoints, ParameterReading, ReadingMode, ReadingScope,
 };
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult, rewrite_step,
@@ -49,7 +49,7 @@ fn load(first: &str, second: Option<&str>) -> Result<BackendDefinition, Definiti
 }
 
 /// The step from a: the point it answers, or the one successor it steps to.
-fn step(first: &str, second: Option<&str>) -> Result<OpenPoint, String> {
+fn step(first: &str, second: Option<&str>) -> Result<OpenPoints, String> {
     let definition = load(first, second).expect("the text loads");
     let subject = Pattern {
         term: internal_term(&definition, "Lbla{}()"),
@@ -57,9 +57,9 @@ fn step(first: &str, second: Option<&str>) -> Result<OpenPoint, String> {
     };
     match rewrite_step(&definition, &subject, &mut FreshCounter::default()).expect("not stopped") {
         RewriteResult::Indeterminate {
-            reason: IndeterminateReason::OpenPoint { point, .. },
+            reason: IndeterminateReason::OpenPoint { points, .. },
             ..
-        } => Ok(point),
+        } => Ok(points),
         RewriteResult::Finished(applied) => Err(format!("{:?}", applied.pattern.term)),
         RewriteResult::Branch { branches, .. } if branches.len() == 1 => {
             Err(format!("{:?}", branches[0].pattern.term))
@@ -87,15 +87,15 @@ const OWISE_FORTY: &str = r#"owise{}(), priority{}("40")"#;
 fn two_numbers_beside_a_number_between_them_are_an_open_point() {
     assert_eq!(
         step(FORTY_SIXTY, Some("")),
-        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
     );
     assert_eq!(
         step(SIXTY_FORTY, Some("")),
-        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
     );
     assert_eq!(
         step(FORTY_SIXTY, Some(r#"priority{}("60")"#)),
-        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
     );
     steps_to(r#"priority{}("40"), priority{}("040")"#, Some(""), "Lblb");
 }
@@ -107,7 +107,11 @@ fn run(
     first: &str,
     second: Option<&str>,
     mode: ReadingMode,
-) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+) -> Vec<(
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+)> {
     run_under(first, second, mode, NamedReadings::default())
 }
 
@@ -118,7 +122,11 @@ fn run_under(
     second: Option<&str>,
     mode: ReadingMode,
     named: NamedReadings,
-) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+) -> Vec<(
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+)> {
     let definition = load(first, second).expect("the text loads");
     let subject = Pattern {
         term: internal_term(&definition, "Lbla{}()"),
@@ -146,10 +154,12 @@ fn run_under(
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    })
                     | HaltReason::Simplification(
-                        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                    ) => Some(*point),
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                    ) => Some(*points),
                     _ => None,
                 },
             )
@@ -174,7 +184,11 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
     let a = printed((FORTY_SIXTY, Some("")), "Lbla");
     assert_eq!(
         run(FORTY_SIXTY, Some(""), ReadingMode::Strict),
-        [(a, vec![], Some(OpenPoint::RULE_WITH_TWO_PRIORITIES))]
+        [(
+            a,
+            vec![],
+            Some(OpenPoints::from(OpenPoint::RULE_WITH_TWO_PRIORITIES))
+        )]
     );
     assert_eq!(
         run(FORTY_SIXTY, Some(""), ReadingMode::Default),
@@ -227,7 +241,7 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
     );
     assert_eq!(
         run(both, Some(r#"priority{}("250")"#), ReadingMode::Strict)[0].2,
-        Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        Some(OpenPoints::from(OpenPoint::RULE_WITH_TWO_PRIORITIES))
     );
     // Where every number gives one order, no step takes a reading, in either mode.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -285,7 +299,7 @@ fn a_step_takes_a_reading_only_inside_a_default_mode_scope() {
     let _strict = ReadingScope::enter(ReadingMode::Strict);
     assert_eq!(
         step(FORTY_SIXTY, Some("")),
-        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
     );
 }
 
@@ -303,7 +317,7 @@ fn two_numbers_that_give_one_order_run() {
 fn owise_beside_a_number_is_an_open_point_where_the_order_differs() {
     assert_eq!(
         step(OWISE_FORTY, Some("")),
-        Ok(OpenPoint::RULE_OWISE_BESIDE_PRIORITY)
+        Ok(OpenPoint::RULE_OWISE_BESIDE_PRIORITY.into())
     );
     steps_to(OWISE_FORTY, None, "Lblb");
     steps_to(OWISE_FORTY, Some(r#"priority{}("30")"#), "Lblc");
@@ -322,7 +336,7 @@ fn two_axioms_of_two_numbers_that_meet_load_and_run() {
     let second = Some(r#"priority{}("50"), priority{}("70")"#);
     assert_eq!(
         step(FORTY_SIXTY, second),
-        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
     );
     assert_eq!(
         run(FORTY_SIXTY, second, ReadingMode::Default),
@@ -349,7 +363,11 @@ fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer(
     let a = printed((PLUS_FIVE, Some("")), "Lbla");
     assert_eq!(
         run(PLUS_FIVE, Some(""), ReadingMode::Strict),
-        [(a, vec![], Some(OpenPoint::PRIORITY_NOT_A_NUMERAL))]
+        [(
+            a,
+            vec![],
+            Some(OpenPoints::from(OpenPoint::PRIORITY_NOT_A_NUMERAL))
+        )]
     );
     assert_eq!(
         run(PLUS_FIVE, Some(""), ReadingMode::Default),
@@ -372,7 +390,7 @@ fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer(
     // Beside an axiom of the same number, the pick still decides the order (a tie under it).
     assert_eq!(
         step(PLUS_FIVE, Some(r#"priority{}("5")"#)),
-        Ok(OpenPoint::PRIORITY_NOT_A_NUMERAL)
+        Ok(OpenPoint::PRIORITY_NOT_A_NUMERAL.into())
     );
 }
 
@@ -401,7 +419,11 @@ fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
     }
     assert_eq!(
         run(PLUS_FIVE, Some(""), ReadingMode::Strict),
-        [(a, vec![], Some(OpenPoint::PRIORITY_NOT_A_NUMERAL))]
+        [(
+            a,
+            vec![],
+            Some(OpenPoints::from(OpenPoint::PRIORITY_NOT_A_NUMERAL))
+        )]
     );
     let unstated = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#unstated"])
         .expect_err("krust does not compute unstated");

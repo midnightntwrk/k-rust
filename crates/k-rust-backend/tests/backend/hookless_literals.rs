@@ -10,7 +10,7 @@
 
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{OpenPoint, OpenPoints, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -141,7 +141,11 @@ fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Exec
 
 /// One leaf: its term as the internal term prints, its readings, and the open point it halted
 /// at, before a step or in the simplification of its state.
-type Leaf = (String, Vec<(&'static str, &'static str)>, Option<OpenPoint>);
+type Leaf = (
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+);
 
 fn leaves(result: &ExecutionResult) -> Vec<Leaf> {
     result
@@ -155,10 +159,12 @@ fn leaves(result: &ExecutionResult) -> Vec<Leaf> {
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    })
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
-                        point, ..
-                    }) => Some(*point),
+                        points, ..
+                    }) => Some(*points),
                     _ => None,
                 },
             )
@@ -178,7 +184,11 @@ fn printed(definition: &BackendDefinition, source: &str) -> String {
 fn assert_reads(definition: &BackendDefinition, start: &str, stopped: &str, end: &str) {
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Strict)),
-        [(printed(definition, stopped), vec![], Some(POINT))],
+        [(
+            printed(definition, stopped),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )],
         "{start}: strict"
     );
     assert_eq!(
@@ -655,7 +665,11 @@ fn a_match_failing_only_at_hookless_literals_reads_the_point() {
     let start = r#"atK{}(\dv{SortKey{}}("k2"))"#;
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Strict)),
-        [(printed(&definition, start), vec![], Some(POINT))]
+        [(
+            printed(&definition, start),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Default)),
@@ -690,7 +704,11 @@ fn a_requires_over_a_hookless_literal_reads_only_where_it_fails() {
     let failing = r#"chk{}(\dv{SortKey{}}("k2"))"#;
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Strict)),
-        [(printed(&definition, failing), vec![], Some(POINT))]
+        [(
+            printed(&definition, failing),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Default)),
@@ -727,7 +745,11 @@ fn a_rule_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
     let lacking = format!("wr{{}}({})", key("k2"));
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Strict)),
-        [(printed(&definition, &lacking), vec![], Some(POINT))]
+        [(
+            printed(&definition, &lacking),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Default)),
@@ -748,7 +770,11 @@ fn an_equation_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it
     let lacking = format!("fw{{}}({})", key("k2"));
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Strict)),
-        [(printed(&definition, &lacking), vec![], Some(POINT))]
+        [(
+            printed(&definition, &lacking),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Default)),
@@ -777,7 +803,8 @@ fn a_repeated_hookless_key_reads_the_point() {
     assert!(
         strict
             .iter()
-            .all(|(_, readings, point)| readings.is_empty() && *point == Some(POINT)),
+            .all(|(_, readings, point)| readings.is_empty()
+                && *point == Some(OpenPoints::from(POINT))),
         "{strict:#?}"
     );
     assert!(!strict.is_empty());
@@ -826,7 +853,7 @@ fn a_repeated_constructor_key_reads_one_value() {
         !strict.is_empty()
             && strict
                 .iter()
-                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())),
         "{strict:#?}"
     );
     let default = leaves(&run(&definition, &repeated, ReadingMode::Default));
@@ -843,7 +870,7 @@ fn a_repeated_constructor_key_reads_one_value() {
         !strict.is_empty()
             && strict
                 .iter()
-                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())),
         "{strict:#?}"
     );
     let default = leaves(&run(&stated, &repeated, ReadingMode::Default));
@@ -873,7 +900,11 @@ fn a_proof_evaluation_answers_the_point_as_a_run() {
             ReadingMode::Strict,
             EvaluationMode::Proof
         )),
-        [(printed(&definition, &stopped), vec![], Some(POINT))]
+        [(
+            printed(&definition, &stopped),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run_in(
@@ -904,7 +935,7 @@ fn a_strict_run_stops_after_a_default_one() {
                 &format!("done{{}}(eqK{{}}({}, {}))", key("k1"), key("k2"))
             ),
             vec![],
-            Some(POINT)
+            Some(OpenPoints::from(POINT))
         )]
     );
 }
@@ -1136,7 +1167,9 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
     );
     let strict = run_with(&definition, &solver, hookless, ReadingMode::Strict);
     assert!(
-        strict.iter().any(|(_, _, point)| *point == Some(POINT))
+        strict
+            .iter()
+            .any(|(_, _, point)| *point == Some(OpenPoints::from(POINT)))
             && strict.iter().all(|(_, readings, _)| readings.is_empty()),
         "{strict:#?}"
     );
@@ -1154,7 +1187,9 @@ fn a_cached_query_answer_is_not_shared_between_reading_modes() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
     let hookless = r#"chkI{}(fK{}(\dv{SortKey{}}("a")))"#;
     let stops = |leaves: &[Leaf]| {
-        leaves.iter().any(|(_, _, point)| *point == Some(POINT))
+        leaves
+            .iter()
+            .any(|(_, _, point)| *point == Some(OpenPoints::from(POINT)))
             && leaves.iter().all(|(_, readings, _)| readings.is_empty())
     };
     let reads = |leaves: &[Leaf]| {
@@ -1246,9 +1281,9 @@ fn a_query_withheld_at_a_hookless_literal_leaves_the_branch_undecided() {
         matches!(
             &hookless,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { rule_id, point },
+                reason: IndeterminateReason::OpenPoint { rule_id, points },
                 ..
-            } if rule_id == "second" && *point == POINT
+            } if rule_id == "second" && *points == POINT
         ),
         "{hookless:#?}"
     );
@@ -1350,7 +1385,9 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
                 (
                     0,
                     &ProofLeafOutcome::Indeterminate(
-                        ProofIndeterminateReason::EmptinessOpenPoint { point: POINT }
+                        ProofIndeterminateReason::EmptinessOpenPoint {
+                            points: OpenPoints::from(POINT)
+                        }
                     )
                 ),
                 "{label}: {strict:#?}"
@@ -1376,9 +1413,9 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
             && matches!(
                 &leaf.outcome,
                 ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
-                    IndeterminateReason::OpenPoint { rule_id, point }
+                    IndeterminateReason::OpenPoint { rule_id, points }
                 )) if rule_id == "drop"
-                    && *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                    && *points == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
             ),
         "{opaque:#?}"
     );
@@ -1435,7 +1472,11 @@ fn a_failing_condition_at_an_unhooked_sort_bool_reads_the_point() {
     let failing = r#"chk{}(\dv{SortBool{}}("false"))"#;
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Strict)),
-        [(printed(&definition, failing), vec![], Some(POINT))]
+        [(
+            printed(&definition, failing),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Default)),

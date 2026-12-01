@@ -690,9 +690,9 @@ fn a_duplicate_ground_cell_stops_strict_at_the_functional_attribute() {
         matches!(
             &result,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { point, .. },
+                reason: IndeterminateReason::OpenPoint { points, .. },
                 ..
-            } if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            } if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
         "{result:#?}"
     );
@@ -840,10 +840,10 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                         &stopped,
                         RewriteResult::Indeterminate {
                             pattern,
-                            reason: IndeterminateReason::OpenPoint { rule_id, point },
+                            reason: IndeterminateReason::OpenPoint { rule_id, points },
                         } if *pattern == subject
                             && rule_id == "list-update-pattern"
-                            && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
+                            && *points ==k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
                     ),
                     "({index}, {value}) strict: {stopped:?}"
                 );
@@ -2388,7 +2388,7 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
     assert!(matches!(
         rewrite_step(&definition, &initial, &mut fresh),
         RewriteResult::Indeterminate {
-            reason: IndeterminateReason::OpenPoint { point: open, .. },
+            reason: IndeterminateReason::OpenPoint { points: open, .. },
             ..
         } if open == point
     ));
@@ -14202,9 +14202,9 @@ fn rewrites_through_a_direct_symbol_overload() {
         matches!(
             &withheld,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { point, .. },
+                reason: IndeterminateReason::OpenPoint { points, .. },
                 ..
-            } if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+            } if *points == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
         ),
         "{withheld:?}"
     );

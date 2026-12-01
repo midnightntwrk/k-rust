@@ -181,7 +181,10 @@ fn a_binding_used_twice_rests_on_the_functional_reading_of_its_term() {
     assert!(!matches!(strict, MatchResult::Success(_)), "{strict:?}");
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING))
+        (
+            Vec::new(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        )
     );
     drop(scope);
 
@@ -220,7 +223,10 @@ fn a_rule_using_its_variable_twice_rests_on_the_functional_reading_of_its_term()
     assert!(reached.is_empty(), "{step:#?}");
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)),
+        (
+            Vec::new(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        ),
         "{step:#?}"
     );
 }
@@ -289,7 +295,10 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     assert!(reached.is_empty(), "{step:#?}");
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        (
+            Vec::new(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        ),
         "{step:#?}"
     );
     drop(scope);
@@ -300,14 +309,17 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     assert!(
         matches!(
             &result,
-            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                if *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{result:#?}"
     );
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        (
+            Vec::new(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        ),
         "{result:#?}"
     );
     drop(scope);
@@ -334,7 +346,10 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     assert!(reached.is_empty(), "{step:#?}");
     assert_eq!(
         (scope.readings(), scope.opened()),
-        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        (
+            Vec::new(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        ),
         "{step:#?}"
     );
     drop(scope);
@@ -343,8 +358,8 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     assert!(
         matches!(
             &result,
-            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                if *points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
         ),
         "{result:#?}"
     );

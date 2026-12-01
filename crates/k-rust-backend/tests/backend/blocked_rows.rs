@@ -127,7 +127,7 @@
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
 use k_rust_backend::open_point::{
-    NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+    NamedReadings, OpenPoint, OpenPoints, ParameterReading, ReadingMode, ReadingScope,
 };
 use k_rust_backend::rewrite::{
     ExecutionBranchMode, ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern,
@@ -218,9 +218,9 @@ fn leaves(
 fn names_set_variable_row(reason: &IndeterminateReason) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point, .. }
-            if *point == OpenPoint::REWRITE_FREE_SET_VARIABLE
-            && point.parameter_name() == "rewrite-free-set-variable"
+        IndeterminateReason::OpenPoint { points, .. }
+            if *points ==OpenPoint::REWRITE_FREE_SET_VARIABLE
+            && points.to_string() =="rewrite-free-set-variable"
     )
 }
 
@@ -537,9 +537,9 @@ const OVERLOAD_EQUAL: ParameterReading = ParameterReading {
 fn names_overload_row(reason: &IndeterminateReason) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point, .. }
-            if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-            && point.parameter_name() == "overload-uncovered-arguments"
+        IndeterminateReason::OpenPoint { points, .. }
+            if *points ==OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+            && points.to_string() =="overload-uncovered-arguments"
     )
 }
 
@@ -645,7 +645,7 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
         };
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (taken, Some(opened)),
+            (taken, Some(opened.into())),
             "{mode:?}"
         );
     }
@@ -752,7 +752,10 @@ fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_
         );
         assert_eq!(
             (scope.readings(), scope.opened()),
-            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            )
         );
     }
     // With no scope nothing is read, so nothing is refuted.
@@ -926,7 +929,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
         matches!(result, MatchResult::Indeterminate { .. }),
         "{result:?}"
     );
-    assert_eq!(recorded, Some((Vec::new(), Some(point))));
+    assert_eq!(recorded, Some((Vec::new(), Some(point.into()))));
 
     let open = overload_family_text(false);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -935,7 +938,7 @@ fn an_overload_family_refutation_follows_the_family_closure() {
             matches!(result, MatchResult::Indeterminate { .. }),
             "{mode:?}: {result:?}"
         );
-        assert_eq!(recorded, Some((Vec::new(), Some(point))), "{mode:?}");
+        assert_eq!(recorded, Some((Vec::new(), Some(point.into()))), "{mode:?}");
     }
     for definition in [&closed, &open] {
         let (result, recorded) = attempt(definition, None);
@@ -1169,7 +1172,10 @@ fn an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_o
         );
         assert_eq!(
             (readings, opened),
-            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)),
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            ),
             "{mode:?}"
         );
         let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), done{}())", mode);
@@ -1564,10 +1570,10 @@ fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row
                             ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Claim {
                                 claim_id,
                                 reason: ClaimIndeterminateReason::Simplification(
-                                    SimplificationError::OpenPoint { point, term },
+                                    SimplificationError::OpenPoint { points, term },
                                 ),
                             }) if claim_id == &refuted.attributes.unique_id
-                                && *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                                && *points ==OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
                                 && *term == state
                         )
                 )
@@ -1705,8 +1711,8 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
                     leaves.as_slice(),
                     [leaf] if leaf.pattern.term == term
                         && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                            IndeterminateReason::OpenPoint { point, .. })
-                            if *point == stop)
+                            IndeterminateReason::OpenPoint { points, .. })
+                            if *points ==stop)
                         && leaf.readings() == taken
                 ),
                 "{subject} {mode:?}: {leaves:#?}"
@@ -1755,7 +1761,10 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     );
     assert_eq!(
         recorded,
-        Some((Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)))
+        Some((
+            Vec::new(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        ))
     );
     let (result, recorded) = attempt(None);
     assert!(
@@ -1824,8 +1833,8 @@ fn a_lift_through_a_covered_overload_records_overload_equal() {
             strict.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                    IndeterminateReason::OpenPoint { point, .. })
-                    if *point == OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+                    IndeterminateReason::OpenPoint { points, .. })
+                    if *points ==OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
@@ -2525,7 +2534,7 @@ fn executing(definition: &BackendDefinition, body: &str, mode: ReadingMode) -> V
 fn names_point(reason: &IndeterminateReason, point: &str) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point: at, .. } if at.parameter_name() == point
+        IndeterminateReason::OpenPoint { points, .. } if points.to_string() == point
     )
 }
 
@@ -2839,8 +2848,8 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
             strict.as_slice(),
             [leaf] if leaf.pattern.term == internal_term(&definition, start)
                 && matches!(&leaf.halt_reason, HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                    if point.parameter_name() == "start-counter")
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                    if points.to_string() =="start-counter")
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
@@ -2908,9 +2917,9 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
             && matches!(
                 strict.incomplete.as_slice(),
                 [IncompleteSearch::Simplification {
-                    error: k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                    error: k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
                     ..
-                }] if point.parameter_name() == "start-counter"
+                }] if points.to_string() =="start-counter"
             ),
         "{strict:#?}"
     );
@@ -3096,8 +3105,8 @@ fn a_keyword_constant_with_another_id_records_its_recognition_by_id() {
 /// step's right side (the leaf holds that right side, the hook application unevaluated).
 fn stops_at_recognition(halt: &HaltReason) -> bool {
     matches!(halt, HaltReason::Simplification(
-        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-        if point.parameter_name() == "hook-constant-recognition")
+        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+        if points.to_string() =="hook-constant-recognition")
 }
 
 /// The function equations of `requires_equation_text`: for each head `h`, `h(X) = done()` at
@@ -3201,8 +3210,8 @@ fn an_equations_requires_records_its_condition_slot_reading() {
                 [leaf] if leaf.readings().is_empty()
                     && match &leaf.halt_reason {
                         HaltReason::Simplification(
-                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                        ) => point.parameter_name() == parameter,
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                        ) => points.to_string() ==parameter,
                         HaltReason::Indeterminate(reason) => names_point(reason, parameter),
                         _ => false,
                     }
@@ -3317,8 +3326,8 @@ fn a_predicate_simplifications_requires_records_its_condition_slot_reading() {
                 [leaf] if leaf.readings().is_empty()
                     && match &leaf.halt_reason {
                         HaltReason::Simplification(
-                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                        ) => point.parameter_name() == parameter,
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                        ) => points.to_string() ==parameter,
                         HaltReason::Indeterminate(reason) => names_point(reason, parameter),
                         _ => false,
                     }
@@ -3514,8 +3523,8 @@ fn a_claims_requires_records_its_condition_slot_reading() {
                     [leaf] if leaf.depth == 0 && matches!(
                         &leaf.outcome,
                         ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
-                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                        )) if point.parameter_name() == parameter
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                        )) if points.to_string() ==parameter
                     )
                 ),
             "{label}: {strict:#?}"
@@ -3572,8 +3581,8 @@ fn a_claims_ensures_records_its_condition_slot_reading() {
                 matches!(
                     &leaf.outcome,
                     ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
-                        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                    )) if point.parameter_name() == "requires-predicate-at-bool"
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                    )) if points.to_string() =="requires-predicate-at-bool"
                 )
             })
     };
@@ -3629,10 +3638,10 @@ fn read_leaves_under(
                 .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
                 .collect();
             let halted = match &leaf.halt_reason {
-                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
                 | HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
-                ) => Some(point.parameter_name().to_string()),
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                ) => Some(points.to_string()),
                 _ => None,
             };
             (leaf.pattern.term, readings, halted)
@@ -3785,7 +3794,7 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
         assert!(!valued(&result), "{hook} strict: {result:?}");
         assert_eq!(
             strict.opened(),
-            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into()),
             "{hook} strict"
         );
         drop(strict);
@@ -3911,7 +3920,11 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
         let strict = ReadingScope::enter(ReadingMode::Strict);
         let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
         assert!(!valued(&result), "stated {stated}, hook strict: {result:?}");
-        assert_eq!(strict.opened(), Some(point), "stated {stated}, hook strict");
+        assert_eq!(
+            strict.opened(),
+            Some(point.into()),
+            "stated {stated}, hook strict"
+        );
         drop(strict);
         let named = ReadingScope::enter_named(ReadingMode::Strict, one_value_named());
         let result = k_rust_backend::builtin::evaluate_hook("SET.in", &arguments);
@@ -3925,7 +3938,7 @@ fn a_constructors_count_reading_is_one_choice_at_a_hook_and_unread_at_the_step()
             );
             assert_eq!(
                 named.opened(),
-                Some(point),
+                Some(point.into()),
                 "unstated, hook naming one-value"
             );
         }
@@ -4416,8 +4429,8 @@ const AXIOM_READINGS_TEXT: &str = r#"
 fn names_beyond_regex_row(reason: &IndeterminateReason) -> bool {
     matches!(
         reason,
-        IndeterminateReason::OpenPoint { point, .. }
-            if *point == OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX
+        IndeterminateReason::OpenPoint { points, .. }
+            if *points ==OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX
     )
 }
 
@@ -4488,8 +4501,8 @@ fn an_equation_listing_a_reading_records_it_where_it_applies() {
         matches!(
             strict.as_slice(),
             [leaf] if matches!(&leaf.halt_reason, HaltReason::Simplification(
-                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
-                    if *point == OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                    if *points ==OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX)
                 && !leaf.readings().contains(&element)
         ),
         "{strict:#?}"
@@ -4591,7 +4604,7 @@ fn simplified_in(
 ) -> (
     Option<k_rust_backend::rule::Predicate>,
     Vec<ParameterReading>,
-    Option<OpenPoint>,
+    Option<OpenPoints>,
 ) {
     let scope = mode.map(ReadingScope::enter);
     let result = crate::support::unstopped::simplify_predicate_with_solver(
@@ -4643,7 +4656,7 @@ fn a_predicate_equation_listing_a_reading_applies_only_where_it_is_taken() {
         simplified_in(&definition, &predicate, Some(ReadingMode::Strict));
     assert_ne!(strict, Some(k_rust_backend::rule::Predicate::False));
     assert!(!readings.contains(&element), "{readings:?}");
-    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX));
+    assert_eq!(opened, Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX.into()));
     let (outside, _, _) = simplified_in(&definition, &predicate, None);
     assert!(
         outside.is_some() && outside != Some(k_rust_backend::rule::Predicate::False),
@@ -4714,7 +4727,7 @@ fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_
         assert!(!readings.contains(&element), "{subject}: {readings:?}");
         assert_eq!(
             opened,
-            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX),
+            Some(OpenPoint::HOOKLESS_TOKEN_BEYOND_REGEX.into()),
             "{subject}"
         );
         let (outside, _, _) = simplified_in(&definition, &atom, None);
