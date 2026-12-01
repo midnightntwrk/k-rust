@@ -181,7 +181,11 @@ impl Records {
     pub(crate) fn read_keyed(&mut self, implementation: &str, key: &CallKey) -> Option<Value> {
         let directory = self.directories.get_mut(implementation)?;
         directory.sent.insert(key.name.clone());
-        read_keyed_record(&directory.path.join(format!("{}.json", key.name)), &key.name).ok()
+        read_keyed_record(
+            &directory.path.join(format!("{}.json", key.name)),
+            &key.name,
+        )
+        .ok()
     }
 
     /// `implementation`'s call `call` (its place in `program`'s sequence) has no record of `key`,
@@ -567,7 +571,7 @@ fn stale(directory: &Directory) -> Vec<String> {
                 }
             };
             (own && !directory.sent.contains(stem))
-            .then(|| format!("{}/{name}", directory.written_as))
+                .then(|| format!("{}/{name}", directory.written_as))
         })
         .collect::<Vec<_>>();
     stale.sort();
@@ -639,8 +643,9 @@ pub fn record_lines(document: &Value) -> Vec<String> {
     });
     let moved = entries("moved").map(|entry| {
         format!(
-            "{}: the answer {} gives {} from its recorded calls moved since it was recorded \
-             (to judge; the record is kept)",
+            "{}: the answer {} gives {} from its recorded calls moved since this note was \
+             written (to judge; to accept it, delete the note, and the next compare --fill \
+             writes a new one)",
             entry["record"].as_str().unwrap_or("?"),
             entry["implementation"].as_str().unwrap_or("?"),
             entry["program"].as_str().unwrap_or("?"),

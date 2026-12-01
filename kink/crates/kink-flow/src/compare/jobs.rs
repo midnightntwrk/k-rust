@@ -144,6 +144,9 @@ struct Waiting {
     /// How many runs are in flight, and the sum of their declared peaks.
     in_flight: usize,
     in_flight_kib: u64,
+    /// How many [`Permit`]s are asked for and not yet admitted: first in line, so no waiting run
+    /// starts before them.
+    permits: usize,
 }
 
 /// What admits a run: the most in flight, the reserve (`None`: a tenth of the total) and where
@@ -181,6 +184,7 @@ type Shared = Arc<(Mutex<Waiting>, Condvar)>;
 struct Pool {
     waiting: Shared,
     workers: Vec<JoinHandle<()>>,
+    admission: Admission,
 }
 
 impl Pool {
@@ -208,7 +212,11 @@ impl Pool {
                 })
             })
             .collect();
-        Self { waiting, workers }
+        Self {
+            waiting,
+            workers,
+            admission,
+        }
     }
 
     /// Queue `job` behind every run waiting (`first`: before them).
@@ -236,7 +244,8 @@ fn next(waiting: &(Mutex<Waiting>, Condvar), admission: &Admission) -> Option<Jo
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     loop {
-        if let Some(peak_kib) = waiting.jobs.front().map(|job| job.peak_kib)
+        if waiting.permits == 0
+            && let Some(peak_kib) = waiting.jobs.front().map(|job| job.peak_kib)
             && admission.admits(&waiting, peak_kib)
         {
             let job = waiting.jobs.pop_front().expect("a run waits");
@@ -292,6 +301,23 @@ impl Drop for Pool {
     }
 }
 
+/// A run made on the command's own thread, admitted as a run of the pool is (an implementation
+/// whose backend calls are memoized, `super::staged`, whose adapter converses with that thread):
+/// counted in flight at its declared peak while it is held, and out of flight once dropped.
+pub(super) struct Permit {
+    waiting: Shared,
+    peak_kib: u64,
+}
+
+impl Drop for Permit {
+    fn drop(&mut self) {
+        drop(Ended {
+            waiting: &self.waiting,
+            peak_kib: self.peak_kib,
+        });
+    }
+}
+
 /// Where a row is in a run of compare: its program's index in the manifest and its
 /// implementation's among the selected ones.
 pub(super) type Slot = (usize, usize);
@@ -323,6 +349,33 @@ impl Runs {
             queued: HashMap::new(),
             keys: HashSet::new(),
         }
+    }
+
+    /// A [`Permit`] for a run of declared peak `memory_mb` made on this thread, once [`admits`]
+    /// says it may start beside the runs in flight: first in line, as a run [`Runs::run`] makes
+    /// now is. `None` with N one, where nothing else is in flight.
+    pub(super) fn permit(&self, memory_mb: Option<u64>) -> Option<Permit> {
+        let pool = self.pool.as_ref()?;
+        let peak_kib = peak_kib(memory_mb);
+        let (lock, ready) = &*pool.waiting;
+        let mut waiting = lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        waiting.permits += 1;
+        while !pool.admission.admits(&waiting, peak_kib) {
+            waiting = ready
+                .wait(waiting)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        waiting.permits -= 1;
+        waiting.in_flight += 1;
+        waiting.in_flight_kib = waiting.in_flight_kib.saturating_add(peak_kib);
+        // The runs waiting behind it ask again.
+        ready.notify_all();
+        Some(Permit {
+            waiting: Arc::clone(&pool.waiting),
+            peak_kib,
+        })
     }
 
     /// Whether runs are queued ahead of their rows: N above one.
@@ -424,4 +477,77 @@ pub(super) enum Pass {
     Queue,
     /// Judge each row in manifest order, writing what a row writes.
     Judge,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1 GiB available of 2.
+    #[allow(clippy::unnecessary_wraps)]
+    fn one_gib() -> Option<Memory> {
+        Some(Memory {
+            available_kib: 1024 * 1024,
+            total_kib: 2 * 1024 * 1024,
+        })
+    }
+
+    /// A pool of two slots over [`one_gib`] with no reserve, and a run of declared peak
+    /// `memory_mb` in flight in it for `seconds` (once this returns, it has started).
+    fn in_flight(name: &str, memory_mb: u64, seconds: &str) -> (Runs, PathBuf) {
+        TEST_MEMORY.with(|memory| memory.set(Some(one_gib)));
+        let mut runs = Runs::new(std::num::NonZeroUsize::new(2), Some(0));
+        TEST_MEMORY.with(|memory| memory.set(None));
+        let dir =
+            std::env::temp_dir().join(format!("kink-flow-permit-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = format!("touch started; sleep {seconds}");
+        runs.queue(
+            (0, 0),
+            "request",
+            None,
+            &["sh".to_owned(), "-c".to_owned(), script],
+            &dir,
+            Vec::new(),
+            Duration::from_secs(30),
+            Some(memory_mb),
+        );
+        let asked = Instant::now();
+        while !dir.join("started").exists() {
+            assert!(asked.elapsed() < Duration::from_secs(10), "the run starts");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        (runs, dir)
+    }
+
+    /// A conversation's permit is admitted by memory as the pool's runs are: beside a run in
+    /// flight whose peak and its own exceed what is available it waits for that run to end, and
+    /// beside one they fit with it starts at once.
+    #[test]
+    fn a_permit_is_admitted_by_memory_beside_the_runs_in_flight() {
+        let (runs, dir) = in_flight("full", 600, "1");
+        let asked = Instant::now();
+        let permit = runs.permit(Some(600));
+        assert!(permit.is_some());
+        assert!(
+            asked.elapsed() >= Duration::from_millis(500),
+            "600 MiB beside 600 MiB in flight is more than 1 GiB: it waited for the run"
+        );
+        drop(permit);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let (runs, dir) = in_flight("fits", 100, "2");
+        let asked = Instant::now();
+        let permit = runs.permit(Some(100));
+        assert!(permit.is_some());
+        assert!(
+            asked.elapsed() < Duration::from_millis(1500),
+            "200 MiB fits: it did not wait for the run"
+        );
+        drop(permit);
+        let _ = std::fs::remove_dir_all(&dir);
+        // With N one there is no pool, and nothing else in flight: no permit is needed.
+        assert!(Runs::new(None, None).permit(Some(600)).is_none());
+    }
 }

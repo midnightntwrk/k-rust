@@ -330,7 +330,8 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                 };
                 // An implementation whose backend calls are memoized (`super::staged`): its calls
                 // served from their records or made now, its answer derived and never cached. It
-                // is not queued ahead: its adapter converses with this thread.
+                // is not queued ahead: its adapter converses with this thread, admitted as a run
+                // made now is (`Runs::permit`).
                 let staged = declared[position]["calls"]["identity"]["sha256"].as_str();
                 if pass == Pass::Queue && staged.is_some() {
                     continue;
@@ -343,9 +344,10 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                             identity: calls_identity,
                             root,
                             limit,
-                            fill: true,
+                            miss: super::staged::Miss::Fill,
                         },
                         &mut records,
+                        &runs,
                         &program.id,
                         &request,
                         &request_sha256,
@@ -438,14 +440,7 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                 // What of the row compare settles the record by: its failure.
                 let row = json!({"failure": failure.as_ref().map(Failure::value)});
                 if let (Some(stdout), Some(key)) = (&readable, &key) {
-                    records.settle(
-                        &implementation.name,
-                        &program.id,
-                        key,
-                        source,
-                        stdout,
-                        &row,
-                    );
+                    records.settle(&implementation.name, &program.id, key, source, stdout, &row);
                 }
                 if let Some(note) = staged_note {
                     super::staged::settle(

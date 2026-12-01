@@ -3,7 +3,7 @@
 //! calls' identity, and the answer is derived from the replies on every compare. A fake adapter
 //! stands in for the binding (`binding`, which decides call 2's bytes) and for kore.k's compiled
 //! definition (`def`, which decides the answer); its fake backend counts the calls it makes and
-//! the sessions it starts.
+//! the sessions it starts, and the earlier requests it sends a session it starts lazily.
 
 use kink_flow::{
     CommandFiles, FlowCommand, FlowManifest, FrontEnd,
@@ -42,29 +42,37 @@ endmodule
 "#;
 
 /// The adapter: a "binding" (`binding`) decides call 2's bytes (`call-2b` where it says `bytes2`,
-/// else `call-2a`, whatever else it says), and a "definition" (`def`) the answer it derives. Each
-/// call is stated to kink first; a call kink has it make (`run`) is the fake backend's: one file
-/// under `runs/` per call made, and one under `sessions/` per session started (lazily, at the
-/// first call made in an adapter process). With a `crash` file it exits 1 after call 1.
+/// else `call-2a`, whatever else it says), and a "definition" (`def`) the answer it derives; call
+/// 3's bytes are always `call-3`. Each call is stated to kink first; a call kink has it make
+/// (`run`) is the fake backend's: one file under `runs/` per call made, and one under `sessions/`
+/// per session started (lazily, at the first call made in an adapter process), which is first
+/// sent the session's earlier requests, one file under `replays/` each. With a `crash` file it
+/// exits 1 after call 1.
 const ADAPTER: &str = r#"#!/bin/sh
 read -r req
 session=$(cat session)
 started=no
+earlier=""
 call() {
   printf '{"call":{"session":"%s","request":"%s"}}\n' "$session" "$1"
   read -r reply
   case "$reply" in
     *'"run":true'*)
-      if [ $started = no ]; then mkdir -p sessions; mktemp sessions/s.XXXXXX > /dev/null; started=yes; fi
+      if [ $started = no ]; then
+        mkdir -p sessions; mktemp sessions/s.XXXXXX > /dev/null; started=yes
+        for sent in $earlier; do mkdir -p replays; mktemp replays/r.XXXXXX > /dev/null; done
+      fi
       mkdir -p runs; mktemp runs/run.XXXXXX > /dev/null
       printf '{"raw":"ran %s"}\n' "$1" ;;
     *'"raw"'*) ;;
     *) exit 0 ;;
   esac
+  earlier="$earlier $1"
 }
 call call-1
 [ -e crash ] && exit 1
 if grep -q bytes2 binding; then call call-2b; else call call-2a; fi
+call call-3
 case "$(cat def)" in
   accept*) echo '{"end":"final","readings":[]}' ;;
   garbage*) echo 'not json' ;;
@@ -119,8 +127,12 @@ fn flow(name: &str) -> PathBuf {
 }
 
 fn compare(dir: &Path, args: &[&str]) -> (Value, u8) {
+    command(dir, "compare", args)
+}
+
+fn command(dir: &Path, verb: &str, args: &[&str]) -> (Value, u8) {
     let args = args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
-    let command = FlowCommand::parse("compare", CommandFiles::default(), &args).unwrap();
+    let command = FlowCommand::parse(verb, CommandFiles::default(), &args).unwrap();
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     dispatch(manifest, command, FrontEnd::default()).expect("the command's thread does not panic")
 }
@@ -155,7 +167,10 @@ fn records(dir: &Path) -> Vec<(String, String)> {
                     let path = entry.unwrap().path();
                     let record: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
                     let version = record["version"].as_str().unwrap().to_owned();
-                    (version, path.file_name().unwrap().to_str().unwrap().to_owned())
+                    (
+                        version,
+                        path.file_name().unwrap().to_str().unwrap().to_owned(),
+                    )
                 })
                 .collect::<Vec<_>>()
         })
@@ -177,28 +192,59 @@ fn of(dir: &Path, version: &str) -> Vec<Value> {
         .collect()
 }
 
-/// A fill makes both calls in one session and records them, with the answer's note; a compare
-/// then serves both from their records and makes none.
+/// A fill makes the three calls in one session and records them, with the answer's note; a
+/// compare then serves them from their records and makes none.
 fn filled(name: &str) -> PathBuf {
     let dir = flow(name);
     let (fill, status) = compare(&dir, &["--fill"]);
     assert_eq!(status, EXIT_YES, "{fill:#}");
-    assert_eq!((runs(&dir), count(&dir, "sessions")), (2, 1), "{fill:#}");
-    assert_eq!(fill["records"]["written"].as_array().unwrap().len(), 3, "{fill:#}");
-    let mut raws = of(&dir, CALL).iter().map(|r| r["raw"].clone()).collect::<Vec<_>>();
+    assert_eq!((runs(&dir), count(&dir, "sessions")), (3, 1), "{fill:#}");
+    assert_eq!(
+        count(&dir, "replays"),
+        0,
+        "a session started at its first call: {fill:#}"
+    );
+    assert_eq!(
+        fill["records"]["written"].as_array().unwrap().len(),
+        4,
+        "{fill:#}"
+    );
+    let mut raws = of(&dir, CALL)
+        .iter()
+        .map(|r| r["raw"].clone())
+        .collect::<Vec<_>>();
     raws.sort_by_key(ToString::to_string);
-    assert_eq!(raws, [json!("ran call-1"), json!("ran call-2a")]);
+    assert_eq!(
+        raws,
+        [
+            json!("ran call-1"),
+            json!("ran call-2a"),
+            json!("ran call-3")
+        ]
+    );
+    // Each call's key names the requests its session was sent before it, in order.
+    let mut earlier = of(&dir, CALL)
+        .iter()
+        .map(|r| r["earlier_sha256"].as_array().unwrap().len())
+        .collect::<Vec<_>>();
+    earlier.sort_unstable();
+    assert_eq!(earlier, [0, 1, 2]);
     let notes = of(&dir, NOTE);
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0]["answer"]["end"], "final", "{:#}", notes[0]);
-    assert_eq!(notes[0]["calls"].as_array().unwrap().len(), 2, "{:#}", notes[0]);
+    assert_eq!(
+        notes[0]["calls"].as_array().unwrap().len(),
+        3,
+        "{:#}",
+        notes[0]
+    );
     let (compared, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{compared:#}");
     assert_eq!(row(&compared)["answer_source"], "calls", "{compared:#}");
     assert_eq!(row(&compared)["answer"]["end"], "final", "{compared:#}");
     assert_eq!(compared["records"]["moved"], json!([]), "{compared:#}");
     assert_eq!(compared["records"]["stale"], json!([]), "{compared:#}");
-    assert_eq!(runs(&dir), 2, "a compare runs no reference");
+    assert_eq!(runs(&dir), 3, "a compare runs no reference");
     dir
 }
 
@@ -210,20 +256,52 @@ fn a_changed_conversion_moves_the_answer_and_runs_nothing() {
     let dir = filled("conversion");
     write(&dir.join("def"), "reject\n");
     let (compared, _) = compare(&dir, &[]);
-    assert_eq!(runs(&dir), 2, "no call is made again: {compared:#}");
+    assert_eq!(runs(&dir), 3, "no call is made again: {compared:#}");
     let row = row(&compared);
     assert_eq!(row["answer_source"], "calls", "{compared:#}");
-    assert_eq!(row["answer"]["end"], "rejected", "derived under today's definition: {compared:#}");
+    assert_eq!(
+        row["answer"]["end"], "rejected",
+        "derived under today's definition: {compared:#}"
+    );
     let moved = compared["records"]["moved"].as_array().unwrap();
     assert_eq!(moved.len(), 1, "{compared:#}");
     assert_eq!(moved[0]["program"], "print");
     assert_eq!(moved[0]["recorded"]["end"], "final", "{compared:#}");
     assert_eq!(moved[0]["derived"]["end"], "rejected", "{compared:#}");
-    assert!(compared["records"]["missing"].as_array().unwrap().is_empty());
-    // A fill finds every record present: still no call, and the same move reported.
+    assert!(
+        compared["records"]["missing"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    // The move names the note's path.
+    let note = dir.join(moved[0]["record"].as_str().unwrap());
+    let bytes = fs::read(&note).unwrap();
+    let recorded: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(recorded["version"], NOTE, "{compared:#}");
+    // A fill finds every record present: still no call, and the same move reported; the note is
+    // written once and never over.
     let (fill, _) = compare(&dir, &["--fill"]);
-    assert_eq!(runs(&dir), 2, "{fill:#}");
-    assert_eq!(fill["records"]["moved"].as_array().unwrap().len(), 1, "{fill:#}");
+    assert_eq!(runs(&dir), 3, "{fill:#}");
+    assert_eq!(
+        fill["records"]["moved"].as_array().unwrap().len(),
+        1,
+        "{fill:#}"
+    );
+    assert_eq!(
+        fs::read(&note).unwrap(),
+        bytes,
+        "the note is not written over"
+    );
+    // The moved answer judged right is accepted by deleting its note: the next fill writes the
+    // answer of today, still with no call, and nothing is moved after it.
+    fs::remove_file(&note).unwrap();
+    let (fill, _) = compare(&dir, &["--fill"]);
+    assert_eq!(runs(&dir), 3, "{fill:#}");
+    assert_eq!(fill["records"]["moved"], json!([]), "{fill:#}");
+    assert_eq!(of(&dir, NOTE)[0]["answer"]["end"], "rejected", "{fill:#}");
+    let (compared, _) = compare(&dir, &[]);
+    assert_eq!(compared["records"]["moved"], json!([]), "{compared:#}");
 }
 
 /// A change of the adapter's side that leaves every call's bytes as they were (a rebuilt
@@ -235,43 +313,60 @@ fn a_rebuilt_binding_with_the_same_call_bytes_keeps_the_records() {
     write(&dir.join("adapter"), &format!("{ADAPTER}# edited\n"));
     let (compared, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{compared:#}");
-    assert_eq!(runs(&dir), 2, "{compared:#}");
+    assert_eq!(runs(&dir), 3, "{compared:#}");
     assert_eq!(row(&compared)["answer_source"], "calls", "{compared:#}");
     assert_eq!(row(&compared)["answer"]["end"], "final", "{compared:#}");
     assert_eq!(compared["records"]["moved"], json!([]), "{compared:#}");
-    assert_eq!(records(&dir).len(), 3);
+    assert_eq!(records(&dir).len(), 4);
 }
 
-/// A chain whose binding change alters only call 2's bytes: call 1 is served from its record;
-/// without `--fill` call 2 is unrecorded (listed with the call that missed, no reference run);
-/// with it, only call 2 is made (in a session started for it), after which the old call 2's
-/// record and the old note are stale.
+/// A chain whose binding change alters call 2's bytes: no call is assumed stateless, so call 3,
+/// whose own bytes did not change, is another call too (its key names call 2's request). Call 1
+/// is served from its record; without `--fill` call 2 is unrecorded (listed with the call that
+/// missed, no reference run); with it, calls 2 and 3 are made, in a session started for them that
+/// is first sent call 1's request, after which the old calls 2 and 3 and the old note are stale.
 #[test]
-fn a_binding_change_of_call_two_runs_only_call_two() {
+fn a_binding_change_of_call_two_runs_call_two_and_every_later_call() {
     let dir = filled("chain");
     let before = records(&dir);
     write(&dir.join("binding"), "bytes2\n");
     let (compared, status) = compare(&dir, &[]);
     assert_ne!(status, EXIT_YES, "{compared:#}");
-    assert_eq!(runs(&dir), 2, "{compared:#}");
+    assert_eq!(runs(&dir), 3, "{compared:#}");
     let unrecorded = row(&compared);
     assert_eq!(unrecorded["failure"]["kind"], "unrecorded", "{compared:#}");
     assert_eq!(unrecorded["answer_source"], "unrecorded", "{compared:#}");
     let missing = compared["records"]["missing"].as_array().unwrap();
     assert_eq!(missing.len(), 1, "{compared:#}");
     assert_eq!(missing[0]["stage"], "call", "{compared:#}");
-    assert_eq!(missing[0]["call"], 1, "call 1 was served; call 2 missed: {compared:#}");
+    assert_eq!(
+        missing[0]["call"], 1,
+        "call 1 was served; call 2 missed: {compared:#}"
+    );
     assert_eq!(missing[0]["program"], "print", "{compared:#}");
     // Call 2 is unrecorded, so the sequence gave no answer: stale is undecided.
     assert_eq!(compared["records"]["stale"], Value::Null, "{compared:#}");
 
     let (fill, status) = compare(&dir, &["--fill"]);
     assert_eq!(status, EXIT_YES, "{fill:#}");
-    assert_eq!(runs(&dir), 3, "only call 2 is made: {fill:#}");
-    assert_eq!(count(&dir, "sessions"), 2, "a session is started for the call made: {fill:#}");
+    assert_eq!(
+        runs(&dir),
+        5,
+        "calls 2 and 3 are made, call 1 is not: {fill:#}"
+    );
+    assert_eq!(
+        count(&dir, "sessions"),
+        2,
+        "a session is started for the calls made: {fill:#}"
+    );
+    assert_eq!(
+        count(&dir, "replays"),
+        1,
+        "it is first sent call 1's request: {fill:#}"
+    );
     let (compared, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{compared:#}");
-    assert_eq!(runs(&dir), 3, "{compared:#}");
+    assert_eq!(runs(&dir), 5, "{compared:#}");
     assert_eq!(row(&compared)["answer_source"], "calls", "{compared:#}");
     let after = records(&dir);
     let mut stale = compared["records"]["stale"]
@@ -281,14 +376,21 @@ fn a_binding_change_of_call_two_runs_only_call_two() {
         .map(|entry| entry["record"].as_str().unwrap().to_owned())
         .collect::<Vec<_>>();
     stale.sort();
-    // The old call 2 and the old note: kept, listed, never deleted.
-    assert_eq!(stale.len(), 2, "{compared:#}");
+    // The old calls 2 and 3 and the old note: kept, listed, never deleted.
+    assert_eq!(stale.len(), 3, "{compared:#}");
     for record in &stale {
         let name = record.strip_prefix("answers-ref/").unwrap();
-        assert!(before.iter().any(|(_, n)| n == name), "{record} is one of the first fill's");
+        assert!(
+            before.iter().any(|(_, n)| n == name),
+            "{record} is one of the first fill's"
+        );
         assert!(after.iter().any(|(_, n)| n == name), "{record} is kept");
     }
-    assert_eq!(after.len(), 5, "call 1, both call 2s, both notes");
+    assert_eq!(
+        after.len(),
+        7,
+        "call 1, both calls 2, both calls 3, both notes"
+    );
 }
 
 /// A change of the calls' identity (the run side's code or the toolchain's pin) is another key
@@ -299,7 +401,7 @@ fn a_changed_calls_identity_rekeys_every_call() {
     write(&dir.join("pin"), "toolchain 2\n");
     let (fill, status) = compare(&dir, &["--fill"]);
     assert_eq!(status, EXIT_YES, "{fill:#}");
-    assert_eq!(runs(&dir), 4, "{fill:#}");
+    assert_eq!(runs(&dir), 6, "{fill:#}");
 }
 
 /// Must-fix (a): an answer the protocol does not read (no JSON, or `unavailable`) is never kept
@@ -311,9 +413,12 @@ fn an_unread_answer_is_never_noted_nor_moved() {
         let dir = flow(&format!("unread-{name}"));
         write(&dir.join("def"), def);
         let (fill, _) = compare(&dir, &["--fill"]);
-        assert_eq!(runs(&dir), 2, "{fill:#}");
-        assert_eq!(of(&dir, CALL).len(), 2, "{fill:#}");
-        assert!(of(&dir, NOTE).is_empty(), "no note of an unread answer: {fill:#}");
+        assert_eq!(runs(&dir), 3, "{fill:#}");
+        assert_eq!(of(&dir, CALL).len(), 3, "{fill:#}");
+        assert!(
+            of(&dir, NOTE).is_empty(),
+            "no note of an unread answer: {fill:#}"
+        );
         // Read today: no note to compare it with, so nothing moved; a fill then notes it.
         write(&dir.join("def"), "accept\n");
         let (compared, status) = compare(&dir, &[]);
@@ -325,12 +430,12 @@ fn an_unread_answer_is_never_noted_nor_moved() {
         write(&dir.join("def"), def);
         let (compared, _) = compare(&dir, &[]);
         assert_eq!(compared["records"]["moved"], json!([]), "{compared:#}");
-        assert_eq!(runs(&dir), 2);
+        assert_eq!(runs(&dir), 3);
     }
 }
 
 /// Must-fix (b): a program whose sequence gives no answer (the adapter fails after call 1) leaves
-/// stale undecided, so the valid call 2 record it did not read is not listed stale.
+/// stale undecided, so the valid records it did not read are not listed stale.
 #[test]
 fn a_failed_sequence_leaves_stale_undecided() {
     let dir = filled("crash");
@@ -343,5 +448,56 @@ fn a_failed_sequence_leaves_stale_undecided() {
         json!([{"implementation": "ref", "program": "print"}]),
         "{compared:#}"
     );
-    assert_eq!(runs(&dir), 2);
+    assert_eq!(runs(&dir), 3);
+}
+
+/// The files of the answers directory with their bytes.
+fn answers(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    records(dir)
+        .into_iter()
+        .map(|(_, name)| {
+            let bytes = fs::read(dir.join("answers-ref").join(&name)).unwrap();
+            (name, bytes)
+        })
+        .collect()
+}
+
+/// `ref`'s row of the one candidate of an `admit --compare` document.
+fn candidate_row(document: &Value) -> &Value {
+    let rows = document["candidates"][0]["compare"]["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .filter(|row| row["implementation"] == "ref")
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 1, "{document:#}");
+    rows[0]
+}
+
+/// A candidate (`admit --compare`) is no corpus program, but a call record is keyed by the call's
+/// bytes, none of the program's: the candidate's calls are served from the records where they
+/// have one, and a call with no record is made live and kept nowhere, so a candidate never writes
+/// into the answers directory (and is never `unrecorded`).
+#[test]
+fn a_candidate_is_served_from_the_call_records_and_writes_none() {
+    let dir = filled("candidate");
+    let candidate = dir.join("cand").join("three.toml");
+    write(&candidate, "inputs = { PGM = \"print 3 ;\" }\n");
+    let candidate = candidate.display().to_string();
+    let before = answers(&dir);
+    let (document, _) = command(&dir, "admit", &[candidate.as_str(), "--compare"]);
+    let served = candidate_row(&document);
+    assert_eq!(served["answer_source"], "calls", "{document:#}");
+    assert_eq!(served["answer"]["end"], "final", "{document:#}");
+    assert_eq!(runs(&dir), 3, "every call is served: {document:#}");
+
+    write(&dir.join("binding"), "bytes2\n");
+    let (document, _) = command(&dir, "admit", &[candidate.as_str(), "--compare"]);
+    let live = candidate_row(&document);
+    assert!(live["failure"].is_null(), "{document:#}");
+    assert_eq!(live["answer_source"], "run", "{document:#}");
+    assert_eq!(live["answer"]["end"], "final", "{document:#}");
+    assert_eq!(runs(&dir), 5, "calls 2 and 3 are made live: {document:#}");
+    assert_eq!(count(&dir, "replays"), 1, "{document:#}");
+    assert_eq!(answers(&dir), before, "nothing is written: {document:#}");
 }

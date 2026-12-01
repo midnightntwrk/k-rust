@@ -565,10 +565,18 @@ fn compared_selected(
         declared.push(value);
     }
     // The committed answer records of the implementations that declare `answers`, read before
-    // the cache (`crate::answer_records`); a candidate's are none.
+    // the cache (`crate::answer_records`); a candidate's are none, but for an implementation
+    // whose backend calls are memoized (`super::staged`): a call record is keyed by the call's
+    // bytes, the program's none, so it serves a candidate's same call. Candidates only read them:
+    // a call with no record is made, and nothing is written.
     let (record_mode, corpus) = match subjects {
         Subjects::Corpus(mode) => (mode, true),
         Subjects::Candidates { .. } => (RecordMode::Read, false),
+    };
+    let miss = if corpus {
+        super::staged::Miss::Unrecorded
+    } else {
+        super::staged::Miss::Live
     };
     let mut records = Records::new(
         record_mode,
@@ -581,7 +589,7 @@ fn compared_selected(
         selected
             .iter()
             .zip(&declared)
-            .filter(|_| corpus)
+            .filter(|(_, value)| corpus || value["calls"]["identity"]["sha256"].is_string())
             .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
     );
     for (implementation, value) in selected.iter().zip(&declared) {
@@ -950,7 +958,8 @@ fn compared_selected(
                 // measured under a host-dependent metric, whose value is each run's alone.
                 // An implementation whose backend calls are memoized (`super::staged`): its answer
                 // is derived on every compare from its recorded calls, never cached, and no
-                // reference runs under compare.
+                // reference runs under a compare of the corpus (a candidate's call with no record
+                // is made, admitted as a run made now is, and kept nowhere).
                 let staged = declaration["calls"]["identity"]["sha256"].as_str();
                 let key = declaration["identity"]["sha256"]
                     .as_str()
@@ -965,9 +974,10 @@ fn compared_selected(
                             identity,
                             root: &root,
                             limit,
-                            fill: false,
+                            miss,
                         },
                         &mut records,
+                        &runs,
                         &program.id,
                         &request,
                         &request_sha256,
@@ -994,10 +1004,7 @@ fn compared_selected(
                     |(source, _)| *source,
                 );
                 out["answer_source"] = json!(source.as_str());
-                out["cached"] = json!(matches!(
-                    source,
-                    AnswerSource::Record | AnswerSource::Cache
-                ));
+                out["cached"] = json!(matches!(source, AnswerSource::Record | AnswerSource::Cache));
                 if pass == Pass::Queue {
                     // The first pass asks for the run and judges nothing: the row is the judging
                     // pass's.

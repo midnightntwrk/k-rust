@@ -8,19 +8,36 @@
 //!
 //! - The adapter is started once per program and drives its whole sequence live on every compare.
 //!   Its request is the program's request plus `calls = {protocol: CALLS_PROTOCOL, fill}`, sent as
-//!   one line, and its stdin stays open. Each backend call it would make it first states as one
-//!   stdout line, `{"call": {"session": <text>, "request": <text>}}`: `session` the bytes the
-//!   backend session was started with (for an RPC server, the definition it loaded and how it was
-//!   named), `request` the bytes the call sends. kink keys the call by the digests of the two and
-//!   of the `calls.identity` ([`CallKey`]: the run-side code that shapes each call, and the
-//!   toolchain's pin) and answers on stdin with one line:
+//!   one line (`fill` true where a call with no record may be made live: under `compare --fill`,
+//!   and for candidates), and its stdin stays open. Each backend call it would make it first
+//!   states as one stdout line, `{"call": {"session": <text>, "request": <text>}}`: `session` the
+//!   bytes the backend session was started with (for an RPC server, the definition it loaded and
+//!   how it was named), `request` the bytes the call sends. The calls of one conversation whose
+//!   `session` bytes are equal are one *session*: one backend started from those bytes, sent those
+//!   requests in the order stated. kink keys each call by the digests of the session's bytes, of
+//!   every request the session was sent before it (in order), of its own request, and of the
+//!   `calls.identity` ([`CallKey`]: the run-side code that shapes each call, and the toolchain's
+//!   pin), and answers on stdin with one line:
 //!   - `{"raw": <JSON>}`: the call's record holds that reply; no backend runs.
-//!   - `{"run": true}` (only under `compare --fill`): no record; the adapter makes the call live
-//!     and states its reply as its next line, `{"raw": <JSON>}`, which kink keeps as the call's
-//!     record, or `{"unavailable": <reason>}`, which is no reply and is never kept.
-//!   - `{"unrecorded": true}` (without `--fill`): no record, and compare runs no reference. kink
-//!     closes the adapter's stdin and reads none of its output: the program is `unrecorded`, the
-//!     call listed with the missing records.
+//!   - `{"run": true}` (under `compare --fill`, or for candidates): no record; the adapter makes
+//!     the call live and states its reply as its next line, `{"raw": <JSON>}`, or `{"unavailable":
+//!     <reason>}`, which is no reply. Under `--fill` kink keeps a `raw` as the call's record; for
+//!     candidates (`admit --compare`) it keeps nothing, so a candidate never writes into the
+//!     answers directory. The call is made to a backend in the state its key names: an adapter
+//!     that starts its backend lazily (at the session's first call kink has it make, its earlier
+//!     calls served from their records) first sends that backend the session's earlier requests,
+//!     in order, and reads their replies as no call's.
+//!   - `{"unrecorded": true}` (a compare of the corpus, without `--fill`): no record, and compare
+//!     runs no reference. kink closes the adapter's stdin and reads none of its output: the
+//!     program is `unrecorded`, the call listed with the missing records.
+//!
+//!   A backend's state is a function of the bytes it was started with and of the requests it was
+//!   sent, in order, and of nothing it sent back: a reply is an output of that state, never an
+//!   input to it. So a call's key names its session's start and every earlier request of the
+//!   session, and no reply: an earlier reply that shapes a later call does so through that
+//!   call's request bytes, which its key names. No call is assumed stateless (an RPC server's
+//!   `add-module` changes what every later call answers), so a call whose earlier requests
+//!   changed is another call, made again under `--fill`, even where its own bytes did not change.
 //!
 //!   Any other line starts the answer document, which runs to the end of stdout and is read as
 //!   any implementation's answer.
@@ -30,7 +47,9 @@
 //!   sequence differs from its note, the note is listed as `moved` (a change to judge, which
 //!   decides no status).
 
+use super::jobs::Runs;
 use super::*;
+use std::collections::BTreeMap;
 use std::io::BufRead;
 
 /// The protocol of the call conversation (module documentation); in every call record's key.
@@ -58,14 +77,17 @@ impl CallKey {
         Self { record, name }
     }
 
-    /// The key of a call: the bytes its session was started with, the bytes it sends, and the
-    /// identity of the run side (`calls.identity`).
-    fn call(identity: &str, session: &[u8], request: &[u8]) -> Self {
+    /// The key of a call: the digest of the bytes its session was started with
+    /// (`session_sha256`), of each request the session was sent before it, in order
+    /// (`earlier_sha256`), and of the bytes it sends (`request_sha256`), and the identity of the
+    /// run side (`calls.identity`).
+    fn call(identity: &str, session_sha256: &str, earlier: &[String], request: &[u8]) -> Self {
         Self::of(json!({
             "version": IMPLEMENTATION_CALL_VERSION,
             "protocol": CALLS_PROTOCOL,
             "identity_sha256": identity,
-            "session_sha256": digest(session),
+            "session_sha256": session_sha256,
+            "earlier_sha256": earlier,
             "request_sha256": digest(request),
         }))
     }
@@ -82,6 +104,17 @@ impl CallKey {
     }
 }
 
+/// What a call with no record comes to (module documentation).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Miss {
+    /// A compare of the corpus: no reference runs; the program is `unrecorded`.
+    Unrecorded,
+    /// `compare --fill`: the call is made, and its record written.
+    Fill,
+    /// A compare of candidates: the call is made, and no record written.
+    Live,
+}
+
 /// An implementation's leg of one program.
 pub(super) struct Stage<'a> {
     pub(super) implementation: &'a ImplementationSection,
@@ -89,8 +122,7 @@ pub(super) struct Stage<'a> {
     pub(super) identity: &'a str,
     pub(super) root: &'a Path,
     pub(super) limit: Duration,
-    /// Under `compare --fill`: a call with no record is made, and its record written.
-    pub(super) fill: bool,
+    pub(super) miss: Miss,
 }
 
 /// What [`settle`] needs once the row has read the answer: the answer note's key, and what it
@@ -109,10 +141,14 @@ enum Line {
 
 type Lines = mpsc::Receiver<Option<std::io::Result<Vec<u8>>>>;
 
-/// A running adapter: its stdin kept open, its stdout read line by line.
+/// A running adapter: its stdin kept open, written by a thread of its own, and its stdout read
+/// line by line. Neither a write the adapter does not read nor a line it does not print holds
+/// kink past the clock: only [`Conversation::line`] waits, and only until the deadline.
 struct Conversation {
     child: std::process::Child,
-    stdin: Option<std::process::ChildStdin>,
+    /// The lines the writer thread writes to the adapter's stdin, in order; dropped, the thread
+    /// ends and the stdin is closed.
+    stdin: Option<mpsc::Sender<Vec<u8>>>,
     lines: Lines,
     stderr: mpsc::Receiver<Vec<u8>>,
     deadline: Instant,
@@ -137,6 +173,18 @@ impl Conversation {
             .map_err(|error| Failure::new("spawn", format!("cannot start `{program}`: {error}")))?;
         let stdout = child.stdout.take().expect("stdout is piped");
         let mut stderr = child.stderr.take().expect("stderr is piped");
+        let mut stdin = child.stdin.take().expect("stdin is piped");
+        // A write the adapter does not read (it never reads, or exited) blocks or fails here, on
+        // this thread, never on the one that keeps the clock; it ends once the sender is dropped,
+        // or at a failed write (the adapter killed at the deadline, say).
+        let (send_in, writes) = mpsc::channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            for line in writes {
+                if stdin.write_all(&line).and_then(|()| stdin.flush()).is_err() {
+                    return;
+                }
+            }
+        });
         let (send, lines) = mpsc::channel();
         std::thread::spawn(move || {
             let mut reader = std::io::BufReader::new(stdout);
@@ -166,7 +214,7 @@ impl Conversation {
             let _ = send_err.send(bytes);
         });
         let mut conversation = Self {
-            stdin: child.stdin.take(),
+            stdin: Some(send_in),
             child,
             lines,
             stderr: err,
@@ -177,11 +225,11 @@ impl Conversation {
         Ok(conversation)
     }
 
-    /// Write `line` to the adapter's stdin; a write it does not read is no failure here (its
-    /// output says what it did).
+    /// Have `line` written to the adapter's stdin; a write it does not read is no failure here
+    /// (its output says what it did), and never waits.
     fn send(&mut self, line: &[u8]) {
-        if let Some(stdin) = &mut self.stdin {
-            let _ = stdin.write_all(line).and_then(|()| stdin.flush());
+        if let Some(stdin) = &self.stdin {
+            let _ = stdin.send(line.to_vec());
         }
     }
 
@@ -321,25 +369,39 @@ fn read_raw(line: Option<&[u8]>) -> Result<Value, Failure> {
 /// The answer of `stage` to `request` (whose canonical bytes' digest is `request_sha256`),
 /// `program`'s, and where it came from (module documentation), with the answer note [`settle`]
 /// reads once the row has read the answer. The stdout is an answer document for
-/// [`read_answer`], or the failure.
+/// [`read_answer`], or the failure. Where a call with no record may be made live (`stage.miss`
+/// not [`Miss::Unrecorded`]), the conversation is admitted as a run of `runs` is (its leg's
+/// `memory_mb` beside the runs in flight, `--jobs` and `--memory-reserve`), before the adapter
+/// starts, so the wait is not charged to its clock.
 pub(super) fn answer(
     stage: &Stage<'_>,
     records: &mut Records,
+    runs: &Runs,
     program: &str,
     request: &Value,
     request_sha256: &str,
 ) -> (AnswerSource, Result<Vec<u8>, Failure>, Option<Note>) {
     let name = stage.implementation.name.as_str();
     let mut request = request.clone();
-    request["calls"] = json!({"protocol": CALLS_PROTOCOL, "fill": stage.fill});
+    request["calls"] = json!({"protocol": CALLS_PROTOCOL, "fill": stage.miss != Miss::Unrecorded});
     let mut line = canonical_json(&request).into_bytes();
     line.push(b'\n');
-    let mut conversation =
-        match Conversation::start(&stage.implementation.command, stage.root, &line, stage.limit) {
-            Ok(conversation) => conversation,
-            Err(failure) => return (AnswerSource::Calls, Err(failure), None),
-        };
+    let _permit = match stage.miss {
+        Miss::Unrecorded => None,
+        Miss::Fill | Miss::Live => runs.permit(stage.implementation.memory_mb),
+    };
+    let mut conversation = match Conversation::start(
+        &stage.implementation.command,
+        stage.root,
+        &line,
+        stage.limit,
+    ) {
+        Ok(conversation) => conversation,
+        Err(failure) => return (AnswerSource::Calls, Err(failure), None),
+    };
     let mut calls = Vec::new();
+    // Per session (by its bytes' digest), the digests of the requests it was sent, in order.
+    let mut sessions: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut source = AnswerSource::Calls;
     let first = loop {
         let (session, sent) = match conversation.next() {
@@ -350,25 +412,12 @@ pub(super) fn answer(
                 return (source, Err(failure), None);
             }
         };
-        let key = CallKey::call(stage.identity, &session, &sent);
+        let earlier = sessions.entry(digest(&session)).or_default();
+        let key = CallKey::call(stage.identity, &digest(&session), earlier, &sent);
+        earlier.push(digest(&sent));
         if let Some(raw) = records.read_keyed(name, &key) {
             conversation.reply(&json!({"raw": raw}));
-        } else if stage.fill {
-            conversation.reply(&json!({"run": true}));
-            match conversation
-                .line()
-                .and_then(|line| read_raw(line.as_deref()))
-            {
-                Ok(raw) => {
-                    records.write_keyed(name, program, &key, &raw);
-                    source = AnswerSource::Filled;
-                }
-                Err(failure) => {
-                    conversation.stop();
-                    return (source, Err(failure), None);
-                }
-            }
-        } else {
+        } else if stage.miss == Miss::Unrecorded {
             conversation.reply(&json!({"unrecorded": true}));
             conversation.stop();
             let record = records.unrecorded(name, program, calls.len(), &key);
@@ -384,6 +433,23 @@ pub(super) fn answer(
                 )),
                 None,
             );
+        } else {
+            conversation.reply(&json!({"run": true}));
+            match conversation
+                .line()
+                .and_then(|line| read_raw(line.as_deref()))
+            {
+                Ok(raw) if stage.miss == Miss::Fill => {
+                    records.write_keyed(name, program, &key, &raw);
+                    source = AnswerSource::Filled;
+                }
+                // A candidate's call: made, and kept nowhere.
+                Ok(_) => source = AnswerSource::Run,
+                Err(failure) => {
+                    conversation.stop();
+                    return (source, Err(failure), None);
+                }
+            }
         }
         calls.push(key.name);
     };
@@ -420,5 +486,37 @@ pub(super) fn settle(
         }
         None if fill => records.write_keyed(implementation, program, &note.key, &derived),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An adapter that never reads its stdin cannot hold kink past the leg's clock, however large
+    /// the request and the replies written to it (each far more than a pipe holds): the writes
+    /// wait on a thread of their own, and the clock cancels the adapter.
+    #[test]
+    fn an_adapter_that_never_reads_is_stopped_by_the_clock() {
+        let request = vec![b'x'; 1 << 20];
+        let started = Instant::now();
+        let mut conversation = Conversation::start(
+            &["sleep".to_owned(), "30".to_owned()],
+            &std::env::temp_dir(),
+            &request,
+            Duration::from_millis(500),
+        )
+        .unwrap_or_else(|failure| panic!("{}", failure.value()));
+        conversation.reply(&json!({"raw": "y".repeat(1 << 20)}));
+        let failure = conversation
+            .next()
+            .err()
+            .expect("the clock cancels the adapter");
+        assert_eq!(failure.kind, "timeout", "{}", failure.value());
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }
