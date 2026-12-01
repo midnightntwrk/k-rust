@@ -31,4 +31,4 @@ MODULE = "C103-KERR-T100-PARAMETRIC"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")))" } }]

@@ -24,7 +24,10 @@
 #   states f(a) = c. b and c are two elements: "where it and an equation axiom of f, restricted, state
 #   values of one application that no model makes equal, the text has no model there" (t12
 #   [ruling.kore], 3rd bullet, citing kk:t401-inj-ctor-distinct [ruling.kore] (7)). The run reaches
-#   f(a) at d: no model, ruled by kk:t12-eq-priority-owise.
+#   f(a) at d: no model, stated by kk:t836-written-facts-no-denotation (an applying equation against an
+#   applying \equals, its clause (e), on e5-entries3; k-rust-a8's ruling of 2026-12-01,
+#   NOMODELSET: the end names the entry that states the no model, t12 giving the restriction it rests
+#   on; before it, t12 was named).
 #   Under 200 (priority-owise). e2 restricts e1 at a, so f(a) = c, and q states c too: one value, no
 #   conflict at f(a). d steps to c (kk:t02-step-successors's conventions). c steps by c => g(a). g1
 #   and g2 both have 200 and are not ordered between themselves; both premises hold at a, so each
@@ -35,20 +38,21 @@
 #   has a model's value c here, so t12's bullet does not bear at the point this run reaches.
 #   The end. Both readings end in no model, one end (../SCHEMA.md 2.3, `nomodel`), so t425's point is
 #   not open (../SCHEMA.md 2.3, `open`). The readings reach no model under two different ids,
-#   kk:t12-eq-priority-owise and kk:t210-eq-several-owise, so no one id is the text's: by k-rust-a8's
-#   ruling (a), 2026-11-25, case 2 (the ids differ, or some reading's no model is named by no settled
-#   id), the answer is the interim ticket, unsupported("KK-EQ-NO-MODEL"), which waits on a no-model
-#   answer that carries a set of ids (the ruling's (b)). Nothing here reads the order of the readings.
+#   kk:t836-written-facts-no-denotation and kk:t210-eq-several-owise, so no one id is the text's: by
+#   k-rust-a8's ruling (a), 2026-11-25, case 2, the answer was the interim ticket, and by its ruling of
+#   2026-12-01 (NOMODELSET) a fork whose readings all reach a settled no model names their union, here
+#   {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}. Nothing here reads the order of
+#   the readings.
 #   The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
 #   equation-owise-beside-priority, policy least-candidate. e1's candidates are 40 and 200, so the
 #   strict run takes 40 (priority-attribute's pick, N < 200) and makes no fork: e1 restricts e2 at a,
 #   the equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d: no model,
-#   ruled by kk:t12-eq-priority-owise (3rd bullet). The 200 reading is not run, so the end is
-#   nomodel("kk:t12-eq-priority-owise"), whichever order e1's marks are written in.
+#   stated by kk:t836-written-facts-no-denotation (above). The 200 reading is not run, so the end is
+#   nomodel("kk:t836-written-facts-no-denotation"), whichever order e1's marks are written in.
 #   What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids
 #   (interim KK-EQ-NO-MODEL). In the strict run it is a no model at t425's default's number; the fork
 #   is reached only under a t425 hypothesis, which kore.k does not read.
-#   Why the end stays strict, an interim (k-rust-a8, END-SHAPE): nomodel("kk:t12-eq-priority-owise") is
+#   Why the end stays strict, an interim (k-rust-a8, END-SHAPE): nomodel("kk:t836-written-facts-no-denotation") is
 #   kore.k's current answer, not a ruling that the text settles the end. Across t425's readings the end is
 #   the interim KK-EQ-NO-MODEL, kore.k saying it cannot yet answer a no model reached under two ids, not
 #   a decision about a value, so the end does not take the open-plus-[default_end] shape of a
@@ -62,4 +66,4 @@ MODULE = "C72-NOMODEL-IDS-DIFFER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

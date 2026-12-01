@@ -32,4 +32,4 @@ MODULE = "C3621-RENAME2-SETVAR-EQ-ARG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t91-set-variable-lemmas\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t91-set-variable-lemmas\\\"\",\"String\")))" } }]
