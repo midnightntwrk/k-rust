@@ -60,7 +60,7 @@ if (STARTING_LIST.size !== 33) throw new Error(`starting list holds ${STARTING_L
 // derives the end from, contradict what it says the text is, or the unmarked text is a fixture. Each
 // end.toml argument opens with the same reason ("Deliberately unmarked (KK-KSHAPE; ...)").
 const KEPT_BY_HAND: Record<string, string> = {
-  "c27-and-silent-first": "h's added one-value axiom removes KK-EQ-TOTAL-ATTR's conjunct, the point c27 and c28 order",
+  "c27-and-silent-first": "h's added one-value axiom states what kk:t465-total-with-function reads from h's attributes, the conjunct c27 and c28 order (KK-EQ-TOTAL-ATTR's until T465)",
   "c28-and-total-first": "as c27",
   "c63-c1-set-concat-common": "SET.concat's added idem law states a value at a shared item; the argument says no axiom states one",
   "c931-kdnank-nan-spelling-set": "as c63: SET.concat's idem law added",

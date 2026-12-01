@@ -556,18 +556,14 @@ reason = "c27's end, the premise's conjuncts swapped: under the decided defaults
 [[waiver]]
 check = "expectation"
 program = "native/controls/c2200-fnargs-string-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-EQ-TOTAL-ATTR"
-reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k gives h(a) t465's unnamed value since T465 (KK-EQ-TOTAL-ATTR before), writes no such condition, and answers KK-EQ-SILENT at the premise's unnamed value, as at c27"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2202-fnargs-bare-beside/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-EQ-TOTAL-ATTR"
-reason = "h(a) is one element by t465, unnamed and not stated apart from d, so under t400's decided default one-value the end is W1's h(a) cut by d (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+# c2202-fnargs-bare-beside had an expectation waiver here (ticket KK-EQ-TOTAL-ATTR); since T465
+# (2026-12-01) kore.k gives h(a) t465's one value and the control ends at its [default_end], W1's
+# h(a) cut by d.
 
 # The ends by meaning of the dropped and kept residuals (e5 lane A2, k-rust-a8's rulings of
 # 2026-12-01: a ticket is never an end; at t13's decided default rest the end conditions on
@@ -662,13 +658,9 @@ cites = "kk:t91-set-variable-lemmas"
 ticket = "KK-SETVAR-RHS"
 reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's range including the empty set (t91), where it asks a's element for a successor in no set: the text has no model under every reading (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-EQ-TOTAL-ATTR"
-reason = "h(go) is one element by t465 (settled), so no ticket is the end, and under the decided defaults one-value and injectivity-unless-equated the text has no model, nomodel(kk:t12-eq-priority-owise) (end.toml's argument); kore.k answers KK-EQ-TOTAL-ATTR at h(go) and keeps it beside a t12 no model (rule worseev-other-id-not-text)"
+# c2206-worseev-t12-default-nomodel-beside-ticket had an expectation waiver here (ticket
+# KK-EQ-TOTAL-ATTR at h(go)); since T465 (2026-12-01) kore.k gives h(go) t465's one value and the
+# control ends at its [default_end], nomodel(kk:t12-eq-priority-owise).
 
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it

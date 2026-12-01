@@ -45,7 +45,11 @@ registry's decided defaults, one-value (constructor-term-value-count) and inject
 (injective-attribute-meaning), the text has no model, as kk:t12-eq-priority-owise's 3rd bullet rules
 of an equation axiom and a bare equality that give one application two apart values:
 nomodel("kk:t12-eq-priority-owise"), the [default_end] below.
-What kore.k reaches. It answers unsupported("KK-EQ-TOTAL-ATTR") at h(go) (krust krun of kdreadctor's
+What kore.k reaches. Since T465 (2026-12-01) kore.k gives h(go) t465's one value (rule
+t465-total-function-one-value), no ticket stands beside the no model, and it answers the
+[default_end], nomodel("kk:t12-eq-priority-owise") (krust krun and answer.ts, T465); the FLOW.toml
+waiver is removed. So this control no longer shows a no model beside a ticket, and does not kill
+worseev-t12-text-alone-taken (below). Before T465 it answered unsupported("KK-EQ-TOTAL-ATTR") at h(go) (krust krun of kdreadctor's
 kore.k at 986c6a16e7 and of kdworseev's, answer.ts, WORSEEV): by k-rust-a8's principle (WORSEEV) a no
 model that is not on the text alone does not dominate a ticket beside it, and kore.k cannot tell this
 no model from c2069's, which rests on written apart facts (rule [worseev-other-id-not-text];

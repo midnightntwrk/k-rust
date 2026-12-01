@@ -1110,7 +1110,11 @@ prose = "RETIRED by LIBHOOK (2026-11-30): no run answers this name, and what it 
 # attribute. Every reader now reads that one predicate (kore.k fnAttr, rule t811-by-name), and the
 # gate (fnArgsChecked, rule fn-attr-args-unruled) is gone. c2200 and c2202 end at kk:t465-total-with-
 # function's interim KK-EQ-TOTAL-ATTR, c2201-fnread-string-bottom at by-name's end (mutation
-# t811-exact-pattern-taken takes the alternative).
+# t811-exact-pattern-taken takes the alternative). KK-EQ-TOTAL-ATTR, no row either (an equation
+# slice ticket, README.md "Interim tickets"), is retired by T465 (2026-12-01): kk:t465-total-with-
+# function, settled, gives a non-hooked function symbol carrying total{}() its one value
+# (kore.k oneValueWhy's rule t465-total-function-one-value; uncoveredBy's rule
+# t465-total-with-function), and no function of kore.k produces the name.
 
 # A work ticket (owner, 2026-11-29, "Hand-written controls become K-shaped; Haskell takes the named
 # hypothesis meanwhile"; owner KRS): written before it is built. No run answers its name, and no
