@@ -2110,15 +2110,7 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
         return Ok(BuiltinResult::NotApplicable);
     };
     if MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format() {
-        if two_formats_at_a_nan_operand(hook, &left, &right) {
-            return nan_operand_at_two_formats(
-                hook,
-                &left.format(),
-                &right.format(),
-                &arguments[1],
-            );
-        }
-        return mixed_formats(hook, &left.format(), &right.format(), &arguments[1]);
+        return binary_at_two_formats(hook, arguments, &left, &right);
     }
     let (Operand::Computed(left), Operand::Computed(right)) = (&left, &right) else {
         // Two values of one format other than binary32 and binary64, held exactly.
@@ -2239,8 +2231,8 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 ///
 /// Two operands of different formats are the open point float-arith-mixed-formats
 /// (kk:t145-float-arith-two-formats names `^Float`), read as [`mixed_formats`] says; with a NaN
-/// operand they read float-arith-nan-operand first ([`nan_operand_at_two_formats`]), which
-/// needs no power computed. At one format a NaN operand is that row's point too
+/// operand they read float-arith-nan-operand after it ([`at_two_formats`]), which needs no
+/// power computed. At one format a NaN operand is that row's point too
 /// (kk:t837-float-arith-nan-operand), read as [`nan_operand_at_one_format`] says: under the
 /// default `nan-propagates` the power is the format's NaN, at the unit pairs `NaN ^Float 0.0`,
 /// `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason). Every other
@@ -2257,15 +2249,7 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     if base.format() != exponent.format() {
-        if two_formats_at_a_nan_operand(hook, &base, &exponent) {
-            return nan_operand_at_two_formats(
-                hook,
-                &base.format(),
-                &exponent.format(),
-                &arguments[1],
-            );
-        }
-        return mixed_formats(hook, &base.format(), &exponent.format(), &arguments[1]);
+        return binary_at_two_formats(hook, arguments, &base, &exponent);
     }
     if let (Some(base), Some(exponent)) = (base.exact(), exponent.exact())
         && at_a_nan_operand(hook, &base, &exponent)
@@ -2430,30 +2414,105 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// records it); a strict run stops at the application, and work that holds in every reading
 /// withholds. `rest` states nothing (some Float or none, as each interpretation gives), so the
 /// application is left unevaluated with its definedness unknown there. Whether either format is
-/// one the backend computes is not read: no reading needs a value computed.
+/// one the backend computes is not read: no reading needs a value computed. Operands whose
+/// values put the same operation at one format at an open point are [`at_two_formats`]'s.
 fn mixed_formats(
     hook: &str,
     left: &FloatFormat,
     right: &FloatFormat,
     at: &Term,
 ) -> HookResult<BuiltinResult> {
+    at_two_formats(hook, left, right, at, None)
+}
+
+/// What the same operation at one format answers at the values of two operands of different
+/// formats, the format aside: the open point of the one-format operation those values are at,
+/// the reading its parameter's choice takes there, and whether that reading gives a value
+/// (`Some(true)`), none (`Some(false)`, "denote nothing"), or one krust does not compute
+/// (`None`). No datum is built: at two formats the value's format is unnamed.
+struct OneFormatAnswer {
+    point: OpenPoint,
+    reading: Option<&'static str>,
+    gives_a_value: Option<bool>,
+}
+
+impl OneFormatAnswer {
+    /// `point`, read by the choice of its parameter as `chosen_reading` (or `per_case_reading`)
+    /// gives `reading`, whose answer `gives_a_value` tells.
+    fn at(
+        point: OpenPoint,
+        reading: Option<&'static str>,
+        gives_a_value: impl FnOnce(&'static str) -> Option<bool>,
+    ) -> Self {
+        Self {
+            point,
+            reading,
+            gives_a_value: reading.and_then(gives_a_value),
+        }
+    }
+}
+
+/// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats `left`
+/// and `right`, at the second operand `at`, where `one` is what the same operation at one format
+/// answers at the operands' values ([`OneFormatAnswer`]; `None` where those values are at no
+/// open point of it). Row float-arith-mixed-formats (kk:t145-float-arith-two-formats) decides
+/// only the result's format: whether there is a value, and which, is the one-format answer, the
+/// format left unnamed where there is one (the entry's "What the point decides", a8's ruling
+/// 2026-12-01). The format's question comes first (kk:t837-float-arith-nan-operand (5): "Operands
+/// of two formats are kk:t145-float-arith-two-formats's, whose question, the result's format,
+/// comes first"), so the application reads float-arith-mixed-formats, and under `some-value` the
+/// one-format point: a value there is a Float of a format the text does not name, no term krust
+/// writes, so the application is left unevaluated, defined wherever its arguments are; no value
+/// there is none here (two formats create no value). A default-mode run records both readings;
+/// a strict run stops at float-arith-mixed-formats, the point a stop names being one; work in
+/// no scope withholds. Under another reading of the format's row the one-format point is not
+/// read, and the application is left as [`mixed_formats`] leaves it.
+fn at_two_formats(
+    hook: &str,
+    left: &FloatFormat,
+    right: &FloatFormat,
+    at: &Term,
+    one: Option<OneFormatAnswer>,
+) -> HookResult<BuiltinResult> {
     use crate::open_point::SOME_VALUE;
     let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
     let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_point(point, &[reading], at, || match reading? {
-        SOME_VALUE => Some(super::Stated::Answer(BuiltinResult::Unsupported(
-            UnsupportedHookReason::Unspecified {
-                detail: format!(
+    let one = one.filter(|_| reading == Some(SOME_VALUE));
+    let mut readings = vec![(point, reading)];
+    readings.extend(one.as_ref().map(|one| (one.point, one.reading)));
+    super::at_open_points(point, &readings, at, || {
+        if reading? != SOME_VALUE {
+            return None;
+        }
+        let detail = match &one {
+            None => format!(
+                "{hook} of a Float of the format {left} and one of the format {right} is at the \
+                 open point {point}, whose reading some-value gives it a value of a format the \
+                 text does not name (kk:t145-float-arith-two-formats)"
+            ),
+            Some(one) => {
+                if !one.gives_a_value? {
+                    return Some(super::Stated::Answer(BuiltinResult::Bottom(
+                        super::Undefinedness::Stated,
+                    )));
+                }
+                format!(
                     "{hook} of a Float of the format {left} and one of the format {right} is at \
-                     the open point {point}, whose reading some-value gives it a value of a \
-                     format the text does not name (kk:t145-float-arith-two-formats)"
-                ),
+                     the open point {point}, whose reading some-value gives it the value the \
+                     operation gives at one format, at the open point {}, with a format the text \
+                     does not name (kk:t145-float-arith-two-formats)",
+                    one.point
+                )
+            }
+        };
+        Some(super::Stated::Answer(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail,
                 defined: super::arguments_defined(),
                 defined_at_defined_arguments: true,
                 point: Some(point),
             },
-        ))),
-        _ => None,
+        )))
     })
 }
 
@@ -2482,12 +2541,40 @@ fn at_a_nan_operand<V: Datum>(hook: &str, left: &V, right: &V) -> bool {
         && !(hook == "FLOAT.div" && right.zero())
 }
 
-/// [`at_a_nan_operand`] at two operands the backend reads, of different formats. An operand it
+/// `hook`, `+Float`, `-Float`, `*Float`, `/Float` or `^Float`, over `left` and `right`, two
+/// operands of different formats, at [`at_two_formats`]: the open point the same operation at
+/// one format is at those values, if any, and what its reading answers. An operand the backend
 /// does not read (a format with a field of 1, a text beyond the bound) leaves the application
 /// to [`mixed_formats`] alone.
-fn two_formats_at_a_nan_operand(hook: &str, left: &Operand<'_>, right: &Operand<'_>) -> bool {
-    matches!((left.exact(), right.exact()), (Some(left), Some(right))
-        if at_a_nan_operand(hook, &left, &right))
+fn one_format_answer(
+    hook: &str,
+    left: &Operand<'_>,
+    right: &Operand<'_>,
+) -> Option<OneFormatAnswer> {
+    let (left, right) = (left.exact()?, right.exact()?);
+    if at_a_nan_operand(hook, &left, &right) {
+        let point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
+        let reading = crate::open_point::chosen_reading(point, false);
+        return Some(OneFormatAnswer::at(point, reading, nan_operand_gives_a_nan));
+    }
+    None
+}
+
+/// [`at_two_formats`] at `hook` over `arguments`, whose operands `left` and `right` are of two
+/// formats, at the point [`one_format_answer`] finds.
+fn binary_at_two_formats(
+    hook: &str,
+    arguments: &[Term],
+    left: &Operand<'_>,
+    right: &Operand<'_>,
+) -> HookResult<BuiltinResult> {
+    at_two_formats(
+        hook,
+        &left.format(),
+        &right.format(),
+        &arguments[1],
+        one_format_answer(hook, left, right),
+    )
 }
 
 /// Whether `reading`, a reading of kk:t837-float-arith-nan-operand, gives a value at a hook of
@@ -2548,56 +2635,6 @@ fn unit_pair_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValu
     let unit_pair = (base.not_a_number() && exponent.zero())
         || (exponent.not_a_number() && base.same_value(&one));
     unit_pair.then_some(one)
-}
-
-/// A hook of [`NAN_OPERAND_HOOKS`] (`hook`) over operands of the two different formats `left`
-/// and `right` with a NaN among them, at the second operand `at`. Row float-arith-mixed-formats
-/// decides only the result's format: the answer at two formats is the one-format answer at those
-/// operands with its format left unnamed (a8's ruling, 2026-12-01). So the application reads
-/// float-arith-nan-operand (kk:t837-float-arith-nan-operand), and then
-/// float-arith-mixed-formats (kk:t145-float-arith-two-formats) for the format of the value it
-/// gives. Under the defaults, `nan-propagates` and `some-value`, it is a NaN of a format the text
-/// does not name: no term krust writes, so the application is left unevaluated, defined
-/// wherever its arguments are, and a default-mode run records both readings; under
-/// `nan-no-value` it has no value whatever the format, and the format is not read. A strict run
-/// stops at the first, float-arith-nan-operand; work in no scope withholds. `^Float` reads it
-/// so too: no power is computed at a NaN operand.
-fn nan_operand_at_two_formats(
-    hook: &str,
-    left: &FloatFormat,
-    right: &FloatFormat,
-    at: &Term,
-) -> HookResult<BuiltinResult> {
-    use crate::open_point::SOME_VALUE;
-    let point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
-    let format_point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
-    let reading = crate::open_point::chosen_reading(point, false);
-    let gives_a_nan = reading.and_then(nan_operand_gives_a_nan);
-    let mut readings = vec![(point, reading)];
-    // The format is read only where the answer is a value, whose format it names.
-    let format = (gives_a_nan != Some(false))
-        .then(|| crate::open_point::chosen_reading(format_point, false));
-    readings.extend(format.map(|format| (format_point, format)));
-    super::at_open_points(point, &readings, at, || {
-        Some(super::Stated::Answer(if gives_a_nan? {
-            match format?? {
-                SOME_VALUE => BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    detail: format!(
-                        "{hook} of a Float of the format {left} and one of the format {right}, \
-                         one of them a NaN, is at the open points {point} and {format_point}: \
-                         nan-propagates gives a NaN, and some-value a format the text does not \
-                         name (kk:t837-float-arith-nan-operand, kk:t145-float-arith-two-formats)"
-                    ),
-                    defined: super::arguments_defined(),
-                    defined_at_defined_arguments: true,
-                    point: Some(point),
-                }),
-                _ => return None,
-            }
-        } else {
-            BuiltinResult::Bottom(super::Undefinedness::Stated)
-        }))
-    })
 }
 
 /// Whether `result`, `operation` of `left` and `right`, two values of one format, is the exact
@@ -4168,7 +4205,7 @@ mod tests {
                 ("1.0p2x2", "1.0p3x2"),
             ] {
                 // A NaN operand at a hook of NAN_OPERAND_HOOKS reads float-arith-nan-operand
-                // first (`nan_operand_at_two_formats_reads_both_rows`). Re-pinned (cause: a8's
+                // too (`nan_operand_at_two_formats_reads_both_rows`). Re-pinned (cause: a8's
                 // ruling 2026-12-01, t145 decides the format of the one-format answer).
                 if NAN_OPERAND_HOOKS.contains(hook) && left.starts_with("NaN") {
                     continue;
@@ -4564,13 +4601,15 @@ mod tests {
     /// A NaN operand at two formats: float-arith-mixed-formats decides only the result's format,
     /// so the answer is the one-format answer at those operands with its format unnamed (a8's
     /// ruling, 2026-12-01). `+Float`, `-Float`, `*Float`, `/Float` and `^Float` read
-    /// float-arith-nan-operand and then float-arith-mixed-formats: a default-mode run records
-    /// `nan-propagates` and `some-value` and leaves the application unevaluated, a NaN of a format
+    /// float-arith-mixed-formats and then float-arith-nan-operand: a default-mode run records
+    /// `some-value` and `nan-propagates` and leaves the application unevaluated, a NaN of a format
     /// no text names, defined at defined arguments; a strict run stops at
-    /// float-arith-nan-operand; work in no scope withholds. Contrasts: `1.0f +Float 2.0`, no NaN,
-    /// reads float-arith-mixed-formats alone; `NaN /Float 0.0f`, a zero divisor, is no point of
-    /// kk:t837-float-arith-nan-operand and reads float-arith-mixed-formats alone; `%Float` at a
-    /// NaN of two formats is kk:t809-float-rem-special-operands's, not read here.
+    /// float-arith-mixed-formats, whose question comes first (kk:t837-float-arith-nan-operand
+    /// (5); a8's ruling, 2026-12-01; before, it stopped at float-arith-nan-operand); work in no
+    /// scope withholds. Contrasts: `1.0f +Float 2.0`, no NaN, reads float-arith-mixed-formats
+    /// alone; `NaN /Float 0.0f`, a zero divisor, is no point of kk:t837-float-arith-nan-operand
+    /// and reads float-arith-mixed-formats alone; `%Float` at a NaN of two formats is
+    /// kk:t809-float-rem-special-operands's, not read here.
     #[test]
     fn nan_operand_at_two_formats_reads_both_rows() {
         use crate::builtin::open_point_scopes::in_mode;
@@ -4584,7 +4623,7 @@ mod tests {
                     point: Some(found),
                     defined_at_defined_arguments: true,
                     ..
-                }) if *found == point
+                }) if *found == format_point
             )
         };
         let mut both = vec![
@@ -4610,7 +4649,7 @@ mod tests {
                 assert_eq!(readings, both, "{hook}({left}, {right})");
                 assert_eq!(
                     in_mode(ReadingMode::Strict, evaluation).err(),
-                    Some(point),
+                    Some(format_point),
                     "{hook}({left}, {right}) strict"
                 );
                 let result = evaluation().expect("work in no scope");
