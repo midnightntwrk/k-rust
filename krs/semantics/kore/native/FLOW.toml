@@ -537,6 +537,38 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c27-and-silent-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under the decided defaults rest, applied-blocks and one-value the end is the W3 split on e's premise f(c) = b and h(c) = b: b under the premise, k(a) cut by d under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at the premise's unnamed value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c28-and-total-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "c27's end, the premise's conjuncts swapped: under the decided defaults rest, applied-blocks and one-value, b under the premise and k(a) cut by d under its negation (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2200-fnargs-string-total/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-TOTAL-ATTR"
+reason = "h(a) is one element (t465 under t811's by-name, t400 and t464 under exact-pattern), and under the decided defaults rest, applied-blocks and one-value the end is the W3 split on h(a) = b: b under it, k(a) cut by d under its negation (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2202-fnargs-bare-beside/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-TOTAL-ATTR"
+reason = "h(a) is one element by t465, unnamed and not stated apart from d, so under t400's decided default one-value the end is W1's h(a) cut by d (end.toml's argument); kore.k does not read the one value of a symbol whose function attribute has arguments beside total{}() and answers KK-EQ-TOTAL-ATTR"
+
 # The ends by meaning of the dropped and kept residuals (e5 lane A2, k-rust-a8's rulings of
 # 2026-12-01: a ticket is never an end; at t13's decided default rest the end conditions on
 # definedness). Each control's end.toml states the conditioned end; kore.k answers KK-EQ-SILENT there
