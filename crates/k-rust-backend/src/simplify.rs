@@ -10177,6 +10177,8 @@ fn unspecified_function_scan(
     // dropped: the value rests on the equation that applied, not on a probe.
     let mut probed = Reads::default();
     let mut probed_contingent = None;
+    // The equation whose attempt applied, not as a probe.
+    let mut applied_rule: Option<Arc<RewriteRule>> = None;
     // The equations this scan does not try, read before the scan adds to them: those it adds
     // are tried in it.
     let excluded = if crate::coverage::records_guards() {
@@ -10190,7 +10192,7 @@ fn unspecified_function_scan(
         excluded: &excluded,
         path_condition_empty: assumptions.path_condition.is_empty(),
     };
-    let scan = scan_term_theory::<FunctionTheory>(
+    let mut scan = scan_term_theory::<FunctionTheory>(
         definition,
         term,
         indeterminate,
@@ -10264,6 +10266,7 @@ fn unspecified_function_scan(
                         return Ok(EquationAttempt::Recurred);
                     }
                     applied = true;
+                    applied_rule = Some(Arc::clone(rule));
                     Ok(EquationAttempt::Applied(result))
                 }
                 // An undecided `requires` keeps the application unevaluated; if what it reached
@@ -10283,6 +10286,20 @@ fn unspecified_function_scan(
             }
         },
     )?;
+    // A value the scan took from a probe (a non-executable sibling that applies beside the owise
+    // equation under kk:t214-eq-nonexec-owise's `in-order`, `scan::scan_term_theory`) is no
+    // attempt of this evaluation's: the probe's attempt was removed when it returned, and the
+    // open evaluation is the owise equation's, which states nothing there. So the application
+    // is left unevaluated on the probes' outcomes, as where the sibling only may apply: sound,
+    // and weaker than the sibling's value (an evaluation that would carry the sibling's attempt
+    // is not built here).
+    if let TheoryScan::Applied(_, rule) = &scan
+        && !applied_rule
+            .as_ref()
+            .is_some_and(|applied| Arc::ptr_eq(applied, rule))
+    {
+        scan = TheoryScan::Blocked;
+    }
     if let TheoryScan::Applied(result, rule) = scan {
         let step = if term.attributes().variables.is_empty() && result.is_unconditional() {
             RootStep::DeterminedFunctionStep
