@@ -29,10 +29,12 @@
 #   The end: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)), each one-pair map written as its elem term
 #   (../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
 #   bears.
-#   What this control kills. hook-eq-coll-order-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQC, decides
-#   no such sentence (rule t34-hook-eq-order-sifted), and hook-eq-coll-map-unread-taken leaves MAP.concat out
-#   of the concatenation hooks whose order sentences are decided (ccConcatHook): under each the run answers
-#   concat's KK-WAVE0-S2-HOOK-EQ.
+#   What this control tells. kore.k before HOOKEQC decided no such sentence (rule t34-hook-eq-order-sifted),
+#   and an edit leaving MAP.concat out of the concatenation hooks whose order sentences are decided
+#   (ccConcatHook) does the same at a Map: under each the run answers concat's KK-WAVE0-S2-HOOK-EQ, a
+#   ticket and no kill. Their mutations, hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken,
+#   are retired by construction (AUDIT3; MUTATIONS.toml): each could only answer that ticket where kore.k
+#   computes a value. The control pins the sift's end at a Map.
 
 [inputs]
 DEF = { "$file" = "c1620-hookeqc2-t34-map-order-eqs.kore" }

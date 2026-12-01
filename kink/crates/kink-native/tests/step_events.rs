@@ -1233,9 +1233,12 @@ mod kink_tier {
         ));
     }
 
+    /// A user sort hooked `STRING.String` holds strings: k-rust evaluates the STRING hooks at it
+    /// and keeps two different strings apart (E-13), while kink's own relation and step
+    /// classification at the sort's values stay undecided, never deciding the two equal.
     #[test]
     #[ignore = "kink"]
-    fn hooked_string_sort_identity_is_undecided() {
+    fn hooked_string_sort_values_are_strings_and_identity_is_undecided() {
         let directory = std::env::temp_dir().join(format!(
             "so03-mystr-{}-{}",
             std::process::id(),
@@ -1259,24 +1262,45 @@ mod kink_tier {
         let equality_state =
             support::initial_state(app("Lblstep", vec![support::int(1)]), "SortProg");
         let equality_steps = run_steps(&side, "MYSTR", &equality_state);
-        // Re-pin R0a (finding E-13): at 927b9ce6 the run evaluated the ill-sorted MyStr hooks and
-        // reached `verdict(false)` beside `done` payloads that were byte-equal for the two different
-        // strings (the old two-reading bug). At 501f18b9 k-rust leaves `chrM` unevaluated
-        // (UnsupportedHook, `the evaluator did not reduce constructor-like arguments`), so no Bool
-        // verdict is formed and the `eqM` application stays in the state.
-        let mut equality_symbols = std::collections::BTreeSet::new();
-        for state in &equality_steps.states[0] {
-            k_rust::kore::walk::for_each_post_order(state, |node| {
-                if let Pattern::Application { symbol, .. } = node {
-                    equality_symbols.insert(symbol.name.clone());
-                }
-            });
+        // The sort's hook says what its values are: `MyStr [hook(STRING.String)]` is the finite
+        // sequences of code points, one value per string and different strings different values
+        // (kk:t405-hook-attribute D). k-rust reads the sort so since 599988d350 (FLOATBATCH,
+        // d8946b7fab): the STRING readers key on the hook, so `chrM`, `+M` and `==M`, hooked
+        // STRING.chr, concat and eq, are evaluated at MyStr as at String. `chrM(937)` is "Ω", one code point; `chrM(206) +M chrM(169)`
+        // is "Î©", two code points, whose numbers are the bytes of Ω's UTF-8. Two different
+        // strings: `done` holds two different values and `==M` is false.
+        //
+        // Finding E-13 (re-pin R0a) stays guarded. At 927b9ce6 the run reached `verdict(false)`
+        // beside `done` payloads that were byte-equal for these two strings (the two-reading bug:
+        // the code points 206, 169 read as the bytes of Ω). Each payload is pinned to its own
+        // string's UTF-8 storage, the two differ, and the verdict is false and never true. From
+        // 501f18b9 to 599988d350 k-rust left `chrM` unevaluated at MyStr and this test pinned the
+        // absence of a verdict.
+        let [_, done] = steps.states[0].as_slice() else {
+            panic!("step(0) takes one step: {:?}", steps.states[0]);
+        };
+        let omega = "\u{03a9}".as_bytes();
+        let two_points = "\u{00ce}\u{00a9}".as_bytes();
+        assert_ne!(omega, two_points);
+        assert!(contains_symbol(done, "Lbldone"));
+        assert!(contains_domain_value(done, "SortMyStr", omega));
+        assert!(contains_domain_value(done, "SortMyStr", two_points));
+        let [_, verdict] = equality_steps.states[0].as_slice() else {
+            panic!("step(1) takes one step: {:?}", equality_steps.states[0]);
+        };
+        assert!(contains_symbol(verdict, "Lblverdict"));
+        assert!(contains_domain_value(verdict, "SortBool", b"false"));
+        assert!(!contains_domain_value(verdict, "SortBool", b"true"));
+        for name in ["LblchrM", "LblconcatM", "LbleqM"] {
+            assert!(
+                !contains_symbol(done, name) && !contains_symbol(verdict, name),
+                "{name} is left unevaluated"
+            );
         }
-        assert!(equality_symbols.contains("LbleqM"), "{equality_symbols:?}");
-        assert!(equality_steps.states[0].iter().all(|state| {
-            !contains_domain_value(state, "SortBool", b"false")
-                && !contains_domain_value(state, "SortBool", b"true")
-        }));
+        // kink's side is unchanged by the evaluation: the `done(X, X)` probe against
+        // `done("Ω", "Î©")`, and the relations between the two payloads' storages, stay undecided,
+        // as before the evaluation. Undecided is sound (not decided absent); a decided equality of
+        // the two would be E-13 again, on kink's side.
         let path = paths_for(&side, &side, "MYSTR", &state, vec![]).remove(0);
         let spec = StepEventSpec {
             constructor: "probe".into(),

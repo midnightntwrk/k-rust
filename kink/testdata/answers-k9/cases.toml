@@ -81,7 +81,7 @@ run = true
 name = "nomodel"
 program = "native/controls/c22-bare-equals-conflict/kore-k.toml"
 constructor = "nomodel"
-pins = "a full entry id"
+pins = "the Set of full entry ids (NOMODELSET)"
 
 [[case]]
 name = "refused"

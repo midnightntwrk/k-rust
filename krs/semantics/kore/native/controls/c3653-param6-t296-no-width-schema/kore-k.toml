@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3653-param6-t296-no-width-schema.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   PARAM6: MINT.uvalue and MINT.and at instances of no width, mixed widths among them, their totality
+#   written by schemas alone.
+#   The text: SortInt hooked INT.Int; SortW declared with no attribute; Sort8 with nat{}("8"); SortMInt{W}
+#   hooked MINT.MInt; LblInt2MInt{W}(SortInt) : SortMInt{W} hooked MINT.integer and
+#   LbluvalueMInt{W}(SortMInt{W}) : SortInt hooked MINT.uvalue, as the library declares them
+#   (domains.md:2926, and uvalue's at {Width}), and the text's own LblandMInt{W1, W2}(SortMInt{W1},
+#   SortMInt{W2}) : SortMInt{W1} hooked MINT.and, each function{}() only; go, c (of SortInt and
+#   SortMInt{SortW}) and d are constructors, K-shaped (one value each, injective, apart, no junk); for each
+#   of the three hooks one one-value sentence, axiom{R, W} (axiom{R, W1, W2} for and), written with the
+#   symbol at its sort variables and no sentence at any instance; two rewrite axioms, go =>
+#   c(uvalueMInt{SortW}(Int2MInt{SortW}(5)), andMInt{SortW, Sort8}(Int2MInt{SortW}(5), 5p8)) and
+#   c(X, Y) => d, X and Y variables. No name is read.
+#   The facts. An axiom is stated of every instance of the sort variables it binds
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (3); kk:t195-ite-other-sort [ruling.kore], of a
+#   functional axiom with a sort variable: "it is stated of every instance"; kk:t823-mint-no-width (5);
+#   k-rust-a8's ruling of 2026-12-01 (1)). So each schema states one value at Int2MInt{SortW},
+#   uvalueMInt{SortW} and andMInt{SortW, Sort8}, each at every argument (introduction-to-matching-logic.tex:
+#   960-964).
+#   The widths and the instances. SortW writes no width (no numeral after Sort, no nat, no MInt literal at
+#   SortMInt{SortW}: kk:t823-mint-no-width (2)); Sort8 writes 8 (its name, its nat and 5p8 agree). Each
+#   instance has a place the library holds MInt{Width} at that is SortMInt{SortW}: Int2MInt{SortW}'s result,
+#   uvalueMInt{SortW}'s argument, andMInt{SortW, Sort8}'s first argument and result. andMInt's second place is
+#   SortMInt{Sort8}, of width 8: a mixed instance, which fails the test at SortW's places as an instance of
+#   one width does (t454 [ruling.kore] (2), (4)). So at each instance the signature test fails and the hook
+#   states nothing there (kk:t405-hook-attribute [ruling.kore] (2); t454 [ruling.kore] (2)): for
+#   Int2MInt, t823's own hook, t823 (3), (4); for uvalue and and, which t823 (9) leaves to their own
+#   entries, by that general test (k-rust-a8's ruling of 2026-12-01 for PARAM7 (1)). What is stated is then
+#   the text's own declaration, and here the text writes each application's totality: the three schemas.
+#   The values. Int2MInt{SortW}(5) is one element of SortMInt{SortW} (t823 (5)); uvalueMInt{SortW} of it is
+#   one integer, and andMInt{SortW, Sort8} of it and 5p8 one element of SortMInt{SortW}, none named
+#   (kk:t296-total-silent-hook (1), (3), (4): the hook's silence is silence about which value). The reading
+#   no-value would make the written schemas false at these instances (t296 (4)). Without the schemas the
+#   declarations state function{}() alone, and kk:t405-hook-attribute (14) would route uvalue and and to
+#   kk:t468-rand-uuid-results's point (decided rest); this control does not ask that.
+#   The step. go is go's left side; c at those two elements is one element (c's one-value axiom), so go
+#   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)). c(X, Y) => d applies at
+#   every c-term, whatever its arguments' elements are, so c of them steps to d alone, and d, apart from go
+#   and every c-term, is final (kk:t06-final-configuration). The end is {d}, settled with no default: it
+#   needs only that each application has exactly one value, not which.
+#   What this control tells. Before PARAM6 kore.k answered at uvalueMInt{SortW} as MINTWIDTH reads a passing
+#   instance (its argument no MInt literal: the hook's argument ticket), and andMInt{SortW, Sort8} failed
+#   msig's one-sort test (KK-WAVE0-S2-PARAM). The mutant t296-no-width-no-value-taken gives go's right side no
+#   value: go has no successor, {}. The mutant t454-schema-unread-taken reads no fact at an instance from
+#   the schemas: the three applications are then function applications whose value is unstated, residuals
+#   of unknown definedness (kk:t468-rand-uuid-results, decided rest), and go's successor c-term, so d, is
+#   reached only where they have values.
+
+[inputs]
+DEF = { "$file" = "c3653-param6-t296-no-width-schema.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3653-PARAM6-T296-NO-WIDTH-SCHEMA"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

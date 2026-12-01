@@ -26,4 +26,4 @@ equation at one element of S only would end at {c(a)} or {c(b)}.
 '''
 
 [[end]]
-nomodel = "kk:t191-eq-rhs-unbound-var"
+nomodel = ["kk:t191-eq-rhs-unbound-var"]

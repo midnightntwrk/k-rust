@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4000-hook-t524-log-string-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4000-HOOK-T524-LOG-STRING-REST"
+argument = '''
+c1121's IO.logString declared in an object text without its one-value fact (HOOK, 2026-12-01).
+The text: K declared by that name, with no constructor; String declared with hook{}("STRING.String");
+constructors go and c(K), K-shaped (one value each, injective, apart, no junk); lg declared with
+hook{}("IO.logString") at (String) : K, K's signature for #log (domains.md:2678), function{}() and
+neither total{}() nor a functional axiom; and the one rewrite axiom go => c(lg("hello")), the string a
+\dv of String. No name is read but SortK{} (kk:t453-k-kitem-sort-hooks).
+The value of lg("hello"). K's text states no value of #log at any string (kk:t524-io-log-string: its
+paragraph says how a string is logged, an effect; .K is stated of #logToFile and #trace, not of #log),
+so the hook attribute adds no sentence at any argument (kk:t405-hook-attribute A, [ruling.kore] (2)).
+Here, unlike K's own declaration, the text does not declare lg total: function{}() gives at most one
+value at each argument (kk:t405-hook-attribute (5)), and no sentence of the text says lg("hello") has
+one. Whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14); the
+brief's existence before unnamed: a hook's result is an existing unnamed value only where the text
+itself declares it total), which the registry decides rest (row random-and-uuid-results): in each
+model lg("hello") is one K or nothing, which one unstated, so the application is a residual of
+unknown definedness.
+The step. go's one rewrite axiom has no requires and no competitor. Its right side c(lg("hello"))
+denotes one element where lg("hello") has a value and nothing where it has none; under rest the run
+does not decide which, and the residual stands in the final as written: c(lg("hello")) is go's one
+successor in each model where it denotes, and no axiom rewrites it (kk:t06-final-configuration). So
+the strict end is open on t468, and the end under its decided default is {c(lg("hello"))}.
+What this control tells. Under t468's closure-none (no value), go's rule gives go no successor, {}
+(t468-closure-none-taken-logstring). Against c1121, where the one-value fact is written and the end is
+the unnamed application, it pins that kore.k reads the text's own declaration, not K's.
+'''
+
+[[end]]
+open = "kk:t468-rand-uuid-results"
+
+[default_end]
+finals = ['Lblc{}(Lbllg{}(\dv{SortString{}}("hello")))']
+defaults = { random-and-uuid-results = "rest" }

@@ -28,4 +28,4 @@ an element variable would end at {c}, and one that read it at its non-empty sets
 '''
 
 [[end]]
-nomodel = "kk:t91-set-variable-lemmas"
+nomodel = ["kk:t91-set-variable-lemmas"]

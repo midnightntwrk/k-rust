@@ -33,4 +33,4 @@ KK-NOMODEL-BESIDE-TICKET (native/TICKETS.toml; control c2206-worseev-t12-default
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

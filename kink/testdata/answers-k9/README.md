@@ -25,7 +25,7 @@ No record is copied here: the test reads the committed records, so a copy could 
   The compact printer is chosen because its bytes depend on the term alone: a pretty printer's line breaks depend on a width, which a second printer would have to reproduce.
 - `refused`: `null` for a final record. For a rejected record, `end` (the declared refused end the record names), `reason_kore` (the reason read by `KEnds::reason_reading` and `EndMatcher::read_reason`, in its normal form, its collections ordered, printed by the compact printer), `reason_k` (its KAST print) and `canonical` (kink's canonical refused document, `read_refusal_of`, the one kink.lock holds; a display, cut at kink's value cap).
   Lean targets the pair (`end`, `reason_kore`).
-- `answer`: the answer in SCHEMA 2.3's end vocabulary: `{"finals": [..]}` (each final as object KORE, in `cell_kore`'s order), `{"open": [..]}`, `{"nomodel": ..}`, `{"refused": ..}` or `{"unsupported": ..}`, ids and tickets as their full strings.
+- `answer`: the answer in SCHEMA 2.3's end vocabulary: `{"finals": [..]}` (each final as object KORE, in `cell_kore`'s order), `{"open": [..]}`, `{"nomodel": [..]}` (the Set of the entries' full ids, in the canonical pattern's order, as `open`'s), `{"refused": ..}` or `{"unsupported": ..}`, ids and tickets as their full strings.
   A final's object KORE is the final's yield through kore.k's program grammar (krs-unparse, `Mode::Program`), parsed and printed by k-rust-kore.
 - `checked_against_run`: `true` on the cases `cases.toml` marks `run` (below); absent elsewhere.
 

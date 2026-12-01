@@ -41,5 +41,5 @@ that mutant.
 open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-nomodel = "kk:t710-ctor-terms-finite"
+nomodel = ["kk:t710-ctor-terms-finite"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }

@@ -22,7 +22,7 @@ from test_check_nomodel import CASE, FINAL, OTHER, TARGET, case_entry, text_entr
 
 
 def nomodel_of(hid):
-    return {'kore': {'end': {'nomodel': hid}}}
+    return {'kore': {'end': {'nomodel': [hid]}}}
 
 
 class AliasReadingId(unittest.TestCase):
@@ -56,12 +56,12 @@ class AliasReadingId(unittest.TestCase):
                    'reading[0].kore.end.nomodel: kk:t99-absent#first names no entry by its full id')
 
     def test_a_strict_end_naming_a_reading_id_is_refused(self):
-        self.fails(case_entry({'finals': [FINAL]}, end={'nomodel': f'kk:{TARGET}#first'}),
+        self.fails(case_entry({'finals': [FINAL]}, end={'nomodel': [f'kk:{TARGET}#first']}),
                    f'ruling.kore.end.nomodel: kk:{TARGET}#first is a reading id, and the end is not under '
                    'that reading: a strict or default-mode end names an entry')
 
     def test_a_strict_end_naming_the_case_reading_is_refused(self):
-        self.fails(case_entry({'finals': [FINAL]}, end={'nomodel': f'kk:{CASE}#blocks'}),
+        self.fails(case_entry({'finals': [FINAL]}, end={'nomodel': [f'kk:{CASE}#blocks']}),
                    f'ruling.kore.end.nomodel: kk:{CASE}#blocks is a reading id')
 
 
@@ -73,7 +73,7 @@ class ReadingOwnId(unittest.TestCase):
     def faults(self, hid):
         e = text_entry(TARGET)
         e['ruling']['kore'] = {'end': {'open': f'kk:{TARGET}'}}
-        e['reading'][0]['kore'] = {'end': {'nomodel': hid}}
+        e['reading'][0]['kore'] = {'end': {'nomodel': [hid]}}
         # the faults of its nomodel alone (the placeholder entry's text is no KORE text, a fault
         # of its own)
         return [f for f in check.reading_end_faults(e, '/nonexistent/texts/' + TARGET, self.INDEX)

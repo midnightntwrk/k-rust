@@ -103,6 +103,23 @@ class Check(unittest.TestCase):
                                        {'c999-other': 'KK-FIXTURE'})
         self.assertTrue(any('no mutant takes another reading' in f for f in out['faults']), out)
 
+    def test_recorded_no_mutation_where_every_other_reading_is_unmutated(self):
+        decided = dict(DECIDED, lone={'entry': 't92', 'point': 't92', 'readings': ['d'], 'policy': False})
+        takers = {**TAKERS, ('t92', 'd'): [], ('t92', 'lfp'): [], ('t92', 'rest'): []}
+        both = {('t92', 'lfp'), ('t92', 'rest')}
+        out = check.end_defaults_check({CTRL: ctrl({'lone': 'd'})}, decided, takers, {}, KNOWN, MUTANTS,
+                                       None, both)
+        self.assertEqual(out['faults'], [])
+        self.assertIn((CTRL, 'lone', check.END_UNMUTATED), self.statuses(out))
+        # one other reading unrecorded leaves the fault
+        out = check.end_defaults_check({CTRL: ctrl({'lone': 'd'})}, decided, takers, {}, KNOWN, MUTANTS,
+                                       None, {('t92', 'lfp')})
+        self.assertTrue(any('no mutant takes another reading' in f for f in out['faults']), out)
+        # a point with no other reading at all is no record either
+        out = check.end_defaults_check({CTRL: ctrl({'lone': 'd'})}, decided, TAKERS, {}, KNOWN, MUTANTS,
+                                       None, both)
+        self.assertTrue(any('no mutant takes another reading' in f for f in out['faults']), out)
+
     def test_a_policy_pick_rests_on_the_other_readings(self):
         # pick-a's alternatives are pick-b's and rest's mutants, never pick-a's own
         out = self.run_check({CTRL: ctrl({'pol-param': 'pick-a'})},

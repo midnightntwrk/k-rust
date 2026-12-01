@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3974-bytesend-t495-b2i-sign-part.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B hooked BYTES.Bytes, N hooked INT.Int, plain sorts E and G; BE declared with the
+#   id and symbol'Kywd' kompile writes for it (domains.md:2044); sg at G with Signed's symbol'Kywd'
+#   (domains.md:2054) and the id Lblsg, which names none of BYTES' constants; i2b hooked
+#   BYTES.int2bytes and b2i hooked BYTES.bytes2int, function and total; the one-value axioms of go,
+#   every c-term and the two constants; the apart axiom \not(\and(go, c(X0))); and
+#   go => c(b2i(i2b(1, 255, BE), BE, sg)). The run starts at go.
+#   i2b(1, 255, BE) is the one byte 255 (kk:t180-int2bytes-length, settled). sg's two marks part:
+#   kk:t790-hook-constant-recognition's point, unsettled. Under by-kywd sg is Signed and b2i reads the
+#   byte ff as -1 in two's complement (domains.md:2059-2063); under t790's rest the application has no
+#   stated value. Under by-id (the registry's decided default, hook-constant-recognition) sg is a value
+#   outside BYTES' constants, kk:t495-bytes-foreign-enum-value's point, unsettled: under closed-sort a
+#   definition that adds a value to Signedness is outside the text; under rest the conversion's one
+#   value at sg is stated only where module BYTES's equations reach it, which they do not here; under
+#   described (the registry's decided default, bytes-conversion-added-enum-constructor) sg is treated
+#   as Signed or as Unsigned, the same at every conversion, the text not saying which (t495 (5)), so the
+#   value is -1 in some interpretations and 255 in others. The strict end is open on t790 and t495.
+#   The end under the defaults. b2i(<ff>, BE, sg) is exactly one value in each interpretation, which
+#   K's text states exists (the conversion at either constant has one), and which of -1 and 255 no
+#   sentence names: the pattern denotes that one value in every interpretation, so go's one successor
+#   is the one element c of it denotes (kk:t02-step-successors [ruling.kore] (2), (3)), final by the
+#   apart axiom (kk:t06-final-configuration), and no rule inspects which element it is: the end holds
+#   the unnamed application (../../SCHEMA.md 2.3, "A value the text names none of"). Its first argument
+#   is the Bytes value <ff>, written as its \dv (kk:t835-bytes-end-written-form, settled), which denotes
+#   what i2b(1, 255, BE) denotes: the finals [Lblc{}(Lblb2i{}(\dv{SortB{}}("\xff"),
+#   LblbigEndianBytes{}(), Lblsg{}()))], below.
+#   What this control tells. t495-one-treatment-taken reads sg as Signed and gives {c(-1)}, a value
+#   against the unnamed application; t790-by-kywd-taken gives the same.
+
+[inputs]
+DEF = { "$file" = "c3974-bytesend-t495-b2i-sign-part.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3974-BYTESEND-T495-B2I-SIGN-PART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb2i\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\xff\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"LblbigEndianBytes\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblsg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

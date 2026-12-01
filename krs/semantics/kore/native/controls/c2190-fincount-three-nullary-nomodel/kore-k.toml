@@ -41,4 +41,4 @@ MODULE = "C2190-FINCOUNT-THREE-NULLARY-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")))" } }]

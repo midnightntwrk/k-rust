@@ -25,6 +25,7 @@ import {
   koreSentenceAttributeStringNative,
   koreSentenceLocationNative,
   koreSentencesEqualNative,
+  krustNomodelTermNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
   parseKoreDefinitionNative,
@@ -990,6 +991,11 @@ export interface ExecutionLeaf {
   stops?: number
   /** Every arrival at a stop this leaf's path passed, present only for an in-process execution with a stop condition, which these bindings do not offer; 'stop-undecided' likewise. */
   arrivals?: number
+  /**
+   * The first collection value the leaf's state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionCandidate {
@@ -998,6 +1004,8 @@ export interface ExecutionCandidate {
   label?: string
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the candidate's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionRemainder {
@@ -1005,6 +1013,8 @@ export interface ExecutionRemainder {
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the remainder's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionResult {
@@ -1610,6 +1620,24 @@ export interface SearchState {
   trace: BackendTraceEntry[]
   branch?: TransitionId[]
   observations?: ObservationEvent[]
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
+}
+
+/**
+ * A reported state holds a value of the collection sort `sort` whose writing needs `role`,
+ * which no symbol of the signature plays (a symbol plays a role only by the role's hook,
+ * `entry` = `kk:t794-collection-sort-keys`). The state's KORE writes the value with the plain
+ * symbol the sort's key names for the role, which states another value.
+ */
+export interface UnwritableMark {
+  /** The collection sort, as KORE text. */
+  sort: string
+  role: 'unit' | 'element' | 'concat'
+  entry: string
 }
 
 export interface PathWitness {
@@ -1622,6 +1650,8 @@ export interface PathWitness {
   depth: number
   trace: BackendTraceEntry[]
   observations?: ObservationEvent[]
+  /** As `SearchState.unwritable`. */
+  unwritable?: UnwritableMark
 }
 
 export type BuiltinFailure =
@@ -3088,6 +3118,17 @@ export function kastToken(text: string, sort: string): Kast {
 }
 
 /**
+ * kore.k's answer `nomodel(S)` of a theory with no model, `S` the K `Set` of the catalogue entries'
+ * full ids `entries` (a nomodel record's `reasons`, by their `value`s), built by k-rust's one
+ * builder (`k_rust::direct_answer::nomodel_term`): a function of the set, so the ids' order and
+ * repetitions do not change it. Print it with `printKast`. Throws for an empty `entries`: a theory
+ * has no model by at least one ruling.
+ */
+export function nomodelTerm(entries: string[]): Kast {
+  return JSON.parse(krustNomodelTermNative(entries)) as Kast
+}
+
+/**
  * The value a K `String` token denotes: its text's quotes removed and each escape decoded by
  * k-rust's decoder of K's `String` literals (`\"`, `\\`, `\n`, `\x41`, `é`, an octal `\101`,
  * ...), so a caller never unquotes a token itself. The token's sort must be K's `String`; a term
@@ -3518,7 +3559,8 @@ export interface ExpectedEnd {
   assignment: Record<string, string> | null
   kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
-   * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
+   * An open end's ids in written order (a single string is one id); the ids of `nomodel`, a set
+   * of entry ids (a singleton included), sorted by code point, each once; the one id of
    * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
    * none for `finals`.
    */

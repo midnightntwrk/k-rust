@@ -27,12 +27,10 @@
 # unparsekore-results (kk:t741-kreflection-unparsekore, decided any-member by KCore's rel64) is no
 # longer owed (kdt741print): kore.k section 11, PRINTKORE, computes it (rule
 # t741-unparsekore-any-member), and DEFAULTS.toml cites that label.
-# bytes-conversion-added-enum-constructor (kk:t495-bytes-foreign-enum-value, default described):
-# default not computed: KK-WAVE0-S2-BYTES-ENUM. kore.k's unlabelled int2bytes and b2iVal rules
-# (BYTESSLICE) answer that ticket where an Endianness or Signedness value is none of BYTES'
-# constructors; a rule that answers a ticket does not compute the default (k-rust-a8's ruling 1,
-# 2026-11-30), so no DEFAULTS.toml row cites the point and no class here fits it: it stays owed,
-# a decided row with no citation, until kore.k carries the described value (one of two).
+# bytes-conversion-added-enum-constructor (kk:t495-bytes-foreign-enum-value, default described) is
+# no longer owed (SMALLI2): kore.k BYTESSLICE computes it at a constant whose id names none of
+# BYTES' constants (rules t495-int2bytes-described and t495-bytes2int-described), and DEFAULTS.toml
+# cites those labels.
 
 # --- frontend --------------------------------------------------------------------------------
 
@@ -64,12 +62,12 @@ reason = "A lexer point of K's text: whether K's own lexemes are in view at a li
 [[exempt]]
 parameter = "claim-without-path-attribute"
 class = "frontend"
-reason = "The modality of a K claim with neither one-path nor all-path is chosen where the frontend translates the claim: the KORE it writes carries the modality by the alias's name, weakAlwaysFinally (kk:t230-claim-reading [ruling.kore] (1)), so the written sentence holds no choice. kore.k reads no claim (a claim sentence answers KK-WAVE0-S2-CLAIM), and kompile rejects the text (kk:t230-claim-reading [text].kompile)."
+reason = "The modality of a K claim with neither one-path nor all-path is chosen where the frontend translates the claim: the KORE it writes carries the modality by the alias's name, weakAlwaysFinally (kk:t230-claim-reading [ruling.kore] (1)), so the written sentence holds no choice. kore.k reads a claim as no axiom of the theory and reads nothing inside it (kk:t692-claim-sentence (2); KK-WAVE0-S2-CLAIM before CLAIM), and kompile rejects the text (kk:t230-claim-reading [text].kompile)."
 
 [[exempt]]
 parameter = "claim-unmentioned-counter"
 class = "frontend"
-reason = "What a K claim states of a cell it does not mention is chosen where the frontend completes the claim's cells: the KORE it writes binds the right side's counter by an \\exists inside the right side (kk:t230-claim-reading [ruling.kore] (3)), so the written sentence holds no choice. kore.k reads no claim (a claim sentence answers KK-WAVE0-S2-CLAIM), and kompile rejects the text (kk:t230-claim-reading [text].kompile)."
+reason = "What a K claim states of a cell it does not mention is chosen where the frontend completes the claim's cells: the KORE it writes binds the right side's counter by an \\exists inside the right side (kk:t230-claim-reading [ruling.kore] (3)), so the written sentence holds no choice. kore.k reads a claim as no axiom of the theory and reads nothing inside it (kk:t692-claim-sentence (2); KK-WAVE0-S2-CLAIM before CLAIM), and kompile rejects the text (kk:t230-claim-reading [text].kompile)."
 
 [[exempt]]
 parameter = "start-counter"

@@ -112,5 +112,5 @@ end is open on t396, t400 and t710.
 open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-nomodel = "kk:t710-ctor-terms-finite"
+nomodel = ["kk:t710-ctor-terms-finite"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value", constructor-terms-finite = "generated" }
