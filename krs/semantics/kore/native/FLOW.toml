@@ -817,6 +817,22 @@ reason = "t537 makes Rat2Float the one float of the format nearest the rational,
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c1565-float-pow-negative-base/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t826-float-pow-negative-base"
+ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+reason = "t826 (settled) makes F ^Float G at a negative base and a positive integer exponent the real power f^g where it is a datum: the end is c(-8.0); kore.k's ^Float domain (fGapDom) is still t535's, both operands positive, so it answers the unread-point ticket; then the host ticket of FLOAT.pow until krust evaluates it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t827-rat2float-nonpositive-denominator"
+ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at the pair's quotient: 1 / -2 is -1/2, the end c(-0.5); kore.k's fR2f admits a positive denominator only, so it answers the unread-point ticket; then the host ticket of FLOAT.rat2float until krust evaluates it"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c1310-float-rat2float-tie/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t537-rat2float-nearest"
