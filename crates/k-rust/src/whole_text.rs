@@ -59,6 +59,11 @@ pub enum UndecidedForm {
     /// An executable equation at an evaluated hook, one of whose pairs with the hook's written
     /// meaning is not shown to join.
     HookNotJoined,
+    /// [`Self::HookNotJoined`] at an equation ranked below another equation of its symbol (a
+    /// greater priority number): its sentence holds only where no equation of a smaller number
+    /// applies (kk:t12-eq-priority-owise [ruling.kore]), which the hook pairs do not read, so the
+    /// unjoined pair may show only the written form false, as at c1994.
+    HookNotJoinedRanked,
     /// An executable equation at an evaluated hook with no written meaning in the text.
     HookUnmodelled,
     /// A simplification or ceil equation at a hooked symbol: paired by no check.
@@ -66,6 +71,11 @@ pub enum UndecidedForm {
     /// An algebraic sentence at a LIST, SET or MAP concatenation that is none of
     /// kk:t34-collection-values [ruling.kore] (2)(b)'s sentences.
     CollectionLaw,
+    /// `concat(A, A) = A` at a SET or MAP concatenation that no erratum's ruling leaves out (the
+    /// cell collection's, at c131): false of the hook where `A` is not empty
+    /// (kk:t35-set-concat-overlap), but whether kk:t35's erratum leaves it out of the theory as
+    /// it does the library SET's is a8's to rule.
+    CollectionIdempotence,
     /// An algebraic sentence at a hooked symbol that is no collection concatenation.
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
@@ -88,7 +98,11 @@ impl UndecidedForm {
             | Self::HookUnmodelled
             | Self::CollectionLaw
             | Self::NoJunkApart => true,
-            Self::HookNeverPaired | Self::HookAlgebraic | Self::NoJunkUnlisted => false,
+            Self::HookNotJoinedRanked
+            | Self::HookNeverPaired
+            | Self::CollectionIdempotence
+            | Self::HookAlgebraic
+            | Self::NoJunkUnlisted => false,
         }
     }
 
@@ -96,10 +110,11 @@ impl UndecidedForm {
     #[must_use]
     pub const fn ticket(self) -> &'static str {
         match self {
-            Self::HookNotJoined | Self::HookUnmodelled | Self::HookNeverPaired => {
-                crate::direct_answer::tickets::HOOK_SENTENCE
-            }
-            Self::CollectionLaw | Self::HookAlgebraic => {
+            Self::HookNotJoined
+            | Self::HookNotJoinedRanked
+            | Self::HookUnmodelled
+            | Self::HookNeverPaired => crate::direct_answer::tickets::HOOK_SENTENCE,
+            Self::CollectionLaw | Self::CollectionIdempotence | Self::HookAlgebraic => {
                 crate::direct_answer::tickets::COLLECTION_SENTENCE
             }
             Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -111,9 +126,11 @@ impl UndecidedForm {
     pub const fn name(self) -> &'static str {
         match self {
             Self::HookNotJoined => "hook-not-joined",
+            Self::HookNotJoinedRanked => "hook-not-joined-ranked",
             Self::HookUnmodelled => "hook-unmodelled",
             Self::HookNeverPaired => "hook-never-paired",
             Self::CollectionLaw => "collection-law",
+            Self::CollectionIdempotence => "collection-idempotence",
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
@@ -234,18 +251,35 @@ fn hook_sentences(
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<UndecidedSentence> {
     let mut found = Vec::new();
+    // The least priority number among the function equations of each symbol.
+    let mut least_number = BTreeMap::<&str, u64>::new();
+    for axiom in loaded.classified_axioms() {
+        if let ClassifiedAxiom::Function {
+            lhs, attributes, ..
+        } = axiom
+            && let Some(symbol) = root_symbol(lhs)
+        {
+            let least = least_number.entry(symbol).or_insert(attributes.priority);
+            *least = (*least).min(attributes.priority);
+        }
+    }
     let claims = loaded.value_claims_in_scope(CheckScope::All);
     for pair in claims.unjoined() {
-        let form = if pair.hook.is_some() {
+        let symbol = match pair.first.lhs.kind() {
+            TermKind::Application { symbol, .. } => symbol.name.to_string(),
+            _ => "?".to_owned(),
+        };
+        let ranked = least_number
+            .get(symbol.as_str())
+            .is_some_and(|least| *least < pair.first.attributes.priority);
+        let form = if pair.hook.is_some() && ranked {
+            UndecidedForm::HookNotJoinedRanked
+        } else if pair.hook.is_some() {
             UndecidedForm::HookNotJoined
         } else if matches!(pair.reason, UnjoinedReason::UnmodelledHook(_)) {
             UndecidedForm::HookUnmodelled
         } else {
             continue;
-        };
-        let symbol = match pair.first.lhs.kind() {
-            TermKind::Application { symbol, .. } => symbol.name.to_string(),
-            _ => "?".to_owned(),
         };
         let hook = match &pair.reason {
             UnjoinedReason::UnmodelledHook(hook) => hook.to_string(),
@@ -357,7 +391,11 @@ fn algebraic_sentences(
                     {
                         continue;
                     }
-                    UndecidedForm::CollectionLaw
+                    if commutes && is_idempotence(root, left, right) {
+                        UndecidedForm::CollectionIdempotence
+                    } else {
+                        UndecidedForm::CollectionLaw
+                    }
                 }
                 None => UndecidedForm::HookAlgebraic,
             };
@@ -372,6 +410,20 @@ fn algebraic_sentences(
         }
     }
     found
+}
+
+/// Whether `left = right` is `concat(A, A) = A`, in either orientation, `A` one element variable.
+fn is_idempotence(concat: &str, left: &Pattern, right: &Pattern) -> bool {
+    let one = |application: &Pattern, variable: &Pattern| {
+        let Pattern::Variable(variable) = variable else {
+            return false;
+        };
+        matches!(application, Pattern::Application { symbol, arguments }
+            if symbol.name == concat
+                && matches!(arguments.as_slice(), [Pattern::Variable(a), Pattern::Variable(b)]
+                    if a == variable && b == variable))
+    };
+    one(left, right) || one(right, left)
 }
 
 /// Whether `left = right` is one of kk:t34-collection-values [ruling.kore] (2)(b)'s sentences at

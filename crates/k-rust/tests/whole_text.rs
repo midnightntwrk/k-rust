@@ -128,6 +128,26 @@ fn a_hook_sentence_true_of_the_hook_leaves_the_finals() {
     finals_stand("c1841-hookeqb-t193-bool-eq-true");
 }
 
+/// A hook pair not joined at an equation ranked below another of its symbol (c1994: and(_, _) =
+/// false at priority 50 beside and(true, Y) = Y at 40) is measured, not refused: the pair reads
+/// the written form, which the priority restricts, so the end's finals c(true) stand. The cause:
+/// the form found is the ranked one, not the refused one.
+#[test]
+fn an_unjoined_hook_equation_ranked_below_another_leaves_the_finals() {
+    let name = "c1994-kdrankbool-hook-eq-ranked";
+    let inputs = control(name);
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert!(
+        forms.contains(&UndecidedForm::HookNotJoinedRanked),
+        "{forms:?}"
+    );
+    assert!(!forms.contains(&UndecidedForm::HookNotJoined), "{forms:?}");
+    finals_stand(name);
+}
+
 /// LIST sentences of the text's own carrying `unit{}()` or `assoc{}()` that are none of the laws
 /// the hook gives (right side the unit, or the variables permuted): the load does not read them.
 #[test]
@@ -156,11 +176,12 @@ fn a_collection_law_of_the_hooks_form_leaves_the_finals() {
 /// the generators supply the elements is a count krust does not make.
 #[test]
 fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_is_refused() {
-    refuses(
+    for name in [
         "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-        UndecidedForm::NoJunkApart,
-        tickets::NOJUNK_COUNT,
-    );
+        "c3982-condnfgaps-ng-nojunk-three-apart-nomodel",
+    ] {
+        refuses(name, UndecidedForm::NoJunkApart, tickets::NOJUNK_COUNT);
+    }
 }
 
 /// The contrast: c3573's text without the third sort's sentences (c3570), whose no-junk
