@@ -2136,6 +2136,20 @@ impl<'a> Matcher<'a> {
                 }
                 return self.conclude_past_overloads(Ok(()), move || pairs);
             }
+            // A free constructor against a function or `anywhere{}()` application at which no
+            // equation applies, outside kk:t818-kore-anywhere-apart's scope (its (7)), is apart
+            // by no sentence (`unvalued_head_clash`). Below the decomposition the problem is
+            // undecided in every reading of the family: where its reading gives the injectivity
+            // the match rests on that unstated apartness, and where it does not the two
+            // applications may meet at other arguments, which nothing decides either. So no
+            // reading is asked or recorded, and the problem is not handed to a solver as a
+            // tentative remainder: it names the fact no sentence states.
+            if let Some(fact) = self.unvalued_clash.take() {
+                return (
+                    MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
+                    Bindings::Forced,
+                );
+            }
             self.tentative_arguments = true;
         }
         self.conclude_past_overloads(result, original)

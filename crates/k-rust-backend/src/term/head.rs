@@ -1411,8 +1411,9 @@ pub enum UnvaluedHead {
     /// An `anywhere{}()` symbol (kk:t490: the declaration's attribute adds nothing) where no
     /// equation applies, outside kk:t818-kore-anywhere-apart's scope
     /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
-    /// axiom attribute `anywhere{}()`, or one with a requires clause, or it carries
-    /// `constructor{}()`): no sentence states its value apart from the constructor's. Ticket
+    /// axiom attribute `anywhere{}()`, or one with a requires clause, or one whose sides apply a
+    /// symbol with an algebraic or overload attribute, or it carries `constructor{}()`): no
+    /// sentence states its value apart from the constructor's. Ticket
     /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
     UnstatedAnywhereApartness,
 }

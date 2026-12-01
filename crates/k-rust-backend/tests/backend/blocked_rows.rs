@@ -761,6 +761,124 @@ fn an_anywhere_production_clash_below_an_overloaded_decomposition_is_refuted_by_
     );
 }
 
+/// [`overload_family_text`] closed under meets, with the constructor `two` of `SortInt` and the
+/// production `wrap(Exp)` of `SortInt`, which carries neither `function{}()` nor
+/// `constructor{}()` and heads the equation `wrap(done()) = wrap(argument)` carrying the axiom
+/// attribute `anywhere{}()`, with no requires clause. Whether the equation is one
+/// kk:t818-kore-anywhere-apart's readings speak of turns on `argument` alone: its (7) states the
+/// readings of anywhere equations "whose two sides are built from" symbols "with no assoc,
+/// comm, idem, unit or overload attribute" and variables, and `m` of the family is named by an
+/// overload attribute where `c` is not.
+fn overload_family_with_anywhere_equation_to(argument: &str) -> BackendDefinition {
+    overload_family_text_with(
+        true,
+        &format!(
+            r#"
+  symbol two{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol wrap{{}}(SortExp{{}}) : SortInt{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortInt{{}}, \equals{{SortInt{{}}, R}}(V:SortInt{{}}, wrap{{}}(X:SortExp{{}}))) []
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, done{{}}()), \top{{R}}())),
+      \equals{{SortInt{{}}, R}}(wrap{{}}(X0:SortExp{{}}), \and{{SortInt{{}}}}(wrap{{}}({argument}), \top{{SortInt{{}}}}()))
+  ) [label{{}}("collapse"), anywhere{{}}()]
+"#
+        ),
+    )
+}
+
+/// kk:t818-kore-anywhere-apart's row is read only within its (7)'s words. The pattern
+/// `m(two(), Y)` against `m(wrap(c()), one())`, below a decomposition of the overloaded `m`
+/// (kk:t407-overload-uncovered), and the pair `two()` against `wrap(c())` alone, on two texts
+/// that differ only in the right side of `wrap`'s anywhere equation
+/// ([`overload_family_with_anywhere_equation_to`]).
+///
+/// Inside (7) (`wrap(done()) = wrap(c())`, every symbol of the sides free of those attributes)
+/// the row decides the pair: a default scope refutes, recording
+/// `congruence-apart` and, below the decomposition, the family's `overload-equal`; a strict
+/// scope stops at the family's row. Just outside (7) (`wrap(done()) = wrap(m(one(), one()))`,
+/// `m` named by an overload attribute) no entry states the pair apart: the match is undecided for
+/// that unstated apartness, naming `wrap`, `two` and the ticket
+/// (`UnstatedAnywhereApartness`), in every mode, with no reading recorded and no point opened,
+/// both alone and below the decomposition, where it is neither refuted nor handed to a solver.
+#[test]
+fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
+    let unstated = |result: &MatchResult| {
+        matches!(
+            result,
+            MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedFact(
+                k_rust_backend::matching::MissingFact::Apartness {
+                    head,
+                    ground: k_rust_backend::term::head::UnvaluedHead::UnstatedAnywhereApartness,
+                    constructor,
+                }
+            )) if &**head == "wrap" && &**constructor == "two"
+        )
+    };
+    for (argument, in_scope) in [("c{}()", true), ("m{}(one{}(), one{}())", false)] {
+        let definition = overload_family_with_anywhere_equation_to(argument);
+        let matching = |pattern: &str, subject: &str| {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, pattern),
+                &internal_term(&definition, subject),
+            )
+        };
+        let nested = || matching("m{}(two{}(), Y:SortInt{})", "m{}(wrap{}(c{}()), one{}())");
+        let alone = || matching("two{}()", "wrap{}(c{}())");
+
+        if in_scope {
+            let open = alone();
+            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = alone();
+                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+                assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                let refuted = nested();
+                assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+                assert_eq!(
+                    scope.readings(),
+                    [crate::support::CONGRUENCE_APART, OVERLOAD_EQUAL]
+                );
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                let result = nested();
+                assert!(
+                    matches!(result, MatchResult::Indeterminate { .. }),
+                    "{result:?}"
+                );
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS))
+                );
+            }
+            continue;
+        }
+
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            for work in [&alone as &dyn Fn() -> MatchResult, &nested] {
+                let scope = ReadingScope::enter(mode);
+                let result = work();
+                assert!(unstated(&result), "{mode:?}: {result:?}");
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "{mode:?}"
+                );
+            }
+        }
+        let unscoped_alone = alone();
+        assert!(unstated(&unscoped_alone), "{unscoped_alone:?}");
+        let unscoped_nested = nested();
+        assert!(unstated(&unscoped_nested), "{unscoped_nested:?}");
+    }
+}
+
 /// The reading `overload-covered-arguments#overload-equal`.
 const COVERED_OVERLOAD_EQUAL: ParameterReading = ParameterReading {
     parameter: "overload-covered-arguments",
