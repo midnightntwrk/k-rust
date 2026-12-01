@@ -606,6 +606,38 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t03's undefined-rhs-does-not-block and t13's decided default rest the end is two finals, q(f(c)), its definedness carried, and go under the negation of f(c)'s definedness (end.toml's argument); kore.k writes no such condition and answers KK-EQ-SILENT at go's step"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1935-two-tickets-unsplit/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "under t400's decided default one-value the end is four conditioned finals, T = g(f(c)) and a each cut by g(b) and by the bound h(X), split on whether T meets g(b) and whether it meets h's instances (end.toml's argument, c26's shape); kore.k splits on a left side with a variable only where it is the one open verdict, so it splits on neither and answers the lesser ticket KK-EQ-SILENT"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c402-setvar-rhs-both-sides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
+cites = "kk:t411-rewrite-free-set-variable"
+ticket = "KK-SETVAR-RHS"
+reason = "under t411's decided default model-condition the closure admits a cross step a(z) to b(m) at {z, m} that the text does not fix, so two models alike in every pattern without \\next have different finals: undetermined by t423 (7) (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c403-setvar-rhs-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
+cites = "kk:t91-set-variable-lemmas"
+ticket = "KK-SETVAR-RHS"
+reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's range including the empty set (t91), where it asks a's element for a successor in no set: the text has no model under every reading (end.toml's argument); kore.k does not read a set variable free in a right side and answers KK-SETVAR-RHS"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-TOTAL-ATTR"
+reason = "h(go) is one element by t465 (settled), so no ticket is the end, and under the decided defaults one-value and injectivity-unless-equated the text has no model, nomodel(kk:t12-eq-priority-owise) (end.toml's argument); kore.k answers KK-EQ-TOTAL-ATTR at h(go) and keeps it beside a t12 no model (rule worseev-other-id-not-text)"
+
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
 # (while_waived). KDADDLIT dropped both: kk:t815-dv-outside-domain's decided default no-sentence
