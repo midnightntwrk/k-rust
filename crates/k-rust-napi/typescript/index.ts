@@ -25,6 +25,7 @@ import {
   koreSentenceAttributeStringNative,
   koreSentenceLocationNative,
   koreSentencesEqualNative,
+  krustNomodelTermNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
   parseKoreDefinitionNative,
@@ -3085,6 +3086,17 @@ export function kastApply(label: string, args: Kast[]): Kast {
 /** The token `text` of the K sort `sort` (`KoreId`, `Map`), built by the binding. */
 export function kastToken(text: string, sort: string): Kast {
   return JSON.parse(kastTokenNative(text, sort)) as Kast
+}
+
+/**
+ * kore.k's answer `nomodel(S)` of a theory with no model, `S` the K `Set` of the catalogue entries'
+ * full ids `entries` (a nomodel record's `reasons`, by their `value`s), built by k-rust's one
+ * builder (`k_rust::direct_answer::nomodel_term`): a function of the set, so the ids' order and
+ * repetitions do not change it. Print it with `printKast`. Throws for an empty `entries`: a theory
+ * has no model by at least one ruling.
+ */
+export function nomodelTerm(entries: string[]): Kast {
+  return JSON.parse(krustNomodelTermNative(entries)) as Kast
 }
 
 /**

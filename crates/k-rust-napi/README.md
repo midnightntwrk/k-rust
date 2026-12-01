@@ -370,6 +370,13 @@ names no open point or no reading of it, an entry of several points named withou
 readings of one point) throws. Every search's options take the same list as `readings`, a
 pattern search's included.
 
+`krustNomodelTermNative(entries)` (TypeScript: `nomodelTerm(entries)`) writes kore.k's answer
+`nomodel(S)` as KAST JSON v4 (a `Kast` in TypeScript), `S` the K `Set` of the entries' full ids
+`entries` (a nomodel record's `reasons`, by their `value`s), each the K `String` element the
+record's `reasons` give, built by k-rust's one builder `k_rust::direct_answer::nomodel_term`. The
+term is a function of the set: the ids' order and repetitions do not change it. `printKastNative`
+(`printKast`) prints it. An empty `entries` throws: a theory has no model by at least one ruling.
+
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
 string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
@@ -566,6 +573,8 @@ children are stepped (annotations are not nodes):
   of a K label and a token of a K sort, so a script builds K terms by binding calls and never as
   text. `printKast` prints one; its text reads back as the same term, and as the cell content of a
   pattern it reads as the term written by hand in the definition's syntax.
+- `nomodelTerm(entries)`: kore.k's answer `nomodel(S)`, `S` the K `Set` of the entries' ids, a
+  function of the set (`krustNomodelTermNative`, above); an empty list throws.
 - `kastStringValue(token)`: the value of a K `String` token, its quotes removed and each escape
   decoded by k-rust's decoder of K's `String` literals (the one by which a token of a sort hooked
   `STRING.String` denotes its value), so a script never unquotes a token itself. The token must be
