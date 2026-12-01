@@ -3012,10 +3012,26 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     let computed = [
         ("doneL", format!("valuesMap{{}}({shared})"), list(&[5, 5])),
         ("doneK", format!("setChoice{{}}({})", set_of(&[9])), item(9)),
-        ("doneK", format!("mapChoice{{}}({})", bindings(&[9])), item(9)),
-        ("doneL", format!("setToList{{}}({})", set_of(&[9])), list(&[9])),
-        ("doneL", format!("keysList{{}}({})", bindings(&[9])), list(&[9])),
-        ("doneL", format!("valuesMap{{}}({})", bindings(&[9])), list(&[109])),
+        (
+            "doneK",
+            format!("mapChoice{{}}({})", bindings(&[9])),
+            item(9),
+        ),
+        (
+            "doneL",
+            format!("setToList{{}}({})", set_of(&[9])),
+            list(&[9]),
+        ),
+        (
+            "doneL",
+            format!("keysList{{}}({})", bindings(&[9])),
+            list(&[9]),
+        ),
+        (
+            "doneL",
+            format!("valuesMap{{}}({})", bindings(&[9])),
+            list(&[109]),
+        ),
     ];
     for (wrap, application, value) in &computed {
         let definition = definition(&format!(
@@ -4129,8 +4145,12 @@ fn float(text: &str) -> String {
 /// records the pick by its own name, never as `rest`, and every leaf of either mode (default,
 /// strict) that records `rest` at one of these rows still holds the hooked application, in its
 /// term or in its constraints (the definedness split of a partial one). The rows decided `rest`
-/// where krust picks its own value are float-to-int-non-finite (`unspecified`),
-/// float-nan-sign-after-negation (`sign-kept`) and rangemap-choice-which-key (`least-first`).
+/// where krust picks its own value are float-to-int-non-finite (`unspecified`) and
+/// rangemap-choice-which-key (`least-first`).
+///
+/// Moved: float-nan-sign-after-negation (`sign-kept`, `--Float` of a NaN) left the sites: a
+/// default-mode run records its `rest` and keeps the application, a NaN no sentence names
+/// (cause: a8's ruling of 2026-12-01; `nan_sign.rs`).
 ///
 /// Moved: the sites were also those of find-negative-index, rfind-below-zero,
 /// search-at-length, count-empty-needle, replace-empty-needle, kk:t712's former row and
@@ -4145,23 +4165,13 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
   hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
     [function{}(), total{}(), hook{}("FLOAT.float2int")]
 "#;
-    const ROWS: [&str; 3] = [
-        "float-to-int-non-finite",
-        "float-nan-sign-after-negation",
-        "rangemap-choice-which-key",
-    ];
+    const ROWS: [&str; 2] = ["float-to-int-non-finite", "rangemap-choice-which-key"];
     let sites = [
         (
             "doneI",
             "totalFloat2Int",
             format!("totalFloat2Int{{}}({})", float("NaN")),
             LOCAL,
-        ),
-        (
-            "doneF",
-            "negFloat",
-            format!("negFloat{{}}({})", float("NaN")),
-            SPECIAL_OPERANDS,
         ),
         (
             "doneK",
@@ -4364,6 +4374,22 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
                 "{application} default: {readings:?}"
             );
             assert_eq!(stop, None, "{application} default");
+            // The application is `rest`'s answer, recorded: no unsupported hook is reported, and
+            // its definedness, which `rest` leaves to each interpretation, is the leaf's
+            // condition.
+            assert!(
+                !reports_an_unevaluated_hook(leaf),
+                "{application} default: {:?}",
+                leaf.diagnostics
+            );
+            let applied = internal_term(&definition, application);
+            assert!(
+                leaf.pattern.constraints.iter().any(
+                    |constraint| matches!(constraint, Predicate::Ceil(term) if *term == applied)
+                ),
+                "{application} default: {:?}",
+                leaf.pattern.constraints
+            );
             leaf.pattern
                 .term
                 .visit_symbols(&mut |symbol| holds |= symbol.name.as_ref() == *hooked);
@@ -4376,6 +4402,29 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             assert_eq!(stop, Some(point), "{application} strict");
         }
     }
+    // The contrast, differing only in that no reading is taken: work outside every run's scope
+    // withholds the point, and the same application, its definedness unknown, is warned.
+    let application = format!("partialLog{{}}({})", float("NaN"));
+    let definition = definition_of(&application);
+    let term = internal_term(&definition, &application);
+    let (simplified, diagnostics) = k_rust_backend::diagnostic::collect(|| {
+        crate::support::unstopped::simplify(
+            &definition,
+            &term,
+            k_rust_backend::simplify::SimplificationOptions::default(),
+        )
+    });
+    assert_eq!(simplified.expect("it simplifies").term, term);
+    assert!(
+        diagnostics.iter().any(|diagnostic| matches!(
+            diagnostic,
+            k_rust_backend::diagnostic::BackendDiagnostic::UnsupportedHookUnevaluated {
+                reason: UnsupportedHookReason::Unspecified { point: Some(at), .. },
+                ..
+            } if *at == point
+        )),
+        "{application} outside a run: {diagnostics:?}"
+    );
     let floor = definition_of(&format!("partialFloor{{}}({})", float("1.5")));
     let one = format!(
         "{:?}",
@@ -4614,7 +4663,8 @@ fn float_marks_and_readings(
 /// The points abs-infinity, abs-nan, neg-infinity, neg-nan and floor-infinity of
 /// kk:t143-float-special-operands, at `total` symbols: a default-mode run takes the parameter's
 /// default and records it (`abs-infinity`: the positive infinity of the operand's format;
-/// `neg-infinity`: the infinity of the other sign; `abs-nan`, `neg-nan`: the format's NaN;
+/// `neg-infinity`: the infinity of the other sign; `abs-nan`, `neg-nan`: a NaN of the format
+/// whose datum neither names, the application left unevaluated;
 /// `signed-limits`: the infinity itself), and an execution records it too, marking no
 /// implementation-chosen value; a strict run stops at the point, the application left as written,
 /// taking no reading. A finite operand of each hook reads nothing, in either mode.
@@ -4700,17 +4750,25 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
         );
         assert!(leaf.readings().is_empty(), "{application}: strict");
         // `--Float` of a NaN also reads which NaN it gives, the rest row
-        // float-nan-sign-after-negation: krust's pick sign-kept, recorded by name.
+        // float-nan-sign-after-negation, its one reading `rest`.
         let mut readings = vec![(point.parameter_name(), reading)];
         if point == OpenPoint::FLOAT_NEG_NAN {
-            readings.insert(0, ("float-nan-sign-after-negation", "sign-kept"));
+            readings.insert(0, ("float-nan-sign-after-negation", "rest"));
         }
+        // abs-nan and neg-nan give a NaN of the operand's format whose datum they do not say:
+        // the application stays, defined. Moved: it was the format's NaN literal's element.
+        let unnamed = [OpenPoint::FLOAT_ABS_NAN, OpenPoint::FLOAT_NEG_NAN].contains(&point);
+        let successor = if unnamed {
+            application.clone()
+        } else {
+            float(value)
+        };
         assert_eq!(
             leaves(&run(&definition, "go{}()", ReadingMode::Default)),
             [(
                 format!(
                     "{:?}",
-                    internal_term(&definition, &format!("doneF{{}}({})", float(value)))
+                    internal_term(&definition, &format!("doneF{{}}({successor})"))
                 ),
                 readings.clone(),
                 None

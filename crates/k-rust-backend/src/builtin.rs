@@ -41,9 +41,9 @@ pub use crate::collection_role::{
     CollectionKind, CollectionRole, RoleDeclaration, misfit as collection_role_misfit,
 };
 pub(crate) use bytes::constant_marks_part;
-pub(crate) use string::stated_no_value_entry;
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
+pub(crate) use string::stated_no_value_entry;
 
 pub use float::MIXED_FORMAT_HOOKS;
 pub(crate) use float::{evident_format, evident_mixed_formats};
@@ -956,9 +956,10 @@ pub fn chosen_value(
                 _ => None,
             }
         }
-        "JSON.json2string" => {
-            fires(ChosenClass::JsonText, matches!(outcome, HookOutcome::Value(_)))
-        }
+        "JSON.json2string" => fires(
+            ChosenClass::JsonText,
+            matches!(outcome, HookOutcome::Value(_)),
+        ),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
             float::root_outside_domain(arguments),
@@ -3140,6 +3141,14 @@ pub(crate) enum Stated {
     /// under every interpretation and so under this reading: it is the reading's answer,
     /// recorded, with no gap, in every mode.
     Nothing,
+    /// The reading states that the application has a value at defined arguments and leaves
+    /// which one unnamed (kk:t809-float-rem-special-operands' `nan-operand-nan`, "a NaN of the
+    /// operands' format, which NaN datum not named"; kk:t143-float-special-operands' `abs-nan`
+    /// and `neg-nan`). Computing a datum there would state more than the reading: the
+    /// application left unevaluated is its answer, defined wherever its arguments are
+    /// ([`arguments_defined`]) whatever the symbol's declaration, since the reading, not the
+    /// declaration, gives it its value. Recorded, with no gap, in every mode.
+    Unnamed,
 }
 
 /// How a hook's evaluator answers at `point`, an open point of the application whose argument
@@ -3374,6 +3383,17 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
+            Some(Stated::Unnamed) => {
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    detail: format!(
+                        "the application is at the open point {point}, where the reading taken \
+                     gives it a value it does not name"
+                    ),
+                    defined: arguments_defined(),
+                    defined_at_defined_arguments: true,
+                    point: Some(point),
+                })
+            }
             // The reading taken computes nothing here. Under `rest` (a default's) the
             // application left unevaluated with its definedness unknown is the reading's answer:
             // `rest` holds of the application only what holds under every interpretation, which

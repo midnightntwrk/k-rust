@@ -375,7 +375,10 @@ fn a_final_holding_an_unwritable_list_answers_unwritable() {
     let json = serde_json::to_value(&record).unwrap();
     assert_eq!(json["answer"], "unwritable", "{json}");
     assert_eq!(json["sort"], "SortL{}", "{json}");
-    assert_eq!(json["reason"]["value"], "kk:t794-collection-sort-keys", "{json}");
+    assert_eq!(
+        json["reason"]["value"], "kk:t794-collection-sort-keys",
+        "{json}"
+    );
     assert_eq!(
         RecordDocument::from_json(&json.to_string()).unwrap(),
         record
@@ -2334,8 +2337,7 @@ fn a_symbolic_run_answers_its_end_in_normal_form() {
                 printed(&finals)
             );
             assert!(
-                end_form::is_normal_end(&sort_s(), &finals, &symbolic_start(), &laws)
-                    == Ok(true),
+                end_form::is_normal_end(&sort_s(), &finals, &symbolic_start(), &laws) == Ok(true),
                 "{:?}",
                 printed(&finals)
             );
@@ -2353,9 +2355,15 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
     let applied = "kk:t03-applied-rule-blocks#applied-blocks";
     let signed = "kk:t538-bytes-mint-signedness#signed";
     for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
-        let record =
-            direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[signed, applied])
-                .unwrap();
+        let record = direct_record_under(
+            PLAIN_START,
+            "M",
+            "Lbla{}()",
+            BUDGET,
+            mode,
+            &[signed, applied],
+        )
+        .unwrap();
         match &record.answer {
             DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lbla{}()")]),
             other => panic!("{other:?}"),
@@ -2464,12 +2472,11 @@ fn control_record(control: &str, mode: ReadingModeArg) -> k_rust::direct_answer:
 
 /// The finals `end.toml` of the native control `control` states as its one end.
 fn control_finals(control: &str) -> Vec<String> {
-    let end: toml::Table = fs::read_to_string(catalogue().join(format!(
-        "native/controls/{control}/end.toml"
-    )))
-    .unwrap()
-    .parse()
-    .unwrap();
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
     end["end"].as_array().unwrap()[0]["finals"]
         .as_array()
         .unwrap()
@@ -2505,7 +2512,10 @@ fn control_default_mode_finals(control: &str) -> Vec<String> {
             .unwrap();
     end["end"].as_array().unwrap()[0]
         .get("finals")
-        .or_else(|| end.get("default_end").and_then(|default| default.get("finals")))
+        .or_else(|| {
+            end.get("default_end")
+                .and_then(|default| default.get("finals"))
+        })
         .unwrap_or_else(|| panic!("{control}: no finals a default-mode run ends in"))
         .as_array()
         .unwrap()
@@ -2660,8 +2670,8 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
 ///
 /// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
 /// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
-/// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, row
-/// float-rem-nan-operand, whose NaN krust names); c3935 (Float2String's spelling); c3937 and
+/// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, pinned by
+/// `a_remainder_at_a_nan_is_a_nan_no_sentence_names`); c3935 (Float2String's spelling); c3937 and
 /// c3938 (atan2's quarter turn, `expFloat(1.0)`), which row float-transcendental-rounding decides
 /// since a8's widening of 2026-12-01, krust lacking the evaluator (`KK-KRUST-L3-HOOK`), their
 /// end.toml still the declaration reading until e5 updates them.
@@ -2671,11 +2681,17 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3488-floatnan-floor-nan",
         "c3489-floatnan-exponent-nan",
         "c3686-floatnan2-min-nan-total",
-        // Not yet: c3682, c3683, c3684, c3685, c3931, c3932 and c3936 (declared a function
-        // alone). Their default run records rest, but the simplifier warns an `Unspecified`
-        // whose definedness is unknown at defined arguments (`unsupported-hook-unevaluated`,
-        // `simplify.rs`), even at a recorded open point, and the direct answer refuses it as
-        // KK-KRUST-L3-HOOK in place of end.toml's conditioned final.
+        // Declared a function alone: the default run records rest and ends in the one final
+        // `\and(d, \ceil(app))`. Moved: they answered KK-KRUST-L3-HOOK, the simplifier warning
+        // the application at the recorded point as an unsupported hook (cause: such an outcome is
+        // the reading's answer, `simplify::read_at_a_point`).
+        "c3682-floatnan2-exponent-nan-not-total",
+        "c3683-floatnan2-log-nan-rest",
+        "c3684-floatnan2-atan2-nan-rest",
+        "c3685-floatnan2-max-nan-rest",
+        "c3931-floatnan3-round-nan-rest",
+        "c3932-floatnan3-root-nan-rest",
+        "c3936-floatnan3-exp-nan-not-total",
     ] {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);
@@ -2697,6 +2713,20 @@ fn floatnan_controls_reach_their_declaration_readings() {
                     );
                     let open = control_end_in(control, ReadingModeArg::Strict).is_none();
                     assert_eq!(rest, open, "{control} {mode:?}: {:?}", record.readings);
+                    // Under rest the final is conditioned on the application's definedness: an
+                    // `\and` one of whose operands is a `\ceil`, as end.toml's.
+                    if rest {
+                        for final_ in &finals {
+                            assert!(
+                                matches!(final_, Pattern::And { arguments, .. }
+                                if arguments.iter().any(|operand| {
+                                    matches!(operand, Pattern::Ceil { .. })
+                                })),
+                                "{control} {mode:?}: {:?}",
+                                printed(&finals)
+                            );
+                        }
+                    }
                 }
                 (None, DirectAnswer::Unsupported { ticket, cause }) => {
                     assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
@@ -2708,6 +2738,54 @@ fn floatnan_controls_reach_their_declaration_readings() {
                 (expected, other) => panic!("{control} {mode:?}: {other:?}, end {expected:?}"),
             }
         }
+    }
+}
+
+/// c3934: `rm(NaN, 3.0)`, `%Float` at a NaN operand, is kk:t809-float-rem-special-operands' point
+/// nan-operand, decided `nan-operand-nan`: "a NaN of the operands' format, which NaN datum not
+/// named". A default-mode run records that reading and ends in end.toml's `[default_end]`,
+/// `c(rm(NaN, 3.0))`, the application standing for the NaN it does not name, with no condition
+/// (the reading gives it a value); a strict run stops at the point. Moved: the default run gave
+/// the format's NaN literal's element, a datum no reading names (cause: a8's ruling of
+/// 2026-12-01). The final is compared by its shape, krust spelling a NaN `\dv` canonically
+/// (`NaNp53x11`) where end.toml keeps `NaN`.
+#[test]
+fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
+    let control = "c3934-floatnan3-rem-nan-operand";
+    let record = control_record(control, ReadingModeArg::Default);
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.ends_with("#nan-operand-nan")),
+        "{:?}",
+        record.readings
+    );
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            let expected = control_default_finals(control);
+            assert_eq!(finals.len(), expected.len(), "{:?}", printed(finals));
+            // `c` applied to the `%Float` application itself, not to a Float `\dv`.
+            for final_ in finals {
+                assert!(
+                    matches!(final_, Pattern::Application { arguments, .. }
+                        if matches!(arguments.as_slice(), [Pattern::Application { .. }])),
+                    "{:?} against {expected:?}",
+                    printed(finals)
+                );
+            }
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-rem-nan-operand"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
     }
 }
 
@@ -2963,7 +3041,10 @@ fn t451_controls_end_at_the_unevaluated_application() {
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
             assert!(
-                record.readings.iter().all(|taken| !taken.contains("collection-member-order")),
+                record
+                    .readings
+                    .iter()
+                    .all(|taken| !taken.contains("collection-member-order")),
                 "{control} {mode:?}: {:?}",
                 record.readings
             );
@@ -3067,7 +3148,11 @@ fn c57_keq_of_sequences_of_apart_literals_answers_its_end() {
     for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
         match control_record(control, mode).answer {
             DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(&finals), control_default_mode_finals(control), "{mode:?}");
+                assert_eq!(
+                    printed(&finals),
+                    control_default_mode_finals(control),
+                    "{mode:?}"
+                );
             }
             other => panic!("{mode:?}: {other:?}"),
         }
@@ -3084,7 +3169,11 @@ fn c58_keq_of_sequences_of_written_apart_items_answers_its_end() {
     for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
         match control_record(control, mode).answer {
             DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(&finals), control_default_mode_finals(control), "{mode:?}");
+                assert_eq!(
+                    printed(&finals),
+                    control_default_mode_finals(control),
+                    "{mode:?}"
+                );
             }
             other => panic!("{mode:?}: {other:?}"),
         }

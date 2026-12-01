@@ -476,9 +476,12 @@ open_points! {
     /// NaN is, of either format krust computes (`builtin::float`), read with neg-nan, which
     /// decides only that it is a NaN of the operand's format. Its sign, and whether it is the
     /// element the format's NaN literal names (kk:t90-float-literal-forms (3)), are the
-    /// interpretation's (`rest`). krust's own value there is that
-    /// element ([`SIGN_KEPT`], a krust pick): a default-mode run takes it and records it, a
-    /// strict run stops, and work in no scope withholds.
+    /// interpretation's (`rest`, the entry's one reading). A default-mode run takes `rest` and
+    /// records it, the application left unevaluated, a NaN no sentence names
+    /// (`builtin::Stated::Unnamed`); a strict run stops, and work in no scope withholds. krust's
+    /// own pick [`SIGN_KEPT`], the element the format's NaN literal names, is still registered
+    /// but no longer taken (a8's ruling of 2026-12-01: a NaN whose datum the row leaves
+    /// unnamed is given unnamed).
     pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self::at("float-nan-sign-after-negation");
 
     /// kk:t90-float-literal-forms, point nan-literal-sign: the sign of the NaN a NaN literal
@@ -3246,6 +3249,21 @@ pub(crate) fn scope_key() -> Option<(ReadingMode, bool, u64)> {
         scope
             .as_ref()
             .map(|record| (record.mode, record.answers_open, record.named.fingerprint()))
+    })
+}
+
+/// Whether the innermost scope answers each point its work meets by a reading or a stop, and
+/// withholds none ([`Answer::Withhold`]): a run's scope (`answers_open`), or provisional work
+/// ([`provisionally`]), whose asks the enclosing run answers so or runs again where it does not.
+/// An outcome at a point that such work kept, its application left unevaluated, is the answer
+/// of the reading taken there, which the run records. `false` with no scope open, and in a
+/// withholding scope ([`ReadingScope::withholding`]), where such an outcome is a point left
+/// undecided.
+pub(crate) fn answers_every_point() -> bool {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .is_some_and(|record| record.answers_open || record.provisional.is_some())
     })
 }
 
