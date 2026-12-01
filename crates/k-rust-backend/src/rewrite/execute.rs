@@ -27,7 +27,7 @@
 //!
 //! [[cost]]
 //! mode = "reached-state matching (match_states)"
-//! bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach. Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
+//! bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach; a decided verdict, and a merged arrival reported as the first clean reach, also asks the count the state's path owes, once, in the match's scope (step::owed_count_answered: a lookup of each reading the count asks, no simplification or solver work). Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
 //!
 //! [[cost]]
 //! mode = "condition recording (collect_conditions)"
@@ -2264,10 +2264,13 @@ impl<'a> Execution<'a> {
                 self.mark(point, rule, StopSide::Before, reason, path, in_expansion);
             } else if let Some(halt) = self.probe_end(rule, StopSide::Before, decision) {
                 self.match_reached(&mut successor);
-                let before = ExecutionState {
+                let mut before = ExecutionState {
                     diagnostics: successor.diagnostics,
                     ..before
                 };
+                // An end: each element of the state before the step is claimed a reached state,
+                // which rests on the count that state's own path owes.
+                let halt = end_halt(&mut before, halt);
                 return Err(Box::new(before.leaf(halt, &self.observation_log)));
             }
         }
@@ -2284,6 +2287,8 @@ impl<'a> Execution<'a> {
                 self.mark(point, rule, StopSide::After, reason, path, in_expansion);
             } else if let Some(halt) = self.probe_end(rule, StopSide::After, decision) {
                 self.match_reached(&mut successor);
+                // An end: each element of its pattern is claimed a reached state.
+                let halt = end_halt(&mut successor, halt);
                 return Err(Box::new(successor.leaf(halt, &self.observation_log)));
             }
         }
@@ -2315,6 +2320,7 @@ impl<'a> Execution<'a> {
                 rule: rule.clone(),
                 side,
                 reason: reason.clone(),
+                open: None,
             });
         let leaf = point.leaf(
             HaltReason::ProbeMark { rule, side, reason },
@@ -2527,7 +2533,12 @@ impl<'a> Execution<'a> {
             return Ok(state);
         }
         match self.probe_end(rule, StopSide::After, decision) {
-            Some(halt) => Err(Box::new(state.leaf(halt, &self.observation_log))),
+            // An end: each element of its pattern is claimed a reached state.
+            Some(halt) => {
+                let mut state = state;
+                let halt = end_halt(&mut state, halt);
+                Err(Box::new(state.leaf(halt, &self.observation_log)))
+            }
             None => Ok(state),
         }
     }
@@ -2535,7 +2546,8 @@ impl<'a> Execution<'a> {
     /// The halt a probe's `decision` at the point of `rule` on `side` ends the path with, if
     /// any: `Differs` also ends the request, dropping every pending state, and ends the probe's
     /// questions; so does `Done` for a probe that does not follow paths, while one that follows
-    /// paths is still asked on the others.
+    /// paths is still asked on the others. The halt carries no open point: the leaf it ends is an
+    /// end, whose count the caller asks ([`end_halt`]).
     fn probe_end(
         &mut self,
         rule: String,
@@ -2548,12 +2560,25 @@ impl<'a> Execution<'a> {
             ProbeDecision::Continue | ProbeDecision::Latch(_) => return None,
             ProbeDecision::Differs(reason) => {
                 self.pending.clear();
-                HaltReason::ProbeDifference { rule, side, reason }
+                HaltReason::ProbeDifference {
+                    rule,
+                    side,
+                    reason,
+                    open: None,
+                }
             }
             ProbeDecision::Done if self.follows_paths => {
-                return Some(HaltReason::ProbeDone { rule, side });
+                return Some(HaltReason::ProbeDone {
+                    rule,
+                    side,
+                    open: None,
+                });
             }
-            ProbeDecision::Done => HaltReason::ProbeDone { rule, side },
+            ProbeDecision::Done => HaltReason::ProbeDone {
+                rule,
+                side,
+                open: None,
+            },
         };
         self.probing = false;
         Some(halt)
@@ -5693,12 +5718,13 @@ fn carry_owed_count(
 /// ([`OwedCount`]). The count is asked there (`step::ask_owed_count`): a default-mode run
 /// records its readings on the leaf, a strict run with no named reading stops at the leaf, its
 /// pattern kept, naming the latest rule that added to the count; work no run answers with takes
-/// the leaf as it is. A depth-bound, terminal, cut-point or branch leaf stays one where the strict
-/// run stops: the bound, the terminal rule, the cut-point rule or the request's stop at branches
-/// is the user's stop, so the open point is carried on it (`HaltReason::DepthBound::open`,
-/// `HaltReason::TerminalRule::open`, `HaltReason::CutPointRule::open`,
-/// `HaltReason::Branch::open`), never made a halt of its own (ruling a8, 2026-12-02). A final
-/// (stuck) leaf is no stop the user asked for: the run
+/// the leaf as it is. A depth-bound, terminal, cut-point, branch or probe-ended leaf stays one
+/// where the strict run stops: the bound, the terminal rule, the cut-point rule, the request's
+/// stop at branches or the probe's answer is the user's stop, so the open point is carried on it
+/// (`HaltReason::DepthBound::open`, `HaltReason::TerminalRule::open`,
+/// `HaltReason::CutPointRule::open`, `HaltReason::Branch::open`,
+/// `HaltReason::ProbeDifference::open`, `HaltReason::ProbeDone::open`), never made a halt of its
+/// own (ruling a8, 2026-12-02). A final (stuck) leaf is no stop the user asked for: the run
 /// claims the state final by its own work, so a strict run halts it `Indeterminate`.
 fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
     let Some(owed) = state.owed_count.take() else {
@@ -5734,6 +5760,22 @@ fn end_halt(state: &mut ExecutionState, halt: HaltReason) -> HaltReason {
         ) => HaltReason::Branch {
             branches,
             remainder,
+            open: Some(open),
+        },
+        (
+            Some(open),
+            HaltReason::ProbeDifference {
+                rule, side, reason, ..
+            },
+        ) => HaltReason::ProbeDifference {
+            rule,
+            side,
+            reason,
+            open: Some(open),
+        },
+        (Some(open), HaltReason::ProbeDone { rule, side, .. }) => HaltReason::ProbeDone {
+            rule,
+            side,
             open: Some(open),
         },
         (Some(open), _) => HaltReason::Indeterminate(open),
@@ -9251,7 +9293,8 @@ mod tests {
                 HaltReason::ProbeDifference {
                     rule: "tick-b".into(),
                     side: StopSide::Before,
-                    reason: "two".into()
+                    reason: "two".into(),
+                    open: None
                 }
             );
             // After: the leaf is the normalized successor.
@@ -9287,7 +9330,8 @@ mod tests {
                 result.leaves[0].halt_reason,
                 HaltReason::ProbeDone {
                     rule: "tick-b".into(),
-                    side: StopSide::After
+                    side: StopSide::After,
+                    open: None
                 }
             );
             // Before: the leaf is the state before the step, and the after point is not asked.
@@ -10312,7 +10356,7 @@ mod tests {
                 );
                 assert_eq!(told_, [told(6, 8, "6", "loop-b")], "{answer:?}");
                 let (halt, rule, side) = match &result.leaves[0].halt_reason {
-                    HaltReason::ProbeDone { rule, side } => ("probe-done", rule, side),
+                    HaltReason::ProbeDone { rule, side, .. } => ("probe-done", rule, side),
                     HaltReason::ProbeDifference { rule, side, .. } => {
                         ("probe-difference", rule, side)
                     }
@@ -10558,6 +10602,7 @@ mod tests {
                         rule: rule.clone(),
                         side: *side,
                         reason: reason.clone(),
+                        open: None,
                     },
                     ..leaf.clone()
                 }

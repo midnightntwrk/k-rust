@@ -1144,20 +1144,27 @@ pub enum HaltReason {
     /// to an earlier state (`probe`, "Cycles", [`Probe::cycled`]), `rule` is the rule whose step
     /// reached the state, by its label or else its `UNIQUE_ID`, `side` is after, and the leaf is
     /// that state. It is no end of the system, only a request with a probe has it, and it is never
-    /// merged with another leaf.
+    /// merged with another leaf. It is an end of the run all the same: the leaf reports its state
+    /// as reached, each element of its pattern claimed a reached state, which rests on the count
+    /// the path to it owes (`step::ask_owed_count`). `open` is the open point a strict run stopped
+    /// that claim at, as for [`Self::TerminalRule`]: the leaf is still the stop the probe's answer
+    /// made, carrying the point (ruling a8, 2026-12-02). `None` where the claim owes nothing or a
+    /// reading answered it.
     ProbeDifference {
         rule: String,
         side: StopSide,
         reason: String,
+        open: Option<IndeterminateReason>,
     },
     /// An in-process probe answered that it needs nothing more of the path at a point of `rule`
     /// on `side` (`probe`, [`ProbeDecision::Done`]): the path ended there. The leaf is the
     /// point's observed state, or the state of a return, as for [`Self::ProbeDifference`]. It is
     /// no end of the system, only a request with a probe has it, and it is never merged with
-    /// another leaf.
+    /// another leaf. Its state's claim, and `open`, are as for [`Self::ProbeDifference`].
     ProbeDone {
         rule: String,
         side: StopSide,
+        open: Option<IndeterminateReason>,
     },
     /// The halt of a mark (`probe`, [`ProbeDecision::Latch`], [`ProbeMark`]): an in-process probe
     /// latched a difference at a point of `rule` on `side`, with `reason`, and the path went on.

@@ -997,8 +997,9 @@ mod tests {
         ] {
             let run = ReadingScope::enter(mode);
             let matcher = StateMatcher::new(options(), &solver, 10, mode);
-            let (taken, taken_readings) =
-                matcher.reader.apart(|| matcher.verdict(&definition, &state));
+            let (taken, taken_readings) = matcher
+                .reader
+                .apart(|| matcher.verdict(&definition, &state));
             assert_eq!(taken, verdict, "{mode:?}");
             assert_eq!(taken_readings, readings, "{mode:?}");
             // Nothing of the match reaches the run's scope.
@@ -1010,7 +1011,8 @@ mod tests {
         let default = {
             let _run = ReadingScope::enter(ReadingMode::Default);
             let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Default);
-            let mark = matcher.observe(&definition, 1, &state, &path);
+            // The state is no step's successor: it owes no count.
+            let mark = matcher.observe(&definition, 1, &state, &path, None);
             assert_eq!(
                 mark,
                 MatchMark::Reach {
@@ -1032,7 +1034,7 @@ mod tests {
             let _run = ReadingScope::enter(ReadingMode::Strict);
             let mut matcher = StateMatcher::new(options(), &solver, 10, ReadingMode::Strict);
             assert_eq!(
-                matcher.observe(&definition, 1, &state, &path),
+                matcher.observe(&definition, 1, &state, &path, None),
                 MatchMark::Other
             );
             matcher.finish()
@@ -1115,6 +1117,7 @@ mod tests {
             2,
             &pattern("a"),
             &PathDiagnostics::new_request(),
+            None,
         );
         let reach = matcher.finish().first_clean_reach.expect("a clean reach");
         assert_eq!((reach.depth, reach.readings), (2, readings));

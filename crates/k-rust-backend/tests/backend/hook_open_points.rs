@@ -1943,6 +1943,131 @@ fn stopped_at_count(halt: &HaltReason) -> bool {
     )
 }
 
+/// A probe's answer that ends the path makes an end (T400-END): the leaf reports the point's
+/// observed state as reached, each element of its pattern claimed a reached state, which rests
+/// on the count its path owes, as at a final or a bound. With `go() => doneI(1)`, the probe
+/// answering `Done` or `Differs` after `go` ends the path at `doneI(1)`, which the step wrote, a
+/// constructor no sentence gives one value: a default-mode run records [`END_COUNT`] on that
+/// leaf, and a strict run keeps the probe's stop and carries the open point on it, at the end,
+/// naming `go` and taking no reading (ruling a8, 2026-12-02: a user's stop keeps its
+/// disposition). The contrast differs only in that cause: answered before `go`, the path ends at
+/// `go()`, the start, which no step wrote, so it owes nothing and the leaf records no reading
+/// and carries no point in either mode.
+#[test]
+fn a_probe_ended_leaf_asks_the_count_its_path_owes() {
+    use k_rust_backend::rewrite::{
+        OpenPointAt, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeRules, StopSide,
+    };
+
+    /// Answers `decision` at every point on `side`, else continues.
+    struct Answering {
+        side: StopSide,
+        decision: ProbeDecision,
+    }
+
+    impl Probe for Answering {
+        fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
+            if point.side() == self.side {
+                self.decision.clone()
+            } else {
+                ProbeDecision::Continue
+            }
+        }
+
+        fn ended(&mut self, _leaf: &ProbeLeaf<'_>) {}
+    }
+
+    let definition = definition(&go("go{}()", "doneI", &int(1)));
+    let rules = || std::collections::BTreeSet::from(["go".to_owned()]);
+    for decision in [ProbeDecision::Done, ProbeDecision::Differs("seen".into())] {
+        for side in [StopSide::Before, StopSide::After] {
+            for mode in MODES {
+                let mut probe = Answering {
+                    side,
+                    decision: decision.clone(),
+                };
+                let result = k_rust_backend::rewrite::execute_with_probe(
+                    &definition,
+                    Pattern {
+                        term: internal_term(&definition, "go{}()"),
+                        constraints: Vec::new(),
+                    },
+                    ExecutionOptions {
+                        reading_mode: mode,
+                        probe_rules: ProbeRules {
+                            before: rules(),
+                            after: rules(),
+                        },
+                        ..ExecutionOptions::default()
+                    },
+                    &k_rust_backend::smt::NoSolver,
+                    None,
+                    None,
+                    &mut probe,
+                )
+                .expect("no stop condition");
+                let case = format!("{decision:?} {side:?} {mode:?}");
+                let [leaf] = result.leaves.as_slice() else {
+                    panic!("{case}: one leaf, found {:#?}", result.leaves);
+                };
+                let (rule, ended_side, open) = match (&leaf.halt_reason, &decision) {
+                    (HaltReason::ProbeDone { rule, side, open }, ProbeDecision::Done)
+                    | (
+                        HaltReason::ProbeDifference {
+                            rule, side, open, ..
+                        },
+                        ProbeDecision::Differs(_),
+                    ) => (rule, *side, open),
+                    (other, _) => panic!("{case}: {other:?}"),
+                };
+                assert_eq!((rule.as_str(), ended_side), ("go", side), "{case}");
+                let readings = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect::<Vec<_>>();
+                let at_count = matches!(
+                    open,
+                    Some(IndeterminateReason::OpenPoint {
+                        rule_id,
+                        point,
+                        at: OpenPointAt::End,
+                    }) if rule_id == "go" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+                );
+                match side {
+                    // The start, which no step wrote: nothing is owed.
+                    StopSide::Before => {
+                        assert_eq!(
+                            leaf.pattern.term,
+                            internal_term(&definition, "go{}()"),
+                            "{case}"
+                        );
+                        assert_eq!((readings, open.is_none()), (vec![], true), "{case}");
+                    }
+                    StopSide::After => {
+                        assert_eq!(
+                            leaf.pattern.term,
+                            internal_term(&definition, &format!("doneI{{}}({})", int(1))),
+                            "{case}"
+                        );
+                        match mode {
+                            ReadingMode::Default => assert_eq!(
+                                (readings, open.is_none()),
+                                (vec![END_COUNT], true),
+                                "{case}: {open:?}"
+                            ),
+                            ReadingMode::Strict => {
+                                assert_eq!(readings, [], "{case}");
+                                assert!(at_count, "{case}: {open:?}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The run of `go() => wrap(application)` from `go()`, `application` at the open point `point`:
 /// a strict run stops before the step at `open(<parameter>)`, taking no reading; a default-mode
 /// run takes the reading `reading` the registry's choice gives there, records it on its leaf,
@@ -3254,10 +3379,26 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     let computed = [
         ("doneL", format!("valuesMap{{}}({shared})"), list(&[5, 5])),
         ("doneK", format!("setChoice{{}}({})", set_of(&[9])), item(9)),
-        ("doneK", format!("mapChoice{{}}({})", bindings(&[9])), item(9)),
-        ("doneL", format!("setToList{{}}({})", set_of(&[9])), list(&[9])),
-        ("doneL", format!("keysList{{}}({})", bindings(&[9])), list(&[9])),
-        ("doneL", format!("valuesMap{{}}({})", bindings(&[9])), list(&[109])),
+        (
+            "doneK",
+            format!("mapChoice{{}}({})", bindings(&[9])),
+            item(9),
+        ),
+        (
+            "doneL",
+            format!("setToList{{}}({})", set_of(&[9])),
+            list(&[9]),
+        ),
+        (
+            "doneL",
+            format!("keysList{{}}({})", bindings(&[9])),
+            list(&[9]),
+        ),
+        (
+            "doneL",
+            format!("valuesMap{{}}({})", bindings(&[9])),
+            list(&[109]),
+        ),
     ];
     for (wrap, application, value) in &computed {
         let definition = definition(&format!(
@@ -7158,7 +7299,11 @@ mod set_overlap_readings {
     /// refutes) the rule applies with a right-hand side that has none, which
     /// rule-blocks-with-undefined-result decides: a default-mode run records `applied-blocks` on
     /// both parts, and a strict run stops before the step, naming the rule (moved: the strict
-    /// runs split, and no run recorded `applied-blocks`).
+    /// runs split, and no run recorded `applied-blocks`). The successor part, `builtI(..)` or
+    /// `builtK(..)`, is an end the step wrote, a constructor no sentence gives one value, so a
+    /// default-mode run also records its count there ([`END_COUNT`](super::END_COUNT); T400-END,
+    /// re-recorded), and the part that stays at the start, which claims no end the step wrote,
+    /// records none.
     #[test]
     fn a_set_of_elements_not_shown_distinct_is_defined_under_hook_carries_only() {
         let definition = definition();
@@ -7179,7 +7324,7 @@ mod set_overlap_readings {
             (
                 built,
                 vec![distinct.clone()],
-                vec![CARRIES, APPLIED_BLOCKS],
+                vec![super::END_COUNT, CARRIES, APPLIED_BLOCKS],
                 None,
             ),
             (
@@ -7204,7 +7349,7 @@ mod set_overlap_readings {
                      setItem{}(inj{SortInt{}, SortKItem{}}(B:SortInt{}))))",
                 ),
                 vec![distinct],
-                vec![APPLIED_BLOCKS],
+                vec![super::END_COUNT, APPLIED_BLOCKS],
                 None,
             ),
             (
@@ -7233,7 +7378,13 @@ mod set_overlap_readings {
     /// The contrasts: `one-i`'s `oneI({X})`
     /// against `oneI({1})` has the one solution in every reading and takes none, in strict mode
     /// too; `drop-k`, the frame rule at the library's Set, gives the two successors in every
-    /// mode, taking no reading (kk:t35-set-concat-overlap).
+    /// mode, taking no reading of the point (kk:t35-set-concat-overlap).
+    ///
+    /// Each successor is an end the step wrote (`builtI(..)`, `got(..)`, `builtK(..)`), a
+    /// constructor no sentence gives one value, so its claim rests on its count (T400-END,
+    /// re-recorded): a default-mode run records [`END_COUNT`](super::END_COUNT) there, and a
+    /// strict run whose step took no reading of the point reaches the end and stops there, at the
+    /// count, naming the rule that wrote it, not at hook-at-declared-sort.
     #[test]
     fn a_set_pattern_with_a_frame_beside_an_element_is_the_point() {
         let definition = definition();
@@ -7250,8 +7401,8 @@ mod set_overlap_readings {
             )
         };
         let read = sorted(vec![
-            (kept(1), vec![], vec![CARRIES], None),
-            (kept(2), vec![], vec![CARRIES], None),
+            (kept(1), vec![], vec![super::END_COUNT, CARRIES], None),
+            (kept(2), vec![], vec![super::END_COUNT, CARRIES], None),
         ]);
         let stopped = || Some(("drop-i".to_owned(), POINT));
         assert_eq!(
@@ -7267,7 +7418,7 @@ mod set_overlap_readings {
                 printed(&definition, &format!("got{{}}({})", int(1))),
                 vec![],
                 vec![],
-                None
+                Some(("one-i".to_owned(), OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
             )]
         );
 
@@ -7278,20 +7429,30 @@ mod set_overlap_readings {
             )
         };
         let library = format!("dropK{{}}(setConcat{{}}({}, {}))", item(1), item(2));
-        let split = sorted(
-            [1, 2]
-                .map(|value| {
-                    (
-                        printed(&definition, &format!("builtK{{}}({})", item(value))),
-                        vec![],
-                        vec![],
-                        None,
-                    )
-                })
-                .to_vec(),
-        );
+        // Each end's count: recorded by a default-mode run, a strict one's stop at the end.
+        let split = |mode| {
+            let (readings, stop) = match mode {
+                ReadingMode::Default => (vec![super::END_COUNT], None),
+                ReadingMode::Strict => (
+                    vec![],
+                    Some(("drop-k".to_owned(), OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+                ),
+            };
+            sorted(
+                [1, 2]
+                    .map(|value| {
+                        (
+                            printed(&definition, &format!("builtK{{}}({})", item(value))),
+                            vec![],
+                            readings.clone(),
+                            stop.clone(),
+                        )
+                    })
+                    .to_vec(),
+            )
+        };
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(run(&definition, &library, mode), split, "{mode:?}");
+            assert_eq!(run(&definition, &library, mode), split(mode), "{mode:?}");
         }
     }
 
@@ -7859,7 +8020,10 @@ mod set_overlap_readings {
     /// reading (`a_closed_set_pattern_of_apart_elements_no_subject_element_matches_refutes_in_every_reading`);
     /// against `dropT({tag(1, 5), tag(3, 6)})` the element takes `tag(1, 5)` and `R` the other
     /// element only under `hook-carries` (under `dedup` `R` may hold `tag(1, 5)` again), so a
-    /// strict run stops at `drop-t` and a default run steps, recording the reading.
+    /// strict run stops at `drop-t` and a default run steps, recording the reading, and at its end
+    /// `builtT(..)`, which the step wrote, a constructor no sentence gives one value, the count
+    /// ([`END_COUNT`](super::END_COUNT); T400-END, re-recorded). The stuck start, which no step
+    /// wrote, records none.
     #[test]
     fn a_set_pattern_element_beside_a_frame_no_subject_element_matches_reads_the_point() {
         let definition = definition();
@@ -7901,7 +8065,7 @@ mod set_overlap_readings {
             [(
                 printed(&definition, &format!("builtT{{}}({})", tag(3, 6))),
                 vec![],
-                vec![CARRIES],
+                vec![super::END_COUNT, CARRIES],
                 None
             )]
         );

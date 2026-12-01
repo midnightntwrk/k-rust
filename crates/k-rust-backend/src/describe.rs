@@ -250,16 +250,43 @@ impl Display for AtSort<'_, HaltReason> {
                 formatter,
                 "the stop condition is undecided at the arrival at {rule}: {reason}"
             ),
-            HaltReason::ProbeDifference { rule, side, reason } => write!(
-                formatter,
-                "the probe found a difference at the point {} {rule}: {reason}",
-                side_word(*side)
-            ),
-            HaltReason::ProbeDone { rule, side } => write!(
-                formatter,
-                "the probe needs nothing more of the path at the point {} {rule}",
-                side_word(*side)
-            ),
+            // The probe's stop, and the open point the state's claim rests on where a strict run
+            // stopped that claim there.
+            HaltReason::ProbeDifference {
+                rule,
+                side,
+                reason,
+                open,
+            } => {
+                write!(
+                    formatter,
+                    "the probe found a difference at the point {} {rule}: {reason}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
+            HaltReason::ProbeDone { rule, side, open } => {
+                write!(
+                    formatter,
+                    "the probe needs nothing more of the path at the point {} {rule}",
+                    side_word(*side)
+                )?;
+                match open {
+                    Some(open) => write!(
+                        formatter,
+                        "; the state reached rests on an open point: {}",
+                        open.at(self.sort)
+                    ),
+                    None => Ok(()),
+                }
+            }
             HaltReason::ProbeMark { rule, side, reason } => write!(
                 formatter,
                 "the probe latched a difference at the point {} {rule}: {reason}",
