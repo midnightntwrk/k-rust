@@ -478,10 +478,10 @@ open_points! {
     /// element the format's NaN literal names (kk:t90-float-literal-forms (3)), are the
     /// interpretation's (`rest`, the entry's one reading). A default-mode run takes `rest` and
     /// records it, the application left unevaluated, a NaN no sentence names
-    /// (`builtin::Stated::Unnamed`); a strict run stops, and work in no scope withholds. krust's
-    /// own pick [`SIGN_KEPT`], the element the format's NaN literal names, is still registered
-    /// but no longer taken (a8's ruling of 2026-12-01: a NaN whose datum the row leaves
-    /// unnamed is given unnamed).
+    /// (`builtin::Stated::Unnamed`); a strict run stops, and work in no scope withholds. Moved:
+    /// krust's own pick `sign-kept`, the element the format's NaN literal names, was taken here
+    /// until a8's ruling of 2026-12-01 (a NaN whose datum the row leaves unnamed is given
+    /// unnamed), and nothing takes it now: it is no pick of krust's.
     pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self::at("float-nan-sign-after-negation");
 
     /// kk:t90-float-literal-forms, point nan-literal-sign: the sign of the NaN a NaN literal
@@ -1177,8 +1177,8 @@ impl Parameter {
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
     /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
     /// ([`Self::records`]) that its choice does not admit, or a name of krust's own at the row
-    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row, [`SIGN_KEPT`] at
-    /// float-nan-sign-after-negation), at a row whose choice gives `rest`. A default-mode run
+    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row), at a row whose choice gives
+    /// `rest`. A default-mode run
     /// takes such a pick and records it ([`answer`]); being no registry decision, it is not
     /// decided (`k_rust::backend::proving::is_decided`). A strict run stops there, and work that
     /// must hold in every reading withholds, as at any `rest`.
@@ -1300,14 +1300,6 @@ pub(crate) const REST: &str = "rest";
 /// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
 /// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
-/// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
-/// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
-/// `--Float` of a NaN gives that format's one NaN, the element its NaN literal names, with that
-/// element's sign. The name says what krust computes and is recorded so that an explanation
-/// names the row; it claims no agreement with an alternative the catalogue or the registry
-/// names, which only a measurement of krust's behaviour shows. No reading of the entry
-/// ([`KRUST_OWN_PICKS`], [`Parameter::krust_pick`]).
-pub(crate) const SIGN_KEPT: &str = "sign-kept";
 /// kk:t90-float-literal-forms' reading `one-positive-nan` (point nan-literal-sign): the one NaN
 /// of a format, which every NaN literal of it names whatever its spelling (settled by the entry,
 /// (3)), has a positive sign.
@@ -1334,11 +1326,8 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         row: None,
         name: UNSPECIFIED,
     },
-    // `--Float` of a NaN, the format's one NaN.
-    OwnPick {
-        row: Some(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION.parameter),
-        name: SIGN_KEPT,
-    },
+    // Moved: `sign-kept` at float-nan-sign-after-negation, `--Float` of a NaN as the format's
+    // NaN literal's element, was one; nothing takes it since a8's ruling of 2026-12-01.
 ];
 /// The registry's decided default at float-literal-above-range (kk:t90-float-literal-forms,
 /// `out-of-range-literal`), the entry's reading `overflow-to-infinity`: a Float literal above
@@ -4048,7 +4037,6 @@ mod tests {
             IN_ORDER,
             REST,
             UNSPECIFIED,
-            SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
             NEAREST_FINITE,
@@ -4723,18 +4711,16 @@ mod tests {
         let total = Parameter::named("float-to-int-non-finite").expect("a registry row");
         assert!(total.krust_pick(UNSPECIFIED));
         assert!(!total.records(UNSPECIFIED));
-        // krust's own pick at float-nan-sign-after-negation, sign-kept (KRUST_OWN_PICKS): a
-        // pick, but no reading of the entry; and no pick of another row.
+        // float-nan-sign-after-negation gives `rest`, so krust's pick at every such row is one
+        // there; `sign-kept` is none (moved: it was krust's own pick there, KRUST_OWN_PICKS,
+        // which nothing takes since a8's ruling of 2026-12-01), being neither on that list nor
+        // a name the row records.
         let negation = Parameter::named("float-nan-sign-after-negation").expect("a registry row");
-        assert!(negation.krust_pick(SIGN_KEPT));
-        assert!(!negation.records(SIGN_KEPT));
+        assert!(negation.krust_pick(UNSPECIFIED));
+        assert!(!negation.krust_pick("sign-kept"));
+        assert!(!negation.records("sign-kept"));
         assert!(!negation.krust_pick(REST));
         assert!(!negation.krust_pick("sign-flips"));
-        assert!(
-            !Parameter::named("float-neg-nan")
-                .expect("a registry row")
-                .krust_pick(SIGN_KEPT)
-        );
         let decided = Parameter::named("rfind-direction").expect("a registry row");
         assert!(!decided.krust_pick(UNSPECIFIED));
         assert!(!decided.krust_pick(AT_OR_BEFORE));
