@@ -306,8 +306,10 @@ states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
 end's `kind` (`finals`, `nomodel`, `open`, `refused`, `unsupported`, `unwritable` or
-`undetermined`), its `ids` (an open end's ids in written order, the one id of `nomodel` or
-`refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
+`undetermined`), its `ids` (an open end's ids in written order; the ids of `nomodel`, a set of
+entry ids written `nomodel = ["kk:a", ..]`, a non-empty array of distinct ids, a singleton
+included, given sorted by code point, the old plain string read as the one-element set until
+KRS re-records those ends; the one id of `refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
 `finals`), on an `unwritable` end only its `sort`, exactly as written (`unwritable = { sort,
 entry }`, a table of exactly those two strings; the sort is checked as a string only;
 `undetermined = { entry }`, for a text whose models disagree on the finals, is a table of exactly
@@ -354,8 +356,11 @@ registry departure decides a point the text settles; which row it names is check
 
 `krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
 readingMode?, readings?)` gives krust's own record of a native case as the JSON of
-`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, cause?, readings,
-parameter?, picks}`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, reasons?, cause?, readings,
+parameter?, sort?, picks}`). A `nomodel` answer names its entries in `reasons`, in place of
+`reason`: the set of their full ids, never empty, sorted by value in code-point order, each
+`{value, kast, text}` (the K `String` element of the `Set` that kore.k's `nomodel(_)` holds, a
+singleton included). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
 `kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
 readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
 lists them whole beside the readings the run took. Where krust cannot apply one (its code has no
@@ -365,6 +370,13 @@ step at it computes by another reading), `answer` is `could-not-apply`, with `ca
 names no open point or no reading of it, an entry of several points named without its point, two
 readings of one point) throws. Every search's options take the same list as `readings`, a
 pattern search's included.
+
+`krustNomodelTermNative(entries)` (TypeScript: `nomodelTerm(entries)`) writes kore.k's answer
+`nomodel(S)` as KAST JSON v4 (a `Kast` in TypeScript), `S` the K `Set` of the entries' full ids
+`entries` (a nomodel record's `reasons`, by their `value`s), each the K `String` element the
+record's `reasons` give, built by k-rust's one builder `k_rust::direct_answer::nomodel_term`. The
+term is a function of the set: the ids' order and repetitions do not change it. `printKastNative`
+(`printKast`) prints it. An empty `entries` throws: a theory has no model by at least one ruling.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
@@ -562,6 +574,8 @@ children are stepped (annotations are not nodes):
   of a K label and a token of a K sort, so a script builds K terms by binding calls and never as
   text. `printKast` prints one; its text reads back as the same term, and as the cell content of a
   pattern it reads as the term written by hand in the definition's syntax.
+- `nomodelTerm(entries)`: kore.k's answer `nomodel(S)`, `S` the K `Set` of the entries' ids, a
+  function of the set (`krustNomodelTermNative`, above); an empty list throws.
 - `kastStringValue(token)`: the value of a K `String` token, its quotes removed and each escape
   decoded by k-rust's decoder of K's `String` literals (the one by which a token of a sort hooked
   `STRING.String` denotes its value), so a script never unquotes a token itself. The token must be
