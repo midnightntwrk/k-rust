@@ -72,5 +72,5 @@ ticket KK-WAVE0-S2-ADD-SIG, the interim answer of HOOK-PLAN's rule 3.
 open = ["kk:t207-hook-result-sort", "kk:t815-dv-outside-domain"]
 
 [default_end]
-nomodel = "kk:t465-total-with-function"
+nomodel = ["kk:t465-total-with-function"]
 defaults = { hook-at-declared-sort = "hook-carries", dv-outside-domain = "no-sentence" }
