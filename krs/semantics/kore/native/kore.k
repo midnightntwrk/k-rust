@@ -4713,8 +4713,8 @@ module KORE-NATIVE
   rule rmElemArgs(_, _, _) => acc(.Map, false, false, why(unsupported(ticketUnbuilt()))) [owise]   // rmElemPair reads two applications: none reaches it
   rule [t469-element-apart-argument]: rmElemMatch(_, _, acc(_, true, _, _)) => apart
   rule rmElemMatch(Fa, P:KorePattern, A) => argsDone(Fa, P, A) [owise]
-  // The whole-text check of kk:t764-array-sort's point (read before any step, arrayMapsBy, section
-  // 5). The reading maps makes two arrays one element where they have one length and one value at
+  // The whole-text check of kk:t764-array-sort's point (read before any step, wholeNoModel,
+  // section 5). The reading maps makes two arrays one element where they have one length and one value at
   // every index below it, and so leaves no model of any text that holds ARRAY's sentences, wherever
   // arr's terms denote elements: lookup's equations read an array past its length by its list and
   // its default, which maps sets aside, and update's builds lists longer than the length
@@ -5498,20 +5498,69 @@ module KORE-NATIVE
        <attrs> At </attrs>
        <stated> St </stated>
        <rules> Hs </rules>
-  syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)       [symbol(modelOf)]
-                 | modelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(modelBy)]
-                 | emptyAxBy(Bool, Ctx, KoreSort, KorePattern) [symbol(emptyAxBy)]
-  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => emptyAxBy(emptyAxiomIn(St), Cx, S, P) </k>
-       <stated> St </stated>
-  rule <k> emptyAxBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(emptyAxiomEntry())) </answer>
-  rule <k> emptyAxBy(false, Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
+  // The whole-text no-model checks (WHOLEUNION; NOMODELSET, and k-rust-a8's ruling of 2026-12-02
+  // 06:50, binding). Each check below decides, from written sentences and the facts alone, never from
+  // <rules> or the start, that the text has no model, and names the entry that states it: the empty
+  // axiom (t840), the unit law (t100, or t833 where its variants state it), t770's either-or sentence,
+  // a BOOL hook's own sentence (t340), ARRAY under t764's reading maps, a cell below its collection
+  // (t260), a finite hooked carrier (t405), a sort generated with no base (t710), a MINT carrier
+  // (t810), a one-element no-junk sort against two apart values (t836, rule
+  // t192-nojunk-one-collapse), and a written carrier bound (t842, rule t842-carrier-bound-nomodel).
+  // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
+  // nomodel. Its id set is part of its value (NOMODELSET): where two entries each state that the text
+  // has no model, the set is the union of the entries that state it. Each check reads its own
+  // conditions only, none of them reads another's result, and each keeps its own soundness argument
+  // (at its rule); so every check is evaluated, each that holds gives its ids (wholeIf, and the unit
+  // law's unitNoModelIds), and the answer is their union (rule nomodelset-whole-union, a Set union,
+  // which depends on no order). Answering only the first check met in the code's order made the id
+  // depend on that order, not on meaning: the order-dependence KEYSORDER removed, which a8 rules out.
+  // Control native/controls/c4310-wholeunion-nojunk-and-bound-nomodel holds t836's and t842's
+  // conditions both, and its default end names both. Where no check holds the run goes on to the two
+  // tickets (finOpenBy, finApartBy) and then the rules; a no model that holds is answered before
+  // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
+  syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
+                 | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
+                 | wholeBy(Bool, Set, Ctx, KoreSort, KorePattern) [symbol(wholeBy)]
+  syntax Set ::= wholeNoModel(Ctx, List, List, Map, Map)        [function, total, symbol(wholeNoModel)]   // context, stated, rules, attributes, symbols
+               | wholeJoin(Set, Set)                            [function, total, symbol(wholeJoin)]
+               | wholeIf(Bool, String)                          [function, total, symbol(wholeIf)]
+               | unitIdsIf(Bool, List, List, Map, Map)          [function, total, symbol(unitIdsIf)]
+  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => wholeAt(wholeNoModel(Cx, St, Hs, At, Sy), Cx, S, P) </k>
+       <stated> St:List </stated>
+       <rules> Hs:List </rules>
+       <attrs> At:Map </attrs>
+       <symbols> Sy:Map </symbols>
+  rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
+  rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
+       <answer> _ => nomodel(Ids) </answer>
+  rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  // Every check, each by its own rule; their order here is the order of the comments below and
+  // carries no meaning.
+  rule [nomodelset-whole-checks]: wholeNoModel(Cx, St:List, Hs:List, At:Map, Sy:Map)
+    => wholeJoin(wholeIf(emptyAxiomIn(St), emptyAxiomEntry()),
+       wholeJoin(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy),
+       wholeJoin(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()),
+       wholeJoin(wholeIf(hbFalseText(Cx), hookEqValues()),
+       wholeJoin(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()),
+       wholeJoin(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()),
+       wholeJoin(wholeIf(finNoModel(cxFa(Cx)), finCarrierEntry()),
+       wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
+       wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
+       wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
+                 wholeIf(cbNoModel(Sy, St), cbBoundEntry())))))))))))
+  rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
+  rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
+  rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
+  // the unit law's ids are read only where its check holds (the facts without t833's variants are
+  // read a second time there, unitIdsBy)
+  rule unitIdsIf(true, St:List, Hs:List, At:Map, Sy:Map) => unitNoModelIds(St, Hs, At, Sy)
+  rule unitIdsIf(false, _, _, _, _) => .Set
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
   // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
   // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,
   // 767-786), so an axiom that denotes the empty set at every valuation of every model is satisfied by
-  // none, and the theory has no model whatever its other sentences state: nomodel, first of the checks
-  // above, before the rules and the start are read. Two forms are decided, each empty by the
+  // none, and the theory has no model whatever its other sentences state: nomodel, one of the checks
+  // above (wholeNoModel), before the rules and the start are read. Two forms are decided, each empty by the
   // connectives' denotations alone (introduction-to-matching-logic.tex:679-681, 732-736): \bottom{S}()
   // (rule t840-bottom-axiom), and \and{S}(P, \not{S}(P)) of two operands, one the \not of the other,
   // the same pattern as written, in either order (rule t840-and-not-axiom, negOf), its denotation [P]
@@ -5535,73 +5584,32 @@ module KORE-NATIVE
   rule emptyPattern(_) => false [owise]
   rule negOf(P:KorePattern, \not { _:KoreSort } ( Q:KorePattern )) => P ==K Q
   rule negOf(_, _) => false [owise]
-  rule <k> modelBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(unitNoModelIds(St, Hs, At, Sy)) </answer>
-       <stated> St:List </stated>
-       <rules> Hs:List </rules>
-       <attrs> At:Map </attrs>
-       <symbols> Sy:Map </symbols>
-  // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
-  // IOString"), which reads the facts alone too: under t770's decided inclusive it leaves every
-  // theory a model, and the run goes on.
-  rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => ioResultBy(t770NoModel(cxFa(Cx)), Cx, S, P) </k>
-  syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
-  rule <k> ioResultBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(t770ClashEntry())) </answer>
-  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => hookTextBy(hbFalseText(Cx), Cx, S, P) </k>
-  // Then a BOOL hook's own sentence that hbKeep (section 9, "a BOOL hook's own sentences") decides
-  // false of the hooks' values: the text states two values of one application, and has no model
-  // (kk:t340-hook-eq-values, settled, form no-model), whatever the run applies, so the answer is
-  // nomodel before the start is read, as under the unit law (k-rust-a8, 2026-11-30, KDEQOFF: no
-  // model is a property of the text, not of the symbol applied). The decision is the context's
-  // (hbKeep's hookEqFalse lists), and it reads no rule.
-  syntax KItem ::= hookTextBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookTextBy)]
-  rule <k> hookTextBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(hookEqValues())) </answer>
-  rule <k> hookTextBy(false, Cx, S:KoreSort, P:KorePattern) => arrayMapsBy(t764NoModel(cxFa(Cx)), Cx, S, P) </k>
-  // Then ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point"), which reads
-  // the facts alone, as the unit law's and t770's checks do: under t764's decided rest it leaves every
-  // theory its models, and the run goes on; maps (the mutation t764-maps-taken) leaves a text that
-  // imports ARRAY none, nomodel of t764's reading maps, by its reading id. Each of the nomodel checks
-  // from here to finMintBy answers nomodel of a text that has none, so their order names which reason
-  // a text with two of them is answered by, and changes no other answer; the two tickets after them
-  // (finOpenBy, finApartBy) come last, so a text one of these checks finds with no model is answered
-  // nomodel, not a ticket.
-  syntax KItem ::= arrayMapsBy(Bool, Ctx, KoreSort, KorePattern) [symbol(arrayMapsBy)]
-  rule <k> arrayMapsBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(t764MapsReading())) </answer>
-  rule <k> arrayMapsBy(false, Cx, S:KoreSort, P:KorePattern) => cellCollBy(t260NoModel(cxFa(Cx)), Cx, S, P) </k>
-  // Then a cell below its collection (section 18, "a cell below its collection"), which reads the
-  // facts alone, as the unit law's and t770's checks do: under t260's decided one-cell-collection it
-  // leaves every theory a model, and the run goes on. It is one of the nomodel checks above, so it
-  // too comes before the two tickets.
-  syntax KItem ::= cellCollBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cellCollBy)]
-  rule <k> cellCollBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(t260ClashEntry())) </answer>
-  rule <k> cellCollBy(false, Cx, S:KoreSort, P:KorePattern) => finResultBy(finNoModel(cxFa(Cx)), Cx, S, P) </k>
-  // Then the facts against a finite hooked carrier (section 3, "no model at a finite hooked
-  // carrier"), which read the facts alone too: nomodel(kk:t405-hook-attribute) where they meet it,
-  // the ticket where a constructor of such a sort is read by neither (finOpen), else the run.
-  syntax KItem ::= finResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finResultBy)]
-                 | finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
-  rule <k> finResultBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(finCarrierEntry())) </answer>
-  rule <k> finResultBy(false, Cx, S:KoreSort, P:KorePattern) => finBaseBy(finBaseAny(cxFa(Cx)), Cx, S, P) </k>
-  // Then a sort with no hook and no domain values all of whose constructors take it (FINCOUNT,
-  // FINFOLLOW, rule t710-generated-no-base): nomodel(kk:t710-ctor-terms-finite); then the count and
-  // the one-way recursive shape at a sort hooked MINT.MInt of a literal width:
-  // nomodel(kk:t810-mint-carrier); then the two tickets, finOpen's and a written apart pair's at a
-  // finite hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART).
-  syntax KItem ::= finBaseBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finBaseBy)]
-                 | finMintBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finMintBy)]
-  rule <k> finBaseBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(finBaseEntry())) </answer>
-  rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
-  rule <k> finMintBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(finMintEntry())) </answer>
-  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => njOneBy(njOneNoModel(cxFa(Cx), St), Cx, S, P) </k>
-       <stated> St </stated>
-  // Then a sort a no-junk sentence makes one element, against an equation that maps it onto two
+  // The unit law's check (unitNoModel, section 3) gives the ids unitNoModelIds names.
+  // IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
+  // IOString", t770NoModel) reads the facts alone too: under t770's decided inclusive it leaves every
+  // theory a model.
+  // A BOOL hook's own sentence that hbKeep (section 9, "a BOOL hook's own sentences") decides
+  // false of the hooks' values (hbFalseText): the text states two values of one application, and has
+  // no model (kk:t340-hook-eq-values, settled, form no-model), whatever the run applies, so the
+  // answer is nomodel before the start is read, as under the unit law (k-rust-a8, 2026-11-30,
+  // KDEQOFF: no model is a property of the text, not of the symbol applied). The decision is the
+  // context's (hbKeep's hookEqFalse lists), and it reads no rule.
+  // ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point", t764NoModel),
+  // which reads the facts alone: under t764's decided rest it leaves every theory its models; maps
+  // (the mutation t764-maps-taken) leaves a text that imports ARRAY none, nomodel of t764's reading
+  // maps, by its reading id.
+  // A cell below its collection (section 18, "a cell below its collection", t260NoModel), which reads
+  // the facts alone: under t260's decided one-cell-collection it leaves every theory a model.
+  // The facts against a finite hooked carrier (section 3, "no model at a finite hooked carrier",
+  // finNoModel), which read the facts alone too: nomodel(kk:t405-hook-attribute) where they meet it.
+  // A sort with no hook and no domain values all of whose constructors take it (FINCOUNT, FINFOLLOW,
+  // rule t710-generated-no-base, finBaseAny): nomodel(kk:t710-ctor-terms-finite). The count and the
+  // one-way recursive shape at a sort hooked MINT.MInt of a literal width (finMint):
+  // nomodel(kk:t810-mint-carrier). Where none of the checks holds, the two tickets: finOpen's, where
+  // a constructor of a finite hooked sort is read by neither, and a written apart pair's at a finite
+  // hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART), then the run.
+  syntax KItem ::= finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
+  // A sort a no-junk sentence makes one element, against an equation that maps it onto two
   // apart elements (CONDNFDECIDE, k-rust-a8's ruling of 2026-12-02 on CONDNFINJ: decide by value
   // the no model of native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel, as its witness
   // argument does by hand). It reads written sentences and the facts alone, as the checks above do,
@@ -5648,13 +5656,8 @@ module KORE-NATIVE
   // generators or more (a pigeonhole over the count, as c3982's), a generator that takes an
   // argument, an equation in another form (\implies, a premise, a right side that is no
   // variable), and an apartness not written. A bound written as a sentence of equalities (c3980's
-  // \forall X Y Z. X = Y \/ Y = Z \/ X = Z) is the next check's (rule t842-carrier-bound-nomodel).
-  syntax KItem ::= njOneBy(Bool, Ctx, KoreSort, KorePattern) [symbol(njOneBy)]
-  rule <k> njOneBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(njOneEntry())) </answer>
-  rule <k> njOneBy(false, Cx, S:KoreSort, P:KorePattern) => cbBoundBy(cbNoModel(Sy, St), Cx, S, P) </k>
-       <symbols> Sy </symbols>
-       <stated> St </stated>
+  // \forall X Y Z. X = Y \/ Y = Z \/ X = Z) is another check's (rule t842-carrier-bound-nomodel);
+  // where both hold, the end names both entries (wholeNoModel; native/controls/c4310).
   syntax String ::= njOneEntry() [function, total, symbol(njOneEntry)]
   rule njOneEntry() => writtenFactsNoDen()
   syntax Bool ::= njOneNoModel(Facts, List)                    [function, total, symbol(njOneNoModel)]   // the facts, the stated sentences
@@ -5761,11 +5764,8 @@ module KORE-NATIVE
   // (finCount, finBest) is not reused: it counts constructor{}() heads through apartWhy and valuedAt,
   // which read the defaults of t396, t400 and t397, where t842 reads written sentences only.
   // Controls: native/controls/c3980 (n = 2, three apart: nomodel), c4280 (two of the three pairs
-  // apart, the count equal to the bound: the run), c4281 (class (ii): the ticket, waived).
-  syntax KItem ::= cbBoundBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cbBoundBy)]
-  rule <k> cbBoundBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(cbBoundEntry())) </answer>
-  rule <k> cbBoundBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  // apart, the count equal to the bound: the run), c4281 (class (ii): the ticket, waived), c4310
+  // (beside t836's check: both ids, wholeNoModel).
   syntax String ::= cbBoundEntry() [function, total, symbol(cbBoundEntry)]
   rule cbBoundEntry() => "kk:t842-carrier-bound-nomodel"
   syntax CbPair ::= cbPr(Int, Int)                              [symbol(cbPr)]   // quantifier positions i < j
@@ -8186,7 +8186,7 @@ module KORE-NATIVE
   // case, settled), reads the facts as t836's does and has no id: kore.k cannot tell, and the ticket
   // stands (its rank, 4, below an unsupported answer's). nomodel(kk:t100-ctor-unit) and
   // nomodel(kk:t401-inj-ctor-distinct) are written to the answer cell before any step (section 5,
-  // modelOf and ioResultBy: unitNoModel, t770NoModel) and never meet worseEv.
+  // modelOf and wholeNoModel: unitNoModel, t770NoModel) and never meet worseEv.
   syntax Bool ::= noModelByText(Set) [function, total, symbol(noModelByText)]
   syntax Set  ::= textAloneIds()     [function, total, symbol(textAloneIds)]
   rule [worseev-t340-text-alone]: textAloneIds() => SetItem(hookEqValues())
@@ -9719,7 +9719,7 @@ module KORE-NATIVE
   //     is enough, whatever F's others state (t340 (5)): F's list becomes ListItem(hookEqFalse)
   //     (rule t340-hook-eq-false). The text then has no model whatever the run applies: since
   //     KDEQOFF the run answers nomodel(kk:t340-hook-eq-values) before the start is read (rule
-  //     t340-hook-eq-false-text, hookTextBy); hookApp's own answer there (rule
+  //     t340-hook-eq-false-text, wholeNoModel); hookApp's own answer there (rule
   //     t340-hook-eq-false-no-model) is no longer reached by a run.
   //   - Otherwise (a variable of another sort, Int's among them, or a form the hooks do not read,
   //     such as an owise premise's \not or a right side's ensures, at a valuation no equation of a
@@ -10014,7 +10014,7 @@ module KORE-NATIVE
   rule hbEqv(_, _) => hNone [owise]
   rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
   // Whether some symbol's equation axioms or equalities hold a sentence decided false (the text has
-  // no model; hookTextBy, before the start is read). Each map's keys are heads of applications in
+  // no model; wholeNoModel, before the start is read). Each map's keys are heads of applications in
   // the theory's axioms (eqsOf, ctorHold, bareEquality, addEquality), so symbols in scope of a valid
   // text: the symbols in the text's order (symIds, section 2) visit every key, and a symbol with no
   // entry holds no list (eqsAt is .List there, which is no false sentence).
@@ -21930,7 +21930,7 @@ module KORE-NATIVE
   // triangle hold, and the closure above keeps the pair as every written pair: subPairs reads every
   // subsort{A, B}() attribute, the cell's into its collection among them, so section 16's match of
   // inj{Y, KItem}(P) against inj{C, KItem}(v) is P's against inj{C, Y}(v) (matchOther, the triangle at
-  // C < Y < KItem). The reading adds no fact here and no item, and the run goes on (cellCollBy, after
+  // C < Y < KItem). The reading adds no fact here and no item, and the run goes on (wholeNoModel, beside
   // t770's check). What it states beyond the triangle, that inj{C, Y}(c) is Y's element symbol at c,
   // no rule here reads: where a run turns on it, the match keeps its own answer. Under apart a cell's
   // injection into KItem is the injection into KItem of no collection, which the subsort sentence and
@@ -22101,7 +22101,7 @@ module KORE-NATIVE
   // reads it), so that c's element is an element of S beside the injected ones.
   // Under inclusive (rule t770-io-result-inclusive) the sentence names what the sorts contain and
   // says nothing of other elements: c's element is one no sentence excludes, the meeting adds no
-  // fact, and the run goes on (ioResultBy, after the unit law's check). Under exhaustive every
+  // fact, and the run goes on (wholeNoModel, beside the unit law's check). Under exhaustive every
   // element of S would be an injected Int, String or IOError, and c's element is apart from every
   // injection: the theory would have no model, ruled by t401 (1)'s apart fact, which the reading
   // meets (t770ClashEntry). That reading is the mutation t770-exhaustive-taken (MUTATIONS.toml),
