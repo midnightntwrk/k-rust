@@ -1985,7 +1985,7 @@ misunderstanding = "A hook's no value that a registry row decides (a decided rea
 # as the unsorted no value (h2None: empty whatever the text writes of the symbol's one value).
 [[mutation]]
 id = "t31-div-zero-stated-unread"
-misunderstanding = "INT.tdiv's no value at a divisor 0, which K's text states (kk:t31-int-division, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (its clause (c), widened by a8's CHRREC ruling of 2026-12-01 to a hook's stated no value): where a written one-value sentence states tdiv(1, 0) to be exactly one element, the hook's stated absence and the sentence leave it no allowed denotation, and the text has no model. native/controls/c4210-h2none-t31-div-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (go's rule applied with no successor)"
+misunderstanding = "INT.tdiv's no value at a divisor 0, which K's text states (kk:t31-int-division, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (its clause (c), widened by a8's CHRREC ruling of 2026-12-01 to a hook's stated no value): where a written one-value sentence states tdiv(1, 0) to be exactly one element, the hook's stated absence and the sentence leave it no allowed denotation, and the text has no model. native/controls/c4210-h2none-t31-div-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (go's rule applied with no successor) (measured: H2NONE's chain, krust 48414cea98 krun of the mutant's own kcompile, branch m-h2none-1; answer.ts --expect read by H2NONE3 2026-12-02: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t31-div-zero-stated-no-value]: divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2NoneStated requires B ==Int 0'''
@@ -1993,7 +1993,7 @@ misunderstanding = "INT.tdiv's no value at a divisor 0, which K's text states (k
 
 [[mutation]]
 id = "t200-shift-negative-stated-unread"
-misunderstanding = "INT.shr's and INT.shl's no value at a negative shift, which K's text states (kk:t200-int-shift-log2, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with shr's one-value sentence written, shr(1, -1) has no allowed denotation and the text has no model. native/controls/c4211-h2none-t200-shr-negative-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+misunderstanding = "INT.shr's and INT.shl's no value at a negative shift, which K's text states (kk:t200-int-shift-log2, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with shr's one-value sentence written, shr(1, -1) has no allowed denotation and the text has no model. native/controls/c4211-h2none-t200-shr-negative-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured: H2NONE's chain, krust 48414cea98 krun of the mutant's own kcompile, branch m-h2none-2; answer.ts --expect read by H2NONE3 2026-12-02: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t200-shift-negative-stated-no-value]: shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2NoneStated requires N <Int 0'''
@@ -2001,7 +2001,7 @@ misunderstanding = "INT.shr's and INT.shl's no value at a negative shift, which 
 
 [[mutation]]
 id = "t200-log2-nonpositive-stated-unread"
-misunderstanding = "INT.log2's no value at zero or a negative number, which K's text states (kk:t200-int-shift-log2, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with lg's one-value sentence written, lg(0) has no allowed denotation and the text has no model. native/controls/c4212-h2none-t200-log2-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+misunderstanding = "INT.log2's no value at zero or a negative number, which K's text states (kk:t200-int-shift-log2, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with lg's one-value sentence written, lg(0) has no allowed denotation and the text has no model. native/controls/c4212-h2none-t200-log2-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured: H2NONE's chain, krust 48414cea98 krun of the mutant's own kcompile, branch m-h2none-3; answer.ts --expect read by H2NONE3 2026-12-02: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t200-log2-nonpositive-stated-no-value]: log2Dom(ListItem(hInt(X))) => h2NoneStated requires X <=Int 0'''
@@ -2009,7 +2009,7 @@ misunderstanding = "INT.log2's no value at zero or a negative number, which K's 
 
 [[mutation]]
 id = "t201-bitrange-negative-stated-unread"
-misunderstanding = "INT.bitRange's no value at IDX < 0 or LEN < 0, which K's text states (kk:t201-int-bitrange, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with br's one-value sentence written, br(5, -1, 2) has no allowed denotation and the text has no model. native/controls/c4213-h2none-t201-bitrange-negative-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+misunderstanding = "INT.bitRange's no value at IDX < 0 or LEN < 0, which K's text states (kk:t201-int-bitrange, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with br's one-value sentence written, br(5, -1, 2) has no allowed denotation and the text has no model. native/controls/c4213-h2none-t201-bitrange-negative-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured: H2NONE's chain, krust 48414cea98 krun of the mutant's own kcompile, branch m-h2none-4; answer.ts --expect read by H2NONE3 2026-12-02: differs, done({}))"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t201-bitrange-negative-stated-no-value]: bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <Int 0'''
