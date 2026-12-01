@@ -129,6 +129,7 @@ Backend methods accept typed KORE JSON from `parseKore` and include `execute`, `
 The method name declares state-set versus path-set modality; no request flag changes a result's meaning.
 Each search response carries `schemaVersion`, a literal `modality`, accumulated effects, and a closed `incomplete` union that reports every bound or backend uncertainty structurally.
 A response whose every initial state had no instance before any step (its constraints, or its term's definedness, refuted) also carries `initialBottom: true`, so a search from no configuration is told apart from one that reached no result.
+A reported state or path witness (a result, a match's state or witness, an `incomplete` entry's state) that holds a collection value with no writing in the definition's symbols carries `unwritable: {sort, role, entry}` (`UnwritableMark`; absent otherwise): writing the value needs the collection sort's `role`, which no symbol plays, since a symbol plays a role only by the role's hook (`entry`, `kk:t794-collection-sort-keys`); the state's `state` writes the value with the plain symbol the sort's key names, which states another value, so it is not the state's writing.
 Set `maxResults` for definitions with many converging paths because path witnesses can grow exponentially and the synchronous response is fully materialized.
 Implication responses use schema version 2; their optional `condition` keeps `predicate`,
 term-match `substitution`, and existential `witnesses` as three separate KORE values.

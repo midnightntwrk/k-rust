@@ -1,0 +1,20 @@
+[]
+module C3489-FLOATNAN-EXPONENT-NAN
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // expo is FLOAT.exponent at the sorts K's text declares exponentFloat (domains.md:1527), total
+  hooked-symbol Lblexpo{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.exponent"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every expo-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblexpo{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of expo at the NaN literal
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblexpo{}(\dv{SortF{}}("NaN")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

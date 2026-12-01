@@ -228,6 +228,7 @@ fn differential(manifest_path: &Path, time: Option<Duration>, ladder: Ladder, ta
         .filter_map(|program| {
             let test = program.outcome.as_ref().ok()?;
             Some(TestCase {
+                start_readings: Vec::new(),
                 id: program.id.clone(),
                 initial_state: test.initial_state.clone(),
                 oracles: fixed_oracles(),
@@ -602,6 +603,7 @@ fn search(manifest: &Path) -> Value {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     );
     assert!(ok, "{document:#}");

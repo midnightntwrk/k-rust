@@ -90,7 +90,8 @@ use kink_native::exclusion::{DefinitionExclusions, Exclusion, allowance_refusal}
 use kink_native::execution::{
     AdaptedExecution, ChainCompletion, ChainPartOutput, ChainRequest, DefinitionTables,
     ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass, MatchedState,
-    ReadingOutput, ResultRun, StateMatchRequest, UndecidedMatchReasonOutput, undecided_reading,
+    ReadingOutput, ResultRun, RunStart, StateMatchRequest, UndecidedMatchReasonOutput,
+    undecided_reading,
 };
 
 use crate::runner::Stop;
@@ -299,13 +300,13 @@ impl Stop {
         reason = "Self::execute_result's inputs, the backend's tables, the pattern and the \
                   definition's exclusions the answer is judged with"
     )]
-    pub fn execute_result_matching(
+    pub fn execute_result_matching<'s>(
         self,
         adapter: &ExecutionAdapter,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         target: &StateMatchRequest,
@@ -316,7 +317,7 @@ impl Stop {
             backend,
             tables,
             test_id,
-            initial,
+            initial.into(),
             budget,
             run,
             None,
@@ -347,13 +348,13 @@ impl Stop {
         reason = "Self::execute_result's inputs, the backend's tables, the chain, its modes and \
                   the definition's exclusions the answer is judged with"
     )]
-    pub fn execute_result_chain_matching(
+    pub fn execute_result_chain_matching<'s>(
         self,
         adapter: &ExecutionAdapter,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         chain: ChainRequest,
@@ -375,7 +376,7 @@ impl Stop {
             backend,
             tables,
             test_id,
-            initial,
+            initial.into(),
             budget,
             run,
             None,
@@ -965,6 +966,7 @@ mod tests {
         result.unsupported_hooks.push(UnevaluatedHookOutput {
             hook: "BYTES.x".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         });
         assert_eq!(judge(result), unknown(MatchUnknown::UnevaluatedHook));
@@ -1059,6 +1061,7 @@ mod tests {
         result.unsupported_hooks.push(UnevaluatedHookOutput {
             hook: "BYTES.x".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         });
         named(judge(result));
@@ -1560,6 +1563,7 @@ mod tests {
         result.unsupported_hooks.push(UnevaluatedHookOutput {
             hook: "BYTES.x".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         });
         assert_eq!(

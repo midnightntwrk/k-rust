@@ -57,6 +57,7 @@ fn a_point_on_a_list_cell_kills_with_both_sides_values() {
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,
+        from: Vec::new(),
     };
     let (document, _) = run(&manifest, &mutations, &options);
     let _ = fs::remove_dir_all(&dir);

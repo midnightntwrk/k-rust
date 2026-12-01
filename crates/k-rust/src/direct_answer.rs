@@ -345,7 +345,8 @@ pub enum DirectAnswer<K = Pattern> {
 /// The entry an `unwritable` answer names: kk:t794-collection-sort-keys rules that a
 /// collection's unit, element and concatenation are the symbols at its sort hooked with the
 /// role's hook, so a sort with no such symbol has no writing for the values that need the role.
-pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
+/// The search's per-state mark names the same entry ([`crate::backend::UnwritableOutput`]).
+pub const UNWRITABLE_ENTRY: &str = crate::backend::UNWRITABLE_ENTRY;
 
 /// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
 /// took a reading), or a malformed list of named readings. The text says which.
@@ -438,6 +439,11 @@ pub fn load_reason(error: &DefinitionError) -> Reason {
         // A machine-integer literal its width cannot hold, read by no reading: the strict stop of
         // the parameter mint-literal-out-of-range, at load.
         DefinitionError::OpenLiteral(_) => Reason::Unsupported(tickets::STRICT_STOP),
+        // A Float literal of a format with a field of 1 is no size bound: k-rust reads no value
+        // of that format, whatever its size.
+        DefinitionError::DomainValueTooLarge { bound, .. } if !bound.is_resource_bound() => {
+            Reason::Unsupported(tickets::LOAD)
+        }
         // Resource bounds of k-rust fixed by the build: a function of the text.
         DefinitionError::AliasUnfoldingTooLarge { .. }
         | DefinitionError::DomainValueTooLarge { .. }
@@ -504,7 +510,11 @@ pub fn search_error_reason(error: &BackendError) -> Reason {
         Some(BackendErrorKind::InvalidState | BackendErrorKind::StateNotInternalized) => {
             Reason::Unsupported(tickets::START)
         }
-        Some(BackendErrorKind::InsufficientStack) => Reason::Exhausted,
+        // A literal of the start beyond a resource bound of the build names an element the
+        // build declines to compute (ruling a8).
+        Some(BackendErrorKind::InsufficientStack | BackendErrorKind::DomainValueTooLarge) => {
+            Reason::Exhausted
+        }
         Some(BackendErrorKind::StackSegmentRefused | BackendErrorKind::SolverInit) => {
             Reason::HostDependent
         }
@@ -558,6 +568,12 @@ pub fn failure_reason<K>(failure: &SearchFailureOutput<K>) -> Reason {
         SearchFailureOutput::UnstatedApartness { entry, .. } => {
             Reason::Unsupported(apartness_ticket(entry))
         }
+        // A value beyond a resource bound of the build exists; the run stopped at a resource
+        // limit, not at a lack of meaning (ruling a8).
+        SearchFailureOutput::UnsupportedHook {
+            resource_bound: true,
+            ..
+        } => Reason::Exhausted,
         SearchFailureOutput::Builtin { .. }
         | SearchFailureOutput::InvalidBuiltinResultSymbol { .. }
         | SearchFailureOutput::UnsupportedHook { .. } => Reason::Unsupported(tickets::HOOK),
@@ -625,6 +641,10 @@ pub fn diagnostic_reason<K>(diagnostic: &BackendDiagnosticOutput<K>) -> Option<R
         BackendDiagnosticOutput::SimplificationBudgetExhausted { .. }
         | BackendDiagnosticOutput::RuleConditionUnsimplified { .. } => Reason::Exhausted,
         BackendDiagnosticOutput::RuleConditionFailed { failure, .. } => failure_reason(failure),
+        BackendDiagnosticOutput::UnsupportedHookUnevaluated {
+            resource_bound: true,
+            ..
+        } => Reason::Exhausted,
         BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => {
             Reason::Unsupported(tickets::HOOK)
         }
@@ -826,7 +846,10 @@ fn kore_k_float_spelling(
 /// 3. else an `unsupported` anywhere: the least ticket in String order (kore.k's rule for two
 ///    tickets that meet, native/README.md, "Where tickets meet"), with the first cause that
 ///    names it; an `unsupported` branch is unsupported whatever the budget gives the others;
-/// 4. else a spent budget anywhere: `exhausted`;
+/// 4. else a spent budget anywhere, or a result beyond a resource bound of the build (a value
+///    that exists and that the build declines to build: ruling a8): `exhausted`. A branch that
+///    is unsupported for another reason stays so whatever a bound refused elsewhere, since a
+///    larger build would still answer it `unsupported`;
 /// 5. else `finals`.
 ///
 /// A refusal is decided before any search (at load, or reading the start against the module), so
@@ -1029,10 +1052,20 @@ pub fn search_answer_under<K: Clone>(
         ));
     }
     for hook in &response.unsupported_hooks {
-        reasons.push((
-            Reason::Unsupported(tickets::HOOK),
-            format!("an unsupported hook {}: {}", hook.hook, hook.reason),
-        ));
+        reasons.push(if hook.resource_bound {
+            (
+                Reason::Exhausted,
+                format!(
+                    "a resource bound of the build refused a result of {}: {}",
+                    hook.hook, hook.reason
+                ),
+            )
+        } else {
+            (
+                Reason::Unsupported(tickets::HOOK),
+                format!("an unsupported hook {}: {}", hook.hook, hook.reason),
+            )
+        });
     }
     if !response.short_circuit_readings.is_empty() {
         reasons.push((
@@ -1166,7 +1199,7 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::RuleConditionFailed { failure, .. } => {
             format!("rule-condition-failed: {}", failure_cause(failure))
         }
-        BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason } => {
+        BackendDiagnosticOutput::UnsupportedHookUnevaluated { hook, reason, .. } => {
             format!("unsupported-hook-unevaluated {hook}: {reason}")
         }
         BackendDiagnosticOutput::UndefinedInitialInstances { .. } => {
@@ -2040,6 +2073,68 @@ fn unread_unit_law(definition: &Definition) -> Option<&str> {
 mod tests {
     use super::*;
     use k_rust_backend::open_point::{Choice, Parameter, RowKind};
+
+    /// A result beyond any of the build's three resource bounds (`MAX_INT_RESULT_BITS`, the
+    /// `Bytes` allowance, `MAX_FLOAT_CANONICAL_BITS`) is a value that exists: wherever a run
+    /// reports it, in its run record, a diagnostic or a failed step, it answers `exhausted`
+    /// (ruling a8). Every other unsupported-hook reason still names the hook ticket, and a
+    /// start literal beyond a bound is a resource stop, not an unsupported start.
+    #[test]
+    fn a_result_beyond_a_resource_bound_answers_exhausted() {
+        use k_rust_backend::builtin::UnsupportedHookReason;
+        use k_rust_backend::path_facts::{ObservedIn, UnevaluatedHook};
+        let too_large = |detail: &str| UnsupportedHookReason::ResultTooLarge {
+            detail: detail.to_owned(),
+        };
+        for (hook, reason) in [
+            ("INT.pow", too_large("MAX_INT_RESULT_BITS")),
+            ("BYTES.padRight", too_large("the Bytes allowance")),
+            ("FLOAT.int2float", too_large("MAX_FLOAT_CANONICAL_BITS")),
+        ] {
+            let record = crate::backend::UnevaluatedHookOutput::from(&UnevaluatedHook {
+                hook: hook.to_owned(),
+                reason: reason.clone(),
+                observed_in: ObservedIn::Run,
+            });
+            assert!(record.resource_bound, "{hook}");
+            let diagnostic =
+                BackendDiagnosticOutput::<serde_json::Value>::UnsupportedHookUnevaluated {
+                    hook: hook.to_owned(),
+                    reason: reason.to_string(),
+                    resource_bound: reason.is_resource_bound(),
+                };
+            assert_eq!(
+                diagnostic_reason(&diagnostic),
+                Some(Reason::Exhausted),
+                "{hook}"
+            );
+            let failure = SearchFailureOutput::<serde_json::Value>::UnsupportedHook {
+                hook: hook.to_owned(),
+                reason: reason.to_string(),
+                resource_bound: reason.is_resource_bound(),
+                term: serde_json::Value::Null,
+            };
+            assert_eq!(failure_reason(&failure), Reason::Exhausted, "{hook}");
+        }
+        let unsupported = UnsupportedHookReason::NotImplemented;
+        assert!(!unsupported.is_resource_bound());
+        let diagnostic = BackendDiagnosticOutput::<serde_json::Value>::UnsupportedHookUnevaluated {
+            hook: "FLOAT.div".to_owned(),
+            reason: unsupported.to_string(),
+            resource_bound: false,
+        };
+        assert_eq!(
+            diagnostic_reason(&diagnostic),
+            Some(Reason::Unsupported(tickets::HOOK))
+        );
+        let start = BackendError::of_kind(BackendErrorKind::DomainValueTooLarge, "beyond");
+        assert_eq!(search_error_reason(&start), Reason::Exhausted);
+        let unread = BackendError::of_kind(BackendErrorKind::StateNotInternalized, "unread");
+        assert_eq!(
+            search_error_reason(&unread),
+            Reason::Unsupported(tickets::START)
+        );
+    }
 
     /// A reading of a registry parameter of an entry of one point is `kk:<entry>#<reading>`; a
     /// reading of a parameter with a point is `kk:<entry>/<point>#<reading>`, spelled by the

@@ -12,7 +12,7 @@ kompile = "not-run"
 status = "settled"
 form = "hook-value"
 hook = ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"]
-statement = "At a float whose value is an integer, floorFloat, ceilFloat and truncFloat each give that value: at a nonzero one the operand itself, so floorFloat(2.0f) is 2.0f, ceilFloat(-3.0) is -3.0 and truncFloat(5.0) is 5.0. At a zero the value is 0, of which this entry states no sign. At a float that is not an integer the value is the integer the sentence names, below it, above it, or towards zero: floorFloat(2.5) is 2.0 and ceilFloat(-2.5) is -2.0."
+statement = "At a float whose value is an integer, floorFloat, ceilFloat and truncFloat each give that value: at a nonzero one the operand itself, so floorFloat(2.0f) is 2.0f, ceilFloat(-3.0) is -3.0 and truncFloat(5.0) is 5.0. At a zero the value is 0, of which this entry states no sign. At a float that is not an integer the value is the integer the sentence names, below it, above it, or towards zero, where that integer is a datum of the operand's format: floorFloat(2.5) is 2.0 and ceilFloat(-2.5) is -2.0. Where it is not, which happens only at ceilFloat of a positive operand or floorFloat of a negative one whose integer lies past the format's finite range (ceilFloat(3.5p11x2), whose integer 4 exceeds p11x2's largest finite value), this entry states no value: the integer must then be put into the format, which is kk:t537-rat2float-nearest's above-range point (domains.md:1655-1658, the double rounding of ceilFloat and floorFloat)."
 points = [
   { at = "floorFloat(2.0f)", value = "2.0f" },
   { at = "ceilFloat(-3.0)", value = "-3.0" },

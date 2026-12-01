@@ -149,9 +149,8 @@
 // NOMODEL_SET (k-rust-a8's ruling of 2026-12-01, agreed with e1 and kink): a `nomodel` end is always
 // a non-empty array of distinct ids, a set, one id included (`nomodel = ["kk:a"]`); it is written
 // kore.k's `nomodel(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order,
-// as `open`'s. A plain string is refused at a control; at an entry's end (texts/, cases/, e5's) it
-// is read as the one-id set until e5 re-spells the one such end (cases/c1343's reading end), the
-// transitional spelling, then refused there too.
+// as `open`'s. A plain string, the earlier spelling, is refused at every end, a control's and an
+// entry's (texts/, cases/) alike.
 // An `unwritable` end (`unwritable = { sort, entry }`) is written `unwritable("<sort>", "<entry>")`,
 // both Strings as kore.k's answer holds them.
 // An `undetermined` end is written `undetermined("<entry>")` (UNDETERMINED_END).
@@ -491,7 +490,7 @@ function defaultEndOf(value: unknown, where: string): { end: End; readings: Reco
     || Object.keys(readings).length === 0 || !Object.values(readings).every((r) => typeof r === "string")) {
     throw new Refusal(`${where}.readings: not a non-empty table of parameter = reading`);
   }
-  return { end: endOf(t, where, [], true), readings: readings as Record<string, string> };
+  return { end: endOf(t, where), readings: readings as Record<string, string> };
 }
 
 // A row of KCore's open-point registry (kcore/open-points.toml's [[parameter]]), as read here.
@@ -543,7 +542,7 @@ function checkDecidedReadings(want: Map<string, RegistryRow>, readings: Record<s
 // only at an entry with no [default] whose strict end is open.
 function noHypothesisEnd(entry: Record<string, unknown>, where: string, rows: () => RegistryRow[]): { end: End; defaultMode: boolean; decided?: true } {
   const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
-  const strict = endOf(kore.end, `${where} ruling.kore.end`, [], true);
+  const strict = endOf(kore.end, `${where} ruling.kore.end`);
   const stated = kore.default_end === undefined ? undefined : defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
   if (stated !== undefined && strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
   if (defaultsOf(entry).length > 0) return stated === undefined ? { end: strict, defaultMode: false } : { end: stated.end, defaultMode: true };
@@ -563,7 +562,7 @@ function noHypothesisEnd(entry: Record<string, unknown>, where: string, rows: ()
 // end. A default_end beside an end that is not open is refused, as for an entry.
 function caseEnd(entry: Record<string, unknown>, where: string): { end: End; defaultMode: boolean } {
   const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
-  const strict = endOf(kore.end, `${where} ruling.kore.end`, [], true);
+  const strict = endOf(kore.end, `${where} ruling.kore.end`);
   if (kore.default_end === undefined) return { end: strict, defaultMode: false };
   const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
   if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
@@ -654,7 +653,7 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
   const points = Array.isArray(r.points) ? (r.points as unknown[]).filter((p): p is string => typeof p === "string") : [];
   const ownIds = typeof r.same_as === "string" ? [r.same_as]
     : points.length === 0 ? [`kk:${entry.id}#${reading}`] : points.map((p) => `kk:${entry.id}/${p}#${reading}`);
-  const readingEnd = endOf(written, `${where} reading ${reading}.${READING_END}`, ownIds, true);
+  const readingEnd = endOf(written, `${where} reading ${reading}.${READING_END}`, ownIds);
   const below = readingDefaultEndOf(r);
   if (below !== undefined && readingEnd.open === undefined) {
     throw new Refusal(`${where} reading ${reading}.${READING_DEFAULT_END}: stands beside an open [reading.${READING_END}] only, and that end is not open (${DEFAULT_END_UNDER_A_READING})`);
@@ -774,9 +773,8 @@ function table(value: unknown, where: string): Record<string, unknown> {
 // `taken` holds the reading ids the end is under (TAKEN_NOMODEL): a control block's readings, each
 // a read-table row's and so an existing reading (classify), or a [[reading]]'s own ids; none at a
 // strict or a default-mode end.
-// `entryEnd` marks an entry's end (texts/, cases/), where a plain-string nomodel is still read as the
-// one-id set (NOMODEL_SET's transitional spelling); a control's end refuses it.
-function endOf(value: unknown, where: string, taken: readonly string[] = [], entryEnd = false): End {
+// A plain-string nomodel is refused at every end, a control's and an entry's alike (NOMODEL_SET).
+function endOf(value: unknown, where: string, taken: readonly string[] = []): End {
   const t = table(value, where);
   const keys = Object.keys(t);
   if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, unwritable, undetermined, found ${JSON.stringify(keys)}`);
@@ -795,10 +793,10 @@ function endOf(value: unknown, where: string, taken: readonly string[] = [], ent
     return { open: [...(ids as string[])].sort() };
   }
   if (key === "nomodel") {
-    if (typeof v === "string" && !entryEnd) {
+    if (typeof v === "string") {
       throw new Refusal(`${where}.nomodel: a plain string; a nomodel end is an array of distinct ids, a set, one id included: nomodel = ${JSON.stringify([v])} (${NOMODEL_SET})`);
     }
-    const ids = typeof v === "string" ? [v] : v;
+    const ids = v;
     if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === "string")) {
       throw new Refusal(`${where}.nomodel: not a non-empty array of ids (${NOMODEL_SET})`);
     }
