@@ -5621,8 +5621,9 @@ module KORE-NATIVE
   // sentence that never names D may bound the carrier there. The alternative reading, the held \dv
   // taken as one element, is t423-held-dv-one-value-taken (killed by value at
   // native/controls/c30-h0-int-not-literal: undetermined against plain finals).
-  // Tests (3), (4) and (5) have no mutant (L3COND3): each can only turn the ticket into undetermined
-  // or back, so no value can kill a mutant that drops or strengthens one. heldEnd reaches an answer
+  // Tests (3), (4) and (5) have no mutant yet (L3COND3): each can only turn the ticket into
+  // undetermined or back, so no kill is measurable while kore.k answers the ticket where one fails
+  // (a mutant that drops or strengthens one swaps the two answers there). heldEnd reaches an answer
   // only at the stepped rule above, as heldEnd(heldDvEnd(..), whyAnswer(steppedWhy(..))), and
   // only where steppedWhy is not noWhy. Where (1) and (2) hold, that second operand is the ticket
   // KK-WAVE0-L3-UNSTATED: heldWhy noWhy at U means no marked residual stands in U (heldWhyBy(true)
@@ -5632,9 +5633,12 @@ module KORE-NATIVE
   // is noWhy; and steppedWhy is not noWhy, so U holds a held \dv. worse of that one ticket is the
   // ticket. So heldEnd's Bool, which (3)-(5) narrow, chooses between undetermined and the ticket,
   // and a ticket is no kill (a8's OVERASK). Where a test fails the end by meaning need not be
-  // undetermined (c30 beside a rule c(X) => d fails (4), and its finals are d where the \dv has an
-  // element, a conditioned end, not undetermined), but kore.k answers the ticket there either way.
-  // Such a control becomes a killer once kore.k writes a value at the failing case.
+  // undetermined: c30 beside a rule c(X) => d fails (4), and its finals are d where the \dv has an
+  // element and none where it has none (applied-blocks), a conditioned end, so a mutant dropping (4)
+  // is wrong by meaning there; kore.k answers the ticket there (by the rules above, not measured).
+  // Such a control, with its end by meaning and waived kill, is owed for (4); (3) at a left side
+  // apart from U constrains transitions only, and dropping that half gives undetermined, right by
+  // meaning; (3) at a stated sentence and (5) are not probed.
   syntax String ::= heldEntry() [function, total, symbol(heldEntry)]
   rule heldEntry() => "kk:t423-unstated-fact-conditional-end (7)"
   syntax Answer ::= heldEnd(Bool, Answer) [function, total, symbol(heldEnd)]
