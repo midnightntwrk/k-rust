@@ -5926,8 +5926,10 @@ id = "unstg4-meet-split-ticket"
 misunderstanding = "UNSTG4: the rule t423-meet-split is removed: where a right side's value rests on whether two one-valued ground terms meet, a fact no sentence states (pMeet, asked by KEQUAL.eq or a map's concatenation), the step answers the missing fact's ticket KK-WAVE0-L3-UNSTATED instead of splitting the state on \\ceil(\\and(X, Y)) as W3 splits on a requires. By meaning the predicate holds or not in each model whichever element the state is, and the end is t423 (5)'s conditioned list (kk:t423-unstated-fact-conditional-end (5), (6)(ii)). Expected killers native/controls/c59-h3-keq-undecided and c66-c1-map-key-undecided; removed, both answer the ticket, which is no kill (a8's OVERASK): survivor, needs killer"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        => undecidedAt(meetSplit(Cx, Sg, K, X, Y, T, stateSort(cxSy(Cx), T)), unsupported(ticketUnstated()), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>'''
-  replace = '''        => ended(stopEnd(unsupported(ticketUnstated()))) ... </k>'''
+  find = '''  rule [t423-meet-split]: <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(pMeet(K:KoreSort, X:KorePattern, Y:KorePattern), _)), Q, Seen, Fs, FL)
+        => undecidedAt(meetSplit(Cx, Sg, K, X, Y, T, stateSort(cxSy(Cx), T)), unsupported(ticketUnstated()), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>'''
+  replace = '''  rule [t423-meet-split]: <k> stepAt(_, _, _, _:KorePattern, _, _, stepStop(evNeeds(pMeet(_:KoreSort, _:KorePattern, _:KorePattern), _)), _, _, _, _)
+        => ended(stopEnd(unsupported(ticketUnstated()))) ... </k>'''
 
 [[mutation]]
 id = "unstg4-keq-ask-unasked"
@@ -5966,5 +5968,7 @@ id = "unstg4-inj-head-unsplit"
 misunderstanding = "UNSTG4: the rule t423-condnf-inj-head is removed: a ground left side headed by an injection, inj{S', S}(a), against a state whose head kk:t401-inj-ctor-distinct's scope test does not select (the cycle's B below A, an overload's argument, idem{}()) is not split on, and the run answers the missing apart fact's ticket. By meaning the state is at most one element and the left side ground, so the state meets the left side exactly where \\ceil(\\and(L, T)) holds, whatever symbol heads L (kk:t423-unstated-fact-conditional-end (5), (6)(ii)). Expected killers native/controls/c445-inj-ctor-cycle, c446-inj-ctor-overload and c447-inj-ctor-idem; removed, the ticket, no kill (OVERASK): survivor, needs killer"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => splitVerdict(`kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), S, match(facts(Fu, Di, In, At, Sy), `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts)))'''
-  replace = '''    => noSplit'''
+  find = '''  rule [t423-condnf-inj-head]: splitTest(facts(Fu, Di, In, At, Sy), Sg, `kore'App`(G:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
+    => splitVerdict(`kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), S, match(facts(Fu, Di, In, At, Sy), `kore'App`(G, `kore'Sorts`(A1, `kore'Sorts`(A2, .KoreSorts)), Gp), `kore'App`(F, Fs, Ts)))'''
+  replace = '''  rule [t423-condnf-inj-head]: splitTest(facts(_, _, _, At, Sy), Sg, `kore'App`(G:KoreSymbolId, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
+    => noSplit'''
