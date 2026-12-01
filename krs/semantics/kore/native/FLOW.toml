@@ -1132,8 +1132,20 @@ reason = "1.0e400p53x12 and 1.0e-401p53x12 are normal data of p53x12 (t90 (2)) o
 # and t532's irrational-angle), each default end that datum; krust evaluates none of these hooks
 # (NOT_EVALUATED) and kore.k computes none in K, so kore.k answers KK-WAVE0-S2-FLOAT-POINT-UNREAD at
 # each (fPart; rules t725-nonzero-rounding-unread, t532-irrational-angle-rounding-unread). `reaches` by
-# krust 48414cea98 krun of kore.k at kdfloatround (mac-worker) plus answer.ts. The waivers go when krust
-# evaluates the hooks correctly rounded and kore.k applies them.
+# krust 48414cea98 krun of kore.k at kdfloatround (desktop, its def of bfdcb47b54) plus answer.ts. The
+# waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
+# c4271 (a8 2026-12-02, after e1's FLOATNAN-K-2): isNaN of an unnamed-datum NaN result (hNaNAny, here
+# t809's nan-operand-nan) is true, its format stated, and signFloat of it one Bool none names; kore.k
+# reads hNaNAny back at the comparisons alone (unnReadAs, fCmpHook), so isNaN and signFloat there keep
+# the argument ticket KK-WAVE0-S2-HOOK-ARG. The fix (isNaN read as the NaN of its format; signFloat
+# the unnamed application) is owed by a follow-up lane.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4271-floatround-rem-nan-isnan-sign/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t809-float-rem-special-operands"
+ticket = "KK-WAVE0-S2-HOOK-ARG"
+reason = "rm(NaN, 3.0) is a NaN of binary64 whose datum is unnamed (t809's decided nan-operand-nan): isNaN of it is true and signFloat of it one Bool none names, so the end is c(true, sg(rm(NaN, 3.0p53x11))); kore.k reads the unnamed NaN back at the comparisons alone and answers the argument ticket at isNaN and signFloat"
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4265-floatround-log-two/kore-k.toml"
