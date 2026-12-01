@@ -890,3 +890,4 @@ t468-any-member-taken-logstring = ["defaults"]
 # of \exists Y. Y = X.
 t312-binder-as-condition-taken = ["ml-meaning"]
 t750-witness-equals-fails-taken = ["ml-meaning"]
+priority-escape-raw-taken = ["equations"]

@@ -1809,8 +1809,8 @@ module KORE-NATIVE
   //     a non-negative integer, no argument or several, an
   //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point,
   //     which bears where another rewrite axiom stands at the axiom's sort (badBears, section 2).
-  //   unreadNum (ticketAttr): a string literal with an escape, whose string this definition does
-  //     not decode; owise in another form than owise{}(); and the axiom's standing as a rule, which
+  //   unreadNum (ticketAttr): owise in another form than owise{}() (a string literal with an escape
+  //     is decoded since SINGLESA, rule priority-escape-decoded, and read as its string); and the axiom's standing as a rule, which
   //     the attributes simplification (a claim, kk:t217-simp-ens) and anywhere change.
   //   nums(Ns, K, Sp): Ns the numbers stated, K the number of priority attributes, Sp their span.
   //     Where Ns holds two or more, the axiom is of kk:t410-two-priority-attributes's form, and
@@ -1853,7 +1853,17 @@ module KORE-NATIVE
                | priorityText(String)               [function, total, symbol(priorityText)] | priorityEsc(Bool, String) [function, total, symbol(priorityEsc)]   // whether a backslash stands, the text
   rule priorityArg(.KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns)) => priorityText(unquote(kstring(S)))
   rule priorityArg(_, _) => badNum [owise]
-  rule priorityEsc(true, _) => unreadNum   // an escape
+  // An escape (lane SINGLESA; before, unreadNum, KK-WAVE0-S2-ATTR). A KORE string literal denotes
+  // the string its escapes write (kore-syntax.md's string literal: "\x35" is the one character 5), so
+  // the attribute states what that string states: the text decoded once (decodeLit, section 11, the
+  // decoder a \dv's literal is read by) is read as an escape-free text is, by priorityEsc(false, _),
+  // never decoded again (a decoded backslash is a character of the string, not an escape). decBad
+  // is reachable by no lexed text (the KoreString token admits KORE's escapes only, see strLit); it
+  // keeps unreadNum, so that priorityDec stays total.
+  syntax Num ::= priorityDec(DecLit) [function, total, symbol(priorityDec)]
+  rule [priority-escape-decoded]: priorityEsc(true, S) => priorityDec(decodeLit(S))
+  rule priorityDec(decOk(T:String)) => priorityEsc(false, T)
+  rule priorityDec(decBad) => unreadNum
   rule priorityText(S) => badNum requires S ==String ""   // H0b: tested before findString, not applied at index 0 of an empty text; "" is no digits, as before
   rule priorityEsc(false, S) => nums(SetItem(String2Int(S)), 1, span(String2Int(S), String2Int(S))) requires digitsOnly(S)
   rule priorityText(S) => priorityEsc(findString(S, "\\", 0) >=Int 0, S) requires S =/=String ""

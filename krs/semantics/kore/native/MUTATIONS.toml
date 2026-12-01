@@ -5933,3 +5933,11 @@ misunderstanding = "a premise's \\exists Y. (Y = X /\\ ..), Y bound by no \\in c
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(Y, S) , `kore'ElemVar`(X, S) )), J)'''
   replace = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
     => bindIns(Cx, Sg, Stk, Th, Cs, Rest, jAnd(J, jFails))'''
+
+[[mutation]]
+id = "priority-escape-raw-taken"
+misunderstanding = "a priority attribute's string literal is read as its written text, escapes undecoded, so priority{}(\"\\x35\") states no numeral (badNum, kk:t409-priority-not-numeral's unstated), against KORE's string literal, which denotes the string its escapes write (\"\\x35\" is \"5\"). One edit, at the labelled rule priority-escape-decoded (kore.k section 2, lane SINGLESA). Expected killer native/controls/c3624-rename3-attr-eq-escape (f() = c() at priority \"\\x35\", end {c()}); f has one equation, so a number left unstated may order nothing there, and the mutant may survive it: a control with two rewrite axioms of one sort, priorities \"\\x35\" and \"10\", whose order the decoded 5 fixes, would kill it by value. [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [priority-escape-decoded]: priorityEsc(true, S) => priorityDec(decodeLit(S))'''
+  replace = '''rule [priority-escape-decoded]: priorityEsc(true, S) => priorityEsc(false, S)'''
