@@ -5165,14 +5165,7 @@ fn prove_claim_within(
         .map(|evaluated| provided_hook_reports(provided, &evaluated))
         .transpose()?;
     let readings = readings.into_iter().collect::<Vec<_>>();
-    // Every parameter a leaf stopped open at, a leaf open at several together naming each.
-    let open_points = leaves
-        .iter()
-        .flat_map(ProofLeaf::stopped_open_at)
-        .map(str::to_owned)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
+    let open_points = proof_open_points(&leaves);
     let reading_mode = ReadingModeReport::of(reading_mode, &readings, !open_points.is_empty());
     Ok(ProofReport {
         claim: claim.label,
@@ -5187,6 +5180,19 @@ fn prove_claim_within(
         leaves,
         crash: None,
     })
+}
+
+/// The parameters at which leaves of a proof stopped at a step depending on them, taking no
+/// reading of them (a leaf open at several together names each), sorted and each once
+/// ([`ProofReport::open_points`]).
+fn proof_open_points(leaves: &[ProofLeaf]) -> Vec<String> {
+    leaves
+        .iter()
+        .flat_map(ProofLeaf::stopped_open_at)
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 /// The parameters at which states of a search stopped at a step depending on them, taking no
