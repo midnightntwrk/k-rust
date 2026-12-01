@@ -15,10 +15,12 @@ use napi_derive::napi;
 /// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, reasons?, cause?,
 /// readings, parameter?, sort?, picks}`, `answer` one of `finals`, `refused`, `unsupported`,
 /// `exhausted`, `nomodel`, `could-not-apply` (below), `unwritable` (`sort` the collection sort as
-/// KORE text, `reason` the entry, the two members `EndKind::Unwritable` reads); each final a KORE
-/// JSON v1 document (a string); `reason` (of `refused`, `unsupported` and `unwritable`) the
-/// entry's full id or the ticket as `{value, kast, text}` (the K `String` token kore.k's answer
-/// holds, as KAST JSON v4 and as K text); `reasons` (of `nomodel` only, in place of `reason`) the
+/// KORE text, `reason` the entry, the two members `EndKind::Unwritable` reads), `undetermined`
+/// (`reason` the entry with its part, `kk:t423-unstated-fact-conditional-end (7)`, the one
+/// argument of kore.k's `undetermined(String)`, and no `finals`); each final a KORE JSON v1
+/// document (a string); `reason` (of `refused`, `unsupported`, `unwritable` and `undetermined`)
+/// the entry's full id or the ticket as `{value, kast, text}` (the K `String` token kore.k's
+/// answer holds, as KAST JSON v4 and as K text); `reasons` (of `nomodel` only, in place of `reason`) the
 /// set of the entries' full ids, never empty, each once, sorted by `value` in code-point order,
 /// each `{value, kast, text}` as `reason` is: the elements of the K `Set` kore.k's `nomodel(_)`
 /// holds, a singleton included (`krustNomodelTermNative` writes the whole answer term from their
