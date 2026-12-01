@@ -1292,30 +1292,21 @@ endmodule []
 /// reading; that is a krust gap (lane T710NOMODEL), not something this test pins.
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
-    for (control, strict_ends, default_readings) in [
-        ("c97-kerr-t100-unit", true, &[][..]),
-        ("c98-kerr-t100-unit-step", true, &[][..]),
-    ] {
+    for control in ["c97-kerr-t100-unit", "c98-kerr-t100-unit-step"] {
         let end = control_default_mode_finals(control);
-        let finals_of = |record: &DirectRecord, mode: &str| match &record.answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(finals), end, "{control} {mode}");
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
             }
-            other => panic!("{control} {mode}: {other:?}"),
-        };
-        let default = control_record(control, ReadingModeArg::Default);
-        finals_of(&default, "default");
-        assert_eq!(default.readings, default_readings, "{control}");
-        let strict = control_record(control, ReadingModeArg::Strict);
-        if strict_ends {
-            finals_of(&strict, "strict");
             assert!(
-                strict.readings.is_empty(),
-                "{control}: {:?}",
-                strict.readings
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
             );
-        } else {
-            assert_stops_at_end_count(&strict, VALUE_COUNT, control);
         }
     }
 }

@@ -1545,10 +1545,11 @@ pub(super) fn introduced_count(
     term: &Term,
 ) -> Option<crate::term::WrittenSelectedCount> {
     // The heads whose applications the normalization rewrites only by rebuilding them from
-    // their arguments: a free constructor, outside an overload family, that no function or
-    // simplification equation is indexed at, and an injection where none is indexed at
-    // injections. None where an equation is indexed at a variable or a conjunction, which may
-    // rewrite any node.
+    // their arguments: a free constructor or an unhooked plain symbol (no attribute gives it a
+    // role, so only an equation indexed at it rewrites it at its root), outside an overload
+    // family, that no function or simplification equation is indexed at, and an injection where
+    // none is indexed at injections. None where an equation is indexed at a variable or a
+    // conjunction, which may rewrite any node.
     let theories = [
         definition.function_theory(),
         definition.simplification_theory(),
@@ -1561,7 +1562,12 @@ pub(super) fn introduced_count(
         !anything
             && match node.kind() {
                 crate::term::TermKind::Application { symbol, .. } => {
-                    symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+                    let rebuilt = match symbol.attributes.head_role() {
+                        crate::term::HeadRole::FreeConstructor => true,
+                        crate::term::HeadRole::Plain => symbol.attributes.hook.is_none(),
+                        _ => false,
+                    };
+                    rebuilt
                         && symbol.attributes.overload_family.is_none()
                         && !indexed(&crate::rule::term_index(node))
                 }

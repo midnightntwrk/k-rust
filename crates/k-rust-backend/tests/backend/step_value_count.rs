@@ -2037,26 +2037,62 @@ module MAIN
 endmodule []
 "#;
 
+/// [`EQUATION_VALUE_TEXT`]'s first shape at constants that carry no attribute, apart by written
+/// sentences (c15's form): `pd => h(pa)` with `h(X0) = pb` where `X0` is in `pa`.
+const PLAIN_EQUATION_VALUE_TEXT: &str = r#"
+[]
+module MAIN
+  sort SortS{} []
+  symbol pa{}() : SortS{} []
+  symbol pb{}() : SortS{} []
+  symbol pd{}() : SortS{} []
+  symbol h{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pa{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pb{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, pd{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pa{}(), pb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pa{}(), pd{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(pb{}(), pd{}())) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, pa{}()), \top{R}())),
+      \equals{SortS{}, R}(h{}(X0:SortS{}), \and{SortS{}}(pb{}(), \top{SortS{}}()))
+  ) []
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(pd{}(), \top{SortS{}}()),
+      \and{SortS{}}(h{}(pa{}()), \top{SortS{}}())
+  ) [label{}("plain-constant-value")]
+endmodule []
+"#;
+
 /// `d => f(a)` ends at `b`, the value `f`'s equation gives `f(a)`. The rule writes `f(a)`, not
 /// `b`; the equation states `f(x) = b` at each element `x` of `a`, and `function{}()` bounds
 /// `f(x)` to at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so
 /// `b` is one element whatever `a` denotes and the end `[b]` rests on no reading of t400: both
 /// modes end at `b`, recording no `one-value` and stopping nowhere. The written `a` no longer
-/// stands in the end. Contrast, differing in the equation alone: `e => g(a)` with
+/// stands in the end. The same holds at constants that carry no attribute
+/// ([`PLAIN_EQUATION_VALUE_TEXT`]): no attribute gives them a role and no equation is indexed at
+/// them, so the normalization keeps their heads. Contrast, differing in the equation alone:
+/// `e => g(a)` with
 /// `g(X0) = w(X0)` ends at `w(a)`, which holds `g(a1)` and `g(a2)` where `a` denotes two, so the
 /// end still rests on `a`'s count: default mode records `one-value` and a strict run halts at
 /// the leaf `w(a)`.
 #[test]
 fn a_functions_value_that_drops_the_written_argument_rests_on_no_count() {
+    let plain = definition_of(PLAIN_EQUATION_VALUE_TEXT);
     let definition = definition_of(EQUATION_VALUE_TEXT);
-    let b = internal_term(&definition, "b{}()");
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = leaves(&definition, "d{}()", mode, NamedReadings::default());
-        assert!(
-            matches!(leaves.as_slice(), [(term, readings, None)]
-                if *term == b && !one_value(readings)),
-            "{mode:?}: {leaves:#?}"
-        );
+    for (definition, start, end) in [
+        (&definition, "d{}()", "b{}()"),
+        (&plain, "pd{}()", "pb{}()"),
+    ] {
+        let end = internal_term(definition, end);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = leaves(definition, start, mode, NamedReadings::default());
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == end && !one_value(readings)),
+                "{start} {mode:?}: {leaves:#?}"
+            );
+        }
     }
     let wa = internal_term(&definition, "w{}(a{}())");
     let default = leaves(
