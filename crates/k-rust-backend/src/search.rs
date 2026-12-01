@@ -3753,13 +3753,10 @@ fn match_search_result(
     // readings, so the state's match states no solution and is left undecided at the point.
     // No way matching, reached all the same, holds in every reading.
     //
-    // over-stop: a way decided apart from the stopped work is dropped with the rest, since which
-    // ways rest on it is not tracked. It is conservative: the state is left undecided, never
-    // a solution or a non-solution the readings may part on, at the cost of solutions that
-    // hold in every reading. No probe pins it yet: in the probes tried, the other way rested on
-    // a reading of its own (a constructor key's apartness, a solver's sort encoding).
-    // follow-up: poll each way's condition on its own (`match_condition`), dropping only the
-    // ways that rest on a stop.
+    // Each way's own condition is polled on its own (`way_polled`): a way that rests on a stop is
+    // undecided at its point, and the other ways stand. What is polled here is left of the work
+    // that decides which ways there are (the term match, the collection placements): every way
+    // rests on it, so a stop there leaves the whole match undecided.
     let ((found, stopped), emitted) = crate::path_facts::collect_with_diagnostics(|| {
         crate::open_point::polled(
             || {
@@ -3968,7 +3965,10 @@ fn match_pattern_with_variables(
     };
     let mut matches = Vec::with_capacity(substitutions.len());
     for substitution in substitutions {
-        match match_condition(
+        // Where each decided way stands by itself (`Ways::Decided`), each way's stops are
+        // polled on their own (`way_polled`), so a way decided apart from a stop is kept.
+        let mark = (ways == Ways::Decided).then(crate::open_point::stops);
+        let condition = match_condition(
             definition,
             target,
             subject,
@@ -3978,7 +3978,12 @@ fn match_pattern_with_variables(
             solver,
             retain_unknown,
             subject_facts,
-        )? {
+        )?;
+        let condition = match mark {
+            Some(mark) => way_polled(condition, mark, subject),
+            None => condition,
+        };
+        match condition {
             Ok(Some(found)) => {
                 let unconditional = found.constraints.is_empty();
                 matches.push(found);
@@ -3994,6 +3999,37 @@ fn match_pattern_with_variables(
         }
     }
     Ok(PatternMatches { matches, undecided })
+}
+
+/// The outcome of one way of a match, `condition`, with the stops its work recorded since
+/// `mark` polled: a way whose condition the work decided while a point it met was read as
+/// undecided (a definedness fold, a solver's domain, an apartness not taken) may hold or fail
+/// differently between the point's readings, so it is undecided at the point, an
+/// `open(<parameter>)` cause naming `subject`'s term, and is no match. A way refuted all the
+/// same (no instance) is refuted in every reading, as a rule attempt's refutation is. Either way
+/// the way's stops are withdrawn: the cause carries the point, and the other ways, whose own
+/// work met none, rest on nothing it decided.
+fn way_polled(
+    condition: Result<Option<PatternMatch>, PatternMatchError>,
+    mark: crate::open_point::StopMark,
+    subject: &Pattern,
+) -> Result<Option<PatternMatch>, PatternMatchError> {
+    match (condition, crate::open_point::stopped_since(&mark)) {
+        (condition, None) => condition,
+        (Ok(None), Some(_)) => {
+            crate::open_point::withdraw_stops(mark);
+            Ok(None)
+        }
+        (_, Some(point)) => {
+            crate::open_point::withdraw_stops(mark);
+            Err(PatternMatchError::Simplification(
+                SimplificationError::OpenPoint {
+                    point,
+                    term: subject.term.clone(),
+                },
+            ))
+        }
+    }
 }
 
 /// What a match condition says of the facts of its subject: the definedness of the subject's
