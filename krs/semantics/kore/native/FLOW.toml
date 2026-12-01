@@ -912,19 +912,6 @@ cites = "kk:t831-inj-ctor-common-lower"
 ticket = "KK-WAVE0-S2-INJ"
 reason = "settled (kk:t831-inj-ctor-common-lower): Lbla{}() passes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s test and A is not below or equal to B, so t831 [ruling.kore] (1) states inj{A,T}(a) apart from every inj{B,T}(y); the start inj{B,T}(b) is outside r's left side and final, the end {inj{B,T}(b)}; kore.k section 16 (matchOther, injInjBy) does not read the sentence at a pair with a common lower sort and answers KK-WAVE0-S2-INJ"
 
-# An alias whose right side is \mu{}(@Z:SortS{}, X:SortS{}), applied by no pattern (e5, lane B2b):
-# kk:t832-alias-fixpoint-right-side rules the text valid, the fixpoint being of its variable's sort,
-# the declared one (kk:t690-mu-nu-meaning (1)), and the unapplied alias adds no sentence: a steps to
-# b, the end {b}. kore.k does not read a fixpoint's sort and answers that 4c is undecided. The work
-# that closes it is reading \mu and \nu's sort by the implicits' signature.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c95-alias-validity-undecided/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-VALIDITY-UNDECIDED-4C\\\"\",\"String\"))" } }] }
-cites = "kk:t832-alias-fixpoint-right-side"
-ticket = "KK-VALIDITY-UNDECIDED-4C"
-reason = "settled (kk:t832-alias-fixpoint-right-side): the right side \\mu{}(@Z:SortS{}, X:SortS{}) is a valid pattern of SortS{}, the declared result sort, so definition condition 4c holds and the text is valid; no pattern applies fix, so it adds no sentence, a => b steps a to b and b is final; kore.k does not read a fixpoint's sort and answers KK-VALIDITY-UNDECIDED-4C"
-
 # A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
 # every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
 # kk:t34-collection-values [ruling.kore] (2)(b)'s own forms against the hook (ccKeep) and keeps this one
@@ -1253,18 +1240,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; since JSONK kore.k reads JSON.json2string (j2s(null) is the unnamed application, rule t475-json2string-unnamed, control c1530), but no row reads JSON.string2json: whether a string is written in valid JSON needs a JSON validator the host does not have, and deciding it otherwise would be a stand-in, so s2j(\"null\") answers the hook ticket"
-
-# An alias whose right side is a string literal alone (ALIAS, 2026-11-30; e5's sentence of
-# kk:t751-string-literal-pattern (5) at dd24cf4fdb): whether it fails 4c is unstated, with no
-# reading, and the text has no theory under either answer. kore.k answers the literal's own ticket,
-# as at a literal operand (one construct, one ticket), not KK-VALIDITY-UNDECIDED-4C.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3507-alias-literal-body/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\"))" } }] }
-cites = "kk:t751-string-literal-pattern"
-ticket = "KK-WAVE0-S2-STRING"
-reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string literal alone leaves 4c unstated, and under either answer the text has no theory (t751 (3); t419 (2)), so the request of the module holding the alias is refused naming t751; kore.k does not decide 4c at a literal and answers the literal's ticket, as it does at a literal operand"
 
 # KDSIDE3 (2026-12-01): kore.k reads a left side's \exists of a predicate in which its variable is not
 # free (rule t234-lhs-pred-read; kk:t782-unification-world, every carrier non-empty): c1063 equals its
