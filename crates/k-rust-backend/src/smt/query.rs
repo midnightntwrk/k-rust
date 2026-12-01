@@ -16,6 +16,7 @@ pub(crate) struct TranslatedQuery {
     mappings: BTreeMap<Term, String>,
     exactness: Exactness,
     foreign_text: bool,
+    shared_owed: crate::term::ConstructorCountAsks,
 }
 
 impl TranslatedQuery {
@@ -27,8 +28,16 @@ impl TranslatedQuery {
             checked,
             exactness: translation.exactness(),
             foreign_text: translation.foreign_text,
+            shared_owed: translation.shared_owed,
             mappings: translation.mappings,
         }
+    }
+
+    /// The readings owed by the constructor applications the translation named by identity
+    /// (`TranslationState::note_occurrence`): a refutation of this query rests on them unless
+    /// the query with a name per occurrence refutes it too (`super::Occurrences`).
+    pub(crate) fn shared_owed(&self) -> crate::term::ConstructorCountAsks {
+        self.shared_owed
     }
 
     /// The script that declares the query's constants and asserts its known facts.

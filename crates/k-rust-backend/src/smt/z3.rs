@@ -101,8 +101,8 @@ use z3::{
 };
 
 use super::{
-    APPROXIMATE_MODEL_REASON, ModelResult, Satisfiability, SmtBudget, SmtError, SmtPrelude,
-    SmtSolver, TranslatedQuery, Validity,
+    APPROXIMATE_MODEL_REASON, ModelResult, Occurrences, Satisfiability, SmtBudget, SmtError,
+    SmtPrelude, SmtSolver, TranslatedQuery, Validity,
 };
 use crate::{
     model::ModelQuery,
@@ -1111,6 +1111,43 @@ fn normalize_integer(rendered: &str) -> Option<String> {
         .map(|value| (-value).to_string())
 }
 
+/// The verdict of a query whose translation named each constructor application whose at most
+/// one value rests on a reading by its identity (`Occurrences::Shared`), with the readings that
+/// naming owes (`TranslatedQuery::shared_owed`), as it stands in every reading (ruling a8, which
+/// sites ask t400 (5')).
+///
+/// One name reads every occurrence of the application as one element, so a refutation
+/// (`refutes`: no model) may rest on it. `fresh` poses the query with a name per occurrence and
+/// no congruence (`Occurrences::Fresh`), which rests on no reading: where it refutes alike, so
+/// does every reading, and nothing is asked. Elsewhere the refutation rests on the readings
+/// owed, which are asked ([`crate::term::ConstructorCountAsks::read`]): a default-mode run takes
+/// and records them, keeping the refutation; a strict run stops at the first it does not name,
+/// and work that withholds them answers no; either keeps `fresh`'s verdict, the weaker one, or
+/// `unread` where `fresh` was not posed. A verdict that is no refutation rests on no name: the
+/// one-name translation has fewer models than the other, so it is that one's too.
+fn by_occurrence<T: PartialEq>(
+    shared: Result<(T, crate::term::ConstructorCountAsks), SmtError>,
+    refutes: impl Fn(&T) -> bool,
+    unread: impl FnOnce(String) -> T,
+    fresh: impl FnOnce() -> Stoppable<Result<(T, crate::term::ConstructorCountAsks), SmtError>>,
+) -> Stoppable<Result<T, SmtError>> {
+    let (verdict, owed) = match shared {
+        Ok((verdict, owed)) if refutes(&verdict) && !owed.owes_nothing() => (verdict, owed),
+        shared => return Ok(shared.map(|(verdict, _)| verdict)),
+    };
+    let weaker = fresh()?;
+    if weaker.as_ref().is_ok_and(|(weaker, _)| *weaker == verdict) || owed.read() {
+        return Ok(Ok(verdict));
+    }
+    Ok(Ok(match weaker {
+        Ok((weaker, _)) => weaker,
+        Err(error) => unread(format!(
+            "the refutation rests on a constructor term's one value, not read, and the query \
+             with a name per occurrence was not posed: {error:?}"
+        )),
+    }))
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ValiditySubquery {
     Base,
@@ -1292,18 +1329,36 @@ impl Z3Solver {
         }
         #[cfg(test)]
         self.preparation_count.fetch_add(1, Ordering::Relaxed);
-        let query = match self.prelude.query(known, substitution, checked, true)? {
-            Ok(query) => query,
-            Err(error) => return Ok(Err(error.into())),
+        let validity = |occurrences| -> Stoppable<Result<(Validity, _), SmtError>> {
+            let query =
+                match self
+                    .prelude
+                    .query_naming(known, substitution, checked, true, occurrences)?
+                {
+                    Ok(query) => query,
+                    Err(error) => return Ok(Err(error.into())),
+                };
+            let checked_text = query.checked().to_string();
+            let answer = decide_validity(|subquery| match subquery {
+                ValiditySubquery::Base => self.solve_query(&query, None),
+                ValiditySubquery::Positive => self.solve_query(&query, Some(&checked_text)),
+                ValiditySubquery::Negative => {
+                    self.solve_query(&query, Some(&format!("(not {checked_text})")))
+                }
+            })?;
+            Ok(answer.map(|answer| (answer, query.shared_owed())))
         };
-        let checked_text = query.checked().to_string();
-        let mut answer = decide_validity(|subquery| match subquery {
-            ValiditySubquery::Base => self.solve_query(&query, None),
-            ValiditySubquery::Positive => self.solve_query(&query, Some(&checked_text)),
-            ValiditySubquery::Negative => {
-                self.solve_query(&query, Some(&format!("(not {checked_text})")))
-            }
-        })?;
+        let mut answer = by_occurrence(
+            validity(Occurrences::Shared)?,
+            |answer| {
+                matches!(
+                    answer,
+                    Validity::Valid | Validity::Refuted | Validity::InconsistentGroundTruth
+                )
+            },
+            Validity::Unknown,
+            || validity(Occurrences::Fresh),
+        )?;
         if allow_observation_aliases
             && matches!(&answer, Ok(Validity::Unknown(_)))
             && self.prove_with_observation_aliases(known, substitution, checked)?
@@ -1432,11 +1487,26 @@ impl Z3Solver {
             crate::provided_hooks::capture(|| -> Stoppable<Result<Satisfiability, SmtError>> {
                 #[cfg(test)]
                 self.preparation_count.fetch_add(1, Ordering::Relaxed);
-                let query = match self.prelude.query(predicates, substitution, &[], false)? {
-                    Ok(query) => query,
-                    Err(error) => return Ok(Err(error.into())),
+                let sat = |occurrences| -> Stoppable<Result<(Satisfiability, _), SmtError>> {
+                    let query = match self.prelude.query_naming(
+                        predicates,
+                        substitution,
+                        &[],
+                        false,
+                        occurrences,
+                    )? {
+                        Ok(query) => query,
+                        Err(error) => return Ok(Err(error.into())),
+                    };
+                    let answer = self.solve_query(&query, None)?;
+                    Ok(answer.map(|answer| (answer, query.shared_owed())))
                 };
-                self.solve_query(&query, None)
+                by_occurrence(
+                    sat(Occurrences::Shared)?,
+                    |answer| *answer == Satisfiability::Unsat,
+                    Satisfiability::Unknown,
+                    || sat(Occurrences::Fresh),
+                )
             });
         let answer = answer?;
         // As in `check_predicates_inner`: an answer that answered an open point is not kept.
@@ -1637,6 +1707,133 @@ mod tests {
         );
         let other = with_prelude(&definition, "(assert false)").unwrap();
         assert_eq!(cause(other.is_sat(&q, &s)), Err(INCONSISTENT));
+    }
+
+    /// `c` is a constructor no sentence states one value of, so its at most one value rests on
+    /// kk:t400's `one-value`; `f` is a total function, whose at most one value is its own; `p`
+    /// is a total function to `Bool` the solver reads by congruence alone.
+    const OCCURRENCE_TEXT: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol f{}() : SortS{} [function{}(), total{}()]
+            symbol p{}(SortS{}) : SortBool{} [function{}(), total{}()]
+        endmodule []"#;
+
+    /// `¬(p(t) = true) ∧ ¬(p(t) = false)`, two atoms over two occurrences of `t`.
+    fn neither(definition: &BackendDefinition, t: &str) -> Vec<Predicate> {
+        let p = term(definition, &format!("p{{}}({t})"));
+        ["true", "false"]
+            .into_iter()
+            .map(|value| {
+                Predicate::Not(Arc::new(Predicate::Equals(
+                    term(definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#)),
+                    p.clone(),
+                )))
+            })
+            .collect()
+    }
+
+    /// ruling a8, which sites ask t400 (5'): `¬(p(c) = true) ∧ ¬(p(c) = false)` is refuted
+    /// only by reading both occurrences of `c()` as one element. Under `at-least-one` `c()` may
+    /// denote two elements `p` takes apart, `p(c())` is then `{true, false}`, equal to neither,
+    /// and both atoms hold: the refutation rests on `one-value`. A strict run stops at the
+    /// count and keeps the query satisfiable; work that withholds the point keeps it so,
+    /// stopping nowhere; a default run refutes it and records `one-value`. Its contrast differs
+    /// only in the operand: over `f()`, a function's application of at most one value whatever
+    /// a constructor's count, the query is refuted asking nothing. The withholding answer is
+    /// not served to the default run that follows on the same solver.
+    #[test]
+    fn a_refutation_that_reads_two_occurrences_as_one_element_rests_on_one_value() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let constructor = neither(&definition, "c{}()");
+        let function = neither(&definition, "f{}()");
+
+        {
+            let withheld = ReadingScope::withholding();
+            assert_eq!(solver.is_sat(&constructor, &s), Ok(Ok(Satisfiability::Sat)));
+            assert_eq!(withheld.opened(), None);
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(solver.is_sat(&constructor, &s), Ok(Ok(Satisfiability::Sat)));
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(solver.is_sat(&function, &s), Ok(Ok(Satisfiability::Unsat)));
+            assert_eq!(strict.opened(), None);
+            assert!(strict.readings().is_empty());
+        }
+        {
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                solver.is_sat(&constructor, &s),
+                Ok(Ok(Satisfiability::Unsat))
+            );
+            assert_eq!(default.readings(), [ONE_VALUE]);
+        }
+    }
+
+    /// The validity form of the refutation above: under `¬(p(c) = true)`, `p(c) = false` is
+    /// valid only where both occurrences of `c()` are one element. A strict run stops at the
+    /// count and finds it contingent; a default run finds it valid and records `one-value`.
+    /// Over `f()` it is valid asking nothing.
+    #[test]
+    fn a_validity_that_reads_two_occurrences_as_one_element_rests_on_one_value() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        let split = |t: &str| {
+            let mut atoms = neither(&definition, t);
+            let Predicate::Not(not_false) = atoms.pop().unwrap() else {
+                unreachable!()
+            };
+            (atoms, vec![(*not_false).clone()])
+        };
+        let (known, checked) = split("c{}()");
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Contingent))
+            );
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+        }
+        {
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                solver.check_predicates(&known, &s, &checked),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(default.readings(), [ONE_VALUE]);
+        }
+        let (known, checked) = split("f{}()");
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(
+            solver.check_predicates(&known, &s, &checked),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(strict.opened(), None);
     }
 
     /// HM-40a3: a typed answer reports the provided hooks its preparation read to every claim
