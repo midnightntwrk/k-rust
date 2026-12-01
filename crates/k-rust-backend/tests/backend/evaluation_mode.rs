@@ -153,51 +153,37 @@ fn a_listing_of_two_or_more_items_stays_unevaluated_outside_an_execution() {
     }
 }
 
-/// Inside a default-mode execution every listing is evaluated, in k-rust's order, as the reading
-/// `value-order` of collection-member-order (kk:t451-collection-member-order), which the run
-/// records: decimal text order for Int keys, so 10 before 2. (Moved: the listings were evaluated
-/// with no reading scope, as the mark `order`; a scope-less execution is no run, which leaves
-/// them unevaluated now, as every open point does.)
+/// Inside an execution too, in both reading modes and with no reading scope, a listing of two or
+/// more items stays unevaluated and records no reading: its order is the open point
+/// collection-member-order (kk:t451-collection-member-order), which the text names in no model,
+/// so the application itself is its value in every one (ruling a8, 2026-11-30). A listing of
+/// zero or one item is evaluated. (Moved: a default-mode execution listed the keys in k-rust's
+/// order, `-1, 10, 2`, recording `value-order`.)
 #[test]
-fn a_listing_is_evaluated_inside_an_execution() {
+fn a_listing_of_several_items_is_left_unevaluated_inside_an_execution() {
     use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let definition = definition();
     for source in listings(&[10, 2, -1]) {
-        let scope = ReadingScope::enter(ReadingMode::Default);
-        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &source)
-        });
-        assert!(is_list(&term), "{source}: {term:?}");
-        let readings = scope
-            .readings()
-            .iter()
-            .map(|reading| (reading.parameter, reading.reading))
-            .collect::<Vec<_>>();
-        assert_eq!(
-            readings,
-            [("collection-member-order", "value-order")],
-            "{source}"
-        );
-        drop(scope);
-        let (unread, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &source)
-        });
-        assert_eq!(unread, internal_term(&definition, &source), "{source}");
+        for mode in [Some(ReadingMode::Default), Some(ReadingMode::Strict), None] {
+            let scope = mode.map(ReadingScope::enter);
+            let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+                simplified(&definition, &source)
+            });
+            assert_eq!(term, internal_term(&definition, &source), "{source}: {mode:?}");
+            if let Some(scope) = scope {
+                assert!(scope.readings().is_empty(), "{source}: {mode:?}");
+            }
+        }
     }
-    let _scope = ReadingScope::enter(ReadingMode::Default);
-    let (keys, _) = with_evaluation(EvaluationMode::Execution, || {
-        simplified(&definition, &listings(&[10, 2, -1])[0])
-    });
-    let expected = internal_term(
-        &definition,
-        &format!(
-            "Lbl'Unds'List'Unds'{{}}(LblListItem{{}}({}), Lbl'Unds'List'Unds'{{}}(LblListItem{{}}({}), LblListItem{{}}({})))",
-            int(-1),
-            int(10),
-            int(2)
-        ),
-    );
-    assert_eq!(keys, expected);
+    for items in [&[][..], &[7][..]] {
+        for source in listings(items) {
+            let _scope = ReadingScope::enter(ReadingMode::Default);
+            let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+                simplified(&definition, &source)
+            });
+            assert!(is_list(&term), "{source}: {term:?}");
+        }
+    }
 }
 
 /// A listing left unevaluated is a defined value: a closed map with distinct constructor-like

@@ -97,7 +97,9 @@
 //!    per-production-token and literal-first in the frontend's kompile-time rule, context, claim
 //!    and configuration parses, are recorded: the parse keeps the readings it took on the
 //!    sentence (k-rust's `inner::parse_readings`; a context's heating and cooling rules and a
-//!    configuration's initializer rules carry them), and the KORE lists them, a rule's or an
+//!    configuration's initializer rules carry them, and a sentence a macro or alias rule expands
+//!    adds those of every macro rule whose right side its expansion copied in, `expand_macros`),
+//!    and the KORE lists them, a rule's or an
 //!    equation's in its `kRustAxiomReadings`, a claim's in its `kRustClaimReadings`, the
 //!    initializers' in theirs, which krun's admitted start takes as its start's readings. By a8's
 //!    ruling (A) a frontend row is a reading those lists may carry
@@ -106,8 +108,11 @@
 //!    (`open_points`' `the_frontend_rows_are_listed_readings_no_step_resolves` and
 //!    `a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_nothing`;
 //!    k-rust's `module_to_kore` and `cli` tests). `literal-own-prec-below-regex` is the program
-//!    view's row, recorded on a program parse's answer. Left open: the sentences a macro
-//!    expands into do not carry the macro rule's readings; ticket krust-literal-rows-rule-view.)
+//!    view's row, recorded on a program parse's answer. A program, configuration value or
+//!    search pattern a macro expands takes the macro rule's readings at krun's start (k-rust's
+//!    `KompiledStart::content_readings`, `BackendMatchTarget::readings`), and is refused where
+//!    no list carries them (`kast --output kore`). Left open: a macro rule that did not fire,
+//!    and might under another reading, adds nothing; ticket krust-literal-rows-rule-view.)
 //! 9. The same rows, literal-first: in a program parse beside the lexemes a private import
 //!    brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
 //!    context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and

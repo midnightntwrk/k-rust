@@ -181,7 +181,8 @@ open_points! {
     /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): the member
     /// `choice` gives of a `Set` or a `Map` of two or more items, and the order (and, for
     /// `values`, the multiplicity) in which `Set2List`, `keys_list` and `values` list two or more
-    /// items (`builtin`'s `member_order`).
+    /// items (`builtin`'s `member_order`), where every evaluation leaves the application
+    /// unevaluated, reading none of the parameter's readings.
     pub const COLLECTION_MEMBER_ORDER: Self = Self::at("collection-member-order");
 
     /// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not
@@ -263,6 +264,15 @@ open_points! {
     /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
     /// conversion is the input itself under every reading and reads nothing.
     pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
+
+    /// kk:t537-rat2float-nearest, point `above-range`: an exact value put into a format where its
+    /// magnitude is at or above the format's largest finite value plus half a unit in its last
+    /// place. krust reads it at `ceilFloat` of a positive float and `floorFloat` of a negative
+    /// one whose integer lies past the operand's format's finite range (`ceilFloat(3.5p11x2)`
+    /// names 4, past `p11x2`'s largest value 3.998046875), which round that integer into the
+    /// format (domains.md:1655-1658) (`builtin::float`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]. `FLOAT.rat2float` itself is not evaluated.
+    pub const RAT2FLOAT_ABOVE_RANGE: Self = Self::at("rat2float-above-range");
 
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
@@ -1399,11 +1409,6 @@ pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
-/// kk:t451-collection-member-order's reading `value-order`: one total order on `KItem`, fixed by
-/// the interpretation for every collection; `choice` of two or more items gives the least,
-/// `Set2List` and `keys_list` list in increasing order, and `values` lists one value per key in
-/// `keys_list`'s order.
-pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
 /// kk:t790-hook-constant-recognition's reading `by-id`: a symbol is `LE`, `BE`, `Signed` or
@@ -4026,7 +4031,6 @@ mod tests {
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,
             EMPTY_NO_VALUE,
-            VALUE_ORDER,
             ZERO,
             LOWERCASE,
             UPPERCASE,
