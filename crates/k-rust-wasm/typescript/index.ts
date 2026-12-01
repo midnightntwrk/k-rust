@@ -714,6 +714,11 @@ export interface ExecutionLeaf {
   stops?: number
   /** Every arrival at a stop this leaf's path passed, present only for an in-process execution with a stop condition, which these bindings do not offer; 'stop-undecided' likewise. */
   arrivals?: number
+  /**
+   * The first collection value the leaf's state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionCandidate {
@@ -722,6 +727,8 @@ export interface ExecutionCandidate {
   label?: string
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the candidate's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionRemainder {
@@ -729,6 +736,8 @@ export interface ExecutionRemainder {
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the remainder's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionResult {

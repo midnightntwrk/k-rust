@@ -26,4 +26,4 @@ sentence whose pattern uses none of its sort variables as the sentence with an e
 '''
 
 [[end]]
-nomodel = "kk:t833-erratum-parametric-variant"
+nomodel = ["kk:t833-erratum-parametric-variant"]

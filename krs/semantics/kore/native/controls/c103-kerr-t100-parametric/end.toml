@@ -27,4 +27,4 @@ as the sentence with an empty list.
 '''
 
 [[end]]
-nomodel = "kk:t833-erratum-parametric-variant"
+nomodel = ["kk:t833-erratum-parametric-variant"]

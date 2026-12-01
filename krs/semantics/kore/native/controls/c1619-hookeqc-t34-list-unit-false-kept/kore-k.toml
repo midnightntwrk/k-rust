@@ -37,4 +37,4 @@ MODULE = "C1619-HOOKEQC-T34-LIST-UNIT-FALSE-KEPT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

@@ -1182,6 +1182,7 @@ impl<K, S> ExecutionLeaf<K, S> {
             observations,
             stops,
             arrivals,
+            unwritable,
         } = self;
         (
             ExecutionLeaf {
@@ -1204,6 +1205,7 @@ impl<K, S> ExecutionLeaf<K, S> {
                 observations,
                 stops,
                 arrivals,
+                unwritable,
             },
             had,
         )
@@ -2658,6 +2660,13 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// condition held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrivals: Option<u64>,
+    /// The first collection value the leaf's state holds that has no writing in the text's
+    /// symbols ([`UnwritableOutput`]); omitted when every value it holds has one. When present,
+    /// `state` is not the state's writing: it writes the value with the plain symbol the sort's
+    /// key names for the missing role, which states another value. A mark converted by
+    /// [`ExecutionMark::of`] or [`ExecutionMark::held`] carries none (pending).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2674,6 +2683,9 @@ pub struct ExecutionCandidateOutput<K = Value> {
     /// ([`wire::ReadingOutput`]); omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// As [`ExecutionLeaf::unwritable`], of the candidate's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2688,6 +2700,9 @@ pub struct ExecutionRemainderOutput<K = Value> {
     /// ([`wire::ReadingOutput`]); omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// As [`ExecutionLeaf::unwritable`], of the remainder's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -3691,6 +3706,10 @@ impl Backend {
     /// operation, which its holder clones, compares, drops and prints with explicit stacks.
     /// The result serialized with serde is the JSON text [`Self::execute_json`] writes.
     ///
+    /// A leaf, candidate or remainder state that holds a collection value with no writing in the
+    /// text's symbols carries [`ExecutionLeaf::unwritable`]: its KORE writes that value with a
+    /// plain symbol and so is not its writing. Every execute form marks its states so.
+    ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn execute_kore(
         &mut self,
@@ -4029,6 +4048,7 @@ impl Backend {
                 (false, None) => execute_with_solver(definition, initial, options, solver),
             };
             wire::execute_answer(
+                definition,
                 request.cancelled_result,
                 request.stop_count.is_some() || asked,
                 asked,

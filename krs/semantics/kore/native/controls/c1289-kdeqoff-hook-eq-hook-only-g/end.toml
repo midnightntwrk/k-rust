@@ -30,4 +30,4 @@ HOOKEQ2 minus's application answered INT.sub's interim ticket KK-WAVE0-S2-HOOK-E
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]
