@@ -2551,13 +2551,7 @@ fn a_binder_middle_substitution_records_its_variable_position() {
             default.as_slice(),
             [leaf] if leaf.pattern.term == replaced
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [
-                    ParameterReading {
-                        parameter: "binder-middle-variable-position",
-                        reading: "variable-last",
-                    },
-                    SUBSTITUTION_VARIABLE_LAST,
-                ]
+                && leaf.readings() == binder_middle_readings()
         ),
         "{default:#?}"
     );
@@ -2614,16 +2608,28 @@ fn a_binder_middle_capture_keeps_the_inserted_variable_free() {
             default.as_slice(),
             [leaf] if leaf.pattern.term == text_value
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [
-                    ParameterReading {
-                        parameter: "binder-middle-variable-position",
-                        reading: "variable-last",
-                    },
-                    SUBSTITUTION_VARIABLE_LAST,
-                ]
+                && leaf.readings() == binder_middle_readings()
         ),
         "{default:#?}"
     );
+}
+
+/// What a default run's final `done(let ..)` records past a substitution resting on
+/// binder-middle-variable-position: its `variable-last` and substitution-variable-position's,
+/// and, the final being an end at a constructor term (`done`, and `letE`, also written
+/// `functional{}()`), the count's pair, `one-value` and `functional-axiom` (kk:t400 and kk:t397,
+/// asked at an end, ruling a8, 2026-12-02), sorted. Re-recorded (ruling a8): the end asks the
+/// count.
+fn binder_middle_readings() -> Vec<ParameterReading> {
+    vec![
+        ParameterReading {
+            parameter: "binder-middle-variable-position",
+            reading: "variable-last",
+        },
+        ONE_VALUE,
+        FUNCTIONAL_AXIOM,
+        SUBSTITUTION_VARIABLE_LAST,
+    ]
 }
 
 /// The reading `substitution-variable-position#variable-last`.
@@ -2648,9 +2654,11 @@ fn a_substitution_records_its_variable_position() {
     assert!(
         matches!(
             default.as_slice(),
+            // The final `done(y)`, an end at the constructor `done`, also records `one-value`
+            // (ruling a8; re-recorded).
             [leaf] if leaf.pattern.term == replaced
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [SUBSTITUTION_VARIABLE_LAST]
+                && leaf.readings() == [ONE_VALUE, SUBSTITUTION_VARIABLE_LAST]
         ),
         "{default:#?}"
     );
@@ -2670,24 +2678,35 @@ fn a_substitution_records_its_variable_position() {
 /// Contrast: `(let x = w in x)[y / x]`, whose middle holds neither `x` nor `y`, is the same
 /// middle under every reading of binder-middle-variable-position, so the step reads no row
 /// of kk:t796-binder-middle-nonterminals: both modes step to `done(let x = w in x)` and record
-/// nothing.
+/// no row of it. The final, an end at constructor terms, rests on the count's pair (ruling a8,
+/// asked at an end; re-recorded): default records `one-value` and `functional-axiom`, and a
+/// strict run halts at that final, past the step, at the count's point, not before the step.
 #[test]
 fn a_binder_middle_holding_neither_kvar_reads_no_row() {
     let body = let_in("x", &exp_var("w"), &exp_var("x"));
     let definition = binder_middle_text(&exp_var("y"), "x");
     let unchanged = internal_term(&definition, &format!("done{{}}({body})"));
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = executing(&definition, &body, mode);
-        assert!(
-            matches!(
-                leaves.as_slice(),
-                [leaf] if leaf.pattern.term == unchanged
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings().is_empty()
-            ),
-            "{mode:?}: {leaves:#?}"
-        );
-    }
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == unchanged
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM]
+        ),
+        "{default:#?}"
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == unchanged
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "constructor-term-value-count"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
 }
 
 /// The rule `go(B) => done(padLeftBytes(B, LENGTH, 0))`.
@@ -2732,10 +2751,15 @@ fn a_pad_records_the_fewest_added_bytes() {
                 default.as_slice(),
                 [leaf] if leaf.pattern.term == done
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == [ParameterReading {
-                        parameter: "bytes-pad-added-length",
-                        reading: "fewest",
-                    }]
+                    // The final `done(..)`, an end at the constructor `done`, also records
+                    // `one-value` (ruling a8; re-recorded).
+                    && leaf.readings() == [
+                        ParameterReading {
+                            parameter: "bytes-pad-added-length",
+                            reading: "fewest",
+                        },
+                        ONE_VALUE,
+                    ]
             ),
             "{length}: {default:#?}"
         );
