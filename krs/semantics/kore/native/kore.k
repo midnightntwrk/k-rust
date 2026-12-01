@@ -3810,7 +3810,9 @@ module KORE-NATIVE
   rule finHeads(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(D:KoreSymbolId) L) => ListItem(D) finHeads(facts(Fu, Di, In, At, Sy), S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
   rule finHeads(Fa, S:KoreSort, ListItem(_) L) => finHeads(Fa, S, L) [owise]
-  rule finBest(_, L:List, _, B:Int, Cap:Int) => B requires B >=Int Cap orBool L ==K .List
+  // The best so far once no head is left, or once it reaches the cap (Bool-dispatched on B against Cap).
+  rule finBest(_, .List, _, B:Int, _) => B
+  rule finBest(_, _:List, _, B:Int, Cap:Int) => B requires B >=Int Cap
   rule finBest(Fa, ListItem(D) L, Hs, B:Int, Cap:Int) => finBest(Fa, L, Hs, maxInt(B, finSum(Fa, finPick(Fa, Hs, ListItem(D)), Cap)), Cap)
     requires B <Int Cap
   rule finPick(_, .List, Ch) => Ch
@@ -3862,9 +3864,12 @@ module KORE-NATIVE
   rule finAllTake(_, _, _, .List) => true
   rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(At, Sy, S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S)
-  // A constructor whose result is a sort variable is a generator at S too, and takes no S.
-  rule finAllTake(At, Sy, _:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
+  // A constructor whose result is a sort variable is a generator at S too, and takes no S. Where S is
+  // that variable itself (no sort the caller passes: finPlainDecl's S is an application), D's result
+  // is S and the rule above reads it (apart from it by cycResIs).
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
     requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult({Sy:Map [ D ]}:>SymDecl)
+             andBool notBool cycResIs(Sy, D, S)
   rule finAllTake(At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(At, Sy, S, L) [owise]
   rule finVarResult(sym(_, _, _:KoreId, _)) => true
   rule finVarResult(_) => false [owise]
@@ -8545,8 +8550,10 @@ module KORE-NATIVE
   rule hbBelowOf(E:EqAx, ListItem(S:EqAx) L, Acc)
     => #if numOpen(S) #then hbRankOpen
        #else hbBelowOf(E, L, #if eqDecidedNum(eqNum(S)) <Int eqDecidedNum(eqNum(E)) #then Acc ListItem(S) #else Acc #fi) #fi
-  rule hbBelowOf(E:EqAx, ListItem(_) L, Acc) => hbBelowOf(E, L, Acc) [owise]
-  rule hbBelowOf(_, _, _) => hbRankOpen [owise]   // not reached: hbRankIn passes an eqn
+  // Elsewhere open: an axiom that is not an eqn at the list's end, or an item of the list that is no
+  // equation axiom (neither reached: hbRankIn passes an eqn and f's equation axioms; a8 2026-12-01,
+  // an input no caller passes gets the undecided answer).
+  rule hbBelowOf(_, _, _) => hbRankOpen [owise]
   // Whether A_p holds at the valuation Rho: some sibling S of a smaller number applies to the
   // arguments' values there, at some valuation of its own variables (renamed apart: its own Map),
   // each of Bool's sort as hbVarsOk requires, under which its written premise holds and its argument
@@ -19113,9 +19120,11 @@ module KORE-NATIVE
   // capture is one element, read from the same answer the value is (substVal's sCapture), as headGuard
   // reads an H1 hook's unnamed value; elsewhere the written facts' Why stands. Every term the readers
   // meet here is a value the evaluation built, so a symbol a sentence applies (eqTicket) is not met.
+  // Apart from PRINTKORE's rule by printInst: substApp admits a SUBSTITUTION hook only (substSortsOk),
+  // printInst KREFLECTION.printKORE only, so no symbol meets both.
   syntax Why ::= substHead(Why, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(substHead)]
   rule headValueAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns) => substHead(oneValueAt(Fa, F, `kore'Sorts`(S, Ss)), Fa, F, Ps)
-    requires substApp(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, `kore'Sorts`(S, Ss), Ps))
+    requires substApp(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, `kore'Sorts`(S, Ss), Ps)) andBool notBool printInst(Fa, F)
   rule substHead(noWhy, _, _, _) => noWhy
   rule substHead(W, Fa, F:KoreSymbolId, Ps:KorePatterns) => #if substVal(Fa, hookOf(cxAtOf(Fa), F), Ps) ==K sCapture #then noWhy #else W #fi
     requires W =/=K noWhy
