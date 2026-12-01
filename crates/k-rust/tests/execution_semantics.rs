@@ -2462,23 +2462,22 @@ fn backend_execute_leaves_float_arithmetic_over_two_formats_unevaluated() {
 /// format, not as a simplification error.
 #[test]
 fn backend_execute_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for program in ["div(1.0p113x15, 3.0p113x15)"] {
-        let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
-        let result = execute(&compiled, "MIXED", Some(10));
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{program}: {result:?}");
-        };
-        assert_eq!(
-            leaf.reason,
-            HaltReasonOutput::UnsupportedHook,
-            "{program}: {result:?}"
-        );
-        let detail = leaf.detail.as_deref().unwrap_or_default();
-        assert!(
-            detail.contains("unsupported hook 'FLOAT.div'") && detail.contains("p113x15"),
-            "{program}: {detail}"
-        );
-    }
+    let program = "div(1.0p113x15, 3.0p113x15)";
+    let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
+    let result = execute(&compiled, "MIXED", Some(10));
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{program}: {result:?}");
+    };
+    assert_eq!(
+        leaf.reason,
+        HaltReasonOutput::UnsupportedHook,
+        "{program}: {result:?}"
+    );
+    let detail = leaf.detail.as_deref().unwrap_or_default();
+    assert!(
+        detail.contains("unsupported hook 'FLOAT.div'") && detail.contains("p113x15"),
+        "{program}: {detail}"
+    );
 }
 
 /// The facade's `search_pattern_kore` is an execution too: the quotient a rule condition reads,
