@@ -24,8 +24,9 @@
 #   final \and(d, \ceil(at2(0.0, 0.0))), d not holding the application, so the condition is not absorbed
 #   (../SCHEMA.md 2.3, CONDNF). kore.k reads it at rule t532-origin-declared (hDeclSilent, section 9's
 #   declSilentEv with no one-value fact: t468's rest).
-#   What this control kills. t532-origin-ticket-taken: the ticket the origin answered before FLOAT145. And
-#   an unnamed reading of the origin with no basis (hUnnamed): {d}.
+#   What this control kills. t532-origin-no-value-taken: the origin read as no value, as if a sentence
+#   stated the absence, go's rule applied with no successor (applied-blocks), {} (measured 2026-12-02, branch
+#   m-h2none3-7). An unnamed reading of the origin with no basis (hUnnamed) would give {d}, also apart.
 
 [inputs]
 DEF = { "$file" = "c4250-h2none3-t532-atan2-origin-rest.kore" }
