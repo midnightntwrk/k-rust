@@ -4530,6 +4530,7 @@ mod tests {
             observations: Vec::new(),
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         let adapted = |readings| {
             AdaptedLeaf::of(leaf(readings), HaltClass::Stuck, LeafFeasibility::Unknown).unwrap()
@@ -4706,6 +4707,7 @@ mod tests {
             observations: vec![event(TransitionClassOutput::Remainder, state.clone())],
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         assert_eq!(step_states(&mut leaf), Err(StepRunFailure::Unobservable));
         leaf.observations = vec![event(TransitionClassOutput::Rewrite, state.clone())];
@@ -5370,6 +5372,7 @@ mod tests {
             label: Some(name.to_owned()),
             diagnostics: Vec::new(),
             readings: Vec::new(),
+            unwritable: None,
         };
         let leaf = |reason, candidates| KoreExecutionLeaf {
             state: constant("Lblunit"),
@@ -5391,6 +5394,7 @@ mod tests {
             observations: Vec::new(),
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         let result = |leaf, passed_stops| KoreExecutionResult {
             modality: ResultModalityOutput::StateSet,
@@ -5831,6 +5835,7 @@ mod tests {
             observations: Vec::new(),
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         let result = |leaves: Vec<KoreExecutionLeaf>| KoreExecutionResult {
             modality: ResultModalityOutput::PathSet,
