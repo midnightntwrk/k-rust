@@ -1580,7 +1580,7 @@ module KORE-NATIVE
   syntax List ::= symIdsOf(List, Set)      [function, total, symbol(symIdsOf)]       // the sentences to read, the names met
                 | symIdsNew(Bool, KoreSymbolId, List, Set) [function, total, symbol(symIdsNew)]   // whether met, the name, ..
                 | symIds(Map)              [function, total, symbol(symIds)]         // attributes
-  rule withSymOrder(At, L) => At:Map [ symOrderKey <- symIdsOf(L, .Set) ]
+  rule withSymOrder(At, L) => At:Map [ symOrderKey <- symIdsOf(L, .Set) ] [ attrOrderKey <- attrIdsOf(L, .Set) ]
   rule symIdsOf(.List, _) => .List
   rule symIdsOf(ListItem(symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort _:KoreAttrs) L, Sn)
     => symIdsNew(F in Sn, F, L, Sn)
@@ -1593,6 +1593,36 @@ module KORE-NATIVE
   rule symIdsNew(true, _, L, Sn) => symIdsOf(L, Sn)
   rule symIds(At) => {At:Map [ symOrderKey ]}:>List requires symOrderKey in_keys(At)
   rule symIds(At) => .List requires notBool symOrderKey in_keys(At)
+  // The same for the names the attribute map itself is keyed by (KEYSORDER3): sortAttrs and
+  // symAttrs key it by the name of every sort, hooked-sort, symbol and hooked-symbol sentence of the
+  // scope (putAttrs writes the name's entry whatever its attributes), so attrIdsOf lists those
+  // names in the text's order, each once at its first declaration: every name key of At, each
+  // once. The map's other keys (attrIdx, cellsKey, mintLitsKey, symOrderKey, attrOrderKey) are no
+  // KORE name, and every fold that read keys_list(At) skips them, so it reads the same through
+  // attrIds. Kept under attrOrderKey, as symOrderKey.
+  syntax KItem ::= "attrOrderKey" [symbol(attrOrderKey)]
+  syntax List ::= attrIdsOf(List, Set)      [function, total, symbol(attrIdsOf)]       // the sentences to read, the names met
+                | attrIdsNew(Bool, KoreSymbolId, List, Set) [function, total, symbol(attrIdsNew)]   // whether met, the name, ..
+                | attrIds(Map)              [function, total, symbol(attrIds)]         // attributes
+  rule attrIdsOf(.List, _) => .List
+  rule attrIdsOf(ListItem(sort N:KoreId { _:KoreSortVars } _:KoreAttrs) L, Sn) => attrIdsNew(N in Sn, N, L, Sn)
+  rule attrIdsOf(ListItem(hooked-sort N:KoreId { _:KoreSortVars } _:KoreAttrs) L, Sn) => attrIdsNew(N in Sn, N, L, Sn)
+  rule attrIdsOf(ListItem(symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort _:KoreAttrs) L, Sn)
+    => attrIdsNew(F in Sn, F, L, Sn)
+  rule attrIdsOf(ListItem(hooked-symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort _:KoreAttrs) L, Sn)
+    => attrIdsNew(F in Sn, F, L, Sn)
+  rule attrIdsOf(ListItem(_) L, Sn) => attrIdsOf(L, Sn) [owise]
+  rule attrIdsNew(false, F:KoreSymbolId, L, Sn) => ListItem(F) attrIdsOf(L, Sn |Set SetItem(F))
+  rule attrIdsNew(true, _, L, Sn) => attrIdsOf(L, Sn)
+  rule attrIds(At) => {At:Map [ attrOrderKey ]}:>List requires attrOrderKey in_keys(At)
+  rule attrIds(At) => .List requires notBool attrOrderKey in_keys(At)
+  // keysAmong(Ns, M): the members of Ns that are keys of M, in Ns's order. A map keyed by symbols
+  // in scope (the equations' heads, eqsOf; a valid text applies only symbols and aliases it
+  // declares) is visited as keysAmong(symIds(At), M): every key of M once, and nothing else.
+  syntax List ::= keysAmong(List, Map)      [function, total, symbol(keysAmong)]       // the names in order, the map
+  rule keysAmong(.List, _) => .List
+  rule keysAmong(ListItem(K) L, M:Map) => ListItem(K) keysAmong(L, M) requires K in_keys(M)
+  rule keysAmong(ListItem(_) L, M:Map) => keysAmong(L, M) [owise]
 
   // ================================================================ the step (lane L3)
   //
@@ -3270,7 +3300,7 @@ module KORE-NATIVE
   rule ovlMeetClosed(Fa, Q:KoreSymbolId, P:KoreSymbolId)
     => ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
                       ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
-       andBool ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
+       andBool ovlAllRead(Fa, symIds(cxAtOf(Fa)))
     requires Q =/=K P
   rule ovlMeetClosed(_, _, _) => false [owise]
   // The family decided not meet-closed: every member read, every two members' meet decided (no
@@ -3280,7 +3310,7 @@ module KORE-NATIVE
                 | ovlAllDecided(Facts, List)                       [function, total, symbol(ovlAllDecided)]
                 | ovlDecidedWith(Facts, KoreSymbolId, List)        [function, total, symbol(ovlDecidedWith)]
   rule ovlMeetOpen(Fa, Q:KoreSymbolId, P:KoreSymbolId)
-    => ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
+    => ovlAllRead(Fa, symIds(cxAtOf(Fa)))
        andBool ovlAllDecided(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
        andBool notBool ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
                                       ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
@@ -3303,7 +3333,11 @@ module KORE-NATIVE
     => (notBool overloadNamed(X) in Fu orBool ovlMember(X) in Di) andBool ovlAllRead(facts(Fu, Di, In, At, Sy), L)
   rule ovlAllRead(Fa, ListItem(_) L) => ovlAllRead(Fa, L) [owise]
   rule ovlFamily(_, .List, _, Fam) => Fam
-  rule ovlFamily(Fa, ListItem(M:KoreSymbolId) Todo, Seen, Fam) => ovlScan(Fa, M, keys_list(cxSyOf(Fa)), Todo, Seen, Fam)
+  // The symbols are visited in the text's order (symIds, section 2): ovlAllRead is an andBool over
+  // them, and the family ovlFamily reaches is the one closure of the link relation from Q and P
+  // whatever the order, each member once (Seen), which every reader of it (ovlAllMeet,
+  // ovlAllDecided, ovlHasAt) reads as a set.
+  rule ovlFamily(Fa, ListItem(M:KoreSymbolId) Todo, Seen, Fam) => ovlScan(Fa, M, symIds(cxAtOf(Fa)), Todo, Seen, Fam)
   rule ovlFamily(Fa, ListItem(_) Todo, Seen, Fam) => ovlFamily(Fa, Todo, Seen, Fam) [owise]
   rule ovlScan(Fa, _, .List, Todo, Seen, Fam) => ovlFamily(Fa, Todo, Seen, Fam)
   rule ovlScan(Fa, M:KoreSymbolId, ListItem(X:KoreSymbolId) L, Todo, Seen, Fam)
@@ -4983,12 +5017,12 @@ module KORE-NATIVE
   rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
   rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
     => ctorOneWay(Fu, At, F) andBool ctorDecl({Sy:Map [ F ]}:>SymDecl)
-       andBool cycSortClean(keys_list(Sy), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
+       andBool cycSortClean(symIds(At), Fu, At, Sy, resultOf({Sy:Map [ F ]}:>SymDecl))
        andBool cycUnhooked(At, resultOf({Sy:Map [ F ]}:>SymDecl))
     requires F in_keys(Sy)
   rule cycFam(_, _) => false [owise]
   rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
-    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(keys_list(Sy), Fu, At, Sy, B)
+    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(symIds(At), Fu, At, Sy, B)
        andBool cycUnhooked(At, B)
   rule cycInj(_, _, _) => false [owise]
   // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
@@ -5017,8 +5051,9 @@ module KORE-NATIVE
   syntax Bool ::= cycUnhooked(Map, KoreSort)  [function, total, symbol(cycUnhooked)]
   rule cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts)) => notBool symHasNamed(At, N, #token("hook", "KoreId"))
   rule cycUnhooked(_, _) => false [owise]
-  // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols) of result sort S carries
-  // constructor{}() and heads an equation (equatedSym, the facts' first Set).
+  // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols, in the text's order,
+  // symIds: an andBool, the same for every order) of result sort S carries constructor{}() and
+  // heads an equation (equatedSym, the facts' first Set).
   rule cycSortClean(.List, _, _, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, Fu, At, Sy, S:KoreSort)
     => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool equatedSym(G) in Fu andBool cycResIs(Sy, G, S)) andBool cycSortClean(L, Fu, At, Sy, S)
@@ -6534,7 +6569,7 @@ module KORE-NATIVE
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
-    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), keys_list(Sy))
+    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
   rule njOnlyGens(_, _) => false [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
@@ -6564,8 +6599,11 @@ module KORE-NATIVE
   // hasDomainValues{}() (finPlainSort's test, negated).
   rule njDvSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool finPlainAttrs({At:Map [ N ]}:>List) requires N in_keys(At)
   rule njDvSort(_, _) => false [owise]
-  // The sorts with a ground term kore.k establishes, S left out, by passes to the fixed point.
-  rule njGround(facts(Fu, Di, In, At, Sy), S:KoreSort, G) => njGroundStep(facts(Fu, Di, In, At, Sy), S, G, njGroundPass(facts(Fu, Di, In, At, Sy), S, keys_list(Sy), G))
+  // The sorts with a ground term kore.k establishes, S left out, by passes to the fixed point. A pass
+  // visits the symbols in the text's order (symIds, section 2); a pass only adds sorts, and the
+  // passes stop where one adds none, so the result is the least set closed under njGroundOf that
+  // holds G, the same for every order (njNoOther above is an andBool, the same for every order).
+  rule njGround(facts(Fu, Di, In, At, Sy), S:KoreSort, G) => njGroundStep(facts(Fu, Di, In, At, Sy), S, G, njGroundPass(facts(Fu, Di, In, At, Sy), S, symIds(At), G))
   rule njGround(_, _, G) => G [owise]
   rule njGroundStep(_, _, G, G2) => G requires size(G2) ==Int size(G)
   rule njGroundStep(Fa, S:KoreSort, _, G2) => njGround(Fa, S, G2) [owise]
@@ -7443,7 +7481,7 @@ module KORE-NATIVE
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
-    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keys_list(E)), .Set, .Set, At, Sy)), Ex, Eq))
+    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, Fa, ovlInvSens(St, St, Fa, Ex, Eq))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
     => ectx(Fa, E, ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
@@ -8585,7 +8623,7 @@ module KORE-NATIVE
   rule floorTerm(_, _, E, _) => jStop(E) requires notBool isValue(E)
   rule floorTerm(_, _, vals(.List), _) => jFails
   rule floorTerm(Cx, T:KoreSort, vals(ListItem(V:KorePattern)), F:KorePattern)
-    => floorWit(witApart(cxFa(Cx), V, T, cxSy(Cx), keys_list(cxSy(Cx))), F)
+    => floorWit(witApart(cxFa(Cx), V, T, cxSy(Cx), symIds(cxAt(Cx))), F)   // an orBool over the symbols, in the text's order (symIds, section 2)
   rule floorTerm(_, _, _, F:KorePattern) => jStop(evStop(unsupported(formTicket(F, ticketEqS1())))) [owise]
   rule [t746-floor-term-read]: floorWit(true, _) => jFails
   rule floorWit(false, F:KorePattern) => jStop(evStop(unsupported(formTicket(F, ticketEqS1()))))
@@ -9143,7 +9181,9 @@ module KORE-NATIVE
        orBool H ==String "INT.lt" orBool H ==String "INT.ge" orBool H ==String "INT.gt" orBool H ==String "INT.eq"
        orBool H ==String "INT.ne"
   rule hbHookSym(Sy, At, F:KoreSymbolId) => (boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F)
-  rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keys_list(E))
+  // Each key's entry is rewritten from its own entry and Ex alone, so the fold is the same for every
+  // visit order: the keys are visited in the text's order (keysAmong(symIds(At), E), section 2).
+  rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
   rule hbKeepKeys(E, _, _, _, .List) => E
   rule hbKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hbKeepKeys(hbKeepAt(hbHookSym(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
   rule hbKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, Ex, At, Sy, Ks) [owise]
@@ -9432,7 +9472,8 @@ module KORE-NATIVE
   rule [t405-hook-eq-order-cell-sort]: ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Or(c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F))), Sy, At, F)
     requires F in_keys(Sy)
   rule ccConcat(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
-  rule ccKeep(E, At, Sy) => ccKeepKeys(E, At, Sy, keys_list(E))
+  // As hbKeep: each key's entry from its own entry, the keys in the text's order (keysAmong).
+  rule ccKeep(E, At, Sy) => ccKeepKeys(E, At, Sy, keysAmong(symIds(At), E))
   rule ccKeepKeys(E, _, _, .List) => E
   rule ccKeepKeys(E, At, Sy, ListItem(F:KoreSymbolId) Ks) => ccKeepKeys(ccKeepAt(ccConcat(Sy, At, F), E, At, Sy, F), At, Sy, Ks)
   rule ccKeepKeys(E, At, Sy, ListItem(_) Ks) => ccKeepKeys(E, At, Sy, Ks) [owise]
@@ -12085,7 +12126,9 @@ module KORE-NATIVE
                 | jsonSubBad(Map, Map, Set, KoreSort, JSort) [function, total, symbol(jsonSubBad)]
                 | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
-  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
+  // The walks below are orBool folds, so they visit the names in the text's order (symIds and
+  // attrIds, section 2), never the open order of a map's keys_list.
+  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, symIds(At)) orBool jsonExtSubs(Sy, At, Fu, attrIds(At))
   rule jsonExtSyms(_, _, .List) => false
   rule jsonExtSyms(Sy, At, ListItem(F:KoreSymbolId) L) => jsonExtSym(Sy, At, F) orBool jsonExtSyms(Sy, At, L)
   rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
@@ -12123,7 +12166,7 @@ module KORE-NATIVE
                 | jsonSubOwn(Facts)                      [function, total, symbol(jsonSubOwn)]
                 | jsonOwnSubs(Map, Map, Set, List)       [function, total, symbol(jsonOwnSubs)]
   rule jsonOwnSort(Sy, At, Fu, A:KoreSort)
-    => notBool subBelow(jsonSort(jsJ), A) in Fu andBool jsonOwnCtors(Sy, At, A, keys_list(Sy))
+    => notBool subBelow(jsonSort(jsJ), A) in Fu andBool jsonOwnCtors(Sy, At, A, symIds(At))
   rule jsonOwnCtors(_, _, _, .List) => false
   rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(F:KoreSymbolId) L)
     => (ctorSelected(Sy, At, F) andBool jsonResIs({Sy:Map [ F ]}:>SymDecl, A)) orBool jsonOwnCtors(Sy, At, A, L)
@@ -12131,7 +12174,7 @@ module KORE-NATIVE
   rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(_) L) => jsonOwnCtors(Sy, At, A, L) [owise]
   rule jsonResIs(sym(_, _, R:KoreSort, _), A:KoreSort) => R ==K A
   rule jsonResIs(_, _) => false [owise]
-  rule jsonSubOwn(facts(Fu, _, _, At, Sy)) => jsonOwnSubs(Sy, At, Fu, keys_list(At))
+  rule jsonSubOwn(facts(Fu, _, _, At, Sy)) => jsonOwnSubs(Sy, At, Fu, attrIds(At))
   rule jsonOwnSubs(_, _, _, .List) => false
   rule jsonOwnSubs(Sy, At, Fu, ListItem(N:KoreId) L)
     => (subBelow(`kore'Sort'App`(N, .KoreSorts), jsonSort(jsJ)) in Fu andBool notBool jsonDomain(At, `kore'Sort'App`(N, .KoreSorts))
@@ -15680,8 +15723,10 @@ module KORE-NATIVE
   // chain (inj{A,T}(inj{I,A}(n)), an Int key), a sort that meets an Int sort, a pair off the relation,
   // and a term with no injection.
   rule [t806-non-int-argument]: rmKeyOther(Cx, `kore'App`(F:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), _:KorePatterns), S:KoreSort)
-    => #if rmApartInt(cxFa(Cx), F, S, T, intSortsIn(cxAt(Cx), keys_list(cxAt(Cx)))) #then rkNonInt #else rkStop(evStop(unsupported(ticketRangeArg()))) #fi
+    => #if rmApartInt(cxFa(Cx), F, S, T, intSortsIn(cxAt(Cx), attrIds(cxAt(Cx)))) #then rkNonInt #else rkStop(evStop(unsupported(ticketRangeArg()))) #fi
   rule rmKeyOther(_, _, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]   // rmKey passes an injection application: none reaches it
+  // The Int sorts are listed in the text's order (attrIds, section 2): rmApartInt is an andBool over
+  // them, the same for every order.
   syntax List ::= intSortsIn(Map, List) [function, total, symbol(intSortsIn)]   // the sorts declared with hook{}("INT.Int")
   rule intSortsIn(_, .List) => .List
   rule intSortsIn(At, ListItem(N:KoreId) L)
@@ -20761,7 +20806,10 @@ module KORE-NATIVE
                 | kvApartBy(Match, Facts, List, KoreSymbolId, KorePattern) [function, total, symbol(kvApartBy)]
   rule kvarOf(Fa, B:KorePattern) => kvarOfBy(Fa, kvarInj(Fa, B), B)
   rule kvarOfBy(Fa, true, `kore'App`(_:KoreSymbolId, `kore'Sorts`(K:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { _:KoreSort } ( L:KoreString ), .KorePatterns))) => kvKey(Fa, K, L)
-  rule kvarOfBy(Fa, false, B:KorePattern) => kvApart(Fa, kvarSorts(cxAtOf(Fa), keys_list(cxAtOf(Fa))), injSyms(cxAtOf(Fa), keys_list(cxSyOf(Fa))), B)
+  // The KVar sorts and the injection symbols in the text's order (attrIds, symIds, section 2): kvApart
+  // reads whether the injection symbols are exactly one, and kvApartAll answers kvNone where every
+  // KVar sort is apart and the one ticket otherwise, the same for every order.
+  rule kvarOfBy(Fa, false, B:KorePattern) => kvApart(Fa, kvarSorts(cxAtOf(Fa), attrIds(cxAtOf(Fa))), injSyms(cxAtOf(Fa), symIds(cxAtOf(Fa))), B)
   rule kvarOfBy(_, _, _) => kvBad(ticketUnbuilt()) [owise]   // kvarInj gives true at that shape only
   rule kvKey(Fa, K:KoreSort, L:KoreString) => kvKeyBy(K, litOf(cxAtOf(Fa), K, L))
   rule kvKeyBy(K:KoreSort, dvLitTok(true, _, T)) => kvIs(strDv(K, T))
