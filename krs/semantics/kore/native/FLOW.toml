@@ -1263,8 +1263,9 @@ reason = "t751 (5) (e5, dd24cf4fdb): an alias's right side that is a string lite
 # 2026-12-01): kore.k decides String2JSON's domain by jsonValid, its own recogniser of t838's grammar
 # written in K, and reaches {d} (krust 48414cea98 krun, answer.ts --expect; main's kore.k answers
 # KK-WAVE0-S2-HOOK). The measured column nul-terminated-parse is told from the text by
-# c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), whose evidence mutant is
-# t838-2-one-value-prefix-taken. (c1309's waiver is gone since KDSUBSTWALK: kore.k's walk reads a binder
+# c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), with no evidence mutant of its own yet
+# (c4105 also kills t838-2-one-value-prefix-taken, a reader that leaves any text after a value unread,
+# which is broader than a stop at U+0000). (c1309's waiver is gone since KDSUBSTWALK: kore.k's walk reads a binder
 # of any number of arguments from two by kk:t796-binder-middle-nonterminals' scope and reaches its
 # strict end, measured by krust krun.)
 

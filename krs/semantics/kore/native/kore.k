@@ -12510,8 +12510,10 @@ module KORE-NATIVE
   // symbol is eqTicket's (hookBy).
   //   A text whose JSON sort has constructors or subsorts of its own (jsonExtended): t475 (7) sets both
   // hooks aside there and t838 (12) rules nothing, so the ticket KK-WAVE0-S2-JSON-ARG. A subsort from a
-  // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text) is no such text under its
-  // decided own-sort-productions (jsonExtended is false there, as JSONK reads it). Controls:
+  // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn) keeps that
+  // ticket too: t838 (12) names a text with "subsort productions of its own" as not ruled, and t803's
+  // decided own-sort-productions is read for JSON2String only (t803's subject); whether String2JSON's
+  // domain holds there as at an unextended text is left to an entry (a8), not chosen here. Controls:
   // c1304-depart-t475-string2json-invalid, c1320-sort-json-conversions, c1321-json-string-conversions,
   // c4100 to c4105 (kdjson1), c4170 to c4179 (kdjsonk, one or two per grammar clause).
   syntax Bool ::= s2jHook(String)                [function, total, symbol(s2jHook)]
@@ -12528,7 +12530,7 @@ module KORE-NATIVE
   syntax HArgs ::= hargsS2j(Bool)               [symbol(hargsS2j)]   // the one argument a String literal; whether it is written in valid JSON
                  | s2jArgs(Facts, KorePatterns) [function, total, symbol(s2jArgs)]
                  | s2jArgsBy(Bool, HArgs)       [function, total, symbol(s2jArgsBy)]   // the text's JSON sort extended; the argument read
-  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(jsonExtended(facts(Fu, Di, In, At, Sy)), argsOf(At, Vs))
+  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(jsonExtended(facts(Fu, Di, In, At, Sy)) orBool jsonSubOwn(facts(Fu, Di, In, At, Sy)), argsOf(At, Vs))
   rule s2jArgsBy(true, _) => hargsStop(unsupported(ticketJsonArg()))
   rule s2jArgsBy(false, hargs(ListItem(hStr(T)))) => hargsS2j(jsonValid(T))
   rule s2jArgsBy(false, A:HArgs) => A [owise]   // no \dv (argTicket), no literal (litTicket), held
