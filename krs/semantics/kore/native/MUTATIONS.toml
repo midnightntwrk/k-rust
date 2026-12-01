@@ -1136,11 +1136,11 @@ misunderstanding = "kk:c11-fn-no-equation's reading any-member is taken: half(3)
 
 [[mutation]]
 id = "match-keeps-first-ticket"
-misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) told it apart by its ticket KK-WAVE0-L3-UNSTATED against kore.k's KK-EQ-SILENT, which is no kill (a8, 2026-12-01), and c1935 now ends by meaning under a FLOW waiver; c26-t14-inspected did until KDC26 gave it a conditioned end, which the mutant now also gives (AUDIT3, measured). Owed a value killer (READINGS-BASELINE.toml [code_mutant])"
+misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) told it apart by its ticket KK-WAVE0-L3-UNSTATED against kore.k's KK-EQ-SILENT, which is no kill (a8, 2026-12-01), and c1935 now ends by meaning under a FLOW waiver; c26-t14-inspected did until KDC26 gave it a conditioned end, which the mutant now also gives (AUDIT3, measured). Owed a value killer (READINGS-BASELINE.toml [code_mutant]). Since CTORPREM2 the rule's guard is ticketBefore's negation (a construct's ticket before a missing fact's, then the lesser String); the edit is the same, the first operand kept where the second would be"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1"
-  replace = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires T2 <String T1"
+  find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires notBool ticketBefore(T1, T2)"
+  replace = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires notBool ticketBefore(T1, T2)"
 
 [[mutation]]
 id = "worseev-t12-text-alone-taken"
@@ -3703,11 +3703,63 @@ replace = "rule [t12-ctor-equation-no-model]: ctorStandBy(true, _, Cx, Sg, Stk, 
 
 [[mutation]]
 id = "ctorprem-premise-undecided-stands"
-misunderstanding = "A written equation between constructor terms whose arguments match Q(Vs) but whose premise has no verdict (a ticket met inside the premise's evaluation, a fact no sentence states, a request for a reading) does not apply there, and Q(Vs) stands as written (kore.k from READCTOR5 to CTORPREM, rule [t12-ctor-equation-undecided] reached from the premise), against k-rust-a8's ruling of 2026-12-02 (CTORPREM, binding): an undecided premise of a constructor equation is never \"does not apply\"; a ticket's answer is the ticket, since the construct it names may leave the text no model (kk:t836-written-facts-no-denotation (e)), and a fact no sentence states gives kk:t423-unstated-fact-conditional-end (5)'s conditioned end, never the unconditioned value. The edit makes rule [t12-ctor-premise-undecided]'s right side the stand. native/controls/c4340-ctorprem-unread-not-premise-no-model kills it by value: f(a) = b beside the unread \\not(\\not(\\equals(f(a), c))), b and c apart, leaves the text no model (end nomodel(kk:t836-written-facts-no-denotation)); the constructor equation k(X0) = k(a) where X0 = f(a) asks f(a) at the start k(b), and kore.k answers the premise's KK-EQ-OFF-FORM (waived); taken, k(b) stands, no rewrite axiom applies, and the answer is the value {k(b)} where the text has none. native/controls/c4341-ctorprem-unstated-premise-conditioned (the premise b = d, b and d stated apart by no sentence) answers {k(b)} under it against its conditioned default end, a difference of form only (the two lists denote one set in every one-value model; its end.toml). Measured: krust 48414cea98 krun of the mutant's own kcompile on the desktop and answer.ts --expect, CTORPREM: c4340 {k(b)} against nomodel, c4341 {k(b)} against its default end; c1993, c2069 and c4145-c4148 equal their ends under it"
+misunderstanding = "A written equation between constructor terms whose arguments match Q(Vs) but whose premise has no verdict (a ticket met inside the premise's evaluation, a fact no sentence states, a request for a reading) does not apply there, and Q(Vs) stands as written (kore.k from READCTOR5 to CTORPREM, rule [t12-ctor-equation-undecided] reached from the premise), against k-rust-a8's ruling of 2026-12-02 (CTORPREM, binding): an undecided premise of a constructor equation is never \"does not apply\"; a ticket's answer is the ticket, since the construct it names may leave the text no model (kk:t836-written-facts-no-denotation (e)), and at a fact no sentence states kore.k cannot tell from inside an evaluation whether a later step rests on it (where one does, the end is kk:t423-unstated-fact-conditional-end (5)'s conditioned one). The edit makes rule [t12-ctor-premise-undecided]'s right side the stand; since CTORPREM2 that rule also answers a construct's ticket on the match path (rule [t12-ctor-match-fact-stands]), which the edit lets stand too. native/controls/c4340-ctorprem-unread-not-premise-no-model kills it by value: f(a) = b beside the unread \\not(\\not(\\equals(f(a), c))), b and c apart, leaves the text no model (end nomodel(kk:t836-written-facts-no-denotation)); the constructor equation k(X0) = k(a) where X0 = f(a) asks f(a) at the start k(b), and kore.k answers the premise's KK-EQ-OFF-FORM (waived); taken, k(b) stands, no rewrite axiom applies, and the answer is the value {k(b)} where the text has none. native/controls/c4341-ctorprem-unstated-premise-conditioned (the premise b = d, b and d stated apart by no sentence, no rewrite axiom) answers {k(b)} under it, which is its end (k-rust-a8's ruling (1) of 2026-12-02: [k(b)] denotes the finals in every model, so its end is the strict {k(b)}), so it kills nothing. Measured: krust 48414cea98 krun of the mutant's own kcompile on the desktop and answer.ts --expect, CTORPREM: c4340 {k(b)} against nomodel, c4341 {k(b)}; c1993, c2069 and c4145-c4148 equal their ends under it"
 [[mutation.edit]]
 file = "kore.k"
 find = "rule [t12-ctor-premise-undecided]: ctorPremBy(true, X, _, _, _, _:KoreSymbolId, _:KorePatterns, _) => X"
 replace = "rule [t12-ctor-premise-undecided]: ctorPremBy(true, X, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => ctorStandBy(false, X, Cx, Sg, Stk, F, Vs, Ws)"
+
+[[mutation]]
+id = "ctorprem2-match-ticket-stands"
+misunderstanding = "A written equation between constructor terms whose argument match against Q(Vs) has no verdict lets Q(Vs) stand whatever the match's reason, a construct's ticket included (an injection, a \\dv kore.k does not compute, an overload family, a variable of the state; kore.k from READCTOR5 to CTORPREM2), against k-rust-a8's ruling (3)(a) of 2026-12-02 (CTORPREM2, binding): a construct's ticket on the match path gives the ticket and never lets the term stand, since the construct's meaning may decide the match or leave the text no model; only a missing fact of the values (KK-WAVE0-L3-UNSTATED, KK-EQ-SILENT) or an open point lets it stand (c1993). The edit makes rule [t12-ctor-match-fact-stands] hold of every match reason. Killer owed: where the match's construct is unread, kore.k answers its ticket and the mutant {Q(Vs)}; a value kill needs a text where the construct's meaning decides the match and a no model or a later step rests on it (CTORPREM2 hand-back)"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t12-ctor-match-fact-stands]: ctorMatchWhy(acc(_, false, false, why(A:Answer))) => matchFactAnswer(A)"
+replace = "rule [t12-ctor-match-fact-stands]: ctorMatchWhy(acc(_, false, false, why(_:Answer))) => true"
+
+[[mutation]]
+id = "worse-fact-hides-construct-taken"
+misunderstanding = "Of two tickets that meet (two arguments of a match, two conjuncts of a premise, two operands of a union), the lesser by String order is kept whatever their kinds, so KK-WAVE0-L3-UNSTATED, a fact no sentence states, hides every KK-WAVE0-S2-* construct ticket that sorts after it (kore.k before CTORPREM2), and a reader that splits or stands on a missing fact (rules [t423-condnf-verdict], [t14-condreq-verdict], [t12-ctor-match-fact-stands]) does so where a construct whose meaning kore.k does not know also bears; against k-rust-a8's ruling (3)(a) of 2026-12-02 (CTORPREM2): a construct's ticket is never set aside for a missing fact's, since the construct's meaning may decide the verdict or leave the text no model. The edit makes ticketBefore the String order alone. Killer owed: a value kill needs a text where the hidden construct's meaning decides the verdict and a no model or a later step rests on it (CTORPREM2 hand-back)"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [worse-construct-before-fact]: ticketBefore(T1:String, T2:String)\n    => (factTicket(T2) andBool notBool factTicket(T1)) orBool ((factTicket(T1) ==Bool factTicket(T2)) andBool notBool T2 <String T1)"
+replace = "rule [worse-construct-before-fact]: ticketBefore(T1:String, T2:String)\n    => notBool T2 <String T1"
+
+[[mutation]]
+id = "ctorprem2-and-nomodel-dropped"
+misunderstanding = "A conjunction one of whose conjuncts fails fails, whatever another conjunct answers, a no model included (kore.k before CTORPREM2, rule jAnd(jFails, _) => jFails), against k-rust-a8's ruling (3)(b) of 2026-12-02 (CTORPREM2): a no model met in a conjunct is a fact of the whole text, reached by evaluating its sentences at values that denote elements of every model, so it dominates a sibling's failure (a sibling's ticket may be dropped, false and anything being false). native/controls/c4342-ctorprem2-and-fails-beside-no-model kills it by value: h(a) = b beside the bare h(a) = c, b and c apart, leaves the text no model (end nomodel(kk:t836-written-facts-no-denotation)); h(a) is evaluated only inside the premise \\and(\\bottom, \\and(\\equals(h(a), b), \\bottom)) of f() = a, at the start f(); kore.k answers that no model; taken, the premise fails, f() has no applying equation, and the answer is a value where the text has none"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem2-and-fails-no-model-l]: jAnd(jFails, jStop(E)) => jStop(E) requires jNoModel(jStop(E))"
+replace = "rule [ctorprem2-and-fails-no-model-l]: jAnd(jFails, jStop(E)) => jFails requires jNoModel(jStop(E))"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem2-and-fails-no-model-r]: jAnd(jStop(E), jFails) => jStop(E) requires jNoModel(jStop(E))"
+replace = "rule [ctorprem2-and-fails-no-model-r]: jAnd(jStop(E), jFails) => jFails requires jNoModel(jStop(E))"
+
+[[mutation]]
+id = "ctorprem2-or-nomodel-dropped"
+misunderstanding = "A disjunction one of whose disjuncts holds holds, whatever another disjunct answers, a no model included (kore.k before CTORPREM2, rule jOr(jHolds, _) => jHolds), against k-rust-a8's ruling (3)(b) of 2026-12-02 (CTORPREM2): a no model met in a disjunct is a fact of the whole text and dominates a sibling that holds. native/controls/c4343-ctorprem2-or-holds-beside-no-model kills it by value: c4342's clash, h(a) evaluated only inside the premise \\or(\\top, \\or(\\equals(h(a), b), \\top)) of f() = a, at the start f(); kore.k answers nomodel(kk:t836-written-facts-no-denotation); taken, the premise holds, f() is a, and the answer is the value {a} where the text has none"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem2-or-holds-no-model-l]: jOr(jHolds, jStop(E)) => jStop(E) requires jNoModel(jStop(E))"
+replace = "rule [ctorprem2-or-holds-no-model-l]: jOr(jHolds, jStop(E)) => jHolds requires jNoModel(jStop(E))"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem2-or-holds-no-model-r]: jOr(jStop(E), jHolds) => jStop(E) requires jNoModel(jStop(E))"
+replace = "rule [ctorprem2-or-holds-no-model-r]: jOr(jStop(E), jHolds) => jHolds requires jNoModel(jStop(E))"
+
+[[mutation]]
+id = "ctorprem2-argnone-nomodel-dropped"
+misunderstanding = "An application one of whose arguments denotes nothing denotes nothing, whatever another argument answers, a no model included (kore.k before CTORPREM2, consArg's argNone rules), against k-rust-a8's ruling (3)(b) of 2026-12-02 (CTORPREM2): a no model met in an argument is a fact of the whole text and dominates a sibling's emptiness. native/controls/c4344-ctorprem2-empty-arg-beside-no-model kills it by value: c4342's clash, h(a) evaluated only as the middle argument of the start k(z(), h(a), z()), z() = \\bottom; kore.k answers nomodel(kk:t836-written-facts-no-denotation); taken, the start denotes nothing, and the answer is that value where the text has no model"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem2-empty-arg-no-model-l]: consArg(vals(.List), argStop(E)) => argStop(E) requires argNoModel(argStop(E))"
+replace = "rule [ctorprem2-empty-arg-no-model-l]: consArg(vals(.List), argStop(E)) => argNone requires argNoModel(argStop(E))"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [ctorprem2-empty-arg-no-model-r]: consArg(E, argNone) => argStop(E) requires notBool isValue(E) andBool isNoModelEnd(endOfEv(E))"
+replace = "rule [ctorprem2-empty-arg-no-model-r]: consArg(E, argNone) => argNone requires notBool isValue(E) andBool isNoModelEnd(endOfEv(E))"
 
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 

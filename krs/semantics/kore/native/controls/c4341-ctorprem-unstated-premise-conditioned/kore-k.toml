@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4341-ctorprem-unstated-premise-conditioned.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: one sort S; constants a, b and d and k from S to S, no symbol carrying an attribute; a
@@ -9,42 +8,34 @@
 #   a stated apart from b and from d (\not(\and(a, b)), \not(\and(a, d))); and the axiom
 #   \implies(\equals(X0, d), \equals(k(X0), a)), which carries no attribute. No sentence speaks of b and d
 #   together, and no rewrite axiom is written. The start is k(b).
-#   The theory. Under kk:t400-ctor-functional's reading one-value (the default of
-#   constructor-term-value-count) a, b and d each denote one element, x, y and w, with x neither y nor w.
-#   The axiom states, at every element v, that where v is w's element k(v) is a's element x
-#   (introduction-to-matching-logic.tex:880-885 for \equals), and says nothing of k(v) elsewhere.
-#   Every model. Where y is w (b and d denote one element), the axiom at v = y gives k(y) = x; no rewrite
-#   axiom is written, so x is final (kk:t02-step-successors (1), (2); kk:t06-final-configuration) and the
-#   finals from k(b) are {x}. Where y is not w, the axiom says nothing of k(y), whose element is final:
-#   the finals are k(y)'s. Both kinds of model exist: S = {0, 1}, a = 0, b = d = 1, k(1) = 0, k(0) = 1;
-#   and S = {0, 1, 2}, a = 0, b = 1, d = 2, k(2) = 0, k(1) = 1, k(0) = 0. So whether the premise holds at
-#   the start is a fact the theory does not decide, kk:t423-unstated-fact-conditional-end (6)(ii)'s kind.
-#   The end (k-rust-a8's ruling of 2026-12-02, CTORPREM: an undecided premise of a constructor equation is
-#   never "does not apply"; where it comes from a fact no sentence states, the end is t423 (5)'s
-#   conditioned end, never the unconditioned value). The premise at the start, \equals(b, d), holds
-#   exactly where \ceil(\and(b, d)) does, b and d being one element each (tex:836-845). So the end is the
-#   two patterns \and(k(b), \not(\ceil(\and(b, d)))), k(b)'s element where b and d are two, and
-#   \and(a, \ceil(\and(b, d))), a's element where they are one: their union is the finals in every model
-#   above, and neither holds \next, \rewrites or \mu (t423 (5)). It is stated as the default end under
-#   one-value. Note for k-rust-a8: the bare list [k(b)] also denotes the finals in every one-value model
-#   (k(b) is a's element exactly where the premise holds), so this end and {k(b)} differ in form, not in
-#   what they denote; the conditioned form is the ruling's.
-#   Under at-least-one the at-most part of each one-value sentence is set aside (t400 (1), (4)), and the
-#   end parts: in the model S = {0, 1, 2}, a = 0, b = {1, 2}, d = 1, k(1) = 0, k(2) = 2, k(0) = 0, the
-#   finals from k(b) are {0, 2}, while in S = {0, 1}, a = 0, b = d = 1, k(1) = 0, k(0) = 1, they are {0};
-#   in both b and d share an element, so the first pattern denotes nothing and the second a's element {0}:
-#   the one-value end denotes {0} in the first model, whose finals are {0, 2}, so it is not the end under
-#   at-least-one, and the two readings give different ends (t423 (7)'s test). The strict end is open on
-#   kk:t400-ctor-functional alone: no symbol
-#   carries functional{}() (k-rust-a8's ruling of 2026-12-02 07:15), and no other point reaches the text.
+#   The theory. The axiom states, at every element v, that where v is d's element k(v) is a's element
+#   (introduction-to-matching-logic.tex:880-885 for \equals), and says nothing of k(v) elsewhere. Whether
+#   b and d share an element no sentence decides: under kk:t400-ctor-functional's one-value, S = {0, 1},
+#   a = 0, b = d = 1, k(1) = 0, k(0) = 1, and S = {0, 1, 2}, a = 0, b = 1, d = 2, k(2) = 0, k(1) = 1,
+#   k(0) = 0, both satisfy every written sentence, and k(b) is a's element in the first and not in the
+#   second. So whether the premise holds at the start is a fact the theory does not decide.
+#   The end. An element has a successor only by a rewrite axiom (kk:t02-step-successors [ruling.kore] (1)
+#   and (2)), and none is written, so every element the start denotes is final and none other is
+#   (kk:t06-final-configuration): the finals are the set k(b) denotes, in every model, whether or not the
+#   equation applies at any of its elements (where it does, k(b)'s element is a's, and the pattern k(b)
+#   still denotes it). The list [k(b)] denotes the finals in every model, under kk:t400-ctor-functional's
+#   one-value and under at-least-one alike (under at-least-one, in S = {0, 1, 2}, a = 0, b = {1, 2},
+#   d = 1, k(1) = 0, k(2) = 2, k(0) = 0, the finals {0, 2} are k(b)'s set), so no open point the text
+#   reaches parts it, and the end is strict, {k(b)} (k-rust-a8's ruling (1) of 2026-12-02: t423 (5)'s
+#   conditioned form applies only where no unconditioned list denotes the finals in every model; the
+#   conditioned list CTORPREM first wrote here, \and(a, \ceil(\and(b, d))) with \and(k(b),
+#   \not(\ceil(\and(b, d)))), denotes the same set in every one-value model, and two forms denoting one set
+#   are one end, but under at-least-one it does not, and it is not the end). The control's name keeps
+#   CTORPREM's word "conditioned"; the end is not.
 #   How kore.k reads it (CTORPREM). The equation is read as an equality of k under its premise (rule
 #   [t12-ctor-equation-read]). At the start k(X0) matches k(b) at X0 = b, and the premise \equals(b, d)
 #   has no verdict: b and d are stated apart by no sentence, KK-WAVE0-L3-UNSTATED. The premise's answer
-#   stands (rule [t12-ctor-premise-undecided]): kore.k writes no conditioned end from inside an
-#   evaluation, so it answers that ticket under FLOW.toml's expectation waiver until it does.
-#   What this control kills, by form only: ctorprem-premise-undecided-stands (MUTATIONS.toml) lets k(b)
-#   stand on the premise's verdict (kore.k from READCTOR5 to CTORPREM), the unconditioned {k(b)}, which
-#   the ruling excludes but which denotes this end's set in every one-value model (above).
+#   stands (rule [t12-ctor-premise-undecided]): from inside an evaluation kore.k cannot tell whether a
+#   later step rests on the premise's fact (where one does, the end is t423 (5)'s conditioned one), so it
+#   answers that ticket, under FLOW.toml's expectation waiver.
+#   What this control kills: nothing. ctorprem-premise-undecided-stands (MUTATIONS.toml) lets k(b) stand
+#   on the premise's verdict (kore.k from READCTOR5 to CTORPREM) and answers {k(b)}, which is this end:
+#   the mutant equals the end here, where kore.k answers a ticket.
 
 [inputs]
 DEF = { "$file" = "c4341-ctorprem-unstated-premise-conditioned.kore" }
@@ -53,4 +44,4 @@ MODULE = "C4341-CTORPREM-UNSTATED-PREMISE-CONDITIONED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

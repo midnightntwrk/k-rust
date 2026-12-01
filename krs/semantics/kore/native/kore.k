@@ -2814,21 +2814,33 @@ module KORE-NATIVE
   rule whyRank(why(openAt(_))) => 1
   rule whyRank(why(_)) => 0 [owise]
   // The worse of two, one Why whatever the order of the two (worseEv, section 7, combines two
-  // answers by the same cases):
+  // answers by the same cases; two tickets by ticketBefore, as here, since a requires' answer is
+  // split on as a missing fact's, rule [t14-condreq-verdict]):
   //   - noWhy, a fact known, is the unit;
   //   - an unstated fact, which no reading states (unsupported), comes before an open point;
   //   - two open points combine as the union of their sets, with no ranking between the entries
   //     (k-rust-a8 with KCore): each may bear, and which of them does is not shown here, so neither
   //     stands for the other (section 8 reads every such union as a lower bound, outAnswer);
-  //   - two unsupported answers give the lesser ticket. Each is true of the verdict: it rests on a
-  //     fact or a construct this definition does not read. An answer names one ticket, the String
-  //     of unsupported(T) that is the refusal's reason (answerReason, kink's declared ends), so
-  //     both could be carried only in an answer form no declared end reads. The lesser by String
-  //     order is one of the two, the same whatever the order of the operands, as worseEv takes it.
-  //     Until KK-EQ-SILENT the first operand was kept on this tie, which made the verdict depend
-  //     on the order of a left side's arguments or of the rules (worse's folds, below) wherever
-  //     two tickets met; since an inspected unnamed value answers KK-EQ-SILENT in a match (section
-  //     4), it meets KK-WAVE0-L3-UNSTATED there;
+  //   - two unsupported answers give one of the two tickets. Each is true of the verdict: it rests
+  //     on a fact or a construct this definition does not read. An answer names one ticket, the
+  //     String of unsupported(T) that is the refusal's reason (answerReason, kink's declared ends),
+  //     so both could be carried only in an answer form no declared end reads. A construct's ticket
+  //     comes before a missing fact's (factTicket: KK-WAVE0-L3-UNSTATED, a fact no sentence states,
+  //     and KK-EQ-SILENT, which element an unnamed value is; CTORPREM2, k-rust-a8's ruling (3)(a) of
+  //     2026-12-02). A missing fact's ticket says that the verdict rests on a fact of the text's
+  //     models that no sentence states, which a split (section 5b) or a stand (rule
+  //     [t12-ctor-match-fact-stands], section 7) reads as such; a construct's ticket says that the
+  //     verdict rests on a sentence or a construct whose meaning kore.k does not know, and that
+  //     meaning may leave the text no model. Where both meet, the verdict rests on the construct
+  //     too, and reading it as a missing fact alone would split or stand where the construct may
+  //     decide otherwise. Within one class, the lesser by String order. The order is total, so the
+  //     result is one of the two, the same whatever the order of the operands. Until CTORPREM2 the
+  //     lesser by String order across the classes too, so KK-WAVE0-L3-UNSTATED hid every
+  //     KK-WAVE0-S2-* ticket (mutation worse-fact-hides-construct-taken). Until KK-EQ-SILENT the
+  //     first operand was kept on a tie, which made the verdict depend on the order of a left
+  //     side's arguments or of the rules (worse's folds, below) wherever two tickets met; since an
+  //     inspected unnamed value answers KK-EQ-SILENT in a match (section 4), it meets
+  //     KK-WAVE0-L3-UNSTATED there;
   //   - two other Whys: none is built. Every why(A) holds the answer of a fact not known
   //     (oneValueWhy, apartWhy, oneWayWhy) or of a match left undecided by one (undecided(A), whose
   //     A is one of those or unsupported(..)), so A is openAt(..) or unsupported(..). Two such
@@ -2838,8 +2850,15 @@ module KORE-NATIVE
   rule worse(noWhy, W) => W
   rule worse(why(A:Answer), noWhy) => why(A)
   rule worse(why(openAt(S1)), why(openAt(S2))) => why(openAt(S1 |Set S2))
-  rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires notBool T2 <String T1
-  rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1
+  rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires ticketBefore(T1, T2)
+  rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires notBool ticketBefore(T1, T2)
+  // Whether T1 is kept over T2: a construct's ticket before a missing fact's, else the lesser String
+  // (T1 itself where the two are one). One test and its negation guard the two rules above.
+  syntax Bool ::= ticketBefore(String, String) [function, total, symbol(ticketBefore)]
+                | factTicket(String)           [function, total, symbol(factTicket)]
+  rule [worse-construct-before-fact]: ticketBefore(T1:String, T2:String)
+    => (factTicket(T2) andBool notBool factTicket(T1)) orBool ((factTicket(T1) ==Bool factTicket(T2)) andBool notBool T2 <String T1)
+  rule factTicket(T:String) => T ==String ticketUnstated() orBool T ==String ticketSilent()
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A1) requires whyRank(why(A1)) >Int whyRank(why(A2))
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A2) requires whyRank(why(A1)) <Int whyRank(why(A2))
   rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketUnbuilt())) #fi [owise]
@@ -7983,8 +8002,9 @@ module KORE-NATIVE
   //   - an unsupported answer beside anything else but the case below is unsupported: the other
   //     operand's answer, open or no model, may not stand where a construct is not read (beside an
   //     open: ruled);
-  //     two unsupported give the lesser ticket, either being true, so the result is one whatever
-  //     the order;
+  //     two unsupported give one ticket, either being true, by worse's order (section 4,
+  //     ticketBefore: a construct's ticket before a missing fact's, then the lesser String;
+  //     CTORPREM2), so the result is one whatever the order;
   //   - but a no model that rests on the text alone beside an unsupported answer is that no model
   //     (WORSEEV, k-rust-a8's principle of 2026-11-30): where no reading of any point gives the
   //     text a model, no reading of the construct the ticket names gives it one, and the theory
@@ -8058,8 +8078,8 @@ module KORE-NATIVE
   syntax EvRes ::= worseEv(EvRes, EvRes) [function, total, symbol(worseEv)]
   rule worseEv(E1, E2) => E1 requires evRank(E1) >Int evRank(E2)
   rule worseEv(E1, E2) => E2 requires evRank(E1) <Int evRank(E2)
-  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires notBool T2 <String T1
-  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires ticketBefore(T1, T2)
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires notBool ticketBefore(T1, T2)
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
   // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
   // the result is one whatever the order of the operands. The second operand is the lesser exactly
@@ -8159,12 +8179,23 @@ module KORE-NATIVE
   rule evArgs(_, _, _, _, .KorePatterns) => argVals(.KorePatterns)
   rule evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
     => consArg(ev(Cx, Sg, Stk, Th, P), evArgs(Cx, Sg, Stk, Th, Ps))
-  rule consArg(vals(.List), _) => argNone
+  // An empty argument makes the application empty, whatever a sibling answers, but a sibling's no
+  // model: that is a fact of the whole text and dominates (CTORPREM2, k-rust-a8's ruling (3)(b) of
+  // 2026-12-02; jAnd's ground, section 7's premises). A sibling's ticket beside an empty argument
+  // is dropped: the application is empty whatever the construct means. Before CTORPREM2 the no model
+  // was dropped too (mutation ctorprem2-argnone-nomodel-dropped;
+  // native/controls/c4344-ctorprem2-empty-arg-beside-no-model).
+  syntax Bool ::= argNoModel(EvArgs) [function, total, symbol(argNoModel)]
+  rule argNoModel(argStop(E)) => isNoModelEnd(endOfEv(E))
+  rule argNoModel(_) => false [owise]
+  rule consArg(vals(.List), A) => argNone requires notBool argNoModel(A)
+  rule [ctorprem2-empty-arg-no-model-l]: consArg(vals(.List), argStop(E)) => argStop(E) requires argNoModel(argStop(E))
   rule consArg(vals(ListItem(V:KorePattern)), argVals(Vs)) => argVals(`kore'Patterns`(V, Vs))
   rule consArg(vals(ListItem(_:KorePattern)), argNone) => argNone
   rule consArg(vals(ListItem(_:KorePattern)), argStop(E)) => argStop(E)
   rule consArg(vals(ListItem(_) ListItem(_) _), A) => consArg(evStop(unsupported(ticketEqS1())), A)
-  rule consArg(E, argNone) => argNone requires notBool isValue(E)
+  rule consArg(E, argNone) => argNone requires notBool isValue(E) andBool notBool isNoModelEnd(endOfEv(E))
+  rule [ctorprem2-empty-arg-no-model-r]: consArg(E, argNone) => argStop(E) requires notBool isValue(E) andBool isNoModelEnd(endOfEv(E))
   rule consArg(E, argVals(_)) => argStop(E) requires notBool isValue(E)
   rule consArg(E1, argStop(E2)) => argStop(worseEv(E1, E2)) requires notBool isValue(E1)
 
@@ -8206,10 +8237,13 @@ module KORE-NATIVE
   //   - where its argument patterns match and its premise holds, the value is its right side's at
   //     the matching's valuation (k(c) is a);
   //   - where they are apart or the premise fails, it says nothing of Q(Vs);
-  //   - where the match has no verdict (k(b) against k(c) = a, b and c stated apart by no
-  //     sentence), whether it applies is not known, and the term stands as written: the
-  //     remaining written equations are judged, and where none applies the value is Q(Vs) itself
-  //     (rule [t12-ctor-equation-undecided]; k-rust-a8's ruling of 2026-11-30, READCTOR5);
+  //   - where the match has no verdict for a missing fact of the values (k(b) against k(c) = a, b
+  //     and c stated apart by no sentence), whether it applies is not known, and the term stands
+  //     as written: the remaining written equations are judged, and where none applies the value
+  //     is Q(Vs) itself (rule [t12-ctor-equation-undecided]; k-rust-a8's ruling of 2026-11-30,
+  //     READCTOR5); where it has none for a construct kore.k does not read, that construct's
+  //     ticket is the answer, never the term (rule [t12-ctor-match-fact-stands], k-rust-a8's ruling
+  //     (3)(a) of 2026-12-02, CTORPREM2; below);
   //   - where the premise has no verdict, its answer stands, never the term (rule
   //     [t12-ctor-premise-undecided], k-rust-a8's ruling of 2026-12-02, CTORPREM; below);
   //   - where the premise's evaluation finds that the theory has no model (an application in it
@@ -8232,7 +8266,10 @@ module KORE-NATIVE
   // then there is no model in which Q(Vs) denotes anything (above). Nor is it the answer where the
   // premise's evaluation has no verdict (CTORPREM, a8 2026-12-02): that evaluation met a ticket, a
   // missing fact or a reading, whose answer may be that no model, so kore.k answers it (rule
-  // [t12-ctor-premise-undecided]); from READCTOR5 to CTORPREM the term stood there too.
+  // [t12-ctor-premise-undecided]); from READCTOR5 to CTORPREM the term stood there too. Nor where
+  // the match's own reason is a construct's ticket (CTORPREM2, a8 2026-12-02 (3)(a)): the
+  // construct's meaning may leave the text no model, so the ticket is the answer; from READCTOR5 to
+  // CTORPREM2 the term stood there too.
   // What standing does not settle is a fact a later step rests on that the equation, alone or with
   // other sentences, may decide: with k(a) = k(b) and k(a) => c at the start k(b), k(b) is k(a)'s
   // element in every model, while the matcher, which does not derive it, finds k(a)'s left side
@@ -8267,10 +8304,10 @@ module KORE-NATIVE
   rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _, _, E:EqAx, _) => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule writtenBy(eqStop(X), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, E:EqAx, Ws)
-    => ctorPremBy(ctorPremStop(Cx, E, Vs) andBool notBool isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
+    => ctorPremBy(notBool ctorMatchStands(Cx, E, Vs) andBool notBool isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
   // An undecided premise is never "does not apply" (CTORPREM, k-rust-a8's ruling of 2026-12-02,
-  // binding). Where the arguments match Vs (no argument apart, no fact missing: ctorPremStop) and
-  // the premise, judged at the matching's valuation, has no verdict and finds no model, the verdict
+  // binding). Where the arguments match Vs (no argument apart, no fact missing) and the premise,
+  // judged at the matching's valuation, has no verdict and finds no model, the verdict
   // is the premise's evaluation's own answer, and that answer stands (rule
   // [t12-ctor-premise-undecided]):
   //   - a ticket (a sentence no reader takes applies a symbol the premise evaluates, KK-EQ-OFF-FORM;
@@ -8280,33 +8317,61 @@ module KORE-NATIVE
   //     f(a) = c); the term standing would answer a value where the text may have none
   //     (native/controls/c4340-ctorprem-unread-not-premise-no-model, UNREADEQ2's c4148 at its
   //     mutants). A ticket is the answer, as everywhere a construct is not read (KDONETICKET);
-  //   - a fact no sentence states (KK-WAVE0-L3-UNSTATED, an unnamed value inspected): the end is
-  //     kk:t423-unstated-fact-conditional-end (5)'s, conditioned on the premise, and never the
-  //     unconditioned value (a8, 2026-12-02). kore.k writes no conditioned end from inside an
-  //     evaluation (section 5b splits a step's verdict, not an equation's), so the fact's ticket is
-  //     the answer until it does (native/controls/c4341-ctorprem-unstated-premise-conditioned, its
-  //     end written by meaning under a FLOW waiver). The worse of two tickets is the lesser String
-  //     (worse, section 4), so a premise answering KK-WAVE0-L3-UNSTATED may also hold a construct
-  //     ticket that sorts after it: no premise answer that is no value is safe to set aside;
+  //   - a fact no sentence states (KK-WAVE0-L3-UNSTATED, an unnamed value inspected): whether the
+  //     equation applies is that fact. Where no later step rests on it, Q(Vs) denotes the finals
+  //     in every model (k-rust-a8's ruling (1) of 2026-12-02: native/controls/c4341-ctorprem-
+  //     unstated-premise-conditioned's strict end {k(b)}, t423 (5)'s conditioned form applying only
+  //     where no unconditioned list denotes the finals in every model); where one does, the end is
+  //     t423 (5)'s, conditioned on the premise. kore.k neither tells the two apart from inside an
+  //     evaluation nor writes a conditioned end there (section 5b splits a step's verdict, not an
+  //     equation's), so the fact's ticket is the answer (c4341 under a FLOW waiver). A premise's
+  //     answer may also be a construct's ticket met beside the fact: worseEv keeps it over the
+  //     fact's (section 4, ticketBefore, since CTORPREM2), and before CTORPREM2 the lesser String
+  //     could hide it; no premise answer that is no value is safe to set aside;
   //   - a parameter to fork on (evNeeds) or an open point: the run forks or the readings part it,
   //     and each reading evaluates the premise again (section 8);
   //   - a no model: the rule below it, [t12-ctor-equation-no-model], as before.
-  // Where the argument match itself has no verdict (k(b) against k(c), b and c stated apart by no
-  // sentence), nothing was evaluated whose answer is set aside: the values Vs are already the
-  // term's, and the match reads only their facts. Q(Vs) denotes its own element in every model
-  // whether or not the equation applies, so the term stands there as before (rule
-  // [t12-ctor-equation-undecided]; c1993's strict end {k(b)}).
+  // The match path (CTORPREM2, k-rust-a8's ruling (3)(a) of 2026-12-02, binding: a construct's
+  // ticket on the match path gives the ticket and never lets the term stand). The term stands only
+  // where the argument match itself has no verdict and its reason is a missing fact of the values
+  // (ctorMatchStands, rule [t12-ctor-match-fact-stands]): KK-WAVE0-L3-UNSTATED (k(b) against k(c),
+  // b and c stated apart by no sentence), KK-EQ-SILENT (which element an unnamed value is), or an
+  // open point (openAt) of the facts. There nothing was evaluated whose answer is set aside: the
+  // values Vs are already the term's, the match reads only their facts, and Q(Vs) denotes its own
+  // element in every model whether or not the equation applies, so the term stands (rule
+  // [t12-ctor-equation-undecided]; c1993's strict end {k(b)}, which a8 confirmed on 2026-12-02).
+  // Every other verdict with no value answers it (rule [t12-ctor-premise-undecided]):
+  //   - a construct's ticket from the matcher (a \dv kore.k does not compute, KK-WAVE0-S2-DV-MATCH;
+  //     an injection, KK-WAVE0-S2-INJ; an overload family, KK-OVL-UNCOVERED; a variable of the
+  //     state, KK-WAVE0-S2-NONGROUND; a collection or buffer argument; a width, a float range): the
+  //     match rests on a construct whose meaning kore.k does not know, and that meaning may decide
+  //     the match, or leave the text no model, as an unread premise's may (above);
+  //   - the tickets jdgEq gives where its matcher is not reached ([one-ticket-arg], an argument
+  //     pattern ctorTerms does not read; its owise, an EqAx other than eqn; argsJd's accs,
+  //     several valuations): ctorEquality holds only an eqn whose argument patterns ctorTerms
+  //     reads, so none of the three is met on this path today, and each would be a construct's
+  //     ticket (ctorMatchStands is false there);
+  //   - a ticket that meets a missing fact's in the match is not hidden by it: worse keeps a
+  //     construct's ticket over a missing fact's (section 4, ticketBefore). Before CTORPREM2 the
+  //     lesser String was kept, so KK-WAVE0-L3-UNSTATED hid every later KK-WAVE0-S2-* ticket, and
+  //     the term stood on it.
+  // From READCTOR5 to CTORPREM2 every match with no verdict let the term stand (mutation
+  // ctorprem2-match-ticket-stands).
   syntax EvRes ::= ctorPremBy(Bool, EvRes, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ctorPremBy)]
-  syntax Bool  ::= ctorPremStop(Ctx, EqAx, KorePatterns) [function, total, symbol(ctorPremStop)]
-                 | ctorArgsMatched(Acc)                  [function, total, symbol(ctorArgsMatched)]
+  syntax Bool  ::= ctorMatchStands(Ctx, EqAx, KorePatterns) [function, total, symbol(ctorMatchStands)]
+                 | ctorMatchWhy(Acc)                        [function, total, symbol(ctorMatchWhy)]
+                 | matchFactAnswer(Answer)                  [function, total, symbol(matchFactAnswer)]
   rule [t12-ctor-premise-undecided]: ctorPremBy(true, X, _, _, _, _:KoreSymbolId, _:KorePatterns, _) => X
   rule ctorPremBy(false, X, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => ctorStandBy(isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
-  rule ctorPremStop(Cx, eqn(_, _, Ts:KorePatterns, _, _, _), Vs:KorePatterns)
-    => ctorArgsMatched(matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
+  rule ctorMatchStands(Cx, eqn(_, _, Ts:KorePatterns, _, _, _), Vs:KorePatterns)
+    => ctorMatchWhy(matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
-  rule ctorPremStop(_, _, _) => false [owise]
-  rule ctorArgsMatched(acc(_, false, false, noWhy)) => true
-  rule ctorArgsMatched(_) => false [owise]
+  rule ctorMatchStands(_, _, _) => false [owise]
+  rule [t12-ctor-match-fact-stands]: ctorMatchWhy(acc(_, false, false, why(A:Answer))) => matchFactAnswer(A)
+  rule ctorMatchWhy(_) => false [owise]
+  rule matchFactAnswer(openAt(_)) => true
+  rule matchFactAnswer(unsupported(T:String)) => factTicket(T)
+  rule matchFactAnswer(_) => false [owise]
   rule [t12-ctor-equation-undecided]: ctorStandBy(false, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule [t12-ctor-equation-no-model]: ctorStandBy(true, X, _, _, _, _:KoreSymbolId, _:KorePatterns, _) => X
   rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evFnUnit(unitOf(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, A)
@@ -9010,13 +9075,31 @@ module KORE-NATIVE
   syntax Jd ::= jAnd(Jd, Jd) [function, total, symbol(jAnd)]
               | jOr(Jd, Jd)  [function, total, symbol(jOr)]
               | jNot(Jd)     [function, total, symbol(jNot)]
-  rule jAnd(jFails, _) => jFails
-  rule jAnd(J, jFails) => jFails requires J =/=K jFails
+  // A no model met by one operand dominates the other's verdict (CTORPREM2, k-rust-a8's ruling
+  // (3)(b) of 2026-12-02): it is a fact of the whole text, reached by evaluating sentences of the
+  // theory at values that denote elements of every model (rule [t12-ctor-equation-no-model]'s
+  // ground), so no model satisfies the text whatever the premise's value is, and a failing
+  // conjunct or a holding disjunct beside it cannot give the text one. A ticket beside a failing
+  // conjunct or a holding disjunct is dropped (false and anything is false, true or anything is
+  // true): the construct's meaning decides only the operand it stands in, whose value is then
+  // not needed. Before CTORPREM2 the no model was dropped too (mutations
+  // ctorprem2-and-nomodel-dropped and ctorprem2-or-nomodel-dropped; native/controls/
+  // c4342-ctorprem2-and-fails-beside-no-model and c4343-ctorprem2-or-holds-beside-no-model). Two
+  // stops combine by worseEv, as before.
+  syntax Bool ::= jNoModel(Jd) [function, total, symbol(jNoModel)]
+  rule jNoModel(jStop(E)) => isNoModelEnd(endOfEv(E))
+  rule jNoModel(_) => false [owise]
+  rule jAnd(jFails, J) => jFails requires notBool jNoModel(J)
+  rule jAnd(J, jFails) => jFails requires J =/=K jFails andBool notBool jNoModel(J)
+  rule [ctorprem2-and-fails-no-model-l]: jAnd(jFails, jStop(E)) => jStop(E) requires jNoModel(jStop(E))
+  rule [ctorprem2-and-fails-no-model-r]: jAnd(jStop(E), jFails) => jStop(E) requires jNoModel(jStop(E))
   rule jAnd(jHolds, J) => J requires J =/=K jFails
   rule jAnd(jStop(E), jHolds) => jStop(E)
   rule jAnd(jStop(E1), jStop(E2)) => jStop(worseEv(E1, E2))
-  rule jOr(jHolds, _) => jHolds
-  rule jOr(J, jHolds) => jHolds requires J =/=K jHolds
+  rule jOr(jHolds, J) => jHolds requires notBool jNoModel(J)
+  rule jOr(J, jHolds) => jHolds requires J =/=K jHolds andBool notBool jNoModel(J)
+  rule [ctorprem2-or-holds-no-model-l]: jOr(jHolds, jStop(E)) => jStop(E) requires jNoModel(jStop(E))
+  rule [ctorprem2-or-holds-no-model-r]: jOr(jStop(E), jHolds) => jStop(E) requires jNoModel(jStop(E))
   rule jOr(jFails, J) => J requires J =/=K jHolds
   rule jOr(jStop(E), jFails) => jStop(E)
   rule jOr(jStop(E1), jStop(E2)) => jStop(worseEv(E1, E2))
