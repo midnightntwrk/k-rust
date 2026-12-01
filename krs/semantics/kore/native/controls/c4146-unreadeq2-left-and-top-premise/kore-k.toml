@@ -40,6 +40,11 @@
 #   which e covers, the premise's evaluation answers the ticket KK-EQ-OFF-FORM (rule
 #   [unreadeq-covered-ticket]), so k(b) stands (rule [t12-ctor-equation-undecided]) and the answer is the
 #   value {k(b)} where the text has none. kore.k before UNREADEQ2 answers the same.
+#   That stand is kore.k's present behaviour, not the meaning, and the end above does not rest on it: the
+#   no model comes from e and q alone. k-rust-a8 ruled (2026-12-02, lane CTORPREM) that an undecided
+#   premise is never "the equation does not apply"; on CTORPREM's kore.k ([t12-ctor-premise-undecided])
+#   the mutant is expected to answer KK-EQ-OFF-FORM here, a ticket, not {k(b)}. The kill is on kdunreadeq
+#   0477e9015a, pre-CTORPREM, and is to be measured again on the merged tree.
 
 [inputs]
 DEF = { "$file" = "c4146-unreadeq2-left-and-top-premise.kore" }

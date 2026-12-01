@@ -39,6 +39,11 @@ the answer is the value {k(b)} where the text has none: a kill by value. So the 
 ruling 1 of 2026-12-02 (UNREADEQ2: since UNREADEQ an unread sentence always yields the ticket, so
 the mutant can lose an answer but never give a different value) does not hold where the ticket is met
 inside a constructor equation's premise: the stand turns it into a value.
+That stand is kore.k's present behaviour, not the meaning, and the end above does not rest on it: the
+no model comes from e and q alone. k-rust-a8 ruled (2026-12-02, lane CTORPREM) that an undecided
+premise is never "the equation does not apply"; on CTORPREM's kore.k ([t12-ctor-premise-undecided])
+the mutant is expected to answer KK-EQ-OFF-FORM here, a ticket, not {k(b)}. The kill is on kdunreadeq
+0477e9015a, pre-CTORPREM, and is to be measured again on the merged tree.
 '''
 
 [[end]]
