@@ -5530,7 +5530,111 @@ module KORE-NATIVE
   rule <k> finBaseBy(false, Cx, S:KoreSort, P:KorePattern) => finMintBy(finMint(cxFa(Cx)), Cx, S, P) </k>
   rule <k> finMintBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(SetItem(finMintEntry())) </answer>
-  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> finMintBy(false, Cx, S:KoreSort, P:KorePattern) => njOneBy(njOneNoModel(cxFa(Cx), St), Cx, S, P) </k>
+       <stated> St </stated>
+  // Then a sort a no-junk sentence makes one element, against an equation that maps it onto two
+  // apart elements (CONDNFDECIDE, k-rust-a8's ruling of 2026-12-02 on CONDNFINJ: decide by value
+  // the no model of native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel, as its witness
+  // argument does by hand). It reads written sentences and the facts alone, as the checks above do,
+  // and is one of the nomodel checks, so it comes before the two tickets. The argument, at a sort D
+  // with no sort variable:
+  //   (1) A written no-junk sentence \or{D}(c(), \bottom{D}(), ..), no simplification (a claim
+  //       states nothing, kk:t217-simp-ens), whose disjuncts are \bottom{D}() and one application
+  //       c{}() of a nullary symbol: a disjunction denotes the union of its disjuncts
+  //       (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3)) and an axiom
+  //       holds where it denotes the whole carrier, so c's set is all of D. Where c has exactly one
+  //       value (oneValueWhy gives noWhy: a written one-value sentence whose at-most part stands,
+  //       which at a symbol kk:t400-ctor-functional's reader's test selects is its default
+  //       one-value only, k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2; or t397's default at
+  //       functional{}() alone), D has exactly one element d.
+  //   (2) A written sentence \equals{E, R}(f{}(A), X:E), or its mirror, no simplification, f a
+  //       symbol with no sort parameter whose one argument sort is D, X an element variable: a bare
+  //       \equals is no equation axiom by kk:t12-eq-priority-owise's classification, a sentence of
+  //       the theory as written, which holds at every valuation, so at every element x of E,
+  //       f(A) denotes {x} (tex:880-885). A symbol applied to the empty set denotes the empty set
+  //       (tex:704-715, as kk:t399-inj-coherence-convention [ruling.kore] (5) reads it), so A
+  //       denotes a nonempty set of D's elements there, which is {d}; so f(d) is {x} at every x of
+  //       E: E has at most one element. Whatever A is (an injection inj{E, D}(X), with or without a
+  //       one-value sentence of inj, or any pattern at D), and whatever else it holds.
+  //   (3) Two symbols g and h whose declared result sort is E, each with a value at every argument
+  //       (valuedAt: the at-least part, which every reading of t400 and t397 states where it is
+  //       written), with a written apart sentence \not(\and(g(..), h(..))) (the facts' dpair): the
+  //       carriers are not empty, so g and h each give an element, and the two share none, so E
+  //       has two elements at least.
+  // (2) and (3) contradict: the theory has no model whatever the start (a theory has a model or
+  // not whatever the start, as at the unit law, NOMODEL), and the answer is
+  // nomodel(kk:t192-sort-no-constructor) (njOneEntry), the id the controls' ends name. Readings: (1)
+  // is c's at-most part, so under t400's at-least-one at a symbol its test selects the text may
+  // have a model (D two elements, c both of them), and the strict end is open on t400 there; the
+  // mutation t400-at-least-one-taken edits oneValueStated, so it reaches (1) through oneValueWhy.
+  // Not decided here, and left to the split gate's ticket (section 5b): a no-junk sentence of two
+  // generators or more (a pigeonhole over the count, as c3982's), a generator that takes an
+  // argument, an equation in another form (\implies, a premise, a right side that is no
+  // variable), an apartness not written, and a bound written as a sentence of equalities (c3980's
+  // \forall X Y Z. X = Y \/ Y = Z \/ X = Z).
+  syntax KItem ::= njOneBy(Bool, Ctx, KoreSort, KorePattern) [symbol(njOneBy)]
+  rule <k> njOneBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem(njOneEntry())) </answer>
+  rule <k> njOneBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  syntax String ::= njOneEntry() [function, total, symbol(njOneEntry)]
+  rule njOneEntry() => "kk:t192-sort-no-constructor"
+  syntax Bool ::= njOneNoModel(Facts, List)                    [function, total, symbol(njOneNoModel)]   // the facts, the stated sentences
+                | njOneScan(Facts, List, List)                 [function, total, symbol(njOneScan)]      // the facts, all stated, those to scan
+                | njOneSort(Facts, List, KoreSort, List)       [function, total, symbol(njOneSort)]      // .., D, the generators
+                | njOneEqs(Facts, List, KoreSort)              [function, total, symbol(njOneEqs)]
+                | njOneEq(Facts, KorePattern, KoreSort)        [function, total, symbol(njOneEq)]
+                | njOneArg(Facts, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(njOneArg)]   // f, D, E
+                | njOneArgDecl(SymDecl, KoreSort)              [function, total, symbol(njOneArgDecl)]
+                | njTwoApart(Facts, KoreSort, List)            [function, total, symbol(njTwoApart)]      // E, the symbols
+                | njTwoApartOf(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(njTwoApartOf)]
+                | njValuedIn(Facts, KoreSymbolId, KoreSort)    [function, total, symbol(njValuedIn)]
+                | njResultIs(SymDecl, KoreSort)                [function, total, symbol(njResultIs)]
+  syntax List ::= njOneGens(KorePatterns)                      [function, total, symbol(njOneGens)]
+  rule njOneNoModel(Fa, St) => njOneScan(Fa, St, St)
+  rule njOneScan(_, _, .List) => false
+  rule [t192-nojunk-one-collapse]: njOneScan(Fa, St, ListItem(stated(_, \or { D:KoreSort } ( Ds:KorePatterns ), As:List)) L)
+    => njOneSort(Fa, St, D, njOneGens(Ds)) orBool njOneScan(Fa, St, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool sortVarsOf(D) ==K .Set
+  rule njOneScan(Fa, St, ListItem(_) L) => njOneScan(Fa, St, L) [owise]
+  // the disjuncts other than \bottom
+  rule njOneGens(.KorePatterns) => .List
+  rule njOneGens(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njOneGens(Ds)
+  rule njOneGens(`kore'Patterns`(P:KorePattern, Ds:KorePatterns)) => ListItem(P) njOneGens(Ds) [owise]
+  // (1): one disjunct, a nullary symbol with exactly one value
+  rule njOneSort(Fa, St, D:KoreSort, ListItem(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns)))
+    => oneValueWhy(Fa, C) ==K noWhy andBool njOneEqs(Fa, St, D)
+  rule njOneSort(_, _, _, _) => false [owise]
+  // (2): the written \equals of f{}(A) and an element variable
+  rule njOneEqs(_, .List, _) => false
+  rule njOneEqs(Fa, ListItem(stated(_, P:KorePattern, As:List)) L, D:KoreSort) => njOneEq(Fa, P, D) orBool njOneEqs(Fa, L, D)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njOneEqs(Fa, ListItem(_) L, D:KoreSort) => njOneEqs(Fa, L, D) [owise]
+  rule njOneEq(Fa, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) , `kore'ElemVar`(_:KoreId, E:KoreSort) ), D:KoreSort)
+    => njOneArg(Fa, F, D, E)
+  rule njOneEq(Fa, \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(_:KoreId, E:KoreSort) , `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) ), D:KoreSort)
+    => njOneArg(Fa, F, D, E)
+  rule njOneEq(_, _, _) => false [owise]
+  rule njOneArg(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, D:KoreSort, E:KoreSort)
+    => njOneArgDecl({Sy:Map [ F ]}:>SymDecl, D) andBool njTwoApart(facts(Fu, Di, In, At, Sy), E, keys_list(Sy))
+    requires F in_keys(Sy)
+  rule njOneArg(_, _, _, _) => false [owise]
+  rule njOneArgDecl(sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), _:KoreSort, _), D:KoreSort) => A ==K D
+  rule njOneArgDecl(_, _) => false [owise]
+  // (3): two valued symbols of result sort E, written apart
+  rule njTwoApart(_, _, .List) => false
+  rule njTwoApart(Fa, E:KoreSort, ListItem(G:KoreSymbolId) L)
+    => (njValuedIn(Fa, G, E) andBool njTwoApartOf(Fa, E, G, L)) orBool njTwoApart(Fa, E, L)
+  rule njTwoApart(Fa, E:KoreSort, ListItem(_) L) => njTwoApart(Fa, E, L) [owise]
+  rule njTwoApartOf(_, _, _, .List) => false
+  rule njTwoApartOf(facts(Fu, Di, In, At, Sy), E:KoreSort, G:KoreSymbolId, ListItem(H:KoreSymbolId) L)
+    => (dpair(G, H) in Di andBool njValuedIn(facts(Fu, Di, In, At, Sy), H, E)) orBool njTwoApartOf(facts(Fu, Di, In, At, Sy), E, G, L)
+  rule njTwoApartOf(Fa, E:KoreSort, G:KoreSymbolId, ListItem(_) L) => njTwoApartOf(Fa, E, G, L) [owise]
+  rule njValuedIn(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, E:KoreSort)
+    => njResultIs({Sy:Map [ G ]}:>SymDecl, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), G)
+    requires G in_keys(Sy)
+  rule njValuedIn(_, _, _) => false [owise]
+  rule njResultIs(sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _), E:KoreSort) => R ==K E
+  rule njResultIs(_, _) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
