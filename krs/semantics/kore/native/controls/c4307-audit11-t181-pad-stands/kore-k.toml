@@ -20,8 +20,11 @@
 #   What this control tells. Under t181's rest the text states neither a value nor its absence, so padL(..)
 #   is a residual of unknown definedness; c holds it and nothing reads it, so the final is c of the
 #   residual application itself, {c(padL(i2b(1, 5, BE), 3, 0))} (SCHEMA.md 2.3), a value by meaning that
-#   differs from the default's. c544 reads the padding through bytes2int and length, where the residual
-#   meets another hook; here it stands.
+#   differs from the default's. Under t181's at-least padL(..) is one Bytes no sentence names (function{}()
+#   bounds it to at most one, and the padding the text describes exists), the unnamed application, so the
+#   final is again c of the application itself, which differs from the default's. c544 reads the padding
+#   through bytes2int and length, where the residual or the unnamed value meets another hook; here it
+#   stands.
 #   The strict end. t181's readings move the end, so the strict end is open on kk:t181-pad-at-least, and
 #   the default end follows from the registry's decided reading (row bytes-pad-added-length, fewest,
 #   kcore/open-points.toml).

@@ -873,37 +873,25 @@ prose = "Bytes2String and String2Bytes with the map left to each interpretation.
 # value in the text column (rule t466-base2string-radix-no-value; c773, c2031, c2032), and the host is not
 # asked. Bytes2String and String2Bytes left it earlier (t461's rules, c545).
 
-[[ticket]]
-ticket = "KK-WAVE0-S2-PAD-AT-LEAST"
-family = "KK-WAVE0-S2"
-construct = "padLeftBytes and padRightBytes at a length >= 0 and a value in 0..255"
-function = "ticketPadAtLeast (only under the mutation t181-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t181-pad-at-least (fewest), which kore.k takes from the host's padLeftBytes and padRightBytes (rule t181-pad-fewest). Under at-least or rest how many bytes 'at least length bytes long' adds is one interpretation's, rest's answer under the mutation (killed by c544)."
+# No rows (AUDIT9, AUDIT10, AUDIT11, AUDIT12, 2026-12-02): KK-WAVE0-S2-PAD-AT-LEAST,
+# -MEMSET-EMPTY-VALUE, -MEMSET-NEG-COUNT, -REPLACEAT-END, -MEMSET-BOUNDS, -BYTES-NEG-START,
+# -MEMSET-VALUE and -BYTES2INT-EMPTY are retired. Each was answered only under the rest mutation of a
+# decided BYTES point (t181, t478, t460, t178, t179, t447, t450, t445), never by an unmutated run. Each
+# of those mutants now answers rest's meaning instead, the residual (h2Rest, hRest) or, at t445, one
+# unnamed integer (hUnnamed), and is killed by value (native/MUTATIONS.toml: c4307, c4304, c4303,
+# c4200, c4201, c4300/c4301, c4302, c302), so no mutant and no rule reached these tickets, and their
+# functions are removed from kore.k.
 
 # No row (KDDEFCITE): KK-WAVE0-S2-REPLACEAT-EMPTY is retired. kk:t448-replaceat-empty-off-range's
 # point is computed under its decided default, description since rel44 (dest; rule
 # t448-replaceat-empty-description, replAtDom), rest before it (a residual).
 
 [[ticket]]
-ticket = "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
-family = "KK-WAVE0-S2"
-construct = "memsetBytes of count 0 inside dest at a v outside -128..127"
-function = "ticketMemsetEmptyValue (only under the mutation t478-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t478-memset-empty-in-range (letter, no value), which kore.k computes (rule t478-memset-empty-value-letter). Rest's answer under the mutation (killed by c541)."
-
-[[ticket]]
 ticket = "KK-WAVE0-S2-MEMSET-EMPTY-OFF"
 family = "KK-WAVE0-S2"
 construct = "memsetBytes of count 0 at an index below 0 or at or past the length, with v outside -128..127"
-function = "ticketMemsetEmptyOff (msDom; and under the mutation t459-rest-taken)"
-prose = "With v outside -128..127 it is kk:t459-memset-empty-off-range's and kk:t450-memset-value-range's questions together, which no entry rules (t459 (6) and kk:t478-memset-empty-in-range (5) each leave it; HOOK-PLAN.md 6.2 (b), gap G10). With v within the range the registry decides t459 (memset-empty-off-range, description since rel51: dest at every index), which kore.k computes (rules t459-memset-empty-end-description, t459-memset-empty-off-description); this ticket is also rest's answer there under the mutation (killed by c542 and c543)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-MEMSET-NEG-COUNT"
-family = "KK-WAVE0-S2"
-construct = "memsetBytes at a negative count"
-function = "ticketMemsetNegCount (only under the mutation t460-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t460-memset-negative-count (no-value, at every index and v), which kore.k computes (rule t460-memset-negative-count). Rest's answer under the mutation (killed by c540)."
+function = "ticketMemsetEmptyOff (msDom)"
+prose = "With v outside -128..127 it is kk:t459-memset-empty-off-range's and kk:t450-memset-value-range's questions together, which no entry rules (t459 (6) and kk:t478-memset-empty-in-range (5) each leave it; HOOK-PLAN.md 6.2 (b), gap G10). With v within the range the registry decides t459 (memset-empty-off-range, description since rel51: dest at every index), which kore.k computes (rules t459-memset-empty-end-description, t459-memset-empty-off-description); rest's answer there, under the mutation t459-rest-taken, is the residual since AUDIT12 (killed by value at c4305 and c4306), no longer this ticket."
 
 # The BYTES host tickets (a8's ruling, 2026-11-28): one per hook that krust, kore.k's host, does not
 # evaluate, their names sharing the prefix KK-WAVE0-S2-BYTES-HOST-UNEVALUATED- so that a reader sees
@@ -942,41 +930,6 @@ family = "KK-WAVE0-S2"
 construct = "decodeBytes at whole code units ill-formed in the named form, under t541's maximal-subparts"
 function = "ticketDecodeSubst (only under the mutation t541-maximal-subparts-taken)"
 prose = "No unmutated run answers it: the registry decides kk:t541-decodebytes-ill-formed (no-value), which kore.k computes (rule t541-decodebytes-ill-formed-no-value). It stands for the String the maximal-subparts reading names, which kore.k does not compute (native/MUTATIONS.toml, killed by c751 and c754)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-REPLACEAT-END"
-family = "KK-WAVE0-S2"
-construct = "replaceAtBytes at index + N equal to the length, under t178's rest"
-function = "ticketReplaceAtEnd (only under the mutation t178-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t178-replaceat-end-bound (description), which kore.k computes (rule t178-replaceat-end-bound). It is what rest, one value or none, answers where the mutation takes it (native/MUTATIONS.toml, killed by c303)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-MEMSET-BOUNDS"
-family = "KK-WAVE0-S2"
-construct = "memsetBytes of a run that leaves dest, under t179's rest"
-function = "ticketMemsetBounds (only under the mutation t179-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t179-memset-bounds (no-value), which kore.k computes (rule t179-memset-bounds). Rest's answer under the mutation (killed by c304)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-BYTES-NEG-START"
-family = "KK-WAVE0-S2"
-construct = "replaceAtBytes or memsetBytes at a negative index whose end is a valid index, under t447's rest"
-function = "ticketBytesNegStart (only under the mutation t447-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t447-replaceat-memset-negative-start (no-value), which kore.k computes (rules t447-replaceat-negative-start, t447-memset-negative-start). Rest's answer under the mutation (killed by c305)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-MEMSET-VALUE"
-family = "KK-WAVE0-S2"
-construct = "memsetBytes at a v outside -128..127 at a run the description names, under t450's rest"
-function = "ticketMemsetValue (only under the mutation t450-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t450-memset-value-range (letter, no value), which kore.k computes (rule t450-memset-value-letter). Rest's answer under the mutation (killed by c306)."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-BYTES2INT-EMPTY"
-family = "KK-WAVE0-S2"
-construct = "Bytes2Int of .Bytes, under t445's rest"
-function = "ticketBytes2IntEmpty (only under the mutation t445-rest-taken)"
-prose = "No unmutated run answers it: the registry decides kk:t445-bytes2int-empty (zero), which kore.k computes (rule t445-bytes2int-zero). Rest's answer under the mutation, one integer no sentence names (killed by c302)."
 
 # FLOATSLICE, increment 1 (kore.k, FLOATSLICE): the Float points kore.k does not yet run to an end.
 [[ticket]]

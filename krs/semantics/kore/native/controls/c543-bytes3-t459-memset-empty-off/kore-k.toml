@@ -29,8 +29,9 @@
 #   The [default_end] is {c(258)}, under memset-empty-off-range at description; the application has a
 #   value, so t03's point is not met.
 #   What this control tells. Under no-value at this index, the former policy's pick, the end is {}
-#   (t459-no-value-taken-off); under rest the run is not run to one end (t459-rest-taken answers
-#   KK-WAVE0-S2-MEMSET-EMPTY-OFF). Either differs from {c(258)}.
+#   (t459-no-value-taken-off), which differs from {c(258)}. Under rest mset(..) is a residual of unknown
+#   definedness, which b2i reads here, and t459-rest-taken answers a ticket (KK-WAVE0-S2-BYTES-ENUM); the
+#   value kill is at c4306-audit11-t459-memset-empty-off-stands, where c holds the residual as it is.
 
 [inputs]
 DEF = { "$file" = "c543-bytes3-t459-memset-empty-off.kore" }
