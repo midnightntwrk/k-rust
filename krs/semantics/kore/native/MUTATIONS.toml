@@ -1949,11 +1949,11 @@ misunderstanding = "kk:t175-replace-negative-count's reading some-value is taken
 
 [[mutation]]
 id = "t175-rest-taken"
-misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the text does not choose, each interpretation giving replace at a negative count some value or none, so the point's readings cannot all be run to an end and kore.k answers its ticket KK-WAVE0-S2-REPLACE-NEG (against the registry's decided default, parameter replace-negative-count, default no-value). native/controls/c203-strslice-t175-replace-no-value kills it: under the default the application has no value, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, KK-WAVE0-S2-REPLACE-NEG"
+misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the text does not choose, each interpretation giving replace at a negative count its own value or none, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT8 restated it by meaning from the ticket KK-WAVE0-S2-REPLACE-NEG, which killed nothing by value) (against the registry's decided default, parameter replace-negative-count, default no-value). native/controls/c203-strslice-t175-replace-no-value kills it by value: under the default rep(\"aaa\", \"a\", \"b\", -1) has no value, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the end holds the residual c(rep(\"aaa\", \"a\", \"b\", -1)). Measured by AUDIT8 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, branch m-audit8-09, answer.ts --expect against the kore-k.toml of kdaudit7 merged with main 3e099f7518)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None'''
-  replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
+  replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Rest'''
 
 # --- the decided letter case of STRING.base2string (KDSTR5; HOOK-PLAN 6.1 (c)): KCore's row
 # base2string-letter-case, lowercase, at b2sCase's one labelled rule; and t466's probe at a radix
