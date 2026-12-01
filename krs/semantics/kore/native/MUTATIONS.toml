@@ -26,6 +26,14 @@
 #     sentences: a written axiom that is not a rewrite axiom is stated, not executed
 #     (kk:t413-inj-no-subsort-pair); off the subsort relation an injection has its written
 #     sentences' facts alone (t413 [ruling] (2)-(4))
+#   ml-meaning: a pattern denotes what matching logic's semantics gives it, and a text's models are
+#     those that satisfy its axioms: each carrier is non-empty, a model satisfies a pattern where it
+#     denotes the whole carrier of its sort at every valuation, and a theory's models are the models
+#     that satisfy each of its axioms (introduction-to-matching-logic.tex:704-750, 767-786; k-rust-a8's
+#     ruling of 2026-12-01: the stand-in until an entry states it); so a fixpoint denotes the least or
+#     greatest fixed point of its body's function (\mu{}(@X:T, @X:T) nothing, \nu{}(@X:T, @X:T) T's
+#     carrier), a binder's bound variable is not the free variable of an argument written beside it,
+#     and an axiom that denotes nothing leaves no model
 #   numbers: priority{}("N") with N digits only is the number N in decimal, no attribute is 50, and
 #     a rule applies only where no rule of a smaller number at its sort applies; two attributes of
 #     one number state that number (kk:t02-step-successors (1)); that last clause encodes no choice

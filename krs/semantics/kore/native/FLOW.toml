@@ -269,6 +269,27 @@ cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-CONNECTIVE"
 reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y with Y free, stated at every element of SortT{}; the no-junk axiom makes c's element the only one, so c steps to c and the run has no final, {}; kore.k renames the binder and answers the form ticket of the \\exists in the rule's right side"
 
+# SMALLI3b (2026-12-01, k-rust-a8's ruling (4)): a whole axiom that denotes the empty set leaves no
+# model (kk:t840-axiom-denotes-empty-set), and kore.k has no check that reads it: c4024's
+# \bottom{S}() axiom and c4023's \mu{}(@X:S, @X:S) axiom (read as \bottom{S}() since SMALLI3) both
+# answer done({b}). `reaches` by krust krun of kore.k at kdsmalli3 962682e019 (mac-worker) plus
+# answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4023-smalli3-mu-axiom-no-model/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t840-axiom-denotes-empty-set"
+ticket = "KK-NOMODEL-EMPTY-AXIOM"
+reason = "\\mu{}(@X:S, @X:S) denotes the least fixed point of the identity, the empty set, in every model (kk:t690-mu-nu-meaning (2)), so the axiom leaves no model; kore.k reads it as \\bottom{S}(), keeps that sentence, and steps a to b"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4024-smalli3-bottom-axiom-no-model/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t840-axiom-denotes-empty-set"
+ticket = "KK-NOMODEL-EMPTY-AXIOM"
+reason = "the axiom \\bottom{S}() denotes the empty set in every model, and a model satisfies an axiom only where it denotes the whole non-empty carrier, so the theory has no model; kore.k keeps the sentence and steps a to b"
+
 # KDRENAME3 (k-rust-a8's rulings of 2026-11-30): c3622 pins a premise's \exists-bound variable that no
 # \in binds (bound, unwitnessed: KK-WAVE0-S2-EXISTS-WITNESS, not -UNBOUND-VAR), and c3623 a right
 # side's \exists (KK-WAVE0-S2-CONNECTIVE in an equation). Both ends are values by settled entries.

@@ -17,7 +17,8 @@ and the run reads its right side: cap(Y) denotes cap's right side at X valued as
 (kk:t224-all-path-alias reason (2), kk:t480-alias-sort-instance), and the argument's Y, free in the
 axiom, is not the right side's bound Y: the right side denotes \exists{SortT{}}(Y':SortT{}, Y), the
 union over the elements of SortT{} of Y's element, which is Y's element (the carrier is not empty).
-So the axiom is c => Y, Y free. It holds at every valuation of Y (kk:t750-element-variable (3)):
+So the axiom is c => Y, Y free and only in its right side, which is read universally
+(kk:t839-rewrite-right-only-variable, settled; kk:t750-element-variable (3)): it holds at every valuation of Y:
 c's element has a successor in {y} at every element y of SortT{}. SortT{}'s no-junk axiom
 \or(c, \bottom) makes c's element the only one, so c steps to c, and every state the run reaches
 is c, which has a successor: the run reaches no final configuration (kk:t06-final-configuration;
@@ -26,6 +27,9 @@ What kore.k reaches. Since SMALLI3 it renames the binder (rule t480-binder-renam
 limit's ticket KK-WAVE0-S2-ALIAS-CAPTURE), reads the right side as \exists{SortT{}}(VarAliasBound0,
 Y), and answers the form ticket of an \exists in a rule's right side, KK-WAVE0-S2-CONNECTIVE (formTicket),
 waived in FLOW.toml.
+A variable that occurs only in a rewrite axiom's right side, as Y does in c => Y, is a construct of
+its own (k-rust-a8, 2026-12-01), ruled by kk:t839-rewrite-right-only-variable; the control stays
+waived on kore.k's current answer until kore.k reads it.
 '''
 
 [[end]]
