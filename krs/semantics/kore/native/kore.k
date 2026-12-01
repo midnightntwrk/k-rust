@@ -121,10 +121,11 @@ module KORE-NATIVE
   //     sort arguments that fail, judged as the bare application), a string literal as a pattern,
   //     an alias sentence; and what the step meets beyond slice 1 ("the step"). A claim sentence is
   //     read since CLAIM (kk:t692-claim-sentence (2): no axiom of the theory).
-  //   KK-WAVE0-L2: the start is not a valid pattern of the theory, which
-  //     kk:t463-start-not-valid-pattern now rules refused (not read here yet). Within the reader it
-  //     also carries a $MODULE no module of the text has, which the verdict answers
-  //     refused(kk:t462-requested-module-absent) since INTEG-E ("the theory of $MODULE").
+  //   KK-WAVE0-L2: no answer since L2. Within the reader it carries a $MODULE no module of the text
+  //     has, which the verdict answers refused(kk:t462-requested-module-absent) since INTEG-E ("the
+  //     theory of $MODULE"); a start that is no valid pattern of the theory, which it answered until
+  //     L2, is refused by kk:t463-start-not-valid-pattern (stepFrom's sortChecked, rule
+  //     t463-start-refused).
   //   KK-WAVE0-L3-UNSTATED: the step needs a fact of the symbols that no sentence of the text
   //     states and no entry names ("the step", below).
   syntax String ::= ticketUnruled() [function, total, symbol(ticketUnruled)]
@@ -156,7 +157,9 @@ module KORE-NATIVE
   // The entries whose rulings refuse a request of a valid text (k-rust-a8's ruling (a), MAINMOD).
   syntax String ::= requestedModuleAbsent() [function, total, symbol(requestedModuleAbsent)]
                   | stringLiteralPattern()  [function, total, symbol(stringLiteralPattern)]
+                  | startNotValidPattern()  [function, total, symbol(startNotValidPattern)]
   rule requestedModuleAbsent() => "kk:t462-requested-module-absent"
+  rule startNotValidPattern()  => "kk:t463-start-not-valid-pattern"
   rule stringLiteralPattern()  => "kk:t751-string-literal-pattern"
 
   // ---------------------------------------------------------------- the order of the checks
@@ -592,7 +595,7 @@ module KORE-NATIVE
   // grammar admits the form (<patterns> may be empty), so kore-syntax.k reads it. Every pattern of
   // an axiom, a claim and an alias's two sides is searched, at any depth; attributes are not
   // patterns of the theory. The start is not searched here: a start holding one is not a valid
-  // pattern of the theory (KK-WAVE0-L2, not read yet), and sortOf answers the construct's ticket
+  // pattern of the theory (kk:t463-start-not-valid-pattern's class), and sortOf answers the construct's ticket
   // there.
   syntax Bool ::= assocNoOperandIn(KoreModules)        [function, total, symbol(assocNoOperandIn)]
                 | sentencesNoOperand(KoreSentences)    [function, total, symbol(sentencesNoOperand)]
@@ -5114,10 +5117,10 @@ module KORE-NATIVE
                  | fork(Param, List, KItem)                          [symbol(fork)]      // the parameter, its readings, the state each runs from
                  | branch(Param, List, KItem, List)                  [symbol(branch)]    // .., the readings left, the state, the ends of those run
 
-  // The start: a pattern of the theory, its sort S read as any pattern's. A start no condition of
-  // validity admits is a pattern of no theory; no entry rules what a step from it is
-  // (KK-WAVE0-L2). Its constructs are slice 1's, and it is ground; it may apply function symbols
-  // (fnTerm), and is evaluated first (begin).
+  // The start: a pattern of the theory, its sort S read as any pattern's. A start that fails a
+  // validity condition of a pattern is refused by kk:t463-start-not-valid-pattern (rule
+  // t463-start-refused, below; KK-WAVE0-L2 until L2). Its constructs are slice 1's, and it is
+  // ground; it may apply function symbols (fnTerm), and is evaluated first (begin).
   rule <k> stepFrom => sortChecked(sortOf(names(So, Sy), P), P) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
@@ -5129,8 +5132,18 @@ module KORE-NATIVE
        <answer> _ => unsupported(T) </answer>
   rule <k> sortChecked(unsorted(partial(T)), _) => .K </k>
        <answer> _ => unsupported(T) </answer>
-  rule <k> sortChecked(_, _) => .K </k>
-       <answer> _ => unsupported(ticketUnruled()) </answer>
+  // The start fails a validity condition of a pattern against the declarations in $MODULE's scope,
+  // as sortOf reads them (undeclared or ill: pattern conditions 3, 1a, 1b, 2 and 4), with no
+  // construct ticket beside it (a construct not read leaves the start's validity unknown, and
+  // answers its ticket, above). kk:t463-start-not-valid-pattern (settled): such a start is no
+  // pattern of the module's signature at any sort and denotes nothing in any model of its theory
+  // ((2), (5)); it is not a start that denotes the empty set ((3)), and the fault is the request's,
+  // not the text's ((4)). The request is refused naming the entry ((7)), after the text's verdict and
+  // t462's ((6): this is read only once the text is valid and $MODULE names one of its modules).
+  // Until L2 it answered KK-WAVE0-L2. The alternative, taken (MUTATIONS.toml):
+  // t463-start-empty-taken, the start read as denoting the empty set, no finals.
+  rule [t463-start-refused]: <k> sortChecked(_, _) => .K </k>
+       <answer> _ => refused(startNotValidPattern()) </answer>
     [owise]
 
   // A start the ground gate refuses may still be read where its only departure from it is element
@@ -16114,8 +16127,8 @@ module KORE-NATIVE
   //   answer does not depend on the order of axioms or arguments.
   //   An application with another number of sort parameters or arguments than its declaration is
   //     refused before the theory is read (kk:t412: declSort, instSort, argCount), and at the start
-  //     answers KK-WAVE0-L2 as before (startExp leaves a start with a validity fault as written, and
-  //     sortChecked answers it). The expansion's own case for it is ticketUnbuilt, which no valid
+  //     is refused by kk:t463-start-not-valid-pattern (startExp leaves a start with a validity fault
+  //     as written, and sortChecked answers it, rule t463-start-refused; KK-WAVE0-L2 until L2). The expansion's own case for it is ticketUnbuilt, which no valid
   //     text reaches.
   syntax String ::= recursiveAlias()     [function, total, symbol(recursiveAlias)]       // a recursive alias applied: kk:t481's id
                   | ticketAliasCapture() [function, total, symbol(ticketAliasCapture)]   // a binder of the right side over an argument's free name

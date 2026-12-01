@@ -5310,3 +5310,13 @@ misunderstanding = "A claim sentence claim{Vs} P [As] is read as the axiom axiom
     => sig(So, Sy, Ax, C)'''
   replace = '''rule [t692-claim-no-axiom]: readSentence(`kore'Claim`(Vs:KoreSortVars, P:KorePattern, As:KoreAttrs), sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)'''
+
+[[mutation]]
+id = "t463-start-empty-taken"
+misunderstanding = "A start that fails a validity condition of a pattern in $MODULE's scope is read as a start that denotes the empty set, so the run has no final configuration, against kk:t463-start-not-valid-pattern (settled) (3): it is not a start that denotes the empty set (a valid pattern whose value is empty, kk:t07-undefined-initial-term's form); there is no pattern to denote anything, and the request is refused naming the entry ((2), (7)). The edit is at rule t463-start-refused (kore.k, stepFrom's sortChecked). texts/t463-start-not-valid-pattern kills it: f(c) with f declared at SortA and c of SortC; under t463 refused(kk:t463-start-not-valid-pattern); taken, done of no finals (the empty set). Kill measured by value (krust 48414cea98 krun of the mutant's own kcompile on mac-worker, the document run as a scratch control, answer.ts --expect: differs; L2, 2026-12-01)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t463-start-refused]: <k> sortChecked(_, _) => .K </k>
+       <answer> _ => refused(startNotValidPattern()) </answer>'''
+  replace = '''rule [t463-start-refused]: <k> sortChecked(_, _) => .K </k>
+       <answer> _ => done(.Set) </answer>'''

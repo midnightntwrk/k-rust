@@ -176,18 +176,8 @@ cases = "native/controls/*/kore-k.*.toml"
 [citations]
 form = "kk"
 
-# A start that is no valid pattern: its entry rules the end refused, by the entry itself
-# (../SCHEMA.md 2.3, refused, widened by a8's MAINMOD ruling). kore.k answers its wave ticket
-# KK-WAVE0-L2 there today (README.md, "The step"); unverified by a run when written (INTEG-B), the
-# record step confirms it. A request that names no module of a valid text (t462, c82) is refused by
-# kore.k since INTEG-E, so its waiver is gone.
-[[waiver]]
-check = "expectation"
-program = "texts/t463-start-not-valid-pattern/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L2\\\"\",\"String\"))" } }] }
-cites = "kk:t463-start-not-valid-pattern"
-ticket = "KK-WAVE0-L2"
-reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
+# A start that is no valid pattern (t463's document) is refused by kore.k since L2, and a request
+# that names no module of a valid text (t462, c82) since INTEG-E, so both waivers are gone.
 
 # Conditioned ends (../SCHEMA.md 2.3, CONDNF), written since the binding gives the normal form
 # (KDCONDNF2: tools/expect.ts's WRITTEN_END, which replaced CONDITIONED_END_WAITS). Since KDCONDEND

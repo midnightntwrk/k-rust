@@ -11,7 +11,8 @@
 # place a name's spelling decides anything.
 #
 # Each row: the ticket, its family, the construct, the kore.k function that produces it, and what
-# answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2, KK-WAVE0-L3-UNSTATED and the
+# answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2 (answered by no run since L2: a
+# start that is no valid pattern is refused by kk:t463-start-not-valid-pattern), KK-WAVE0-L3-UNSTATED and the
 # equation slice's (README.md, "Interim tickets") each name one construct already, but for
 # KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too,
 # KK-EQ-ENDS-UNDECIDED, a row since KDRESID4 (family KK-EQ), a totality guard no run answers, and
