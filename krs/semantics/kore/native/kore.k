@@ -6938,7 +6938,16 @@ module KORE-NATIVE
                 | dropCeils(Map, KoreSort, List, List)    [function, total, symbol(dropCeils)]
   syntax KorePattern ::= residCeil(CondSort, KoreSort, KorePattern) [function, total, symbol(residCeil)]
   syntax KItem ::= droppedAt(CondSort, Ctx, List, Map, KorePattern, List, List, Set, Set, List) [symbol(droppedAt)]
-  rule dropStated(Cx, Sg, T:KorePattern, Us)
+  // dropStated is read at every step (by this rule and by the stopped rule of section 8), so it
+  // first asks whether some successor drops an unknown residual T holds at all (residsKeptWhy, the
+  // second operand of steppedWhy), and walks the states' values only where one does. The two
+  // forms agree: steppedWhy is worse(stepValuesWhy(..), residsKeptWhy(..)), worse(noWhy, W) is W,
+  // so where stepValuesWhy is noWhy steppedWhy is residsKeptWhy's Why, and dropStated, which
+  // requires both, is false wherever residsKeptWhy is noWhy (dropStatedBy's first rule).
+  syntax Bool ::= dropStatedBy(Why, Ctx, Map, KorePattern, List) [function, total, symbol(dropStatedBy)]
+  rule dropStated(Cx, Sg, T:KorePattern, Us) => dropStatedBy(residsKeptWhy(unknownResids(Sg, T), Us), Cx, Sg, T, Us)
+  rule dropStatedBy(noWhy, _, _, _, _) => false
+  rule dropStatedBy(why(_), Cx, Sg, T:KorePattern, Us)
     => steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
        andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
        andBool condSortKnown(stateSort(cxSy(Cx), T))
