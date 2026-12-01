@@ -1168,8 +1168,42 @@ module KORE-NATIVE
   rule classify(axiom { Vs:KoreSortVars } \rewrites { S:KoreSort } ( L:KorePattern , R:KorePattern ) `kore'Attrs`(As:KoreAppList))
     => heldRule(Vs, S, L, R, attrList(As))
   rule classify(axiom { Vs:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList))
-    => stated(Vs, P, attrList(As))
+    => stated(Vs, eqBody(P), attrList(As))
     [owise]
+
+  // \and{S}(t, \top{S}()) is t (READAND, k-rust-a8's principle of 2026-12-01): \top{S} denotes the
+  // whole carrier of S, so the conjunction, the meet of its operands' sets, denotes what t denotes
+  // at every valuation (introduction-to-matching-logic.tex:732-736). The same holds with \top
+  // first, and through nesting. andTop is the one reader of that law: it drops a \top operand of a
+  // two-operand \and of its own sort, as often as one is there, and leaves every other pattern as
+  // written (no other conjunction is read as anything else). kompile writes an equation's right
+  // side so, \and{S}(Q, \top{S}()) (its ensures), and a sentence's body may be written so. The
+  // readers that read through it: a stated axiom whose body is such a conjunction of an equality
+  // (eqBody, here, so every reader of <stated> reads one sentence), an operand of an equality held
+  // for its function symbol (section 6, addEquality and readAxiom), each side of a written
+  // constructor equation (section 6, ctorEqForm), and the side an equated term is paired with
+  // (section 3, pairedSide). No sentence's meaning changes: each is read as the pattern it denotes.
+  // eqBody reads a stated axiom's body \and{R}(\equals{S, R}(A, B), \top{R}()) (or with \top first)
+  // as the bare equality \equals{S, R}(A, B), which states what the conjunction states
+  // (native/controls/c1339-worseev-t493-equated-and-form's p and r). It reads through to an equality
+  // only: kk:t12-eq-priority-owise [ruling.kore] keys an equation axiom on its written form ("the
+  // key is not read through the laws that make \implies{R}(\top{R}(), φ) and φ ... denote the
+  // same"), so a body that would become \implies(P, \equals(f(..), Q)) is left as written, as is a
+  // body of every other form (a fact's, or kk:t840-axiom-denotes-empty-set's, among them). A bare
+  // equality is no equation axiom under that key but a sentence of the theory read by what it
+  // states (t12's 3rd bullet), so reading it through the law gives it no number.
+  syntax KorePattern ::= andTop(KorePattern) [function, total, symbol(andTop)]
+                       | eqBody(KorePattern) [function, total, symbol(eqBody)]
+  syntax Bool ::= isEquality(KorePattern)    [function, total, symbol(isEquality)]
+  rule [readand-and-top-right]: andTop(\and { S:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { S } ( ), .KorePatterns)) )) => andTop(T)
+  rule [readand-and-top-left]: andTop(\and { S:KoreSort } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => andTop(T)
+    requires T =/=K \top { S } ( )   // \and(\top, \top) is the first rule's alone
+  rule andTop(P:KorePattern) => P [owise]
+  rule [readand-sentence-equality]: eqBody(\and { S:KoreSort } ( Ps:KorePatterns )) => andTop(\and { S } ( Ps ))
+    requires isEquality(andTop(\and { S } ( Ps )))
+  rule eqBody(P:KorePattern) => P [owise]
+  rule isEquality(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule isEquality(_) => false [owise]
 
   syntax List ::= attrList(KoreAppList) [function, total, symbol(attrList)]
                 | rulesOf(List)         [function, symbol(rulesOf)]   // a List of axiom sentences
@@ -3418,8 +3452,11 @@ module KORE-NATIVE
   //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
   //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
   //     names nothing, and no sentence is added.
+  // A stated axiom whose body is \and{R}(\equals{S, R}(A, B), \top{R}()) is held as the bare
+  // \equals{S, R}(A, B) it denotes (eqBody, section "axiom kinds", READAND), so it is of the first
+  // form: c1339's p, \and(\equals(j(a), j(b)), \top), marks j.
   // Not read (a gap, on the unsound side): an \equals under another connective (a \forall below
-  // the top-level prefix, a top-level \and, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
+  // the top-level prefix, a top-level \and with an operand other than \top, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
   // relation is the step's, not equality; section "axiom kinds"). The functional axiom
   // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
   // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
@@ -3494,6 +3531,10 @@ module KORE-NATIVE
   rule pairedSide(_, F:KoreSymbolId, _:KoreSetVar) => SetItem(equatedVar(F))
   rule pairedSide(At, F:KoreSymbolId, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => #if symHas(At, G, #token("constructor", "KoreId")) #then SetItem(equatedPair(F, G)) #else .Set #fi
+  // The other side \and{S}(Q, \top{S}()) is Q (andTop, section "axiom kinds", READAND): kompile's
+  // right side of an equation, which denotes what Q does.
+  rule [readand-paired-side]: pairedSide(At, F:KoreSymbolId, \and { S:KoreSort } ( Ps:KorePatterns )) => pairedSide(At, F, andTop(\and { S } ( Ps )))
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule pairedSide(_, _, _) => .Set [owise]
   rule unitPaired(_, _, .List) => .Set
   rule unitPaired(Sy, At, ListItem(F:KoreSymbolId) L)
@@ -7205,6 +7246,10 @@ module KORE-NATIVE
   // of a sort other than Bool's, Int's among them) is judged at no place but the applications of f
   // and g, each answering its ticket; a run that applies neither gives its end as if the sentence
   // held (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ).
+  // The application f(T1..Tn) may be written \and{S}(f(T1..Tn), \top{S}()), as kompile writes an
+  // equation's right side: it denotes what f(T1..Tn) does, and is read so (addEquality through
+  // andTop, READAND); a body \and{R}(\equals{S, R}(A, B), \top{R}()) is the bare form (eqBody, at
+  // classify). The left side of the \implies form is read as written, t12's key (eqDefines).
   // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
   // application is read as an equation's premise and right side are, and it has no number. No
   // simplification axiom is one.
@@ -7242,7 +7287,8 @@ module KORE-NATIVE
   //     (section 7, jdgEq), so it binds X to C where C is one element and states nothing where C
   //     is not (c1754: at X = c, k(c) = a).
   // An operand \and{S}(t, \top{S}()) is t: \top{S} denotes the whole carrier, so the conjunction
-  // denotes what t does (c1751). Neither operand is an application of a function symbol, so no
+  // denotes what t does (c1751; andTop, section "axiom kinds", READAND, \top first and nested
+  // alike). Neither operand is an application of a function symbol, so no
   // form is also read above (addEquality, a function's equality) or as an equation axiom (eqsOf).
   // It is held as an equality of A's head, the left side being the side whose value the sentence
   // gives (the convention equatedOf reads, section 3, "the decided defaults"), never of B's too:
@@ -7260,12 +7306,9 @@ module KORE-NATIVE
                 | ctorEqForm(Map, Map, KorePattern, KorePattern, KorePattern)     [function, total, symbol(ctorEqForm)]   // symbols, attributes, premise, A, B
                 | ctorEqSide(Map, Map, KorePattern)                               [function, total, symbol(ctorEqSide)]
                 | ctorPremise(KorePattern, KorePattern)                           [function, total, symbol(ctorPremise)]  // the premise, A
-  syntax KorePattern ::= ctorSide(KorePattern)                                    [function, total, symbol(ctorSide)]
   rule [t12-ctor-equation-read]: ctorEqRead() => true
   rule ctorEqForm(Sy, At, P:KorePattern, A:KorePattern, B:KorePattern)
-    => ctorEqRead() andBool ctorEqSide(Sy, At, ctorSide(A)) andBool ctorEqSide(Sy, At, ctorSide(B)) andBool ctorPremise(P, ctorSide(A))
-  rule ctorSide(\and { S:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { S } ( ), .KorePatterns)) )) => T
-  rule ctorSide(P:KorePattern) => P [owise]
+    => ctorEqRead() andBool ctorEqSide(Sy, At, andTop(A)) andBool ctorEqSide(Sy, At, andTop(B)) andBool ctorPremise(P, andTop(A))
   rule ctorEqSide(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns)) => ctorSym(Sy, At, F) andBool ctorTerms(Sy, At, Ts, true)
   rule ctorEqSide(_, _, _) => false [owise]
   rule ctorPremise(\and { _:KoreSort } ( .KorePatterns ), _) => true   // the bare form's: holds
@@ -7273,7 +7316,7 @@ module KORE-NATIVE
   rule ctorPremise(\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , C:KorePattern ), `kore'App`(_:KoreSymbolId, _:KoreSorts, Ts:KorePatterns))
     => X in varNames(Ts) andBool notBool `kore'ElemVar`(X, S) in freeVars(C, .Set)
   rule ctorPremise(_, _) => false [owise]
-  rule ctorEquality(E, Sy, At, I, P:KorePattern, A:KorePattern, B:KorePattern, As) => ctorHold(E, I, P, ctorSide(A), ctorSide(B), As)
+  rule ctorEquality(E, Sy, At, I, P:KorePattern, A:KorePattern, B:KorePattern, As) => ctorHold(E, I, P, andTop(A), andTop(B), As)
     requires ctorEqForm(Sy, At, P, A, B) andBool notBool hasNamed(As, #token("symbol-overload", "KoreId"))
   // An axiom carrying symbol-overload{}() is an overload axiom, which section 3b reads (ovlAxiom,
   // the matcher's rules); it is not held again as an equality here.
@@ -7290,10 +7333,18 @@ module KORE-NATIVE
   rule bareEquality(false, At, I, A:KorePattern, B:KorePattern, As, R:KoreSort, E)
     => addEquality(addEquality(E, At, I, \and { R } ( .KorePatterns ), A, B, As, R), At, I, \and { R } ( .KorePatterns ), B, A, As, R)
   rule bareEquality(true, _, _, _, _, _, _, E) => E [owise]   // not reached: ovlFnAxiom holds only of an application of Q
-  // addEquality(E, At, I, P, X, Q, As, R): X = Q under P, held for f where X applies f.
+  // addEquality(E, At, I, P, X, Q, As, R): X = Q under P, held for f where X applies f. X is read
+  // through andTop (section "axiom kinds", READAND): \and{S}(f(T1..Tn), \top{S}()) denotes what
+  // f(T1..Tn) does, so the sentence equates f's application as the bare one would; kompile writes
+  // an equation's right side so, which the \implies form above passes here as X where the left
+  // side's function carries a hook (native/controls/c1841-hookeqb-t193-bool-eq-true's). Q is held
+  // as written: the evaluation reads its \top operand (ev, section 7).
   rule addEquality(E, At, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), Q:KorePattern, As, _)
     => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
     requires fnAttr(At, F)
+  rule [readand-equality-side]: addEquality(E, At, I, P:KorePattern, \and { S:KoreSort } ( Ps:KorePatterns ), Q:KorePattern, As, R:KoreSort)
+    => addEquality(E, At, I, P, andTop(\and { S } ( Ps )), Q, As, R)
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule addEquality(E, _, _, _, _, _, _, _) => E [owise]
 
   // The sentences this definition does not read that apply a symbol: each stated axiom that is
@@ -7312,11 +7363,14 @@ module KORE-NATIVE
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool readAxiom(P, At, Sy)
   rule unreadSyms(ListItem(_) L, At, Sy) => unreadSyms(L, At, Sy) [owise]
   // A written equation between constructor terms (equalitiesOf, ctorEqForm) is read in each of its
-  // three forms; ctorEqForm is the one test of both places.
+  // three forms; ctorEqForm is the one test of both places. An operand addEquality holds through
+  // andTop (READAND) is read through it here too, so a sentence is read exactly where a reader
+  // holds it: both operands of a bare equality, and the right one under \implies. The left one
+  // under \implies is read as written, as eqsOf and eqDefines read it (t12's key).
   rule readAxiom(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
-    => fnApp(A, At) orBool fnApp(B, At) orBool ctorEqForm(Sy, At, P, A, B)
+    => fnApp(A, At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, P, A, B)
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
-    => fnApp(A, At) orBool fnApp(B, At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
+    => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
   rule readAxiom(\forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { S:KoreSort , R:KoreSort } ( X , C:KorePattern ) ,
                    \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
     => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)   // factOf reads no \forall: no fact of this form
