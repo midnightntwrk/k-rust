@@ -1392,8 +1392,12 @@ impl ConstructorGround {
         } else if !carries(left) || !carries(right) {
             let free =
                 |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
-            let production = |symbol: &super::Symbol| symbol.attributes.anywhere_production();
-            if (free(left) && production(right)) || (production(left) && free(right)) {
+            // kk:t818's row speaks of the pair only where the constructor is named by no
+            // overload attribute too ([`reads_anywhere_row`], the clash readers' one test).
+            let reads = |head: &super::Symbol, constructor: &super::Symbol| {
+                free(constructor) && reads_anywhere_row(&head.attributes, &constructor.attributes)
+            };
+            if reads(right, left) || reads(left, right) {
                 Self::AnywhereCongruence
             } else {
                 Self::Unstated

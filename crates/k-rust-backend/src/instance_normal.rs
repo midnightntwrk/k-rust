@@ -578,7 +578,11 @@ fn compared_by_root(fixed: Fixed<'_>) -> bool {
 /// Two distinct roots neither of which is a free constructor's are separated on the symbols of
 /// kk:t818-kore-anywhere-apart (7), "the anywhere symbol, the sort's constructors and domain
 /// values" (ruling a8): an anywhere production in the row's scope
-/// (`SymbolAttributes::anywhere_production`) against a domain value of its sort only under
+/// (`SymbolAttributes::anywhere_production`, whose equations pass the one scope test the load
+/// applies, `definition::anywhere_equation_in_apart_scope`: no requires, no side symbol with
+/// an algebraic or overload attribute or a written `function{}()`; a domain value is named
+/// by no overload attribute, so the constructor's half of `head::reads_anywhere_row` holds of
+/// it) against a domain value of its sort only under
 /// `congruence-apart` ([`ConstructorGround::AnywhereCongruence`]), a head no row speaks of
 /// against a domain value, and two different equation heads, even both in the row's scope,
 /// not at all ([`ConstructorGround::Unstated`]): (7) relates one anywhere symbol to the
@@ -1290,6 +1294,18 @@ mod tests {
         idempotent_at_c: bool,
         seq_writes_function: bool,
     ) -> BackendDefinition {
+        nested_heads_written(withdrawn, idempotent_at_c, seq_writes_function, "c{}()", "")
+    }
+
+    /// [`nested_heads_with`] where `c ; c` equals `idempotent_right` rather than `c`, with the
+    /// sentences `side` declared beside the others.
+    fn nested_heads_written(
+        withdrawn: bool,
+        idempotent_at_c: bool,
+        seq_writes_function: bool,
+        idempotent_right: &str,
+        side: &str,
+    ) -> BackendDefinition {
         let seq = if seq_writes_function {
             "symbol seq{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), function{}(), value-production{}()]"
         } else {
@@ -1344,7 +1360,7 @@ mod tests {
             ]
             .join("\n")
         } else if idempotent_at_c {
-            anywhere("seq", "SortS", &["c{}()", "c{}()"], "c{}()")
+            anywhere("seq", "SortS", &["c{}()", "c{}()"], idempotent_right)
         } else {
             String::new()
         };
@@ -1358,6 +1374,7 @@ mod tests {
                 symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
                 {seq}
+                {side}
                 symbol h{{}}(SortS{{}}) : SortH{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]
                 symbol wk{{}}(SortS{{}}) : SortH{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]
                 {reassociation}
@@ -1574,5 +1591,85 @@ mod tests {
             in_each_mode(&production, &other),
             [(false, Vec::new(), None), (false, Vec::new(), None)]
         );
+    }
+
+    /// kk:t818-kore-anywhere-apart (7)'s bound on the symbols an anywhere equation's sides apply
+    /// ("with no assoc, comm, idem, unit or overload attribute", and no function, ruling a8 of
+    /// 2026-12-01), read by the domain-value arm of [`separated`] through the one scope test the
+    /// load applies (`definition::anywhere_equation_in_apart_scope`, behind
+    /// `SymbolAttributes::anywhere_production`). `seq`'s one anywhere equation is `c ; c = R`;
+    /// `wk(v)`, `v` a domain value of `SortS`, is a normal form exactly where `seq(X, a)` is
+    /// apart from `v`:
+    /// - `R = c`: in the row's scope, apart under `congruence-apart` (default takes and records
+    ///   it, strict stops at the row);
+    /// - `R = u(c, c)`, `u` a symbol written `idem{}()` (no constructor may carry it), or
+    ///   `R = g(c)`, `g` written
+    ///   `function{}()`: the equation leaves the scope, `seq` is no production the row speaks
+    ///   of, and the pair is unstated, no token in any mode, nothing asked.
+    ///
+    /// Each case differs from the first only in `R` and the side symbol it applies, and `seq`
+    /// stays admitted in each, so the cause of the unstated pair is the bound.
+    #[test]
+    fn the_domain_value_arm_reads_the_side_symbol_bound_of_the_anywhere_scope() {
+        use crate::open_point::{CONGRUENCE_APART, OpenPoint, ReadingMode, ReadingScope};
+        use crate::substitution::{Substitution, substitute};
+        let sort = Sort::simple("SortS");
+        let in_each_mode = |definition: &BackendDefinition| {
+            let template = definition
+                .internalize_term(&parse_pattern("wk{}(V:SortS{})").expect("parses"), &[])
+                .expect("internalizes");
+            let term = substitute(
+                &template,
+                &Substitution::from([(
+                    Variable::new("V", sort),
+                    Term::raw_domain_value(sort, "1"),
+                )]),
+            );
+            [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+                let scope = ReadingScope::enter(mode);
+                let normal = definition.instance_normal(&term).is_some();
+                (normal, scope.readings(), scope.opened())
+            })
+        };
+        let seq_is_production = |definition: &BackendDefinition| {
+            definition
+                .symbols()
+                .get("seq")
+                .expect("seq is declared")
+                .attributes
+                .anywhere_production()
+        };
+        let in_scope = nested_heads_written(false, true, false, "c{}()", "");
+        assert!(in_scope.value_claims().tainted_symbols().is_empty());
+        assert!(seq_is_production(&in_scope));
+        assert_eq!(
+            in_each_mode(&in_scope),
+            [
+                (true, vec![CONGRUENCE_APART], None),
+                (false, Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART)),
+            ]
+        );
+        for (right, side) in [
+            (
+                "u{}(c{}(), c{}())",
+                "symbol u{}(SortS{}, SortS{}) : SortS{} [functional{}(), idem{}()]",
+            ),
+            (
+                "g{}(c{}())",
+                "symbol g{}(SortS{}) : SortS{} [function{}(), functional{}()]",
+            ),
+        ] {
+            let bounded = nested_heads_written(false, true, false, right, side);
+            assert!(
+                bounded.value_claims().tainted_symbols().is_empty(),
+                "{right}"
+            );
+            assert!(!seq_is_production(&bounded), "{right}");
+            assert_eq!(
+                in_each_mode(&bounded),
+                [(false, Vec::new(), None), (false, Vec::new(), None)],
+                "{right}"
+            );
+        }
     }
 }

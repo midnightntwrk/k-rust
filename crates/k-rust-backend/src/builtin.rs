@@ -8545,13 +8545,18 @@ mod tests {
             {
                 // R-val: a free constructor and a certified normal form of an anywhere
                 // production are apart under kk:t818's `congruence-apart`; nothing states a
-                // certified application of another symbol apart from the constructor's.
-                let production = if free(left_symbol) {
-                    right_symbol
+                // certified application of another symbol apart from the constructor's, nor the
+                // production's from an overloaded constructor's (`head::reads_anywhere_row`).
+                let (production, constructor) = if free(left_symbol) {
+                    (right_symbol, left_symbol)
                 } else {
-                    left_symbol
+                    (left_symbol, right_symbol)
                 };
-                production.attributes.anywhere_production().then_some(false)
+                crate::term::head::reads_anywhere_row(
+                    &production.attributes,
+                    &constructor.attributes,
+                )
+                .then_some(false)
             }
             // R-val: two certified normal forms with different roots are apart; no constructor
             // is involved (`ApartLeaf::Roots`).
