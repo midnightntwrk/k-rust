@@ -24,10 +24,12 @@ j's injectivity. j carries injective{}() and not function{}(), so its attribute 
 kk:t493-injective-attribute-alone's point (its reason (9)), which the registry decides
 injectivity-unless-equated (KCore rel44b). That reading withholds the no confusion of j with itself
 where a no-claim sentence that is no simplification equates j's terms, j heading its left side,
-and it says what such a sentence is: one "whose body, through a top-level \forall prefix, an
-\implies premise and a left-side \and, is \equals(A, B)" (t493 [[reading]]
-injectivity-unless-equated). p's body is \and(\equals(j(a), j(b)), \top): through the left-side
-\and it is \equals(A, B) with A = j(a), headed by j, and p carries no attribute. So p equates j's
+and it says what such a sentence is: one "whose body is \equals(A, B) once read through a
+top-level \forall prefix, an \implies premise (\implies(P, φ) read as φ) and an \and whose first
+operand is the \equals (\and(\equals(A, B), E), the form in which an equation's ensures clause E
+is written, read as \equals(A, B))" (t493 [[reading]] injectivity-unless-equated, at ruling hash
+73d462b0). p's body is \and(\equals(j(a), j(b)), \top): read through that \and it is
+\equals(A, B) with A = j(a), headed by j, and p carries no attribute. So p equates j's
 terms, and under the decided default the attribute states nothing of j beyond the sentences. q has
 j on its right side only and e on its right side only, and neither narrows j (the same reading: a
 symbol that stands only on a right side is not narrowed). This is where the text parts from
