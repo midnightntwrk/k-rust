@@ -5040,6 +5040,31 @@ misunderstanding = "a total INT hook's own sentence with a variable of a sort ho
   replace = '''rule [t340-hook-eq-witness-not-proof]: hbSeed(_) => hbHolds'''
 
 [[mutation]]
+id = "t31-hook-eq-int-division-unread"
+misunderstanding = "an application of INT.tdiv, INT.tmod, INT.ediv or INT.emod inside a hook's own sentence has no value the sentence check reads, though kk:t31-int-division (settled, hook-value) states each one's integer at every divisor not 0 (kore.k section 9, rule t31-hook-eq-int-division, HOOKSUP): the sentence stays open and its symbol answers KK-WAVE0-S2-HOOK-EQ. One-site edit removing the rule. Expected killer native/controls/c3950-hookeq2-t340-undecided-hook-equated (quot(X, Y) = minus(X, Y), false at X = 0, Y = 1; end nomodel(kk:t340-hook-eq-values)): taken, the interim ticket, which is no kill by value (a8's OVERASK). MEASURED: see the kill note below. Survivor, needs killer: a value killer needs a point where reading the division hook's value changes a value or a no model, and the edit only turns a decided verdict back into the ticket"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t31-hook-eq-int-division]: intDivHook(H) => H ==String "INT.tdiv" orBool H ==String "INT.tmod"
+       orBool H ==String "INT.ediv" orBool H ==String "INT.emod"'''
+  replace = '''  rule [t31-hook-eq-int-division]: intDivHook(_) => false'''
+
+[[mutation]]
+id = "t340-hook-eq-int-polynomial-proof-unread"
+misunderstanding = "a polynomial sentence of INT.add, INT.sub and INT.mul under the premise \\top that holds at every point of a grid of d_i + 1 integers per variable (d_i its degree in x_i) is still taken as unproven, though its two sides' difference is then the zero polynomial and the sentence holds at every integer (kore.k section 9, rule t340-hook-eq-int-polynomial-proof, HOOKSUP; kk:t193-hook-eq-user (3)): the sentence is kept and its symbol answers its interim hook-equation ticket. One-site edit removing the rule (the grid then decides witnesses alone). Not run: the edit only turns a dropped sentence into the ticket, never into another value or a no model, so no program of the corpus kills it by value (a8's OVERASK). Survivor, needs killer"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t340-hook-eq-int-polynomial-proof]: hpProof(hbHolds, _, _, _, _, _, _, _, _, _) => hbHolds'''
+  replace = '''  rule [t340-hook-eq-int-polynomial-proof]: hpProof(hbHolds, At, Sy, Rk, G, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _) => hbAll(At, Sy, Rk, G, F, Ts, P, Q, hbOpen)'''
+
+[[mutation]]
+id = "t340-hook-eq-int-degree-bound-short"
+misunderstanding = "a polynomial sentence's variable of degree d is read at d integers (at least the four of rule t340-hook-eq-int-witnesses), not d + 1, and holding at all of them is taken for a proof, though a nonzero polynomial of degree d may vanish at d integers: x (x - 1) (x + 1) (x - 2) vanishes at 0, 1, -1 and 2 and is 24 at 3 and at -2 (kore.k section 9, hpN, HOOKSUP; kk:t340-hook-eq-values (1), (2); kk:t405-hook-attribute (D)). One-site edit at hpN's count. Expected killer native/controls/c3951-hookeq3-t340-int-witness-past-samples: times(times(X, minus(X, 1)), times(plus(X, 1), minus(X, 2))) = 0, degree 4, end nomodel(kk:t340-hook-eq-values); taken, the sentence is dropped as true and the run computes times(3, 4) = 12, the finals c(12). MEASURED: see the kill note below [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule hpN(D, M) => #if M <Int 0 #then -1 #else maxInt(D +Int 1, 4) #fi'''
+  replace = '''  rule hpN(D, M) => #if M <Int 0 #then -1 #else maxInt(D, 4) #fi'''
+
+[[mutation]]
 id = "hook-eq-false-rank-blind"
 misunderstanding = "a BOOL hook's own equation axiom is judged as written, its number dropped, so a lower-ranked equation (unmarked, of number 50, beside a priority-40 one) false of the hook only where an equation of a smaller number applies leaves the text no model (kore.k before KDRANKBOOL; against kk:t12-eq-priority-owise [ruling.kore], the priority restriction of equations: an equation axiom of number p enters the theory with the premise P and not A_p, the written form does not enter; kompile writes A_p into an [owise] axiom's premise alone). The edit is at the labelled rule t12-hook-eq-ranked (kore.k, section 9, hbRanked). native/controls/c1994-kdrankbool-hook-eq-ranked kills it: f(true, Y) = Y [priority 40] and f(X, Y) = false, false of BOOL.and only at (true, true), the run go => c(f(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
   [[mutation.edit]]
