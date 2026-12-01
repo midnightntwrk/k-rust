@@ -26,14 +26,18 @@ The strict end. Under any-member the finals are {d}; under closure-none {}, or {
 undefined-rhs-does-not-block: t468 by closure-none {} against any-member {d} (t03 applied-blocks),
 t03 by applied-blocks {} against undefined-rhs-does-not-block {go} (t468 closure-none). The counts of
 go, c and d are c3941's: kk:t400-ctor-functional's test selects them, their one-value axioms' at-most
-part stands under one-value only, and a t423 (7) pair (d two elements d1, d2, c(v)'s element stepping
-to d1 alone in one model and to both in the other, finals {d1} and {d1, d2}) parts the end under
-at-least-one (t468 any-member, t03 applied-blocks). So the strict end is open on
-kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks and kk:t400-ctor-functional. t397 is not
-open: every one-value fact of go, c and d the end reads is a written axiom, and m2b carries no
-functional{}().
+part stands under one-value only, and they carry functional{}(), which under
+kk:t397-functional-attribute-alone's decided functional-axiom states the bound at-least-one sets
+aside (k-rust-a8's ruling on t400 with t397, 2026-12-02 07:15). Under at-least-one and t397's
+stated-laws-only together, a t423 (7) pair (d two elements d1, d2, c(v)'s element stepping to d1
+alone in one model and to both in the other, finals {d1} and {d1, d2}) parts the end (t468
+any-member, t03 applied-blocks); under one-value, or under functional-axiom, d is one element. So
+the strict end is open on kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks,
+kk:t400-ctor-functional and kk:t397-functional-attribute-alone (t400 and t397 by c126's test: they
+part it only together).
 The end under the registry's decided defaults, random-and-uuid-results' rest,
-rule-blocks-with-undefined-result's applied-blocks and constructor-term-value-count's one-value.
+rule-blocks-with-undefined-result's applied-blocks, constructor-term-value-count's one-value and
+functional-attribute-meaning's functional-axiom.
 Under rest each interpretation gives m2b(1p64) one Bytes or none; under applied-blocks the finals are
 {d} where it has a value and {} where it has none. So in every model the finals are what d conjoined
 with the predicate \ceil(m2b(1p64)) denotes, and d does not hold the application, so the condition is
@@ -48,8 +52,8 @@ one-value fact into function{}() alone would do the same. Reading no value
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t397-functional-attribute-alone"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
