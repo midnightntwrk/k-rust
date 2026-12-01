@@ -618,7 +618,7 @@ impl TranslationState {
     pub fn exactness(&self) -> Exactness {
         match self.exactness {
             Exactness::Exact if !self.owed_counts.read() => Exactness::Approximate,
-            exactness => exactness,
+            exactness @ (Exactness::Exact | Exactness::Approximate) => exactness,
         }
     }
 
