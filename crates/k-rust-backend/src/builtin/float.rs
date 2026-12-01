@@ -9,6 +9,7 @@ use k_rust_domain::float::{
     FloatFormat, FloatTextRefusal, FloatValue, Rounding, above_range_sign, canonical_f32,
     canonical_f64, canonical_float_text, is_float_syntax, largest_finite, least_positive,
     parse_f32, parse_f64, read_float_value, round_to_format, split_token,
+    transcendental::{self, Transcendental},
 };
 use k_rust_kore::names::BuiltinSort;
 
@@ -2989,18 +2990,25 @@ fn declaration_reading_at_two_formats(
 /// A finite nonzero operand of `expFloat`, `sinFloat`, `cosFloat` or `atanFloat`, of a format
 /// krust reads, is kk:t725-float-exp-sin-cos-atan (4)'s point, row
 /// float-exp-sin-cos-atan-rounding: the real value there is irrational, the value of no datum,
-/// and the row's default `nearest-even` states the datum nearest it, which krust has no
-/// evaluator for. A default-mode run records the reading and leaves the application unevaluated,
-/// its value existing by that reading and uncomputed (`ValueUncomputed`); a strict run stops at
-/// the row. `unnamed`, the other reading, gives the one value a `total` declaration gives, which
+/// and the row's default `nearest-even` states the datum nearest it (the t725 reading's words:
+/// "the datum of the operand's format nearest the real value, its subnormals included", an
+/// overflow the infinity and a rounding to zero the zero of the value's sign), which the
+/// correctly rounded evaluator [`transcendental::correctly_rounded`] computes. A default-mode run
+/// records the reading and gives that datum; past the evaluator's ceiling it leaves the
+/// application unevaluated, its value existing by that reading and uncomputed
+/// (`ValueUncomputed`). A strict run stops at the row. `unnamed`, the other reading, gives the one value a `total` declaration gives, which
 /// no text names (t725 (6) derives it from that declaration), and states nothing at a symbol
 /// declared a function alone.
 ///
 /// The other finite operands stay the ticket, the value stated and krust lacking the evaluator,
 /// with no row read: `logFloat`, `tanFloat`, `asinFloat` and `acosFloat` in their domains, whose
 /// value row float-transcendental-rounding decides (krust reads no point of that row), and a zero
-/// operand of the four, whose value kk:t725-float-exp-sin-cos-atan (3) states. An infinity stays
-/// the ticket too.
+/// operand of `sinFloat` and `atanFloat`, whose value kk:t725-float-exp-sin-cos-atan (3) states
+/// as the real 0, a zero whose sign it does not state. An infinity stays the ticket too.
+///
+/// `expFloat` and `cosFloat` at a zero of either sign are 1.0 of the operand's format: t725 (3)
+/// states the real 1 there, the value of one datum, so no rounding row and no zero's sign is
+/// read.
 fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
@@ -3019,11 +3027,17 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
             &format!("{hook} of a NaN, which is no number"),
         );
     }
-    let irrational = EXP_SIN_COS_ATAN.contains(&hook)
-        && value
-            .exact()
-            .is_some_and(|value| !value.zero() && !value.infinite());
-    if irrational {
+    if matches!(hook, "FLOAT.exp" | "FLOAT.cos")
+        && let Some(zero) = value.exact().filter(|value| value.zero())
+        && let Ok(Rounding::Value(one)) =
+            round_to_format(false, 1_u8.into(), 1_u8.into(), &zero.format)
+    {
+        return Ok(BuiltinResult::Value(datum_term(&one)));
+    }
+    let irrational = value
+        .exact()
+        .filter(|value| !value.zero() && !value.infinite());
+    if let (true, Some(exact)) = (EXP_SIN_COS_ATAN.contains(&hook), irrational) {
         let point = OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING;
         let reading = crate::open_point::chosen_reading(point, false);
         return irrational_value(
@@ -3034,6 +3048,7 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
                 "{hook} at a finite nonzero operand, whose real value is irrational, is the datum \
                  of the operand's format nearest it under {point}'s reading nearest-even"
             ),
+            || nearest_datum(hook, &[exact]),
         );
     }
     not_implemented()
@@ -3043,21 +3058,43 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
 /// float-exp-sin-cos-atan-rounding's point.
 const EXP_SIN_COS_ATAN: &[&str] = &["FLOAT.exp", "FLOAT.sin", "FLOAT.cos", "FLOAT.atan"];
 
+/// The datum of the operands' format nearest the real value `hook` names at `operands`, which
+/// `k_rust_domain`'s correctly rounded evaluator ([`transcendental::nearest_datum`]) computes:
+/// the operand of `expFloat`, `sinFloat`, `cosFloat` and `atanFloat`, and for `atan2Float` the
+/// ordinate and then the abscissa, as row atan2-argument-order assigns them. `None` at another
+/// hook, at operands the evaluator does not compute, and past its ceiling. The one route from a
+/// hook to the evaluator, which a rounding row's `nearest-even` ([`irrational_value`]) reads.
+fn nearest_datum(hook: &str, operands: &[FloatValue]) -> Option<FloatValue> {
+    let function = match hook {
+        "FLOAT.exp" => Transcendental::Exp,
+        "FLOAT.sin" => Transcendental::Sin,
+        "FLOAT.cos" => Transcendental::Cos,
+        "FLOAT.atan" => Transcendental::Atan,
+        "FLOAT.atan2" => Transcendental::Angle,
+        _ => return None,
+    };
+    transcendental::nearest_datum(function, operands)
+}
+
 /// The application, held by the argument `at`, at `point`, a rounding row's point where the real
 /// value is irrational, so the value of no datum: `readings` pairs each row the answer rests on
 /// with the reading its choice takes there, `point`'s own among them, and every one is recorded,
 /// or stopped at, together (`super::at_open_points`). `point`'s reading `nearest-even` states the
-/// datum nearest the real value, which krust has no evaluator for: the application is left
-/// unevaluated with its value existing by that reading, `ValueUncomputed` (`detail` says which),
-/// the unsupported hook where a run uses its value. `unnamed` gives the value a `total`
-/// declaration gives, which no text names (`super::Stated::Unnamed`), and nothing at a symbol
-/// declared a function alone; `rest` states nothing, the application left unevaluated with its
-/// definedness unknown.
+/// datum nearest the real value, which `nearest` computes (`k_rust_domain`'s correctly rounded
+/// evaluator, [`transcendental`]), and the application is that datum. Where `nearest` gives none
+/// (its work past the evaluator's precision ceiling, or the datum's text past
+/// `MAX_FLOAT_CANONICAL_BITS`), the application is left unevaluated with its value existing by
+/// that reading, `ValueUncomputed` (`detail` says which), the unsupported hook where a run uses
+/// its value. `unnamed` gives the value a `total` declaration gives, which no text names
+/// (`super::Stated::Unnamed`), and nothing at a symbol declared a function alone; `rest` states
+/// nothing, the application left unevaluated with its definedness unknown. `nearest` runs only
+/// under `nearest-even`.
 fn irrational_value(
     point: OpenPoint,
     readings: &[(OpenPoint, Option<&'static str>)],
     at: &Term,
     detail: &str,
+    nearest: impl FnOnce() -> Option<FloatValue>,
 ) -> HookResult<BuiltinResult> {
     use crate::open_point::{NEAREST_EVEN, UNNAMED};
     let reading = readings
@@ -3065,11 +3102,15 @@ fn irrational_value(
         .find(|(of, _)| *of == point)
         .and_then(|(_, reading)| *reading);
     super::at_open_points(point, readings, at, || match reading? {
-        NEAREST_EVEN => Some(super::Stated::Answer(BuiltinResult::Unsupported(
-            UnsupportedHookReason::ValueUncomputed {
-                detail: detail.to_owned(),
-            },
-        ))),
+        NEAREST_EVEN => Some(super::Stated::Answer(match nearest() {
+            Some(datum) => BuiltinResult::Value(datum_term(&datum)),
+            None => BuiltinResult::Unsupported(UnsupportedHookReason::ValueUncomputed {
+                detail: format!(
+                    "{detail}, which this evaluator does not compute here: past its precision \
+                     ceiling, or a datum whose text is past MAX_FLOAT_CANONICAL_BITS"
+                ),
+            }),
+        })),
         UNNAMED if super::declared_total() => Some(super::Stated::Unnamed),
         _ => None,
     })
@@ -3095,8 +3136,9 @@ fn irrational_angle_rows(
     rows
 }
 
-/// `atan2Float` (`hook`) applied to `arguments`. The backend computes no arctangent; what it
-/// reads is where kk:t532-float-atan2 and its rows put the application.
+/// `atan2Float` (`hook`) applied to `arguments`: where kk:t532-float-atan2 and its rows put the
+/// application, and at an irrational angle under `nearest-even` the datum nearest it, which the
+/// correctly rounded evaluator [`transcendental::angle_correctly_rounded`] computes.
 ///
 /// - A NaN operand, an infinite or negative one, and the origin, two zeros: t532 (3) and (6)
 ///   rule nothing there, so only the declaration constrains the application, function and not
@@ -3104,14 +3146,16 @@ fn irrational_angle_rows(
 ///   2026-12-02; before, the unsupported hook).
 /// - Two positive finite operands of one format: the angle is irrational under both orders
 ///   (t532 (3a)), and row float-atan2-irrational-rounding's `nearest-even` states the datum
-///   nearest it ([`irrational_value`]), krust lacking the evaluator. Where the two values are
-///   equal both orders name one angle, and that row alone is read; elsewhere the orders name
-///   two, and row atan2-argument-order is read beside it ([`irrational_angle_rows`]). A
-///   default-mode run records them and leaves the application unevaluated, its value existing by
-///   the rounding row (`ValueUncomputed`); a strict run stops.
-/// - A zero operand beside a positive one: the angle is 0 or pi/2 as argument-order assigns the
-///   coordinates, and whether t532 (6)'s zero of negative sign is met rests on which zero the
-///   zero token names (float-zero-literal-sign), which this evaluator does not read there: the
+///   nearest it ([`irrational_value`]). Where the two values are equal both orders name one
+///   angle, pi/4, and that row alone is read; elsewhere the orders name two, and row
+///   atan2-argument-order is read beside it ([`irrational_angle_rows`]), its reading saying
+///   which operand is the ordinate. A default-mode run records them and gives the datum; a
+///   strict run stops.
+/// - A zero operand beside a positive one ([`quarter_turn`]): the angle is 0 or pi/2 as
+///   argument-order assigns the coordinates. Where the zero is the abscissa and the positive
+///   zero, the angle is pi/2, irrational, the rounding row's point; whether the zero is the
+///   positive one rests, at a zero token, on float-zero-literal-sign. Elsewhere (the zero the
+///   ordinate, a zero of 0 angle whose sign no sentence states; a negative zero, t532 (6)) the
 ///   unsupported hook, reading nothing.
 ///
 /// At two operands of different formats (kk:t145-float-arith-two-formats names the hook) the
@@ -3195,8 +3239,7 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         );
     }
     if left_value.zero() || right_value.zero() {
-        // A zero beside a positive operand: the zero token's sign is not read here.
-        return not_implemented();
+        return quarter_turn(arguments, &left_value, &right_value, two_formats);
     }
     // Two positive finite operands: an irrational angle under both orders (t532 (3a)).
     let rows = irrational_angle_rows(&left_value, &right_value);
@@ -3229,6 +3272,17 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             }),
         );
     }
+    // The ordinate and the abscissa: as atan2-argument-order's reading assigns them, and at two
+    // equal values either way (one angle, pi/4, under both orders).
+    let coordinates = match rows
+        .iter()
+        .find(|(of, _)| *of == OpenPoint::ATAN2_ARGUMENT_ORDER)
+        .map(|(_, reading)| *reading)
+    {
+        None | Some(Some(crate::open_point::ORDINATE_FIRST)) => Some((left_value, right_value)),
+        Some(Some(crate::open_point::ABSCISSA_FIRST)) => Some((right_value, left_value)),
+        Some(_) => None,
+    };
     irrational_value(
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         &rows,
@@ -3236,7 +3290,68 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         "atan2Float at two positive finite operands of one format, whose angle is irrational, \
          is the datum of the operands' format nearest it under \
          float-atan2-irrational-rounding's reading nearest-even",
+        || {
+            let (ordinate, abscissa) = coordinates?;
+            nearest_datum(hook, &[ordinate, abscissa])
+        },
     )
+}
+
+/// `atan2Float` at a zero operand beside a positive one, `left` and `right` the values of
+/// `arguments`. Under argument-order's reading the zero is the abscissa or the ordinate
+/// (kk:t532-float-atan2 (3a)). The abscissa a positive zero, the angle is pi/2, irrational, row
+/// float-atan2-irrational-rounding's point, whose `nearest-even` gives the datum nearest pi/2
+/// ([`irrational_value`]). At a zero token which zero it names is row float-zero-literal-sign's
+/// point (kk:t290-float-literal-neg-zero), read beside the order and the rounding: under
+/// `written-sign` the token written without a minus names the positive zero; a zero that a
+/// nonzero decimal rounds to names the zero of its sign by the rounding and reads no row. The
+/// answer rests on that sign, a negative zero being unruled (t532 (6)), so the row is read.
+///
+/// Left the unsupported hook, reading nothing: two formats; the zero the ordinate under the
+/// order taken, the angle 0, a zero of the format whose sign no sentence states; a negative
+/// zero abscissa, which t532 (6) leaves unruled.
+fn quarter_turn(
+    arguments: &[Term],
+    left: &FloatValue,
+    right: &FloatValue,
+    two_formats: bool,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::{ABSCISSA_FIRST, ORDINATE_FIRST, WRITTEN_SIGN};
+    let not_implemented = || {
+        Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::NotImplemented,
+        ))
+    };
+    let order = OpenPoint::ATAN2_ARGUMENT_ORDER;
+    let order_reading = crate::open_point::chosen_reading(order, false);
+    // Under ordinate-first the second operand is the abscissa; under abscissa-first the first.
+    let (ordinate, abscissa, at) = match order_reading {
+        Some(ORDINATE_FIRST) => (left, right, &arguments[1]),
+        Some(ABSCISSA_FIRST) => (right, left, &arguments[0]),
+        _ => return not_implemented(),
+    };
+    if two_formats || !abscissa.zero() || abscissa.sign_negative() || ordinate.zero() {
+        return not_implemented();
+    }
+    let rounding = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
+    let sign = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+    let mut rows = vec![(order, order_reading)];
+    if zero_token(at) {
+        let sign_reading = crate::open_point::chosen_reading(sign, false);
+        rows.push((sign, sign_reading));
+        if sign_reading != Some(WRITTEN_SIGN) {
+            // The token names no zero under the reading taken: nothing is stated, and the
+            // rounding is not reached.
+            return super::at_open_points(sign, &rows, at, || None);
+        }
+    }
+    rows.push((rounding, crate::open_point::chosen_reading(rounding, false)));
+    let detail = "atan2Float at a positive ordinate and the positive zero as the abscissa, whose \
+                  angle pi/2 is irrational, is the datum of the operands' format nearest it \
+                  under float-atan2-irrational-rounding's reading nearest-even";
+    irrational_value(rounding, &rows, at, detail, || {
+        nearest_datum("FLOAT.atan2", &[ordinate.clone(), abscissa.clone()])
+    })
 }
 
 /// A hook of [`MIXED_FORMAT_HOOKS`] (`hook`) over operands of the two different formats
@@ -7135,30 +7250,78 @@ mod tests {
         );
     }
 
+    /// The text of the Float datum `result` is, `None` where it is no value.
+    fn datum_text(result: &BuiltinResult) -> Option<String> {
+        match result {
+            BuiltinResult::Value(term) => float_text(term).map(str::to_owned),
+            _ => None,
+        }
+    }
+
     /// `atan2Float` at two positive finite operands of one format is at kk:t532-float-atan2
     /// (3a)'s irrational angle, row float-atan2-irrational-rounding, decided `nearest-even`: the
-    /// datum nearest the angle, which krust has no evaluator for. A default-mode run records the
-    /// reading, and atan2-argument-order's `ordinate-first` where the two values differ and so
-    /// name two angles, and leaves the application unevaluated, its value existing by the row
-    /// (`ValueUncomputed`); a strict run stops at the rounding row. Moved (cause: a8's ruling,
-    /// 2026-12-02): `NotImplemented`, reading nothing. Contrasts: `atan2Float(1.0, 1.0)`, pi/4
-    /// under both orders, reads no order; `atan2Float(0.0, 1.0)`, whose angle rests on the zero
-    /// token's sign as well as on the order, stays the unsupported hook, reading nothing; and
+    /// datum nearest the angle. A default-mode run records the reading, and
+    /// atan2-argument-order's `ordinate-first` where the two values differ and so name two
+    /// angles, and gives that datum, the first operand the ordinate; a strict run stops at the
+    /// rounding row. Moved (cause: lane FLOATEVAL's correctly rounded evaluator, which computes
+    /// the datum the reading states): `ValueUncomputed`. Hand-checkable: pi/4 at `(1.0, 1.0)` in
+    /// binary64 and at `(3.0f, 3.0f)` in binary32 (0x3F490FDB, pi/4 lying 2.2e-8 below it and
+    /// 3.8e-8 above its predecessor), arctan(1/2) at `(1.0, 2.0)` (arctan 2 under the other order),
+    /// and pi/2 at `(1.0e300, 1.0e-300)`, whose angle is within 1e-600 of it.
+    ///
+    /// `atan2Float(1.0, 0.0)`, the positive zero the abscissa under ordinate-first, is the angle
+    /// pi/2 (control c3937's value, 1.5707963267948965579989817342720925807952880859375), read
+    /// with the order, the zero token's sign (float-zero-literal-sign, `written-sign`) and the
+    /// rounding row; `atan2Float(1.0, 1.0e-400)`, a nonzero decimal naming the positive zero by
+    /// its rounding, reads no sign row. Contrasts: `atan2Float(0.0, 1.0)`, the zero the ordinate,
+    /// a zero of 0 angle whose sign no sentence states, and `atan2Float(1.0, -0.0)`, a negative
+    /// zero abscissa (t532 (6)), stay the unsupported hook, reading nothing; and
     /// `atan2Float(-1.0, 1.0)` is unruled, the declaration's reading
     /// (`arctangent_where_t532_rules_nothing_takes_the_declaration_reading`).
     #[test]
     fn arctangent_at_an_irrational_angle_reads_t532s_rows() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{NEAREST_EVEN, ORDINATE_FIRST, ParameterReading, ReadingMode};
+        use crate::open_point::{
+            NEAREST_EVEN, ORDINATE_FIRST, ParameterReading, ReadingMode, WRITTEN_SIGN,
+        };
         let rounding = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
         let order = ParameterReading::of(OpenPoint::ATAN2_ARGUMENT_ORDER, ORDINATE_FIRST);
         let rounded = ParameterReading::of(rounding, NEAREST_EVEN);
-        for (left, right, mut expected) in [
-            ("1.0", "1.0", vec![rounded]),
-            ("3.0f", "3.0f", vec![rounded]),
-            ("1.0", "2.0", vec![order, rounded]),
-            ("1.0e300", "1.0e-300", vec![order, rounded]),
-            ("2.0p113x15", "1.0p113x15", vec![order, rounded]),
+        let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let p113 = |text: &str| read_float_value(text).unwrap().unwrap();
+        let atan_two_at_p113 =
+            transcendental::angle_correctly_rounded(&p113("2.0p113x15"), &p113("1.0p113x15"))
+                .unwrap()
+                .text();
+        let half_pi = KFloat::Binary64(std::f64::consts::FRAC_PI_2).token();
+        for (left, right, mut expected, datum) in [
+            (
+                "1.0",
+                "1.0",
+                vec![rounded],
+                KFloat::Binary64(std::f64::consts::FRAC_PI_4).token(),
+            ),
+            (
+                "3.0f",
+                "3.0f",
+                vec![rounded],
+                KFloat::Binary32(f32::from_bits(0x3F49_0FDB)).token(),
+            ),
+            (
+                "1.0",
+                "2.0",
+                vec![order, rounded],
+                KFloat::Binary64(0.463_647_609_000_806_1).token(),
+            ),
+            ("1.0e300", "1.0e-300", vec![order, rounded], half_pi.clone()),
+            (
+                "2.0p113x15",
+                "1.0p113x15",
+                vec![order, rounded],
+                atan_two_at_p113,
+            ),
+            ("1.0", "0.0", vec![order, sign, rounded], half_pi.clone()),
+            ("1.0", "1.0e-400", vec![order, rounded], half_pi.clone()),
         ] {
             let arguments = [float(left), float(right)];
             let evaluation = || evaluate("FLOAT.atan2", &arguments);
@@ -7167,11 +7330,9 @@ mod tests {
             readings.sort();
             expected.sort();
             assert_eq!(readings, expected, "atan2Float({left}, {right})");
-            assert!(
-                matches!(
-                    result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ValueUncomputed { .. })
-                ),
+            assert_eq!(
+                datum_text(&result),
+                Some(datum),
                 "atan2Float({left}, {right}): {result:?}"
             );
             assert_eq!(
@@ -7180,7 +7341,7 @@ mod tests {
                 "atan2Float({left}, {right}) strict"
             );
         }
-        for (left, right) in [("0.0", "1.0"), ("1.0", "0.0"), ("-0.0", "1.0")] {
+        for (left, right) in [("0.0", "1.0"), ("1.0", "-0.0"), ("-0.0", "1.0")] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 assert_eq!(
                     in_mode(mode, || evaluate(
@@ -7199,41 +7360,107 @@ mod tests {
 
     /// `expFloat`, `sinFloat`, `cosFloat` and `atanFloat` at a finite nonzero operand are at
     /// kk:t725-float-exp-sin-cos-atan (4)'s point, row float-exp-sin-cos-atan-rounding, decided
-    /// `nearest-even`: the datum nearest the irrational real value, which krust has no evaluator
-    /// for. A default-mode run records the reading and leaves the application unevaluated, its
-    /// value existing by the row (`ValueUncomputed`); a strict run stops at the row. Moved
-    /// (cause: a8's ruling, 2026-12-02): `NotImplemented`, reading nothing. Contrasts, each
-    /// reading nothing and staying the unsupported hook: a zero operand, whose value t725 (3)
-    /// states; an infinite one; `logFloat(2.0)`, whose row float-transcendental-rounding krust
-    /// reads no point of.
+    /// `nearest-even`: the datum nearest the irrational real value. A default-mode run records
+    /// the reading and gives that datum; a strict run stops at the row. Moved (cause: lane
+    /// FLOATEVAL's correctly rounded evaluator, which computes the datum the reading states):
+    /// `ValueUncomputed`. Hand-checkable: e^1 in binary64 (0x4005BF0A8B145769), and at 1.0e-300
+    /// e^x and cos x within 1e-300 of 1, sin x and arctan x within 1e-900 (relative 1e-600) of
+    /// x, so 1.0, 1.0, 1.0e-300 and 1.0e-300. Past the evaluator's ceiling (`sinFloat` of
+    /// 1.5e30000 at p53x18, whose reduction reads pi past `MAX_REDUCTION_BITS`), the row is still
+    /// read and the value stays `ValueUncomputed`.
+    ///
+    /// `expFloat` and `cosFloat` at either zero are 1.0 of the operand's format (t725 (3)),
+    /// reading nothing. Contrasts, each reading nothing and staying the unsupported hook:
+    /// `sinFloat` and `atanFloat` at a zero, whose value t725 (3) states as the real 0, a zero
+    /// whose sign it does not state; an infinite operand; `logFloat(2.0)`, whose row
+    /// float-transcendental-rounding krust reads no point of.
     #[test]
     fn exp_sin_cos_atan_at_a_finite_nonzero_operand_read_their_rounding_row() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{NEAREST_EVEN, ParameterReading, ReadingMode};
         let point = OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING;
-        for hook in ["FLOAT.exp", "FLOAT.sin", "FLOAT.cos", "FLOAT.atan"] {
-            for operand in ["1.0", "-0.5f", "1.0e-300", "3.0p113x15"] {
+        let functions = [
+            ("FLOAT.exp", Transcendental::Exp),
+            ("FLOAT.sin", Transcendental::Sin),
+            ("FLOAT.cos", Transcendental::Cos),
+            ("FLOAT.atan", Transcendental::Atan),
+        ];
+        let binary64 = |value: f64| Some(KFloat::Binary64(value).token());
+        let hand_checked = [
+            (
+                "FLOAT.exp",
+                "1.0",
+                binary64(f64::from_bits(0x4005_BF0A_8B14_5769)),
+            ),
+            ("FLOAT.exp", "1.0e-300", binary64(1.0)),
+            ("FLOAT.cos", "1.0e-300", binary64(1.0)),
+            ("FLOAT.sin", "1.0e-300", binary64(1.0e-300)),
+            ("FLOAT.atan", "1.0e-300", binary64(1.0e-300)),
+        ];
+        for (hook, function) in functions {
+            for operand in ["1.0", "-0.5f", "1.0e-300", "3.0p113x15", "1.5e30000p53x18"] {
                 let arguments = [float(operand)];
                 let evaluation = || evaluate(hook, &arguments);
-                assert!(
-                    matches!(
-                        in_mode(ReadingMode::Default, evaluation),
-                        Ok((
-                            BuiltinResult::Unsupported(UnsupportedHookReason::ValueUncomputed {
-                                ..
-                            }),
-                            ref readings,
-                        )) if readings == &[ParameterReading::of(point, NEAREST_EVEN)]
-                    ),
+                let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+                    .unwrap_or_else(|stop| panic!("{hook}({operand}) stopped at {stop}"));
+                assert_eq!(
+                    readings,
+                    [ParameterReading::of(point, NEAREST_EVEN)],
                     "{hook}({operand})"
                 );
+                let exact = read_float_value(operand).unwrap().unwrap();
+                match transcendental::correctly_rounded(function, &exact) {
+                    Some(datum) => {
+                        assert_eq!(datum_text(&result), Some(datum.text()), "{hook}({operand})");
+                    }
+                    None => assert!(
+                        matches!(
+                            (hook, operand, &result),
+                            (
+                                "FLOAT.sin" | "FLOAT.cos",
+                                "1.5e30000p53x18",
+                                BuiltinResult::Unsupported(
+                                    UnsupportedHookReason::ValueUncomputed { .. }
+                                )
+                            )
+                        ),
+                        "{hook}({operand}): {result:?}"
+                    ),
+                }
+                if let Some((_, _, datum)) = hand_checked
+                    .iter()
+                    .find(|(of, at, _)| *of == hook && *at == operand)
+                {
+                    assert_eq!(&datum_text(&result), datum, "{hook}({operand})");
+                }
                 assert_eq!(
                     in_mode(ReadingMode::Strict, evaluation).err(),
                     Some(point),
                     "{hook}({operand}) strict"
                 );
             }
-            for operand in ["0.0", "-0.0f", "Infinity", "-Infinityf"] {
+            if matches!(hook, "FLOAT.exp" | "FLOAT.cos") {
+                for (operand, one) in [("0.0", "1.0"), ("-0.0f", "1.0f"), ("0.0p5x3", "1.0p5x3")] {
+                    let one = read_float_value(one).unwrap().unwrap().text();
+                    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                        let (result, readings) =
+                            in_mode(mode, || evaluate(hook, &[float(operand)])).unwrap_or_else(
+                                |stop| panic!("{hook}({operand}) stopped at {stop}"),
+                            );
+                        assert_eq!(
+                            (datum_text(&result), readings),
+                            (Some(one.clone()), vec![]),
+                            "{hook}({operand}) {mode:?}"
+                        );
+                    }
+                }
+            }
+            let zeros: &[&str] = if matches!(hook, "FLOAT.exp" | "FLOAT.cos") {
+                &[]
+            } else {
+                &["0.0", "-0.0f"]
+            };
+            for operand in zeros.iter().chain(&["Infinity", "-Infinityf"]) {
                 for mode in [ReadingMode::Default, ReadingMode::Strict] {
                     assert_eq!(
                         in_mode(mode, || evaluate(hook, &[float(operand)])),

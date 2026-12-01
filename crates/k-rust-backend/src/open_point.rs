@@ -1403,10 +1403,12 @@ pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 ///   at an irrational angle is the datum of the operands' format nearest it.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 /// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
-/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
-/// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
-#[cfg(test)]
+/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`, the first
+/// operand the ordinate.
 pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
+/// kk:t532-float-atan2's reading `abscissa-first`, of atan2-argument-order: `atan2Float(X, Y)`
+/// is the angle of the point `(X, Y)`, the first operand the abscissa.
+pub(crate) const ABSCISSA_FIRST: &str = "abscissa-first";
 /// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
 /// four has the one value its total declaration gives, which no sentence names.
 pub(crate) const UNNAMED: &str = "unnamed";
@@ -3361,9 +3363,9 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
 ) -> Option<OpenPoint> {
-    count.readings().find_map(|reading| {
-        (value_count_answer(reading) == Answer::Open).then(|| reading.point())
-    })
+    count
+        .readings()
+        .find_map(|reading| (value_count_answer(reading) == Answer::Open).then(|| reading.point()))
 }
 
 thread_local! {
@@ -4304,7 +4306,10 @@ mod tests {
                 assert_eq!(facts(false, true, true, functional), None);
             }
             assert_eq!(facts(true, constructor, false, true), Some(FunctionalAxiom));
-            assert_eq!(facts(true, constructor, false, false), Some(ConstructorOneValue));
+            assert_eq!(
+                facts(true, constructor, false, false),
+                Some(ConstructorOneValue)
+            );
         }
         assert_eq!(facts(false, true, false, true), Some(FunctionalAxiom));
         assert_eq!(facts(false, true, false, false), Some(ConstructorOneValue));

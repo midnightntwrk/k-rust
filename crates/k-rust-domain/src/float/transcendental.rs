@@ -45,7 +45,7 @@ pub const MAX_WORKING_BITS: u64 = 1 << 14;
 /// format with a very wide exponent range), no datum is given.
 pub const MAX_REDUCTION_BITS: u64 = 1 << 16;
 
-/// The one-operand functions of FLOAT this module rounds correctly.
+/// The functions of FLOAT this module rounds correctly.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Transcendental {
     /// `expFloat`: e^x.
@@ -56,11 +56,30 @@ pub enum Transcendental {
     Cos,
     /// `atanFloat`: arctan x, in `(-pi/2, pi/2)`.
     Atan,
+    /// `atan2Float`'s angle of a point, of the operands `[ordinate, abscissa]` (which operand of
+    /// the hook is which is the caller's, row atan2-argument-order).
+    Angle,
+}
+
+/// The one entry point: the datum of the operands' format nearest the real value `function`
+/// names at `operands` (one operand, or `[ordinate, abscissa]` for [`Transcendental::Angle`]),
+/// as [`correctly_rounded`] and [`angle_correctly_rounded`] say; `None` at another number of
+/// operands, at the operands those leave out, and past the ceiling.
+pub fn nearest_datum(function: Transcendental, operands: &[FloatValue]) -> Option<FloatValue> {
+    match (function, operands) {
+        (Transcendental::Angle, [ordinate, abscissa]) => {
+            angle_correctly_rounded(ordinate, abscissa)
+        }
+        (Transcendental::Angle, _) => None,
+        (_, [operand]) => correctly_rounded(function, operand),
+        _ => None,
+    }
 }
 
 /// The datum of `operand`'s format nearest `function` at `operand`, a finite nonzero value of a
-/// format whose fields are at least 2. `None` at any other operand, and where the evaluation
-/// passes its ceiling or the result's text its bound.
+/// format whose fields are at least 2. `None` at any other operand, at
+/// [`Transcendental::Angle`], and where the evaluation passes its ceiling or the result's text
+/// its bound.
 pub fn correctly_rounded(function: Transcendental, operand: &FloatValue) -> Option<FloatValue> {
     correctly_rounded_counting(function, operand).0
 }
@@ -79,7 +98,7 @@ pub(crate) fn correctly_rounded_counting(
     function: Transcendental,
     operand: &FloatValue,
 ) -> (Option<FloatValue>, u32) {
-    let Some(x) = finite_nonzero(operand) else {
+    let Some(x) = finite_nonzero(operand).filter(|_| function != Transcendental::Angle) else {
         return (None, 0);
     };
     let format = &operand.format;
@@ -100,6 +119,7 @@ pub(crate) fn correctly_rounded_counting(
                 magnitude
             })
         }
+        Transcendental::Angle => None,
     })
 }
 

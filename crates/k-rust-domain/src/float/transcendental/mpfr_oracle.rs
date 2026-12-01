@@ -86,6 +86,7 @@ fn mpfr(function: Transcendental, operand: &FloatValue) -> FloatValue {
         Transcendental::Sin => Float::with_val_round(precision, x.sin_ref(), Round::Nearest),
         Transcendental::Cos => Float::with_val_round(precision, x.cos_ref(), Round::Nearest),
         Transcendental::Atan => Float::with_val_round(precision, x.atan_ref(), Round::Nearest),
+        Transcendental::Angle => panic!("one operand"),
     };
     into_format(value, direction, &operand.format)
 }
