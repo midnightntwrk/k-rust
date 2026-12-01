@@ -690,21 +690,23 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                     .cloned()
                     .partition(|entry| {
                         entry["mark"] == "result-sort-hook"
-                            && free_left_anywhere
-                                .iter()
-                                .any(|symbol| entry["symbol"] == symbol.as_str())
+                            && entry["reason"]
+                                .as_str()
+                                .unwrap()
+                                .starts_with("anywhere symbol ")
                     });
                 if let Some(at_hooked) = &free_left_at_hooked {
                     assert_eq!(&json!(other_left), &json!(at_hooked), "{id}");
+                    for entry in &anywhere_at_hooked {
+                        assert!(
+                            free_left_anywhere
+                                .iter()
+                                .any(|symbol| entry["symbol"] == symbol.as_str()),
+                            "{id}: {entry}"
+                        );
+                    }
                 }
                 for entry in &anywhere_at_hooked {
-                    assert!(
-                        entry["reason"]
-                            .as_str()
-                            .unwrap()
-                            .starts_with("anywhere symbol "),
-                        "{id}: {entry}"
-                    );
                     anywhere_left.push(format!("{id} {}", entry["symbol"]));
                 }
                 let applied = result["applied"].as_array().unwrap();

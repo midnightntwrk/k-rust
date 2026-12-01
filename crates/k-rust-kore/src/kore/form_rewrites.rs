@@ -542,7 +542,8 @@ pub struct ConstructorMarked {
 /// One symbol declaration [`mark_free_constructors`] found unmarked and left as it is: either a
 /// mark of its own shows its applications are evaluated, so it is no free constructor, or its
 /// result sort carries a sort hook, where the hypothesis would make it a generator of a sort whose
-/// elements the hook already fixes.
+/// elements the hook already fixes. [`kompile_shape`] reports the latter kind too, and also an
+/// anywhere symbol at such a sort, whose constructor axioms would make it a generator likewise.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SymbolLeft {
     /// The module holding the declaration.
@@ -561,7 +562,9 @@ pub struct SymbolLeft {
 }
 
 /// The [`SymbolLeft::mark`] of a declaration that would otherwise be marked a constructor whose
-/// result sort carries a `hook` attribute ([`mark_free_constructors`], [`kompile_shape`]).
+/// result sort carries a `hook` attribute ([`mark_free_constructors`], [`kompile_shape`]), or of
+/// an anywhere symbol at such a sort that [`kompile_shape`] would otherwise give a constructor's
+/// axioms.
 pub const RESULT_SORT_HOOK: &str = "result-sort-hook";
 
 /// Each sort whose declaration, in any module of `definition`, carries a `hook` attribute, with
@@ -1290,7 +1293,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             });
         }
         // An anywhere symbol declared as kompile declares one gets a constructor's axioms and no
-        // constructor mark; one declared otherwise is refused.
+        // constructor mark, except at a hooked sort, where it is left; one declared otherwise is
+        // refused.
         let anywhere = attribute(attributes, ANYWHERE).is_some();
         if anywhere && !is_kompile_anywhere(*hooked, attributes) {
             return Err(FormRewriteError::Refused {
@@ -5460,12 +5464,14 @@ endmodule []
     /// overload equation is kept as the text writes it, and with no no-confusion axiom between
     /// `sumEE` and `sumEI` none contradicts it. An equation of `sumEE`'s applications that is no
     /// overload equation is accepted where the other operand is a symbol left too, and refused
-    /// where it is a constructor, the only difference.
+    /// where it is a constructor, the only difference. The same text with `SortE`'s hook dropped,
+    /// the only difference, shapes `sumEE` and reports the overload contradicting its no-confusion
+    /// axiom with `sumEI`.
     #[test]
     fn an_anywhere_symbol_at_a_hooked_sort_keeps_its_overload_equation_and_contradicts_nothing() {
-        let family = |constant: &str| {
+        let family_at = |sort_attributes: &str, constant: &str| {
             format!(
-                "  sort SortE{{}} [hook{{}}(\"LIST.List\")]\n  sort SortV{{}} []\n  \
+                "  sort SortE{{}} [{sort_attributes}]\n  sort SortV{{}} []\n  \
                  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]\n  \
                  symbol Lblv{{}}() : SortV{{}} []\n  \
                  symbol LblsumEE{{}}(SortE{{}}, SortE{{}}) : SortE{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]\n  \
@@ -5475,6 +5481,7 @@ endmodule []
                  axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, inj{{SortV{{}}, SortE{{}}}}(K1:SortV{{}})), LblsumEI{{}}(K0:SortE{{}}, K1:SortV{{}})) [symbol-overload{{}}(LblsumEE{{}}(), LblsumEI{{}}())]\n"
             )
         };
+        let family = |constant: &str| family_at("hook{}(\"LIST.List\")", constant);
         let text = module(&family(""));
         let result = shaped(&text);
         let left: Vec<_> = result
@@ -5502,6 +5509,20 @@ endmodule []
         let again = shaped(&result.text);
         assert_eq!(again.text, result.text);
         assert!(again.contradictions.is_empty());
+
+        let hookless = shaped(&module(&family_at("", "")));
+        assert!(hookless.left.is_empty());
+        assert_eq!(
+            hookless.contradictions,
+            [ShapeContradiction {
+                module: "M".to_owned(),
+                sentence: 8,
+                symbol: "LblsumEE".to_owned(),
+                other: "LblsumEI".to_owned(),
+                sort: "SortE{}".to_owned(),
+                kind: "overload-vs-no-confusion",
+            }]
+        );
 
         let equated = |constant: &str| {
             kompile_shape(&module(&format!(
