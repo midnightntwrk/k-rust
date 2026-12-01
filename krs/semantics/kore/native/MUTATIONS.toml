@@ -4965,16 +4965,16 @@ misunderstanding = "%Float's ruled domain is read without its nonzero divisor, t
   replace = '''rule fGapDom(fgRem, _, _) => true'''
 
 [[mutation]]
-id = "t537-denominator-sign-unchecked"
-misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator, 1 and -2 taken for the rational -1/2, though Rat2Float's equations apply the hook at RAT's canonical form only (rat.md:227-228), whose denominator is positive, and kk:t537-rat2float-nearest gives the hook its value there alone. The edits are at fR2f's two fldHost rules (kore.k, FLOATHOST). native/controls/c1567-float-rat2float-negative-denominator kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT at r2f(1, -2, 53, 11) (krust krun of the mutant's own kcompile)"
+id = "t827-canonical-denominator-only-taken"
+misunderstanding = "#Rat2Float is read as stated at RAT's canonical pairs alone, the pairs Rat2Float's equations pass (rat.md:227-228), whose denominator is positive, so a negative denominator is a point no entry rules, the reading kk:t827-rat2float-nonpositive-denominator (3) rejects: RAT's pair stands for the quotient of its two integers (rat.md:8-9, 100) at every nonzero denominator, and the equations tell where RAT applies the hook, not what it is elsewhere. The edits are at rule t827-rat2float-nonzero-denominator and its zero-denominator sibling (kore.k, FLOATSUP), restoring the positive-denominator domain FLOATHOST read (formerly mutation t537-denominator-sign-unchecked, the other way round). Expected killer native/controls/c1567-float-rat2float-negative-denominator, end c(-0.5): taken, KK-WAVE0-S2-FLOAT-POINT-UNREAD; under kore.k the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT, a ticket too, so no kill yet (a8's OVERASK). Survivor, needs killer: c1567 kills it by value once kore.k applies FLOAT.rat2float on the host (the krust-side host lane), where kore.k gives -0.5 and the mutant the ticket"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0'''
-  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0'''
+  find = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0'''
+  replace = '''rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
-  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
 
 [[mutation]]
 id = "t454-mint-instance-unread"

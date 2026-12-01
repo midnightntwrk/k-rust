@@ -1197,10 +1197,10 @@ reason = "t826 (settled) makes F ^Float G at a negative base and a positive inte
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1567-float-rat2float-negative-denominator/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\"))" } }] }
 cites = "kk:t827-rat2float-nonpositive-denominator"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at the pair's quotient: 1 / -2 is -1/2, the end c(-0.5); kore.k's fR2f admits a positive denominator only, so it answers the unread-point ticket; then the host ticket of FLOAT.rat2float until krust evaluates it"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+reason = "t827 (settled) makes #Rat2Float at a nonzero denominator Rat2Float at the pair's quotient: 1 / -2 is -1/2, the end c(-0.5); since FLOATSUP kore.k's fR2f reads that domain (rule t827-rat2float-nonzero-denominator) and answers #Rat2Float's host ticket there, as at a positive denominator, until kore.k applies FLOAT.rat2float on its host"
 
 [[waiver]]
 check = "expectation"

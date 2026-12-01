@@ -705,7 +705,7 @@ t522-far-degree-rounded-one = ["hooks"]
 t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
-t537-denominator-sign-unchecked = ["hooks"]
+t827-canonical-denominator-only-taken = ["hooks"]
 # FLOATHOSTK (kore.k, fPowAt): ^Float applied on the host where t535 and t826 state the power; the
 # reversal of t535's step (2) that t535 (4) names (the right operand the base).
 t535-right-operand-base-taken = ["hooks"]

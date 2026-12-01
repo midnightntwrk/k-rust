@@ -20091,8 +20091,9 @@ module KORE-NATIVE
   // where the power is a datum (fPowAt), %Float at two
   // finite data of one format, the divisor nonzero (kk:t536-float-rem-non-tie; at a tie the even
   // quotient, kk:t146-float-rem-tie, settled, a tie not told apart here yet, its answer the host ticket
-  // too), #Rat2Float at a positive denominator and a format the host computes
-  // (kk:t537-rat2float-nearest): the hook's host ticket there (%Float's and #Rat2Float's). Elsewhere ticketFloatPointUnread (two
+  // too), #Rat2Float at a nonzero denominator and a format the host computes
+  // (kk:t537-rat2float-nearest at the pair's quotient, kk:t827-rat2float-nonpositive-denominator):
+  // the hook's host ticket there (%Float's and #Rat2Float's). Elsewhere ticketFloatPointUnread (two
   // formats, which kk:t145-float-arith-two-formats's decided some-value rules at ^Float and %Float, not
   // read here yet; a value outside the domain, %Float's points there kk:t809-float-rem-special-operands's,
   // unsettled; a nonpositive field, which t442 rules at its four Int-field operations and not at
@@ -20206,8 +20207,16 @@ module KORE-NATIVE
   rule fIsqrt(I) => 0 requires I <Int 1
   rule fIsqrtN(I, X) => fIsqrtN(I, (X +Int I /Int X) /Int 2) requires (X +Int I /Int X) /Int 2 <Int X
   rule fIsqrtN(I, X) => X requires notBool ((X +Int I /Int X) /Int 2 <Int X)
-  rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0
-  rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0
+  // #Rat2Float at a nonzero denominator (FLOATSUP): kk:t827-rat2float-nonpositive-denominator
+  // (settled) states the hook at every nonzero denominator Rat2Float at the pair's quotient, a
+  // negative denominator and a pair not in lowest terms included (RAT's pair stands for the quotient
+  // of its two integers, rat.md:8-9, 100), so its domain is t537's at that rational: the host's
+  // value, whose host ticket is answered here as at a positive denominator. At a zero denominator no
+  // rational is the quotient and no entry rules the hook (t827 (7)): ticketFloatPointUnread. Rule
+  // t827-rat2float-nonzero-denominator; its alternative, the canonical pairs alone
+  // (t827-canonical-denominator-only-taken).
+  rule [t827-rat2float-nonzero-denominator]: fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0
+  rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0
   rule fR2f(fldTk(T), _) => hTicket(T)
   rule fR2f(fldNone, _) => hTicket(ticketFloatPointUnread())
   // (^Float's host ticket, KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, is retired by FLOATHOSTK: its host
