@@ -3713,6 +3713,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
         OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING,
+        OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
         OpenPoint::ATAN2_ARGUMENT_ORDER,
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
