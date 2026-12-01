@@ -3095,6 +3095,263 @@ fn irrational_angle_rows(
     rows
 }
 
+/// Why the declaration alone constrains `atan2Float` at a zero of negative sign beside a
+/// positive operand.
+const UNRULED_ZERO: &str = "atan2Float at a zero of negative sign beside a positive operand, which \
+                            kk:t532-float-atan2 (6) leaves unruled";
+
+/// Rows an answer rests on, each with the reading its parameter's choice takes, in the order
+/// they are read.
+type Rows = Vec<(OpenPoint, Option<&'static str>)>;
+
+/// Where [`beside_a_zero`] puts `atan2Float` at a zero beside a positive finite operand of one
+/// format, under the readings its rows take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BesideAZero {
+    /// The zero is the ordinate: the angle is 0, a zero of the format whose sign no sentence
+    /// states (kk:t532-float-atan2 (4), its reading's answer; kk:t247-float-round-integral (4)).
+    Zero,
+    /// The zero is the abscissa: the angle is pi/2, irrational, point irrational-angle's (t532
+    /// (3a)).
+    RightAngle,
+    /// The zero is of negative sign, which t532 (6) leaves unruled: the declaration's reading.
+    Unruled,
+    /// A row the answer rests on takes no reading that names it (`rest` of
+    /// float-zero-literal-sign, or none in a strict run): nothing is stated.
+    Unstated,
+}
+
+/// `atan2Float` at `left` and `right`, the values of `arguments`, where one is a zero and the
+/// other a positive finite value of the same format: where it is, beside the rows it rests on,
+/// each with the reading its parameter's choice takes, in the order they are read. `None` at
+/// every other pair.
+///
+/// - The zero's sign. kk:t532-float-atan2 (6) rules no zero operand of negative sign. A token of
+///   value 0 names one of its format's zeros, and kk:t290-float-literal-neg-zero leaves open
+///   which (float-zero-literal-sign): `written-sign` names the zero of the written sign, `rest`
+///   names neither, and then nothing is stated. A zero no token writes is the datum read.
+/// - At a zero of negative sign only the declaration constrains the application: function and
+///   not total, kk:t468-rand-uuid-results's point (its row is read, last); declared `total`,
+///   its one unnamed value, reading no row.
+/// - At the positive zero the coordinates are as atan2-argument-order assigns them (t532 (4)):
+///   the zero the ordinate gives the angle 0, the zero the abscissa pi/2, whose value is row
+///   float-atan2-irrational-rounding's (read last).
+fn beside_a_zero(
+    left: &FloatValue,
+    right: &FloatValue,
+    arguments: &[Term],
+) -> Option<(BesideAZero, Rows)> {
+    use crate::open_point::{ABSCISSA_FIRST, ORDINATE_FIRST, WRITTEN_SIGN, chosen_reading};
+    let positive = |value: &FloatValue| {
+        !value.zero() && !value.sign_negative() && !value.infinite() && !value.not_a_number()
+    };
+    let at = match (left.zero(), right.zero()) {
+        (true, false) if positive(right) => 0,
+        (false, true) if positive(left) => 1,
+        _ => return None,
+    };
+    if !left.same_format(right) {
+        return None;
+    }
+    let zero = if at == 0 { left } else { right };
+    let mut rows = Vec::new();
+    let negative = if zero_token(&arguments[at]) {
+        let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        let reading = chosen_reading(point, false);
+        rows.push((point, reading));
+        (reading == Some(WRITTEN_SIGN)).then(|| zero.sign_negative())
+    } else {
+        Some(zero.sign_negative())
+    };
+    let Some(negative) = negative else {
+        return Some((BesideAZero::Unstated, rows));
+    };
+    if negative {
+        if !super::declared_total() {
+            let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+            rows.push((point, chosen_reading(point, false)));
+        }
+        return Some((BesideAZero::Unruled, rows));
+    }
+    let order = OpenPoint::ATAN2_ARGUMENT_ORDER;
+    let reading = chosen_reading(order, false);
+    rows.push((order, reading));
+    let zero_is_ordinate = match reading {
+        Some(ORDINATE_FIRST) => at == 0,
+        Some(ABSCISSA_FIRST) => at == 1,
+        _ => return Some((BesideAZero::Unstated, rows)),
+    };
+    if zero_is_ordinate {
+        return Some((BesideAZero::Zero, rows));
+    }
+    let rounding = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
+    rows.push((rounding, chosen_reading(rounding, false)));
+    Some((BesideAZero::RightAngle, rows))
+}
+
+/// The outcome of `hook` where its value is a zero of its operands' format whose sign no
+/// sentence states: one datum of the two, which the text names neither of, and no open point
+/// (SCHEMA.md 2.3, "A value the text names none of"). The application is left unevaluated as
+/// that value, defined, its arguments being data the evaluator read (as at
+/// [`min_max_one_format`]), and [`some_zero`] keeps the facts the text states of it.
+fn zero_of_unstated_sign(hook: &str) -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail: format!(
+            "{hook} is here a zero of its operands' Float format whose sign no sentence states"
+        ),
+        defined: true,
+        defined_at_defined_arguments: true,
+        point: None,
+    })
+}
+
+/// A zero some sentence states an application to be while naming not every fact of it: the term
+/// stays the application (SCHEMA.md 2.3, "A value the text names none of"), and the facts stated
+/// are kept beside it, as [`SomeNan`] keeps a NaN's. Its value is 0, so every comparison with it
+/// is decided as with either zero (`0.0 ==Float -0.0`, domains.md:1636-1638;
+/// kk:t144-float-comparisons), and `isNaN` of it is false; its sign is stated by no sentence, so
+/// `signFloat` of it is not answered, and nothing else reads it. Where the facts hold only
+/// under the readings taken at a point, a step that uses them reads `readings` at `point`
+/// (`super::at_open_points`); where a settled entry states them (`point` `None`), it reads
+/// nothing.
+///
+/// - `minFloat` and `maxFloat` of a format's two zeros: a zero of that format, sign unstated
+///   (kk:t814-float-max-min-zero (4)), reading nothing.
+/// - `atan2Float` at the positive zero, the ordinate, beside a positive finite operand of one
+///   format: a zero of that format, sign unstated, under the readings [`beside_a_zero`] takes.
+struct SomeZero {
+    point: Option<OpenPoint>,
+    readings: Vec<(OpenPoint, Option<&'static str>)>,
+}
+
+impl SomeZero {
+    /// `answer`, a fact of this zero, at the readings it rests on, held by `at`.
+    fn read(&self, at: &Term, answer: BuiltinResult) -> HookResult<BuiltinResult> {
+        match self.point {
+            None => Ok(answer),
+            Some(point) => super::at_open_points(point, &self.readings, at, || {
+                Some(super::Stated::Answer(answer))
+            }),
+        }
+    }
+}
+
+/// The [`SomeZero`] `term` is, if any. `None` for every other term, a zero datum included (a
+/// token names its datum, as float-zero-literal-sign reads it).
+fn some_zero(term: &Term) -> HookResult<Option<SomeZero>> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return Ok(None);
+    };
+    let Some(hook) = symbol.attributes.hook.as_deref() else {
+        return Ok(None);
+    };
+    if !matches!(hook, "FLOAT.min" | "FLOAT.max" | "FLOAT.atan2") || arguments.len() != 2 {
+        return Ok(None);
+    }
+    let Some((left, right)) = read_operands(hook, arguments)? else {
+        return Ok(None);
+    };
+    let (Some(left), Some(right)) = (left.exact(), right.exact()) else {
+        return Ok(None);
+    };
+    if hook != "FLOAT.atan2" {
+        return Ok(opposite_zeros(&left, &right).then(|| SomeZero {
+            point: None,
+            readings: Vec::new(),
+        }));
+    }
+    Ok(match beside_a_zero(&left, &right, arguments) {
+        Some((BesideAZero::Zero, readings)) => Some(SomeZero {
+            point: Some(OpenPoint::ATAN2_ARGUMENT_ORDER),
+            readings,
+        }),
+        _ => None,
+    })
+}
+
+/// A comparison (`hook`, `comparison`) with a [`SomeZero`] operand, beside another or a Float
+/// datum the evaluator reads exactly: the comparison of 0 with the other value, which holds
+/// whichever zero the operand is, both being of value 0 (domains.md:1636-1638), read at the
+/// readings the zeros rest on, and at float-infinity-token-order beside an infinity token
+/// ([`compared`]). `None` where neither operand is one, or the other is no datum read exactly.
+fn compared_with_some_zero(
+    hook: &str,
+    arguments: &[Term],
+    comparison: Comparison,
+) -> HookResult<Option<BuiltinResult>> {
+    expect_arity(hook, arguments, 2)?;
+    let zeros = [some_zero(&arguments[0])?, some_zero(&arguments[1])?];
+    let datum = |at: usize| -> HookResult<Option<FloatValue>> {
+        Ok(read_float(hook, &arguments[at])?.and_then(|operand| operand.exact()))
+    };
+    let answer = match &zeros {
+        [None, None] => return Ok(None),
+        [Some(_), Some(_)] => {
+            BuiltinResult::Value(bool_term(holds(Some(Ordering::Equal), comparison)))
+        }
+        [Some(_), None] => {
+            let Some(right) = datum(1)? else {
+                return Ok(None);
+            };
+            let left = right.zero_of(false);
+            compared(
+                arguments,
+                &left,
+                &right,
+                holds(left.order(&right), comparison),
+                comparison,
+            )?
+        }
+        [None, Some(_)] => {
+            let Some(left) = datum(0)? else {
+                return Ok(None);
+            };
+            let right = left.zero_of(false);
+            compared(
+                arguments,
+                &left,
+                &right,
+                holds(left.order(&right), comparison),
+                comparison,
+            )?
+        }
+    };
+    let mut readings = Vec::new();
+    let mut at = None;
+    for (zero, argument) in zeros.iter().zip(arguments) {
+        if let Some(zero) = zero {
+            readings.extend(zero.readings.iter().copied());
+            if let Some(point) = zero.point {
+                at.get_or_insert((point, argument));
+            }
+        }
+    }
+    match at {
+        None => Ok(Some(answer)),
+        Some((point, at)) => SomeZero {
+            point: Some(point),
+            readings,
+        }
+        .read(at, answer)
+        .map(Some),
+    }
+}
+
+/// Whether `comparison` holds of two values in the order `order`, `None` where they are
+/// unordered (a NaN among them).
+fn holds(order: Option<Ordering>, comparison: Comparison) -> bool {
+    order.is_some_and(|order| match comparison {
+        Comparison::Less => order == Ordering::Less,
+        Comparison::LessEqual => order != Ordering::Greater,
+        Comparison::Greater => order == Ordering::Greater,
+        Comparison::GreaterEqual => order != Ordering::Less,
+        Comparison::Equal => order == Ordering::Equal,
+    })
+}
+
 /// `atan2Float` (`hook`) applied to `arguments`. The backend computes no arctangent; what it
 /// reads is where kk:t532-float-atan2 and its rows put the application.
 ///
@@ -3109,17 +3366,20 @@ fn irrational_angle_rows(
 ///   two, and row atan2-argument-order is read beside it ([`irrational_angle_rows`]). A
 ///   default-mode run records them and leaves the application unevaluated, its value existing by
 ///   the rounding row (`ValueUncomputed`); a strict run stops.
-/// - A zero operand beside a positive one: the angle is 0 or pi/2 as argument-order assigns the
-///   coordinates, and whether t532 (6)'s zero of negative sign is met rests on which zero the
-///   zero token names (float-zero-literal-sign), which this evaluator does not read there: the
-///   unsupported hook, reading nothing.
+/// - A zero operand beside a positive one, at one format: the rows [`beside_a_zero`] names.
+///   Where the angle is 0 (the zero the ordinate), the value is a zero of the operands' format
+///   whose sign no sentence states (t532 (4); kk:t247-float-round-integral (4)): one datum of
+///   the two, no open point of its own, so the application is left unevaluated, defined, and
+///   kept as a [`SomeZero`]. Where it is pi/2, row float-atan2-irrational-rounding's value
+///   ([`irrational_value`]); at a zero of negative sign, which t532 (6) leaves unruled, the
+///   declaration's reading.
 ///
 /// At two operands of different formats (kk:t145-float-arith-two-formats names the hook) the
 /// application reads float-arith-mixed-formats first and then the same rows at their values
 /// ([`at_two_formats`]): unruled at one format, the declaration's reading
 /// ([`declaration_reading_at_two_formats`]); at two positive operands the rounding rows, under
 /// `nearest-even` a value of a format the text does not name, which needs no arctangent
-/// computed; beside a zero operand, nothing is claimed.
+/// computed; beside a zero operand, nothing is claimed (the unsupported hook).
 fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let not_implemented = || {
         Ok(BuiltinResult::Unsupported(
@@ -3195,8 +3455,50 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         );
     }
     if left_value.zero() || right_value.zero() {
-        // A zero beside a positive operand: the zero token's sign is not read here.
-        return not_implemented();
+        // A zero beside a positive operand. At two formats nothing is claimed.
+        if two_formats {
+            return not_implemented();
+        }
+        let Some((angle, rows)) = beside_a_zero(&left_value, &right_value, arguments) else {
+            return not_implemented();
+        };
+        let at = &arguments[usize::from(!left_value.zero())];
+        let last = rows.last().map(|(point, _)| *point);
+        return match (angle, last) {
+            (BesideAZero::Zero, _) => {
+                super::at_open_points(OpenPoint::ATAN2_ARGUMENT_ORDER, &rows, at, || {
+                    Some(super::Stated::Answer(zero_of_unstated_sign(hook)))
+                })
+            }
+            (BesideAZero::RightAngle, _) => irrational_value(
+                OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
+                &rows,
+                at,
+                "atan2Float at a positive zero and a positive finite operand of one format, \
+                 whose angle is pi/2 under the order taken, is the datum of the operands' \
+                 format nearest it under float-atan2-irrational-rounding's reading nearest-even",
+            ),
+            (BesideAZero::Unruled, Some(point)) if point != OpenPoint::FLOAT_ZERO_LITERAL_SIGN => {
+                // The zero is of negative sign, as its token reads under `written-sign` or as
+                // computed: only the declaration constrains the application, function and not
+                // total, kk:t468-rand-uuid-results's point (the last row), whose `rest` states
+                // nothing.
+                super::at_open_points(point, &rows, at, || None)
+            }
+            (BesideAZero::Unruled, None) => super::declaration_reading(at, UNRULED_ZERO),
+            (BesideAZero::Unruled, Some(_)) => {
+                // Declared total: the declaration's one unnamed value, which reads no row; the
+                // token's sign is read to reach it.
+                let answer = super::declaration_reading(at, UNRULED_ZERO)?;
+                super::at_open_points(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, &rows, at, || {
+                    Some(super::Stated::Answer(answer))
+                })
+            }
+            (BesideAZero::Unstated, Some(point)) => {
+                super::at_open_points(point, &rows, at, || None)
+            }
+            (BesideAZero::Unstated, None) => not_implemented(),
+        };
     }
     // Two positive finite operands: an irrational angle under both orders (t532 (3a)).
     let rows = irrational_angle_rows(&left_value, &right_value);
@@ -4405,6 +4707,9 @@ fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult
     if let Some(answer) = compared_with_some_nan(hook, arguments)? {
         return Ok(answer);
     }
+    if let Some(answer) = compared_with_some_zero(hook, arguments, comparison)? {
+        return Ok(answer);
+    }
     let Some((left, right)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -4420,14 +4725,7 @@ fn compare(hook: &str, arguments: &[Term], comparison: Comparison) -> HookResult
                 &right.format(),
             ));
         };
-        let order = left.compare(&right);
-        let holds = order.is_some_and(|order| match comparison {
-            Comparison::Less => order == Ordering::Less,
-            Comparison::LessEqual => order != Ordering::Greater,
-            Comparison::Greater => order == Ordering::Greater,
-            Comparison::GreaterEqual => order != Ordering::Less,
-            Comparison::Equal => order == Ordering::Equal,
-        });
+        let holds = holds(left.compare(&right), comparison);
         return compared(arguments, &left, &right, holds, comparison);
     };
     let (left, right) = (*left, *right);
@@ -4481,6 +4779,10 @@ fn is_nan(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return super::at_open_points(nan.point, &nan.readings, &arguments[0], || {
             Some(super::Stated::Answer(BuiltinResult::Value(bool_term(true))))
         });
+    }
+    // A zero whose other facts are unnamed is no NaN.
+    if let Some(zero) = some_zero(&arguments[0])? {
+        return zero.read(&arguments[0], BuiltinResult::Value(bool_term(false)));
     }
     let infinite = match read_float(hook, &arguments[0])? {
         Some(Operand::Computed(value)) => value.as_f64().is_infinite(),
@@ -6077,8 +6379,8 @@ mod tests {
                 "atan2Float({left}, {right}) strict"
             );
         }
-        // Nothing claimed, nothing read: a zero beside a positive operand, whose token's sign
-        // this evaluator does not read.
+        // Nothing claimed, nothing read: a zero beside a positive operand at two formats (at
+        // one format, `arctangent_beside_a_zero_reads_the_order_and_the_zero_sign`).
         let arguments = [float("0.0f"), float("1.0")];
         assert_eq!(
             in_mode(ReadingMode::Strict, || evaluate("FLOAT.atan2", &arguments)),
@@ -7143,7 +7445,8 @@ mod tests {
     /// (`ValueUncomputed`); a strict run stops at the rounding row. Moved (cause: a8's ruling,
     /// 2026-12-02): `NotImplemented`, reading nothing. Contrasts: `atan2Float(1.0, 1.0)`, pi/4
     /// under both orders, reads no order; `atan2Float(0.0, 1.0)`, whose angle rests on the zero
-    /// token's sign as well as on the order, stays the unsupported hook, reading nothing; and
+    /// token's sign as well as on the order
+    /// (`arctangent_beside_a_zero_reads_the_order_and_the_zero_sign`); and
     /// `atan2Float(-1.0, 1.0)` is unruled, the declaration's reading
     /// (`arctangent_where_t532_rules_nothing_takes_the_declaration_reading`).
     #[test]
@@ -7180,21 +7483,166 @@ mod tests {
                 "atan2Float({left}, {right}) strict"
             );
         }
-        for (left, right) in [("0.0", "1.0"), ("1.0", "0.0"), ("-0.0", "1.0")] {
-            for mode in [ReadingMode::Default, ReadingMode::Strict] {
-                assert_eq!(
-                    in_mode(mode, || evaluate(
-                        "FLOAT.atan2",
-                        &[float(left), float(right)]
-                    )),
-                    Ok((
-                        BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented),
-                        vec![]
-                    )),
-                    "atan2Float({left}, {right}) {mode:?}"
-                );
-            }
+    }
+
+    /// `atan2Float` at a zero beside a positive finite operand of one format
+    /// (kk:t532-float-atan2 (4); a8's ruling FLOATROWS f1, 2026-12-02). Moved (cause: that
+    /// ruling): `NotImplemented`, reading nothing. A default-mode run reads which zero the token
+    /// names (float-zero-literal-sign, `written-sign`: t532 (6) rules no zero of negative sign)
+    /// and which operand is the ordinate (atan2-argument-order, `ordinate-first`):
+    /// `atan2Float(0.0, 1.0)` is the angle 0, a zero of binary64 whose sign no sentence states,
+    /// left unevaluated, defined, no point of its own; `atan2Float(1.0, 0.0)` is pi/2, read at
+    /// float-atan2-irrational-rounding too (`ValueUncomputed`). The contrast where the zero's
+    /// sign is written negative, `atan2Float(-0.0, 1.0)`, is unruled: the declaration's reading,
+    /// kk:t468-rand-uuid-results' `rest`, definedness unknown. A strict run stops at each.
+    #[test]
+    fn arctangent_beside_a_zero_reads_the_order_and_the_zero_sign() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            NEAREST_EVEN, ORDINATE_FIRST, ParameterReading, REST, ReadingMode, WRITTEN_SIGN,
+        };
+        let of = ParameterReading::of;
+        let sign = of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let order = of(OpenPoint::ATAN2_ARGUMENT_ORDER, ORDINATE_FIRST);
+        let rounding = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
+        let rounded = of(rounding, NEAREST_EVEN);
+        let declaration = OpenPoint::RANDOM_AND_UUID_RESULTS;
+        let unruled = of(declaration, REST);
+        for (left, right, mut expected, halt) in [
+            (
+                "0.0",
+                "1.0",
+                vec![sign, order],
+                OpenPoint::ATAN2_ARGUMENT_ORDER,
+            ),
+            (
+                "0.0f",
+                "2.5f",
+                vec![sign, order],
+                OpenPoint::ATAN2_ARGUMENT_ORDER,
+            ),
+            ("1.0", "0.0", vec![sign, order, rounded], rounding),
+            ("-0.0", "1.0", vec![sign, unruled], declaration),
+        ] {
+            let arguments = [float(left), float(right)];
+            let evaluation = || evaluate("FLOAT.atan2", &arguments);
+            let (result, mut readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("atan2Float({left}, {right}) stopped at {stop}"));
+            readings.sort();
+            expected.sort();
+            assert_eq!(readings, expected, "atan2Float({left}, {right})");
+            let zero = left.starts_with('0');
+            let unruled = left.starts_with('-');
+            assert!(
+                match &result {
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined,
+                        defined_at_defined_arguments,
+                        point,
+                        ..
+                    }) if zero => *defined && *defined_at_defined_arguments && point.is_none(),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        ..
+                    }) => unruled,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ValueUncomputed {
+                        ..
+                    }) => !zero && !unruled,
+                    _ => false,
+                },
+                "atan2Float({left}, {right}): {result:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(halt),
+                "atan2Float({left}, {right}) strict"
+            );
         }
+    }
+
+    /// A zero whose sign no sentence states stays the application and keeps the facts stated of
+    /// it ([`SomeZero`]): `maxFloat(0.0, -0.0)` (kk:t814-float-max-min-zero (4)) and
+    /// `atan2Float(0.0, 1.0)` under `ordinate-first`. Its value is 0, so a comparison with it is
+    /// decided whichever zero it is (domains.md:1636-1638): `==Float 0.0` and `==Float -0.0`
+    /// true, `<Float 1.0` true, `>Float -1.0` true, `==Float` the other such zero true, `<Float
+    /// Infinity` true at float-infinity-token-order's `ends`; and `isNaN` of it is false. The
+    /// min/max zero reads nothing, in both modes; the arctangent's reads its producer's rows, and
+    /// a strict run stops. `signFloat` of it is unanswered, its sign unstated; the contrast that
+    /// differs only in the sign being written, `signFloat(-0.0)`, is answered at
+    /// float-zero-literal-sign. A term that is no such zero, `maxFloat(1.0, 0.0)` unevaluated, is
+    /// compared by nothing here.
+    #[test]
+    fn a_zero_of_unstated_sign_is_compared_by_its_value_and_its_sign_stays_unread() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ENDS, ORDINATE_FIRST, ParameterReading, ReadingMode, WRITTEN_SIGN,
+        };
+        let of = ParameterReading::of;
+        let truth = |value: bool| BuiltinResult::Value(bool_term(value));
+        let max = float_application("FLOAT.max", vec![float("0.0"), float("-0.0")]);
+        let min = float_application("FLOAT.min", vec![float("-0.0f"), float("0.0f")]);
+        let angle = float_application("FLOAT.atan2", vec![float("0.0"), float("1.0")]);
+        let sign = of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let order = of(OpenPoint::ATAN2_ARGUMENT_ORDER, ORDINATE_FIRST);
+        let ends = of(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER, ENDS);
+        for (zero, mut rows) in [(&max, vec![]), (&min, vec![]), (&angle, vec![sign, order])] {
+            rows.sort();
+            for (hook, other, holds, extra) in [
+                ("FLOAT.eq", float("0.0"), true, None),
+                ("FLOAT.eq", float("-0.0"), true, None),
+                ("FLOAT.eq", float("1.0"), false, None),
+                ("FLOAT.lt", float("1.0"), true, None),
+                ("FLOAT.gt", float("-1.0"), true, None),
+                ("FLOAT.eq", max.clone(), true, None),
+                ("FLOAT.lt", float("Infinity"), true, Some(ends)),
+            ] {
+                let arguments = [zero.clone(), other];
+                let (result, mut readings) =
+                    in_mode(ReadingMode::Default, || evaluate(hook, &arguments))
+                        .unwrap_or_else(|stop| panic!("{hook}({zero:?}) stopped at {stop}"));
+                readings.sort();
+                let mut expected = rows.clone();
+                expected.extend(extra);
+                expected.sort();
+                assert_eq!(result, truth(holds), "{hook}({zero:?})");
+                assert_eq!(readings, expected, "{hook}({zero:?})");
+            }
+            let arguments = [zero.clone()];
+            let (result, readings) =
+                in_mode(ReadingMode::Default, || evaluate("FLOAT.isNaN", &arguments))
+                    .unwrap_or_else(|stop| panic!("isNaN({zero:?}) stopped at {stop}"));
+            assert_eq!(
+                (result, readings),
+                (truth(false), rows.clone()),
+                "isNaN({zero:?})"
+            );
+            let strict = in_mode(ReadingMode::Strict, || {
+                evaluate("FLOAT.eq", &[zero.clone(), float("0.0")])
+            });
+            if rows.is_empty() {
+                assert_eq!(strict, Ok((truth(true), vec![])), "{zero:?} strict");
+            } else {
+                assert!(strict.is_err(), "{zero:?} strict: {strict:?}");
+            }
+            let unanswered = in_mode(ReadingMode::Default, || evaluate("FLOAT.sign", &arguments));
+            assert!(
+                !matches!(unanswered, Ok((BuiltinResult::Value(_), _))),
+                "signFloat({zero:?}): {unanswered:?}"
+            );
+        }
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(
+                "FLOAT.sign",
+                &[float("-0.0")]
+            )),
+            Ok((truth(true), vec![sign])),
+            "signFloat(-0.0)"
+        );
+        let other = float_application("FLOAT.max", vec![float("1.0"), float("0.0")]);
+        assert!(
+            some_zero(&other).unwrap().is_none(),
+            "maxFloat(1.0, 0.0) is a datum, no zero of unstated sign"
+        );
     }
 
     /// `expFloat`, `sinFloat`, `cosFloat` and `atanFloat` at a finite nonzero operand are at
