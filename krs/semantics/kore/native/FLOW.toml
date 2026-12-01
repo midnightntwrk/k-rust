@@ -466,6 +466,54 @@ cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
+# CONDNFGAPS (k-rust-a8's ruling of 2026-12-01 on CONDNF3's measures (a) and (b)): every unread
+# sentence left in the split gate's List bears (rule t423-condnf-unread), and a no-junk sentence is
+# set aside only where every read sentence at its sort is of a form the establishment covers (rule
+# t423-condnf-nojunk-readforms). c3980's unread \forall sentence at D and c3981's inj{E, D} one-value
+# sentence beside \or{D}(a, \bottom{D}()) leave their texts no model; c3982 and c3983 are c3573's and
+# c3981's sentences beside c2093's free start, the pins of section 4b's gate. kore.k keeps the ticket
+# at each; each mutant splits and answers a conditioned list. c3984 (the constructor shape with a
+# no-junk sentence at S) ends at its plain twin c3985's list; kore.k keeps the ticket there.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X Y Z. X = Y \\/ Y = Z \\/ X = Z at D denies three distinct elements of D: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds every unread sentence as bearing (rule t423-condnf-unread), so it answers KK-WAVE0-L3-UNSTATED"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-unread-apart-set-aside-taken"
+while_waived = ["native/controls/c3980-condnfgaps-unread-apart-nomodel/kore-k.toml"]
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c3980's waived expectation: taken, the unread sentence at D, which meets nothing of the fact's closure, is set aside, the split on whether ys(z) is ys(w)'s element is made and c3980 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3980's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever an unread sentence keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "\\or{D}(a, \\bottom{D}()) makes every element of D a's, inj{E, D}'s one-value sentence puts inj(e1) and inj(e2) in D, and f(inj{E, D}(X)) = X then makes e1 and e2 share an element, which their apart axiom denies: the text has no model and the end is nomodel (end.toml's argument); kore.k does not decide that a sentence leaves the text no model, and its split gate holds the no-junk sentence as bearing, inj{E, D}'s one-value sentence being a read sentence at D at sort arguments (rule t423-condnf-nojunk-readforms), so it answers KK-WAVE0-L3-UNSTATED"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-nojunk-readforms-dropped-taken"
+while_waived = ["native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel/kore-k.toml"]
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c3981's waived expectation: taken, the no-junk sentence at D is set aside on its base and count alone, the split on whether ys(z) is ys(w)'s element is made and c3981 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3981's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the read-forms test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-nojunk-exists-inst-taken"
+while_waived = ["native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel/kore-k.toml"]
+cites = "kk:t192-sort-no-constructor"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c3981's waived expectation: taken, inj{E, D}'s one-value sentence counts as a covered form, the no-junk sentence at D is set aside, the split on whether ys(z) is ys(w)'s element is made and c3981 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3981's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the read-forms test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"
