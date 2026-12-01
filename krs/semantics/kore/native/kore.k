@@ -4188,9 +4188,11 @@ module KORE-NATIVE
   // a sort too; an injection into such a sort along the written subsort relation, which the count
   // does not read, answers the ticket too (finInjOpen). A sort all of whose constructors take it is
   // no meeting here: the domain values are generators (kk:t396-ctor-attribute-alone (13)), so such
-  // a sort has a base (FINFOLLOW, "A sort all of whose constructors take it", below), and c2194's
-  // text answers this ticket. Since FINFOLLOW a written apart pair at such a sort answers a ticket
-  // of its own, KK-NOMODEL-FINITE-APART (finApartOpen, below).
+  // a sort has a base (FINFOLLOW, "A sort all of whose constructors take it", below); since
+  // FINCARRIER the one constructor s : S -> S at Bool that no sentence applies is decided to meet
+  // the carrier (finSelfPerm, below), and c2194's text no longer answers this ticket. Since FINFOLLOW
+  // a written apart pair at such a sort answers a ticket of its own, KK-NOMODEL-FINITE-APART
+  // (finApartOpen, below), except where FINCARRIER's odd-cycle check gives no model at Bool.
   syntax Bool ::= finNoModel(Facts)                       [function, total, symbol(finNoModel)]
                 | finNoModelIn(Facts, List)               [function, total, symbol(finNoModelIn)]
                 | finClash(Bool, Facts, KoreSymbolId)     [function, total, symbol(finClash)]
@@ -4198,8 +4200,8 @@ module KORE-NATIVE
                 | finRecDecl(Map, SymDecl)                [function, total, symbol(finRecDecl)]
                 | finSort(Map, KoreSort)                  [function, total, symbol(finSort)]
                 | sortAmong(KoreSort, KoreSorts)          [function, total, symbol(sortAmong)]
-                | finOpen(Facts)                          [function, total, symbol(finOpen)]
-                | finOpenIn(Map, Map, List)               [function, total, symbol(finOpenIn)]
+                | finOpen(Facts, List)                    [function, total, symbol(finOpen)]      // the facts, the stated sentences
+                | finOpenIn(Map, Map, List, List)         [function, total, symbol(finOpenIn)]    // attributes, symbols, the stated sentences, the symbols left
                 | finCtorAt(Map, Map, KoreSymbolId)       [function, total, symbol(finCtorAt)]
                 | finArgDecl(Map, SymDecl)                [function, total, symbol(finArgDecl)]
   // The walks over the symbols in this section are orBool and andBool folds (finAllTake), the same
@@ -4224,10 +4226,10 @@ module KORE-NATIVE
   rule finSort(At, S:KoreSort) => domainSort(At, S, "BOOL.Bool")
   rule sortAmong(_, .KoreSorts) => false
   rule sortAmong(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortAmong(S, As)
-  rule finOpen(facts(Fu, _, _, At, Sy)) => finOpenIn(At, Sy, symIds(At)) orBool finInjOpen(Fu, Sy, symIds(At), finBoolSorts(At, Sy, symIds(At), .List))
-  rule finOpenIn(_, _, .List) => false
-  rule finOpenIn(At, Sy, ListItem(C:KoreSymbolId) L) => finCtorAt(At, Sy, C) orBool finOpenIn(At, Sy, L)
-  rule finOpenIn(At, Sy, ListItem(_) L) => finOpenIn(At, Sy, L) [owise]
+  rule finOpen(facts(Fu, _, _, At, Sy), St:List) => finOpenIn(At, Sy, St, symIds(At)) orBool finInjOpen(Fu, Sy, symIds(At), finBoolSorts(At, Sy, symIds(At), .List))
+  rule finOpenIn(_, _, _, .List) => false
+  rule finOpenIn(At, Sy, St:List, ListItem(C:KoreSymbolId) L) => (finCtorAt(At, Sy, C) andBool notBool finSelfPerm(At, Sy, St, C)) orBool finOpenIn(At, Sy, St, L)
+  rule finOpenIn(At, Sy, St:List, ListItem(_) L) => finOpenIn(At, Sy, St, L) [owise]
   rule finCtorAt(At, Sy, C:KoreSymbolId) => symHas(At, C, #token("constructor", "KoreId")) andBool finArgDecl(At, {Sy:Map [ C ]}:>SymDecl)
     requires C in_keys(Sy)
   rule finCtorAt(_, _, _) => false [owise]
@@ -4283,7 +4285,8 @@ module KORE-NATIVE
   // a set of pairwise apart heads, and apart sentences written of symbols (with constructor{}() or
   // not) may need more elements than the carrier without such a set: five valued constants apart
   // around a cycle need three at Bool, an odd cycle having no two-colouring, though no three are
-  // pairwise apart. kore.k decides no such graph: where a written apart pair (dpair, a written
+  // pairwise apart. Since FINCARRIER an odd cycle at Bool is decided (finOddNoModel, below:
+  // nomodel(kk:t405-hook-attribute), control c2251); kore.k decides no other such graph: where a written apart pair (dpair, a written
   // \not(\and(f(..), g(..))) at distinct variables) has a side of result sort hooked BOOL.Bool or
   // MINT.MInt and the checks above give no model, the run answers KK-NOMODEL-FINITE-APART
   // (finApartOpen, ticketFinApart; control c2251), never a value (FINFOLLOW, k-rust-a8's ruling (c),
@@ -4322,8 +4325,9 @@ module KORE-NATIVE
   //     element being a constructor term or a domain value), and they are finite terms,
   //     so S has a base and no-base never applies: at c2194's sort hooked BOOL.Bool, true and false
   //     are generators, s the identity or the swap is a model under every reading, and the run
-  //     answers KK-NOMODEL-FINITE-CARRIER (finOpen; before FINFOLLOW this rule read that text and
-  //     answered nomodel(kk:t710-ctor-terms-finite), an end of a theory that has models);
+  //     answers go's finals (FINCARRIER, finSelfPerm; FINFOLLOW answered KK-NOMODEL-FINITE-CARRIER,
+  //     finOpen, and before FINFOLLOW this rule read that text and answered
+  //     nomodel(kk:t710-ctor-terms-finite), an end of a theory that has models);
   //   - no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18):
   //     an injection into S is a generator of no constructor, and t710 (7) leaves a construction
   //     through it out;
@@ -4501,6 +4505,124 @@ module KORE-NATIVE
   rule finFiniteSym(_, _, _) => false [owise]
   rule finFiniteDecl(At, sym(_, _, S:KoreSort, _)) => domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "MINT.MInt")
   rule finFiniteDecl(_, _) => false [owise]
+  //
+  // ---- FINCARRIER (2026-12-02; k-rust-a8's G1b scope: finite-carrier pigeonhole after FINCOUNT)
+  //
+  // (a) Written apart pairs around an odd cycle at Bool (finOddNoModel; control c2251). At a sort S
+  // hooked BOOL.Bool the carrier is exactly two elements, true and false (kk:t405-hook-attribute D,
+  // settled). Take the symbols of result S whose terms have a value at every argument (valuedAt, as
+  // FINCOUNT's heads; the argument carriers are not empty, so each such term has an element) and
+  // join two of them where they are apart (apartWhy: a written \not(\and(f(..), g(..))) at distinct
+  // variables, or kk:t396-ctor-attribute-alone's apart fact; either way their terms share no
+  // element at any arguments). Choose one element of each symbol's term: two joined symbols get
+  // different elements, so the choice colours the graph with S's two elements, joined symbols apart.
+  // A graph with a closed walk of odd length has no such colouring (around the walk the colour
+  // changes at every step, an odd number of times, yet ends where it began). So where the graph has
+  // an odd cycle no model meets the facts: nomodel(kk:t405-hook-attribute) (finCarrierEntry), joined
+  // with the other whole-text checks (wholeNoModel). Only a lower bound of one element per term is
+  // read, so it holds at every reading of kk:t400-ctor-functional and kk:t397 that gives the term a
+  // value; where the edge is t396's default or the value a default, the end records that reading.
+  // The test is a two-colouring by a worklist (finOddCol): each uncoloured node starts a component
+  // at colour 0, each neighbour of a node taken from the worklist gets the other colour, and a
+  // neighbour already holding the node's own colour is an odd cycle. Whether a graph has an odd
+  // cycle is a property of the graph, so the answer is the same for every order the nodes are met
+  // in (they are listed in the text's order, symIds; the Map of colours is only looked up). A
+  // symbol is not joined to itself (\not(\and(a, a)) empties a: another entry's no model, t836).
+  // It is read only where a written apart pair at a finite hooked carrier exists (finApartOpen):
+  // without one the edges are t396's apart facts among constructors, all pairs, where any odd cycle
+  // holds a triangle, which FINCOUNT's count (finCountNoModel) already answers. The nodes are the
+  // valued symbols of S that carry constructor{}() or have a written apart pair (finApartAny); a
+  // symbol with neither has no edge. MINT.MInt is not read (its carrier at a literal width N has 2^N
+  // elements, a colouring with more colours); its written pairs keep KK-NOMODEL-FINITE-APART.
+  // (b) The one constructor s : S -> S at Bool (finSelfPerm; control c2194): no meeting. Where s
+  // carries constructor{}() and no hook, takes exactly one argument, of S itself, S hooked
+  // BOOL.Bool; no other symbol that carries constructor{}() has result S or a sort variable as its
+  // result; and no stated sentence applies s (finStatedSyms): then any model of the other sentences
+  // and attributes, with s read as the identity on S, is a model with s. The identity is one way
+  // (t396 (4) under every reading), gives exactly one value at every argument (t400, t397 under every
+  // reading), is apart from no constructor (none other at S), meets no junk at S (true and false are
+  // domain values, generators there, kk:t396-ctor-attribute-alone (13)), and under
+  // kk:t710-ctor-terms-finite's generated every element of S is a finite term of the generators (the
+  // domain value itself); nothing makes s apart from a domain value (t396 (13)), so s(true) being
+  // true equates no two distinct generator terms that no confusion keeps apart. No sentence applies
+  // s, so none constrains it further; the rewrite axioms (<rules>) state transitions, which a model
+  // chooses, and s's terms are as defined as their arguments. So finOpen's ticket
+  // (KK-NOMODEL-FINITE-CARRIER) does not stand at s; it still stands at every other constructor with
+  // an argument at a finite hooked carrier, and finInjOpen and finApartOpen are unchanged.
+  syntax Bool ::= finOddNoModel(Facts)                          [function, total, symbol(finOddNoModel)]
+                | finOddAt(Bool, Facts)                         [function, total, symbol(finOddAt)]
+                | finOddFrom(Facts, List)                       [function, total, symbol(finOddFrom)]
+                | finOddCol(Facts, List, List, Map, List)       [function, total, symbol(finOddCol)]     // the facts, the nodes, the nodes left to start from, the colours, the worklist
+                | finOddColAt(Bool, Facts, List, KoreSymbolId, List, Map) [function, total, symbol(finOddColAt)]   // D coloured, the facts, the nodes, D, the nodes left, the colours
+                | finOddNb(Facts, List, List, Map, List, KoreSymbolId, List) [function, total, symbol(finOddNb)]   // .., the worklist, the node D, the nodes left to test against D
+                | finOddNbAt(Bool, Bool, Facts, List, List, Map, List, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(finOddNbAt)]   // D, E joined; E coloured; ..
+                | finOddEdge(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(finOddEdge)]
+                | finOddNode(Facts, KoreSymbolId)               [function, total, symbol(finOddNode)]
+                | finOddSort(Map, SymDecl)                      [function, total, symbol(finOddSort)]
+                | finSelfPerm(Map, Map, List, KoreSymbolId)     [function, total, symbol(finSelfPerm)]   // attributes, symbols, the stated sentences, s
+                | finSelfDecl(Map, SymDecl)                     [function, total, symbol(finSelfDecl)]
+                | finSoleCtor(Map, Map, KoreSymbolId, KoreSort, List) [function, total, symbol(finSoleCtor)]
+                | finOtherOk(Map, Map, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(finOtherOk)]
+  syntax List ::= finOddNodes(Facts, List)                      [function, total, symbol(finOddNodes)]
+  syntax Set ::= finStatedSyms(List)                            [function, total, symbol(finStatedSyms)]
+  rule finOddNoModel(Fa:Facts) => finOddAt(finApartOpen(Fa), Fa)
+  rule [t405-bool-odd-cycle-no-model]: finOddAt(true, facts(Fu, Di, In, At, Sy)) => finOddFrom(facts(Fu, Di, In, At, Sy), finOddNodes(facts(Fu, Di, In, At, Sy), symIds(At)))
+  rule finOddAt(false, _) => false
+  rule finOddFrom(Fa:Facts, Ns:List) => finOddCol(Fa, Ns, Ns, .Map, .List)
+  rule finOddNodes(_, .List) => .List
+  rule finOddNodes(Fa:Facts, ListItem(F:KoreSymbolId) L) => #if finOddNode(Fa, F) #then ListItem(F) #else .List #fi finOddNodes(Fa, L)
+  rule finOddNodes(Fa:Facts, ListItem(_) L) => finOddNodes(Fa, L) [owise]
+  rule finOddNode(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => finOddSort(At, {Sy:Map [ F ]}:>SymDecl)
+       andBool (symHas(At, F, #token("constructor", "KoreId")) orBool finApartAny(Di, F, symIds(At)))
+       andBool valuedAt(facts(Fu, Di, In, At, Sy), F)
+    requires F in_keys(Sy)
+  rule finOddNode(_, _) => false [owise]
+  rule finOddSort(At, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _)) => domainSort(At, S, "BOOL.Bool")
+  rule finOddSort(_, _) => false [owise]
+  // the worklist empty: start a component at the next uncoloured node, or end (no odd cycle)
+  rule finOddCol(_, _, .List, _, .List) => false
+  rule finOddCol(Fa:Facts, Ns:List, ListItem(D:KoreSymbolId) T:List, Col:Map, .List) => finOddColAt(D in_keys(Col), Fa, Ns, D, T, Col)
+  rule finOddCol(Fa:Facts, Ns:List, T:List, Col:Map, ListItem(D:KoreSymbolId) W:List) => finOddNb(Fa, Ns, T, Col, W, D, Ns)
+  rule finOddCol(_, _, _, _, _) => false [owise]
+  rule finOddColAt(true, Fa:Facts, Ns:List, _, T:List, Col:Map) => finOddCol(Fa, Ns, T, Col, .List)
+  rule finOddColAt(false, Fa:Facts, Ns:List, D:KoreSymbolId, T:List, Col:Map) => finOddCol(Fa, Ns, T, Col:Map [ D <- 0 ], ListItem(D))
+  // D's neighbours: a coloured one of D's colour closes an odd cycle; an uncoloured one takes the
+  // other colour and joins the worklist
+  rule finOddNb(Fa:Facts, Ns:List, T:List, Col:Map, W:List, _, .List) => finOddCol(Fa, Ns, T, Col, W)
+  rule finOddNb(Fa:Facts, Ns:List, T:List, Col:Map, W:List, D:KoreSymbolId, ListItem(E:KoreSymbolId) L:List)
+    => finOddNbAt(finOddEdge(Fa, D, E), E in_keys(Col), Fa, Ns, T, Col, W, D, E, L)
+  rule finOddNb(Fa:Facts, Ns:List, T:List, Col:Map, W:List, D:KoreSymbolId, ListItem(_) L:List) => finOddNb(Fa, Ns, T, Col, W, D, L) [owise]
+  rule finOddNbAt(false, _, Fa:Facts, Ns:List, T:List, Col:Map, W:List, D:KoreSymbolId, _, L:List) => finOddNb(Fa, Ns, T, Col, W, D, L)
+  rule finOddNbAt(true, true, Fa:Facts, Ns:List, T:List, Col:Map, W:List, D:KoreSymbolId, E:KoreSymbolId, L:List)
+    => ({Col:Map [ E ]}:>Int ==Int {Col:Map [ D ]}:>Int) orBool finOddNb(Fa, Ns, T, Col, W, D, L)
+  rule finOddNbAt(true, false, Fa:Facts, Ns:List, T:List, Col:Map, W:List, D:KoreSymbolId, E:KoreSymbolId, L:List)
+    => finOddNb(Fa, Ns, T, Col:Map [ E <- 1 -Int {Col:Map [ D ]}:>Int ], W ListItem(E), D, L)
+  rule finOddEdge(facts(Fu, Di, In, At, Sy), D:KoreSymbolId, E:KoreSymbolId)
+    => D =/=K E andBool resultOf({Sy:Map [ D ]}:>SymDecl) ==K resultOf({Sy:Map [ E ]}:>SymDecl)
+       andBool apartWhy(facts(Fu, Di, In, At, Sy), D, E) ==K noWhy
+    requires D in_keys(Sy) andBool E in_keys(Sy)
+  rule finOddEdge(_, _, _) => false [owise]
+  // (b)
+  rule [t405-bool-self-permutation]: finSelfPerm(At, Sy, St:List, C:KoreSymbolId)
+    => finSelfDecl(At, {Sy:Map [ C ]}:>SymDecl) andBool hookOf(At, C) ==String ""
+       andBool finSoleCtor(At, Sy, C, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))
+       andBool notBool C in finStatedSyms(St)
+    requires C in_keys(Sy)
+  rule finSelfPerm(_, _, _, _) => false [owise]
+  rule finSelfDecl(At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), S:KoreSort, _)) => A ==K S andBool domainSort(At, S, "BOOL.Bool")
+  rule finSelfDecl(_, _) => false [owise]
+  rule finSoleCtor(_, _, _, _, .List) => true
+  rule finSoleCtor(At, Sy, C:KoreSymbolId, S:KoreSort, ListItem(D:KoreSymbolId) L) => finOtherOk(At, Sy, C, S, D) andBool finSoleCtor(At, Sy, C, S, L)
+  rule finSoleCtor(At, Sy, C:KoreSymbolId, S:KoreSort, ListItem(_) L) => finSoleCtor(At, Sy, C, S, L) [owise]
+  rule finOtherOk(At, Sy, C:KoreSymbolId, S:KoreSort, D:KoreSymbolId)
+    => D ==K C orBool notBool symHas(At, D, #token("constructor", "KoreId"))
+       orBool notBool (resultOf({Sy:Map [ D ]}:>SymDecl) ==K S orBool finVarResult({Sy:Map [ D ]}:>SymDecl))
+    requires D in_keys(Sy)
+  rule finOtherOk(_, _, _, _, _) => true [owise]
+  rule finStatedSyms(.List) => .Set
+  rule finStatedSyms(ListItem(stated(_, P:KorePattern, _)) L) => symsIn(P) |Set finStatedSyms(L)
+  rule finStatedSyms(ListItem(_) L) => finStatedSyms(L) [owise]
   // MINT.MInt at a literal width: the count and the one-way recursive shape, as at Bool.
   rule finMint(facts(Fu, Di, In, At, Sy)) => finMintIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule finMintIn(_, .List) => false
@@ -5901,7 +6023,8 @@ module KORE-NATIVE
   rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
        <answer> _ => nomodel(Ids) </answer>
-  rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule [nomodelset-whole-model]: <k> wholeBy(false, _, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
+       <stated> St:List </stated>
   // Every check, each by its own rule; their order here is the order of the comments below and
   // carries no meaning.
   rule [nomodelset-whole-checks]: wholeNoModel(Cx, St:List, Hs:List, At:Map, Sy:Map)
@@ -5913,10 +6036,11 @@ module KORE-NATIVE
        wholeJoin(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()),
        wholeJoin(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()),
        wholeJoin(wholeIf(finNoModel(cxFa(Cx)), finCarrierEntry()),
+       wholeJoin(wholeIf(finOddNoModel(cxFa(Cx)), finCarrierEntry()),
        wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
        wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
-                 wholeIf(cbNoModel(Sy, St), cbBoundEntry()))))))))))))
+                 wholeIf(cbNoModel(Sy, St), cbBoundEntry())))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set

@@ -151,6 +151,10 @@ t842-carrier-bound-apart-dropped-taken = ["ends"]
 # WHOLEUNION: the whole-text no-model checks answering the first check met, not the union of every
 # check that holds (NOMODELSET; k-rust-a8's ruling of 2026-12-02 06:50).
 nomodelset-whole-first-met-taken = ["commute"]
+# FINCARRIER: an odd cycle of apart valued symbols at Bool (t405 D), and the one constructor s : S -> S
+# at Bool that no sentence applies (a model: s the identity).
+t405-bool-odd-cycle-dropped = ["ends"]
+t405-bool-self-permutation-dropped = ["ends"]
 # MODELFIRST: the ground gate's ticket read before the whole-text no-model checks (k-rust-a8's ruling
 # (a) of 2026-12-02).
 a8-modelfirst-gate-first-taken = ["ends"]
