@@ -172,6 +172,7 @@ mod kink_tier {
             let validator =
                 NativeValidator::bind(support::load("counter.k"), CompileOptions::default());
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "counter".into(),
                 initial_state: support::initial_state(
                     support::app(

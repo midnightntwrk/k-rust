@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c4023-smalli3-mu-axiom-no-model (README.md,
+# "Controls"; SMALLI3b): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4023-SMALLI3-MU-AXIOM-NO-MODEL"
+argument = '''
+The text: c4024-smalli3-bottom-axiom-no-model's with the axiom \mu{}(@X:S, @X:S) in place of
+\bottom{S}(): sort S, constants a and b; written sentences state that a and b have one value each
+and share no element, the rewrite axiom a => b, and the axiom \mu{}(@X:S, @X:S). The start is a.
+The axiom. kk:t690-mu-nu-meaning (1), settled: the pattern is of @X's sort S. (2), settled at a body
+monotone in the variable: \mu{}(@X:S, P) denotes the least fixed point of the function taking a
+subset A of S's carrier to P's denotation at @X valued A. Here P is @X, so the function is the
+identity, every subset is a fixed point of it, and the least is the empty set: the axiom denotes the
+empty set in every model. kk:t840-axiom-denotes-empty-set, settled: an axiom that denotes the empty
+set in every model gives no model (a model satisfies an axiom where it denotes the whole carrier,
+which is non-empty: introduction-to-matching-logic.tex:704-707, 767-786). The end is
+nomodel("kk:t840-axiom-denotes-empty-set"), before any step.
+What kore.k reaches. Since SMALLI3 kore.k reads the axiom as \bottom{S}() (rule t690-mu-identity-read;
+before, the fixpoint's ticket KK-WAVE0-S2-FIXPOINT), and since SMALLI3b answers as at
+c4024-smalli3-bottom-axiom-no-model: the end (rule t840-bottom-axiom). Between the two, kore.k kept
+the sentence, stepped a to b, and answered done({b}) (measured at 962682e019).
+'''
+
+[[end]]
+nomodel = ["kk:t840-axiom-denotes-empty-set"]

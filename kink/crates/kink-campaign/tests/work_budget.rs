@@ -41,6 +41,7 @@ fn validator() -> NativeValidator {
 
 fn tests() -> Vec<TestCase> {
     vec![TestCase {
+        start_readings: Vec::new(),
         id: "three".into(),
         initial_state: support::initial_state(
             support::app("Lblcount", vec![support::int(3)]),

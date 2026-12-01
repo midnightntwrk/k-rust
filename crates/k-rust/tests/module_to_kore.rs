@@ -1830,6 +1830,54 @@ fn a_deprecated_source_functional_on_a_value_head_follows_the_equation_judgement
     }
 }
 
+/// A hooked `function` production declared `functional` (or `total`) is emitted with its
+/// one-value sentence (form F1) written in the semantic module of the KORE text the backend
+/// evaluates, so the fact reader reads one value of its symbol from the text itself: constant
+/// folding, which folds such applications before emission, may take it as total
+/// (`kompile::passes::constant_folding`). The contrast without the attribute differs only in
+/// the attribute, and no sentence states its one value.
+#[test]
+fn a_hooked_functional_function_is_emitted_with_its_one_value_sentence() {
+    let one_value = |attributes: &str| {
+        let source = format!(
+            "module A
+               imports INT
+               syntax Int ::= myAdd(Int, Int) [function, {attributes}hook(INT.add), symbol(myAdd)]
+             endmodule"
+        );
+        let mut resolver = |_: &str, required: &str| {
+            k_rust::builtin::embedded(required)
+                .ok_or_else(|| format!("unexpected require {required}"))
+        };
+        let loaded = outer::load_with_options(
+            outer::ResolvedSource::new("functional-hook.k", &source),
+            "A",
+            &mut resolver,
+            &outer::LoadOptions {
+                implicit_sources: vec![k_rust::builtin::embedded("prelude.md").unwrap()],
+                excluded_module_attributes: vec![
+                    CompilationBackend::Rust.excluded_module_attribute().into(),
+                ],
+                ..outer::LoadOptions::default()
+            },
+        )
+        .expect("the probe should load");
+        let artifacts = compile_loaded_definition(
+            &loaded,
+            CompileOptions {
+                backend: CompilationBackend::Rust,
+                ..CompileOptions::default()
+            },
+        )
+        .expect("the probe should compile");
+        let semantics = parse_definition(&artifacts.definition_kore).unwrap();
+        k_rust::kore::stated_facts::stated_facts(&semantics, "A").one_value("LblmyAdd")
+    };
+    assert!(one_value("functional, "));
+    assert!(one_value("total, "));
+    assert!(!one_value(""));
+}
+
 #[test]
 fn an_anywhere_equation_with_a_defined_rhs_keeps_functional() {
     assert_equation_head_functional(
@@ -4845,6 +4893,162 @@ fn a_rule_resting_on_a_literal_rows_default_lists_the_reading() {
     for label in ["LIT.plain", "LIT.hStop", "LIT.hOwise"] {
         assert_eq!(axiom_readings(&definition, label), None, "{label}");
     }
+}
+
+/// A sentence a macro expands into rests on the readings the macro rule's parse took: the macro
+/// rule `lit() => kw(abc)` lexes `abc` as `Kw`'s literal by literal-own-prec-in-rule-view's
+/// default (literal-first), so its right side is `kw(abc)` only under that reading, and a
+/// sentence that writes `lit()` is, once expanded, the sentence it is only under that reading
+/// too. The rules `viaLit`, `viaOuter` (through the macro `outer() => lit()`, whose own parse
+/// takes no reading), `viaAlias` (an `alias` rule writing `kw(abc)`) and the function equation
+/// `feq`, none of whose own texts writes `abc`, list the reading on their KORE
+/// (`kRustAxiomReadings`). The rule `viaPlain` and the equation `geq`, which write the macro
+/// `plain() => stop`, whose parse takes no reading, list nothing, though they come after the
+/// others in the module.
+#[test]
+fn a_rule_a_macro_expands_into_lists_the_macro_rules_readings() {
+    let source = indoc! {r#"
+        module LITMACRO
+          syntax Kw ::= "abc" [token, prec(1)]
+          syntax Exp ::= kw(Kw) | "stop" | a() | b() | c() | d()
+                       | f() [function] | g() [function]
+                       | lit() [macro] | plain() [macro] | outer() [macro] | al() [alias]
+          configuration <k> $PGM:Exp </k>
+          rule lit() => kw(abc)
+          rule plain() => stop
+          rule outer() => lit()
+          rule al() => kw(abc)
+          rule [viaLit]: <k> a() => lit() </k>
+          rule [viaOuter]: <k> b() => outer() </k>
+          rule [viaAlias]: <k> c() => al() </k>
+          rule [feq]: f() => lit()
+          rule [viaPlain]: <k> d() => plain() </k>
+          rule [geq]: g() => plain()
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "LITMACRO");
+    let listed = Some(vec![
+        "literal-own-prec-in-rule-view".to_owned(),
+        "literal-first".to_owned(),
+    ]);
+    for label in [
+        "LITMACRO.viaLit",
+        "LITMACRO.viaOuter",
+        "LITMACRO.viaAlias",
+        "LITMACRO.feq",
+    ] {
+        assert_eq!(axiom_readings(&definition, label), listed, "{label}");
+    }
+    for label in ["LITMACRO.viaPlain", "LITMACRO.geq"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+}
+
+/// A macro's left side is matched, not copied, but a subject whose token no parse in the same
+/// view read (`#token("abc", "Kw")`) matches the left side `m(abc)` only under the reading the
+/// macro rule's parse took (literal-own-prec-in-rule-view's literal-first, which makes `abc`
+/// `Kw`'s token there): the rule `viaTok`, which writes `m(#token("abc", "Kw"))`, lists the
+/// macro rule's readings once expanded. The control `noMacro` writes the same token under `n`,
+/// which no macro rewrites, and lists nothing.
+#[test]
+fn a_token_subject_a_macros_left_side_matches_lists_the_macro_rules_readings() {
+    let source = indoc! {r#"
+        module TOKMACRO
+          syntax Kw ::= "abc" [token, prec(1)]
+          syntax Exp ::= m(Kw) [macro] | n(Kw) | "stop" | a() | b()
+          configuration <k> $PGM:Exp </k>
+          rule m(abc) => stop
+          rule [viaTok]: <k> a() => m(#token("abc", "Kw")) </k>
+          rule [noMacro]: <k> b() => n(#token("abc", "Kw")) </k>
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "TOKMACRO");
+    assert_eq!(
+        axiom_readings(&definition, "TOKMACRO.viaTok"),
+        Some(vec![
+            "literal-own-prec-in-rule-view".to_owned(),
+            "literal-first".to_owned(),
+        ])
+    );
+    assert_eq!(axiom_readings(&definition, "TOKMACRO.noMacro"), None);
+}
+
+/// A claim a macro expands lists the macro rule's readings as a rule does (`kRustClaimReadings`):
+/// `cLit` writes `lit()`, whose macro rule reads `abc` literal-first; `cPlain`, through a macro
+/// whose parse takes no reading, lists nothing. A definition's checks refuse claims in it, so
+/// the module is expanded and emitted directly (`expand_macros`, then `module_to_kore`).
+#[test]
+fn a_claim_a_macro_expands_into_lists_the_macro_rules_readings() {
+    let source = indoc! {r#"
+        module CLAIMMACRO
+          syntax Kw ::= "abc" [token, prec(1)]
+          syntax Exp ::= kw(Kw) | "stop" | a() | b() | lit() | plain()
+          syntax GeneratedTopCell ::= "<top>" Exp "</top>" [symbol(top)]
+          rule lit() => kw(abc) [macro]
+          rule plain() => stop [macro]
+          rule [step]: <top> a() => stop </top>
+          claim [cLit]: <top> a() => lit() </top>
+          claim [cPlain]: <top> b() => plain() </top>
+        endmodule
+    "#};
+    let expanded = k_rust::kompile::expand_macros(&rules(source, "CLAIMMACRO"))
+        .expect("the macros should expand");
+    let modules = module_to_kore(&expanded, "CLAIMMACRO").expect("KORE modules should emit");
+    let definition = k_rust::kore::ast::Definition {
+        attributes: k_rust::kore::ast::Attributes(Vec::new()),
+        modules: vec![modules.semantics],
+    };
+    // A claim lists its frontend readings in `kRustClaimReadings`, which its proof takes.
+    let claim_readings = |label: &str| {
+        definition
+            .modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .find_map(|sentence| match sentence {
+                Sentence::Claim { attributes, .. }
+                    if attributes.0.iter().any(|attribute| {
+                        matches!(attribute, Pattern::Application { symbol, arguments }
+                            if symbol.name == "label"
+                                && arguments == &[Pattern::String(label.into())])
+                    }) =>
+                {
+                    Some(attributes)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("the claim {label} should be emitted"))
+            .0
+            .iter()
+            .find_map(|attribute| match attribute {
+                Pattern::Application { symbol, arguments }
+                    if symbol.name == "kRustClaimReadings" =>
+                {
+                    Some(
+                        arguments
+                            .iter()
+                            .map(|argument| match argument {
+                                Pattern::String(text) => text.as_utf8().expect("UTF-8").to_owned(),
+                                other => panic!("a reading argument is a string: {other}"),
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                }
+                _ => None,
+            })
+    };
+    let lit = claim_readings("CLAIMMACRO.cLit").unwrap_or_default();
+    assert!(
+        lit.windows(2)
+            .any(|pair| pair == ["literal-own-prec-in-rule-view", "literal-first"]),
+        "{lit:?}"
+    );
+    let plain = claim_readings("CLAIMMACRO.cPlain").unwrap_or_default();
+    assert!(
+        !plain
+            .iter()
+            .any(|text| text == "literal-own-prec-in-rule-view"),
+        "{plain:?}"
+    );
 }
 
 /// A claim lists the reading as an axiom does, compiled from K source: `cBeyond`, whose sides

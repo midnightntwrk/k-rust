@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c402-setvar-rhs-both-sides.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added injectivity axioms
@@ -18,10 +19,38 @@
 #   (t411 [ruling.kore], model-condition: b(n) and possibly others b(m)), and the text says nothing of
 #   whether b is injective or what else SortS holds; so the step from a(z) is not fixed by the text,
 #   and the end is not computed from the successors alone.
+#   The end under model-condition. z, a and b carry no attribute and are declared by symbol sentences,
+#   so kk:t400-ctor-functional's reader's test selects each; under either of its readings each a-term
+#   and b-term has at least one element, and under one-value exactly one. Two models with the same
+#   carrier {0, ..., 5} and the same symbols: z = {0}, a(0) = {2} and a(x) = {3} at every other x,
+#   b(0) = {4} and b(x) = {5} at every other x. In one, 2 steps to 4 alone and 3 to 5 alone; in the
+#   other, 2 steps to 4 and to 5, and 3 to 5. Each satisfies every sentence: z's one-value axiom, and
+#   each a-term and b-term one element; r at every V (where V holds 0, 2 is in a(V) and has the successor
+#   4 in b(V); where V holds another element, 3 is in a(V) and has the successor 5 in b(V); at V = {}
+#   a(V) is empty and r asks nothing); and model-condition's closure, every step an instance at some
+#   valuation (2 to 4 at {0}, 3 to 5 at {1}, and 2 to 5 at {0, 1}, where 2 is in a(V) and 5 in b(V)). 4
+#   and 5 are in no a-term, so neither steps.
+#   The start a(z) denotes {2}: the finals are {4} in the first and {4, 5} in the second, while every
+#   pattern without \next, \rewrites or \mu denotes the same set in both. That is
+#   kk:t423-unstated-fact-conditional-end (7)'s pair, under each reading of t400: the text determines no
+#   finals list, and the end under model-condition is undetermined (../SCHEMA.md 2.3), the cross step
+#   a(n) to b(m) at {n, m} being what the text does not fix (native/TICKETS.toml, KK-SETVAR-RHS).
+#   The strict end. Under outside-step r enters neither the restriction nor the closure of
+#   kk:t02-step-successors (t411 [ruling.kore]), so the closure at SortS{} is the disjunction over no
+#   axiom: no element of SortS{} steps. r still holds, and at V = {0} it asks a(z)'s element, one under
+#   either reading of t400, for a successor: no model. So two assignments differing only at t411 give
+#   different ends (undetermined against no model), t411's point bears and t400's does not (undetermined
+#   under both, and no model under both), and the strict end is open on t411. The [default_end] below is
+#   under the registry's decided model-condition (parameter rewrite-free-set-variable).
 #   What kore.k computes. Its reading of set variables (kore.k section 2a) takes a rule whose set
 #   variable only passes beside the left side; a set variable free in a right side is not read, and
 #   the answer is the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt, setVarTicket;
-#   native/TICKETS.toml).
+#   native/TICKETS.toml), under a native/FLOW.toml expectation waiver. Until the end was stated by
+#   meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
+#   ticket. TICKETS.toml's KK-SETVAR-RHS prose foresaw a default-mode refused naming t411 where the
+#   default's models give different ends; refused stands only where the default's interpretations give
+#   different ends and none is fixed by the text (../SCHEMA.md 2.3, refused), while here the models of
+#   the one default disagree on the finals, which is undetermined's row.
 
 [inputs]
 DEF = { "$file" = "c402-setvar-rhs-both-sides.kore" }
@@ -30,4 +59,4 @@ MODULE = "C402-SETVAR-RHS-BOTH-SIDES"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]

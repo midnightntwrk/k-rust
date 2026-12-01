@@ -1,0 +1,111 @@
+id = "t837-float-arith-nan-operand"
+kind = "text"
+family = "float"
+subject = '''+Float, -Float, *Float, /Float and ^Float (function, not total) at a NaN operand, two operands of one format: NaN +Float 1.0, 1.0 -Float NaN, NaN *Float 0.0, Infinity *Float NaN, 1.0 /Float NaN, NaN /Float NaN, NaN ^Float 2.0, 2.0 ^Float NaN and NaNf +Float 1.0f; and ^Float at the pairs where the power is one value at every number in the NaN's place, NaN ^Float 0.0, NaN ^Float -0.0 and 1.0 ^Float NaN. NaN /Float 0.0 and NaN /Float -0.0 are kk:t143-float-special-operands's point zero-divisor, %Float at a NaN kk:t809-float-rem-special-operands's, --Float and absFloat at a NaN kk:t143-float-special-operands's, and operands of two formats kk:t145-float-arith-two-formats's.'''
+rests_on = ["kk:t140-float-ieee-references", "kk:t143-float-special-operands", "kk:t174-chr-off-range", "kk:t535-float-pow-exact", "kk:t826-float-pow-negative-base", "kk:t809-float-rem-special-operands"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1562-1570 (K 7.1.337)", quote = 'syntax Float ::= "--Float" Float [function, total, smt-hook(fp.neg), hook(FLOAT.neg)] > Float "^Float" Float [function, left, hook(FLOAT.pow)] > left: Float "*Float" Float [function, left, smt-hook((fp.mul roundNearestTiesToEven #1 #2)), hook(FLOAT.mul)] | Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)] | Float "%Float" Float [function, left, smt-hook((fp.rem roundNearestTiesToEven #1 #2)), hook(FLOAT.rem)] > left: Float "+Float" Float [function, left, smt-hook((fp.add roundNearestTiesToEven #1 #2)), hook(FLOAT.add)] | Float "-Float" Float [function, left, smt-hook((fp.sub roundNearestTiesToEven #1 #2)), hook(FLOAT.sub)]' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div", "FLOAT.pow"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentences and the declarations. The section computes "the exponentation `^Float` of two floats" (1555), "the product `*Float`, quotient `/Float`, or remainder `%Float` of two floats" (1556-1558) and "the sum `+Float` or difference `-Float` of two floats" (1559). The five are declared function and not total (1563-1570): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. The smt-hooks of *Float, /Float, +Float and -Float name an encoding for a solver and state no value (kk:t140-float-ieee-references (6)); ^Float has none.
+(2) No sentence names a value at a NaN operand, and none writes its absence. A NaN is Not-a-Number (1541), and it compares unequal to every value, itself included (1636-1638). The sentences name the sum, difference, product, quotient and power, and no sum or power of numbers is named where an operand is no number: no sentence gives one there, as kk:t143-float-special-operands (c) finds of absFloat and --Float at a NaN and kk:t809-float-rem-special-operands (7) of %Float. The section's generic naming of IEEE 754 brings in no value (kk:t140-float-ieee-references, settled), so the standard's propagation of a NaN is no sentence of K's text. Nor does the literal sentence's "a floating-point type represented like an IEEE754 floating-point type" (1481-1483) state it: that sentence states the data of a format, not the value of an operation (kk:t140-float-ieee-references (1), (7)); and 1636-1638's "in IEEE 754 arithmetic" gives the reason for a comparison the sentence states itself (kk:t140-float-ieee-references (5)). FLOAT writes no #False at a NaN, where INT writes that division by zero is #False (1233-1234), so no sentence states that the five have no value there either. Where the readings part is whether a NaN operand is inside what the sentences describe. Their operands are "two floats" (1555-1559), and a NaN is a Float value (1541), written by a token of FLOAT-SYNTAX (1497); but the operations they name are operations of numbers, and a NaN is not a number (1541). No sentence says that an operand must be a number, and none that an operation of floats gives a value at every Float. So the text states neither a value nor its absence, two readings below each have a ground of their own in those sentences, no sentence chooses between them, and the entry is unsettled.
+(3) The readings.
+  - nan-no-value. Read with the operations as operations of numbers, a NaN operand, which 1541 states is not a number, is outside what each sentence describes. Where a sentence places an input outside a function's domain, the prelude's note on the functions that are not total says the function is "not defined" there (14-15), which reads as no value (kk:t174-chr-off-range (3), settled); none of the five is total. So the five have no value at a NaN operand, the unit pairs of (4) included. That is how kk:t809-float-rem-special-operands's reading nan-operand-no-value reads %Float.
+  - nan-propagates. Read with the operands as the sentences name them, two floats, a NaN operand is inside: FLOAT keeps a NaN among its values, a Float value can be Not-a-Number (1541), the token NaN with an optional suffix writes one of each format (1497), and the format is represented like an IEEE754 floating-point type (1481-1490), in which the NaN data are the values that no number is. Read so, an operation whose operand is no number gives a value that is no number: the sum, difference, product, quotient or power with a NaN operand is a NaN of the operands' format, the unit pairs of (4) included. Which NaN datum, the reading leaves open, no sentence telling two NaN data apart by value (1636-1638). That is how the readings abs-nan and neg-nan of kk:t143-float-special-operands, and nan-operand-nan of kk:t809-float-rem-special-operands, read a NaN.
+  - unit-power-one, of ^Float. As nan-propagates at every point of the entry but the unit pairs of (4), where ^Float is 1.0 of the operands' format.
+(4) The unit pairs of ^Float: NaN ^Float 0.0, NaN ^Float -0.0 and 1.0 ^Float NaN, of every format (NaNf ^Float 0.0f, 1.0f ^Float NaNf). K's text states nothing more there than at another NaN operand: 1555 names the exponentiation and no special value of it, the section lists none, and the standards' lists of special values of pow are no sentence of K's text (kk:t140-float-ieee-references). So under nan-no-value and nan-propagates these pairs are as every other point of the entry. They are a point apart only in what a reading can take there. Exponentiation by an exponent of value 0 is the product of no factors, 1 at every base, the narrowest sense of the word that kk:t826-float-pow-negative-base (2) reads at a positive integer exponent, taken at 0; and 1 to the power of every number is 1. So at these pairs the power is one value whatever number stood in the NaN's place, and unit-power-one takes that value. Its own choice is that an operand which no number in its place changes the result of need not be a number. It presupposes that F ^Float 0.0 and F ^Float -0.0 are 1.0 at every finite F, and 1.0 ^Float G is 1.0 at every finite G, which kk:t535-float-pow-exact (5) and kk:t826-float-pow-negative-base (5) leave unruled (a zero exponent, a negative exponent) beyond t535's positive operands, where 1.0 ^Float G is 1.0. The reading is drawn from the sense of exponentiation, not from a list of special values; -1.0 ^Float NaN, whose power is 1 or -1 as the exponent is an even or an odd integer, is no unit pair, and it is as the rest of the entry.
+(5) Which point an application is (as kk:t809-float-rem-special-operands (8)). (2)'s argument needs nothing of the other operand: no sentence names a value with a NaN operand whatever the other operand is, a number, a zero, an infinity or a NaN. So every application of the five with a NaN operand and two operands of one format is this entry's, but NaN /Float 0.0 and NaN /Float -0.0: kk:t143-float-special-operands's point zero-divisor is "what a zero divisor gives", a zero divisor whatever the dividend, and its readings speak of every dividend there (a zero divisor gives the infinity of the quotient's sign under signed-limits, a NaN under nan-and-negative-zero), so they stay that point's. This is the reverse of kk:t809-float-rem-special-operands (8), where nan-operand comes before zero-divisor; there both points are of one entry, and here the two quotients are already a point of another entry, which this one does not change. Operands of two formats are kk:t145-float-arith-two-formats's, whose question, the result's format, comes first. %Float is kk:t809-float-rem-special-operands's, --Float and absFloat kk:t143-float-special-operands's.
+(6) Relation to kk:t143-float-special-operands and kk:t535-float-pow-exact (5). t143's subject names the Float operations at "an infinite or NaN operand", but it has no point for +Float, -Float, *Float and /Float at a NaN beside the two quotients of (5); t535 (5) and kk:t826-float-pow-negative-base (5) leave ^Float at "an infinite or NaN operand" unruled. This entry is the NaN half of those, written apart so that neither entry's ruling changes. An infinite operand with no NaN stays unruled at the five, by every one of these entries.
+(7) Not ruled here: an infinite operand with no NaN operand; which NaN datum a result is, its sign as signFloat observes it and whether it is an operand's element as ==K observes it (at --Float, kk:t143-float-special-operands's point nan-sign-after-negation); ^Float at a zero or negative exponent or a zero base, at finite operands. A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole) and 14-17.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1559 (K 7.1.337)"
+quote = "* Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero. * Compute the exponentation `^Float` of two floats. * Compute the product `*Float`, quotient `/Float`, or remainder `%Float` of two floats. The remainder is computed based on rounding the quotient of the two floats to the nearest integer. * Compute the sum `+Float` or difference `-Float` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1562-1570 (K 7.1.337)"
+quote = 'syntax Float ::= "--Float" Float [function, total, smt-hook(fp.neg), hook(FLOAT.neg)] > Float "^Float" Float [function, left, hook(FLOAT.pow)] > left: Float "*Float" Float [function, left, smt-hook((fp.mul roundNearestTiesToEven #1 #2)), hook(FLOAT.mul)] | Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)] | Float "%Float" Float [function, left, smt-hook((fp.rem roundNearestTiesToEven #1 #2)), hook(FLOAT.rem)] > left: Float "+Float" Float [function, left, smt-hook((fp.add roundNearestTiesToEven #1 #2)), hook(FLOAT.add)] | Float "-Float" Float [function, left, smt-hook((fp.sub roundNearestTiesToEven #1 #2)), hook(FLOAT.sub)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix. A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "nan-propagates"
+statement = "At a NaN operand, two operands of one format, each of +Float, -Float, *Float, /Float and ^Float gives a NaN of the operands' format: an operation of numbers at a value that is no number (domains.md:1541) gives a value that is no number. The unit pairs of ^Float, NaN ^Float 0.0, NaN ^Float -0.0 and 1.0 ^Float NaN, included. Which NaN datum is not said."
+answer = "NaN +Float 1.0, 1.0 -Float NaN, NaN *Float 0.0, Infinity *Float NaN, 1.0 /Float NaN, NaN /Float NaN, NaN ^Float 2.0, 2.0 ^Float NaN, NaN ^Float 0.0, NaN ^Float -0.0 and 1.0 ^Float NaN are each a NaN of binary64, and NaNf +Float 1.0f a NaN of binary32; which NaN datum is not named."
+consequence = "A NaN operand propagates through the five: isNaN holds of the result, which compares unequal to every value, itself included (domains.md:1636-1638)."
+value = "some"
+
+[[reading]]
+name = "nan-no-value"
+statement = "At a NaN operand, two operands of one format, none of +Float, -Float, *Float, /Float and ^Float has a value: the sentences describe operations of numbers, a NaN is not one (domains.md:1541), and a function that is not total is not defined at an input outside what its sentence describes (14-15; kk:t174-chr-off-range (3)). The unit pairs of ^Float included."
+answer = "NaN +Float 1.0, 1.0 -Float NaN, NaN *Float 0.0, Infinity *Float NaN, 1.0 /Float NaN, NaN /Float NaN, NaN ^Float 2.0, 2.0 ^Float NaN, NaN ^Float 0.0, NaN ^Float -0.0, 1.0 ^Float NaN and NaNf +Float 1.0f denote nothing."
+consequence = "A rule whose right side holds such an application has no successor there."
+value = "none"
+
+[[reading]]
+name = "unit-power-one"
+statement = "As nan-propagates at every point of the entry but the unit pairs of ^Float: NaN ^Float 0.0, NaN ^Float -0.0 and 1.0 ^Float NaN, at every format, are 1.0 of the operands' format, the power that the exponentiation (domains.md:1555) has whatever number stands in the NaN's place, an exponent of value 0 being the product of no factors and 1 to the power of every number being 1. The reading chooses that an operand which no number in its place changes the result of need not be a number, and it presupposes the same value 1.0 at a finite base with a zero exponent and at the base 1.0 with a finite exponent, which no entry rules (kk:t535-float-pow-exact (5), kk:t826-float-pow-negative-base (5))."
+answer = "NaN ^Float 0.0, NaN ^Float -0.0 and 1.0 ^Float NaN are 1.0, and NaNf ^Float 0.0f and 1.0f ^Float NaNf are 1.0f; NaN +Float 1.0, 1.0 -Float NaN, NaN *Float 0.0, Infinity *Float NaN, 1.0 /Float NaN, NaN /Float NaN, NaN ^Float 2.0 and 2.0 ^Float NaN are each a NaN of binary64, and NaNf +Float 1.0f a NaN of binary32; which NaN datum is not named."
+consequence = "The five are defined at every NaN operand; ^Float gives a number at the three unit pairs and a NaN elsewhere, so isNaN(X ^Float 0.0) is false at every X, a NaN included."
+value = "some"
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured. In K 7.1.337's checkout, llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:386-416 and 426-432, hook_FLOAT_add, hook_FLOAT_sub, hook_FLOAT_mul, hook_FLOAT_div and hook_FLOAT_pow call mpfr_add, mpfr_sub, mpfr_mul, mpfr_div and mpfr_pow at the operands' format, rounding MPFR_RNDN. The MPFR manual of the pin mpfr-manual-4.2.2 (specs/SPECS.toml) states the general rule at mpfr.info 698-701: \"When an input argument is NaN, the result is NaN, possibly except when a partial function is constant on the finite floating-point numbers; such a case is always explicitly specified\"; and of mpfr_pow, after \"Special values are handled as described in the ISO C99 and IEEE 754 standards for the ‘pow’ function\" (1911-1913), \"‘pow(+1, Y)’ returns 1 for any Y, even a NaN\" and \"‘pow(X, ±0)’ returns 1 for any X, even a NaN\" (1920-1921). So that implementation takes unit-power-one: a NaN at every point but the unit pairs, and 1.0 there. Evidence only; the standards' lists are no sentence of K's text (kk:t140-float-ieee-references), and unit-power-one is a reading by the sense of exponentiation (the reason, (4)), not by that list."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."
+
+[[note]]
+implementation = "kore.k"
+text = "native/TICKETS.toml, ticket KK-WAVE0-S2-FLOAT-NAN, item (7): kore.k answers the ticket at the owise of the binary hooks at a NaN literal (fArith but /Float of a NaN by a zero), because no registry row names a NaN operand of those operations. This entry is the point such a row would name. No control under native/controls answers that ticket at +Float, -Float, *Float, /Float or ^Float (searched at ca08d389a6): the controls that answer it are of NaN literals, --Float and floorFloat (c930-c933, c1560). The two quotients left to kk:t143-float-special-operands's point zero-divisor (the reason, (5)) are named by that point's decided registry row, float-zero-divisor, whose policy picks nan-and-negative-zero, a NaN, at NaN /Float 0.0 and NaN /Float -0.0 (t143's [[default]] of that point); a default is execution's choice, not the reason for the scope."
+
+[default]
+parameter = "float-arith-nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is the value a Float takes where there is no number. So an operation that meets one has no number to add, multiply, divide or raise, and a value that is no number carries that on to where isNaN can test it. The registry reads a NaN so at every neighbour: absFloat and --Float (rows float-abs-nan, float-neg-nan), a zero divisor (row float-zero-divisor, which gives NaN /Float 0.0 a NaN) and %Float (row float-rem-nan-operand). nan-no-value would make these five the operations that stop at a NaN where %Float, absFloat and --Float carry it, and a K user implementing a language's floating-point arithmetic with them expects the NaN back. nan-propagates holds at the unit pairs of ^Float too. unit-power-one gives NaN ^Float 0.0 the value that every number in the NaN's place would give, but no number stands in that place. The value it takes also presupposes points that no entry rules: a zero exponent at every finite base, 0.0 ^Float 0.0 among them, and the base 1.0 at every finite exponent (kk:t837-float-arith-nan-operand (4); kk:t535-float-pow-exact (5); kk:t826-float-pow-negative-base (5)). Taking it would rule those points through a NaN. It would also make isNaN(X ^Float 0.0) false at a NaN X, so a NaN would leave a computation although no number was computed. The quotients NaN /Float 0.0 and NaN /Float -0.0 stay kk:t143-float-special-operands's zero-divisor point (kk:t837-float-arith-nan-operand (5)). Row float-zero-divisor gives them a NaN, so the order of the two points, the reverse of kk:t809-float-rem-special-operands (8)'s, changes no value under the defaults. LLVM, read from source and not measured, follows MPFR's special values of pow and gives 1.0 at the unit pairs (kk:t837-float-arith-nan-operand [[note]] llvm). That is evidence only: a list of special values is no sentence of K's text (kk:t140-float-ieee-references).'''

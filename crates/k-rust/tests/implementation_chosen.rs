@@ -220,122 +220,152 @@ module MAIN
   imports LIST
   imports COLLECTIONS
   syntax Pgm ::= choiceMap(Int) | choiceOne(Int) | keys(Int) | vals(Int) | s2l(Int)
-               | choiceSet(Int) | done(KItem)
+               | choiceSet(Int) | valsSame(Int) | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule choiceMap(N) => done(choice((N |-> 0) (N +Int 1 |-> 0)))
   rule choiceOne(N) => done(choice(N |-> 0))
   rule keys(N) => done(keys_list((N |-> 0) (N +Int 1 |-> 0)))
   rule vals(N) => done(values((N |-> 0) (N +Int 1 |-> 1)))
+  rule valsSame(N) => done(values((N |-> 5) (N +Int 1 |-> 5)))
   rule s2l(N) => done(Set2List(SetItem(N) SetItem(N +Int 1)))
   rule choiceSet(N) => done(choice(SetItem(N) SetItem(N +Int 1)))
 endmodule
 "#;
 
+/// One leaf of an execution as [`mode_leaves`] gives it: its printed state, reason, readings (as
+/// parameter and reading names) and marks.
+type ModeLeaf = (String, Value, Vec<(String, String)>, BTreeSet<Mark>);
+
+/// Each leaf of an execution of `program` in `mode`: its printed state, reason, readings and
+/// marks.
+fn mode_leaves(kore: &str, initial: &Pattern, mode: ReadingModeArg) -> Vec<ModeLeaf> {
+    let result = execute_edited(
+        kore,
+        initial,
+        ResultModalityOutput::PathSet,
+        ExecutionStrategy::All,
+        |request| request.reading_mode = mode,
+    );
+    assert!(run_marks(&result).is_empty(), "{result:#}");
+    leaves(&result)
+        .iter()
+        .map(|leaf| {
+            (
+                printed(leaf),
+                leaf["reason"].clone(),
+                readings(leaf),
+                marks(leaf),
+            )
+        })
+        .collect()
+}
+
 /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): `choice` of a
-/// two-item `Map` and `Set`, `keys_list`, `values` and `Set2List` of two items are the open
-/// point collection-member-order. A default-mode run takes `value-order` and records it on every
-/// leaf, with no mark: over the keys 9 and 10 krust's order (`Term`'s, a domain value by its
-/// text's bytes) puts 10 first, so `choice` is 10 and the listings start with 10 (`values` with
-/// its value, 1). A strict run stops at the point, taking no reading. `choice` of one binding is
-/// determined: no reading, no mark. (Moved: these were the marks `item` and `order`.)
+/// two-item `Map` and `Set`, `keys_list` and `Set2List` of two items, and `values` of two
+/// bindings of distinct values each have exactly one value, which no text names and which differs
+/// between the models of every reading of the point; the application itself denotes the right
+/// value in each (ruling a8, 2026-11-30). So a run in either reading mode ends with the
+/// application unevaluated in the end state, taking and recording no reading, with no mark and
+/// no stop, and the two modes give the same leaves. Where every model gives one value it is
+/// computed in both modes: `choice` of one binding, and `values` of bindings that share one value
+/// (5, once per binding). (Moved: a default-mode run took `value-order`, 10 first, and recorded
+/// it; a strict run stopped at the point.)
 #[test]
-fn the_collection_member_and_order_points_are_readings_not_marks() {
-    for (program, first) in [
-        ("choiceMap(9)", r#"\dv{SortInt{}}("10")"#),
-        ("choiceSet(9)", r#"\dv{SortInt{}}("10")"#),
+fn a_collection_member_or_order_is_left_unevaluated_in_every_reading_mode() {
+    for (program, application) in [
+        ("choiceMap(9)", "LblMap'Coln'choice"),
+        ("choiceSet(9)", "LblSet'Coln'choice"),
+        ("keys(9)", "Lblkeys'Unds'list"),
+        ("vals(9)", "Lblvalues"),
+        ("s2l(9)", "LblSet2List"),
+    ] {
+        let (kore, initial) = compile(COLLECTIONS, program);
+        let default = mode_leaves(&kore, &initial, ReadingModeArg::Default);
+        let [(state, reason, read, marked)] = default.as_slice() else {
+            panic!("{program}: one leaf: {default:?}");
+        };
+        assert!(state.contains(application), "{program}: {state}");
+        assert_ne!(reason, "indeterminate", "{program}: {default:?}");
+        assert!(read.is_empty(), "{program}: {default:?}");
+        assert!(marked.is_empty(), "{program}: {default:?}");
+        assert_eq!(
+            mode_leaves(&kore, &initial, ReadingModeArg::Strict),
+            default,
+            "{program}"
+        );
+    }
+    for (program, application, value) in [
         (
-            "keys(9)",
-            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10")))"#,
+            "choiceOne(1)",
+            "LblMap'Coln'choice",
+            r#"\dv{SortInt{}}("1")"#,
         ),
         (
-            "vals(9)",
-            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))"#,
-        ),
-        (
-            "s2l(9)",
-            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10")))"#,
+            "valsSame(9)",
+            "Lblvalues",
+            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("5")))"#,
         ),
     ] {
         let (kore, initial) = compile(COLLECTIONS, program);
-        let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
-        assert!(!leaves(&default).is_empty(), "{program}: {default:#}");
-        for leaf in leaves(&default) {
-            assert_eq!(
-                readings(leaf),
-                [(
-                    "collection-member-order".to_owned(),
-                    "value-order".to_owned()
-                )],
-                "{program}: {default:#}"
-            );
-            assert!(marks(leaf).is_empty(), "{program}: {default:#}");
-            assert!(printed(leaf).contains(first), "{program}: {default:#}");
-        }
-        assert!(run_marks(&default).is_empty(), "{program}: {default:#}");
-        let strict = execute_edited(
-            &kore,
-            &initial,
-            ResultModalityOutput::PathSet,
-            ExecutionStrategy::All,
-            |request| request.reading_mode = ReadingModeArg::Strict,
-        );
-        let [leaf] = leaves(&strict).as_slice() else {
-            panic!("{program}: one leaf: {strict:#}");
+        let default = mode_leaves(&kore, &initial, ReadingModeArg::Default);
+        let [(state, _, read, marked)] = default.as_slice() else {
+            panic!("{program}: one leaf: {default:?}");
         };
-        assert!(
-            leaf.to_string().contains("collection-member-order"),
-            "{program}: {strict:#}"
+        assert!(state.contains(value), "{program}: {state}");
+        assert!(!state.contains(application), "{program}: {state}");
+        assert!(read.is_empty(), "{program}: {default:?}");
+        assert!(marked.is_empty(), "{program}: {default:?}");
+        assert_eq!(
+            mode_leaves(&kore, &initial, ReadingModeArg::Strict),
+            default,
+            "{program}"
         );
-        assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
-    }
-    assert_marked(COLLECTIONS, "choiceOne(1)", &[]);
-    let (kore, initial) = compile(COLLECTIONS, "choiceOne(1)");
-    let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
-    for leaf in leaves(&default) {
-        assert!(readings(leaf).is_empty(), "{default:#}");
     }
 }
 
-const NORMALISED_LISTINGS: &str = r#"
+const NORMALISED_OPEN_POINTS: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports SET
-  imports LIST
-  imports COLLECTIONS
-  syntax Pgm ::= keys(Int) | s2l() | done(KItem)
+  imports BYTES
+  syntax Pgm ::= b2i() | rpl(Int) | done(KItem)
   configuration <k> $PGM:Pgm </k>
-  rule keys(N) => done(keys_list((N |-> 0) (N +Int 1 |-> 0)))
-  rule s2l() => done(Set2List(SetItem(9) SetItem(10)))
+  rule b2i() => done(Bytes2Int(.Bytes, BE, Unsigned))
+  rule rpl(I) => done(replaceAtBytes(b"\x01\x02\x03", I, b"\x00\x00"))
 endmodule
 "#;
 
-/// A strict run that stops at collection-member-order while normalising a state, not inside a
-/// rule's attempt, gives the same answer as a stop in a rule's attempt: it took no reading of
-/// the parameter, so what lies past the step is open. Each such leaf is the indeterminate
-/// open-point halt (`reason` `indeterminate`, `cause` `open-point` naming the parameter), with
-/// no rule named and the term the step depends on; a strict search lists the state as an
-/// `indeterminate` entry with that reason. Three places the point is met:
+/// A strict run that stops at an open point while normalising a state, not inside a rule's
+/// attempt, gives the same answer as a stop in a rule's attempt: it took no reading of the
+/// parameter, so what lies past the step is open. Each such leaf is the indeterminate open-point
+/// halt (`reason` `indeterminate`, `cause` `open-point` naming the parameter), with no rule named
+/// and the term the step depends on; a strict search lists the state as an `indeterminate` entry
+/// with that reason. Three places a point is met:
 ///
-/// - the starting state, whose `keys_list` of two keys is evaluated when the state is
-///   normalised, before any rule is tried;
-/// - a successor's own normalisation: `s2l`'s right-hand side is the `total` `Set2List` of a
-///   ground set of two distinct elements, defined in every reading, so the step applies and the
-///   stop is met when the successor is simplified;
-/// - a rule's attempt: `keys`' right-hand side holds the partial `keys_list`, whose definedness
-///   the attempt reads, so the stop names the rule.
+/// - the starting state, whose `Bytes2Int` of `.Bytes` (bytes-to-int-empty,
+///   kk:t445-bytes2int-empty) is evaluated when the state is normalised, before any rule is
+///   tried;
+/// - a successor's own normalisation: `b2i`'s right-hand side is that `total` `Bytes2Int`,
+///   defined in every reading, so the step applies and the stop is met when the successor is
+///   simplified;
+/// - a rule's attempt: `rpl`'s right-hand side holds the partial `replaceAtBytes` whose end is the
+///   length (replaceat-end-bound, kk:t178-replaceat-end-bound), whose definedness the attempt
+///   reads, so the stop names the rule.
 ///
-/// The default-mode run of each takes `value-order`, records it and does not stop.
+/// The default-mode run of each takes the point's default (`zero`, `description`), records it
+/// and does not stop. (Moved: the point was collection-member-order, at `keys_list` and
+/// `Set2List` of two items, which no run now reads, kk:t451-collection-member-order.)
 #[test]
 fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt() {
-    // Each program, whether the stop names a rule, and the depth of the stopped state: the
-    // starting state (0), the successor of `s2l`'s step (1), the state `keys` was tried on (0).
-    for (program, names_rule, depth) in [
-        ("done(keys_list(9 |-> 0 10 |-> 0))", false, 0),
-        ("s2l()", false, 1),
-        ("keys(9)", true, 0),
+    // Each program, the point and its default, whether the stop names a rule, and the depth of
+    // the stopped state: the starting state (0), the successor of `b2i`'s step (1), the state
+    // `rpl` was tried on (0).
+    let empty = ("bytes-to-int-empty", "zero");
+    for (program, (parameter, reading), names_rule, depth) in [
+        ("done(Bytes2Int(.Bytes, BE, Unsigned))", empty, false, 0),
+        ("b2i()", empty, false, 1),
+        ("rpl(1)", ("replaceat-end-bound", "description"), true, 0),
     ] {
-        let (kore, initial) = compile(NORMALISED_LISTINGS, program);
+        let (kore, initial) = compile(NORMALISED_OPEN_POINTS, program);
         let strict = execute_edited(
             &kore,
             &initial,
@@ -350,10 +380,7 @@ fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt(
         assert_eq!(leaf["depth"], depth, "{program}: {strict:#}");
         let cause = &leaf["cause"];
         assert_eq!(cause["kind"], "open-point", "{program}: {strict:#}");
-        assert_eq!(
-            cause["parameter"], "collection-member-order",
-            "{program}: {strict:#}"
-        );
+        assert_eq!(cause["parameter"], parameter, "{program}: {strict:#}");
         assert_eq!(
             cause["rule"].is_string(),
             names_rule,
@@ -385,10 +412,7 @@ fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt(
             assert!(leaf.get("cause").is_none(), "{program}: {default:#}");
             assert_eq!(
                 readings(leaf),
-                [(
-                    "collection-member-order".to_owned(),
-                    "value-order".to_owned()
-                )],
+                [(parameter.to_owned(), reading.to_owned())],
                 "{program}: {default:#}"
             );
         }
@@ -413,7 +437,7 @@ fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt(
             "{program}: {search:#}"
         );
         assert_eq!(
-            entry["reason"]["parameter"], "collection-member-order",
+            entry["reason"]["parameter"], parameter,
             "{program}: {search:#}"
         );
         assert_eq!(
@@ -496,13 +520,13 @@ fn base2string_letter_case_is_a_recorded_reading_not_a_mark() {
         let default = execute(&kore, &initial, modality);
         assert!(!leaves(&default).is_empty(), "{modality:?}: {default:#}");
         for leaf in leaves(&default) {
-            assert!(printed(leaf).contains(r#""ff""#), "{modality:?}: {default:#}");
+            assert!(
+                printed(leaf).contains(r#""ff""#),
+                "{modality:?}: {default:#}"
+            );
             assert_eq!(
                 readings(leaf),
-                [(
-                    "base2string-letter-case".to_owned(),
-                    "lowercase".to_owned()
-                )],
+                [("base2string-letter-case".to_owned(), "lowercase".to_owned())],
                 "{modality:?}: {default:#}"
             );
             assert!(marks(leaf).is_empty(), "{modality:?}: {default:#}");
@@ -1233,30 +1257,56 @@ endmodule
 "#;
 
 /// kk:t451-collection-member-order: the discarded operand's definedness depends on the first
-/// key `keys_list` lists, so reading it is a step at the open point collection-member-order,
-/// even though only the operand's definedness is read. Of the keys 9 and 10 `value-order` lists
-/// 10 first (krust's order compares their texts' bytes), so `10 /Int 1` is defined and each of
-/// the three paths reaches `done(N)`, recording the reading, with no mark; in the other order
-/// the divisor is 0. A strict run stops at each `p` step, taking no reading. (This was the
-/// `order` mark's case of [`DISCARDED`].)
+/// key `keys_list` lists: `10 /Int 1` is defined in the models that list 10 first, and
+/// `10 /Int 0` is not in those that list 9 first. Both are models, and `keys_list` of the two
+/// keys stays unevaluated, so each `p` step is split on the operand's definedness: under it the
+/// step reaches `done(N)` (depth 2, `stuck`), under its negation the rule applies with an
+/// undefined result and `p` is kept (depth 1, `trivial`, taking rule-blocks-with-undefined-
+/// result's `applied-blocks`). That is two leaves on each of the three paths, each holding the
+/// unevaluated `keys_list` in its condition, with no mark and no collection-member-order
+/// reading; a strict run takes no reading. (Moved: `value-order` listed 10 first, so each path
+/// reached `done(N)` alone, three leaves recording the reading, and a strict run stopped at each
+/// `p` step. This was the `order` mark's case of [`DISCARDED`].)
 #[test]
-fn a_discarded_operand_whose_definedness_depends_on_the_member_reads_the_point() {
+fn a_discarded_operand_whose_definedness_depends_on_the_member_splits_each_path() {
     let (kore, initial) = compile(DISCARDED_MEMBER, "s(9 |-> 0 10 |-> 0)");
+    let point = |leaf: &Value| {
+        readings(leaf)
+            .iter()
+            .any(|(parameter, _)| parameter == "collection-member-order")
+    };
     for modality in MODALITIES {
         let result = execute(&kore, &initial, modality);
-        assert_eq!(leaves(&result).len(), 3, "{result:#}");
-        for leaf in leaves(&result) {
-            assert!(printed(leaf).contains("Lbldone'LPar"), "{result:#}");
-            assert_eq!(
-                readings(leaf),
-                [(
-                    "collection-member-order".to_owned(),
-                    "value-order".to_owned()
-                )],
-                "{modality:?}: {result:#}"
-            );
-            assert!(marks(leaf).is_empty(), "{modality:?}: {result:#}");
-        }
+        let mut ends = leaves(&result)
+            .iter()
+            .map(|leaf| {
+                let state = printed(leaf);
+                assert!(state.contains("Lblkeys'Unds'list"), "{result:#}");
+                assert!(!point(leaf), "{modality:?}: {result:#}");
+                assert!(marks(leaf).is_empty(), "{modality:?}: {result:#}");
+                (
+                    leaf["depth"].clone(),
+                    leaf["reason"].clone(),
+                    state.contains("Lbldone'LPar"),
+                    readings(leaf).contains(&applied_blocks()),
+                )
+            })
+            .collect::<Vec<_>>();
+        ends.sort_by_key(|end| format!("{end:?}"));
+        let stepped = (Value::from(2), Value::from("stuck"), true, true);
+        let kept = (Value::from(1), Value::from("trivial"), false, true);
+        assert_eq!(
+            ends,
+            [
+                kept.clone(),
+                kept.clone(),
+                kept,
+                stepped.clone(),
+                stepped.clone(),
+                stepped
+            ],
+            "{modality:?}: {result:#}"
+        );
     }
     let strict = execute_edited(
         &kore,
@@ -1265,12 +1315,8 @@ fn a_discarded_operand_whose_definedness_depends_on_the_member_reads_the_point()
         ExecutionStrategy::All,
         |request| request.reading_mode = ReadingModeArg::Strict,
     );
-    assert_eq!(leaves(&strict).len(), 3, "{strict:#}");
+    assert!(!leaves(&strict).is_empty(), "{strict:#}");
     for leaf in leaves(&strict) {
-        assert!(
-            leaf.to_string().contains("collection-member-order"),
-            "{strict:#}"
-        );
         assert!(readings(leaf).is_empty(), "{strict:#}");
     }
 }
@@ -1635,11 +1681,7 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
     }
     let matched_paths =
         serde_json::to_value(backend(&kore).search_pattern_paths_kore(pattern).unwrap()).unwrap();
-    assert_eq!(
-        run_marks(&matched_paths),
-        [tie()],
-        "{matched_paths:#}"
-    );
+    assert_eq!(run_marks(&matched_paths), [tie()], "{matched_paths:#}");
 }
 
 const PATTERN_EXISTENTIAL: &str = r#"
@@ -2557,14 +2599,14 @@ fn one_backend_keeps_the_reading_modes_apart() {
 }
 
 /// kk:t451-collection-member-order: one backend serves default, strict, default and strict
-/// executions of `choice` at two items, of `keys_list` and of `Set2List`. A default one takes
-/// `value-order` and records it, with no mark; a strict one stops at
-/// `open(collection-member-order)`, also after a default run of the same backend took the member,
-/// so nothing a default run keeps serves a strict one. (Moved: a default `choice` took the first
-/// stored member marked `item`, recording no reading, and a strict one stopped at
-/// `open(collection-order-and-choice)`.)
+/// executions of `choice` at two items, of `keys_list` and of `Set2List`. Each leaves the
+/// application unevaluated, taking no reading, with no mark and no stop, and every run gives the
+/// same leaves, so nothing one run of the backend keeps changes another's answer. (Moved: a
+/// default one took `value-order` and recorded it, and a strict one stopped at
+/// `open(collection-member-order)` also after a default run had taken the member; before that a
+/// default `choice` took the first stored member marked `item`.)
 #[test]
-fn one_backend_stops_a_strict_choice_after_a_default_one() {
+fn one_backend_leaves_a_choice_unevaluated_in_every_run() {
     for program in ["choiceMap(1)", "choiceSet(1)", "keys(1)", "s2l(1)"] {
         let (kore, initial) = compile(COLLECTIONS, program);
         let mut backend = backend(&kore);
@@ -2595,21 +2637,10 @@ fn one_backend_stops_a_strict_choice_after_a_default_one() {
         assert!(!default.is_empty(), "{program}: {default:?}");
         for (_, reason, _, read, marked) in &default {
             assert_ne!(reason, "indeterminate", "{program}: {default:?}");
-            assert_eq!(
-                read,
-                &[(
-                    "collection-member-order".to_owned(),
-                    "value-order".to_owned()
-                )],
-                "{program}: {default:?}"
-            );
+            assert!(read.is_empty(), "{program}: {default:?}");
             assert!(marked.is_empty(), "{program}: {default:?}");
         }
-        let [(_, _, names_the_point, read, _)] = strict.as_slice() else {
-            panic!("{program}: one strict leaf: {strict:?}");
-        };
-        assert!(names_the_point, "{program}: {strict:?}");
-        assert!(read.is_empty(), "{program}: {strict:?}");
+        assert_eq!(strict, default, "{program}");
         assert_eq!(run(ReadingModeArg::Default), default, "{program}");
         assert_eq!(run(ReadingModeArg::Strict), strict, "{program}");
     }

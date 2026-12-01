@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c3486-unnamed-total-int-literal (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3486-UNNAMED-TOTAL-INT-LITERAL"
+argument = '''
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); f2i at (F) : N
+declared with hook{}("FLOAT.float2int"), function and total, as K's text declares Float2Int
+(domains.md:1662), with the functional axiom kompile writes for a symbol declared total; constants go
+and e, and c of one argument; the one-value axioms of go, of every c-term and of e; the apart axioms of
+the three; c's one-way axiom; and two rewrite axioms, go => c(f2i(NaN)), NaN a \dv of F, and
+c(0) => e, 0 a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+f2i(NaN). kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest
+(registry float-to-int-non-finite): Float2Int is declared total, and at a NaN, which no integer is
+nearest, no sentence names its value, so it is exactly one integer the text does not name
+(kk:t296-total-silent-hook, whose own instance this is); the functional axiom states one element. So
+the application is the unnamed one, written as itself (c1005-float-float2int-nan).
+The step at c(f2i(NaN)). The rule c(0) => e meets c(f2i(NaN)) exactly where f2i(NaN) is 0 (c's one-way
+axiom), and every integer is a candidate for f2i(NaN), 0 among them (t296 (3)): whether it is 0 no
+sentence says. c(f2i(NaN)) is one element and c(0) is ground, so in each model either the state is in
+the left side or it shares no element with it (kk:t423-unstated-fact-conditional-end; ../SCHEMA.md 2.3,
+"A value the text names none of"). Not met, the state stays, cut by the left side, and is final:
+\and(c(f2i(NaN)), \not(c(0))). Met, the step gives e under the predicate that the state meets the left
+side, and e is final (kk:t06-final-configuration). The two finals are one list in every model, under
+every reading of the points the run meets (the NaN literal's sign does not bear: f2i(NaN) is an integer
+none names under each), so the strict end is that list.
+What this control tells. An unnamed value of no narrower class (hUnnamed, t296's) against a literal
+kore.k reads: the verdict rests on which element the value is (rule t423-unnamed-inspected-which; lane
+UNNAMEDDATA, measured by lane FLOATNAN). Taken apart (mutation t423-unnamed-inspected-apart-taken) the
+run ends at {c(f2i(NaN))} alone.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblc{}(Lblf2i{}(\dv{SortF{}}("NaN"))), \not{SortS{}}(Lblc{}(\dv{SortN{}}("0"))))',
+  '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblf2i{}(\dv{SortF{}}("NaN"))), Lblc{}(\dv{SortN{}}("0")))))',
+]

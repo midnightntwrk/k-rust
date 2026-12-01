@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c3066-kdside2-t234-inner-ceil-defined (README.md,
+# "Controls"; lane SIDE2, KK-WAVE0-S2-SIDE's second slice): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file. c3067 is its text at w(go(0)).
+module = "C3066-KDSIDE2-T234-INNER-CEIL-DEFINED"
+argument = '''
+A hand-written text, not passed through tools/kshape.ts: c2278-kdside1-t234-lhs-ceil-defined's text
+with go under a constructor w and its \ceil conjunct inside w, at go's sort, the place kompile writes
+#Ceil(go(X)) beside go(X) inside the cells (kk:t234-lhs-and-pred [ruling.kore], kore.txt:175); the
+derivation below uses only the sentences written here.
+The text: at sort S go of one Int argument, at sort T w of one S argument and the constants b and c,
+each term stated to denote exactly one element and any two of w-terms, b and c apart; Int the hooked
+sort INT.Int, and tdiv the hook INT.tdiv at (Int, Int) : Int, declared function and not total.
+r1 = w(\and{S}(go(X), \ceil{Int, S}(tdiv(1, X)))) => b (50), and r2 = w(go(X)) => c
+[priority(60)]. The start is w(go(1)).
+r1's left side is w applied to a term with a predicate. \ceil{Int, S}(P) denotes the whole of S
+where P denotes something and nothing where it denotes nothing
+(kk:t746-definedness-equality-membership [ruling] (1)), so go(X) with it denotes go(X)'s element
+where the \ceil holds and nothing where it does not (kk:t234-lhs-and-pred [ruling] (1)). Under w the
+left side is the cut w(Z) with Z in that conjunction, which holds where Z is go(X)'s element and the
+\ceil holds (t234 [ruling] (5); kk:t233-rule-conn-cut [ruling] (1)): the left side denotes w(go(X))
+where the \ceil holds and nothing elsewhere. At X = 1, 1 /Int 1 is 1 (kk:t31-int-division), one
+value, so the \ceil holds and the left side denotes w(go(1)), the start: r1 applies
+(kk:t01-rule-applies [ruling]) and steps it to b, a constructor no rule rewrites, final
+(kk:t06-final-configuration). r2, of a larger number, is tried only where no rule of a smaller number
+applies (kk:t08-priority-order), so it states nothing here.
+The end: {b}. A reader that judged the inner \ceil as holding nowhere would leave r1 apart and give
+{c}.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4090-floatfmtk-p20x4-below-threshold (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C4090-FLOATFMTK-P20X4-BELOW-THRESHOLD"
+argument = '''
+Text K-shaped as c760's (kompileShape's marks, no-confusion and no-junk axioms); the derivation
+below uses only the hand-written sentences, which the shaped text keeps.
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+L holds 255.9998p20x4, of both of kk:t90-float-literal-forms's readings' forms; its suffix names 20
+bits of precision and 4 of exponent (domains.md:1484-1490), a format like any other
+(kk:t141-float-thin-formats). Its rational is 2559998 / 10^4. On IEEE 754's binary representation at
+those widths (domains.md:1481-1483) emax = 2^3 - 1 = 7, so the largest finite value MAX is
+(2^20 - 1) * 2^(7 - 20 + 1) = 1048575 / 4096 = 255.999755859375, its unit in the last place 2^-12,
+and the rounding threshold T = MAX + 2^-13 = 255.9998779296875. The rational lies in (MAX, T): there
+t90 (3) states the value under every sense of "rounded to the nearest possible value" (MAX is less
+than half a unit in its last place from it, every other finite datum farther, an infinity at no
+finite distance; rounded at the precision with the exponent unbounded it is MAX as well). So L is
+MAX, and abs at a positive datum is that datum (domains.md:1608). The end is
+{c(255.999755859375p20x4)}, the datum's exact decimal and the suffix.
+What this control tells. p20x4 has more bits of precision than its largest exponent (N = 20 > emax
+= 7): its MAX's unit in the last place, 2^(emax - N + 1), is a power of a negative exponent, and
+MAX's significand 2^20 - 1 lies past the format's range though MAX does not. A reader that states T
+by 2^(emax - N + 1) as an integer has no T here, and one that converts the significand at the
+literal's own format before scaling it, or a writer that scales the datum to its significand at that
+format, meets a value past the range (FLOATFMT-K: fOverT, fDatum, fSigOf).
+kore.k's host computes no format but binary32 and binary64 yet, so the run answers the format's
+ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the format's arithmetic).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("255.999755859375p20x4"))']

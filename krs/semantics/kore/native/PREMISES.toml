@@ -5,7 +5,7 @@
 # of a mutation's `misunderstanding` is commentary only, and no tool reads it.
 
 # The declared premises, in MUTATIONS.toml's header order.
-premises = ["validity", "t413", "t692", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal", "collections", "order", "readings", "request", "errata", "defaults", "conventions"]
+premises = ["validity", "t413", "ml-meaning", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal", "collections", "order", "readings", "request", "errata", "defaults", "conventions", "claims"]
 
 # A premise no mutation breaks, with the reason it is exempt. None: every premise is broken.
 [exempt]
@@ -23,13 +23,9 @@ imports-unchecked = ["validity"]
 declaration-scope-unchecked = ["validity"]
 undeclared-use-unchecked = ["validity"]
 alias-unchecked = ["validity"]
-t691-zero-operand-accepted-taken = ["validity"]
 t691-one-operand-written-application-taken = ["validity"]
 t691-one-operand-head-sorts-taken = ["validity"]
 t691-one-operand-kept-as-written-taken = ["validity"]
-t691-one-operand-unmatched-head-ticket-taken = ["validity"]
-t691-one-operand-alias-head-ticket-taken = ["validity"]
-t691-one-operand-alias-bare-ticket-taken = ["validity"]
 t691-one-operand-alias-applied-taken = ["validity"]
 t691-left-assoc-right-grouping-taken = ["validity"]
 t691-right-assoc-left-grouping-taken = ["validity"]
@@ -38,7 +34,6 @@ t751-literal-axiom-left-out-taken = ["request"]
 t751-literal-axiom-invalid-taken = ["validity"]
 t751-literal-refused-any-module-taken = ["request"]
 t481-named-before-t751-taken = ["request"]
-t692-claim-as-axiom-taken = ["t692"]
 t492-raw-read-as-escape-taken = ["validity"]
 inj-subsort-required = ["t413"]
 priority-compared-as-text = ["numbers"]
@@ -62,7 +57,10 @@ t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
 t411-outside-step-taken-positive = ["defaults"]
 t411-set-variable-occurrences-linked = ["defaults"]
-t481-least-fixpoint-taken = ["defaults"]
+t690-nu-identity-least-taken = ["ml-meaning"]
+t690-mu-identity-greatest-taken = ["ml-meaning"]
+t480-alias-binder-captured-taken = ["ml-meaning"]
+t840-bottom-axiom-ignored-taken = ["ml-meaning"]
 eq-restriction-ignored = ["equations"]
 eq-owise-last = ["equations"]
 eq-larger-number-first = ["equations"]
@@ -72,6 +70,7 @@ t425-priority-owise-taken = ["ends"]
 open-wherever-a-parameter-forks = ["ends"]
 eq-false-ensures-unblocks = ["equations"]
 t13-closure-none-taken = ["defaults"]
+t465-no-value-taken = ["silent"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -122,6 +121,11 @@ t423-condnf-unread-sort-dropped = ["ends"]
 # SPLITGATE4: the set an unread sentence is tested against left unclosed over the read sentences
 # (rule t423-condnf-closure: L's and T's symbols and sorts alone).
 t423-condnf-unread-closure-dropped = ["ends"]
+# CONDNFNARROW: a no-junk sentence apart from the fact's element closure set aside with no base among
+# its disjuncts (rule t423-condnf-nojunk-apart's base test dropped).
+t423-condnf-nojunk-base-dropped = ["ends"]
+# CONDNFNARROW2: the base taken as enough to set the sentence aside (no over-count test).
+t423-condnf-nojunk-base-only-taken = ["ends"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 # NOMUT-MISC: c11's any-member, t13-any-member-taken's edit at c11's text (its digest twin).
 c11-any-member-taken = ["defaults"]
@@ -171,6 +175,10 @@ ends-compared-before-order = ["order", "ends"]
 nomodel-first-reading-id = ["ends"]
 nomodel-some-settled-id-answers = ["ends"]
 nomodel-fork-drops-settled-id = ["ends"]
+nomodel-union-drops-id = ["ends"]
+t210-owise-tie-named-t836 = ["ends"]
+t836-tie-named-t12 = ["equations"]
+t836-equality-named-t12 = ["equations"]
 dd-assume-ignored = ["readings"]
 dd-assume-t03-swapped = ["readings"]
 h1-domain-sort-by-name = ["hooks"]
@@ -179,6 +187,7 @@ kerr-errata-read = ["errata"]
 t446-list-collection-taken-back = ["errata"]
 kerr-unit-law-unread = ["errata"]
 kerr-parametric-read-as-fact = ["errata"]
+kerr-parametric-left-out = ["errata"]
 judge-expand-before-errata = ["errata"]
 t202-rest-taken = ["defaults"]
 t202-integer-power-taken = ["defaults"]
@@ -218,6 +227,13 @@ t400-at-least-one-taken = ["defaults"]
 # `hooks`.
 t174-some-value-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
+# CHRREC (from CHRTOTALFIX): a hook's no value the text states (t174), against a written one-value
+# sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
+# no value, a hook's stated value broken, so `hooks`.
+t836-hook-no-value-no-model-unread = ["hooks"]
+# CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
+# sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
+t802-decided-no-value-unnamed-unread = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]
@@ -315,6 +331,7 @@ t448-rest-taken = ["defaults"]
 t790-by-kywd-taken = ["defaults"]
 t790-rest-taken = ["defaults"]
 t495-rest-taken = ["defaults"]
+t495-one-treatment-taken = ["defaults"]
 t790-by-kywd-taken-range = ["defaults"]
 t790-rest-taken-range = ["defaults"]
 t790-by-kywd-taken-json = ["defaults"]
@@ -498,6 +515,12 @@ ite-undefined-condition-else = ["kequal"]
 ite-signature-by-declaration = ["kequal"]
 t01-requires-ignored-taken = ["final"]
 t234-lhs-ceil-ignored-taken = ["final"]
+t782-exists-empty-carrier-taken = ["final"]
+t234-lhs-inner-pred-ignored-taken = ["final"]
+t746-floor-of-term-holds-taken = ["final"]
+t745-iff-as-and-taken = ["final"]
+t745-iff-as-implies-taken = ["final"]
+t746-var-ceil-fails-taken = ["final"]
 t538-signed-taken = ["defaults"]
 t541-maximal-subparts-taken = ["defaults"]
 t541-rest-taken = ["defaults"]
@@ -545,12 +568,11 @@ t468-closure-none-taken-undescribed = ["defaults"]
 # libraryHook; a function not total takes t468's point, decided rest (t468's other two readings).
 t468-closure-none-taken-foreign = ["defaults"]
 t468-any-member-taken-foreign = ["defaults"]
-# BYTES1: a hook's silent point, its value existing by the text's written one-value axiom (a8's
-# existence ruling, t495): the unnamed application there (t296-silent-none-unread, a probe of the
-# reading t296 rejects), else t468's point, decided rest (t468's other two readings).
-t296-silent-none-unread = ["hooks"]
-t468-closure-none-taken-silent = ["defaults"]
-t468-any-member-taken-silent = ["defaults"]
+# BYTES1: a point no sentence describes (hDeclSilent), its value existing by the text's written
+# one-value axiom (a8's existence ruling, t495): the unnamed application there, else t468's point,
+# decided rest. Its t296 probe and t468 closure-none are FLOATNAN's -declared rows (one rule since
+# HOURSLAND); any-member at MInt2Bytes's site.
+t468-any-member-taken-mint2bytes = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
 # readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
@@ -712,19 +734,20 @@ hook-eq-bool-ticket-kept = ["hooks"]
 # or not refused outright (kk:t193-hook-eq-user).
 t340-hook-eq-int-unasked-taken = ["hooks"]
 t193-hook-eq-int-sentence-refused-taken = ["hooks"]
+# HOOKEQ3: the integers an Int variable is read at taken for a proof (kk:t340-hook-eq-values,
+# kk:t405-hook-attribute (D)).
+t340-hook-eq-int-samples-proof-taken = ["hooks"]
 # KDRANKBOOL: those sentences read under their equation axiom's number (kk:t12-eq-priority-owise
 # [ruling.kore], the priority restriction of equations).
 hook-eq-false-rank-blind = ["hooks"]
 hook-eq-equality-rank-blind = ["hooks"]
 # HOOKEQC: a collection concatenation's own order sentences, decided against the hook by their form
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
-hook-eq-coll-order-ticket-kept = ["hooks"]
 hook-eq-coll-unit-unchecked = ["hooks"]
-# HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places) and
-# the concatenation hooks it reads (MAP.concat left out).
+# HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places).
+# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3.)
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
-hook-eq-coll-map-unread-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
@@ -793,6 +816,41 @@ t562-round-same-width-identity-taken = ["hooks"]
 # NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
 # decided default rest (registry row array-value-identity).
 t764-maps-taken = ["defaults"]
+# UNNAMEDDATA: an unnamed NaN or zero read without its class against a number literal (isNaN, ==Float);
+# an unnamed value whose class leaves the match open taken apart, its inspecting step dropped.
+t143-unnamed-nan-class-unread = ["hooks"]
+t143-unnamed-zero-class-unread = ["hooks"]
+t423-unnamed-inspected-apart-taken = ["silent"]
+# FLOATNAN: exponentFloat at a NaN as the all-ones field (a probe against t296) and as unnamed whatever
+# the declaration (t468's any-member); a total hook's silent point given no value (t296's rejected
+# reading); t468's closure-none and any-member at log/tan/asin/acos, atan2, max and min at a NaN;
+# floorFloat at a NaN taken as a NaN (a probe); String2Float at a NaN literal's string taken as some
+# NaN, not the literal's element (a probe).
+t296-exponent-nan-field-taken = ["silent"]
+t468-any-member-taken-exponent = ["defaults"]
+t296-declared-none-unread = ["hooks"]
+t468-closure-none-taken-declared = ["defaults"]
+t468-any-member-taken-fpart = ["defaults"]
+t468-any-member-taken-atan2 = ["defaults"]
+t468-any-member-taken-maxmin = ["defaults"]
+t296-round-integral-nan-of-format-taken = ["silent"]
+t470-string2float-nan-some-nan-taken = ["hooks"]
+# FLOATNAN3/FLOATNAN4: +Float and ^Float at a NaN read by the declaration, or (+Float) as no value, and
+# ^Float's unit pairs as 1.0, against kk:t837's decided nan-propagates; t468's any-member at roundFloat and rootFloat at a NaN; t809's nan-operand-no-value;
+# String2Float of Float2String at a NaN taken as some NaN (a probe); expFloat at a NaN read from K's
+# declaration rather than the text's own (atan2's quarter turn read so is equivalent by meaning, dropped
+# by FLOATNAN5).
+t837-arith-declaration-taken = ["defaults"]
+t837-arith-nan-no-value-taken = ["defaults"]
+t468-any-member-taken-round = ["defaults"]
+t468-any-member-taken-root = ["defaults"]
+t837-pow-declaration-taken = ["defaults"]
+t837-unit-power-one-taken = ["defaults"]
+t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
+t471-round-trip-nan-some-nan-taken = ["hooks"]
+t725-nan-builtin-total-taken = ["hooks"]
+# FLOATNAN4: expFloat at a finite nonzero datum read from K's declaration rather than the text's own.
+t725-total-builtin-total-taken = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
 # KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.
@@ -821,3 +879,18 @@ t821-common-format-taken = ["hooks"]
 t821-values-differ-unnamed-taken = ["hooks"]
 t821-one-value-first-operand-taken = ["hooks"]
 t821-one-value-wider-format-taken = ["hooks"]
+t692-claim-as-axiom-taken = ["claims"]
+t463-start-empty-taken = ["request"]
+t823-no-value-taken = ["hooks"]
+t468-closure-none-taken-no-width = ["hooks"]
+t823-literal-width-unread-taken = ["hooks"]
+t823-start-literal-unread-taken = ["hooks"]
+t296-no-width-no-value-taken = ["hooks"]
+t454-schema-unread-taken = ["hooks"]
+t823-census-claim-read-taken = ["hooks"]
+t499-mint-rest-probe-taken = ["hooks"]
+t500-ashr-logical-probe-taken = ["hooks"]
+t497-not-as-negation-probe-taken = ["hooks"]
+t524-returnsunit-unit-probe-taken = ["hooks"]
+t468-closure-none-taken-logstring = ["defaults"]
+t468-any-member-taken-logstring = ["defaults"]

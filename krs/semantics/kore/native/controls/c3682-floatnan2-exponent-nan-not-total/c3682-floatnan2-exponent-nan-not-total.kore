@@ -1,0 +1,24 @@
+[]
+module C3682-FLOATNAN2-EXPONENT-NAN-NOT-TOTAL
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // expo is hooked FLOAT.exponent, declared a function and not total: no one-value axiom is written for it
+  hooked-symbol Lblexpo{}(SortF{}) : SortN{} [function{}(), hook{}("FLOAT.exponent")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lbld{}())) []
+  // go steps to c of expo at the NaN literal
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblexpo{}(\dv{SortF{}}("NaN")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortN{}), Lbld{}()) []
+endmodule []

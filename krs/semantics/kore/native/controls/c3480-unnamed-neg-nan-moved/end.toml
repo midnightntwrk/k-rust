@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c3480-unnamed-neg-nan-moved (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C3480-UNNAMED-NEG-NAN-MOVED"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); neg declared with hook{}("FLOAT.neg"), a
+function and total, at the sorts K's text declares --Float (domains.md:1562), with the functional
+axiom kompile writes for a symbol declared total; constants go, c and d, c and d of one argument; the
+one-value axioms of go, of every c-term and of every d-term; the apart axioms of the three; and two
+rewrite axioms, go => c(neg(NaN)), the literal a \dv of F, and c(X) => d(X), X a variable of F. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+neg(NaN). NaN names one NaN of binary64 (kk:t90-float-literal-forms (3)). --Float is declared total,
+and its functional axiom states that neg(NaN) denotes exactly one element. Which one no sentence
+names: under kk:t143-float-special-operands's neg-nan, decided, it is a NaN of binary64 whose datum
+nan-sign-after-negation (decided rest) leaves unsaid; under neg-nan's other reading, rest, it is one
+Float no sentence names. Either way it is one element, and the application stands for it (../SCHEMA.md
+2.3, "A value the text names none of").
+The steps. go's rule has no requires, so go steps to c(neg(NaN)), one element. c(X) => d(X) has a
+variable for its argument, so it meets every c-term whichever element its argument is: the step only
+moves the value, it does not inspect it, and the successor is d of that same element, d(neg(NaN)). No
+rule's left side is a d-term, so it is final (kk:t06-final-configuration), and the end is
+{d(neg(NaN))} under every reading of every point the run meets: the pattern denotes the one element
+in each model, which no reading names.
+What this control tells. kore.k carries an unnamed value, written as the application standing for
+it, through a step that only moves it (KK-UNNAMED-DATA's first half, lane UNNAMEDDATA). A reader that
+dropped the value, or wrote a NaN datum of its own, gives another final.
+'''
+
+[[end]]
+finals = ['Lbld{}(Lblneg{}(\dv{SortF{}}("NaN")))']

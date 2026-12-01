@@ -8,16 +8,21 @@
 #   constructors go and c of one argument, K-shaped; and the one rewrite axiom go => c(pow(-2.0, 3.0)),
 #   each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   -2.0 and 3.0 are data of binary64 (kk:t90-float-literal-forms (2)), the base negative.
-#   kk:t535-float-pow-exact (settled) states F ^Float G for floats of one format whose values are
-#   positive; a negative or zero base or exponent is not ruled there (t535 (5)), and no other entry rules
-#   it. So the catalogue gives no value of pow(-2.0, 3.0) to compute, and kore.k would not ask its host
-#   for one even where the host evaluated ^Float: the application answers ticketFloatPointUnread
-#   (fGapBy, outside fGapDom), open work of kore.k's, never coverage; it moves when an entry rules the
-#   point. It is decided before the host gap of ^Float (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW), which is
-#   met only inside the ruled domain.
-#   What this control tells. A reader that drops the base's sign from ^Float's domain (mutation
-#   t535-base-sign-unchecked: an odd integer exponent would make (-2)^3 = -8 well defined) takes the
-#   application for one inside the ruled domain and answers the host ticket in place of this one.
+#   The value. kk:t826-float-pow-negative-base (settled) states F ^Float G for floats of one format whose
+#   values are f < 0 and g a positive integer: the real power f^g, the product of g factors f, where it is
+#   the value of a datum of the format. (-2)^3 = -8, the datum -8.0 of binary64 (t826 point 1).
+#   kk:t535-float-pow-exact rules positive operands only and is not met.
+#   The step. c is a constructor, go's rule has no requires and c-terms are no left side, so its one
+#   successor is final (kk:t06-final-configuration). The end is {c(-8.0p53x11)}, settled.
+#   What kore.k answers today. Its ^Float domain (fGapDom) is t535's, both operands positive, so at a
+#   negative base the application answers ticketFloatPointUnread (fGapBy), KK-WAVE0-S2-FLOAT-POINT-UNREAD,
+#   the waiver of this control in native/FLOW.toml: open work, never coverage. It moves when kore.k's
+#   domain admits a negative base at a positive integer exponent (t826) and its host evaluates FLOAT.pow
+#   there; until krust does, the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW comes first.
+#   What this control tells. Before t826 it killed mutation t535-base-sign-unchecked (fGapDom without the
+#   base's sign), whose misunderstanding t826 now rules in part: a negative base at a positive integer
+#   exponent is stated, at a non-integer exponent it is not (t826 (5)). Once reached, the end tells a
+#   reader that drops the base's sign ((-2)^3 read as 8) or takes 2 for the base.
 
 [inputs]
 DEF = { "$file" = "c1565-float-pow-negative-base.kore" }
@@ -26,4 +31,4 @@ MODULE = "C1565-FLOAT-POW-NEGATIVE-BASE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-8.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

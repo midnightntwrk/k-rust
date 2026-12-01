@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2200-fnargs-string-total.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds h's
@@ -23,11 +24,25 @@
 #   which no sentence decides: where h(a) is b, k(a) is b and the final is b; elsewhere no equation of k
 #   applies at a and k(a) is the residual of kk:t13-fn-no-equation's decided default rest. The end is
 #   conditioned on h(a) = b (kk:t423-unstated-fact-conditional-end), c27-and-silent-first's shape.
-#   The end, an interim. kore.k reads h as a function symbol (fnAttr, rule t811-by-name) and does not yet
-#   give a symbol carrying the function attribute and total{}() its one value from the attributes (t465's
-#   reader): h(a) is an uncovered application with total{}() and no one-value fact, and kore.k answers
-#   unsupported("KK-EQ-TOTAL-ATTR") (README.md, "Tickets"), as at c28-and-total-first's h. Where t465's
-#   one value is read, the conjunct h(a) = b reads it inspected, KK-EQ-SILENT, as at c27.
+#   The end, under the registry's decided defaults rest (function-application-without-equation),
+#   applied-blocks (rule-blocks-with-undefined-result) and one-value (constructor-term-value-count), as
+#   at c27: where h(a) = b, d steps to b, final (apart from d); where not, k(a) is t13's residual and the
+#   finals are k(a) cut by d (W1), its definedness absorbed. Written by ../SCHEMA.md 2.3's convention,
+#   which spells by what the theory leaves undecided (the equation's premise, W3, its equality at the
+#   end's sort, the argument pattern's \in being the match, decided): b under \equals(b, h(a)), and k(a)
+#   cut by d under its \not (k-rust-a8's ruling of 2026-12-01, spelling (B)).
+#   The strict end, as at c27: t13's closure-none and t03's undefined-rhs-does-not-block each move it,
+#   and so does kk:t400-ctor-functional's at-least-one, under which a (no attribute, selected by its
+#   reader's test) may be two elements and k(a) two residual elements where the premise fails, d
+#   stepping to one in one model and to the other in another (t423 (7)'s limit). So it is open on
+#   kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and kk:t400-ctor-functional; the [default_end]
+#   below.
+#   What kore.k reaches. kore.k reads h as a function symbol (fnAttr, rule t811-by-name) and, since
+#   T465, gives it t465's one value (rule t465-total-function-one-value), so e's premise reads h(a)'s
+#   unnamed value; kore.k writes no such condition and answers unsupported("KK-EQ-SILENT"), as at c27,
+#   under a native/FLOW.toml expectation waiver (KK-EQ-TOTAL-ATTR before T465). Until the end was stated
+#   by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an end) this control expected that
+#   ticket.
 #   What this control tells. Before FNARGS kore.k read h as a function symbol by name and as a symbol
 #   t400's test selects (ctorExcluded read function{}() alone), and answered KK-EQ-SILENT from that mixed
 #   reading; FNARGS answered KK-FUNCTION-ATTR-ARGS-UNRULED at the verdict; since FNREAD every reader
@@ -40,4 +55,4 @@ MODULE = "C2200-FNARGS-STRING-TOTAL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-TOTAL-ATTR\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Equals`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Equals`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

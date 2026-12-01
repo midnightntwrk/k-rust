@@ -58,6 +58,15 @@
 //! constructor of the list's sort. Where K's text, or the specifications it reads, rule nothing,
 //! the application is refused with a named ticket, its value not computed: a sort with
 //! constructors of its own, a Float literal the backend reads no value of.
+//!
+//! `JSON.isValid`, which no builtin file declares and a definition may (kore.k's `isValidJson`,
+//! `(String) : Bool`, `total`), is whether a String is written in valid JSON: `true` exactly at
+//! the Strings in `String2JSON`'s domain, `false` at every other, a value the text settles at
+//! every String (kk:t475-json-string-conversions (4), (6); [`valid_text`] states the grammar).
+//! It reads only the String's code points, by its own check of the grammar, not through
+//! [`parse`], whose refusals (a nesting deeper than [`MAX_DEPTH`]) are no verdict on validity.
+
+mod valid_text;
 
 use std::sync::Arc;
 
@@ -67,7 +76,7 @@ use serde_json::value::RawValue;
 
 use super::{
     BuiltinResult, HookResult, Stated, Undefinedness, UnsupportedHookReason, at_open_points,
-    expect_arity, float, string::read_string,
+    bool_term, expect_arity, float, string::read_string,
 };
 use crate::{
     definition::BackendDefinition,
@@ -746,6 +755,7 @@ pub(super) fn evaluate(
     match hook {
         "JSON.string2json" => string2json(arguments, definition),
         "JSON.json2string" => json2string(arguments, definition),
+        "JSON.isValid" => is_valid(arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -781,6 +791,20 @@ fn string2json(
         Ok(symbols) => BuiltinResult::Value(symbols.term(&node)),
         Err(refusal) => refused(HOOK, refusal),
     })
+}
+
+/// `JSON.isValid(S)`: whether `S`'s code points are one JSON text ([`valid_text`]). Every String
+/// has the one value its grammar decides, so the value is the text's, in every mode, with no
+/// reading; a String the argument does not hold yet (a variable, a function application) leaves
+/// it unevaluated.
+fn is_valid(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("JSON.isValid", arguments, 1)?;
+    let Some(text) = read_string(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    Ok(BuiltinResult::Value(bool_term(valid_text::is_json_text(
+        text.chars().map(u32::from),
+    ))))
 }
 
 fn json2string(
@@ -857,6 +881,74 @@ mod tests {
         match parse_with_edges(text) {
             Ok((node, true)) => node,
             other => panic!("{text}: {other:?}"),
+        }
+    }
+
+    /// `JSON.isValid` is dispatched with no definition: a Bool at every String, `true` exactly
+    /// where the grammar holds (each `false` beside a `true` differing only in the cause),
+    /// unevaluated at a variable, an arity error at two arguments. Its value is the text's, so no
+    /// implementation-chosen class fires at it.
+    #[test]
+    fn json_is_valid_dispatch_gives_the_grammar_s_bool() {
+        use crate::{
+            builtin::{
+                BuiltinError, BuiltinResult, HookOutcome, Undefinedness, chosen_value,
+                evaluate_hook,
+            },
+            term::{Sort, Term, Variable},
+        };
+        let is_valid = |argument: Term| evaluate_hook("JSON.isValid", &[argument]);
+        for (good, bad) in [
+            ("null", ""),
+            ("[1]", "[1,]"),
+            (r#"{"a":1,"a":2}"#, r#"{"a":1,"a":}"#),
+            ("1e400", "1e"),
+            (r#""\ud800""#, r#""\ud80""#),
+            (" null", "\u{FEFF}null"),
+            ("[0]", "[NaN]"),
+            ("null", "null\0"),
+        ] {
+            assert_eq!(
+                is_valid(Term::string(good)),
+                Ok(Ok(BuiltinResult::Value(Term::bool(true)))),
+                "{good:?}"
+            );
+            assert_eq!(
+                is_valid(Term::string(bad)),
+                Ok(Ok(BuiltinResult::Value(Term::bool(false)))),
+                "{bad:?}"
+            );
+        }
+        let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+        assert_eq!(
+            is_valid(Term::string(&deep)),
+            Ok(Ok(BuiltinResult::Value(Term::bool(true))))
+        );
+        let variable = Term::variable(Variable::new("S", Sort::simple("SortString")));
+        assert_eq!(
+            is_valid(variable.clone()),
+            Ok(Ok(BuiltinResult::NotApplicable))
+        );
+        assert!(matches!(
+            evaluate_hook("JSON.isValid", &[Term::string("1"), Term::string("1")]),
+            Ok(Err(BuiltinError::WrongArity {
+                expected: 1,
+                actual: 2,
+                ..
+            }))
+        ));
+        for outcome in [
+            HookOutcome::Value(&Term::bool(true)),
+            HookOutcome::Value(&Term::bool(false)),
+            HookOutcome::Unknown,
+            HookOutcome::Bottom(Undefinedness::Stated),
+        ] {
+            for argument in [Term::string("[1]"), Term::string("[1,]"), variable.clone()] {
+                assert_eq!(
+                    chosen_value("JSON.isValid", &[argument], outcome, true),
+                    None
+                );
+            }
         }
     }
 

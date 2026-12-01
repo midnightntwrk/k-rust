@@ -41,6 +41,8 @@ mod hook_result_sorts;
 mod hookless_literals;
 #[path = "backend/issue_4114_overload.rs"]
 mod issue_4114_overload;
+#[path = "backend/json_valid.rs"]
+mod json_valid;
 #[path = "backend/left_side_key.rs"]
 mod left_side_key;
 #[path = "backend/list_shared_subject_variables.rs"]

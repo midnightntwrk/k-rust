@@ -75,6 +75,13 @@ pub struct CompiledSearchPattern {
     /// (`X:Name`, `Rest:K`) states a variable and is not reported, nor is a generated, anonymous
     /// or set variable; one occurrence is reported as several are.
     pub token_shadowing_variables: Vec<TokenShadowingVariable>,
+    /// The readings of registry rows the pattern text's own parse took
+    /// (`inner::listed_parse_readings` of the parsed sentence), then those the parses of the
+    /// macro rules the pattern's expansion instantiated took (`ExpandedProgram::readings`), each
+    /// once: the pattern is the one its text gives only under them, so a match against it rests
+    /// on them, and whatever matches
+    /// with it takes them (krun's match target, `BackendMatchTarget::readings`) or refuses it.
+    pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
 
 /// A variable of a search pattern spelled as a token of a sort where it stands
@@ -262,6 +269,9 @@ pub fn compile_search_pattern_with_splits(
 ) -> Result<(CompiledSearchPattern, CellFragmentSplits), CompileSearchPatternError> {
     let sentence = parse_rule_content(parsing_definition, module, contents, attributes)?;
     reject_undenoted_text(&sentence)?;
+    // The pattern is the term its text gives only under the readings its parse took, read from
+    // the parsed sentence before any pass rebuilds it.
+    let mut readings = crate::inner::listed_parse_readings(sentence.attributes());
     let module_id = execution_definition
         .module_id(module)
         .ok_or_else(|| CompileSearchPatternError::MissingExecutionModule(module.to_owned()))?;
@@ -329,6 +339,11 @@ pub fn compile_search_pattern_with_splits(
     )
     .map_err(CompileSearchPatternError::MacroExpansion)?;
     generated.extend(expanded.generated_variables);
+    for reading in expanded.readings {
+        if !readings.contains(&reading) {
+            readings.push(reading);
+        }
+    }
     let [mut body, mut requires]: [Term; 2] = expanded
         .terms
         .try_into()
@@ -477,6 +492,7 @@ pub fn compile_search_pattern_with_splits(
             pattern,
             generated_anonymous_variables,
             token_shadowing_variables,
+            readings,
         },
         splits,
     ))

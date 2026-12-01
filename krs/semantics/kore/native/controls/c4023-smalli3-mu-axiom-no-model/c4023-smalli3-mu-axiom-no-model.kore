@@ -1,0 +1,15 @@
+[]
+module C4023-SMALLI3-MU-AXIOM-NO-MODEL
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a and b one value each
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblb{}())) []
+  // a and b apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a => b
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+  // the least fixed point of the identity, written as a whole axiom
+  axiom{} \mu{} (@X:SortS{}, @X:SortS{}) []
+endmodule []

@@ -3,7 +3,10 @@
 # cannot speak to them (tools/check.py, "the readings coverage"). Membership is by this index: every
 # reading id of an entry a row names is a frontend id, counted on check.py's own line and out of
 # kore.k's counts and of native/UNMUTATED.toml; check.py faults an entry whose kompile evidence
-# (evidence.json, kompile.exit) records an accepted text. A row records no decision.
+# (evidence.json, kompile.exit) records an accepted text. A start-builder row (below) is of its
+# point alone: the start builder, not kompile's rejection, puts that point out of kore.k's reach, so
+# that point's reading ids are frontend ids held to no kompile rejection, and the entry's other
+# points stay kore.k's. A row records no decision.
 #
 # [[family]] (a8, FRONTCOV-4, 2026-11-28): `reading`, a reading whose open choice is one of its
 # `members`', its behaviours exactly theirs, each member one behaviour; `argument`, why; `test`,
@@ -17,7 +20,7 @@
 # `<path from the checkout's root>.rs::<test name>`, a test that shows an input whose outcome under
 # the hypothesis is no other hypothesis's, and asserts krs's outcomes there, the readings krs
 # records, and KCore's registry's rows for the entry (none, or the decided row the test states).
-# Its status is distinguishing-control: it covers nothing. A reading is covered only where the
+# Without `subject` its status is distinguishing-control: it covers nothing. A reading is covered only where the
 # registry decides it and a test asserts that krs computes its outcome on the control. Every point
 # here is decided (rel51), and krs computes all five: kk:t430-literal-two-prec at per-production,
 # asserted by t430_per_production; kk:t431-literal-keyword-and-token at per-production-token (the
@@ -25,8 +28,25 @@
 # kk:t434-literal-equal-prec-regex at literal-first (the member prec-order[kw]), asserted by
 # t434_prec_order_kw; and kk:t433-literal-own-prec-before-regex and kk:t435-literal-rule-view at
 # literal-first, asserted by t433_literal_first and t435_literal_first (a program parse records
-# the reading; a load, t435's input, records none). No row form records a coverage yet, so every
-# row stands here as a control.
+# the reading; a load, t435's input, records none). No row form records a coverage at a text
+# kompile rejects, so every such row stands here as a control.
+#
+# [[control]] with `subject = "start-builder"` (a8, option A, 2026-11-30): the test runs k-rust's
+# start builder (kompile::program_start; the binding's KoreDefinition.kompiledStart, which
+# native/tools/start.ts writes each case's start.kore with) on a text of the entry, at a point the
+# registry decides by a default that native/DEFAULTS-EXEMPT.toml classes frontend: the start is
+# kore.k's input, decided where it is written, so kore.k has no choice there and MUTATIONS.toml no
+# mutant. `reading` is an alternative of that point, never its default and never with `member`. The
+# mutant that takes `reading` (named by check.py --mutant-name; no mutant of MUTATIONS.toml) is a
+# variant of the builder inside the test, whose start under `reading` differs there, and the row is
+# the record of its kill, as native/kink.lock is of a kore.k mutant's: the test, its killer, pins
+# what the builder writes there under the default, with the readings it reports, and so fails under
+# the variant. The test's pass is the kill; check.py runs no test and reads the row as it reads
+# kink.lock, and the Rust index test holds the row to a test that exists. check.py counts `reading`
+# covered-by-krs-case(<test>), and the point's default covered as any default is, where every other
+# reading of its point is killed: covered-by-krs-case(<the tests>). Only that point's reading ids are
+# frontend ids (kompile accepts what the builder reads); the entry's other points stay kore.k's, and
+# no row of another form or subject names a reading of the point.
 #
 # [[not_distinguishable]]: a relation, no status of its own: `reading` is the `member` of the
 # `family` (a family's reading id of the same entry), their behaviours the same, so the two are one
@@ -121,6 +141,47 @@ test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_prec_order"
 [[control]]
 reading = "kk:t435-literal-rule-view#rest"
 test = "krs/crates/krs-exec/tests/frontend_readings.rs::t435_rest"
+
+# kk:t230-claim-reading's two points, observed through krust's kprove route (ClaimBuilder in the
+# test file): the claims sum-spec and two-sum-spec as the route writes them for the prover. Both
+# points are decided (claim-without-path-attribute at claim-all-path, claim-unmentioned-counter at
+# counter-any; DEFAULTS-EXEMPT.toml class frontend), and kompile rejects the text (exit 113). Each
+# alternative's control runs the route's variant that gives it (c2200: the claims written one-path;
+# c2201: the right side's counter written as the left's), whose outcome differs from krs's there.
+[[control]]
+reading = "kk:t230-claim-reading/claim-modality#claim-all-path"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t230_claim_all_path"
+
+[[control]]
+reading = "kk:t230-claim-reading/claim-modality#claim-one-path"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::c2200_t230_claim_one_path"
+
+[[control]]
+reading = "kk:t230-claim-reading/unmentioned-counter#counter-any"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t230_counter_any"
+
+[[control]]
+reading = "kk:t230-claim-reading/unmentioned-counter#counter-unchanged"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::c2201_t230_counter_unchanged"
+
+# kk:t439-kompiled-start's one point, start-counter, decided initializer-value (kcore/open-points.toml;
+# DEFAULTS-EXEMPT.toml class frontend). The input is the text t439's [ruling.kore] (1) reads:
+# cases/c16-bool-pattern/definition.kompile-7.1.337-haskell.kore at module CASE (its kompiled.toml
+# row's --main-module) and P = cases/c16-bool-pattern/pgm.kore,
+# Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool{}(\dv{SortBool{}}("false")). The two starts are
+# [ruling.kore] (5)'s for c16, the readings differing in the counter C alone:
+#   initializer-value (what the builder writes, readings exactly start-counter = initializer-value;
+#   cases/c16-bool-pattern/start.kore is the same term): C = Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")),
+#   Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(P), dotk{}())), C);
+#   counter-unstated (the mutant t439-counter-unstated-taken, the builder variant whose start leaves
+#   the counter unstated): no value, the counter the variable C:SortGeneratedCounterCell{} under the
+#   start's quantifier, \exists{SortGeneratedTopCell{}}(C:SortGeneratedCounterCell{},
+#   Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(P), dotk{}())), C:SortGeneratedCounterCell{})).
+# The builder's start is the first term and not the second, which kills the mutant.
+[[control]]
+subject = "start-builder"
+reading = "kk:t439-kompiled-start#counter-unstated"
+test = "krs/crates/krs-exec/tests/frontend_readings.rs::t439_counter_unstated"
 
 [[evidence]]
 mutant = "t112-not-a-definition-evidence"

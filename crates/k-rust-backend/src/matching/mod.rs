@@ -2104,12 +2104,23 @@ impl<'a> Matcher<'a> {
         // every reading, and the decomposition goes with them to a caller that would read them
         // as the only ones, which asks ([`Matcher::conclude_noting_overloads`]). Nor is a refutation that holds with no such pair decomposed and no
         // overload reading taken, which is one in every reading.
+        // A refutation the run held back to ask its own reading here (a free constructor against
+        // an anywhere production's normal form, kk:t818-kore-anywhere-apart; a free
+        // constructor's no confusion that `constructor{}()` alone states,
+        // kk:t396-ctor-attribute-alone) is a refutation too: below the decomposition it rests on
+        // the family's injectivity and on that reading both. So it is treated as a returned
+        // refutation is: where the family's reading gives the injectivity, or the refutation
+        // holds without it (a nested run with no such pair decomposed holds one back too), the
+        // decomposition is no tentative one and the held-back refutation asks its own reading
+        // below; otherwise the problem is left open. Without this the decomposition would read
+        // as tentative and hand the refutation, decided by two decided defaults, to a solver.
         if let Some(meet_closed) = self.overloaded_decomposition
             && !self.tentative_arguments
         {
-            if let Err(reason) = result {
+            let held_back = self.anywhere_clash.is_some() || self.attribute_clash.is_some();
+            if result.is_err() || held_back {
                 let pairs = original();
-                if !self.refuted_without_overload_readings(pairs.clone())
+                if !self.refuted_without_overload_readings(pairs.clone(), result.is_ok())
                     && !crate::open_point::separates_overload_family(meet_closed)
                 {
                     return (
@@ -2120,10 +2131,24 @@ impl<'a> Matcher<'a> {
                         Bindings::Forced,
                     );
                 }
-                return (MatchResult::Failed(reason), Bindings::Forced);
+                if let Err(reason) = result {
+                    return (MatchResult::Failed(reason), Bindings::Forced);
+                }
+                return self.conclude_past_overloads(Ok(()), move || pairs);
             }
             self.tentative_arguments = true;
         }
+        self.conclude_past_overloads(result, original)
+    }
+
+    /// [`Matcher::conclude`] once the overloaded decompositions are answered: either none was
+    /// made, or the bindings stand as sufficient only (`tentative_arguments`), or the
+    /// family's reading was taken for a refutation the run held back.
+    fn conclude_past_overloads(
+        mut self,
+        result: Result<(), FailReason>,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> (MatchResult, Bindings) {
         let tentative = || {
             (
                 MatchResult::Indeterminate {
@@ -3460,8 +3485,11 @@ impl<'a> Matcher<'a> {
     /// of one overloaded production decomposed ([`Matcher::defers_overloaded_decomposition`]) and
     /// in a scope that takes no reading: a refutation in every reading of the family, which
     /// [`Matcher::conclude`] gives without asking the family's. It is run only where this
-    /// matcher decomposed such a pair and was refuted, with its mode and evidence.
-    fn refuted_without_overload_readings(&self, pairs: Vec<(Term, Term)>) -> bool {
+    /// matcher decomposed such a pair and was refuted, with its mode and evidence. With
+    /// `held_back`, a refutation the nested run holds back to ask its own reading
+    /// (`anywhere_clash`, `attribute_clash`) counts too: it rests on that reading, not on the
+    /// family's.
+    fn refuted_without_overload_readings(&self, pairs: Vec<(Term, Term)>, held_back: bool) -> bool {
         let _withheld = crate::open_point::ReadingScope::withholding();
         let mut nested = Matcher::new(self.mode, self.sorts, self.definition, pairs);
         nested.normal_forms.settled = self.normal_forms.settled;
@@ -3473,7 +3501,9 @@ impl<'a> Matcher<'a> {
         nested.unread_frames = self.unread_frames;
         nested.instance_arm = self.instance_arm;
         nested.defers_overloaded_decomposition = true;
-        nested.run().is_err() && !nested.tentative_arguments
+        let refuted = nested.run().is_err()
+            || (held_back && (nested.anywhere_clash.is_some() || nested.attribute_clash.is_some()));
+        refuted && !nested.tentative_arguments
     }
 
     /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with

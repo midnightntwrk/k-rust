@@ -26,16 +26,40 @@ kk:t03-applied-rule-blocks#undefined-rhs-does-not-block (go's rule fails, no oth
 final).
 So the end is conditioned on f(c)'s definedness under each block. The successor r(a) does not hold
 the residual: the chosen branch a denotes its element also where the branch not taken has none, so
-the condition is not carried by the pattern. kore.k writes no conditioned end, so the answer is
-KK-EQ-SILENT under each (../SCHEMA.md 2.3, "A value the text names none of"): at ite's value, which
-does not hold the residual its third argument is (iteKept, keptOf, kore.k section 16).
+the condition is not carried by the pattern (../SCHEMA.md 2.3, CONDNF, absorption reads a \ceil of a
+subterm of the state only).
+The strict end. t13's other readings fix f(c): closure-none gives it no value, so the end is {} under
+t03's applied-blocks and {go} under undefined-rhs-does-not-block; any-member gives it one element, so
+the end is {r(a)}. Both points bear: the end is open on kk:t03-applied-rule-blocks and
+kk:t13-fn-no-equation, as at native/controls/c793-resid-dropped-by-map-choice.
+The end under the registry's decided defaults, rest (function-application-without-equation) and
+applied-blocks (rule-blocks-with-undefined-result): in every model the finals are exactly what r(a)
+conjoined with the predicate \ceil(f(c)) denotes (introduction-to-matching-logic.tex:836-845): the
+one conditioned final, one list in every model while what it denotes varies
+(kk:t423-unstated-fact-conditional-end (5); the definedness condition kk:t13-fn-no-equation's rest
+leaves, k-rust-a8's ruling of 2026-12-01). The [default_end] below.
+Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block, the other points at their decided
+defaults: r(a) under \ceil(f(c)), and go under its \not, \not(\ceil(f(c))), where go is final. The two
+conditions are complementary, so the two finals are one list in every model. A block with readings
+states no defaults (expect.ts, END_DEFAULTS); this one rests on rest as the default end does.
+kore.k writes no such conditioned end: it answers KK-EQ-SILENT under each (iteKept, keptOf, kore.k
+section 16, at ite's value, which does not hold the residual its third argument is), under
+native/FLOW.toml expectation waivers. Until the end was stated by meaning (k-rust-a8's ruling of
+2026-12-01: a ticket is never an end) this control expected that ticket.
 What this control tells. Read the chosen branch as the application's value in every model (mutation
-ite-dropped-residual-unchecked), the strict end is {r(a)}, as if f(c) had a value.
+ite-dropped-residual-unchecked), the default end is {r(a)}, as if f(c) had a value.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblr{}(Lbla{}()), \ceil{SortKItem{}, SortS{}}(Lblf{}(Lblc{}())))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
-unsupported = "KK-EQ-SILENT"
+finals = [
+  '\and{SortS{}}(Lblr{}(Lbla{}()), \ceil{SortKItem{}, SortS{}}(Lblf{}(Lblc{}())))',
+  '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(Lblf{}(Lblc{}()))))',
+]

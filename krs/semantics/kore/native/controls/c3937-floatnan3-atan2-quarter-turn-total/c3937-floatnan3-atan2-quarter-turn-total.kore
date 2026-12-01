@@ -1,0 +1,19 @@
+[]
+module C3937-FLOATNAN3-ATAN2-QUARTER-TURN-TOTAL
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // at2 is hooked FLOAT.atan2, declared function and total here (K's text declares atan2Float not total, domains.md:1621)
+  hooked-symbol Lblat2{}(SortF{}, SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.atan2"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every at2-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblat2{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  // go steps to c of at2 at 1.0 and the positive zero, the ordinate first: the quarter turn
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblat2{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("0.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

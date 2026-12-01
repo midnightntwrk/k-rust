@@ -52,6 +52,7 @@ fn only_cause(manifest: &Path, mutations: &Path) -> String {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     );
     assert!(ok, "{document:#}");

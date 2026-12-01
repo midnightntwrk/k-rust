@@ -21,8 +21,13 @@
 #   so no model makes the two values equal: "where it and an equation axiom of f, restricted, state
 #   values of one application that no model makes equal, the text has no model there" (3rd bullet,
 #   citing kk:t401-inj-ctor-distinct [ruling.kore] (7)).
-#   The end. The run reaches f(a) at d, so the end is no model, ruled by the settled entry
-#   kk:t12-eq-priority-owise: nomodel("kk:t12-eq-priority-owise") (../SCHEMA.md 2.3, `nomodel`).
+#   The end. The run reaches f(a) at d, so the end is no model. The entry that states it is
+#   kk:t836-written-facts-no-denotation: written value facts at one application, an applying equation
+#   against an applying \equals, that no set satisfies (its clause (e), an equation axiom that applies
+#   against a written sentence that is no equation axiom, e5-entries3; k-rust-a8's ruling of 2026-12-01, NOMODELSET: an end names the entry that states the no
+#   model, and t12 gives the restriction and the reading of q it rests on):
+#   nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`). Before NOMODELSET the
+#   end named kk:t12-eq-priority-owise.
 #   The departing implementation, weighed. The measured llvm-direct leg computes the final b (record32,
 #   request 262fa5d15e8b12c6; kk:t12-eq-priority-owise's notes; likely cause: no consistency check). A
 #   final computed from a theory with no model is supported by nothing, and b is e's value while q's
@@ -35,4 +40,4 @@ MODULE = "C22-BARE-EQUALS-CONFLICT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

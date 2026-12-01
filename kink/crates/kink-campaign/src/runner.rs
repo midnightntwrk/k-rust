@@ -212,7 +212,8 @@ use kink_native::exclusion::{DefinitionExclusions, Determinacy, Exclusion};
 use kink_native::execution::{
     AdaptedExecution, AdaptedMark, DefinitionTables, ExecutionAdapter, ExecutionAdapterFailure,
     ExecutionBudget, HaltClass, MarkedExecution, RequestProbe, ResultModality, ResultRun,
-    RunBounds, SolverProfile, StateMatchRequest, StepRunFailure, SteppedExecution, StopRules,
+    RunBounds, RunStart, SolverProfile, StateMatchRequest, StepRunFailure, SteppedExecution,
+    StopRules,
 };
 
 use crate::condition::{KoreSignature, StopWhen};
@@ -347,7 +348,22 @@ impl OracleDeclaration {
 pub struct TestCase {
     pub id: String,
     pub initial_state: Pattern,
+    /// The readings `initial_state` rests on as a whole, at its root: those the parses that
+    /// assembled it took and those of the macro rules their expansion instantiated (k-rust
+    /// `KompiledStart::content_readings`, kink-corpus `InputAssembler::assemble_start`). The
+    /// pattern is the test's start only under them, so every run of the test takes them at its
+    /// start ([`Self::start`]). A start no parse gave (a KORE state) rests on none, and so does
+    /// a mutant's reparse, which is refused where it would rest on one (kink-flow `reassemble`).
+    pub start_readings: Vec<k_rust::kompile::ContentReading>,
     pub oracles: Vec<OracleDeclaration>,
+}
+
+impl TestCase {
+    /// The start a run of this test begins at: its initial state with the readings it rests on.
+    #[must_use]
+    pub fn start(&self) -> RunStart<'_> {
+        RunStart::new(&self.initial_state, &self.start_readings)
+    }
 }
 
 /// A compiled module, its observations, terminal classifier, tests and execution budget.
@@ -906,12 +922,12 @@ impl Stop {
     /// # Errors
     ///
     /// The adapter's failure of the request.
-    pub fn execute_result(
+    pub fn execute_result<'s>(
         self,
         adapter: &ExecutionAdapter,
         backend: &mut Backend,
         test_id: &str,
-        initial: &Pattern,
+        initial: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
@@ -920,7 +936,7 @@ impl Stop {
             backend,
             &mut DefinitionTables::new(),
             test_id,
-            initial,
+            initial.into(),
             budget,
             run,
         )
@@ -939,7 +955,7 @@ impl Stop {
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: RunStart<'_>,
         budget: ExecutionBudget,
         run: ResultRun,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
@@ -966,7 +982,7 @@ impl Stop {
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: RunStart<'_>,
         budget: ExecutionBudget,
         run: ResultRun,
         probe: Option<RequestProbe<'_>>,
@@ -993,7 +1009,7 @@ impl Stop {
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: RunStart<'_>,
         budget: ExecutionBudget,
         run: ResultRun,
         probe: Option<RequestProbe<'_>>,
@@ -1019,7 +1035,7 @@ impl Stop {
         backend: &mut Backend,
         tables: &mut DefinitionTables,
         test_id: &str,
-        initial: &Pattern,
+        initial: RunStart<'_>,
         budget: ExecutionBudget,
         run: ResultRun,
         probe: Option<RequestProbe<'_>>,
@@ -1370,6 +1386,9 @@ struct BaselineKey {
     test_id: String,
     /// The state the adapter executes and the decider's `TestInitialState` (`Runtime::run`).
     initial_state: Pattern,
+    /// The readings the state rests on, which the run takes at its start (`TestCase::start`): a
+    /// start assembled under a reading and one given as KORE can share a pattern, not a run.
+    start_readings: Vec<k_rust::kompile::ContentReading>,
     /// One side per declaration, each by its projection (`Runtime::run`, `state_side`).
     oracles: Vec<OracleDeclaration>,
     /// The backend's module (`Runtime::prepare`, `Backend::from_definition`).
@@ -2252,6 +2271,7 @@ impl<'v> BaselineSession<'v> {
         let key = BaselineKey {
             test_id: test.id.clone(),
             initial_state: test.initial_state.clone(),
+            start_readings: test.start_readings.clone(),
             oracles: test.oracles.clone(),
             module: campaign.module.to_owned(),
             budget: campaign.budget,
@@ -3055,6 +3075,7 @@ fn run_campaign_session(
                     coverage,
                     mutant_max_polls: polls.and_then(|polls| options.run.work.limit(polls)),
                     mutant_test: starts.get(&test.id).map(|start| TestCase {
+                        start_readings: Vec::new(),
                         id: test.id.clone(),
                         initial_state: start.clone(),
                         oracles: test.oracles.clone(),
@@ -3482,7 +3503,7 @@ fn capture_element(
             &mut runtime.backend,
             &mut runtime.tables,
             &test.id,
-            &test.initial_state,
+            test.start(),
             campaign.budget,
             run,
             Some(request),
@@ -6572,7 +6593,7 @@ impl Runtime {
         let execution = if has_pattern {
             match self
                 .adapter
-                .execute_steps(&mut self.backend, &test.initial_state, budget)
+                .execute_steps(&mut self.backend, test.start(), budget)
             {
                 Ok(Ok(stepped)) => {
                     let adapted = stepped.adapted.clone();
@@ -6584,7 +6605,7 @@ impl Runtime {
                     self.adapter.execute_result_counted(
                         &mut self.backend,
                         &mut self.tables,
-                        &test.initial_state,
+                        test.start(),
                         budget,
                         ResultRun {
                             modality: ResultModality::PathSet,
@@ -6667,7 +6688,7 @@ impl Runtime {
                         &mut self.backend,
                         &mut self.tables,
                         &test.id,
-                        &test.initial_state,
+                        test.start(),
                         budget,
                         run,
                         request,
@@ -8338,6 +8359,7 @@ mod tests {
                     &|_| ExecutionTerminalKind::Normal;
                 let z = || input_test_support::app("Lblz", vec![]);
                 let test = TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: input_test_support::initial_state(
                         input_test_support::app(
@@ -8409,6 +8431,7 @@ mod tests {
                                 observations: Vec::new(),
                                 stops: None,
                                 arrivals: None,
+                                unwritable: None,
                             }
                         })
                         .collect(),
@@ -8459,6 +8482,7 @@ mod tests {
                     .push(BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "BYTES.padRight".into(),
                         reason: "the result exceeds the allowance".into(),
+                        resource_bound: false,
                     });
                 assert!(matches!(
                     runtime.judge(&campaign, test, &executed(raw())).run,
@@ -8483,6 +8507,7 @@ mod tests {
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),
                     reason: "listed only".into(),
+                    resource_bound: false,
                     observed_in: k_rust::backend::ObservedInOutput::Run,
                 };
                 let mut recorded = raw();
@@ -8548,6 +8573,7 @@ mod tests {
                         key: BaselineKey {
                             test_id: test.id.clone(),
                             initial_state: test.initial_state.clone(),
+                            start_readings: test.start_readings.clone(),
                             oracles: test.oracles.clone(),
                             module: "COUNTER".into(),
                             budget: campaign.budget,
@@ -8629,6 +8655,7 @@ mod tests {
                     &|_| ExecutionTerminalKind::Normal;
                 let z = || input_test_support::app("Lblz", vec![]);
                 let tests = [TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: input_test_support::initial_state(
                         input_test_support::app(
@@ -8708,6 +8735,7 @@ mod tests {
                             observations: Vec::new(),
                             stops: None,
                             arrivals: None,
+                            unwritable: None,
                         })
                         .collect(),
                     effects: Vec::new(),
@@ -8809,6 +8837,7 @@ mod tests {
                         key: BaselineKey {
                             test_id: test.id.clone(),
                             initial_state: test.initial_state.clone(),
+                            start_readings: test.start_readings.clone(),
                             oracles: test.oracles.clone(),
                             module: "COUNTER".into(),
                             budget: campaign.budget,
@@ -9111,6 +9140,7 @@ mod tests {
                             observations: Vec::new(),
                             stops: None,
                             arrivals: None,
+                            unwritable: None,
                         })
                         .collect(),
                     effects: Vec::new(),
@@ -9187,6 +9217,7 @@ mod tests {
                     BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "TEST.hook".into(),
                         reason: "unavailable".into(),
+                        resource_bound: false,
                     },
                 );
                 let (evidence, terminals) =
@@ -9195,6 +9226,7 @@ mod tests {
 
                 // A symbolic test: start(N) for every Int N.
                 let symbolic = TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: input_test_support::initial_state(
                         input_test_support::app(
@@ -9233,6 +9265,7 @@ mod tests {
                 let classify: &dyn Fn(&Pattern) -> ExecutionTerminalKind =
                     &|_| ExecutionTerminalKind::Normal;
                 let tests = [TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: input_test_support::initial_state(program, sort),
                     oracles: vec![
@@ -9322,6 +9355,7 @@ mod tests {
                 )
                 .unwrap();
                 let tests = [TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: support::initial_state(
                         support::app(
@@ -9528,6 +9562,7 @@ mod tests {
             ),
         ] {
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: label.into(),
                 initial_state: Pattern::And {
                     sort: k_rust::kompile::initial_configuration::kore_sort("SortGeneratedTopCell"),
@@ -9617,6 +9652,7 @@ mod tests {
         ] {
             assert_eq!(step_failure_side(&failure), OracleSide::Unknown);
             let test = TestCase {
+                start_readings: Vec::new(),
                 id: "failure".into(),
                 initial_state: Pattern::Top {
                     sort: Sort::Application {
@@ -9819,6 +9855,7 @@ mod tests {
                 );
                 let d = input_test_support::app(&name(0), vec![]);
                 let tests = [TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: input_test_support::initial_state(
                         input_test_support::app(
@@ -10134,6 +10171,7 @@ mod tests {
                 )
                 .unwrap();
                 let tests = [TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state: support::initial_state(
                         support::app(
@@ -10320,6 +10358,7 @@ mod tests {
                         value: b.into(),
                     };
                     let tests = ["true", "false"].map(|b| TestCase {
+                        start_readings: Vec::new(),
                         id: format!("choose-{b}"),
                         initial_state: input_test_support::initial_state(
                             input_test_support::app("Lblchoose", vec![z(b)]),
@@ -10501,6 +10540,7 @@ mod tests {
                             symbol: symbol.clone(),
                             arguments: held,
                         },
+                        start_readings: Vec::new(),
                         oracles: vec![
                             OracleDeclaration::new(
                                 CrashPolicy::CompareIdentity,
@@ -11342,6 +11382,7 @@ mod tests {
                         "SortProg",
                     );
                     let tests = ["one", "two"].map(|id| TestCase {
+                        start_readings: Vec::new(),
                         id: id.into(),
                         initial_state: input.clone(),
                         oracles: vec![
@@ -11542,6 +11583,7 @@ mod tests {
                         value: b.into(),
                     };
                     let tests = ["true", "false"].map(|b| TestCase {
+                        start_readings: Vec::new(),
                         id: format!("choose-{b}"),
                         initial_state: input_test_support::initial_state(
                             input_test_support::app("Lblchoose", vec![z(b)]),
@@ -11727,6 +11769,7 @@ mod tests {
                         value: b.into(),
                     };
                     let tests = ["true", "false"].map(|b| TestCase {
+                        start_readings: Vec::new(),
                         id: format!("choose-{b}"),
                         initial_state: input_test_support::initial_state(
                             input_test_support::app("Lblchoose", vec![z(b)]),
@@ -11931,6 +11974,7 @@ mod tests {
                         value: b.into(),
                     };
                     let tests = ["true", "false"].map(|b| TestCase {
+                        start_readings: Vec::new(),
                         id: format!("choose-{b}"),
                         initial_state: input_test_support::initial_state(
                             input_test_support::app("Lblchoose", vec![z(b)]),
@@ -12071,6 +12115,7 @@ mod tests {
                         &|_| ExecutionTerminalKind::Normal;
                     let z = || input_test_support::app("Lblz", vec![]);
                     let test = TestCase {
+                        start_readings: Vec::new(),
                         id: "t".into(),
                         initial_state: input_test_support::initial_state(
                             input_test_support::app(

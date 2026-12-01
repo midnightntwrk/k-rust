@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4055-audit5-eq-right-head-not-equality.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants a, b, c and go and r of one argument, each carrying constructor{}(),
+#   functional{}() and injective{}(), with one-value axioms for the constants and every r-term and apart
+#   axioms for a, b, c, go and the r-terms against go; f and g from S to S, each function{}() and no
+#   hook; three equation axioms in kompile's form \implies(P, \equals(h(X0), \and(Q, \top))): e40,
+#   f(X0) = c where X0 is a, marked priority{}("40"); e50, f(X0) = g(X) where X0 is X, unmarked; eg,
+#   g(X0) = b where X0 is a, unmarked; and the rewrite axiom go => r(g(a)). The start is go.
+#   The sentences. e40 and e50 are f's equation axioms and eg is g's (kk:t12-eq-priority-owise
+#   [ruling.kore], 2nd bullet: the form is the key, the application of the left head the first operand of
+#   \equals). Each is a sentence about its left head's value; its right side is a term evaluated by its
+#   own symbols (k-rust-a8's ruling of 2026-11-30, kore.k section 6), so e50 states nothing of g: g's
+#   values are g's own sentences' to state.
+#   The priority convention (kk:t12-eq-priority-owise [ruling.kore]). e40's number is 40 and e50's 50, so
+#   e50 holds only where no equation of a smaller number applies: its premise becomes X0 is X and X0 is
+#   not a. So f(a) = c by e40, and f(x) = g(x) at every x other than a's element.
+#   The value the run reads. g(a) = b by eg, g's one equation axiom, which applies at a; one element, b's.
+#   So go steps to r(g(a)), the element of r(b), one by r's one-value axiom and apart from go, to which no
+#   rule applies: go's is the one rule. The text has a model: S = {0, 1, 2, 3, 4}, a = 0, b = 1, c = 2,
+#   go = 3, r(x) = 4 at every x, f(0) = 2, g(0) = 1, and f(x) = g(x) = 0 at every other x, 3 stepping to
+#   4. It satisfies every written sentence: the one-value and apart sentences, e40 (f(0) = 2 = c), e50 as
+#   restricted (f(x) = 0 = g(x) at x other than 0), eg (g(0) = 1 = b) and the rewrite axiom. So the
+#   finals are {r(b)} in every model. No unsettled entry bears: f is applied by no rule and no start, and
+#   g only at a, where its equation applies.
+#   What this control tells (AUDIT5). equation-read-as-right-head-equality (MUTATIONS.toml) reads e50 as
+#   an equality of g as well, g(X) = f(X0) under X0 is X, which at a would meet eg's g(a) = b with
+#   f(a) = c. Measured (krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts
+#   --expect), the mutant gives this end too: e50's right side is in kompile's form \and(g(X), \top),
+#   no application, so the mutant holds no equality of g here (its addEquality's [owise], by reading),
+#   and the control pins kore.k's end and kills nothing.
+
+[inputs]
+DEF = { "$file" = "c4055-audit5-eq-right-head-not-equality.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4055-AUDIT5-EQ-RIGHT-HEAD-NOT-EQUALITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

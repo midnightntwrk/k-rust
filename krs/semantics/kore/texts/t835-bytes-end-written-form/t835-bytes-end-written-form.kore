@@ -1,0 +1,21 @@
+[]
+module T835-BYTES-END-WRITTEN-FORM
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E is a plain sort
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LbllittleEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("littleEndianBytes"), functional{}(), injective{}()]
+  // i2b is BYTES.int2bytes, by its hook; no symbol of the text is hooked BYTES.empty or BYTES.concat
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  // go, every k-term and the constant denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortB{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LbllittleEndianBytes{}())) [functional{}()]
+  // no element is both go and a k-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblk{}(X0:SortB{}))) []
+  // go steps to k of the one-byte value 5; no rule rewrites a k-term
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblk{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("5"), LbllittleEndianBytes{}()))) []
+endmodule []

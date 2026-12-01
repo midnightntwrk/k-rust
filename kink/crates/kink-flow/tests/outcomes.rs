@@ -141,6 +141,7 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: Some(lock),
             locked: false,
+            from: Vec::new(),
         },
         mode,
     )
@@ -2125,6 +2126,15 @@ misunderstanding = "a test mutation"
     /// 2 or 3, and either halves to 1), but its run reads the tie, class `float-rounding`, which an
     /// execution marks, so it is `unknown`, reason `implementation-chosen-value`, and never
     /// cached, as `letter-case` was. The scratch copy imports `FLOAT` for it.
+    ///
+    /// Re-pin for k-rust's T451RESID (`fcc789c0c0`): `choice` of two or more items is left
+    /// unevaluated in every mode, with no reading and no mark, so the KDEFRUN kill above no longer
+    /// holds. `choice-of-two` stores `choice(1 |-> 2 2 |-> 1)` at 1: 1 in a model that picks key 1,
+    /// 2 in one that picks key 2, and the baseline stores 2, so the definition does not decide
+    /// whether the mutant differs. Its run ends Stuck with the application in the state, which is no
+    /// value (kink-native `bridge`, TV-01), so the slot is `unknown` with no exclusion reason (no
+    /// mark, no open-point leaf), and cached as any judged `unknown` is (CF-33d: k-rust's code and
+    /// kink's request are fixed by the record's key).
     #[test]
     #[ignore = "kink"]
     fn an_implementation_chosen_mutant_is_unknown_and_never_cached() {
@@ -2231,13 +2241,11 @@ misunderstanding = "a test mutation"
                     "killed".to_owned(),
                     Some("store".to_owned())
                 ),
-                (
-                    "choice-of-two".to_owned(),
-                    "killed".to_owned(),
-                    Some("store".to_owned())
-                ),
+                ("choice-of-two".to_owned(), "unknown".to_owned(), None),
             ]
         );
+        let row = mutation(&document, "choice-of-two");
+        assert_eq!(row["reason"], Value::Null, "{row:#}");
         assert!(!outcome_file(&manifest, &document, "float-tie").exists());
         for id in [
             "choice-agrees",

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c3482-unnamed-neg-nan-literal-rule (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3482-UNNAMED-NEG-NAN-LITERAL-RULE"
+argument = '''
+The text: c3481-unnamed-neg-nan-number-rule's, with the literal NaN in place of 1.0 in the second
+rewrite axiom: go => c(neg(NaN)) and c(NaN) => e, each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+neg(NaN). --Float is declared total and its functional axiom states one element; no sentence names
+which. Under kk:t143-float-special-operands's neg-nan, decided, it is a NaN of binary64, and which NaN
+datum, so whether it is the literal NaN's element, is nan-sign-after-negation, decided rest: unsaid.
+Under neg-nan's other reading, rest, it is one Float no sentence names, again possibly the literal's
+element or not. The literal NaN is one element (kk:t90-float-literal-forms (3)).
+The step at c(neg(NaN)). The rule c(NaN) => e inspects the argument: it meets c(neg(NaN)) exactly
+where neg(NaN) is NaN's element (c's one-way axiom), a fact no sentence decides. c(neg(NaN)) is one
+element and c(NaN) is ground, so in each model either the state is in the left side or it shares no
+element with it (kk:t423-unstated-fact-conditional-end; ../SCHEMA.md 2.3, "A value the text names
+none of": where the run inspects the unnamed value, the end is conditioned). Not met, the state stays,
+cut by the left side (W1), and is final: \and(c(neg(NaN)), \not(c(NaN))). Met, the step gives e under
+the predicate that the state meets the left side (W2), \and(e, \ceil(\and(c(neg(NaN)), c(NaN)))), and
+e is final (kk:t06-final-configuration). The two finals are one list in every model, under every
+reading of the points the run meets, so the strict end is that list.
+What this control tells. kore.k conditions the end on what the step asks where an unnamed value's class
+leaves the verdict to which member it is (rule t423-unnamed-inspected-which, lane UNNAMEDDATA). Taken
+apart (mutation t423-unnamed-inspected-apart-taken) the run ends at {c(neg(NaN))} alone; read as the
+literal's element (t143-nan-sign-after-negation-sign-kept-taken), at {e}.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblc{}(Lblneg{}(\dv{SortF{}}("NaN"))), \not{SortS{}}(Lblc{}(\dv{SortF{}}("NaN"))))',
+  '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblneg{}(\dv{SortF{}}("NaN"))), Lblc{}(\dv{SortF{}}("NaN")))))',
+]

@@ -181,7 +181,8 @@ open_points! {
     /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): the member
     /// `choice` gives of a `Set` or a `Map` of two or more items, and the order (and, for
     /// `values`, the multiplicity) in which `Set2List`, `keys_list` and `values` list two or more
-    /// items (`builtin`'s `member_order`).
+    /// items (`builtin`'s `member_order`), where every evaluation leaves the application
+    /// unevaluated, reading none of the parameter's readings.
     pub const COLLECTION_MEMBER_ORDER: Self = Self::at("collection-member-order");
 
     /// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not
@@ -264,6 +265,15 @@ open_points! {
     /// conversion is the input itself under every reading and reads nothing.
     pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
 
+    /// kk:t537-rat2float-nearest, point `above-range`: an exact value put into a format where its
+    /// magnitude is at or above the format's largest finite value plus half a unit in its last
+    /// place. krust reads it at `ceilFloat` of a positive float and `floorFloat` of a negative
+    /// one whose integer lies past the operand's format's finite range (`ceilFloat(3.5p11x2)`
+    /// names 4, past `p11x2`'s largest value 3.998046875), which round that integer into the
+    /// format (domains.md:1655-1658) (`builtin::float`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]. `FLOAT.rat2float` itself is not evaluated.
+    pub const RAT2FLOAT_ABOVE_RANGE: Self = Self::at("rat2float-above-range");
+
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
     /// `E` with no precision written depend (`Float2String(F, format)`, `STRING.floatFormat`).
@@ -301,7 +311,8 @@ open_points! {
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
     /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
-    /// `memsetBytes` half has no evaluator and meets no point.
+    /// `memsetBytes` half meets no point: `memsetBytes` evaluates only where its value is stated
+    /// and refuses there.
     pub const BYTES_NEGATIVE_START: Self = Self::at("bytes-negative-start");
 
     /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
@@ -1322,6 +1333,11 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
 /// text, reads it so and records the reading. The row was decided `rest` before, when this was
 /// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// The reading `nearest-finite` of rat2float-above-range (kk:t537-rat2float-nearest, point
+/// `above-range`), the alternative to its decided default `overflow-to-infinity`: "nearest" read
+/// as least distance over the finite floats, so a rational at or past the overflow threshold
+/// converts to the largest finite float of its sign.
+pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 /// The reading `nearest-even`, the registry's default at two rows:
 /// - float-inexact-conversion (kk:t142-float-inexact-rounding): an inexact `Int2Float` or
 ///   `roundFloat` is the input rounded to nearest, ties to even, in the target format, IEEE
@@ -1398,11 +1414,6 @@ pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
-/// kk:t451-collection-member-order's reading `value-order`: one total order on `KItem`, fixed by
-/// the interpretation for every collection; `choice` of two or more items gives the least,
-/// `Set2List` and `keys_list` list in increasing order, and `values` lists one value per key in
-/// `keys_list`'s order.
-pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
 /// kk:t790-hook-constant-recognition's reading `by-id`: a symbol is `LE`, `BE`, `Signed` or
@@ -1896,8 +1907,14 @@ impl std::error::Error for NamedReadingError {}
 ///   zeros, each `nan` reading's NaN, `infinite-divisor-dividend`'s dividend, and each
 ///   `no-value` reading's `\bottom`, and takes that of the reading it is given. No other site
 ///   reads these rows: the SMT translation leaves every `FLOAT` hook opaque.
+/// - rat2float-above-range (kk:t537-rat2float-nearest, point `above-range`): `FLOAT.rat2float`'s
+///   one evaluator (`builtin::float`'s `rat_to_float`) gives the answer of both of the entry's
+///   readings past the overflow threshold, `overflow-to-infinity`'s infinity and
+///   `nearest-finite`'s largest finite float, each of the rational's sign, and takes that of the
+///   reading it is given. No other site reads the row.
 const ALTERNATIVE_READINGS: &[&str] = &[
     "bytes-mint-argument-signedness",
+    "rat2float-above-range",
     "float-rem-zero-result-sign",
     "float-rem-zero-divisor",
     "float-rem-infinite-dividend",
@@ -3925,7 +3942,8 @@ mod tests {
     /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
     /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
     /// deliberate edit. Moved: memset-empty-off-range left the list, its choice now the default
-    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it);
+    /// `description` (cause: KCore's rel51; `memsetBytes` refuses off its stated values, so no
+    /// site reads it);
     /// list-mint-variants-off-range left it too, this build knowing its policy
     /// `unsigned-index-else-none` (`builtin::list`'s `MInt` index variants).
     #[test]
@@ -4003,6 +4021,7 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_FINITE,
             NEAREST_EVEN,
             POSITIVE_ZERO,
             DIVIDEND_SIGN,
@@ -4024,7 +4043,6 @@ mod tests {
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,
             EMPTY_NO_VALUE,
-            VALUE_ORDER,
             ZERO,
             LOWERCASE,
             UPPERCASE,

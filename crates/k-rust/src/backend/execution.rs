@@ -1931,11 +1931,9 @@ const INITIAL_BOTTOM_WARNING: &str = "warning: the initial configuration simplif
 /// ([`BackendRunOptions::request_literals`]).
 pub type ExecutablePatterns = (Vec<Pattern>, Vec<std::sync::Arc<str>>);
 
-/// The open literals of a run's initial patterns, then those of its target not among them.
-fn joined_literals(
-    initial: &[std::sync::Arc<str>],
-    target: &[std::sync::Arc<str>],
-) -> Vec<std::sync::Arc<str>> {
+/// What a run's initial patterns read (their open literals, the readings their start rests on),
+/// then what its target reads that is not among them.
+fn joined_literals<T: Clone + PartialEq>(initial: &[T], target: &[T]) -> Vec<T> {
     let mut literals = initial.to_vec();
     literals.extend(
         target
@@ -1985,6 +1983,7 @@ fn run_backend_in_execution(
                     generated_anonymous_variables: BTreeSet::new(),
                     request_names: RequestNames::default(),
                     request_literals: Vec::new(),
+                    readings: Vec::new(),
                 },
             },
         };
@@ -2004,7 +2003,9 @@ fn run_backend_in_execution(
                     &options.request_literals,
                     &target.request_literals,
                 ),
-                start_readings: options.start_readings.clone(),
+                // Every match rests on the readings the target is the target under, as on those
+                // of the start, so the search takes them at its start.
+                start_readings: joined_literals(&options.start_readings, &target.readings),
                 // The output below reads each match's substitution, constraints, pattern, depth
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
@@ -2066,6 +2067,17 @@ fn run_backend_in_execution(
         if let Some(no_model) = NoModel::of(&result.contradicted_claims) {
             return Err(no_model.into());
         }
+        // The output is one pattern, which has no place for the wire's per-state mark
+        // (`wire::UnwritableOutput`): a matched state holding a collection value with no writing
+        // in the text's symbols would be written with a plain symbol that states another value,
+        // so the search refuses rather than print it.
+        if let Some(value) = result
+            .matches
+            .iter()
+            .find_map(|matched| backend.unwritable_value(&matched.state.pattern))
+        {
+            return Err(unwritable_refusal("a search result", &value).into());
+        }
         return Ok(BackendRunOutput {
             pattern: RunPattern::Matches(search_output(
                 &result,
@@ -2111,7 +2123,14 @@ fn run_backend_in_execution(
                 .as_ref()
                 .map_or(&[][..], |target| &target.request_literals),
         ),
-        start_readings: options.start_readings.clone(),
+        // The match of the final states against the target rests on the readings the target is
+        // the target under, so every path takes them, as it takes the target's literals.
+        start_readings: joined_literals(
+            &options.start_readings,
+            match_target
+                .as_ref()
+                .map_or(&[][..], |target| &target.readings),
+        ),
         reading_mode: options.reading_mode,
         named_readings: options.named_readings.clone(),
         ..ExecutionOptions::default()
@@ -2191,6 +2210,25 @@ fn run_backend_in_execution(
     // (`NoModel`).
     if let Some(no_model) = NoModel::of(&execution.contradicted_claims) {
         return Err(no_model.into());
+    }
+    // The output is one pattern, the `\or` of the finals (or the `--pattern` match of them, or
+    // the `--stop-leaves` file of the depth-bounded ones), which has no place for the wire's
+    // per-state mark (`wire::UnwritableOutput`): a final holding a collection value with no
+    // writing in the text's symbols would be written with a plain symbol that states another
+    // value, so the run refuses rather than print it. A `trivial` or `vacuous` leaf is no final
+    // and is not printed.
+    if let Some(value) = execution
+        .leaves
+        .iter()
+        .filter(|leaf| {
+            !matches!(
+                leaf.halt_reason,
+                HaltReason::Trivial { .. } | HaltReason::Vacuous { .. }
+            )
+        })
+        .find_map(|leaf| backend.unwritable_value(&leaf.pattern))
+    {
+        return Err(unwritable_refusal("an execution final", &value).into());
     }
     if let Some(path) = options.stop_leaves {
         let depth_bounded = execution
@@ -2398,6 +2436,20 @@ fn run_backend_in_execution(
     })
 }
 
+/// The refusal of a run whose printed state, `what`, holds `value`, a collection value with no
+/// writing in the text's symbols: it names the sort, the role no symbol plays and the entry that
+/// rules a symbol plays a role only by the role's hook.
+fn unwritable_refusal(what: &str, value: &externalize::UnwritableValue) -> io::Error {
+    io::Error::other(format!(
+        "{what} holds a value of the collection sort {}, whose writing needs its {}, which no \
+         symbol of the signature plays: a symbol plays a role only by the role's hook ({}), so \
+         the result has no writing to print",
+        externalize::sort(&value.sort),
+        value.role,
+        super::UNWRITABLE_ENTRY,
+    ))
+}
+
 /// Whether a stopped execution leaf fails the run. A cancelled request, a spent bound of polls,
 /// an exhausted stack, a hook module's exhausted resource and a failed solver prelude leave the
 /// state without an answer; a passed
@@ -2551,6 +2603,7 @@ fn load_backend_target(
         generated_anonymous_variables: BTreeSet::new(),
         request_names: RequestNames::of_received(&[&syntax]),
         request_literals: literals.to_vec(),
+        readings: Vec::new(),
     })
 }
 

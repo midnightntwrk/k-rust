@@ -166,6 +166,7 @@ fn opaque_payloads_do_not_decide_a_pattern() {
         let oracle = wl_after(&vocabulary);
         let z = app("z", vec![]);
         let opaque = TestCase {
+            start_readings: Vec::new(),
             id: "opaque".into(),
             initial_state: state(app("opaque", vec![z.clone()]), app("addr", vec![z.clone()])),
             oracles: vec![oracle.clone()],
@@ -184,6 +185,7 @@ fn opaque_payloads_do_not_decide_a_pattern() {
         assert_eq!(failure.kind(), CampaignFailureKind::BaselineOracleFailed);
 
         let clash = TestCase {
+            start_readings: Vec::new(),
             id: "clash".into(),
             initial_state: state(
                 app("addr", vec![z.clone()]),

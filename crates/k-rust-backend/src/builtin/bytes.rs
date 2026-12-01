@@ -157,7 +157,7 @@ pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     match hook {
         "BYTES.empty" => empty(arguments),
@@ -179,10 +179,12 @@ pub(super) fn evaluate(
         "BYTES.padLeftMInt" => pad_mint(arguments, true, Allowance::of_process()),
         "BYTES.reverse" => reverse(arguments),
         "BYTES.length" => length(arguments),
-        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total),
+        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total.read()),
         "BYTES.concat" => concatenate(arguments),
         "BYTES.int2bytes" => int_to_bytes(arguments, Allowance::of_process()),
         "BYTES.bytes2int" => bytes_to_int(arguments),
+        "BYTES.memset" => memset(arguments),
+        "BYTES.bytes2hex" => bytes_to_hex(arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -526,8 +528,8 @@ fn empty_off_range(
 /// `[0..255]`, or if the length is negative" names the undefined arguments, and no index, so its
 /// `\bottom` is stated. The `MInt` variants of these hooks and of `replaceAtBytes`, `substrBytes`,
 /// `B[I]` and `B[I <- V]` are each this operation at the integers their `MInt` arguments stand
-/// for ([`mint_integers`], [`pad_mint`]). `memsetBytes` has no evaluator
-/// (`evaluated::NOT_EVALUATED`); its sites are catalogued apart: a count of at least 1 whose run
+/// for ([`mint_integers`], [`pad_mint`]). `memsetBytes` ([`memset`]) evaluates only where its
+/// value is stated; its sites are catalogued apart: a count of at least 1 whose run
 /// leaves `dest` (kk:t179-memset-bounds, registry parameter memset-bounds), the end bound, settled with the
 /// description's value (kk:t449-memset-end-bound), and a value `v` outside `-128..127`
 /// (kk:t450-memset-value-range).
@@ -920,6 +922,94 @@ fn concatenate(arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(bytes_term(&left)))
 }
 
+/// `memsetBytes(dest, index, count, v)` is `dest` with the `count` bytes from `index` each
+/// `Int2Bytes(1, v, _)` (domains.md:2158-2164): the one byte whose two's-complement value is
+/// `v`, for `v` in `-128..127`. The value is stated at a count of at least 1 whose run starts at
+/// 0 or after and ends at or before the length (the end at the length is the description's
+/// value, kk:t449-memset-end-bound, settled), and at a count of 0 inside
+/// `0 <= index < lengthBytes(dest)` with `v` in `-128..127`, where every reading of
+/// kk:t478-memset-empty-in-range gives `dest`. Every other application is an open point krust
+/// takes no reading of, refused as before the evaluator, the refusal naming the rows it does
+/// not read (`registry_rows::refusal_rows`): a negative count (kk:t460-memset-negative-count), a
+/// run that leaves `dest` (kk:t179-memset-bounds), a negative start whose end is a valid index
+/// (kk:t447-replaceat-memset-negative-start), a `v` outside `-128..127`
+/// (kk:t450-memset-value-range, and t478 at a count of 0), and a count of 0 off the range
+/// (kk:t459-memset-empty-off-range).
+fn memset(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.memset", arguments, 4)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let (Some(index), Some(count), Some(value)) = (
+        read_int(&arguments[1]),
+        read_int(&arguments[2]),
+        read_int(&arguments[3]),
+    ) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    Ok(memset_of(&bytes, &index, &count, &value))
+}
+
+/// `memsetBytes` at the integers `index`, `count` and `value` ([`memset`]), classified as
+/// integers before any position is formed: a negative or huge argument converts to no `usize`
+/// and is refused, never wrapped.
+fn memset_of(bytes: &[u8], index: &BigInt, count: &BigInt, value: &BigInt) -> BuiltinResult {
+    let refused = || BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented);
+    let Some(byte) = value.to_i8() else {
+        return refused();
+    };
+    let (Some(start), Some(count)) = (index.to_usize(), count.to_usize()) else {
+        return refused();
+    };
+    if count == 0 {
+        return if start < bytes.len() {
+            BuiltinResult::Value(bytes_term(bytes))
+        } else {
+            refused()
+        };
+    }
+    match start.checked_add(count) {
+        Some(end) if end <= bytes.len() => {
+            let mut bytes = bytes.to_vec();
+            bytes[start..end].fill(u8::from_ne_bytes(byte.to_ne_bytes()));
+            BuiltinResult::Value(bytes_term(&bytes))
+        }
+        _ => refused(),
+    }
+}
+
+/// `Bytes2Hex(B)` "uses hexadecimal encoding": kk:t477-bytes2hex-letter-case (settled) gives it
+/// one `String` at every `Bytes` (`total`), each byte of `B` in order as two hexadecimal digits,
+/// the more significant first. No sentence names the letter case of a digit `a` to `f`, and no
+/// registry row reads it, so at a `B` holding such a digit the value is one `String` no sentence
+/// names (t477 (4)): left unevaluated as `Unspecified`, defined wherever `B` is (the description
+/// gives a value and leaves open which), at no point. Elsewhere every digit is `0` to `9`, which
+/// has no case.
+fn bytes_to_hex(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.bytes2hex", arguments, 1)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let digits = || bytes.iter().flat_map(|byte| [byte >> 4, byte & 0x0f]);
+    if digits().any(|digit| digit > 9) {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: "Bytes2Hex of a Bytes holding a hexadecimal digit a to f, whose letter \
+                         case no sentence names (kk:t477-bytes2hex-letter-case (4)) and no \
+                         registry row reads"
+                    .to_owned(),
+                defined: super::arguments_defined(),
+                defined_at_defined_arguments: true,
+                point: None,
+            },
+        ));
+    }
+    let hex = digits()
+        .map(|digit| char::from(b'0' + digit))
+        .collect::<String>();
+    Ok(BuiltinResult::Value(string_term(hex)))
+}
+
 /// `Int2Bytes(LENGTH, I, E)` is the `LENGTH`-byte two's complement of `I` in byte order `E`. No
 /// `Bytes` has a negative length and the hook is `total`, so for a negative `LENGTH` its value is
 /// not given by the definition and the application is left unevaluated. A `LENGTH` above the cap
@@ -1237,7 +1327,103 @@ mod tests {
     /// The dispatch at an application with no declared result sort, of a symbol not declared
     /// `total`.
     fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
-        super::evaluate(hook, arguments, None, false)
+        super::evaluate(
+            hook,
+            arguments,
+            None,
+            crate::builtin::Totality::Stated(false),
+        )
+    }
+
+    /// `memsetBytes` writes `v`'s byte over a run inside `dest`, the end at the length included
+    /// (kk:t449-memset-end-bound; control c307's `mset(i2b(3, 0, LE), 1, 2, -1)`), gives `dest`
+    /// at a count of 0 inside the range (kk:t478-memset-empty-in-range, every reading), and
+    /// refuses each open point it reads no row of.
+    #[test]
+    fn memset_writes_its_run_inside_dest_and_refuses_its_open_points() {
+        let dest = bytes_term(&[0, 0, 0]);
+        let at = |index: i64, count: i64, value: i64| {
+            evaluate(
+                "BYTES.memset",
+                &[dest.clone(), integer(index), integer(count), integer(value)],
+            )
+            .unwrap()
+        };
+        let value = |bytes: &[u8]| BuiltinResult::Value(bytes_term(bytes));
+        assert_eq!(at(1, 2, -1), value(&[0, 0xff, 0xff]));
+        assert_eq!(at(0, 1, 127), value(&[0x7f, 0, 0]));
+        assert_eq!(at(0, 3, -128), value(&[0x80, 0x80, 0x80]));
+        assert_eq!(at(1, 1, 65), value(&[0, 65, 0]));
+        assert_eq!(at(2, 0, 5), value(&[0, 0, 0]));
+        assert_eq!(at(0, 0, -128), value(&[0, 0, 0]));
+        let refused = BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented);
+        for (index, count, v) in [
+            (0, -1, 0),   // t460, a negative count
+            (2, 2, 0),    // t179, the run leaves dest past the length
+            (3, 1, 0),    // t179, the run starts at the length
+            (-1, 2, 0),   // t447, a negative start whose end is a valid index
+            (-3, 1, 0),   // t179, a run wholly below 0
+            (0, 1, 128),  // t450, above 127
+            (0, 1, 255),  // t450: a byte's unsigned value is no `v` of the range
+            (0, 1, -129), // t450, below -128
+            (0, 0, 200),  // t478 at a v outside the range
+            (3, 0, 0),    // t459, a count of 0 at the length
+            (-1, 0, 0),   // t459, a count of 0 below 0
+        ] {
+            assert_eq!(at(index, count, v), refused, "{index} {count} {v}");
+        }
+        // A count no position reaches is refused, not wrapped.
+        assert_eq!(
+            evaluate(
+                "BYTES.memset",
+                &[
+                    dest.clone(),
+                    integer(1),
+                    int_term(BigInt::from(u64::MAX) * 4),
+                    integer(0),
+                ],
+            )
+            .unwrap(),
+            refused
+        );
+        assert_eq!(
+            evaluate(
+                "BYTES.memset",
+                &[bytes_term(&[]), integer(0), integer(0), integer(0)],
+            )
+            .unwrap(),
+            refused
+        );
+    }
+
+    /// `Bytes2Hex` writes each byte as two digits, the more significant first, in order
+    /// (kk:t477-bytes2hex-letter-case; control c308's `bh(i2b(2, 4660, BE))` is `"1234"`), and
+    /// leaves a value holding a letter digit unevaluated, its case named by no sentence.
+    #[test]
+    fn bytes2hex_writes_two_digits_per_byte_and_leaves_a_letter_digit_open() {
+        let hex = |bytes: &[u8]| evaluate("BYTES.bytes2hex", &[bytes_term(bytes)]).unwrap();
+        assert_eq!(
+            hex(&[0x12, 0x34]),
+            BuiltinResult::Value(string_term("1234"))
+        );
+        assert_eq!(hex(&[]), BuiltinResult::Value(string_term("")));
+        assert_eq!(
+            hex(&[0x00, 0x09, 0x90, 0x99]),
+            BuiltinResult::Value(string_term("00099099"))
+        );
+        for letter in [[0xab], [0x0a], [0xa0], [0x1f], [0xf0]] {
+            assert!(
+                matches!(
+                    hex(&letter),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        point: None,
+                        ..
+                    })
+                ),
+                "{letter:?}"
+            );
+        }
     }
 
     fn mint_sort(width: u32) -> Sort {
@@ -1363,7 +1549,12 @@ mod tests {
                 Ok((BuiltinResult::Value(m(98)), vec![]))
             );
             assert_eq!(
-                super::evaluate("BYTES.lengthMInt", &[abc()], Some(&mint_sort(width)), true),
+                super::evaluate(
+                    "BYTES.lengthMInt",
+                    &[abc()],
+                    Some(&mint_sort(width)),
+                    crate::builtin::Totality::Stated(true)
+                ),
                 Ok(BuiltinResult::Value(m(3)))
             );
         }
@@ -1606,7 +1797,12 @@ mod tests {
             )) if readings.is_empty()
         ));
         assert!(matches!(
-            super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
+            super::evaluate(
+                "BYTES.lengthMInt",
+                &[zeros(300)],
+                Some(&mint_sort(8)),
+                crate::builtin::Totality::Stated(true)
+            ),
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,

@@ -162,6 +162,7 @@ fn duplicate_generation(
 
 fn counter_test() -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: "choose".into(),
         initial_state: support::initial_state(
             support::app(

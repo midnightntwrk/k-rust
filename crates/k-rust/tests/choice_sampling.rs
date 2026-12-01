@@ -20,9 +20,10 @@
 //!
 //! The member `choice` gives of two or more items and the order of `keys_list`, `values` and
 //! `Set2List` are no mark: they are the open point collection-member-order
-//! (kk:t451-collection-member-order), whose reading `value-order` an unseeded default run records.
-//! The chooser still samples them, per application, which is no `value-order`: a seeded run takes
-//! another model's member or listing and records no reading ([`OPEN_POINT_PROBES`]).
+//! (kk:t451-collection-member-order), where every run leaves the application unevaluated, its
+//! own value in every model, so the chooser samples nothing there and their programs are
+//! controls. (Moved: an unseeded default run recorded `value-order`, and a seeded one took
+//! another member or listing, recording no reading.)
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -249,17 +250,6 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, r#"skipd(b"\xff")"#),
 ];
 
-/// Programs whose run reads the open point collection-member-order, labelled by the class the
-/// chooser counts its sampled value under. (Moved from [`POWER`]: they were the marks `order`
-/// and `item`.)
-const OPEN_POINT_PROBES: &[Program] = &[
-    program("order", PROBES, "keys(1)"),
-    program("order", PROBES, "vals(1)"),
-    program("order", PROBES, "s2l(1)"),
-    program("item", PROBES, "choiceMap(1)"),
-    program("item", PROBES, "choiceSet(1)"),
-];
-
 /// Programs beside each probe whose value of the class is determined, and programs whose value
 /// the console contract (`console`) or an amendment (`AM-<n>`) determines, labelled by that text.
 /// GAP A2: the class-labelled controls include the conversions, the inexact root and the
@@ -270,6 +260,15 @@ const OPEN_POINT_PROBES: &[Program] = &[
 const CONTROLS: &[Program] = &[
     program("collection-member-order", PROBES, "keysOne(1)"),
     program("collection-member-order", PROBES, "choiceOne(1)"),
+    // Moved from the probes of collection-member-order, where a seed sampled another member or
+    // listing: at two or more items every run leaves the application unevaluated, its own value
+    // in every model (kk:t451-collection-member-order, ruling a8 2026-11-30), so no seed changes
+    // it and no value is taken.
+    program("collection-member-order", PROBES, "keys(1)"),
+    program("collection-member-order", PROBES, "vals(1)"),
+    program("collection-member-order", PROBES, "s2l(1)"),
+    program("collection-member-order", PROBES, "choiceMap(1)"),
+    program("collection-member-order", PROBES, "choiceSet(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
     // Moved from the probes, where it was the mark `nan-sign`: `signFloat` of a NaN is the
     // decided point nan-literal-sign, whose default `one-positive-nan` a default-mode run
@@ -504,42 +503,6 @@ fn every_class_probe_reads_a_mark_and_some_seed_changes_it() {
         unchanged.is_empty(),
         "probes that no seed changes, or whose class no seed takes a value of: {unchanged:#?}"
     );
-}
-
-/// Every probe of collection-member-order (kk:t451-collection-member-order): its unseeded run
-/// records the reading `value-order` and lists no mark, and takes no value; some seed gives it
-/// other leaves and takes a value of the probe's class; and no seeded run records a reading or a
-/// mark, since the chooser's per-application member or listing is no `value-order`.
-#[test]
-fn a_seeded_run_at_collection_member_order_records_no_value_order() {
-    let value_order = BTreeSet::from([("collection-member-order", "value-order")]);
-    let mut unchanged = Vec::new();
-    for probe in OPEN_POINT_PROBES {
-        let context = format!("{} ({})", probe.program, probe.class);
-        let (default, unseeded) = run_counting(probe, None);
-        assert!(!default.leaves.is_empty(), "{context}: {default:#?}");
-        assert!(default.classes.is_empty(), "{context}: {default:#?}");
-        assert_eq!(default.readings, value_order, "{context}: {default:#?}");
-        assert!(
-            unseeded.compile.is_empty() && unseeded.run.is_empty(),
-            "{context}: no value is taken without a seed: {unseeded:?}"
-        );
-        let mut changed = false;
-        let mut taken = false;
-        for seed in SEEDS {
-            let (seeded, choices) = run_counting(probe, Some(seed));
-            assert!(
-                seeded.readings.is_empty() && seeded.classes.is_empty(),
-                "{context}: seed {seed} records: {seeded:#?}"
-            );
-            changed |= seeded.leaves != default.leaves;
-            taken |= choices.run.contains_key(probe.class);
-        }
-        if !(changed && taken) {
-            unchanged.push(format!("{context}: changed {changed}, taken {taken}"));
-        }
-    }
-    assert!(unchanged.is_empty(), "{unchanged:#?}");
 }
 
 /// Every control's default run has an empty list, and every seed gives it the same leaves and

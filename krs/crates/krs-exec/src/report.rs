@@ -1007,6 +1007,12 @@ pub struct RunReport {
     /// ([`Self::resume`]).
     #[serde(skip)]
     pub(crate) resume: Option<crate::State>,
+    /// The readings the run's start rested on ([`crate::State::start_readings`]), which the
+    /// state it reached rests on too, and so the state a later run goes on from
+    /// ([`Self::resume`]). The report lists them among [`Self::readings`] where the run took
+    /// them.
+    #[serde(skip)]
+    pub(crate) start_readings: Vec<k_rust::backend::StartReadingArg>,
 }
 
 impl RunReport {
@@ -1049,9 +1055,9 @@ impl RunReport {
     /// ([`crate::StopRules::before`]).
     #[must_use]
     pub fn resume(&self) -> crate::State {
-        self.resume
-            .clone()
-            .unwrap_or_else(|| crate::State::new(self.state.kore().clone()))
+        self.resume.clone().unwrap_or_else(|| {
+            crate::State::resting_on(self.state.kore().clone(), self.start_readings.clone())
+        })
     }
 }
 

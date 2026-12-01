@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4051-audit2-t214-owise-both-read.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4050-audit2-t214-owise-unvalued's, with the binary p in place of the unary e (constructor{}()
+#   and functional{}()), and the rewrite axiom d => p(f(a), g(a)), which reads f at a as well as g. The
+#   start is d.
+#   The symbols' facts are c4050's: the constructors of SortS are pairwise apart, so d is apart from
+#   p(X, Y) at every X, Y, and no rule applies to a state p(v, w).
+#   The point, kk:t214-eq-nonexec-owise's, as at c4050:
+#   - in-order: n restricts o at a, so f(a) = b, and no sentence states anything of g at a: g(a) is
+#     kk:t13-fn-no-equation's point (at most one element, g carrying function{}()).
+#   - outside-order: o enters unchanged, f(a) = g(a) beside f(a) = b, so in every model g(a) denotes
+#     b's element; d steps to p(b, b), final, and the end is finals [Lblp{}(Lblb{}(), Lblb{}())] under
+#     every reading of t13 and t03.
+#   The decided default (registry rows equation-nonexecutable-beside-owise, in-order;
+#   function-application-without-equation, rest; rule-blocks-with-undefined-result, applied-blocks). f(a)
+#   is b by n. g(a) is the residual rest leaves as written, none or one element per interpretation. The
+#   rule applies at d (applied-blocks); where g(a) is one element v, p(b, v) is d's one successor and
+#   final; where it is none, p(b, g(a)) is none (kk:t10-fn-innermost (2)), the rule gives no successor
+#   (kk:t02-step-successors [ruling.kore] (3)), and there is no final. So the pattern p(b, g(a)) denotes
+#   exactly the finals in every model, its condition \ceil(g(a)) absorbed (under an application only;
+#   ../SCHEMA.md 2.3, CONDNF), and no match inspects g(a)'s element: the end is finals
+#   [Lblp{}(Lblb{}(), Lblg{}(Lbla{}()))], unconditioned.
+#   The two readings of t214 give two ends by meaning: p(b, g(a)), whose second element varies with the
+#   model, against p(b, b) in every model. Beside c4050, the run here evaluates f at a, the one place
+#   where n and o both bear under outside-order, so an edit that changes which of them states f(a)
+#   (f(a) = g(a) by o alone gives p(g(a), g(a))) is told from the default by value too. The mutation
+#   t214-outside-order-taken does not reach outside-order's end here (AUDIT3, krust krun of its own
+#   kcompile, answer.ts): at f(a) it meets n's b with o's g(a), and whether g(a) is b is a fact no
+#   sentence states and kore.k does not split on, so it answers KK-WAVE0-L3-UNSTATED, a ticket and no
+#   kill; the mutation stays owed a value killer (READINGS-BASELINE.toml [code_mutant]). The alternatives
+#   of t13 and t03 move the in-order end as at c4050 (closure-none: finals []; t03's
+#   undefined-rhs-does-not-block: d final where g(a) is none).
+#   The strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and
+#   kk:t214-eq-nonexec-owise, and the default end above follows from the registry's decided readings.
+
+[inputs]
+DEF = { "$file" = "c4051-audit2-t214-owise-both-read.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4051-AUDIT2-T214-OWISE-BOTH-READ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

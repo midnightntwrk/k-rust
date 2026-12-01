@@ -14,13 +14,14 @@ What K's text states. uv's declaration is an instance of MInt2Unsigned's, (MInt{
 is MInt's token at width 13 (kk:t427-mint-literal-width (2), (3)), and 0 <= 5 < 2^12, so it is the
 machine integer 5 under both readings; its unsigned reading is 5, and K's text gives the end
 {c(5)}. No catalogue point is met.
-What kore.k answers. An implementation limit of kore.k's, not a point of the theory: the host call
-needs the width written as a sort. kore.k applies MINT on its host at the sorts MInt{8}, MInt{64}
-and MInt{256} it writes in its own text (HOOK-PLAN 6.2, the static-width limit), and 13 is none of
-them, so uv's application answers KK-WAVE0-S2-MINT-HOST-WIDTH (native/TICKETS.toml). This end is
-open work, never coverage: it moves to {c(5)} when kore.k writes an instance at width 13, and no
-catalogue point is decided by it.
+go's one value and every c-term's are written, go and the c-terms are apart, so go steps to the one
+element c(5), which no rule rewrites (kk:t02-step-successors [ruling.kore] (2),
+kk:t06-final-configuration). The end: {c(5)}.
+What kore.k answers. kore.k applies MINT on its host at the sorts MInt{N} it writes in its own text
+(HOOK-PLAN 6.2, the static-width limit); since SMALLI3 it writes MInt{13} (mi13, mintAt13), so uv's
+application is the host's MInt2Unsigned at width 13, 5. Before SMALLI3 it wrote 8, 64 and 256 only,
+and this control answered KK-WAVE0-S2-MINT-HOST-WIDTH, an implementation limit.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-MINT-HOST-WIDTH"
+finals = ['''Lblc{}(\dv{SortN{}}("5"))''']

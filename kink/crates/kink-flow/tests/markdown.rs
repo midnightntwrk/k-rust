@@ -717,6 +717,7 @@ fn search(manifest: &Path, mutations: &Path, only: &[&str]) -> (Value, bool) {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     )
 }
@@ -786,7 +787,14 @@ mod kink_tier {
             rule["after"],
             before.replace("I +Int 1 +Int 1", "I +Int 2").as_str()
         );
-        let text = serde_json::to_string(&document).unwrap();
+        // The selection of a run of `--only` lists every id of the list, `ghost-rule` among
+        // them: a mutation's id, not the ghost fence's text, so it is left out of the check.
+        let mut checked = document.clone();
+        checked
+            .as_object_mut()
+            .unwrap()
+            .remove(kink_flow::compose::SELECTION);
+        let text = serde_json::to_string(&checked).unwrap();
         for prose in ["```", "Closing prose", "ghost", "# Lit"] {
             assert!(!text.contains(prose), "{prose:?} in the run document");
         }

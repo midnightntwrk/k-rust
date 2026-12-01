@@ -21,13 +21,14 @@ use crate::{
     },
 };
 
-/// The application a `STRING` hook evaluates, beyond its arguments: its declared result sort,
-/// the declarations of the definition it belongs to, and whether its symbol is declared `total`.
+/// The application a `STRING` hook evaluates, beyond its arguments: its declared result sort and
+/// the declarations of the definition it belongs to. Whether its symbol is declared `total` is
+/// the application's scope's (`super::declared_total`), read only at the step whose answer
+/// depends on it.
 #[derive(Clone, Copy)]
 pub(super) struct Declaration<'a> {
     pub(super) result_sort: Option<&'a Sort>,
     pub(super) facts: Option<&'a dyn DeclarationFacts<Sort = Sort>>,
-    pub(super) total: bool,
 }
 
 pub(super) fn evaluate(
@@ -937,7 +938,7 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
     let (Some(result_sort), Some(facts)) = (declaration.result_sort, declaration.facts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let names_no_element = || names_no_element(&arguments[0], declaration.total);
+    let names_no_element = || names_no_element(&arguments[0]);
     let Some(kind) = facts.domain_kind(result_sort) else {
         // A closed sort with domain values and no kind is a sort hooked `MINT.MInt` that names no
         // width, so no text is a literal of it. A sort whose argument is still a sort variable
@@ -981,23 +982,33 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
         Err(TextRejection::HooklessParametricSort) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
+        // A format with a field of 1 is no size bound: the backend reads no value of it, as every
+        // Float hook at it is refused (`builtin::float`), so the application is unsupported.
+        Err(TextRejection::BeyondBound(DomainValueBound::FloatFormat)) => Ok(
+            BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail: format!(
+                    "String2Token of {} at {}: the backend does not compute a Float format whose \
+                     precision or exponent-bits field is 1",
+                    described_text(text),
+                    externalize::sort(result_sort),
+                ),
+            }),
+        ),
         Err(TextRejection::BeyondBound(bound)) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ResultTooLarge {
                 detail: format!(
-                    "String2Token of {}: the value it names at {} is beyond a bound of the \
-                     backend: {}",
+                    "String2Token of {}: the value it names at {} is beyond a resource bound of \
+                     the build: {}",
                     described_text(text),
                     externalize::sort(result_sort),
                     match bound {
                         DomainValueBound::MIntResidue { .. } =>
                             "its canonical text is beyond the bound on the integers the backend \
                              computes",
-                        DomainValueBound::FloatCanonicalText { .. } =>
+                        DomainValueBound::FloatCanonicalText { .. }
+                        | DomainValueBound::FloatFormat =>
                             "its canonical text, the exact decimal of the Float value it rounds \
                              to, is beyond MAX_FLOAT_CANONICAL_BITS",
-                        DomainValueBound::FloatFormat =>
-                            "the backend does not compute a Float format whose precision or \
-                             exponent-bits field is 1",
                     }
                 ),
             },
@@ -1037,13 +1048,11 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
 /// answer is settled before the point is asked (every refusal of [`string_to_token`] is decided
 /// first), so nothing asked here is undone. Under `no-model` or `rest`, named for a run, krust
 /// computes nothing here (`None`).
-fn names_no_element(at: &Term, total: bool) -> HookResult<BuiltinResult> {
+///
+/// The declaration is read only by [`super::at_open_point`], where the result depends on it;
+/// nothing here asks it ahead of that (where it rests on `functional{}()` alone, kk:t397).
+fn names_no_element(at: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, UNNAMED_ELEMENT, chosen_reading};
-    debug_assert_eq!(
-        total,
-        super::declared_total(),
-        "String2Token's declaration is the application's"
-    );
     let point = OpenPoint::STRING_TO_TOKEN_NO_ELEMENT;
     let reading = chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
@@ -1147,12 +1156,12 @@ mod tests {
         result
     }
 
-    /// An application declared at `result_sort`, outside any definition, not `total`.
+    /// An application declared at `result_sort`, outside any definition (outside an
+    /// application's scope, so not `total`).
     fn declared(result_sort: Option<&Sort>) -> Declaration<'_> {
         Declaration {
             result_sort,
             facts: None,
-            total: false,
         }
     }
 
@@ -1796,11 +1805,8 @@ mod tests {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
         use crate::open_point::{OpenPoint, ReadingMode};
         let stated = BuiltinResult::Bottom(Undefinedness::Stated);
-        let total = Declaration {
-            result_sort: None,
-            facts: None,
-            total: true,
-        };
+        // Declared `total` by the application's scope each case enters (`Application::enter`).
+        let total = declared(None);
         let off: Vec<(&str, Term)> = vec![
             ("STRING.ord", string_term("ab")),
             ("STRING.ord", string_term("")),

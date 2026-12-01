@@ -2103,3 +2103,16 @@ Eight hand-written KORE texts, each a module `DVLIT` with one total function `Lb
 The kore engine verifies a `\dv` at load by its sort's hook. The messages name the builtin sorts INT.Int, BOOL.Bool and BYTES.Bytes. From the source, `haskell-backend/kore/src/Kore/Builtin/` has modules for Int, Bool and InternalBytes but none for Float, which fits `"f"` being loaded as written. A sort with no `hasDomainValues` attribute holds no `\dv` at all.
 
 LLVM was not measured. `llvm-kompile-matching dvlit-int-7.0.kore qbaL DT 1` writes its decision trees with exit 0. `llvm-kompile dvlit-int-7.0.kore DT main` aborts with `std::out_of_range` (`map::at`), and so does the control `dvlit-int-7.kore`. Since the control aborts the same way, the abort says nothing about the `\dv`: the hand-written text likely lacks something the code generator expects from a kompiled text (not investigated). The booster (`kore-rpc-booster`) was not run.
+
+## PROBE29 · FLOAT.rat2float to nearest (kk:t537-rat2float-nearest, row rat2float-above-range)
+
+[evidence-rat2float.k](evidence-rat2float.k) measures the hook `FLOAT.rat2float` at 21 probes: t537's four points, ties to even at binary32 and binary64 (4), the overflow threshold MAX plus half a unit in its last place and one below it (5), half and three halves of the least subnormal (4), and a tiny negative and 0 (4). It was kompiled with K 7.1.337 for the LLVM backend (main module `R2F`; kompile warned that `R2F-SYNTAX` is missing and used `R2F`) and run with `krun` on an empty program (2026-11-30). Haskell was not run. Each probe is `r(Label, Value, Value ==Float Expected, signFloat(Value))`, and the hook is applied through the variables of the function `c`, so kompile's constant folder, which has no `FLOAT.rat2float`, never meets a ground application. [LLVM stdout](evidence-rat2float.llvm.out) · [LLVM stderr](evidence-rat2float.llvm.err) (empty) · [Catalogue entry](../../../../../../krs/semantics/kore/texts/t537-rat2float-nearest/entry.toml)
+
+All 21 comparisons with the expected value are `true`, and each sign is the expected one.
+- t537's points: 1/2 at binary64 is 0.5; 3, 7/4 and 1/3 at binary32 are 3.0f, 1.75f and 0.33333334f.
+- Ties go to the even significand: (2^24+1)/2^24 is 1.0f, and (2^24+3)/2^24 is 1 + 2^-22 (`0.100000024e1f`), the even neighbour two floats above 1.0f; likewise at binary64 with 2^53 (1.0 and 1 + 2^-51).
+- Overflow: MAX plus half a unit in its last place is `Infinityf` at binary32 and `Infinity` at binary64, and its negation `-Infinityf`. That is overflow-to-infinity, the decided default of row rat2float-above-range. One below the threshold is MAX.
+- Underflow: half the least subnormal is `+0`, and three halves of it twice the least subnormal, at both formats.
+- Sign of zero: a tiny negative is `-0` at both formats, and 0 is `+0`.
+
+**Reproduction.** Kompile `evidence-rat2float.k` with `--backend llvm` and main module `R2F`, then run `krun` on a one-byte program file.

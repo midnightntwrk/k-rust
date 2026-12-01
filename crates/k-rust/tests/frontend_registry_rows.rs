@@ -40,8 +40,8 @@ use k_rust::{
     },
     kast::Sort,
     kompile::{
-        CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
-        compile_loaded_definition,
+        CompilationBackend, CompileOptions, ConfigurationAssembler, ConfigurationError,
+        ProgramGrammar, compile_loaded_definition,
     },
     kore::{
         ast::{Pattern, Sentence as KoreSentence},
@@ -125,9 +125,26 @@ fn outcomes(
                     module,
                     &artifacts.configuration_variables,
                 );
-                let kore = assembler
-                    .program_kore(&pgm, program, "-")
+                // `$PGM`'s KORE is the program's only under the readings its parse took, so it
+                // comes with them; `program_kore`, whose KORE lists none, refuses where there is
+                // one. Moved: `program_kore` gave the KORE of a program resting on a reading
+                // (cause: a program's own parse readings are carried with its value).
+                let (kore, readings) = assembler
+                    .program_kore_with_readings(&pgm, program, "-")
                     .unwrap_or_else(|error| panic!("{program}: {error:?}"));
+                assert_eq!(readings, parsed.readings(), "{program}");
+                let refused = assembler.program_kore(&pgm, program, "-");
+                match parsed.readings().first() {
+                    Some(&reading) => assert!(
+                        matches!(
+                            refused,
+                            Err(ConfigurationError::UnrecordedReading { reading: refused, .. })
+                                if refused == reading
+                        ),
+                        "{program}: {refused:?}"
+                    ),
+                    None => assert!(refused.is_ok(), "{program}: {refused:?}"),
+                }
                 let printed = Printer::compact().print_pattern(&kore);
                 let read = parse_pattern(&printed).expect("krust's KORE reader reads its KORE");
                 Outcome::Parses(read, parsed.readings().to_vec())
@@ -246,8 +263,9 @@ fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
     );
 }
 
-const T435_TEXT: &str =
-    include_str!("../../../krs/semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k");
+const T435_TEXT: &str = include_str!(
+    "../../../krs/semantics/kore/texts/t435-literal-rule-view/t435-literal-rule-view.k"
+);
 const T435_MODULE: &str = "T435-LITERAL-RULE-VIEW";
 
 /// The readings each rule-like sentence (rule, claim, context, configuration) of `source`'s
@@ -307,7 +325,10 @@ fn a_rule_like_parse_resting_on_a_literal_row_keeps_its_reading() {
     };
     assert_eq!(
         sentence_readings(
-            &text("2", "configuration <k> $PGM:Pgm </k>\n  rule <k> kw(abc) => .K </k>"),
+            &text(
+                "2",
+                "configuration <k> $PGM:Pgm </k>\n  rule <k> kw(abc) => .K </k>"
+            ),
             "T"
         ),
         [("rule", vec![named(LITERAL_EQUAL_PREC_REGEX, LITERAL_FIRST)])]

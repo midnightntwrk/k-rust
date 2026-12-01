@@ -47,4 +47,4 @@ rule t710-generated-acyclic no longer reads it there).
 '''
 
 [[end]]
-nomodel = "kk:t405-hook-attribute"
+nomodel = ["kk:t405-hook-attribute"]

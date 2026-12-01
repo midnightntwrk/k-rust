@@ -287,6 +287,7 @@ fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,
+        from: Vec::new(),
     };
     let (document, clean) = run_with(&manifest, &mutations, &options, mode);
     assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");

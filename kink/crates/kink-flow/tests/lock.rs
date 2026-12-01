@@ -231,6 +231,38 @@ fn the_lock_options_parse() {
         "--lock specified more than once"
     );
     assert_eq!(parse(&["--lock"]).unwrap_err(), "--lock needs a file");
+    // `--from` composes the lock from documents: it needs `--lock`, and runs nothing.
+    let kink_flow::FlowCommand::Run { options, .. } = parse(&[
+        "--from",
+        "a.json",
+        "--from",
+        "b.json",
+        "--lock",
+        "kink.lock",
+    ])
+    .unwrap() else {
+        panic!("run");
+    };
+    assert_eq!(
+        options.from,
+        [PathBuf::from("a.json"), PathBuf::from("b.json")]
+    );
+    assert_eq!(
+        parse(&["--from", "a.json"]).unwrap_err(),
+        "--from writes the lock the documents decide: give --lock FILE"
+    );
+    assert_eq!(
+        parse(&[
+            "--from",
+            "a.json",
+            "--lock",
+            "k",
+            "--only",
+            "add-becomes-sub"
+        ])
+        .unwrap_err(),
+        "--from runs nothing and composes the lock from the documents' rows: drop --only"
+    );
 }
 
 /// A run refused before its lock is read, its manifest or its mutation list not decoding, still
@@ -723,6 +755,90 @@ mod kink_tier {
         );
         assert_eq!(status, EXIT_YES, "{again:#}");
         assert_eq!(again["lock"]["status"], "unchanged", "{again:#}");
+    }
+
+    /// `run --from` composes the lock from runs of the list's parts: two `--only` halves, each
+    /// with its own cache, give the bytes a run of the whole list writes, from the same record
+    /// (none); `--locked` over the whole run's lock finds it unchanged; and the halves short of
+    /// one mutation are refused, naming it, the lock left unwritten.
+    #[test]
+    #[ignore = "kink"]
+    fn the_lock_composed_from_halves_is_the_whole_runs() {
+        let manifest = calc("compose", &CALC);
+        let dir = manifest.parent().unwrap().to_path_buf();
+        let list = manifest.with_file_name("MUTATIONS.toml");
+        let ids = MutationList::read(&list)
+            .unwrap()
+            .mutations
+            .iter()
+            .map(|mutation| mutation.id.clone())
+            .collect::<Vec<_>>();
+        let whole_lock = dir.join("whole.lock");
+        let (whole, ok) = run_as(
+            &manifest,
+            "MUTATIONS.toml",
+            &RunOptions {
+                cache: Some(dir.join("whole-cache")),
+                ..options(Some(&whole_lock))
+            },
+            RunMode::Search,
+        );
+        assert!(ok, "{whole:#}");
+        assert_eq!(whole["lock"]["status"], "created", "{whole:#}");
+        let mut parts = Vec::new();
+        for (index, half) in (0..2)
+            .map(|parity| ids.iter().skip(parity).step_by(2))
+            .enumerate()
+        {
+            let (document, ok) = run_as(
+                &manifest,
+                "MUTATIONS.toml",
+                &RunOptions {
+                    only: half.cloned().collect(),
+                    cache: Some(dir.join(format!("part-{index}-cache"))),
+                    ..options(Some(&dir.join("parts.lock")))
+                },
+                RunMode::Search,
+            );
+            assert!(ok, "{document:#}");
+            assert_eq!(document["lock"]["reason"], "only", "{document:#}");
+            let path = dir.join(format!("kill-{index}.json"));
+            fs::write(&path, document.to_string()).unwrap();
+            parts.push(path);
+        }
+        let flow = FlowManifest::read(&manifest).unwrap();
+        let compose = |from: &[PathBuf], lock: &Path, locked: bool| {
+            kink_flow::compose::command(
+                &flow,
+                &list,
+                &RunOptions {
+                    from: from.to_vec(),
+                    locked,
+                    ..options(Some(lock))
+                },
+            )
+        };
+        let composed_lock = dir.join("composed.lock");
+        let (document, ok) = compose(&parts[..1], &composed_lock, false);
+        assert!(!ok, "{document:#}");
+        assert!(
+            document["refused"]
+                .as_str()
+                .unwrap()
+                .starts_with(&format!("mutation {}: no document holds its row", ids[1])),
+            "{document:#}"
+        );
+        assert!(!composed_lock.exists());
+        let (document, ok) = compose(&parts, &composed_lock, false);
+        assert!(ok, "{document:#}");
+        assert_eq!(document["lock"]["status"], "created", "{document:#}");
+        assert_eq!(
+            fs::read_to_string(&composed_lock).unwrap(),
+            fs::read_to_string(&whole_lock).unwrap()
+        );
+        let (document, ok) = compose(&parts, &whole_lock, true);
+        assert!(ok, "{document:#}");
+        assert_eq!(document["lock"]["status"], "unchanged", "{document:#}");
     }
 
     /// The lock is written only after a run that judged the whole list: under `--only` (which

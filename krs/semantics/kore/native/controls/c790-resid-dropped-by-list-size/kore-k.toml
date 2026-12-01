@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c790-resid-dropped-by-list-size.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort N declared with hook{}("INT.Int"); a sort L declared with hook{}("LIST.List"), its
@@ -29,11 +30,30 @@
 #   So the end is conditioned on f(c)'s definedness under each block: {r(1)} where defined, and {} strict
 #   or {go} under undefined-rhs-does-not-block where not. Unlike c182's e(f(c)), the successor r(1) does
 #   not hold the residual: size's value 1 denotes its element also where the list has none, so the
-#   condition is not carried by the pattern. kore.k writes no conditioned end, so the answer is
-#   KK-EQ-SILENT under each (../SCHEMA.md 2.3, "A value the text names none of"): at size's value, which
-#   does not hold the residual its list holds (keptOf, section 12).
+#   condition is not carried by the pattern (../SCHEMA.md 2.3, CONDNF, absorption reads a \ceil of a
+#   subterm of the state only).
+#   The strict end. t13's other readings fix f(c): closure-none gives it no value, so the end is {} under
+#   t03's applied-blocks and {go} under undefined-rhs-does-not-block; any-member gives it one element, so
+#   the end is {r(1)}. Both points bear (../SCHEMA.md 2.3, "Where a point bears"): the end is open on
+#   kk:t03-applied-rule-blocks and kk:t13-fn-no-equation, as at
+#   native/controls/c793-resid-dropped-by-map-choice.
+#   The end under the registry's decided defaults, rest (function-application-without-equation) and
+#   applied-blocks (rule-blocks-with-undefined-result): in every model the finals are exactly what r(1)
+#   conjoined with the predicate \ceil(f(c)) denotes (introduction-to-matching-logic.tex:836-845), r(1)'s
+#   element where f(c) has a value and nothing where it has none: the one conditioned final, a term and a
+#   predicate condition, one list in every model while what it denotes varies
+#   (kk:t423-unstated-fact-conditional-end (5); the definedness condition kk:t13-fn-no-equation's rest
+#   leaves, k-rust-a8's ruling of 2026-12-01). The [default_end] below.
+#   Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block, the other points at their decided
+#   defaults: r(1) under \ceil(f(c)), and go under its \not, \not(\ceil(f(c))), where go is final. The two
+#   conditions are complementary, so the two finals are one list in every model. A block with readings
+#   states no defaults (expect.ts, END_DEFAULTS); this one rests on rest as the default end does.
+#   kore.k writes no such conditioned end: it answers KK-EQ-SILENT under each (keptOf, section 12, at
+#   size's value, which does not hold the residual its list holds), under native/FLOW.toml expectation
+#   waivers. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
+#   end) this control expected that ticket.
 #   What this control tells. Read size's value 1 as the application's in every model (mutation
-#   coll-dropped-residual-unchecked), the strict end is {r(1)}, as if f(c) had a value.
+#   coll-dropped-residual-unchecked), the default end is {r(1)}, as if f(c) had a value.
 
 [inputs]
 DEF = { "$file" = "c790-resid-dropped-by-list-size.kore" }
@@ -42,4 +62,4 @@ MODULE = "C790-RESID-DROPPED-BY-LIST-SIZE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1381,6 +1381,7 @@ mod tests {
         let diagnostic = BackendDiagnosticOutput::UnsupportedHookUnevaluated {
             hook: "TEST.hook".into(),
             reason: "unavailable".into(),
+            resource_bound: false,
         };
         for halt in HaltClass::ALL {
             let final_leaf = matches!(

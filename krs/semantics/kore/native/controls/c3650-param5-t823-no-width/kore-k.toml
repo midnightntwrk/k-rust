@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3650-param5-t823-no-width.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   PARAM5: Int2MInt, roundMInt and bitwidthMInt at instances of no width, kk:t823-mint-no-width's text
+#   with a step.
+#   The text: t823-mint-no-width.kore's declarations (SortInt hooked INT.Int; SortW declared with no
+#   attribute; Sort8 with nat{}("8"); SortMInt{W} hooked MINT.MInt; LblInt2MInt{W}(SortInt) : SortMInt{W}
+#   hooked MINT.integer, LblroundMInt{W1, W2}(SortMInt{W2}) : SortMInt{W1} hooked MINT.round and
+#   LblbitwidthMInt{W}(SortMInt{W}) : SortInt hooked MINT.bitwidth, each function{}() at its sort
+#   parameters, as the library declares them, domains.md:2926, 3066, 2906); go and c (four arguments) are
+#   constructors, K-shaped (one value each, injective, apart, no junk); a one-value sentence of each of the
+#   four instances applied, written at that instance; one rewrite axiom, go => c(Int2MInt{SortW}(5),
+#   roundMInt{SortW, Sort8}(5p8), roundMInt{Sort8, SortW}(Int2MInt{SortW}(5)),
+#   bitwidthMInt{SortW}(Int2MInt{SortW}(5))), each 5 a \dv of SortInt and 5p8 a \dv of SortMInt{Sort8}.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The widths. SortW writes no width: its name is no numeral after Sort, it carries no nat, and no MInt
+#   literal is written at SortMInt{SortW}, in an axiom or the start (kk:t823-mint-no-width (2);
+#   kk:t454-sort-parametric-hook-signature reason (6); kk:t800-mint-kore-width (2), (3a), (8)). Sort8 writes 8
+#   under every reading of t800's point: its name and its nat agree, and the literal 5p8 marks 8 (t800 (4);
+#   kk:t427-mint-literal-width (4)).
+#   The instances. Each of the four has a place the library holds MInt{Width} at that is SortMInt{SortW}:
+#   Int2MInt{SortW}'s result, roundMInt{SortW, Sort8}'s result, roundMInt{Sort8, SortW}'s argument,
+#   bitwidthMInt{SortW}'s argument. Each fails t405 [ruling.kore] (2)'s test (t454 [ruling.kore] (2), (4);
+#   t823 (2)); K's text states no value there and no absence of one, and the hook adds no sentence under
+#   each reading of kk:t207-hook-result-sort (7) (t823 (3), (4)).
+#   The values (t823 (5), settled). Each application's written one-value sentence states exactly one value,
+#   and no sentence names it: Int2MInt{SortW}(5) and roundMInt{SortW, Sort8}(5p8) are each one element of
+#   SortMInt{SortW}, a sort of whose elements K's text states nothing; roundMInt{Sort8, SortW}(Y), at that
+#   one element Y = Int2MInt{SortW}(5), is one of the 256 machine integers of 8 bits, none named; and
+#   bitwidthMInt{SortW}(Y) is one integer, none named. Each is the application itself, written with its
+#   sort arguments (t454 (1)), and denotes that one element in every model (../SCHEMA.md 2.3, "A value the
+#   text names none of"). The reading that such an application has no value is no reading of the text (t823
+#   (6)).
+#   The step. go is go's left side; c at those four elements denotes one element by c's one-value axiom, so
+#   go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's
+#   element by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no
+#   default.
+#   What this control tells. Before PARAM5 kore.k answered KK-WAVE0-S2-PARAM at Int2MInt (no instance of
+#   MINT.integer was read) and KK-WAVE0-S2-MINT-WIDTH at roundMInt{SortW, Sort8}. The mutant
+#   t823-no-value-taken (no value at such an instance) gives the right side no value: go has no
+#   successor, {}.
+
+[inputs]
+DEF = { "$file" = "c3650-param5-t823-no-width.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3650-PARAM5-T823-NO-WIDTH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblInt2MInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblroundMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblroundMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblInt2MInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblbitwidthMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"LblInt2MInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

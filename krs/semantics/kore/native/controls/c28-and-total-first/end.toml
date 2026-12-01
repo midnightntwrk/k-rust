@@ -9,14 +9,25 @@ axiom removes the point c27 and c28 order.
 The text: c27-and-silent-first's, with the two equalities of e's premise written the other way
 round: h(c) = b first, f(c) = b last. Nothing else differs.
 At k(a). As at c27: the conjunct f(c) = b reads f(c)'s unnamed value (kk:t14-total-no-equation's
-shape, inspected), unsupported("KK-EQ-SILENT"); the conjunct h(c) = b meets total{}() with no
-one-value axiom, unsupported("KK-EQ-TOTAL-ATTR"). Neither fails, so neither decides the premise.
-The end, an interim. \and commutes (NORTH-STAR, canonical forms): a conjunction denotes the
-intersection of its operands whatever their order (introduction-to-matching-logic.tex:732-736), so
-the end is c27's: kore.k names the lesser ticket in String order (README.md, "Combining answers"),
-"KK-EQ-SILENT", and a combination that kept the first operand would answer "KK-EQ-TOTAL-ATTR" here
-and the other ticket at c27.
+shape), and the conjunct h(c) = b reads h(c)'s, one element by kk:t465-total-with-function
+(settled). Neither is decided by the theory.
+The end. \and commutes (NORTH-STAR, canonical forms): a conjunction denotes the intersection of its
+operands whatever their order (introduction-to-matching-logic.tex:732-736), and CONDNF's normal form
+orders the operands of each \and (../SCHEMA.md 2.3, A4), so the end is c27's, argued there: strict
+open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and kk:t400-ctor-functional, and under the
+decided defaults rest, applied-blocks and one-value the W3 split on the premise P (k-rust-a8's ruling
+of 2026-12-01, spelling (B)): b under P, and k(a) cut by d under \not(P).
+What kore.k reaches. It answers unsupported("KK-EQ-SILENT"), under a native/FLOW.toml expectation
+waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
+end) this control and c27 tested which of two tickets kore.k names first; that purpose is gone.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '\and{SortS{}}(Lblb{}(), \equals{SortS{}, SortS{}}(Lblb{}(), Lblf{}(Lblc{}())), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lblc{}())))',
+  '\and{SortS{}}(Lblk{}(Lbla{}()), \not{SortS{}}(Lbld{}()), \not{SortS{}}(\and{SortS{}}(\equals{SortS{}, SortS{}}(Lblb{}(), Lblf{}(Lblc{}())), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lblc{}())))))',
+]
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

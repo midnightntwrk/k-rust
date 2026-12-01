@@ -674,6 +674,174 @@ endmodule
     );
 }
 
+/// An initial configuration whose program a macro expands rests on the readings the macro
+/// rule's parse took, and a run or search from it records them. The macro rule
+/// `lit() => kw(abc)` lexes `abc` as `Kw`'s literal by literal-own-prec-in-rule-view's decided
+/// reading literal-first, so the program `lit()` is `kw(abc)` only under that reading; no rule
+/// writes `abc`, so the expansion is the only work that rests on it. The assembled start lists
+/// the reading (both [`Configuration::assemble_pattern`], the start of a run, and the JSON a tool
+/// is handed, [`Configuration::configure`]); a default run from it ([`start_request`], the
+/// request [`super::Semantics::run`] sends) records it on its leaf, the readings its report
+/// lists, and a strict one stops at the start at the reading's open point, taking none. The
+/// search sends it as well (`search_resting_on`). The control `plain()`, through
+/// `plain() => done()`, whose parse takes no reading, records none. The assertion is on the
+/// backend's leaves because no krs definition writes a macro rule, so no [`super::Semantics`]
+/// reaches this start; the leaves are what `run_from` reads `RunReport::readings` and
+/// `RunReport::open_point` from.
+#[test]
+fn a_start_a_macro_expands_carries_the_macro_rules_readings_into_the_run() {
+    use k_rust::{
+        backend::ReadingModeArg,
+        builtin::embedded,
+        kompile::{CompilationBackend, CompileOptions, compile_loaded_definition},
+        outer::{LoadOptions, ResolvedSource, load_with_options},
+    };
+
+    use super::configuration::{Binding, Configuration};
+    use super::{search_resting_on, start_request};
+
+    const PARAMETER: &str = "literal-own-prec-in-rule-view";
+    const READING: &str = "literal-first";
+    let source = "module PGMMACRO\n  imports BOOL\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  \
+                  syntax KItem ::= kw(Kw) | done() | lit() [macro] | plain() [macro]\n  \
+                  rule lit() => kw(abc)\n  rule plain() => done()\n  \
+                  configuration <k> $PGM:KItem </k>\n  rule <k> kw(_) => done() </k>\nendmodule\n";
+    let mut resolver =
+        |_: &str, path: &str| embedded(path).ok_or_else(|| format!("missing builtin {path}"));
+    let loaded = load_with_options(
+        ResolvedSource::new("pgmmacro.k", source),
+        "PGMMACRO",
+        &mut resolver,
+        &LoadOptions {
+            implicit_sources: vec![embedded("prelude.md").unwrap()],
+            ..CompilationBackend::Rust.load_options()
+        },
+    )
+    .unwrap();
+    let compiled = compile_loaded_definition(
+        &loaded,
+        CompileOptions {
+            backend: CompilationBackend::Rust,
+            ..CompileOptions::default()
+        },
+    )
+    .unwrap();
+    let mut backend = Backend::new(
+        &compiled.definition_kore,
+        "PGMMACRO",
+        BackendOptions::default(),
+    )
+    .unwrap();
+    let mut configuration =
+        Configuration::new(&loaded.into_definition(), compiled.configuration_variables).unwrap();
+    let rests = |parameter: &str, reading: &str| parameter == PARAMETER && reading == READING;
+
+    for (program, resting) in [("lit()", true), ("plain()", false)] {
+        let (start, readings) = configuration
+            .assemble_pattern(
+                Some(&Binding::Text(program.to_owned())),
+                &BTreeMap::new(),
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            readings
+                .iter()
+                .any(|reading| rests(&reading.parameter, &reading.reading)),
+            resting,
+            "{program}: {readings:?}"
+        );
+        let configured = configuration
+            .configure(serde_json::json!({"PGM": program}).as_object().unwrap())
+            .unwrap();
+        let listed = configured["readings"].as_array().unwrap();
+        assert_eq!(
+            listed.iter().any(|reading| rests(
+                reading["parameter"].as_str().unwrap(),
+                reading["reading"].as_str().unwrap()
+            )),
+            resting,
+            "{program}: {configured}"
+        );
+
+        let leaves = backend
+            .execute_kore(start_request(
+                &start,
+                &readings,
+                &RunOptions::default(),
+                &StopIds::default(),
+            ))
+            .unwrap()
+            .leaves;
+        assert!(!leaves.is_empty(), "{program}");
+        for leaf in &leaves {
+            assert_eq!(
+                leaf.readings
+                    .iter()
+                    .any(|reading| rests(&reading.parameter, &reading.reading)),
+                resting,
+                "{program}: {:?}",
+                leaf.readings
+            );
+        }
+
+        let found = search_resting_on(
+            &mut backend,
+            start.clone(),
+            &readings,
+            SearchOptions::default(),
+        )
+        .unwrap();
+        assert!(!found.states.is_empty(), "{program}");
+        assert_eq!(
+            found
+                .readings
+                .iter()
+                .any(|reading| rests(&reading.parameter, &reading.reading)),
+            resting,
+            "{program}: {:?}",
+            found.readings
+        );
+
+        if resting {
+            let strict = RunOptions {
+                reading_mode: ReadingModeArg::Strict,
+                ..RunOptions::default()
+            };
+            let leaves = backend
+                .execute_kore(start_request(
+                    &start,
+                    &readings,
+                    &strict,
+                    &StopIds::default(),
+                ))
+                .unwrap()
+                .leaves;
+            assert!(!leaves.is_empty(), "{program}");
+            for leaf in &leaves {
+                assert_eq!(leaf.depth, 0, "{program}: {leaf:?}");
+                assert!(
+                    matches!(
+                        &leaf.cause,
+                        Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. })
+                            if parameter == PARAMETER
+                    ),
+                    "{program}: {:?}",
+                    leaf.cause
+                );
+                assert!(
+                    !leaf
+                        .readings
+                        .iter()
+                        .any(|reading| rests(&reading.parameter, &reading.reading)),
+                    "{program}: {:?}",
+                    leaf.readings
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn log_lines_keep_each_user_log_message_in_order() {
     let effects = ["first", "second"].map(|message| EffectOutput::UserLog {
@@ -1650,6 +1818,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
         trace: Vec::new(),
         branch: Vec::new(),
         observations: Vec::new(),
+        unwritable: None,
     };
     let open = |parameter: &str| SearchFailureOutput::OpenPoint {
         parameter: parameter.to_owned(),

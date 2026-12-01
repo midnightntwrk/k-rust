@@ -819,6 +819,7 @@ impl Search<'_, '_> {
             .filter(|case| reparse::pending(case))
             .filter_map(|case| {
                 Some(TestCase {
+                    start_readings: Vec::new(),
                     id: case.program.clone(),
                     initial_state: case.start.clone()?,
                     oracles: oracles.clone(),

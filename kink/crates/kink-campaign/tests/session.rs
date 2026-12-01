@@ -138,6 +138,7 @@ fn stuck(_: &Pattern) -> ExecutionTerminalKind {
 
 fn test(id: &str, initial_state: Pattern) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.to_owned(),
         initial_state,
         oracles: flow_oracles(),

@@ -17,14 +17,15 @@
 #   first. K's text gives the end {c(that Bytes)}.
 #   What kore.k answers. That value is the host's MINT.MInt2bytes (t473 shows no dispute inside the
 #   conversion at width 256, so by HOOK-PLAN 6.2 (a)'s standing rule it is taken from the host), which
-#   krust evaluates since main 48414cea98 and kore.k applies since MINTHOST (2026-11-30). The end holds
-#   that Bytes, and no end writes a Bytes value yet (gap G10, as at c301 and c1430): kore.k answers
-#   KK-WAVE0-S2-BYTES-END. Before MINTHOST the end was the hook's host ticket,
+#   krust evaluates since main 48414cea98 and kore.k applies since MINTHOST (2026-11-30).
+#   The written end. kk:t835-bytes-end-written-form (settled; gap G10) writes a Bytes value at B, declared
+#   with hook BYTES.Bytes, as its \dv, the string of the bytes' code points, which denotes exactly that
+#   value (kk:t405-hook-attribute [ruling.kore] (3)): thirty \x00 and then \x01\x02. The end is
+#   {c(that \dv)}, which kore.k writes since BYTESEND (rule t835-bytes-end-dv; it answered the retired
+#   KK-WAVE0-S2-BYTES-END before). Before MINTHOST the end was the hook's host ticket,
 #   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES, now retired; c2153 reads the same Bytes back through
-#   BYTES's length and get and reaches the text's values. This end is open work, never coverage: it moves
-#   to the stated Bytes when G10 gives a Bytes value a written form. When lane G10's branch kdg10bytes
-#   lands, it retires KK-WAVE0-S2-BYTES-END and writes Bytes ends, so this end moves to that Bytes value,
-#   and G10 re-ends this control. c522 holds the other side, a width other than 256.
+#   BYTES's length and get and reaches the text's values. c522 holds the other side, a width other than
+#   256.
 
 [inputs]
 DEF = { "$file" = "c521-mintslice-t473-mint2bytes-host.kore" }
@@ -33,4 +34,4 @@ MODULE = "C521-MINTSLICE-T473-MINT2BYTES-HOST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x00\\\\x01\\\\x02\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

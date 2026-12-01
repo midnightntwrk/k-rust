@@ -1,0 +1,21 @@
+[]
+module C3950-HOOKEQ2-T340-UNDECIDED-HOOK-EQUATED
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // quot is INT.tdiv and minus INT.sub by their hooks, at the library's signature (Int, Int) : Int
+  hooked-symbol Lblquot{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  hooked-symbol Lblminus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.sub"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a sentence of the text's own equating two hooks: quot(X, Y) = minus(X, Y), false of the hooks
+  // at X = 0, Y = 1 (0 against -1)
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblquot{}(X:SortN{}, Y:SortN{}), Lblminus{}(X:SortN{}, Y:SortN{}))) []
+  // go steps to c(minus(3, 1)): the run applies minus and never quot
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblminus{}(\dv{SortN{}}("3"), \dv{SortN{}}("1")))) []
+endmodule []

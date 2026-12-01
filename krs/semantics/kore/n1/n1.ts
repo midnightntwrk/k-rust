@@ -728,7 +728,10 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       const strict = blocks.find(x => x.readings === undefined) ?? blocks[0]
       const decided = isObj(defaultEnd) && defaultEnd.defaults !== undefined ? keyOf(defaultEnd)
         : strict?.defaults !== undefined ? keyOf(strict) : undefined
-      const of = (k: string | undefined): Validity | null => k === 'refused' ? 'invalid' : k === 'finals' || k === 'nomodel' ? 'valid' : null
+      // unwritable and undetermined are ends of a definition that holds (a stated value, models that
+      // disagree on the finals), as finals and nomodel are.
+      const of = (k: string | undefined): Validity | null => k === 'refused' ? 'invalid'
+        : k === 'finals' || k === 'nomodel' || k === 'unwritable' || k === 'undetermined' ? 'valid' : null
       if (decided !== undefined) return of(decided) ?? 'undecided'
       const keys = new Set(blocks.map(keyOf).filter((k): k is string => k !== undefined && k !== 'open'))
       if (keys.size === 0 || keys.has('unsupported')) return 'undecided'
@@ -737,14 +740,25 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
     const entryById = new Map(entries.map(e => [e.id, e]))
     const entryToml = new Map(entries.map(e => [e.id, readToml<EntryToml>(join(PACKAGE, e.dir, 'entry.toml'))]))
-    const END_KEYS = ['finals', 'nomodel', 'refused', 'open', 'unsupported']
+    // The end keys of ../SCHEMA.md 2.3 and native/tools/expect.ts (exactly one per end): `unwritable`
+    // (a settled value the text's signature cannot write, `unwritable = { sort, entry }`) and
+    // `undetermined` (the text's models disagree on the finals, `undetermined = { entry }`,
+    // kk:t423-unstated-fact-conditional-end (7)) are terminal ends by design, decided, never tickets.
+    const END_KEYS = ['finals', 'nomodel', 'refused', 'open', 'unsupported', 'unwritable', 'undetermined']
     /** An end's one key, whether a decision stands in it, and the full ids it names. */
     const endForm = (end: Json | undefined, decided: boolean, where: string): EndForm => {
       if (!isObj(end)) throw new Error(`${where}: no end table`)
       const keys = Object.keys(end).filter(k => END_KEYS.includes(k))
       if (keys.length !== 1) throw new Error(`${where}: end keys ${keys.join(', ') || 'none'}`)
       const key = keys[0]
-      const ids = key === 'nomodel' || key === 'refused' || key === 'open' ? stringList(end[key], `${where} ${key}`) : []
+      // An unwritable or undetermined end names its entry as `kk:<id>`, or `kk:<id> (N)` where one
+      // part states it (SCHEMA.md 2.3): the id is the text before the first space.
+      const entryOf = (v: Json): string[] => {
+        if (!isObj(v) || typeof v.entry !== 'string') throw new Error(`${where} ${key}: no entry string`)
+        return [v.entry.split(' ')[0]]
+      }
+      const ids = key === 'nomodel' || key === 'refused' || key === 'open' ? stringList(end[key], `${where} ${key}`)
+        : key === 'unwritable' || key === 'undetermined' ? entryOf(end[key]) : []
       return { key, decided, ids: ids.filter(i => i.startsWith('kk:')).map(i => i.slice(3)) }
     }
     const textProgram = (e: Entry, path: string, more: string[]): Program => {

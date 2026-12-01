@@ -114,6 +114,7 @@ fn initial(argument: i64) -> Pattern {
 /// The test `t` of `start(START)` with the given state projections, crash policy `Reject`.
 fn test(projections: Vec<StateProjection>) -> Vec<TestCase> {
     vec![TestCase {
+        start_readings: Vec::new(),
         id: "t".into(),
         initial_state: initial(START),
         oracles: projections
@@ -585,6 +586,7 @@ fn cell_initial() -> Pattern {
 /// The test `t` of `onesidedcell.k`'s `start(START)` with the given state projections.
 fn cell_test(projections: Vec<StateProjection>) -> Vec<TestCase> {
     vec![TestCase {
+        start_readings: Vec::new(),
         id: "t".into(),
         initial_state: cell_initial(),
         oracles: projections

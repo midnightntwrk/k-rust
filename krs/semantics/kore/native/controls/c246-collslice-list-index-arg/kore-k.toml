@@ -12,9 +12,25 @@
 #   and no axiom names its value. So get's value is
 #   k(1) where z is 0 or -2, k(2) where z is 1 or -1, and none elsewhere (domains.md:960-968, and
 #   kk:t356-list-off-range's decided default no-value): the text gives no one end.
-#   The end: unsupported("KK-WAVE0-S2-HOOK-ARG"), the interim answer of the hook slices at an argument
-#   whose value is no \dv (native/HOOK-PLAN.md section 4 (a); native/TICKETS.toml). No end is stated
-#   for this point. The control fails where kore.k reads an index out of a value that is no literal.
+#   Until L3-COND the end was unsupported("KK-WAVE0-S2-HOOK-ARG"), the interim answer of the hook
+#   slices at an argument whose value is no \dv (native/HOOK-PLAN.md section 4 (a);
+#   native/TICKETS.toml). The control fails where kore.k reads an index out of a value that is no
+#   literal.
+#   The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+#   "The text gives no one end" above holds of the value, not of the end. The text writes no rewrite
+#   axiom, so no rule applies to any state, every state is final (kk:t06-final-configuration), and the
+#   run takes no step: the finals are exactly the states the start denotes, in every model. Whichever
+#   integer z is, the start denotes r(nil, k(1), 0), r(nil, k(2), 0) or nothing, and those states are
+#   the finals. So one list holds in every model: the start pattern itself, which states the end the
+#   way kk:t423-unstated-fact-conditional-end (5) asks, by the text's symbols, with no \next, \rewrites
+#   or \mu, while the element it denotes varies (../SCHEMA.md 2.3, "A value the text names none of").
+#   Its condition on definedness is its own: where get at z has no value the pattern denotes nothing,
+#   as the finals are. No step chooses among elements, so t423 (7) does not hold here, and no reading
+#   parts the end: kk:t03-applied-rule-blocks speaks of a rule that applies,
+#   kk:t397-functional-attribute-alone's and kk:t400-ctor-functional's other readings widen what the
+#   start denotes but not that the finals are what it denotes, and a reading of get off the list
+#   changes what the start denotes there, which the pattern holds as written. The end is strict. kore.k answers
+#   KK-WAVE0-S2-HOOK-ARG there today, under a FLOW.toml expectation waiver.
 
 [inputs]
 DEF = { "$file" = "c246-collslice-list-index-arg.kore" }
@@ -23,4 +39,4 @@ MODULE = "C246-COLLSLICE-LIST-INDEX-ARG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblget\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

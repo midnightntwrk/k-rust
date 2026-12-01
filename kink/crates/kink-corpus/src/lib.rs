@@ -41,7 +41,7 @@ pub mod summary;
 
 pub use input::{
     InputAssembler, InputError, InputGrammar, ProgramSource, TestInputSpec, VariableInput,
-    assemble_input, assemble_input_with,
+    assemble_input, assemble_input_start_with, assemble_input_with,
 };
 pub use resolver::{CorpusSource, LoadError, LoadedSource, SourceFile, load_source};
 

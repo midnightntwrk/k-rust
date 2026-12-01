@@ -211,6 +211,7 @@ fn tests(vocabulary: &EventVocabulary) -> Vec<TestCase> {
     ]
     .into_iter()
     .map(|(id, program)| TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: program,
         oracles: oracles.clone(),
@@ -308,6 +309,7 @@ impl Guarded {
         ]
         .into_iter()
         .map(|(id, initial_state)| TestCase {
+            start_readings: Vec::new(),
             id: id.into(),
             initial_state,
             oracles: oracles.clone(),
@@ -889,6 +891,7 @@ fn audit_a6_name_kept_meaning_change_is_not_killed() {
         let fixture = Symmem::new();
         let generation = coupled(fixture.validator.baseline(), true);
         let valued = [TestCase {
+            start_readings: Vec::new(),
             id: "ground-shared-value".into(),
             initial_state: fixture.tests[0].initial_state.clone(),
             oracles: vec![binds(
@@ -907,6 +910,7 @@ fn audit_a6_name_kept_meaning_change_is_not_killed() {
         assert!(run.mutants[0].report.killing_test_ids.is_empty());
 
         let zero_valued = [TestCase {
+            start_readings: Vec::new(),
             id: "ground-zero-value".into(),
             initial_state: state(addr(z()), z(), addr(z()), z()),
             oracles: vec![
@@ -941,6 +945,7 @@ fn audit_a6_name_kept_meaning_change_is_not_killed() {
             &patch,
         );
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "ground-distinct-values".into(),
             initial_state: state(
                 addr(support::int(1)),
@@ -1030,6 +1035,7 @@ fn whole_term() -> OracleDeclaration {
 
 fn case(id: &str, initial_state: Pattern, oracles: &[OracleDeclaration]) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state,
         oracles: oracles.to_vec(),
@@ -2250,6 +2256,7 @@ fn vi_rotations(tests: &[TestCase], spellings: &[&str]) -> Vec<Vec<TestCase>> {
             tests
                 .iter()
                 .map(|test| TestCase {
+                    start_readings: Vec::new(),
                     initial_state: vi_renamed(&test.initial_state, &renaming),
                     ..test.clone()
                 })
@@ -2689,6 +2696,7 @@ fn vi_freshgen_namings(tests: &[TestCase]) -> Vec<Vec<TestCase>> {
         tests
             .iter()
             .map(|test| TestCase {
+                start_readings: Vec::new(),
                 initial_state: vi_renamed(&test.initial_state, renaming),
                 ..test.clone()
             })
@@ -4413,6 +4421,7 @@ mod kink_tier {
             let fixture = Symmem::new();
             let generation = coupled(fixture.validator.baseline(), false);
             let bound = [TestCase {
+                start_readings: Vec::new(),
                 id: "sym-shared-bindings".into(),
                 initial_state: fixture.tests[1].initial_state.clone(),
                 oracles: vec![binds(
@@ -4464,6 +4473,7 @@ mod kink_tier {
                 &patch,
             );
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "sym-zero-write".into(),
                 initial_state: state(
                     addr(support::int(0)),
@@ -4510,6 +4520,7 @@ mod kink_tier {
             };
             let one = app("s", vec![z()]);
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "dv-addresses".into(),
                 initial_state: state(dv("a"), one.clone(), dv("b"), one),
                 oracles: fixture.tests[0].oracles.clone(),
@@ -4585,6 +4596,7 @@ mod kink_tier {
                 ),
             ];
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "X".into(),
                 initial_state: program(nat("X")),
                 oracles,
@@ -7386,6 +7398,7 @@ mod kink_tier {
                 .iter()
                 .map(|name| {
                     vec![TestCase {
+                        start_readings: Vec::new(),
                         initial_state: vi_renamed(&tests[0].initial_state, &[("N", name)]),
                         ..tests[0].clone()
                     }]

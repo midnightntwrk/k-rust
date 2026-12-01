@@ -1,7 +1,7 @@
 # The end the native kore.k must give the control c1262-str2tok-t527-token2string-hooked-ticket
 # (README.md, "Controls"; STR2TOK): the module whose theory is read, the end, and the argument for it
 # from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
-# writes kore-k.toml beside it from this file.
+# writes kore-k.toml beside it from this file, from [default_end].
 module = "C1262-STR2TOK-T527-TOKEN2STRING-HOOKED-TICKET"
 argument = '''
 The text: a sort T declared with hook{}("STRING.String") and a sort N declared with
@@ -10,17 +10,40 @@ hasDomainValues{}() and hook{}("INT.Int"); n2s declared with hook{}("STRING.toke
 argument T; the one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0)));
 and the rewrite axiom go => c(n2s(\dv{N}("07"))). No name is read (kk:t405-hook-attribute
 [ruling.kore] (1) to (3)).
-What n2s is. STRING.token2string at a sort with a hook: at the element 7 the texts 7 and 07 write one
-element (kk:t405-hook-attribute D), so which String the conversion gives is
-kk:t527-token2string (4)'s point, which kk:t529-string2token-hooked-sort (5) leaves unruled and no
-registry row decides. kore.k reads token2string at a token sort with no hook alone (TOKENSLICE,
-tokenDomain), so n2s fails the hook's signature test at N.
-The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol kore.k does not read
-at its signature (native/HOOK-PLAN.md section 1, rule 1).
-What this control tells. STR2TOK widens string2token's result side to sorts hooked INT.Int, BOOL.Bool
-and KVAR.KVar (tokenOrHooked); a widening of token2string's argument side with it, sharing
-tokenDomain, would give n2s a String here, the text 07 or 7, a choice no sentence makes.
+The argument. "07" is a literal of Int's token syntax, an optional sign and one or more digits
+(domains.md:1215), so \dv{N}("07") is the one integer 7 (kk:t405-hook-attribute (11), [ruling.kore]
+(3)); 7 and 07 write that one element (t405 D).
+What the text states of n2s at 7. The one-value axiom written at n2s states that at every element
+of N, 7 among them, n2s denotes exactly one element of T. n2s is a hooked symbol, which
+kk:t400-ctor-functional's test leaves out, so that axiom stands as written under every reading. What
+the hook adds: kk:t527-token2string, settled, states STRING.token2string's value at a token sort with
+no hook, and states nothing at a sort with a hook (its reason (4)): there two texts may write one
+element, so "containing its name" names no String. No other entry rules token2string at a sort with
+a hook (kk:t529-string2token-hooked-sort's point is string2token's, at a string no literal writes),
+and no entry has a reading of it, so nothing parts what n2s(7) is: it is one String that no
+sentence names. That is ../SCHEMA.md 2.3's "A value the text names none of", kk:t14-total-no-equation's
+shape: the end holds the unnamed application itself.
+The step. Under kk:t400-ctor-functional's one-value (its test selects go and c, which carry no
+attribute) c(n2s(7)) denotes one element, go's left side is go, so go steps to that element and to
+no other (kk:t02-step-successors [ruling.kore] (2), (3)); it is apart from go by the apart axiom, so
+no rule applies to it and it is final (kk:t06-final-configuration). Nothing inspects n2s(7), so the
+final is c of the application, its \dv written in Int's one spelling of 7:
+{c(n2s(\dv{N}("7")))}. Under at-least-one c's written axiom keeps its at-least part alone, c(n2s(7))
+may denote two elements and go may step to either, t423 (7)'s pair (c1585's argument): no list. So
+the strict end is open on kk:t400-ctor-functional, and under its decided default one-value (row
+constructor-term-value-count) the end is the [default_end] below.
+kore.k answers KK-WAVE0-S2-HOOK there today (it reads token2string at a token sort with no hook
+alone, TOKENSLICE, tokenDomain), under a FLOW.toml expectation waiver. Before this end was derived
+it was that ticket; a ticket is never an end.
+What this control tells. A reader that gave n2s a named String here, the text 07 or 7, would end
+at c of that String, a choice no sentence makes.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-HOOK"
+open = "kk:t400-ctor-functional"
+
+[default_end]
+finals = [
+  '''Lblc{}(Lbln2s{}(\dv{SortN{}}("7")))''',
+]
+defaults = { constructor-term-value-count = "one-value" }

@@ -1,21 +1,78 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c35-h0b-int-add-sort.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c29-h0-int-add's, with a sort L{X} declared with one sort parameter and no hook, plus
-#   declared with hook{}("INT.add") at (L{N}, N) : N, and the rewrite axiom
-#   go => c(plus(\dv{L{N}}("1"), \dv{N}("35"))).
+#   declared with function{}(), total{}() and hook{}("INT.add") at (L{N}, N) : N, and the rewrite axiom
+#   go => c(plus(\dv{L{N}}("1"), \dv{N}("35"))). The start is go.
 #   The signature. kk:t405-hook-attribute [ruling.kore] (2)'s test asks each argument sort and the result
 #   sort of a symbol hooked INT.add to be declared with INT.Int's sort hook: K's text states INT.add at
 #   (Int, Int) : Int. L{N} is a sort application whose declaration carries no hook, so the test fails at
 #   the first argument, and plus is a production of the text's own declared with hook(INT.add) at sorts
-#   at which K's text does not state INT.add, which kk:t405-hook-attribute [ruling] (A) leaves outside
-#   its ruling as kk:t207-hook-result-sort's point (native/HOOK-PLAN.md section 1, rule 3). No entry
-#   rules plus's value there, and with it go's successors.
-#   The end: unsupported("KK-WAVE0-S2-ADD-SIG"), the interim answer of a hooked symbol at a failing
-#   signature (native/HOOK-PLAN.md section 1, rule 3). No catalogue end is stated for this point, so the
-#   ticket stands until one is.
+#   at which K's text does not state INT.add: kk:t207-hook-result-sort (7)'s point (t405 [ruling] (A);
+#   native/HOOK-PLAN.md section 1, rule 3). plus has INT.add's arity, so it is that point, and not a
+#   hook K's text describes at no arity (registry row hook-at-declared-sort, its scope at (7)).
+#   The value the attributes state. plus carries function{}() beside total{}(), so it is
+#   kk:t465-total-with-function's case, settled: exactly one value at every argument, function{}()
+#   giving at most one and total{}() at least one. kk:t464-total-attribute-alone's point is total{}()
+#   on a symbol that carries no function{}() (its [ruling] (4), and t465 [ruling.kore]: its point does
+#   not reach a symbol with function{}()), so t464 does not bear here and its parameter
+#   total-attribute-meaning is not among the defaults. L{N}'s carrier is not empty, as no carrier is
+#   (introduction-to-matching-logic.tex:704-707), so for each element x of it and each element y of N,
+#   plus(x, y) is exactly one element of N in every model.
+#   The value the hook states, by t207's readings.
+#   - hook-carries (the registry's default, parameter hook-at-declared-sort), and dedup, which is
+#     hook-carries' at (7): plus is INT.add's graph at the declared sorts ([ruling.kore] (2)). INT.add
+#     takes two integers. L{N} has no hook and is below no sort hooked INT.Int, so an element of L{N} is
+#     no integer and no argument of the operation: the graph holds no pair at any (x, y), and the
+#     absence of a pair is the absence of a value, the registry row's scope at (7) (a8 and KRS,
+#     2026-11-29 and 2026-11-30: "an element of N is no argument of the operation, the graph holds no
+#     pair, and the application has no value"). It is not kk:t296-total-silent-hook's silence: K's text
+#     states what INT.add is, and its arguments are integers. So plus(x, y) has no value at any element
+#     x of L{N}, while t465 gives it exactly one there. No interpretation of plus satisfies both, at any
+#     of the elements L{N}'s carrier has, so under hook-carries the theory has no model, whatever the
+#     start, the step or the \dv in the rewrite axiom denote.
+#   - rest: the hook states nothing at (7), plus's value is the interpretation's element of N or none,
+#     and t465 makes it exactly one: the theory has models. go's step asks the one value of
+#     c(plus(D, 35)), D the \dv below, which no sentence fixes, so the finals differ across models as
+#     at c30-h0-int-not-literal: undetermined by kk:t423-unstated-fact-conditional-end (7). So t207's
+#     readings part the end.
+#   The \dv. \dv{L{N}}("1") is at a sort declared with no hook and no hasDomainValues{}():
+#   kk:t815-dv-outside-domain's case (b), as at c80-h1-unhooked-sortint. Under its reading not-valid the
+#   text is no valid definition and the request is refused naming t815; under no-sentence the text is
+#   valid and the \dv is a pattern of L{N} that only the text's sentences constrain (there are none but
+#   the rewrite axiom, which constrains transitions). So t815's readings part the end too: refused
+#   under not-valid, and under no-sentence no model or undetermined by t207's reading.
+#   The strict end is open on both points. kk:t03-applied-rule-blocks does not bear: under hook-carries
+#   the theory has no model under either of its readings, and under rest the end is undetermined under
+#   either, as at c30.
+#   In default mode (hook-at-declared-sort = hook-carries, dv-outside-domain = no-sentence) the text is
+#   valid and its theory has no model. The end names the entry that states the no model (../SCHEMA.md
+#   2.3, the nomodel row; k-rust-a8's ruling of 2026-12-01, NOMODELSET): kk:t465-total-with-function
+#   states that a fact giving its symbol no value at some argument leaves the text no model ([ruling]
+#   statement; reason (5)), and hook-carries' graph is such a fact at every element of L{N}.
+#   kk:t836-written-facts-no-denotation does not state it. Its clause (c), no value beside a one-value
+#   fact, takes the empty value from an equation that applies or from K's text through a hook that
+#   reaches the symbol, but asks the one-value fact to be a written sentence (its statement's last
+#   sentence; reason (6), "Narrowed (the hook form)", which names this control). Here the one value is
+#   the attributes' (function{}() and total{}(), t465), no written sentence, so (c) does not reach it,
+#   whatever t207's reading makes of the hook at L{N}. That is where c35 parts from
+#   c2206-worseev-t12-default-nomodel-beside-ticket, which names t836 since NOMODELSET: there a written
+#   equation axiom and a written equality state the two values (t836 (e)), and a decided default
+#   supplies only their apartness, under which reading t836's no model holds (its statement's last
+#   sentence: an apartness resting on an unsettled entry's point gives the no model under the readings
+#   that state it). Nor is it
+#   c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled entry
+#   states its clash, only the definition of a model. The [default_end]: the no model of the one id
+#   kk:t465-total-with-function.
+#   What kore.k answers. The gate's walk meets plus at the failing signature (addGate) and the \dv at a
+#   sort with sort parameters (dvGate), and keeps the lesser ticket by String order (native/README.md,
+#   "Where tickets meet"): KK-WAVE0-S2-ADD-SIG, under a FLOW.toml expectation waiver. Were the ADD-SIG
+#   rule built, the \dv at the parametric sort L{N} would answer KK-WAVE0-S2-DV here first, so the rule
+#   takes a control of its own, with no parametric \dv. Before this end the control's end was the
+#   ticket KK-WAVE0-S2-ADD-SIG, the interim answer of HOOK-PLAN's rule 3.
 
 [inputs]
 DEF = { "$file" = "c35-h0b-int-add-sort.kore" }
@@ -24,4 +81,4 @@ MODULE = "C35-H0B-INT-ADD-SORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-SIG\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]

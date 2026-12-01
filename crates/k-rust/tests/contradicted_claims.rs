@@ -2109,7 +2109,7 @@ module MAIN
   imports INT
   imports BOOL
   imports STRING
-  imports MAP
+  imports RANGEMAP
   imports LIST
   imports K-EQUAL
   syntax Pgm ::= "done" | val(Int) | ka(Int) | kb(Int) | ca(Int) | cb(Int) | pka(Int) | pkb(Int)
@@ -2122,12 +2122,12 @@ module MAIN
                | tks(Int) [function, total]
                | td(Int) [function, total]
   configuration <k> $PGM:Pgm </k>
-  rule [tkaeq]: tka(I) => 10 /Int (#if keys_list(1 |-> I 2 |-> I) ==K ListItem(1) ListItem(2) #then 0 #else 1 #fi)
-  rule [tkbeq]: tkb(I) => 10 /Int (#if keys_list(1 |-> I 2 |-> I) ==K ListItem(2) ListItem(1) #then 0 #else 1 #fi)
+  rule [tkaeq]: tka(I) => 10 /Int (#if keys_list(([1, 2) r|-> I) ([3, 4) r|-> I)) ==K ListItem([1, 2)) ListItem([3, 4)) #then 0 #else 1 #fi)
+  rule [tkbeq]: tkb(I) => 10 /Int (#if keys_list(([1, 2) r|-> I) ([3, 4) r|-> I)) ==K ListItem([3, 4)) ListItem([1, 2)) #then 0 #else 1 #fi)
   rule [tcaeq]: tca(I) => 10 /Int (#if Base2String(10, 16) ==String "a" #then I #else 1 #fi)
   rule [tcbeq]: tcb(I) => 10 /Int (#if Base2String(10, 16) ==String "A" #then I #else 1 #fi)
-  rule [tkreq]: tkr(I) => 10 /Int I requires keys_list(1 |-> I 2 |-> I) ==K ListItem(1) ListItem(2)
-  rule [tkseq]: tks(I) => 10 /Int I requires keys_list(1 |-> I 2 |-> I) ==K ListItem(2) ListItem(1)
+  rule [tkreq]: tkr(I) => 10 /Int I requires keys_list(([1, 2) r|-> I) ([3, 4) r|-> I)) ==K ListItem([1, 2)) ListItem([3, 4))
+  rule [tkseq]: tks(I) => 10 /Int I requires keys_list(([1, 2) r|-> I) ([3, 4) r|-> I)) ==K ListItem([3, 4)) ListItem([1, 2))
   rule [tdeq]:  td(I) => 10 /Int I
   rule [ka]: ka(X) => val(tka(X))
   rule [kb]: kb(X) => val(tkb(X))
@@ -2135,11 +2135,11 @@ module MAIN
   rule [cb]: cb(X) => val(tcb(X))
   rule [kr]: kr(X) => val(tkr(X))
   rule [ks]: ks(X) => val(tks(X))
-  rule [pka]: pka(X) => val(10 /Int (#if keys_list(1 |-> X 2 |-> X) ==K ListItem(1) ListItem(2) #then 0 #else 1 #fi)) [preserves-definedness]
-  rule [pkb]: pkb(X) => val(10 /Int (#if keys_list(1 |-> X 2 |-> X) ==K ListItem(2) ListItem(1) #then 0 #else 1 #fi)) [preserves-definedness]
-  rule [pkr]: pkr(X) => val(10 /Int X) requires keys_list(1 |-> X 2 |-> X) ==K ListItem(1) ListItem(2) [preserves-definedness]
-  rule [pks]: pks(X) => val(10 /Int X) requires keys_list(1 |-> X 2 |-> X) ==K ListItem(2) ListItem(1) [preserves-definedness]
-  rule [karg]: karg(X) => val(td(#if keys_list(1 |-> X 2 |-> X) ==K ListItem(1) ListItem(2) #then 0 #else 1 #fi))
+  rule [pka]: pka(X) => val(10 /Int (#if keys_list(([1, 2) r|-> X) ([3, 4) r|-> X)) ==K ListItem([1, 2)) ListItem([3, 4)) #then 0 #else 1 #fi)) [preserves-definedness]
+  rule [pkb]: pkb(X) => val(10 /Int (#if keys_list(([1, 2) r|-> X) ([3, 4) r|-> X)) ==K ListItem([3, 4)) ListItem([1, 2)) #then 0 #else 1 #fi)) [preserves-definedness]
+  rule [pkr]: pkr(X) => val(10 /Int X) requires keys_list(([1, 2) r|-> X) ([3, 4) r|-> X)) ==K ListItem([1, 2)) ListItem([3, 4)) [preserves-definedness]
+  rule [pks]: pks(X) => val(10 /Int X) requires keys_list(([1, 2) r|-> X) ([3, 4) r|-> X)) ==K ListItem([3, 4)) ListItem([1, 2)) [preserves-definedness]
+  rule [karg]: karg(X) => val(td(#if keys_list(([1, 2) r|-> X) ([3, 4) r|-> X)) ==K ListItem([1, 2)) ListItem([3, 4)) #then 0 #else 1 #fi))
 endmodule
 "#;
 
@@ -2188,9 +2188,14 @@ endmodule
         }
     }
 
-    /// `tka(0)`'s result is `\bottom` only because `keys_list` listed `1` first, a value the
-    /// definition leaves open: in a model that lists `2` first, `tka(0)` is `10`, as the mirror
-    /// `kb(0)` shows, so the record refutes nothing and is not ground.
+    /// `tka(0)`'s result is `\bottom` only because `keys_list` of the range map
+    /// `([1, 2) r|-> 0) ([3, 4) r|-> 0)` listed `[1, 2)` first, an order the definition leaves
+    /// open (kk:t566-rangemap-keys-list-values (3): one listing in each model, which K's text
+    /// does not name). A default-mode run takes krust's ascending order and marks it (class
+    /// `rangemap-order`); in a model that lists `[3, 4)` first, `tka(0)` is `10`, as the mirror
+    /// `kb(0)` shows, so the record refutes nothing and is not ground. (Moved: the listing was
+    /// `keys_list(1 |-> 0 2 |-> 0)`, the open point collection-member-order, which every run now
+    /// leaves unevaluated, kk:t451-collection-member-order; so do the cases below.)
     #[test]
     fn a_total_bottom_that_rests_on_a_chosen_order_is_not_ground() {
         assert_recorded("ka(0)", &[total("tka", "tkaeq", "ka", false)]);
@@ -2215,16 +2220,16 @@ endmodule
     }
 
     /// A chosen value that decided a premise of the work is a dependence too: `tkr`'s equation
-    /// applies to `tkr(0)` because its `requires` read `keys_list`'s order. Its mirror does not
-    /// apply (`tks(0)` stays unevaluated) and names nothing.
+    /// applies to `tkr(0)` because its `requires` read the range map's `keys_list` order. Its
+    /// mirror does not apply (`tks(0)` stays unevaluated) and names nothing.
     #[test]
     fn an_equation_requires_decided_by_a_chosen_value_is_a_dependence() {
         assert_recorded("kr(0)", &[total("tkr", "tkreq", "kr", false)]);
         assert_recorded("ks(0)", &[]);
     }
 
-    /// `pkr`'s step applies to `pkr(0)` because its `requires` read `keys_list`'s order; the
-    /// mirror `pks(0)` is stuck and names nothing.
+    /// `pkr`'s step applies to `pkr(0)` because its `requires` read the range map's `keys_list`
+    /// order; the mirror `pks(0)` is stuck and names nothing.
     #[test]
     fn a_rule_requires_decided_by_a_chosen_value_is_a_dependence() {
         assert_recorded("pkr(0)", &[preservation("pkr", false)]);
@@ -2232,9 +2237,10 @@ endmodule
     }
 
     /// A chosen value that only built the contradicted application is no part of the work that
-    /// found `\bottom`: `karg(0)`'s configuration holds `td(0)` because `keys_list` listed `1`
-    /// first, and `td(0)` is `\bottom` through `td`'s own equation in every model. The record is
-    /// ground; the leaf's chosen-value mark says that the path is one model's.
+    /// found `\bottom`: `karg(0)`'s configuration holds `td(0)` because the range map's
+    /// `keys_list` listed `[1, 2)` first, and `td(0)` is `\bottom` through `td`'s own equation in
+    /// every model. The record is ground; the leaf's chosen-value mark (`rangemap-order`) says
+    /// that the path is one model's.
     #[test]
     fn a_chosen_value_that_only_built_the_application_leaves_the_record_ground() {
         assert_recorded("karg(0)", &[total("td", "tdeq", "karg", true)]);

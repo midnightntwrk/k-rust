@@ -14,9 +14,25 @@ text does not write. Off the relation the conventions add nothing (kk:t413-inj-n
 [ruling] (2), (3)): inj{S,T} is a symbol as any other, whose facts are the written sentences, and
 a reader that gives it a written pair's sentences states more than the text (t413 [ruling] (4)).
 So the fact is missing, as at any symbol no sentence gives one element (oneValueAt, injUnread,
-rule t413-off-relation-unstated). The end is unsupported("KK-WAVE0-L3-UNSTATED"), the missing
-fact's interim answer; before COREB it was the injection's ticket KK-WAVE0-S2-INJ.
+rule t413-off-relation-unstated). Until L3-COND the end was unsupported("KK-WAVE0-L3-UNSTATED"),
+the missing fact's interim answer; before COREB it was the injection's ticket KK-WAVE0-S2-INJ.
+The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+No sentence writes inj{S,T} but the rewrite axiom, which constrains the transitions and not what
+inj{S,T}(a) and inj{S,T}(b) denote, so each may denote no element of T, one, or several, and they
+may share elements (a and b are apart at S, which says nothing of their images under a symbol no
+sentence bounds). Take two models alike in every symbol's interpretation: a = {0}, b = {1} at S,
+T = {2, 3, 4}, inj(a) = {2}, inj(b) = {3, 4}; in one 2 steps to 3 alone, in the other to 4 alone.
+Each satisfies every sentence (the one-value and apart axioms at S; the rewrite axiom, 2 having a
+successor in inj(b), which is defined; the closure, only inj(a)'s element stepping, into inj(b)),
+and neither 3 nor 4 is inj(a)'s, so the finals are {3} and {4} while every pattern without \next,
+\rewrites or \mu denotes one set in both: kk:t423-unstated-fact-conditional-end (7)'s pair. The
+pair has defined results, so it stands under both readings of kk:t03-applied-rule-blocks (which
+bears at an empty inj(b)), and kk:t400-ctor-functional's at-least-one only widens the models (a and
+b are in its test, inj is not). So no reading's models fix one list, and by t423 (7) the text
+determines no finals list: the end is undetermined (../SCHEMA.md 2.3), the shape of
+c44-h1-bool-not-literal. kore.k answers KK-WAVE0-L3-UNSTATED there today, under a FLOW.toml
+expectation waiver.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
