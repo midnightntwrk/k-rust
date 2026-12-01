@@ -4746,6 +4746,35 @@ pub(crate) fn simplify_leaf_pattern(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
 ) -> Stoppable<Result<PatternSimplification, SimplificationError>> {
+    simplify_leaf_pattern_holding(
+        definition,
+        pattern,
+        max_iterations,
+        solver,
+        depth,
+        trace,
+        None,
+    )
+}
+
+/// [`simplify_leaf_pattern`], where `held` is given (the externalisation of a search's start
+/// whose run holds the start's stops to its end, `search::DeferredStartStop`): a point the
+/// simplification stopped at without raising it is written there, its stops are withdrawn, and
+/// the leaf is given as written (`pattern`, no simplification rule applied) instead of answering
+/// `open(<parameter>)`. Nothing the stopped work decided is taken, so the leaf rests on none of
+/// it: it denotes what `pattern` denotes, in every reading of the point. The caller holds the
+/// point, which stands unless every result of the run keeps the leaf. A raised point is the
+/// simplification's answer as without `held`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simplify_leaf_pattern_holding(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    max_iterations: usize,
+    solver: &dyn SmtSolver,
+    depth: u64,
+    trace: &mut impl Extend<TraceEntry>,
+    held: Option<&mut Option<crate::open_point::OpenPoint>>,
+) -> Stoppable<Result<PatternSimplification, SimplificationError>> {
     let mark = crate::open_point::stops();
     let simplified = match simplify_pattern_details_with_solver(
         definition,
@@ -4765,11 +4794,20 @@ pub(crate) fn simplify_leaf_pattern(
         // go on in either reading), but it is no end the run states, so naming it picks nothing.
         // follow-up: an open point that carries the failure beside it, naming both.
         simplified => match (crate::open_point::stopped_since(&mark), simplified) {
-            (Some(point), _) => {
-                return Ok(Err(SimplificationError::OpenPoint {
-                    point,
-                    term: pattern.term.clone(),
-                }));
+            (Some(point), simplified) => {
+                let (Some(held), Ok(_)) = (held, simplified) else {
+                    return Ok(Err(SimplificationError::OpenPoint {
+                        point,
+                        term: pattern.term.clone(),
+                    }));
+                };
+                crate::open_point::withdraw_stops(mark);
+                *held = Some(point);
+                PatternSimplification {
+                    pattern: pattern.clone(),
+                    applied_rules: Vec::new(),
+                    effects: Vec::new(),
+                }
             }
             (None, Ok(simplified)) => simplified,
             (None, Err(error)) => return Ok(Err(error)),
@@ -5389,12 +5427,49 @@ pub(crate) fn simplify_result_pattern(
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
 ) -> Stoppable<Result<ResultPatternSimplification, SimplificationError>> {
+    simplify_result_pattern_holding(
+        definition,
+        pattern,
+        max_iterations,
+        solver,
+        depth,
+        trace,
+        observation,
+        observation_log,
+        observation_options,
+        None,
+    )
+}
+
+/// [`simplify_result_pattern`], holding a point its simplification stopped at without raising
+/// it where `held` is given ([`simplify_leaf_pattern_holding`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simplify_result_pattern_holding(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    max_iterations: usize,
+    solver: &dyn SmtSolver,
+    depth: u64,
+    trace: &mut impl Extend<TraceEntry>,
+    observation: Option<&mut ObservationHead>,
+    observation_log: &mut ObservationLog,
+    observation_options: Option<&ObservationOptions>,
+    held: Option<&mut Option<crate::open_point::OpenPoint>>,
+) -> Stoppable<Result<ResultPatternSimplification, SimplificationError>> {
     let before = pattern.clone();
     let PatternSimplification {
         pattern,
         applied_rules,
         effects: simplified_effects,
-    } = match simplify_leaf_pattern(definition, pattern, max_iterations, solver, depth, trace)? {
+    } = match simplify_leaf_pattern_holding(
+        definition,
+        pattern,
+        max_iterations,
+        solver,
+        depth,
+        trace,
+        held,
+    )? {
         Ok(simplified) => simplified,
         Err(error) => return Ok(Err(error)),
     };

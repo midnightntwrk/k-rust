@@ -128,7 +128,7 @@ use crate::{
         RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
         UndecidedStep, conjoins_bottom, initial_definedness, note_undefined_result,
         path_trace::PathTrace, polled_phase, predicates_truth, rewrite_step_restricted,
-        rewrite_step_with_options, simplify_result_pattern, stuck,
+        rewrite_step_with_options, simplify_result_pattern_holding, stuck,
     },
     rule::Predicate,
     simplify::{
@@ -1567,6 +1567,8 @@ fn search_graph_collecting(
                 &mut incomplete,
                 &mut observation_log,
                 observation,
+                // A start selected as a result before its step: not held, its stop stands.
+                None,
             ) {
                 Ok(Some(result)) => {
                     let (retention, held_by) = retain_state_result(
@@ -1665,6 +1667,7 @@ fn search_graph_collecting(
                     continue;
                 }
                 state.pattern = pattern;
+                let start = state.depth == 0 && is_rewritable;
                 let retention = match externalise_result(
                     definition,
                     with_trace(state, trace),
@@ -1678,6 +1681,7 @@ fn search_graph_collecting(
                     &mut incomplete,
                     &mut observation_log,
                     observation,
+                    deferred.as_deref_mut().filter(|_| start),
                 ) {
                     Ok(Some(result)) => {
                         let (retention, held_by) = retain_state_result(
@@ -2489,6 +2493,14 @@ const fn halts(rewrite: &RewriteResult) -> bool {
 /// The externalisation's diagnostics are on the reported entry only (the result, or the
 /// incomplete entry that replaces it), not on `diagnostics`' path, which the work state that
 /// continues the search keeps: its successors are not derived from the reported copy.
+///
+/// `start` is given for the start's own result (depth 0) in a run that holds the start's stops
+/// to its end: the externalisation is the start's normalization again, which a8's ruling for
+/// the start's normalization (2026-12-02, STOPPOLL-5 item 6 (1)) covers. A point it stopped at
+/// without raising it is held there ([`DeferredStartStop`], named `WithdrawnStartStop`) and the
+/// result is the state as written (`rewrite::simplify_leaf_pattern_holding`): it carries the
+/// start's normalized pattern and rests on nothing the stopped work decided, so the stop stands
+/// only where some result of the run does not keep it ([`start_stops_withdrawn`]).
 #[allow(clippy::too_many_arguments)]
 fn externalise_result(
     definition: &BackendDefinition,
@@ -2503,9 +2515,12 @@ fn externalise_result(
     incomplete: &mut Vec<IncompleteSearch>,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
+    start: Option<&mut Vec<DeferredStartStop>>,
 ) -> Result<Option<SearchState>, StopCause> {
+    let mut held = None;
+    let holds = start.is_some();
     let (simplified, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        simplify_result_pattern(
+        simplify_result_pattern_holding(
             definition,
             &state.pattern,
             max_iterations,
@@ -2515,9 +2530,18 @@ fn externalise_result(
             Some(&mut observation),
             observation_log,
             observation_options,
+            holds.then_some(&mut held),
         )
     });
     diagnostics.extend(&emitted);
+    if let (Some(point), Some(deferred)) = (held, start) {
+        deferred.push(DeferredStartStop {
+            term: state.pattern.term.clone(),
+            definedness: Vec::new(),
+            carried: state.pattern.constraints.clone(),
+        });
+        diagnostics.extend(&[BackendDiagnostic::WithdrawnStartStop { point }]);
+    }
     match simplified {
         Ok(Ok(simplified)) if predicates_truth(&simplified.pattern.constraints) == Truth::False => {
             record_effects(effects, simplified.effects, observe);

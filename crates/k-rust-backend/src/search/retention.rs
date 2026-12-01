@@ -263,6 +263,7 @@ pub(super) fn retain_witness(
         incomplete,
         observation_log,
         observation_options,
+        None,
     ) {
         Ok(externalised) => externalised,
         Err(cause) => return WitnessRetention::Stopped(cause),

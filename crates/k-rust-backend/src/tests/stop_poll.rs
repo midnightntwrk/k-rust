@@ -315,16 +315,19 @@ fn strict_final_search(
 }
 
 /// The start's own normalization meets the point (a8, 2026-12-02, STOPPOLL-5 item 6 (1)):
-/// `wrap({k(Z) |-> 3}) ∧ ⌈{k(X) |-> 1, j(Y) |-> 2}⌉`, whose constraints' phase meets the keys'
-/// apartness and leaves the constraint as written, and whose term phase leaves the term as
-/// written. The normalization only carried the start, so its result rests on nothing the stop
-/// decided; no rule applies to `wrap`, and the one final is the start with its constraint, which
-/// denotes nothing wherever the start does. The strict search withdraws the stop and names it on
-/// the final's path. (Moved: the loop head's poll stopped the start at depth 0.) The contrast,
-/// [`a_strict_search_keeps_its_normalizations_stop_where_the_normalization_rewrote_the_start`],
-/// differs only in a term the normalization rewrites.
+/// `wrap({k(Z) |-> 3}) ∧ ⌈{k(X) |-> 1, j(Y) |-> 2}⌉`, whose term phase leaves the term as
+/// written, but whose constraints' phase meets the keys' apartness and does not leave the
+/// constraint as written: it drops it. A normalization that rewrote the start is not known to
+/// rest on nothing the stop decided (which rewrite rests on the point is not recorded), so the
+/// stop stands and the strict search lists the start as stopped at the point at depth 0, with
+/// the constraint gone from the entry's state (the cause), naming no withdrawal. (STOPPOLL-5
+/// wrote this case as a withdrawal; traced in STOPPOLL-6, the constraints' phase gives no
+/// constraint back, so the guard rightly fails. The withdrawal itself is pinned through the
+/// start's externalisation by
+/// [`a_strict_search_withdraws_its_raised_start_stop_where_its_final_is_the_start`].)
 #[test]
-fn a_strict_search_withdraws_its_normalizations_stop_where_the_normalization_carried_the_start() {
+fn a_strict_search_keeps_its_normalizations_stop_where_the_constraints_phase_dropped_the_constraint()
+ {
     let definition = load();
     let start = Pattern {
         term: term(
@@ -334,30 +337,34 @@ fn a_strict_search_withdraws_its_normalizations_stop_where_the_normalization_car
         constraints: vec![keys_apart_constraint(&definition)],
     };
     let strict = strict_final_search(&definition, start.clone());
-    assert!(strict.incomplete.is_empty(), "{:#?}", strict.incomplete);
-    let [final_] = strict.states.as_slice() else {
-        panic!("strict: one final, {:#?}", strict.states);
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    let [IncompleteSearch::Simplification { error, state }] = strict.incomplete.as_slice() else {
+        panic!("strict: the start stops, {:#?}", strict.incomplete);
     };
-    assert_eq!(final_.pattern.term, start.term, "{final_:#?}");
+    assert_eq!(
+        open_at(error),
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
+        "{error:?}"
+    );
+    assert_eq!(state.depth, 0, "{state:#?}");
+    assert_eq!(state.pattern.term, start.term, "{state:#?}");
     assert!(
-        final_.pattern.constraints.contains(&start.constraints[0]),
-        "{final_:#?}"
+        !state.pattern.constraints.contains(&start.constraints[0]),
+        "{state:#?}"
     );
     assert!(
-        final_
+        !state
             .diagnostics
-            .contains(&BackendDiagnostic::WithdrawnStartStop {
-                point: OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING
-            }),
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, BackendDiagnostic::WithdrawnStartStop { .. })),
         "{:#?}",
-        final_.diagnostics
+        state.diagnostics
     );
-    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
 }
 
-/// The contrast of
-/// [`a_strict_search_withdraws_its_normalizations_stop_where_the_normalization_carried_the_start`]:
-/// the value `3` written `plus(1, 2)`, which the term phase rewrites. Which rewrite of a
+/// Beside
+/// [`a_strict_search_keeps_its_normalizations_stop_where_the_constraints_phase_dropped_the_constraint`]:
+/// the value `3` written `plus(1, 2)`, which the term phase rewrites too. Which rewrite of a
 /// normalization rests on the point is not recorded, so a normalization that rewrote the start
 /// is not known to rest on nothing the stop decided: the stop stands, and the strict search
 /// lists the start as stopped at the point at depth 0, naming no withdrawal.
@@ -465,7 +472,14 @@ fn a_strict_search_keeps_its_raised_start_stop_where_a_step_leaves_the_start() {
 /// one term, in every reading: a solution. At key 2 only that way's work meets the point. Strict:
 /// the first way is a solution and the second an incomplete entry at
 /// `open(constructor-attribute-meaning)`; polled as one, the stop dropped both ways.
+///
+/// Ignored (STOPPOLL-6): the load refuses the fixture. An equation headed by a symbol declared
+/// `constructor{}()` fails verification ("Expected function symbol, but found constructor
+/// symbol"), in the binder form and with `anywhere{}()` on the symbol and the axiom alike, so
+/// this definition has no equated constructor `k` to search over. It needs a fixture whose load
+/// marks a constructor equated by another route.
 #[test]
+#[ignore = "fixture: the load refuses an equation headed by a constructor (STOPPOLL-6)"]
 fn a_strict_pattern_search_keeps_the_way_decided_apart_from_a_stop() {
     let definition = {
         let text = DEFINITION.replace(
@@ -477,8 +491,12 @@ fn a_strict_pattern_search_keeps_the_way_decided_apart_from_a_stop() {
     hooked-symbol dConcat{}(SortD{}, SortD{}) : SortD{}
         [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(dUnit{}())]
     symbol held{}(SortD{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
-    axiom{R} \implies{R}(\top{R}(), \equals{SortKey{}, R}(k{}(\dv{SortInt{}}("0")), \and{SortKey{}}(j{}(\dv{SortInt{}}("0")), \top{SortKey{}}()))) []
+    axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, \dv{SortInt{}}("0")), \top{R}())), \equals{SortKey{}, R}(k{}(X0:SortInt{}), \and{SortKey{}}(j{}(\dv{SortInt{}}("0")), \top{SortKey{}}()))) [anywhere{}()]
 endmodule []"#,
+        )
+        .replace(
+            "symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]",
+            "symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}(), anywhere{}()]",
         );
         let syntax = parse_definition(&text).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
@@ -532,4 +550,78 @@ endmodule []"#,
         Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING),
         "{error:?}"
     );
+}
+
+/// a8's T400-SMT (7) at a strict consumer of "not refuted" (`rewrite::solver_refutation`, which
+/// a step's refutations, an application's emptiness and a proof's emptiness ask).
+/// `¬(p(c) = true) ∧ ¬(p(c) = false)` is refuted only by reading both occurrences of the
+/// constructor term `c()` as one element (kk:t400-ctor-functional, `one-value`): a strict query
+/// stops at `constructor-term-value-count` and the solver answers `Unknown`. The consumer is
+/// undecided at that point, named, not by a bare solver `Unknown`. Contrast: over `f()`, a
+/// function's application of at most one value, the query is refuted, asking nothing. Default:
+/// the run reads `one-value` and the query is refuted.
+#[cfg(feature = "z3")]
+#[test]
+fn a_strict_refutation_left_unknown_at_an_unread_value_count_is_undecided_at_that_point() {
+    use crate::open_point::{ONE_VALUE, ReadingScope};
+    use crate::rewrite::{Refutation, UndecidedCause, solver_refutation};
+    let definition = BackendDefinition::internalize(
+        &parse_definition(
+            r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol f{}() : SortS{} [function{}(), total{}()]
+            symbol p{}(SortS{}) : SortBool{} [function{}(), total{}()]
+        endmodule []"#,
+        )
+        .expect("the definition parses"),
+        "MAIN",
+    )
+    .expect("the definition internalizes");
+    let solver = crate::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let neither = |operand: &str| -> Vec<Predicate> {
+        let applied = term(&definition, &format!("p{{}}({operand})"));
+        ["true", "false"]
+            .into_iter()
+            .map(|value| {
+                Predicate::Not(std::sync::Arc::new(Predicate::Equals(
+                    term(&definition, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#)),
+                    applied.clone(),
+                )))
+            })
+            .collect()
+    };
+
+    {
+        let _strict = ReadingScope::enter(ReadingMode::Strict);
+        let refutation = solver_refutation(&solver, &neither("c{}()"));
+        assert!(
+            matches!(
+                &refutation,
+                Ok(Refutation::Undecided(UndecidedCause::Point(point)))
+                    if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            ),
+            "{refutation:?}"
+        );
+    }
+    {
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let refutation = solver_refutation(&solver, &neither("f{}()"));
+        assert!(
+            matches!(refutation, Ok(Refutation::Refuted)),
+            "{refutation:?}"
+        );
+        assert_eq!(strict.opened(), None);
+    }
+    {
+        let default = ReadingScope::enter(ReadingMode::Default);
+        let refutation = solver_refutation(&solver, &neither("c{}()"));
+        assert!(
+            matches!(refutation, Ok(Refutation::Refuted)),
+            "{refutation:?}"
+        );
+        assert_eq!(default.readings(), [ONE_VALUE]);
+    }
 }

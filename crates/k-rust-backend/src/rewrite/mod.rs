@@ -38,7 +38,7 @@ pub(crate) use execute::{
     SearchPhases, Sibling, SuccessorNormalization, UndefinedDecision, UndefinedGroup,
     UndefinedPart, conjoins_bottom, decide_undefined_step, entry_undefined_part,
     note_undefined_result, polled_phase, sibling_undefined_parts, simplify_leaf_pattern,
-    simplify_result_pattern, successor_undefinedness,
+    simplify_result_pattern_holding, successor_undefinedness,
 };
 pub use predicates::substitute_predicates;
 pub(crate) use predicates::{
