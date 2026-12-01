@@ -1761,8 +1761,8 @@ id = "kerr-unit-law-unread"
 misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor's application at e() is a term of its own (against kk:t100-ctor-unit [ruling.kore] (2): at c : S, S -> S with one unit{}(e{}()), e of no argument and result S, a convention keyed on the attribute adds c(K, e()) = K and c(e(), K) = K). native/controls/c97-kerr-t100-unit (the end {plus(x, .E)} where {x} is due) and c98-kerr-t100-unit-step (x => .E then meets plus(x, .E) with no apart fact) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)))'''
-  replace = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evCtor(F, A)))'''
+  find = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A))'''
+  replace = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evCtor(F, A))'''
 
 [[mutation]]
 id = "kerr-parametric-read-as-fact"
@@ -4268,14 +4268,6 @@ replace = "rule [ctorprem2-empty-arg-no-model-l]: consArg(vals(.List), argStop(E
 file = "kore.k"
 find = "rule [ctorprem2-empty-arg-no-model-r]: consArg(E, argNone) => argStop(E) requires notBool isValue(E) andBool isNoModelEnd(endOfEv(E))"
 replace = "rule [ctorprem2-empty-arg-no-model-r]: consArg(E, argNone) => argNone requires notBool isValue(E) andBool isNoModelEnd(endOfEv(E))"
-
-[[mutation]]
-id = "ctorprem3-unread-ctor-ignored"
-misunderstanding = "A sentence no reader of kore.k takes that applies a constructor states nothing at the constructor's application, so the value its read equalities give (the term Q(Vs), a right side's value) stands beside it (kore.k before CTORPREM3: the sentence was asked about at a function's application only); against k-rust-a8's ruling (1) of 2026-12-02 (CTORPREM3): such a sentence, no equation axiom, is a sentence of the theory as written (kk:t12-eq-priority-owise [ruling.kore], 3rd bullet), and it may equate Q(Vs) with another term or leave the text no model, so where it can constrain what the end rests on the answer is the construct's ticket, never the bare value. The edit removes rule [ctorprem3-unread-ctor-ticket]: the gate's value passes through. Expected killer: native/controls/c4380-ctorprem3-unread-ctor-equation-no-model, c2069's text with its sentence on k written \\forall X. \\implies(\\equals(X, f(a)), \\not(\\not(\\equals(k(X), k(a))))), which no reader takes; e's f(a) = b beside q's f(a) = c, b and c apart, leaves the text no model, nomodel(kk:t836-written-facts-no-denotation); taken, k(b) is evaluated as its term beside the unread sentence and the answer is {k(b)}, a value where the text has none"
-[[mutation.edit]]
-file = "kore.k"
-find = "rule [ctorprem3-unread-ctor-ticket]: ctorOffBy(true, true, _) => evStop(unsupported(ticketOffForm()))"
-replace = "rule [ctorprem3-unread-ctor-ticket]: ctorOffBy(true, true, E) => E"
 
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
