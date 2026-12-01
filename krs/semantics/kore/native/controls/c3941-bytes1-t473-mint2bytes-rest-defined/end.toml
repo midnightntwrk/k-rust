@@ -5,30 +5,22 @@
 module = "C3941-BYTES1-T473-MINT2BYTES-REST-DEFINED"
 argument = '''
 The text: c3940-bytes1-t473-mint2bytes-total-unnamed's, without m2b's one-value axiom: m2b is hooked
-MINT.MInt2bytes at (M{SixtyFour}) : B with function{}() and total{}(), and no sentence states that
+MINT.MInt2bytes at (M{SixtyFour}) : B with function{}() and total{}(), and no axiom states that
 m2b has a value. The rewrite axioms go => c(m2b(1p64)) and c(X) => d. The run starts at go.
 The value of m2b(1p64). kk:t473-mint-bytes-conversion (settled) (2): at width 64 no sentence states
 MInt2Bytes's value and none names one. Whether the application has one is the text's own
-declaration's (k-rust-a8's existence ruling, t495, 2026-11-30): a hook's result is an existing
-unnamed value only where the text declares the symbol total by a written one-value axiom; the
-attribute total{}() writes none. m2b is a function, so m2b(1p64) is one Bytes or nothing, the same at
-every occurrence, and whether it has one is kk:t468-rand-uuid-results's point
-(kk:t405-hook-attribute (14)), with its readings closure-none, any-member, rest.
-The steps, per interpretation. Where m2b(1p64) is one Bytes v, go's one successor is c(v); c(X) => d
-gives c(v) the successor d, final (no left side holds d): the finals are {d}. Where m2b(1p64) is none,
-go's right side denotes nothing (kk:t10-fn-innermost), and whether go is final is
-kk:t03-applied-rule-blocks's point: under applied-blocks no state is final, under
-undefined-rhs-does-not-block go is.
-The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
-undefined-rhs-does-not-block. No one end follows, and both points bear (../SCHEMA.md 2.3, "Where a
-point bears"): the end is open on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
-The end under the registry's decided defaults, random-and-uuid-results' rest and
-rule-blocks-with-undefined-result's applied-blocks. Under rest each interpretation gives m2b(1p64) one
-Bytes or none; under applied-blocks the finals are {d} where it has a value and {} where it has none.
-So in every model the finals are what d conjoined with the predicate \ceil(m2b(1p64)) denotes, and d
-does not hold the application, so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF): the one
-conditioned final \and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64")))),
-as at c2310-libhook-t405-foreign-defined.
+declaration's: m2b is declared with function{}() and total{}(), and kk:t465-total-with-function
+(settled) gives such a symbol exactly one value at every argument (function{}() the upper bound,
+total{}() the lower). The attributes are read through kk:t405-hook-attribute [ruling.kore] (1)'s
+bridge, keyed on the attribute strings and the signature, never on whether a hook is present
+(k-rust-a8's existence basis (e), 2026-12-02 05:00, which corrects the 23:50 wording BYTES1 read
+here). So m2b(1p64) is one Bytes v that no sentence names, kk:t296-total-silent-hook's point at a
+total hooked symbol (as kk:t725-float-exp-sin-cos-atan (4) reads it), not
+kk:t468-rand-uuid-results's, which takes a hooked function that is not total (kk:t405-hook-attribute
+(14)). The value is the one c3940's written axiom states; here the declaration states it.
+The steps. go's one successor is c(v); c(X) => d gives c(v) the successor d, final (no left side
+holds d): the finals are {d}. go's right side always has a value, so kk:t03-applied-rule-blocks does
+not part the end, and d does not hold the application, so no condition stands beside it.
 The counts of go, c and d (k-rust-a8's BYTES2 ruling as narrowed, 2026-12-01 23:20; t423 (2), (7)).
 They are declared by symbol sentences with no function{}() or other excluded attribute, so
 kk:t400-ctor-functional's test ([ruling.kore] (3)) selects them (it does not read constructor{}()).
@@ -36,24 +28,28 @@ Their one-value axioms are written (the text's first three axioms), but at a sel
 at-most part stands under t400's one-value only, and under at-least-one it is set aside (t400
 [ruling.kore] (4)); the attribute functional{}() they carry adds no bound there, read under
 kk:t397-functional-attribute-alone's decided functional-axiom as that same axiom. Whether
-at-least-one parts the end, t468 at any-member and t03 at applied-blocks held: take two models
-alike in every symbol's interpretation, d denoting two elements d1 and d2, in which c(v)'s element
-steps to d1 alone in one and to both in the other (c(X) => d asks a successor in d, not every
-element of it). Their finals are {d1} and {d1, d2}, while every pattern without \next, \rewrites or
-\mu denotes one set in both, so no pattern list gives the finals in both: t423 (7)'s pair. So the
-strict end is open on kk:t400-ctor-functional too, and its decided default one-value is among the
-[default_end]'s defaults. t397 is not open: every one-value fact of go, c and d the end reads is a
-written axiom, and m2b's count is t468's point, not t397's (m2b carries no functional{}()).
-What this control tells. total{}() read as the one-value fact, the unnamed application at the point
-no sentence describes where no one-value axiom is written (t468-any-member-taken-mint2bytes; BYTES1's
-t468-any-member-taken-silent), gives {d}, which is not this end; c522, where the application stands
-in the end, does not tell rest and any-member apart. t468-closure-none-taken-declared (no value;
-BYTES1's t468-closure-none-taken-silent) gives {}.
+at-least-one parts the end: take two models alike in every symbol's interpretation, d denoting two
+elements d1 and d2, in which c(v)'s element steps to d1 alone in one and to both in the other
+(c(X) => d asks a successor in d, not every element of it). Their finals are {d1} and {d1, d2},
+while every pattern without \next, \rewrites or \mu denotes one set in both, so no pattern list
+gives the finals in both: t423 (7)'s pair. So the strict end is open on kk:t400-ctor-functional, and
+its decided default one-value is the [default_end]'s default. t397 is not open: every one-value fact
+of go, c and d the end reads is a written axiom, and m2b carries no functional{}(). t468 and t03 are
+not open: m2b(1p64)'s existence is t465's, settled.
+The end under t400's one-value: {d}.
+What this control tells. Read with no basis for m2b's value (the reading before a8's basis (e):
+mutation t465-hooked-left-out-taken, t465's one-value fact at fnSym's symbols alone), m2b(1p64)'s
+existence goes to t468's rest and the end is the conditioned final \and(d, \ceil(m2b(1p64))), which
+is not this end; c522, where the application stands in the end, does not tell that reading from this
+one. t468-closure-none-taken-declared, which takes no value only where no one-value fact is stated,
+no longer reaches m2b here; t296-declared-none-unread (no value though the fact is stated) gives {}.
+BYTES1 and HOURSLAND had this end open on t468, t03 and t400 with the conditioned final as its
+default (a8's existence ruling as worded at 2026-12-01 23:50); HOURSLAND2 follows basis (e).
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t400-ctor-functional"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+finals = ['Lbld{}()']
+defaults = { constructor-term-value-count = "one-value" }

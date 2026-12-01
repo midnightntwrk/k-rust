@@ -12,65 +12,50 @@ The value. 1p64 is the machine integer of width 64 and value 1 under both readin
 t427 (4)); a sort no literal marks is kk:t800-mint-kore-width's point, not met here.
 kk:t473-mint-bytes-conversion (settled) (2): at a width other than 256 no sentence states
 MInt2Bytes's value ("Currently we only support" states no absence of one), and no sentence names one.
-Whether m2b(1p64) has a value is then the text's own declaration's (k-rust-a8's existence ruling,
-t495, 2026-11-30): a hook's result is an existing unnamed value only where the text declares the
-symbol total by a written one-value axiom. The attribute total{}() alone writes none, and this text
-writes none of m2b, so the existence of the value is not stated: m2b is a function, so m2b(1p64) is
-one Bytes or nothing, and whether it has one is kk:t468-rand-uuid-results's point
-(kk:t405-hook-attribute (14)), with its readings closure-none, any-member and rest.
-The steps, per reading. Under any-member and rest, where m2b(1p64) is one Bytes v, go's one successor
-is c(v), one element by c's written one-value axiom; no rule applies at a c-term, so it is final
-(kk:t06-final-configuration). Under closure-none, and under rest where m2b(1p64) has no value, go's
-right side denotes nothing (kk:t10-fn-innermost), and whether go is final is
-kk:t03-applied-rule-blocks's point: under applied-blocks go has no successor and is no final, under
-undefined-rhs-does-not-block go is final.
+Whether m2b(1p64) has a value is the text's own declaration's: m2b is declared with function{}() and
+total{}(), and kk:t465-total-with-function (settled) gives such a symbol exactly one value at every
+argument (function{}() the upper bound, total{}() the lower). The attributes are read through
+kk:t405-hook-attribute [ruling.kore] (1)'s bridge, keyed on the attribute strings and the signature,
+never on whether a hook is present (k-rust-a8's existence basis (e), 2026-12-02 05:00, which corrects
+the 23:50 wording BYTES1 read here). The hook gives the library operation where K's text states its
+value; at width 64 it states none, so m2b(1p64) is one Bytes that no sentence names,
+kk:t296-total-silent-hook's point at a total hooked symbol (as kk:t725-float-exp-sin-cos-atan (4)
+reads it; kk:t473-mint-bytes-conversion's statement: "being total, has exactly one value at each
+argument"), not kk:t468-rand-uuid-results's, which takes a hooked function that is not total
+(kk:t405-hook-attribute (14)).
+The steps. Write v for m2b(1p64). go's one successor is c(v); no rule applies at a c-term, so it is
+final (kk:t06-final-configuration). go's right side always has a value, so
+kk:t03-applied-rule-blocks does not part the end.
 The ends per reading (k-rust-a8's open-set ruling, 2026-12-01: an end is open on a point only where
 its finals differ between that point's readings, the other points held fixed; ../SCHEMA.md 2.3,
-"Where a point bears"). Write v for m2b(1p64).
-- t468 any-member, t400 one-value, either t03 reading: go's right side has a value, so t03's
-  readings do not part it there: [c(v)].
-- t468 any-member, t400 at-least-one, either t03 reading: c, declared with no attribute, is selected
-  by kk:t400-ctor-functional's test, and under at-least-one the at-most part of c's written one-value
-  axiom is set aside (t400 [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite
-  axiom asks for a successor in c(v), not for every element of it, so the step reaches one of them
-  in one model and both in another, and no pattern list gives the finals in every model (a8's t400
-  parting test 3(a), 2026-11-30): no set of ends.
-- t468 closure-none, t03 applied-blocks, either t400 reading: go's right side denotes nothing; the
-  rule applies and gives go no successor, so go is no final: []. No c-term is reached, so t400 does
-  not part it.
-- t468 closure-none, t03 undefined-rhs-does-not-block, either t400 reading: the rule has been tried
-  and has failed, no rule applies at go, and go is final: [go].
-- t468 rest: in each model v is one Bytes or none. With one-value and applied-blocks, [c(v)], the
-  condition that v is defined absorbed by the final that holds the application (CONDNF); with
-  one-value and undefined-rhs-does-not-block, c(v), and go where v has none: [c(v), go conditioned on
-  v having no value]; with at-least-one, as under any-member, no set of ends.
-Each point is witnessed by a pair of assignments that differ at it alone: t468 by closure-none []
-against any-member [c(v)] (t400 one-value, t03 applied-blocks); t03 by applied-blocks [] against
-undefined-rhs-does-not-block [go] (t468 closure-none, either t400 reading); t400 by one-value [c(v)]
-against at-least-one, no set (t468 any-member, either t03 reading). So the strict end is open on all
-three: kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks and kk:t400-ctor-functional.
-The end under the registry's decided defaults, random-and-uuid-results' rest,
-rule-blocks-with-undefined-result's applied-blocks and constructor-term-value-count's one-value: in
-each model the finals are c(v) where m2b(1p64) is v and none where it has none, which is what
-c(m2b(1p64)) denotes; the final holds the application, so the condition that it is defined is
-absorbed (../SCHEMA.md 2.3, CONDNF): the one final c(m2b(\dv{SortM{SortSixtyFour{}}}("1p64"))),
-unconditioned, as at c2308-libhook-t405-foreign-rest and c3582-ffifree-t405-free-arity-rest.
+"Where a point bears"). m2b is hooked, which kk:t400-ctor-functional's test does not select; c,
+declared with no attribute, is selected.
+- t400 one-value: [c(v)], c(v) one element by c's written one-value axiom.
+- t400 at-least-one: the at-most part of c's written one-value axiom is set aside (t400
+  [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite axiom asks for a successor
+  in c(v), not for every element of it, so the step reaches one of them in one model and both in
+  another, and no pattern list gives the finals in every model (t423 (7)'s pair; a8's t400 parting
+  test 3(a), 2026-11-30): no set of ends.
+So the strict end is open on kk:t400-ctor-functional alone. kk:t468-rand-uuid-results and
+kk:t03-applied-rule-blocks do not bear: m2b(1p64)'s existence is t465's, settled, and go's right
+side always has a value.
+The end under t400's decided default one-value (constructor-term-value-count): the one final
+c(m2b(\dv{SortM{SortSixtyFour{}}}("1p64"))), the unnamed application, as at
+c2309-libhook-t405-foreign-total-unnamed.
 What this control tells. MInt2Bytes applied as the host's at width 64 would give some Bytes, a value
-no sentence states. t468-closure-none-taken-declared (no value at the point no sentence describes)
-gives go no successor under applied-blocks, {}; that is not the residual. The total{}() attribute
-read as a one-value fact (t468-any-member-taken-mint2bytes) gives the unnamed application, written as
-the same term c(m2b(1p64)): this control does not tell the two apart, c3941 does. Before BYTES1
-kore.k answered KK-WAVE0-S2-BYTES-UNNAMED here, under a FLOW.toml waiver, gone at HOURSLAND.
-L3-COND (main, 2026-12-01) read m2b's function{}() and total{}() as a written one-value fact and
-wrote the end as the unnamed application open on t400 alone. BYTES1's reading is kept at the merge:
-by k-rust-a8's existence ruling (t495, 2026-11-30, and its ruling of 2026-12-01 23:50 on the
-existence basis), total{}() is no written one-value sentence, so with no functional axiom of m2b
-written here the existence of m2b(1p64)'s value is t468's point, as above.
+no sentence states. A reading of m2b(1p64) as having no value (t468-closure-none-taken-declared,
+t296-declared-none-unread) gives go no successor under applied-blocks, {}. Before BYTES1 kore.k
+answered KK-WAVE0-S2-BYTES-UNNAMED here, under a FLOW.toml waiver, gone at HOURSLAND.
+L3-COND (main, 2026-12-01) read m2b's function{}() and total{}() as the one-value fact and wrote the
+end as the unnamed application open on t400 alone. BYTES1 and HOURSLAND read them, by a8's existence
+ruling as worded at 2026-12-01 23:50, as no basis, and left m2b(1p64)'s existence to t468, open on
+t468, t03 and t400. a8's basis (e) (2026-12-02 05:00) settles it as L3-COND had it (HOURSLAND2): open
+on t400 alone, the default finals unchanged.
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblc{}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64")))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { constructor-term-value-count = "one-value" }

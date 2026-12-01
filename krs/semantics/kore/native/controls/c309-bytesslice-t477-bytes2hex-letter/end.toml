@@ -10,22 +10,20 @@ rewrite axiom go => c(bh(i2b(1, 171, LE))). The run starts at go.
 The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
 letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
 Bytes2Hex there no String any sentence names, "ab", "aB", "Ab" and "AB" being hypotheses, not
-readings; K's text declares Bytes2Hex total. Whether bh(0xab) has a value is then the text's own
-declaration's (k-rust-a8's existence ruling, t495, 2026-11-30): a hook's result is an existing
-unnamed value only where the text declares the symbol total by a written one-value axiom. bh carries
-total{}(), which writes none, and this text writes no one-value axiom of bh (c3521's does), so bh is
-a function with no stated value at 0xab: bh(0xab) is one String or nothing, and whether it has one is
-kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), with its readings closure-none,
-any-member and rest (BYTES1; KDHOURS1 and KDHOURS2 had read total{}() as the one-value fact).
-The steps, per reading. Under any-member and rest, where bh(0xab) is one String v, go's one successor
-is c(v), one element by c's written one-value axiom, final (no rule applies at a c-term). Under
-closure-none, and under rest where bh(0xab) has none, go's right side denotes nothing
-(kk:t10-fn-innermost): under kk:t03-applied-rule-blocks's applied-blocks go is no final, under
-undefined-rhs-does-not-block it is. Under the registry's decided defaults, random-and-uuid-results' rest and
-rule-blocks-with-undefined-result's applied-blocks, the finals in each model are c(v) where bh(0xab)
-is v and none where it has none, which is what c(bh(0xab)) denotes; the final holds the application,
-so its definedness condition is absorbed (../SCHEMA.md 2.3, CONDNF): the one final c(bh(0xab)), the
-application written at its argument's value, as at c2308-libhook-t405-foreign-rest.
+readings; K's text declares Bytes2Hex total. Whether bh(0xab) has a value is the text's own
+declaration's: bh is declared with function{}() and total{}(), and kk:t465-total-with-function
+(settled) gives such a symbol exactly one value at every argument (function{}() the upper bound,
+total{}() the lower). The attributes are read through kk:t405-hook-attribute [ruling.kore] (1)'s
+bridge, keyed on the attribute strings and the signature, never on whether a hook is present
+(k-rust-a8's existence basis (e), 2026-12-02 05:00, which corrects the 23:50 wording BYTES1 read
+here). The hook gives the library operation where K's text states its value; at 0xab it states none,
+so bh(0xab) is one String that no sentence names, kk:t296-total-silent-hook's point at a total
+hooked symbol (as kk:t725-float-exp-sin-cos-atan (4) reads it), not kk:t468-rand-uuid-results's, which
+takes a hooked function that is not total (kk:t405-hook-attribute (14)).
+The steps. go's one successor is c(v), v the one String bh(0xab), and c(v) is final (no rule applies
+at a c-term). go's right side always has a value, so kk:t03-applied-rule-blocks does not part the
+end. The one final is c(bh(0xab)), the application written at its argument's value, as at
+c2309-libhook-t405-foreign-total-unnamed.
 The end. That final holds a Bytes value, the application's argument 0xab. The end is a
 statement of meaning, so it writes that value, never a ticket: kk:t405-hook-attribute (12) and
 [ruling.kore] (3) at BYTES.Bytes give a \dv of B the sequence of the code points of its decoded
@@ -33,55 +31,39 @@ string, one byte per code point, so \dv{B}("\xab") denotes the one byte 0xab, an
 sequence denote one element. It is written in the one spelling per sequence lane G10 fixes (branch
 kdg10bytes, as native/controls/c301-bytesslice-g10-bytes-end's {k(\dv{B}("\x05"))}): a byte that is
 no printable ASCII character and has no named escape is \x and two lower-case hexadecimal digits. The
-end is {c(bh(\dv{B}("\xab")))}, c of the application at that value, under the defaults above and
-t400's (below).
+end is {c(bh(\dv{B}("\xab")))}, c of the application at that value, under t400's decided default
+(below).
 The ends per reading (k-rust-a8's open-set ruling, 2026-12-01: an end is open on a point only where
 its finals differ between that point's readings, the other points held fixed; ../SCHEMA.md 2.3,
 "Where a point bears"). Write v for bh(\dv{B}("\xab")). bh is hooked, which
 kk:t400-ctor-functional's test does not select; c, declared with no attribute, is selected.
-- t468 any-member, t400 one-value, either t03 reading: go's right side has a value, so t03's
-  readings do not part it there: [c(v)].
-- t468 any-member, t400 at-least-one, either t03 reading: the at-most part of c's written one-value
-  axiom is set aside (t400 [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite
-  axiom asks for a successor in c(v), not for every element of it, so the step reaches one of them
-  in one model and both in another, and no pattern list gives the finals in every model (KDHOURS2;
-  a8's t400 parting test 3(a), 2026-11-30, as at native/controls/c992-kdundesc-t296-total-unnamed):
-  no set of ends.
-- t468 closure-none, t03 applied-blocks, either t400 reading: go's right side denotes nothing; the
-  rule applies and gives go no successor, so go is no final: []. No c-term is reached, so t400 does
-  not part it.
-- t468 closure-none, t03 undefined-rhs-does-not-block, either t400 reading: the rule has been tried
-  and has failed, no rule applies at go, and go is final: [go].
-- t468 rest: in each model v is one String or none. With one-value and applied-blocks, [c(v)], the
-  condition that v is defined absorbed by the final that holds the application (CONDNF); with
-  one-value and undefined-rhs-does-not-block, c(v), and go where v has none: [c(v), go conditioned on
-  v having no value]; with at-least-one, as under any-member, no set of ends.
-Each point is witnessed by a pair of assignments that differ at it alone: t468 by closure-none []
-against any-member [c(v)] (t400 one-value, t03 applied-blocks); t03 by applied-blocks [] against
-undefined-rhs-does-not-block [go] (t468 closure-none, either t400 reading); t400 by one-value [c(v)]
-against at-least-one, no set (t468 any-member, either t03 reading). So the strict end is open on all
-three: kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks and kk:t400-ctor-functional. Under
-t400's one-value, the registry's decided default, with t468's and t03's defaults above, the end is
+- t400 one-value: [c(v)].
+- t400 at-least-one: the at-most part of c's written one-value axiom is set aside (t400
+  [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite axiom asks for a successor
+  in c(v), not for every element of it, so the step reaches one of them in one model and both in
+  another, and no pattern list gives the finals in every model (t423 (7)'s pair; a8's t400 parting
+  test 3(a), 2026-11-30, as at native/controls/c992-kdundesc-t296-total-unnamed): no set of ends.
+So the strict end is open on kk:t400-ctor-functional alone. kk:t468-rand-uuid-results and
+kk:t03-applied-rule-blocks do not bear: bh(0xab)'s existence is t465's, settled, and go's right side
+always has a value. Under t400's one-value, the registry's decided default, the end is
 {c(bh(\dv{B}("\xab")))}, the [default_end] below.
 What kore.k answers. Since G10 (BYTESEND, kk:t835-bytes-end-written-form: a Bytes value in an end
 is written as the \dv of its sort) kore.k writes the end above; its KK-WAVE0-S2-BYTES-END waiver
 (KDHOURS2) and its KK-WAVE0-S2-STR-UNNAMED one (L3-COND) are gone (HOURSLAND).
-L3-COND (main, 2026-12-01) read bh's function{}() and total{}() as a written one-value fact and wrote
-the end as the unnamed application c(bh(i2b(1, 171, LE))) open on t400 alone. BYTES1's reading is
-kept at the merge: by k-rust-a8's existence ruling (t495, 2026-11-30, and its ruling of 2026-12-01
-23:50 on the existence basis), total{}() is no written one-value sentence, so with no functional
-axiom of bh written here bh(0xab)'s existence is t468's point; and the end writes the argument's
-Bytes value in t835's form, as every Bytes end since G10.
+L3-COND (main, 2026-12-01) read bh's function{}() and total{}() as the one-value fact and wrote the
+end as the unnamed application open on t400 alone. BYTES1 and HOURSLAND read them, by a8's existence
+ruling as worded at 2026-12-01 23:50, as no basis, and left bh(0xab)'s existence to t468, open on
+t468, t03 and t400. a8's basis (e) (2026-12-02 05:00) settles it as L3-COND had it (HOURSLAND2): open
+on t400 alone; the end writes the argument's Bytes value in t835's form, as every Bytes end since G10.
 What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
-{c("ab")} or {c("AB")}, a value no sentence states, and one read as having no value there no final;
-c3521-kdhours1-t477-bytes2hex-letter-read, bh's one-value axiom written, reads the unnamed value
-without writing it in the end, and c308 is the stated side. The unnamed application and the
-residual are written as one term here, so this control does not tell t468's any-member from rest.
+{c("ab")} or {c("AB")}, a value no sentence states, and one read as having no value there no final
+(t477-letter-no-value-taken, {}); c3521-kdhours1-t477-bytes2hex-letter-read, bh's one-value axiom
+written, reads the unnamed value without writing it in the end, and c308 is the stated side.
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t400-ctor-functional"]
 
 [default_end]
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblc{}(Lblbh{}(\dv{SortB{}}("\xab")))']
