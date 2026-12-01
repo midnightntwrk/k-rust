@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4307-audit11-t181-pad-stands
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (AUDIT11, 2026-12-02); native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4307-AUDIT11-T181-PAD-STANDS"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes
+for that constant; i2b and padL declared with the hooks BYTES.int2bytes and BYTES.padLeft at the sorts
+K's text states them at, padL function{}() and no total{}(); constants go and c of one Bytes argument;
+the one-value axioms of go, every c-term, BE and i2b; go and c apart; c one-to-one; the no-junk axioms
+of S and E; and the one rewrite axiom go => c(padL(i2b(1, 5, BE), 3, 0)). The run starts at go. It is
+c544-bytes3-t181-pad-fewest's first padLeft, held by c as it is, read by no other hook.
+The value. i2b(1, 5, BE) is the one byte 5 (kk:t180-int2bytes-length (2)). padLeft at length 3 >= 0
+and value 0 in 0..255 is outside the #False sentence, and how many bytes it adds is
+kk:t181-pad-at-least's point. The registry decides it, parameter bytes-pad-added-length, default
+fewest (kcore/open-points.toml): the fewest that reach the length, two, so the value is the three
+bytes 0, 0, 5, and go steps to c of it, which no rule rewrites (kk:t06-final-configuration). The end
+writes the Bytes value as its \dv (kk:t835-bytes-end-written-form).
+What this control tells. Under t181's rest the text states neither a value nor its absence, so padL(..)
+is a residual of unknown definedness; c holds it and nothing reads it, so the final is c of the
+residual application itself, {c(padL(i2b(1, 5, BE), 3, 0))} (SCHEMA.md 2.3), a value by meaning that
+differs from the default's. c544 reads the padding through bytes2int and length, where the residual
+meets another hook; here it stands.
+The strict end. t181's readings move the end, so the strict end is open on kk:t181-pad-at-least, and
+the default end follows from the registry's decided reading (row bytes-pad-added-length, fewest,
+kcore/open-points.toml).
+'''
+
+[[end]]
+open = "kk:t181-pad-at-least"
+
+[default_end]
+finals = ['''Lblc{}(\dv{SortB{}}("\x00\x00\x05"))''']
+defaults = { bytes-pad-added-length = "fewest" }
