@@ -1,0 +1,25 @@
+[]
+module C4002-HOOK-T524-LOG-STRING-DOTK-DECLARED
+  sort SortS{} []
+  // K by that name; no constructor of it is declared
+  sort SortK{} []
+  // dotk, the symbol K's empty sequence is written with, declared at K, one element; no sentence says K has no other
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) [functional{}()]
+  // String is String's domain by its sort hook
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // lg is IO.logString at K's signature, declared total, as K's text declares #log
+  hooked-symbol Lbllg{}(SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every lg-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lbllg{}(K0:SortString{}))) [functional{}()]
+  // go steps to c(lg("hello"))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllg{}(\dv{SortString{}}("hello")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}), Lblc{}(Y0:SortK{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, Lblc{}(X0:SortK{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

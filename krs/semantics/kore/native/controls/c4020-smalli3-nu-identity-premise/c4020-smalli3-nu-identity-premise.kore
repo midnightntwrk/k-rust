@@ -1,0 +1,17 @@
+[]
+module C4020-SMALLI3-NU-IDENTITY-PREMISE
+  sort SortS{} []
+  // no symbol carries an attribute but f's function{}()
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // a and b one value each
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblb{}())) []
+  // a and b apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // f(X) = a() where the greatest fixpoint of the identity holds
+  axiom{R} \implies{R} (\nu{} (@Z:R, @Z:R), \equals{SortS{}, R} (Lblf{}(X:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}}()))) []
+  // f(X) = b() where it does not
+  axiom{R} \implies{R} (\not{R} (\nu{} (@Z:R, @Z:R)), \equals{SortS{}, R} (Lblf{}(X:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}}()))) []
+endmodule []

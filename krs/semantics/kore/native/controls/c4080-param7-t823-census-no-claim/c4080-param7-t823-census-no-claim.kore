@@ -1,0 +1,26 @@
+[]
+module C4080-PARAM7-T823-CENSUS-NO-CLAIM
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  // a sort whose name is no numeral after Sort and which carries no nat: its one MInt literal is in a simplification axiom
+  sort SortEight{} []
+  // a sort whose name writes 16; its literal agrees
+  sort Sort16{} []
+  hooked-sort SortM{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // roundMInt by its attribute, declared at its two sort parameters as the library declares it, a function
+  hooked-symbol Lblround{W1, W2}(SortM{W2}) : SortM{W1} [function{}(), hook{}("MINT.round")]
+  // go steps to c(round{Eight, 16}(5p16))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblround{SortEight{}, Sort16{}}(\dv{SortM{Sort16{}}}("5p16")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{SortEight{}}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{SortEight{}}), Lblc{}(Y0:SortM{SortEight{}})), Lblc{}(\and{SortM{SortEight{}}}(X0:SortM{SortEight{}}, Y0:SortM{SortEight{}}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{SortEight{}}, Lblc{}(X0:SortM{SortEight{}})), \bottom{SortS{}}()) [constructor{}()]
+  // round at {Eight, 16} is a total function: its one-value sentence at that instance
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblround{SortEight{}, Sort16{}}(K0:SortM{Sort16{}}))) []
+  // a claim (simplification): the one place an MInt literal is written at M{Eight}
+  axiom{R} \equals{SortM{SortEight{}}, R}(Lblround{SortEight{}, Sort16{}}(\dv{SortM{Sort16{}}}("1p16")), \dv{SortM{SortEight{}}}("1p8")) [simplification{}()]
+endmodule []

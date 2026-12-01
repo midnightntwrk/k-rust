@@ -1,0 +1,62 @@
+# The end the native kore.k must give the control c4050-audit2-t214-owise-unvalued (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C4050-AUDIT2-T214-OWISE-UNVALUED"
+argument = '''
+The text: at the one sort SortS{}, the constants a, b, c and d and the unary e, each with
+constructor{}() and functional{}(); f and g function symbols with function{}() alone (no
+functional{}(), no total{}(), no one-value axiom); n, f(X0) = b where X0 is a, with
+non-executable{}() and no priority mark (50); o, f(X0) = g(X0) for every X0, with owise{}() (200);
+g has no equation; the rewrite axiom d => e(g(a)). The start is d.
+The symbols' facts. functional{}() states one value of each constructor under
+kk:t397-functional-attribute-alone's decided default functional-axiom, and constructor{}() makes
+the constructors of SortS pairwise apart (kk:t396-ctor-attribute-alone, under every reading here: no
+sentence of the text equates constructor terms, as at c182); so d and e(X) are apart at every X, and
+no rule applies to a state e(v).
+The point. Whether a non-executable equation counts in the priority order is
+kk:t214-eq-nonexec-owise's open point (kk:t12-eq-priority-owise [ruling.kore]). It is the shape of
+c16-t214-nonexec, with o's right side the application g(X0) in place of a constructor, so that the
+readings differ by a value the run reads and not by a model's existence:
+- in-order: n has 50 and restricts o; n holds at a, so o states nothing at a and f(a) = b. No
+  sentence then states anything of g at a: g(a) is kk:t13-fn-no-equation's point, g carrying
+  function{}(), so g(a) denotes at most one element.
+- outside-order: n neither restricts nor is restricted, so o enters unchanged and states
+  f(a) = g(a) beside n's f(a) = b. f carries function{}(), so f(a) denotes at most one element, and
+  n states it is b's: in every model g(a) denotes b's element. The run reads g(a): d steps to e(b),
+  which no rule's left side matches (d is apart from e(b)), so it is final (kk:t06-final-configuration),
+  and the end is finals [Lble{}(Lblb{}())], under every reading of t13 and t03 (g(a) is defined).
+The decided default. KCore's registry decides t214's point (parameter
+equation-nonexecutable-beside-owise, default in-order; KD-DECIDE4) and t13's (parameter
+function-application-without-equation, default rest; KDEFAULTS) and t03's (parameter
+rule-blocks-with-undefined-result, default applied-blocks). Rest computes nothing at g(a) (k-rust-a8,
+KDROWS3): the application stays as written, a residual that denotes, per interpretation, none or one
+element. The rule d => e(g(a)) has no requires and applies at d whatever its right side denotes
+(applied-blocks). Where g(a) is one element v, e(v) is d's one successor and final (d is apart from
+e(v)); where g(a) is none, e(g(a)) is none too (kk:t10-fn-innermost (2)), the rule gives no
+successor (kk:t02-step-successors [ruling.kore] (3)), d is no final, and there is no final. So in
+every model the pattern e(g(a)) denotes exactly the finals, its condition \ceil(g(a)) absorbed (g(a)
+occurs under an application only; ../SCHEMA.md 2.3, CONDNF, absorption), and no match inspects which
+element g(a) is: the end is finals [Lble{}(Lblg{}(Lbla{}()))], unconditioned, as at
+c182-t13-residual-in-successor.
+The two readings of t214 give two different ends by meaning: e(g(a)), whose element varies with the
+model (e(c) in one, e(b) in another), against e(b) in every model. So the control tells
+outside-order from in-order by a value, where c16 tells them only by the no model kore.k answers
+by a ticket (mutation t214-outside-order-taken, owed a value killer, AUDIT 2026-12-01). The
+mutation does not reach that value here (AUDIT3, krust krun of its own kcompile, answer.ts): it
+only changes how kore.k walks f's equations, and no run here evaluates f, so it answers the default
+end {e(g(a))} and this control does not kill it; it pins in-order's end. The
+alternatives of t13 and t03 move the in-order end as at c182 (closure-none: finals []; t03's
+undefined-rhs-does-not-block: d final where g(a) is none).
+The strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and
+kk:t214-eq-nonexec-owise, and the default end above follows from the registry's decided readings
+(rows equation-nonexecutable-beside-owise, in-order; function-application-without-equation, rest;
+rule-blocks-with-undefined-result, applied-blocks; kcore/open-points.toml).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t214-eq-nonexec-owise"]
+
+[default_end]
+finals = ["Lble{}(Lblg{}(Lbla{}()))"]
+defaults = { equation-nonexecutable-beside-owise = "in-order", function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
