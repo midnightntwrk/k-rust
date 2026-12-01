@@ -183,6 +183,15 @@ pub const fn solver_answers_keyed(options: k_rust::backend::BackendOptions) -> b
     ) || options.smt_budget.is_clock_free()
 }
 
+/// Every cargo feature this crate declares, each with whether this build of the crate enabled
+/// it (`cfg!`, which reads the features cargo actually compiled the crate with, unified across
+/// the invocation). kink-flow's evaluation identity holds it (kink-flow `evaluation`), and
+/// kink-flow's `evaluation::tests` checks the names equal this crate's `[features]` keys.
+pub const FEATURES: &[(&str, bool)] = &[
+    ("default", cfg!(feature = "default")),
+    ("z3", cfg!(feature = "z3")),
+];
+
 #[cfg(test)]
 mod tests {
     /// kink's own options are keyed under both profiles; clock-bounded options only without Z3.

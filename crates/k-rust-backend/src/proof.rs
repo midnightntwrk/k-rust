@@ -3760,6 +3760,7 @@ mod tests {
         implication::check_disjunctive_implication_with_existentials,
         simplify::BudgetSubject,
         smt::{NoSolver, Satisfiability},
+        tests::kompiled::with_constructor_axioms,
         timeout::StepTimeoutMode,
     };
 
@@ -3853,7 +3854,8 @@ mod tests {
             endmodule []"#
         );
         let syntax = parse_definition(&source).expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     fn claim_with_label<'a>(
@@ -4050,7 +4052,8 @@ mod tests {
             endmodule []"#,
         )
         .expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     /// The one-path claim `mapState(K |-> w(head(X)) REST) => done(X)`, `requires X = d` where

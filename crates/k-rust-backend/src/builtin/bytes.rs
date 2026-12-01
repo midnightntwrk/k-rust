@@ -3,7 +3,9 @@
 use super::Undefinedness;
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{ToPrimitive, Zero};
+use std::borrow::Cow;
 
+use k_rust_kore::kore::string::LiteralEncoding;
 use k_rust_kore::names::BuiltinSort;
 
 use super::mint::{Word, read_mint};
@@ -13,7 +15,7 @@ use super::{
 };
 use crate::allowance::Allowance;
 use crate::open_point::{OpenPoint, SIGNED, UNSIGNED, chosen_reading};
-use crate::term::{MIntWidth, Sort, Term, TermKind, mint_width};
+use crate::term::{DomainKind, MIntWidth, Sort, Term, TermKind, mint_width};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Endianness {
@@ -197,31 +199,19 @@ fn bytes_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(bytes) = read_bytes(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    char_map(&arguments[0], || string_term(decode_8_bit(&bytes)))
+    Ok(BuiltinResult::Value(string_term(decode_8_bit(&bytes))))
 }
 
-/// `Bytes2String` and `String2Bytes` at an argument the reading `latin1` maps (`at`): the open
-/// point bytes-string-char-map (kk:t461-bytes-string-char-map). `latin1` gives `latin1()`, each
-/// byte the code point of its value or each code point the byte of its value; `rest` names no
-/// value, at an empty argument or at bytes and code points below 128 too: each interpretation
-/// gives its own map. So every application to a value rests on the row. A default-mode run takes
-/// `latin1` and records it; a strict run stops; work that must hold in every reading leaves the
-/// application unevaluated (`super::at_open_point`).
-fn char_map(at: &Term, latin1: impl FnOnce() -> Term) -> HookResult<BuiltinResult> {
-    let point = crate::open_point::OpenPoint::BYTES_STRING_CHAR_MAP;
-    let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_point(point, &[reading], at, || {
-        (reading? == crate::open_point::LATIN1)
-            .then(|| super::Stated::Answer(BuiltinResult::Value(latin1())))
-    })
-}
-
-/// `String2Bytes` of a string whose code points are each at most 255 is the open point
-/// bytes-string-char-map ([`char_map`]): under its default `latin1` each code point `b` maps to
-/// the byte `b`. On a string holding a code point above 255 no reading names a value
-/// (kk:t461-bytes-string-char-map (3)); the hook is `total`, so the application is left
-/// unevaluated on every route, taking no reading (the registry's pending row
-/// string-to-bytes-wide-char).
+/// `String2Bytes` of a string whose code points are each at most 255 is the bytes of those code
+/// points, each code point `b` the byte `b`, as `Bytes2String` gives each byte the code point of
+/// its value ([`bytes_to_string`]): the settled kk:t461-bytes-string-char-map states both
+/// (latin1), so neither reads an open point, records a reading or stops a strict run, in any
+/// mode. On a string holding a code point above 255 its value is one `Bytes` that no sentence
+/// names: under latin1 no byte equals such a code point, so the copy sentence names none, and
+/// `String2Bytes` being `total` it is one unnamed `Bytes` (kk:t461-bytes-string-char-map (3),
+/// with kk:t296-total-silent-hook's settled totality). So the application is left unevaluated on
+/// every route, taking no reading, and a strict run does not stop there. (The registry's pending
+/// row string-to-bytes-wide-char is dropped: its point is this decided answer.)
 fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.string2bytes", arguments, 1)?;
     let Some(value) = super::string::read_string(&arguments[0]) else {
@@ -236,12 +226,14 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
             UnsupportedHookReason::Unspecified {
                 defined: false,
                 defined_at_defined_arguments: false,
-                detail: "String2Bytes of a string holding a code point above 255".into(),
+                detail: "String2Bytes of a string holding a code point above 255 is one Bytes \
+                         no sentence names (kk:t461-bytes-string-char-map (3))"
+                    .into(),
                 point: None,
             },
         ));
     };
-    char_map(&arguments[0], || bytes_term(&bytes))
+    Ok(BuiltinResult::Value(bytes_term(&bytes)))
 }
 
 fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -310,7 +302,7 @@ fn update(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(value) = read_int(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(updated(bytes, &index, &value))
+    Ok(updated(&bytes, &index, &value))
 }
 
 /// `B[INDEX <- VALUE]` at the integers `index` and `value` ([`update`]).
@@ -335,7 +327,7 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(
-        byte_at(bytes, &index).map_or(BuiltinResult::Bottom(Undefinedness::Stated), |value| {
+        byte_at(&bytes, &index).map_or(BuiltinResult::Bottom(Undefinedness::Stated), |value| {
             BuiltinResult::Value(int_term(BigInt::from(value)))
         }),
     )
@@ -359,7 +351,7 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((start, end)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(substring_of(bytes, &start, &end))
+    Ok(substring_of(&bytes, &start, &end))
 }
 
 /// `substrBytes(B, START, END)` at the integers `start` and `end` ([`substring`]).
@@ -448,7 +440,7 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(replacement) = bytes_value(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    replaced_at(bytes, &index, replacement, &arguments[1])
+    replaced_at(&bytes, &index, &replacement, &arguments[1])
 }
 
 /// `replaceAtBytes(DEST, INDEX, SRC)` at the integer `index`, held by the argument `at`
@@ -591,6 +583,7 @@ fn padded(
     at: &Term,
 ) -> HookResult<BuiltinResult> {
     let bytes = bytes_value(input).expect("the caller read a Bytes value");
+    let bytes = &*bytes;
     let Some(value) = value.to_u8().filter(|_| length.sign() != Sign::Minus) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
@@ -719,12 +712,12 @@ fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     let (sort, width) = (index.0.sort, index.0.width);
     // No valid index at the unsigned value (kk:t177-bytes-valid-index): no value either way.
-    let agree = |unsigned: &[BigInt], _: &[BigInt]| byte_at(bytes, &unsigned[0]).is_none();
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| byte_at(&bytes, &unsigned[0]).is_none();
     let integers = match mint_integers(&[index], agree)? {
         Ok(integers) => integers,
         Err(answer) => return Ok(answer),
     };
-    let Some(value) = byte_at(bytes, &integers[0]) else {
+    let Some(value) = byte_at(&bytes, &integers[0]) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     let value = BigUint::from(value);
@@ -756,10 +749,10 @@ fn update_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     // No valid index, or a value outside `[0..255]`, at the unsigned values: no value either way.
     let agree = |unsigned: &[BigInt], _: &[BigInt]| {
-        byte_at(bytes, &unsigned[0]).is_none() || unsigned[1].to_u8().is_none()
+        byte_at(&bytes, &unsigned[0]).is_none() || unsigned[1].to_u8().is_none()
     };
     Ok(match mint_integers(&[index, value], agree)? {
-        Ok(integers) => updated(bytes, &integers[0], &integers[1]),
+        Ok(integers) => updated(&bytes, &integers[0], &integers[1]),
         Err(answer) => answer,
     })
 }
@@ -783,7 +776,7 @@ fn substring_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
             .is_none_or(|(start, end)| start > end || end > bytes.len())
     };
     Ok(match mint_integers(&[start, end], agree)? {
-        Ok(integers) => substring_of(bytes, &integers[0], &integers[1]),
+        Ok(integers) => substring_of(&bytes, &integers[0], &integers[1]),
         Err(answer) => answer,
     })
 }
@@ -816,7 +809,7 @@ fn replace_at_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
         )
     };
     match mint_integers(&[index], agree)? {
-        Ok(integers) => replaced_at(bytes, &integers[0], replacement, &arguments[1]),
+        Ok(integers) => replaced_at(&bytes, &integers[0], &replacement, &arguments[1]),
         Err(answer) => Ok(answer),
     }
 }
@@ -1051,18 +1044,36 @@ fn empty_bytes_to_int(at: &Term, constant_marks_part: bool) -> HookResult<Builti
 }
 
 pub(super) fn read_bytes(term: &Term) -> Option<Vec<u8>> {
-    bytes_value(term).map(<[u8]>::to_vec)
+    bytes_value(term).map(Cow::into_owned)
 }
 
-/// The octets of a concrete `Bytes` argument, borrowed from the term that holds them.
-fn bytes_value(term: &Term) -> Option<&[u8]> {
+/// The octets of a concrete `Bytes` argument: a domain value of a sort the definition under
+/// evaluation hooks `BYTES.Bytes`, whatever its name (kk:t405-hook-attribute D,
+/// `super::reads_as_builtin`, as for Int, Float and String).
+///
+/// Its payload holds the code points its literal writes, one per octet, in the encoding of its
+/// sort's name (`LiteralEncoding::of_domain_value`): at `SortBytes` one byte per code point, so
+/// the octets are the payload, borrowed; at any other name the UTF-8 of those code points, each
+/// at most U+00FF (a load admits no other, `k_rust_domain::validate_text`), so each code point
+/// is one octet, its value. A payload holding a code point above U+00FF names no octets and is
+/// no `Bytes` value these hooks read.
+fn bytes_value(term: &Term) -> Option<Cow<'_, [u8]>> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bytes) {
+    if !super::reads_as_builtin(sort, BuiltinSort::Bytes, DomainKind::Bytes) {
         return None;
     }
-    Some(value.as_bytes())
+    match super::payload_encoding(sort) {
+        LiteralEncoding::Bytes => Some(Cow::Borrowed(value.as_bytes())),
+        LiteralEncoding::Utf8 => value
+            .as_utf8()
+            .ok()?
+            .chars()
+            .map(|character| u8::try_from(u32::from(character)).ok())
+            .collect::<Option<Vec<u8>>>()
+            .map(Cow::Owned),
+    }
 }
 
 /// A nonnegative `length` as the length of a `Bytes` result, or `ResultTooLarge` above `cap`, or
@@ -2347,17 +2358,16 @@ mod tests {
         }
     }
 
-    /// kk:t461-bytes-string-char-map: `Bytes2String` of every `Bytes`, and `String2Bytes` of every
-    /// string of code points at most 255, the empty ones and those below 128 included, is the
-    /// open point bytes-string-char-map (`rest` names no value at any of them): a strict run stops
-    /// there, a default-mode run takes `latin1`, records it, and gives each byte the code point of
-    /// its value and each code point the byte of its value; outside a run's scope the
-    /// application is left unevaluated.
+    /// kk:t461-bytes-string-char-map, settled: `Bytes2String` of every `Bytes`, and `String2Bytes`
+    /// of every string of code points at most 255, the empty ones and those below 128 included,
+    /// are the values the text states (latin1), each byte the code point of its value and each
+    /// code point the byte of its value. A stated value is no open point, so a run of either mode
+    /// gives it, records no reading and does not stop, and work outside a run's scope gives it
+    /// too.
     #[test]
-    fn the_byte_string_conversions_read_latin1() {
-        use crate::builtin::open_point_scopes::assert_reads;
-        use crate::open_point::{LATIN1, OpenPoint};
-        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
+    fn the_byte_string_conversions_are_latin1() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
         for (bytes, text) in [
             (&b""[..], ""),
             (b"a", "a"),
@@ -2366,40 +2376,39 @@ mod tests {
             (&[b'a', 0xe9, 0xff], "aé\u{ff}"),
         ] {
             let (bytes, text) = ([bytes_term(bytes)], [string_term(text)]);
-            assert_reads(
-                point,
-                LATIN1,
-                &BuiltinResult::Value(text[0].clone()),
-                || bytes_to_string(&bytes),
-            );
-            assert_reads(
-                point,
-                LATIN1,
-                &BuiltinResult::Value(bytes[0].clone()),
-                || string_to_bytes(&text),
-            );
-            for result in [bytes_to_string(&bytes), string_to_bytes(&text)] {
-                assert!(
-                    matches!(
-                        result,
-                        Ok(BuiltinResult::Unsupported(
-                            UnsupportedHookReason::Unspecified {
-                                point: Some(stopped),
-                                ..
-                            }
-                        )) if stopped == point
-                    ),
-                    "{text:?}: {result:?}"
+            for (result, expected) in [
+                (bytes_to_string(&bytes), &text[0]),
+                (string_to_bytes(&text), &bytes[0]),
+            ] {
+                assert_eq!(
+                    result,
+                    Ok(BuiltinResult::Value(expected.clone())),
+                    "{text:?}"
+                );
+            }
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || bytes_to_string(&bytes)),
+                    Ok((BuiltinResult::Value(text[0].clone()), Vec::new())),
+                    "Bytes2String {mode:?}"
+                );
+                assert_eq!(
+                    in_mode(mode, || string_to_bytes(&text)),
+                    Ok((BuiltinResult::Value(bytes[0].clone()), Vec::new())),
+                    "String2Bytes({text:?}) {mode:?}"
                 );
             }
         }
     }
 
-    /// A string with a code point above 255 has no byte sequence `latin1` names (the pending row
-    /// string-to-bytes-wide-char): `String2Bytes` of it is left unevaluated in every mode, taking
-    /// no reading.
+    /// A string with a code point above 255 has no byte sequence `latin1` names: `String2Bytes`
+    /// of it is one `Bytes` no sentence names (kk:t461-bytes-string-char-map (3)), and `rest`
+    /// names none either, so the residual holds under every reading. It is left unevaluated in
+    /// every mode, taking no reading, and its cause cites t461 (3). Moved: the cause was the
+    /// pending row string-to-bytes-wide-char, dropped since t461 (3) decides the point; the
+    /// behaviour is the same (the test was `string_to_bytes_above_255_is_unspecified`).
     #[test]
-    fn string_to_bytes_above_255_is_unspecified() {
+    fn string_to_bytes_above_255_is_an_unnamed_bytes_in_every_reading() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::ReadingMode;
         for text in ["\u{100}", "a🦀"] {
@@ -2410,10 +2419,12 @@ mod tests {
                         Ok((
                             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                                 point: None,
+                                ref detail,
                                 ..
                             }),
-                            readings
+                            ref readings
                         )) if readings.is_empty()
+                            && detail.contains("kk:t461-bytes-string-char-map (3)")
                     ),
                     "String2Bytes({text:?}) {mode:?}"
                 );
@@ -2472,5 +2483,101 @@ mod tests {
             decode_bytes(&[string_term("UTF-16LE"), bytes_term(&[0x00])]),
             Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
         );
+    }
+
+    /// A definition whose byte strings are the sort `SortB`, hooked `BYTES.Bytes`, and whose
+    /// Strings are `SortS`, with no sort named `SortBytes` or `SortString`.
+    const RENAMED_BYTES: &str = r#"[]
+module MAIN
+  hooked-sort SortB{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+  hooked-sort SortS{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol length{}(SortB{}) : SortInt{} [function{}(), total{}(), hook{}("BYTES.length")]
+  hooked-symbol concat{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.concat")]
+  hooked-symbol substr{}(SortB{}, SortInt{}, SortInt{}) : SortB{} [function{}(), hook{}("BYTES.substr")]
+  hooked-symbol update{}(SortB{}, SortInt{}, SortInt{}) : SortB{} [function{}(), hook{}("BYTES.update")]
+  hooked-symbol get{}(SortB{}, SortInt{}) : SortInt{} [function{}(), hook{}("BYTES.get")]
+  hooked-symbol token2string{}(SortB{}) : SortS{} [function{}(), total{}(), hook{}("STRING.token2string")]
+endmodule []"#;
+
+    /// kk:t405-hook-attribute D: a sort hooked `BYTES.Bytes` is the byte strings whatever it is
+    /// named. A literal of `SortB` writes one code point per byte, its payload the UTF-8 of those
+    /// code points (`LiteralEncoding::of_domain_value`), so `\dv{SortB{}}("\xff")` is the one
+    /// byte 0xff and `"\xc3\xa9"` the two bytes 0xc3 0xa9. The hooks read those bytes, and a
+    /// result placed at `SortB` is the term that writes the same bytes, so it equals the literal
+    /// of them and is printed and read back as itself. Before the readers keyed on the hook each
+    /// `BYTES` application here was left unevaluated (not applicable), and a result built at
+    /// `SortBytes` kept its one-byte-per-code-point payload at `SortB`, equal to no literal.
+    #[test]
+    fn bytes_hooks_read_and_write_a_bytes_sort_of_another_name() {
+        use crate::evaluation::EvaluationMode;
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let syntax = parse_definition(RENAMED_BYTES).expect("the definition parses");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads");
+        let term = |pattern: &str| {
+            definition
+                .internalize_term(&parse_pattern(pattern).expect("the pattern parses"), &[])
+                .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        };
+        // The argument is the literal's body as KORE writes it, escapes included.
+        let b = |body: &str| term(&format!(r#"\dv{{SortB{{}}}}("{body}")"#));
+        let s = |body: &str| term(&format!(r#"\dv{{SortS{{}}}}("{body}")"#));
+        let int = |value: i64| term(&format!(r#"\dv{{SortInt{{}}}}("{value}")"#));
+        let evaluate =
+            |hook: &str, arguments: Vec<Term>, result: &str| match super::super::evaluate_declared(
+                hook,
+                &arguments,
+                &Sort::simple(result),
+                !matches!(hook, "BYTES.substr" | "BYTES.update" | "BYTES.get"),
+                &definition,
+                EvaluationMode::Execution,
+                None,
+            ) {
+                Ok(Ok(BuiltinResult::Value(value))) => value,
+                Ok(Ok(other)) => panic!("{hook}: {other:?}"),
+                Ok(Err(failure)) => panic!("{hook}: {failure:?}"),
+                Err(stop) => panic!("{hook}: stopped: {stop:?}"),
+            };
+
+        // A code point up to U+00FF is one byte, at a sort of another name as at `SortBytes`.
+        assert_eq!(
+            evaluate("BYTES.length", vec![b(r"\xff")], "SortInt"),
+            int(1)
+        );
+        assert_eq!(
+            evaluate("BYTES.length", vec![b(r"\xc3\xa9")], "SortInt"),
+            int(2)
+        );
+        // A result is the literal of its bytes.
+        let joined = evaluate("BYTES.concat", vec![b(r"\xc3"), b(r"\xa9")], "SortB");
+        assert_eq!(joined, b(r"\xc3\xa9"));
+        assert_eq!(
+            evaluate(
+                "BYTES.substr",
+                vec![b(r"a\xc3\xa9\xff"), int(2), int(4)],
+                "SortB"
+            ),
+            b(r"\xa9\xff")
+        );
+        assert_eq!(
+            evaluate("BYTES.update", vec![b(r"a\xc3"), int(0), int(255)], "SortB"),
+            b(r"\xff\xc3")
+        );
+        assert_eq!(
+            evaluate("BYTES.get", vec![b(r"\xc3\xa9"), int(1)], "SortInt"),
+            int(0xa9)
+        );
+        assert_eq!(
+            evaluate("STRING.token2string", vec![b(r"\xc3\xa9")], "SortS"),
+            s(r"\xc3\xa9")
+        );
+        // The two bytes 0xc3 0xa9 are emitted and read back as those two bytes.
+        let printed = k_rust_kore::kore::printer::Printer::compact()
+            .print_pattern(&crate::externalize::term(&joined));
+        let reread = term(&printed);
+        assert_eq!(reread, joined, "{printed}");
+        assert_eq!(evaluate("BYTES.length", vec![reread], "SortInt"), int(2));
     }
 }

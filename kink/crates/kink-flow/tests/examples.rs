@@ -33,9 +33,7 @@ use std::{
 };
 
 fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples")
-        .join(name)
+    kink_patch::repo::kink_root().join("examples").join(name)
 }
 
 /// A fresh directory for one test, under the target's temporary directory.

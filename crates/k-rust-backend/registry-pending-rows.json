@@ -1,19 +1,7 @@
 [
   {
-    "name": "string-to-int-off-syntax",
-    "point": "String2Int of a text off INT's syntax"
-  },
-  {
-    "name": "radix-conversion-off-domain",
-    "point": "String2Base and Base2String at a radix outside 2..36, or digits off the radix's syntax"
-  },
-  {
     "name": "decode-bytes-undecodable",
     "point": "decodeBytes of a byte sequence its encoding does not decode"
-  },
-  {
-    "name": "string-to-bytes-wide-char",
-    "point": "String2Bytes of a string holding a code point above 255"
   },
   {
     "name": "int-to-bytes-negative-length",
@@ -22,10 +10,6 @@
   {
     "name": "float-root-off-domain",
     "point": "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0"
-  },
-  {
-    "name": "float-rem-off-domain",
-    "point": "%Float where the text gives no value"
   },
   {
     "name": "ecdsa-off-domain",

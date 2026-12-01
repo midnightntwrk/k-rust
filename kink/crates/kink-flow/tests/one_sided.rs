@@ -67,7 +67,7 @@ use kink_patch::{ClaimSupport, Withdrawal};
 use serde_json::{Value, json};
 
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    kink_patch::repo::kink_root()
 }
 
 /// Every manifest under `testdata/flow` (nested directories included), in path order.

@@ -404,17 +404,20 @@ fn a_search_finds_the_renamings_of_one_state_once() {
     assert_eq!(states(SearchTypeArg::All), ["0", "1", "2", "3", "4"]);
 }
 
-/// Whether a String holds a surrogate code point is the registry row chrchar-surrogate-number,
-/// whose default is `no-value` (K's string syntax writes one, KORE's literals cannot). There
-/// krust, as an executor, gives no value (`STRING.chr` is not declared total) and records the
-/// reading: the rule whose right side is `chrChar(55296)` has no successor, so the default-mode
-/// run stays at its start, with no `\bottom` state, and its leaf records
-/// (chrchar-surrogate-number, no-value). Before the owner's rest-row ruling the run kept the
-/// application unevaluated with an unsupported-hook diagnostic. Moved: `no-value` was krust's
-/// pick at the row decided `rest`, listed under `picks`; it is now the row's default, the same
-/// value (cause: KCore's rel51).
+/// Whether a String holds a surrogate code point is the registry row
+/// string-surrogate-code-points (kk:t802-string-surrogate-characters), whose default is
+/// `scalar-values-only` (K's string syntax writes one, KORE's literals cannot). Under it no
+/// character has a surrogate's number, so krust, as an executor, gives `chrChar(55296)` no value
+/// (`STRING.chr` is not declared total) and records the reading: the rule whose right side is
+/// `chrChar(55296)` has no successor, so the default-mode run stays at its start, with no
+/// `\bottom` state, and its leaf records (string-surrogate-code-points, scalar-values-only).
+/// Before the owner's rest-row ruling the run kept the application unevaluated with an
+/// unsupported-hook diagnostic. Moved: `no-value` was krust's pick at kk:t712's row decided
+/// `rest`, listed under `picks`; then that row's default, the same value (cause: KCore's
+/// rel51); now t712's readings are t802's, and the reading recorded is t802's row's default,
+/// the same value (cause: CHRROWS).
 #[test]
-fn chr_of_a_surrogate_is_krusts_no_value_pick() {
+fn chr_of_a_surrogate_takes_the_default_scalar_values_only() {
     let fixtures =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
     let source = std::fs::read_to_string(fixtures.join("hook-boundaries.k")).unwrap();
@@ -436,7 +439,8 @@ fn chr_of_a_surrogate_is_krusts_no_value_pick() {
     );
     assert!(
         result.leaves.iter().all(|leaf| leaf.readings.iter().any(|taken| {
-            taken.parameter == "chrchar-surrogate-number" && taken.reading == "no-value"
+            taken.parameter == "string-surrogate-code-points"
+                && taken.reading == "scalar-values-only"
         })),
         "{:?}",
         result.leaves.iter().map(|leaf| &leaf.readings).collect::<Vec<_>>()
@@ -2384,32 +2388,52 @@ module MIXED
 endmodule
 "#;
 
-/// The facade's `execute_kore`, the route KRS runs programs through, is an execution: a Float
-/// operation over a binary32 and a binary64 operand is the exact result rounded to binary64.
+/// `/Float` as the printed KORE names it.
+const FLOAT_DIV_SYMBOL: &str = "Lbl'UndsSlsh'Float'UndsUnds'FLOAT'Unds'Float'Unds'Float'Unds'Float";
+
+/// The facade's `execute_kore`, the route KRS runs programs through, is an execution: `/Float`
+/// over operands of two formats is the open point float-arith-mixed-formats
+/// (kk:t145-float-arith-two-formats), whose decided reading some-value gives the application a
+/// value of a format no text names. The run takes that reading, records it, and leaves the
+/// quotient unevaluated: it computes no binary64 quotient of a binary32 and a binary64 operand,
+/// and it does not read whether the backend computes p113x15 either (no reading needs a value
+/// computed), so an operation over binary64 and p113x15 is no unsupported hook. Either run ends
+/// stuck at the quotient as written. (Moved: the execution rounded the first to binary64.)
 #[test]
-fn backend_execute_rounds_float_arithmetic_over_two_formats() {
-    let compiled = compile(
-        MIXED_FLOAT_FORMATS,
-        "MIXED",
-        "MIXED",
-        "Pgm",
-        "div(0.1f, 2.0)",
-    );
-    let executed = text(&execute(&compiled, "MIXED", None));
-    assert!(
-        matches!(executed.as_slice(), [state]
-            if state.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#)),
-        "{executed:?}"
-    );
+fn backend_execute_leaves_float_arithmetic_over_two_formats_unevaluated() {
+    for program in ["div(0.1f, 2.0)", "div(1.0, 3.0p113x15)"] {
+        let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
+        let result = execute(&compiled, "MIXED", None);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{program}: {result:?}");
+        };
+        let state = Printer::compact().print_pattern(&leaf.state.clone());
+        assert!(
+            state.contains(FLOAT_DIV_SYMBOL)
+                && !state.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
+            "{program}: {state}"
+        );
+        assert_eq!(
+            leaf.reason,
+            HaltReasonOutput::Stuck,
+            "{program}: {result:?}"
+        );
+        assert!(
+            leaf.readings.iter().any(|taken| {
+                taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
+            }),
+            "{program}: {:?}",
+            leaf.readings
+        );
+    }
 }
 
 /// The facade's `execute_kore` reports a Float operation of a format the backend does not compute
 /// (p113x15) as the capability gap it is, the unsupported-hook halt naming the hook and the
-/// format, not as a simplification error; so does an operation over binary64 and p113x15, whose
-/// destination format p113x15 contains binary64.
+/// format, not as a simplification error.
 #[test]
 fn backend_execute_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for program in ["div(1.0p113x15, 3.0p113x15)", "div(1.0, 3.0p113x15)"] {
+    for program in ["div(1.0p113x15, 3.0p113x15)"] {
         let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
         let result = execute(&compiled, "MIXED", Some(10));
         let [leaf] = result.leaves.as_slice() else {
@@ -2428,10 +2452,14 @@ fn backend_execute_reports_a_float_format_it_does_not_compute_as_an_unsupported_
     }
 }
 
-/// The facade's `search_pattern_kore` is an execution too: the condition over the mixed quotient is
-/// decided, so the search reaches `true` and nothing else.
+/// The facade's `search_pattern_kore` is an execution too: the quotient a rule condition reads,
+/// `/Float` over a binary32 and a binary64 operand, is float-arith-mixed-formats, whose reading
+/// some-value every path takes and records, so every final state keeps the quotient unevaluated
+/// and none holds a binary64 quotient. Which branches remain under conditions over that quotient
+/// is not pinned here. (Moved: the condition was decided over the quotient rounded to binary64,
+/// and the search reached `true` alone.)
 #[test]
-fn backend_search_rounds_float_arithmetic_over_two_formats() {
+fn backend_search_leaves_float_arithmetic_over_two_formats_unevaluated() {
     let compiled = compile(
         MIXED_FLOAT_FORMATS,
         "MIXED",
@@ -2447,16 +2475,28 @@ fn backend_search_rounds_float_arithmetic_over_two_formats() {
             ..SearchPatternRequest::new(compiled.initial.clone(), target)
         })
         .unwrap();
-    let found = response
-        .matches
-        .iter()
-        .map(|found| Printer::compact().print_pattern(&found.state.state.clone()))
-        .collect::<Vec<_>>();
-    assert!(
-        matches!(found.as_slice(), [state]
-            if state.contains(r#"\dv{SortBool{}}("true")"#) && !state.contains("Lblpick")),
-        "{found:?}"
-    );
+    assert!(!response.matches.is_empty(), "no final state");
+    for found in &response.matches {
+        let state = Printer::compact().print_pattern(&found.state.state.clone());
+        assert!(
+            state.contains(FLOAT_DIV_SYMBOL)
+                && !state.contains(r#"\dv{SortFloat{}}("5.0000000000000000e-01p53x11")"#),
+            "{state}"
+        );
+        assert!(
+            found
+                .state
+                .readings
+                .iter()
+                .chain(&found.readings)
+                .any(|taken| {
+                    taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
+                }),
+            "{state}: state {:?}, match {:?}",
+            found.state.readings,
+            found.readings
+        );
+    }
 }
 
 /// The facade's proof routes evaluate only consequences of the definition, also when the caller

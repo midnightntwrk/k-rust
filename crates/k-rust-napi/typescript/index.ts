@@ -575,8 +575,8 @@ export interface ParameterReading {
  * A value krust picks for itself at a registry row whose choice gives `rest` (`unspecified`
  * included): `row` the row's registry name, `pick` the pick's name. A result's `readings` list
  * a pick as any other reading; its `picks` tell it from a decided reading of the same name at
- * another row (`no-value` at chrchar-surrogate-number, a pick, and at int-pow-negative, a
- * decided reading).
+ * another row (`unspecified` at float-to-int-non-finite is a pick; a reading of that name at a
+ * row whose choice admits it would be a decided reading).
  */
 export interface KrustPick {
   row: string
@@ -3253,7 +3253,8 @@ export class KoreDefinition {
    * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
    * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
    * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
-   * `\dv` is above range or unreadable (naming the literal).
+   * `\dv` is unreadable (naming the literal); an above-range Float is written as its own rational's
+   * exact decimal and `pNxM`.
    */
   normalizeEndKoreSpelling(
     sort: KoreSort,
@@ -3515,10 +3516,11 @@ export function parseKoreSentences(source: string): KoreSentenceSequence {
  */
 export interface ExpectedEnd {
   assignment: Record<string, string> | null
-  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable'
+  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
    * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
-   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable`; none for `finals`.
+   * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
+   * none for `finals`.
    */
   ids: string[]
   /**
@@ -4411,8 +4413,9 @@ export function normalizeLlvmEnd(definitionText: string, endText: string, sort?:
  * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
  * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
  * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
- * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
- * a Float `\dv` is above range.
+ * point float-nan-sign-after-negation, decided rest); an above-range literal is written as its own
+ * rational's exact decimal and `pNxM`. Throws as `normalizeLlvmEnd` does, and where a Float `\dv`
+ * is unreadable.
  */
 export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
   return JSON.parse(
@@ -4424,11 +4427,13 @@ export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: st
  * kore.k's spelling of the Float value a literal names (`koreKFloatText`), or why it writes none:
  * `nan` and `infinity` are left raw (one NaN text would erase a computed NaN's sign, the open point
  * float-nan-sign-after-negation, decided rest; which value an infinity token names is open in
- * kore.k), `above-range` names no value, and `unreadable` has no canonical Float text.
+ * kore.k), and `unreadable` has no canonical Float text. An above-range literal is a `text`: its own
+ * rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39 zeros, then
+ * `.0p24x8`).
  */
 export type KoreKFloatText =
   | { text: string }
-  | { refused: 'nan' | 'infinity' | 'above-range' | 'unreadable'; reason: string }
+  | { refused: 'nan' | 'infinity' | 'unreadable'; reason: string }
 
 /**
  * kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix

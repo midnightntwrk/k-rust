@@ -40,12 +40,11 @@ use k_rust::kast::{Label, Sort};
 use k_rust::kompile::initial_configuration::{kore_application, kore_sort};
 use k_rust::kore::ast::Pattern;
 use kink_patch::{Baseline, ClaimSupport, Edit, InsertPosition, Patch, apply};
-use std::path::Path;
 
 const MAIN: &str = "PREMISE";
 
 fn baseline() -> Baseline {
-    support::load_path(&Path::new(support::DIR).join("insertion/premise.k"), MAIN)
+    support::load_path(&support::dir().join("insertion/premise.k"), MAIN)
 }
 
 /// The patch that inserts the fresh constructor `fresh(Int)` of sort Val.
@@ -421,10 +420,7 @@ const CELLS: &str = "PREMISE-CELLS";
 /// ([`kequal_pairs`]).
 #[test]
 fn kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation_agrees() {
-    let baseline = support::load_path(
-        &Path::new(support::DIR).join("insertion/premise-cells.k"),
-        CELLS,
-    );
+    let baseline = support::load_path(&support::dir().join("insertion/premise-cells.k"), CELLS);
     let mut backend = mutant_backend(&baseline, &fresh_constructor_at(CELLS, "AcctCell"), CELLS);
     let terms = Terms {
         baseline: &baseline,
@@ -613,7 +609,7 @@ fn the_premise_passages_are_pinned() {
 }
 
 fn k_rust_tree() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    kink_patch::repo::repo_root().to_path_buf()
 }
 
 const DOMAINS: &str = "crates/k-rust/builtin/domains.md";

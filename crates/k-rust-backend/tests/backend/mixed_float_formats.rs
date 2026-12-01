@@ -1,13 +1,19 @@
 //! A Float operation over a binary32 and a binary64 operand has a result whose format domains.md
-//! does not name. Inside an execution (`EvaluationMode::Execution`) k-rust rounds the exact
-//! result to binary64, the operand format that contains the other; outside one the application
-//! stays unevaluated as a defined value, so that no proof verdict reads that choice.
+//! does not name. At the seven operations kk:t145-float-arith-two-formats names (`+Float`,
+//! `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) that is the registry's point
+//! float-arith-mixed-formats, decided some-value: the result is a Float of a format no text
+//! names, so a run takes that reading and leaves the application unevaluated as a defined value,
+//! in either evaluation mode, and work in no scope withholds. (Moved: `/Float` was k-rust's
+//! binary64 pick inside an execution, class float-destination, which now names `minFloat` and
+//! `maxFloat` only.)
 
 use k_rust_backend::{
+    builtin::UnsupportedHookReason,
     definition::BackendDefinition,
     diagnostic::{self, BackendDiagnostic},
     evaluation::{EvaluationMode, current, with_evaluation},
     ill_formed::IllFormed,
+    open_point::{OpenPoint, ReadingMode, ReadingScope},
     rule::Predicate,
     simplify::SimplificationOptions,
     smt::NoSolver,
@@ -74,31 +80,49 @@ fn mixed_pairs() -> Vec<(&'static str, &'static str)> {
     pairs
 }
 
-/// Outside an execution a mixed `/Float` stays unevaluated, without the unsupported-hook
-/// warning, and is a defined value: its `\ceil` holds. Every spelling of each format is read as
-/// that format, so none slips past to be evaluated.
+/// In a default-mode run a mixed `/Float` takes float-arith-mixed-formats' some-value and
+/// records it, in either evaluation mode: it stays unevaluated (no binary64 quotient, not even
+/// inside an execution), without the unsupported-hook warning, and is a defined value: its
+/// `\ceil` holds. Every spelling of each format is read as that format, so none slips past to
+/// be evaluated. Outside a run, `minFloat`'s and `maxFloat`'s binary64 pick, an execution's
+/// only, is not taken either.
 #[test]
-fn a_mixed_format_operation_stays_unevaluated_and_defined_outside_an_execution() {
+fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
     let definition = definition();
     assert_eq!(current(), EvaluationMode::Proof);
-    for (left, right) in mixed_pairs() {
-        let source = apply("divFloat", left, right);
-        let (term, diagnostics) = simplified(&definition, &source);
-        assert_eq!(
-            term,
-            internal_term(&definition, &source),
-            "{source}: {term:?}"
-        );
-        assert!(diagnostics.is_empty(), "{source}: {diagnostics:?}");
-        let ceil = unstopped::simplify_predicate_with_solver(
-            &definition,
-            &Predicate::Ceil(term),
-            &[],
-            SimplificationOptions::default(),
-            &NoSolver,
-        )
-        .expect("the definedness of a mixed Float operation simplifies");
-        assert_eq!(ceil, Predicate::True, "{source}");
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        for (left, right) in mixed_pairs() {
+            let source = apply("divFloat", left, right);
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+            assert_eq!(
+                term,
+                internal_term(&definition, &source),
+                "{mode:?} {source}: {term:?}"
+            );
+            assert!(
+                diagnostics.is_empty(),
+                "{mode:?} {source}: {diagnostics:?}"
+            );
+            let ceil = with_evaluation(mode, || {
+                unstopped::simplify_predicate_with_solver(
+                    &definition,
+                    &Predicate::Ceil(term),
+                    &[],
+                    SimplificationOptions::default(),
+                    &NoSolver,
+                )
+            })
+            .expect("the definedness of a mixed Float operation simplifies");
+            assert_eq!(ceil, Predicate::True, "{mode:?} {source}");
+            assert!(
+                scope.readings().iter().any(|taken| {
+                    taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
+                }),
+                "{mode:?} {source}: {:?}",
+                scope.readings()
+            );
+        }
     }
     for symbol in ["addFloat", "maxFloat"] {
         let source = apply(symbol, "0.1f", "0.2");
@@ -107,26 +131,37 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_outside_an_execution()
     }
 }
 
-/// Inside an execution a mixed `/Float` is the exact quotient rounded once to binary64, for
-/// every spelling and order.
+/// Work in no reading scope withholds at a mixed `/Float`, in either evaluation mode: the
+/// application stays unevaluated, warned as at the point float-arith-mixed-formats with its
+/// definedness unknown, since such work takes no reading of the point.
 #[test]
-fn a_mixed_format_operation_rounds_to_binary64_inside_an_execution() {
+fn a_mixed_format_operation_withholds_in_no_scope() {
     let definition = definition();
-    for (left, right) in mixed_pairs() {
-        let source = apply("divFloat", left, right);
-        let expected = if left.starts_with("0.1") {
-            "5.0000000745058060e-02p53x11"
-        } else {
-            "1.9999999701976780e+01p53x11"
-        };
-        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &source)
-        });
-        assert_eq!(
-            term,
-            internal_term(&definition, &float(expected)),
-            "{source}"
-        );
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        for (left, right) in mixed_pairs() {
+            let source = apply("divFloat", left, right);
+            let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, &source));
+            assert_eq!(
+                term,
+                internal_term(&definition, &source),
+                "{mode:?} {source}: {term:?}"
+            );
+            assert!(
+                !diagnostics.is_empty()
+                    && diagnostics.iter().all(|diagnostic| matches!(
+                        diagnostic,
+                        BackendDiagnostic::UnsupportedHookUnevaluated {
+                            hook,
+                            reason: UnsupportedHookReason::Unspecified {
+                                point: Some(point),
+                                defined: false,
+                                ..
+                            },
+                        } if hook == "FLOAT.div" && *point == OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+                    )),
+                "{mode:?} {source}: {diagnostics:?}"
+            );
+        }
     }
 }
 

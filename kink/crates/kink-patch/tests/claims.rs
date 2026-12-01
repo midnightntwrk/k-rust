@@ -474,7 +474,7 @@ fn an_unknown_effect_withdraws_every_claim() {
 #[test]
 fn equation_ensures_follows_its_sentence_and_reachable_equations() {
     let baseline = support::load_path(
-        &std::path::Path::new(support::DIR).join("equation-ensures-support.k"),
+        &support::dir().join("equation-ensures-support.k"),
         "EQSUPPORT",
     );
     let rule = |label: &str| support::rule(&baseline, &format!("EQSUPPORT.{label}"));
@@ -806,12 +806,17 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
         lines: 1,
         digest: "cb62c2f07d19806a29e137c7821fdc2113eabdb6404dfd53215e3d51fb0b9bcb",
     },
+    // Re-pinned for NOMODEL-3 (a8's rulings 2026-11-30): the passage now gives an observed
+    // contradiction of a trusted `total` its answers (ground: no model, KK-KRUST-L3-NO-MODEL; not
+    // ground: possibly no model; a ceil lemma: its own). What `total`/`functional`'s removal rests
+    // on is unchanged: k-rust still takes the attribute as an axiom (no definedness obligation
+    // through a total application), so a mutant that may falsify it must not carry it.
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "## A contradicted `total` attribute is named, not repaired",
         lines: 11,
-        digest: "1c61218ca52c52d4e182fd7c3b475ebd3129ff57d44c41bb280f022eff21fb32",
+        digest: "768e9faffbfc29b1f3ffaef056c71a79eb60a7a844aec63d26bbd45e683dfe01",
     },
     passage::Passage {
         file: "docs/compatibility.md",
@@ -951,7 +956,7 @@ fn a_passage_pin_refuses_a_missing_or_ambiguous_location() {
 /// dependency's `crates/` directory, read from k-rust's root manifest (kink is a part of k-rust's
 /// workspace since merge packet M-1).
 fn k_rust_tree() -> std::path::PathBuf {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let root = kink_patch::repo::repo_root().to_path_buf();
     let manifest =
         std::fs::read_to_string(root.join("Cargo.toml")).expect("the workspace manifest");
     let line = manifest
@@ -967,10 +972,7 @@ fn k_rust_tree() -> std::path::PathBuf {
 }
 
 fn reach() -> Baseline {
-    support::load_path(
-        &std::path::Path::new(support::DIR).join("r0c/claimreach.k"),
-        "CLAIMREACH",
-    )
+    support::load_path(&support::dir().join("r0c/claimreach.k"), "CLAIMREACH")
 }
 
 /// The user-written claims of `testdata/k/r0c/claimreach.k`, by (sentence name, key).
@@ -1093,7 +1095,7 @@ fn an_edited_lemma_is_unsupported() {
 /// removed.
 #[test]
 fn an_edit_of_a_lesser_overload_reaches_the_greater() {
-    let baseline = support::load_path(&std::path::Path::new(support::DIR).join("r0c/ovl.k"), "OVL");
+    let baseline = support::load_path(&support::dir().join("r0c/ovl.k"), "OVL");
     // `f(I:Int) => 10 /Int (I +Int 1)`: the right side's second argument's second argument.
     let at = TermRef::new(support::rule(&baseline, "OVL.fint"), [0, 1, 1, 1]);
     let expected = baseline.term(&at).expect("the literal 1").clone();
@@ -1142,10 +1144,7 @@ fn an_edit_of_a_lesser_overload_reaches_the_greater() {
 /// nothing was redefined or removed.
 #[test]
 fn a_rule_with_configuration_context_is_an_equation_of_its_head() {
-    let baseline = support::load_path(
-        &std::path::Path::new(support::DIR).join("r0c/cfgf.k"),
-        "CFGF",
-    );
+    let baseline = support::load_path(&support::dir().join("r0c/cfgf.k"), "CFGF");
     // `requires I >=Int 0`: the condition's second argument.
     let at = TermRef::new(support::rule(&baseline, "CFGF.fpos"), [1, 1]);
     let expected = baseline.term(&at).expect("the guard literal").clone();

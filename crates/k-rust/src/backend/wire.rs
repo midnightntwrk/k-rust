@@ -1083,6 +1083,17 @@ pub enum SearchFailureOutput<K = Value> {
         bindings: Vec<BindingOutput<K>>,
         remainder: Vec<TermPairOutput<K>>,
     },
+    /// Matching a rule's left-hand side met a free constructor `constructor` against an
+    /// application of `head`, a function or an `anywhere{}()` symbol at which no equation
+    /// applies, which no sentence states apart from it (ruling a8 on rigid heads,
+    /// `matching::MissingFact::Apartness`); `entry` names what governs the head's value there
+    /// (`term::head::UnvaluedHead::entry`).
+    UnstatedApartness {
+        rule: String,
+        head: String,
+        constructor: String,
+        entry: String,
+    },
     /// A rule's right-hand side needs variables that matching did not bind.
     /// This does not report a missing solver.
     Instantiation {
@@ -2357,6 +2368,22 @@ fn indeterminate_failure_output<K: WireKore>(
             parameter: point.parameter_name().to_owned(),
             rule: Some(rule_id),
             term: None,
+        },
+        // A constructor against an unvalued head: the entry that governs the head's value names
+        // the answer (`direct_answer::failure_reason`).
+        IndeterminateReason::UnstatedFact {
+            rule_id,
+            fact:
+                k_rust_backend::matching::MissingFact::Apartness {
+                    head,
+                    ground,
+                    constructor,
+                },
+        } => SearchFailureOutput::UnstatedApartness {
+            rule: rule_id,
+            head: head.to_string(),
+            constructor: constructor.to_string(),
+            entry: ground.entry().to_owned(),
         },
         // The match of the rule's left side was left undecided, as `Match` reports: the
         // silence it names is the leaf's detail (`describe`), and the output adds no field.

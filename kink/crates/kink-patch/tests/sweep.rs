@@ -61,7 +61,7 @@ const LABEL_PINS: [(&str, Option<&str>); 16] = [
 
 /// The `.k` files of the fixture directory, sorted.
 fn names() -> Vec<String> {
-    let mut names = fs::read_dir(support::DIR)
+    let mut names = fs::read_dir(support::dir())
         .expect("fixture directory")
         .map(|entry| {
             entry
@@ -398,7 +398,11 @@ fn universe_sweep(name: &str, baseline: &Baseline, reloaded: &Baseline) {
 /// definition, source table and fingerprints.
 fn semantic_input_round_trip(original: &Baseline) {
     let input = SemanticInput::of(original).unwrap();
-    assert!(!input.text().contains(env!("CARGO_MANIFEST_DIR")));
+    assert!(
+        !input
+            .text()
+            .contains(kink_patch::repo::kink_root().to_str().unwrap())
+    );
     artifact_has_no_paths_or_measurements(&serde_json::from_str(input.text()).unwrap(), "");
     let (read, baseline) = SemanticInput::read(input.text()).unwrap();
     assert_eq!(input, read);
@@ -422,7 +426,7 @@ fn semantic_input_round_trip(original: &Baseline) {
 
 /// Every sweep check on the fixture `name`; returns the KAST heads of its authored rules.
 fn sweep(name: &str) -> BTreeSet<String> {
-    let text = fs::read_to_string(Path::new(support::DIR).join(name)).expect("fixture text");
+    let text = fs::read_to_string(support::dir().join(name)).expect("fixture text");
     let reformatted = format!("// fingerprint reformat probe\n\n\n{text}");
     let (baseline, reloaded) = match (try_load(name, &text), try_load(name, &reformatted)) {
         (Ok(first), Ok(second)) => (first, second),
@@ -528,8 +532,7 @@ fn catalogue_label_spellings_are_pinned_on_their_fixtures() {
     let by_fixture = fixtures
         .into_iter()
         .map(|name| {
-            let text =
-                fs::read_to_string(Path::new(support::DIR).join(name)).expect("fixture text");
+            let text = fs::read_to_string(support::dir().join(name)).expect("fixture text");
             let baseline = try_load(name, &text).expect("pinned fixture loads");
             (name.to_owned(), rule_heads(&baseline))
         })

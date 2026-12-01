@@ -725,7 +725,13 @@ fn check_report(report: &CampaignReport) {
         }
     }
     walk(v, "");
-    assert!(!report.text().contains(env!("CARGO_MANIFEST_DIR")));
+    assert!(
+        !report.text().contains(
+            kink_patch::repo::kink_crate("kink-campaign")
+                .to_str()
+                .unwrap()
+        )
+    );
     assert_eq!(report.text(), kink_patch::canonical_json(v));
     assert_eq!(
         v["manifest"]["profile"],

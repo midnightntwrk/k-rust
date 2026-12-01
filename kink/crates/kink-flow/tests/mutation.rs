@@ -24,8 +24,8 @@ use std::{
 };
 
 fn flow(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/flow")
+    kink_patch::repo::kink_root()
+        .join("testdata/flow")
         .join(name)
 }
 
@@ -1277,7 +1277,7 @@ fn edited_sources_are_the_originals_with_the_found_text_replaced() {
 /// The example of the crate README's `MUTATIONS.toml` section resolves on the calc fixture.
 #[test]
 fn the_readme_example_resolves() {
-    let readme = include_str!("../README.md");
+    let readme = kink_patch::repo::repo_text("kink/crates/kink-flow/README.md");
     let section = &readme[readme.find("## `MUTATIONS.toml`").unwrap()..];
     let block = &section[section.find("```toml\n").unwrap() + 8..];
     let block = &block[..block.find("```").unwrap()];
@@ -1774,7 +1774,10 @@ fn a_conjunction_label_heading_a_user_rule_is_no_conjunction() {
 /// The narrowing tests' specification (`tests/narrowing/narrow.k`), loaded from a scratch copy.
 fn narrow_spec(test: &str) -> Spec {
     let dir = scratch(test);
-    write(&dir.join("narrow.k"), include_str!("narrowing/narrow.k"));
+    write(
+        &dir.join("narrow.k"),
+        kink_patch::repo::repo_text("kink/crates/kink-flow/tests/narrowing/narrow.k"),
+    );
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"narrow.k\"\nmain_module = \"NARROW\"\nsyntax_module = \"NARROW-SYNTAX\"\n",
@@ -2451,7 +2454,9 @@ fn a_requires_that_holds_everywhere_keeps_the_axiom() {
 // Grammar edits (PJ-34): a production, a token, a lexical, priority or associativity
 // declaration, addressed by `production`, `line` or `find` and read without parsing a rule.
 
-const GRAMMAR_K: &str = include_str!("../../../testdata/k/grammar.k");
+fn grammar_k() -> &'static str {
+    kink_patch::repo::repo_text("kink/testdata/k/grammar.k")
+}
 
 /// A specification of one file `name` with `text`, main module `main` and syntax module
 /// `<main>-SYNTAX`.
@@ -2544,9 +2549,9 @@ fn production_label(spec: &Spec, at: &SentenceRef) -> Option<String> {
     reason = "One table of edits, one per kind of grammar sentence."
 )]
 fn every_kind_of_grammar_sentence_is_editable() {
-    let spec = grammar_spec("grammar-kinds", "grammar.k", GRAMMAR_K, "GRAMMAR");
+    let spec = grammar_spec("grammar-kinds", "grammar.k", grammar_k(), "GRAMMAR");
     let line = |text: &str| {
-        1 + GRAMMAR_K[..GRAMMAR_K.find(text).unwrap()]
+        1 + grammar_k()[..grammar_k().find(text).unwrap()]
             .matches('\n')
             .count()
     };
@@ -2637,7 +2642,7 @@ fn every_kind_of_grammar_sentence_is_editable() {
         assert_eq!(rule.kind, EditedKind::Grammar);
         // The row shows the declaration as it was and as it is.
         let view = &resolved.edited_views["grammar.k"];
-        assert!(GRAMMAR_K.contains(&rule.before), "{edits}");
+        assert!(grammar_k().contains(&rule.before), "{edits}");
         match &rule.after {
             Some(after) => {
                 assert!(view.contains(after.as_str()), "{edits}");
@@ -2739,9 +2744,9 @@ fn a_derived_label_is_kept_and_rules_keep_their_terms() {
 #[test]
 fn grammar_edits_that_do_not_resolve() {
     use InvalidReason::*;
-    let spec = grammar_spec("grammar-refusals", "grammar.k", GRAMMAR_K, "GRAMMAR");
+    let spec = grammar_spec("grammar-refusals", "grammar.k", grammar_k(), "GRAMMAR");
     let line = |text: &str| {
-        1 + GRAMMAR_K[..GRAMMAR_K.find(text).unwrap()]
+        1 + grammar_k()[..grammar_k().find(text).unwrap()]
             .matches('\n')
             .count()
     };
@@ -2853,7 +2858,7 @@ fn grammar_edits_that_do_not_resolve() {
 /// grammar edit is K text, as a rule edit's is; calc's `left:` group by line, and its bracket.
 #[test]
 fn a_krs_production_and_a_markdown_production_are_editable() {
-    let story = include_str!("../../../../docs-site/story/plus/kink/definition.k");
+    let story = kink_patch::repo::repo_text("docs-site/story/plus/kink/definition.k");
     let spec = grammar_spec("grammar-krs", "definition.k", story, "NAT");
     let resolved = spec
         .resolve_edits(&edit_of("production = \"natSyntaxSucc\"", "\"s\"", "\"t\""))

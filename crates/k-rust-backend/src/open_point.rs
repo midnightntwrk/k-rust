@@ -168,20 +168,11 @@ open_points! {
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
 
-    /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
-    /// string that is not one code point (`builtin::string`).
-    pub const CHR_ORD_OFF_RANGE: Self = Self::at("chr-ord-off-range");
-
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
     /// letters `Base2String` writes at a radix in `11..=36`, read where its result holds a digit
     /// from 10 up (`builtin::string`). A result of the digits 0 to 9 alone reads the same in
     /// either case and is no instance.
     pub const BASE2STRING_LETTER_CASE: Self = Self::at("base2string-letter-case");
-
-    /// kk:t461-bytes-string-char-map: the map `Bytes2String` and `String2Bytes` take between
-    /// bytes and code points, read at every application to a value but `String2Bytes` of a
-    /// string holding a code point above 255, which no reading names (`builtin::bytes`).
-    pub const BYTES_STRING_CHAR_MAP: Self = Self::at("bytes-string-char-map");
 
     /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
     /// (`builtin::set`, `builtin::map`).
@@ -259,11 +250,19 @@ open_points! {
     pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self::at("float-zero-literal-sign");
 
     /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
-    /// (IEEE 754 overflows at its exact value) names no value the text states (`rest`), so an
-    /// answer that computes with it, or compares, identifies or separates it with another value,
-    /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
-    /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
+    /// (IEEE 754 overflows at its exact value) is a value the text does not name, so an answer
+    /// that computes with it, or compares, identifies or separates it with another value, rests
+    /// on the row (`builtin::float`, `term::float_class`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]: a default-mode run takes it at each such step and records it, a
+    /// strict run stops there, and work that holds in every reading withholds.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
+
+    /// kk:t142-float-inexact-rounding: `Int2Float(I, P, E)` and `roundFloat(F, P, E)` where the
+    /// integer or the value is no datum of the target format, so that the conversion changes the
+    /// number (a tie, any other inexact value, an overflow, a nonzero value that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// conversion is the input itself under every reading and reads nothing.
+    pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
 
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
@@ -489,6 +488,51 @@ open_points! {
     /// operands of one format krust computes (`builtin::float`).
     pub const FLOAT_ZERO_DIVISOR: Self = Self::at("float-zero-divisor");
 
+    /// kk:t804-float-inexact-arithmetic: `+Float`, `-Float`, `*Float` and `/Float` at two finite
+    /// operands of one format krust computes whose exact sum, difference, product or quotient is
+    /// nonzero and no datum of that format, so that the operation changes the number (a tie, any
+    /// other inexact value, an overflow, a nonzero result that rounds to a zero)
+    /// (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`]. An exact
+    /// result is that datum under every reading and reads nothing; an exact zero result's sign
+    /// is [`Self::FLOAT_ZERO_RESULT_SIGN`]'s, and a zero divisor [`Self::FLOAT_ZERO_DIVISOR`]'s.
+    pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
+        Self::at("float-inexact-arithmetic-rounding");
+
+    /// kk:t809-float-rem-special-operands, point zero-result-sign: `%Float` over a finite
+    /// dividend and a finite nonzero divisor of one format krust reads exactly whose remainder
+    /// `f - n*g` is 0 (`6.0 %Float 3.0`, `0.0 %Float 3.0`), which both zeros have
+    /// (`builtin::float`): [`POSITIVE_ZERO`] gives the positive zero, [`DIVIDEND_SIGN`] the
+    /// zero of the dividend's sign.
+    pub const FLOAT_REM_ZERO_RESULT_SIGN: Self = Self::at("float-rem-zero-result-sign");
+
+    /// kk:t809-float-rem-special-operands, point zero-divisor: `%Float` at a zero divisor, the
+    /// quotient no real number (`builtin::float`): [`ZERO_DIVISOR_NO_VALUE`] gives no value,
+    /// [`ZERO_DIVISOR_NAN`] the format's NaN.
+    pub const FLOAT_REM_ZERO_DIVISOR: Self = Self::at("float-rem-zero-divisor");
+
+    /// kk:t809-float-rem-special-operands, point infinite-dividend: `%Float` of `Infinity` or
+    /// `-Infinity`, by a nonzero divisor or another infinity (`builtin::float`):
+    /// [`INFINITE_DIVIDEND_NO_VALUE`] gives no value, [`INFINITE_DIVIDEND_NAN`] the format's NaN.
+    pub const FLOAT_REM_INFINITE_DIVIDEND: Self = Self::at("float-rem-infinite-dividend");
+
+    /// kk:t809-float-rem-special-operands, point infinite-divisor: `%Float` of a finite dividend
+    /// by `Infinity` or `-Infinity` (`builtin::float`): [`INFINITE_DIVISOR_NO_VALUE`] gives no
+    /// value, [`INFINITE_DIVISOR_DIVIDEND`] the dividend itself.
+    pub const FLOAT_REM_INFINITE_DIVISOR: Self = Self::at("float-rem-infinite-divisor");
+
+    /// kk:t809-float-rem-special-operands, point nan-operand: `%Float` with a NaN operand
+    /// (`builtin::float`): [`NAN_OPERAND_NO_VALUE`] gives no value, [`NAN_OPERAND_NAN`] the
+    /// format's NaN.
+    pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
+
+    /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
+    /// `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) at two operands of different formats, which no sentence gives a result
+    /// format, nor says have no value (`builtin::float`). The registry decides the row's default
+    /// [`SOME_VALUE`]: a Float
+    /// of a format the text does not name, so the application has a value no text names and is
+    /// left unevaluated, defined wherever its arguments are.
+    pub const FLOAT_ARITH_MIXED_FORMATS: Self = Self::at("float-arith-mixed-formats");
+
     /// kk:t143-float-special-operands, point floor-infinity: `floorFloat` of `Infinity` or
     /// `-Infinity`, of either format krust computes (`builtin::float`).
     pub const FLOAT_FLOOR_INFINITY: Self = Self::at("float-floor-infinity");
@@ -544,10 +588,13 @@ open_points! {
     /// `rfindChar` reaches it through its equations (`builtin::string`).
     pub const RFIND_BELOW_ZERO: Self = Self::at("rfind-below-zero");
 
-    /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
-    /// (`builtin::string`). Its default is `no-value`; at a symbol not declared `total` (the
-    /// library's `chrChar`) a default-mode run takes it and records it.
-    pub const CHRCHAR_SURROGATE_NUMBER: Self = Self::at("chrchar-surrogate-number");
+    /// kk:t802-string-surrogate-characters: whether the surrogate code points U+D800 to U+DFFF
+    /// are characters of a String. krust reads it at `chrChar(N)` of a surrogate's number,
+    /// `0xD800 <= N <= 0xDFFF` (`builtin::string`), kk:t712-chrchar-surrogate, whose readings
+    /// are this entry's (same_as). Its default is `scalar-values-only`, under which no character
+    /// has that number; at a symbol not declared `total` (the library's `chrChar`) a
+    /// default-mode run takes it and records it.
+    pub const STRING_SURROGATE_CODE_POINTS: Self = Self::at("string-surrogate-code-points");
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
     /// of constructor productions shares an element with a term of another root (another
@@ -577,6 +624,16 @@ open_points! {
     /// separates a subject's application of the constructor by its root, takes `overload-equal`
     /// ([`covered_overload_point`], `matching`).
     pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self::at("constructor-overloading-function");
+
+    /// kk:t818-kore-anywhere-apart, decided `congruence-apart`: whether, at a symbol with neither
+    /// `function{}()` nor `constructor{}()` heading the left side of equations that carry the
+    /// axiom attribute `anywhere{}()` (`term::SymbolAttributes::anywhere_production`), two
+    /// ground terms the congruence of those equations does not relate share no element, as K's
+    /// text states of the production kompile wrote it from (kk:t816-anywhere-production-apart,
+    /// settled), or whether only the written sentences hold (`written-only`). Work that refutes
+    /// a free constructor's application against such a production's normal form takes
+    /// `congruence-apart` ([`rests_on_congruence_apart`]).
+    pub const KORE_ANYWHERE_APART: Self = Self::at("kore-anywhere-apart");
 
     /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
     /// left side's application of a constructor production that overloads a function production
@@ -1184,10 +1241,14 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
 /// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
-/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t802-string-surrogate-characters' reading `scalar-values-only`: a String is a sequence of
+/// Unicode scalar values, so no String holds a surrogate code point, and `chrChar` at a
+/// surrogate's number names no character (kk:t712-chrchar-surrogate's `no-value`, an alias of
+/// this reading).
+pub(crate) const SCALAR_VALUES_ONLY: &str = "scalar-values-only";
 /// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
 /// sentence naming it, at every term of the unextended JSON sort.
 pub(crate) const CONVERTED: &str = "converted";
@@ -1209,9 +1270,9 @@ pub(crate) const REST: &str = "rest";
 /// application left unevaluated, defined at defined arguments, a value no reading names. It is
 /// no reading of the row's entry ([`Parameter::records`]), and no registry choice admits it: a krust pick ([`Parameter::krust_pick`]), recorded by this
 /// name so that an explanation names the row: float-to-int-non-finite (`builtin::float`).
-/// Moved: replaceat-empty-off-range and chrchar-surrogate-number at a `total` symbol
-/// (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's rel44a
-/// and rel51).
+/// Moved: replaceat-empty-off-range and kk:t712-chrchar-surrogate's former row at a `total`
+/// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
+/// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
 /// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
@@ -1253,14 +1314,59 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         name: SIGN_KEPT,
     },
 ];
-/// krust's pick at float-literal-above-range (kk:t90-float-literal-forms, `out-of-range-literal`,
-/// decided `rest`; owner ruling relayed by a8, 2026-11-28), the mutant id of the row's krust
-/// column: a Float literal above range is read as the infinity of its format and sign, IEEE 754's
-/// overflow of a conversion under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`).
-/// The literal stays its own term; a step that computes with it, or compares or matches it with
-/// a value of another text, reads it so and records the pick. No reading of the entry, so no
-/// registry choice admits it ([`Parameter::krust_pick`]).
+/// The registry's decided default at float-literal-above-range (kk:t90-float-literal-forms,
+/// `out-of-range-literal`), the entry's reading `overflow-to-infinity`: a Float literal above
+/// range is read as the infinity of its format and sign, IEEE 754's overflow of a conversion
+/// under roundTiesToEven (`k_rust_domain::float::above_range_overflow_text`). The literal stays
+/// its own term; a step that computes with it, or compares or matches it with a value of another
+/// text, reads it so and records the reading. The row was decided `rest` before, when this was
+/// krust's own pick; it is no pick now ([`Parameter::krust_pick`]).
 pub(crate) const OVERFLOW_TO_INFINITY: &str = "overflow-to-infinity";
+/// The reading `nearest-even`, the registry's default at two rows:
+/// - float-inexact-conversion (kk:t142-float-inexact-rounding): an inexact `Int2Float` or
+///   `roundFloat` is the input rounded to nearest, ties to even, in the target format, IEEE
+///   754's roundTiesToEven with an overflow to the infinity and an underflow to the zero of the
+///   input's sign;
+/// - float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): an inexact `+Float`,
+///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
+///   same way in that format, the overflow and underflow taking the exact result's sign.
+pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t809-float-rem-special-operands' reading `positive-zero`, of zero-result-sign: "Every zero
+/// remainder is the positive zero of the operands' format".
+pub(crate) const POSITIVE_ZERO: &str = "positive-zero";
+/// kk:t809-float-rem-special-operands' reading `dividend-sign`, of zero-result-sign: "a zero
+/// remainder has the sign of the dividend".
+pub(crate) const DIVIDEND_SIGN: &str = "dividend-sign";
+/// kk:t809-float-rem-special-operands' reading `zero-divisor-no-value`: `%Float` has no value
+/// at a zero divisor.
+pub(crate) const ZERO_DIVISOR_NO_VALUE: &str = "zero-divisor-no-value";
+/// kk:t809-float-rem-special-operands' reading `zero-divisor-nan`: "the remainder by a zero is
+/// a NaN of the operands' format".
+pub(crate) const ZERO_DIVISOR_NAN: &str = "zero-divisor-nan";
+/// kk:t809-float-rem-special-operands' reading `infinite-dividend-no-value`: `%Float` has no
+/// value at an infinite dividend.
+pub(crate) const INFINITE_DIVIDEND_NO_VALUE: &str = "infinite-dividend-no-value";
+/// kk:t809-float-rem-special-operands' reading `infinite-dividend-nan`: "the remainder of an
+/// infinite dividend is a NaN of the operands' format".
+pub(crate) const INFINITE_DIVIDEND_NAN: &str = "infinite-dividend-nan";
+/// kk:t809-float-rem-special-operands' reading `infinite-divisor-no-value`: `%Float` has no
+/// value at a finite dividend and an infinite divisor.
+pub(crate) const INFINITE_DIVISOR_NO_VALUE: &str = "infinite-divisor-no-value";
+/// kk:t809-float-rem-special-operands' reading `infinite-divisor-dividend`: "the remainder of a
+/// finite dividend by an infinite divisor is the dividend itself".
+pub(crate) const INFINITE_DIVISOR_DIVIDEND: &str = "infinite-divisor-dividend";
+/// kk:t809-float-rem-special-operands' reading `nan-operand-no-value`: `%Float` has no value
+/// with a NaN operand.
+pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
+/// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
+/// operand is a NaN of the operands' format".
+pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
+/// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
+/// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
+/// other operations kk:t145-float-arith-two-formats names) over two
+/// operands of different formats has a value, a Float of a format the text does not name, so one
+/// value that no text names (the entry's `value = "some"`).
+pub(crate) const SOME_VALUE: &str = "some-value";
 /// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
 /// other Float value, of every format, and `-Infinity` the value below every other.
 pub(crate) const ENDS: &str = "ends";
@@ -1308,9 +1414,6 @@ pub(crate) const LOWERCASE: &str = "lowercase";
 /// kk:t466-string-int-conversions-off-syntax's reading `uppercase` (point
 /// base2string-letter-case): every letter `Base2String` writes is upper case.
 pub(crate) const UPPERCASE: &str = "uppercase";
-/// kk:t461-bytes-string-char-map's reading `latin1`: `Bytes2String` sends each byte to the code
-/// point of its value, and `String2Bytes` each code point at most 255 to the byte of its value.
-pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
@@ -1786,7 +1889,21 @@ impl std::error::Error for NamedReadingError {}
 ///   `mint_integers` computes the integers of both readings, `unsigned` and `signed`, and takes
 ///   those of the reading it is given; the Int operation then answers at them, reading its own
 ///   points in their own right.
-const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
+/// - the five points of kk:t809-float-rem-special-operands (float-rem-zero-result-sign,
+///   float-rem-zero-divisor, float-rem-infinite-dividend, float-rem-infinite-divisor,
+///   float-rem-nan-operand): `%Float`'s one evaluator (`builtin::float`'s `remainder_at_point`)
+///   gives the answer of each of the entry's readings, `positive-zero` and `dividend-sign`'s
+///   zeros, each `nan` reading's NaN, `infinite-divisor-dividend`'s dividend, and each
+///   `no-value` reading's `\bottom`, and takes that of the reading it is given. No other site
+///   reads these rows: the SMT translation leaves every `FLOAT` hook opaque.
+const ALTERNATIVE_READINGS: &[&str] = &[
+    "bytes-mint-argument-signedness",
+    "float-rem-zero-result-sign",
+    "float-rem-zero-divisor",
+    "float-rem-infinite-dividend",
+    "float-rem-infinite-divisor",
+    "float-rem-nan-operand",
+];
 
 /// The decided readings, picks of a policy rather than a default, that every site meeting their
 /// parameter takes where it computes at all: a run under named readings takes each.
@@ -2950,6 +3067,22 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
     ) == Answer::Read
 }
 
+/// kk:t818-kore-anywhere-apart's reading `congruence-apart`, the registry's decided default of
+/// row `kore-anywhere-apart`.
+pub(crate) const CONGRUENCE_APART: ParameterReading =
+    ParameterReading::at(OpenPoint::KORE_ANYWHERE_APART, "congruence-apart");
+
+/// Whether work whose answer rests on a free constructor's application being apart from the
+/// normal form of a production kk:t818-kore-anywhere-apart speaks of
+/// (`term::head::anywhere_production_clash`) takes [`CONGRUENCE_APART`]. Answered as at any
+/// other point ([`answer`]): default mode records it on the path, strict mode stops there (the
+/// `open(kore-anywhere-apart)` halt), and work no run answers with withholds. Where the answer
+/// is no, the caller leaves its decision open: under `written-only` the pair may share an
+/// element.
+pub(crate) fn rests_on_congruence_apart() -> bool {
+    answer(OpenPoint::KORE_ANYWHERE_APART, &[CONGRUENCE_APART]) == Answer::Read
+}
+
 /// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
 /// ([`Answer::Open`]) apart from a withheld decision ([`Answer::Withhold`]).
 pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
@@ -3414,15 +3547,16 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // `lowercase` and `uppercase` each name the letters' case, and both readings' `value` is
     // `some`; the radix and the integer are in range at every instance.
     OpenPoint::BASE2STRING_LETTER_CASE,
-    // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
-    // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
-    OpenPoint::BYTES_STRING_CHAR_MAP,
     // t181-pad-at-least/entry.toml: `fewest` (:36-41) gives the padding of max(length, the
     // input's length) bytes, `at-least` (:43-48) "any padding that reaches at least the
     // length", and `rest` (:50-55) "some length of at least length"; each reading's `value` is
     // `some`. The point lies inside the stated domain (`0 <= LEN`, `0 <= VAL < 256`), where every
     // reading gives a padding.
     OpenPoint::BYTES_PAD_ADDED_LENGTH,
+    // t809-float-rem-special-operands/entry.toml, point zero-result-sign: `positive-zero`
+    // (:65-71) and `dividend-sign` (:73-79), the point's only readings, each name a zero, and
+    // each one's `value` is `{ zero-result-sign = "some" }`.
+    OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -3869,6 +4003,18 @@ mod tests {
             SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
+            NEAREST_EVEN,
+            POSITIVE_ZERO,
+            DIVIDEND_SIGN,
+            ZERO_DIVISOR_NO_VALUE,
+            ZERO_DIVISOR_NAN,
+            INFINITE_DIVIDEND_NO_VALUE,
+            INFINITE_DIVIDEND_NAN,
+            INFINITE_DIVISOR_NO_VALUE,
+            INFINITE_DIVISOR_DIVIDEND,
+            NAN_OPERAND_NO_VALUE,
+            NAN_OPERAND_NAN,
+            SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,
             EMPTY_STRING,
@@ -3882,7 +4028,6 @@ mod tests {
             ZERO,
             LOWERCASE,
             UPPERCASE,
-            LATIN1,
             UNSIGNED,
             UNSIGNED_INDEX,
             SIGNED,
@@ -4492,10 +4637,13 @@ mod tests {
     /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
     /// registry's; `rest` itself and a decided default are no pick.
     ///
-    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number,
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, kk:t712's former row,
     /// replace-empty-needle and float-literal-above-range were rows decided `rest` with krust's
     /// pick; each value krust computed there is now the row's default, admitted and no pick, and
-    /// find-negative-index is no row (cause: KCore's rel51). Moved: replaceat-empty-off-range,
+    /// find-negative-index is no row (cause: KCore's rel51). Moved: kk:t712's row is gone, its
+    /// readings t802's, so krust's no value at `chrChar` of a surrogate's number is
+    /// string-surrogate-code-points' default `scalar-values-only`, admitted and no pick (cause:
+    /// CHRROWS). Moved: replaceat-empty-off-range,
     /// decided `rest` with krust's picks `letter` and `unspecified`, is decided `description`
     /// and has no pick (cause: KCore's rel44a). Moved: string-count-overlapping-occurrences,
     /// decided `rest` with krust's pick `left-to-right`, is decided `left-to-right`, admitted
@@ -4512,7 +4660,7 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", DESCRIPTION),
-            ("chrchar-surrogate-number", NO_VALUE),
+            ("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             ("replace-empty-needle", DESCRIPTION),
             ("float-literal-above-range", OVERFLOW_TO_INFINITY),
             ("string-count-overlapping-occurrences", "left-to-right"),
@@ -4577,9 +4725,10 @@ mod tests {
             reading("replaceat-empty-off-range", DESCRIPTION),
             // krust's pick there while the row was decided `rest`, no pick since rel44a.
             reading("replaceat-empty-off-range", "letter"),
-            reading("chrchar-surrogate-number", REST),
-            // Moved: krust's pick here before KCore's rel51 made it the row's default.
-            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("string-surrogate-code-points", REST),
+            // Moved: krust's pick at kk:t712's former row before KCore's rel51 made it that
+            // row's default, which is this row's default since CHRROWS.
+            reading("string-surrogate-code-points", SCALAR_VALUES_ONLY),
             // Moved: krust's pick here before KCore's rel64 made it the row's default.
             reading("string-count-overlapping-occurrences", "left-to-right"),
             reading("mint-literal-out-of-range", "residue"),
