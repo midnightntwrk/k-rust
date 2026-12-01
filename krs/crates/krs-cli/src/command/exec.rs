@@ -2486,7 +2486,7 @@ fn prove(semantics: &mut Semantics, request: &ProveRequest) -> Result<CommandOut
                 serialized,
                 report.verdict,
                 report.depends_on_provided_hooks(),
-                report.reading_mode.is_some(),
+                krs_exec::ProofVersion::of(&report),
                 &text,
                 &warnings,
             )

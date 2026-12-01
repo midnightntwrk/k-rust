@@ -13,6 +13,8 @@
 //! - `started`: the claim the worker proves next (`claim`, its label);
 //! - `finished`: that claim's label (`claim`) and `verdict`, `dependent: true` when its proof
 //!   evaluated a provided hook ([`ProofReport::depends_on_provided_hooks`]; absent otherwise),
+//!   `reads: true` and `together: true` when its report holds what makes a proof document one of
+//!   a version of its own ([`ProofVersion`]; each absent otherwise),
 //!   its `report` (a `krs-exec/9` proof report) when the output is JSON, the `text` the text
 //!   outputs print for it and the `warnings` its prints raised;
 //! - `end`: every selected claim finished and the worker's checks passed.
@@ -45,10 +47,7 @@ use std::fmt::Write as _;
 use std::io::{BufRead as _, BufReader, Write};
 use std::process::{Command, ExitStatus, Stdio};
 
-use krs_exec::{
-    ClaimInfo, Crash, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, ProofReport, SolverReport,
-    Verdict,
-};
+use krs_exec::{ClaimInfo, Crash, ProofReport, ProofVersion, SolverReport, Verdict};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -78,9 +77,9 @@ pub(super) struct ProveOutput<'a> {
     claims: usize,
     /// The [`exit_status::join`] of the finished claims' statuses ([`verdict_status`]).
     status: i32,
-    /// Whether a finished claim's report has a `reading_mode`: the batch's JSON document and
-    /// summary line are then of [`PROVE_REPORT_SCHEMA_READINGS`].
-    reads: bool,
+    /// What the finished claims' reports hold of a proof document's version, joined
+    /// ([`ProofVersion`]): the batch's JSON document and summary line are of its schema.
+    version: ProofVersion,
 }
 
 impl<'a> ProveOutput<'a> {
@@ -102,7 +101,7 @@ impl<'a> ProveOutput<'a> {
             verdicts: BTreeMap::new(),
             claims: 0,
             status: exit_status::YES,
-            reads: false,
+            version: ProofVersion::default(),
         }
     }
 
@@ -117,10 +116,11 @@ impl<'a> ProveOutput<'a> {
     }
 
     /// A claim's proof ended with `verdict`: `report` is its serialized report (needed only when
-    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook, `reads`
-    /// whether its report has a `reading_mode` (its proof took a reading or stopped at a step depending on a parameter, so a
-    /// JSON document holding it is of a readings version, [`krs_exec::prove_report_schema`]),
-    /// `text` what the text outputs print for it, `warnings` what its prints raised.
+    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook,
+    /// `version` what its report holds of a proof document's version ([`ProofVersion::of`]: a
+    /// `reading_mode`, and a leaf stopped at several parameters together, each of which makes a
+    /// JSON document holding it one of a version of its own), `text` what the text outputs print
+    /// for it, `warnings` what its prints raised.
     ///
     /// Under `--require-implementation-independent` a dependent claim is a finding
     /// ([`exit_status::NO`]), whatever its verdict: its verdict holds for the functions its
@@ -130,11 +130,11 @@ impl<'a> ProveOutput<'a> {
         report: Option<Box<RawValue>>,
         verdict: Verdict,
         dependent: bool,
-        reads: bool,
+        version: ProofVersion,
         text: &str,
         warnings: &str,
     ) -> std::io::Result<()> {
-        self.reads |= reads;
+        self.version = self.version.join(version);
         self.claims += 1;
         *self.verdicts.entry(verdict.as_str()).or_default() += 1;
         self.status = exit_status::join(self.status, verdict_status(verdict));
@@ -157,11 +157,7 @@ impl<'a> ProveOutput<'a> {
                 let report = report()?;
                 let line = Line {
                     proof: &report,
-                    schema: if reads {
-                        PROVE_REPORT_SCHEMA_READINGS
-                    } else {
-                        PROVE_REPORT_SCHEMA
-                    },
+                    schema: version.schema(),
                 };
                 serde_json::to_writer(&mut *self.stdout, &line)?;
                 writeln!(self.stdout)?;
@@ -188,7 +184,14 @@ impl<'a> ProveOutput<'a> {
             .wants_report()
             .then(|| serialize_report(report))
             .transpose()?;
-        self.finished(value, Verdict::Crashed, false, false, &text, "")
+        self.finished(
+            value,
+            Verdict::Crashed,
+            false,
+            ProofVersion::default(),
+            &text,
+            "",
+        )
     }
 
     /// Print what follows the last claim, and return the batch's exit status, the
@@ -202,11 +205,7 @@ impl<'a> ProveOutput<'a> {
             count(Verdict::Crashed),
             count(Verdict::Timeout),
         );
-        let schema = if self.reads {
-            PROVE_REPORT_SCHEMA_READINGS
-        } else {
-            PROVE_REPORT_SCHEMA
-        };
+        let schema = self.version.schema();
         match self.output {
             TermOutput::Json => {
                 // The keys in the order a `serde_json::Value` object keeps them.
@@ -337,7 +336,8 @@ pub(super) fn send_finished(
             claim: Some(report.claim.clone()),
             verdict: Some(report.verdict),
             dependent: report.depends_on_provided_hooks(),
-            reads: report.reading_mode.is_some(),
+            reads: ProofVersion::of(report).reads,
+            together: ProofVersion::of(report).together,
             report: serialized,
             text: Some(text.to_owned()),
             warnings: Some(warnings.to_owned()),
@@ -647,6 +647,10 @@ struct Event {
     /// readings version.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     reads: bool,
+    /// Whether a leaf of the claim's proof stopped at several parameters together
+    /// ([`ProofReport::stops_open_together`]), so its document is of a version of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    together: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     report: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -667,6 +671,7 @@ impl Event {
             verdict: None,
             dependent: false,
             reads: false,
+            together: false,
             report: None,
             text: None,
             warnings: None,
@@ -740,7 +745,10 @@ fn event(
                     event.report,
                     verdict,
                     event.dependent,
-                    event.reads,
+                    ProofVersion {
+                        reads: event.reads,
+                        together: event.together,
+                    },
                     event.text.as_deref().unwrap_or_default(),
                     event.warnings.as_deref().unwrap_or_default(),
                 )
@@ -788,7 +796,7 @@ mod tests {
         }
     }
 
-    use super::{Ended, ProveOutput, Stop, Verdict, event, exit_status};
+    use super::{Ended, ProofVersion, ProveOutput, Stop, Verdict, event, exit_status};
     use crate::command::exec::TermOutput;
     use std::collections::BTreeSet;
     use std::process::ExitStatus;
@@ -823,7 +831,7 @@ mod tests {
                     None,
                     Verdict::Proven,
                     dependent,
-                    false,
+                    ProofVersion::default(),
                     "SPEC.c: proven\n",
                     "",
                 )
@@ -884,6 +892,46 @@ mod tests {
         assert_eq!(
             String::from_utf8(stdout).unwrap(),
             format!("{{\"proof\":{report},\"schema\":\"krs-exec/9\"}}\n")
+        );
+    }
+
+    /// A worker's `finished` event says what of a proof document's version its claim's report
+    /// holds (`reads`, `together`), and the supervisor names that version: a claim one of whose
+    /// leaves stopped at several parameters together is of `krs-exec/19`, one that only read is
+    /// of `krs-exec/13`, one that did neither of `krs-exec/9`, line by line in `--output jsonl`.
+    #[test]
+    fn a_finished_claim_s_version_crosses_from_the_worker() {
+        let schema = |members: &str| {
+            let report = r#"{"claim":"SPEC.deep","leaves":[],"verdict":"indeterminate"}"#;
+            let line = format!(
+                r#"{{"event":"finished","claim":"SPEC.deep","verdict":"indeterminate"{members},"report":{report},"text":"","warnings":""}}"#
+            );
+            let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+            let mut printed = ProveOutput::new(
+                TermOutput::JsonLines,
+                false,
+                krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+                &mut stdout,
+                &mut stderr,
+            );
+            let (mut done, mut ended) = (BTreeSet::new(), ended());
+            assert!(event(&line, &mut printed, &mut done, &mut ended).is_ok());
+            drop(printed);
+            let printed: serde_json::Value = serde_json::from_slice(&stdout).unwrap();
+            printed["schema"].as_str().unwrap().to_owned()
+        };
+        assert_eq!(schema(""), "krs-exec/9");
+        assert_eq!(schema(r#","reads":true"#), "krs-exec/13");
+        assert_eq!(schema(r#","reads":true,"together":true"#), "krs-exec/19");
+        // The worker's side writes them from the report.
+        assert_eq!(
+            ProofVersion {
+                reads: true,
+                together: true
+            }
+            .join(ProofVersion::default())
+            .schema(),
+            krs_exec::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
         );
     }
 

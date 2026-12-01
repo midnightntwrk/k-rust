@@ -33,7 +33,7 @@
 //! A kind's version must change when a reader of its old version would read a document of the new shape falsely, a field that keeps its name and changes what it denotes included.
 //! Each document kind (run, search, proof) carries the version of its own last change, and the numbers are one sequence shared by every kind: a change to any kind's shape takes the number after the highest any kind uses, never a number another kind already uses.
 //! A version therefore names one shape of each kind, whatever kind a reader expects.
-//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), a document at whose end several refused ends hold is of a refusals version (`krs-exec/14` and `/15`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]), and every other document keeps the version and the bytes it had.
+//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), a document at whose end several refused ends hold is of a refusals version (`krs-exec/14` and `/15`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]), a document a run, a search state or a proof leaf of which stopped at a step open at several parameters together is of an open-together version (`krs-exec/16` to `/19`, [`RUN_REPORT_SCHEMA_OPEN_TOGETHER`]), and every other document keeps the version and the bytes it had.
 
 mod cell_types;
 mod claims;
@@ -139,13 +139,16 @@ pub use origin::{Origins, item_spelling};
 pub use read_back::{PrintedCell, ReadBack};
 pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
-    NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, PassedStop,
-    ProofLeaf, ProofReport, ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
-    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS,
-    RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
-    RuleKind, RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_READINGS, SearchReport,
-    Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt, Term,
-    Undecided, Verdict, prove_report_schema, run_report_schema,
+    NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_OPEN_TOGETHER,
+    PROVE_REPORT_SCHEMA_READINGS, PassedStop, ProofLeaf, ProofReport, ProofVersion,
+    ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_OPEN_TOGETHER, RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS, RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS,
+    RUN_REPORT_SCHEMA_OPEN_TOGETHER, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport, RuleKind,
+    RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_OPEN_TOGETHER,
+    SEARCH_REPORT_SCHEMA_READINGS, SearchReport, Solution, SolverBuild, SolverReport, SourceSpan,
+    Step, StepOrigin, Stop, StopAt, Term, Undecided, Verdict, prove_report_schema,
+    run_report_schema,
 };
 pub use values::{Ctor, Decl, Float, SortRef, Value, ValueError, ValueIndex};
 pub use view::{CellError, StateView, View};
@@ -3532,7 +3535,7 @@ impl Semantics {
             None
         };
         let (state, resume) = self.reported(reached, start_readings, proposal, options.end_kast)?;
-        let (open_point, open_points) = match &leaf.cause {
+        let (open_point, open_together) = match &leaf.cause {
             Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                 parameter,
                 parameters,
@@ -3543,7 +3546,7 @@ impl Semantics {
         let reading_mode = ReadingModeReport::of(
             options.reading_mode,
             &readings,
-            open_point.is_some() || open_points.is_some(),
+            open_point.is_some() || open_together.is_some(),
         );
         Ok(RunReport {
             halt,
@@ -3556,7 +3559,7 @@ impl Semantics {
             implementation_chosen_values,
             readings,
             open_point,
-            open_points,
+            open_together,
             reading_mode,
             valueless,
             coverage,
@@ -4319,9 +4322,12 @@ impl Semantics {
             incomplete,
             ..
         } = response;
-        let open_points = search_open_points(&incomplete);
-        let reading_mode =
-            ReadingModeReport::of(options.reading_mode, &readings, !open_points.is_empty());
+        let (open_points, open_together) = search_open_points(&incomplete);
+        let reading_mode = ReadingModeReport::of(
+            options.reading_mode,
+            &readings,
+            !open_points.is_empty() || !open_together.is_empty(),
+        );
         let solutions = states
             .into_iter()
             .map(|solution| {
@@ -4343,6 +4349,7 @@ impl Semantics {
             implementation_chosen_values,
             readings,
             open_points,
+            open_together,
             reading_mode,
         })
     }
@@ -5130,7 +5137,7 @@ fn prove_claim_within(
                 outcome: leaf.outcome.name().to_owned(),
                 detail: leaf.detail,
                 open_point: leaf.open_point,
-                open_points: leaf.open_points,
+                open_together: leaf.open_points,
                 certified: leaf.certified,
                 vacuous: leaf.vacuous,
                 claim_steps: leaf.claim_steps,
@@ -5195,40 +5202,42 @@ fn proof_open_points(leaves: &[ProofLeaf]) -> Vec<String> {
         .collect()
 }
 
-/// The parameters at which states of a search stopped at a step depending on them, taking no
-/// reading of them (`incomplete`, the search's incomplete entries whose cause is
-/// `open-point`; a stop open at several together names each), sorted and each once
-/// ([`SearchReport::open_points`]).
+/// Where states of a search stopped at a step depending on parameters, taking no reading of them
+/// (`incomplete`, the search's incomplete entries whose cause is `open-point`): the parameters
+/// some state stopped at alone, sorted and each once ([`SearchReport::open_points`]), and the
+/// sets of parameters some state stopped at together, each in the registry's row order as the
+/// stop names it, sorted and each once ([`SearchReport::open_together`]). A set is never spread
+/// into its parameters: a stop at P and Q together is no stop at P and none at Q.
 fn search_open_points(
     incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
-) -> Vec<String> {
-    incomplete
-        .iter()
-        .flat_map(|entry| match entry {
-            k_rust::backend::IncompleteSearchOutput::Indeterminate {
-                reason:
-                    k_rust::backend::SearchFailureOutput::OpenPoint {
-                        parameter,
-                        parameters,
-                        ..
-                    },
-                ..
-            }
-            | k_rust::backend::IncompleteSearchOutput::Simplification {
-                error:
-                    k_rust::backend::SearchFailureOutput::OpenPoint {
-                        parameter,
-                        parameters,
-                        ..
-                    },
-                ..
-            } => k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref()),
-            _ => Vec::new(),
-        })
-        .map(str::to_owned)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
+) -> (Vec<String>, Vec<Vec<String>>) {
+    let mut alone = BTreeSet::new();
+    let mut together = BTreeSet::new();
+    for entry in incomplete {
+        if let k_rust::backend::IncompleteSearchOutput::Indeterminate {
+            reason:
+                k_rust::backend::SearchFailureOutput::OpenPoint {
+                    parameter,
+                    parameters,
+                    ..
+                },
+            ..
+        }
+        | k_rust::backend::IncompleteSearchOutput::Simplification {
+            error:
+                k_rust::backend::SearchFailureOutput::OpenPoint {
+                    parameter,
+                    parameters,
+                    ..
+                },
+            ..
+        } = entry
+        {
+            alone.extend(parameter.iter().cloned());
+            together.extend(parameters.iter().cloned());
+        }
+    }
+    (alone.into_iter().collect(), together.into_iter().collect())
 }
 
 /// How one claim's proof is bounded and read ([`ProveOptions`]): its depth bound, and the

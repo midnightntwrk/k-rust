@@ -1748,6 +1748,7 @@ fn report_versions_follow_readings_and_open_points() {
             implementation_chosen_values: Vec::new(),
             readings,
             open_points,
+            open_together: Vec::new(),
             reading_mode,
         }
     };
@@ -1805,6 +1806,109 @@ fn report_versions_follow_readings_and_open_points() {
     );
 }
 
+/// A search or proof stopped at a step open at several parameters together (built here: no run
+/// stops so yet) keeps the set whole and is of a version of its own; one each of whose stops is
+/// at one parameter keeps the readings version and its bytes. A search lists each set under
+/// `open_together` (in the registry's row order, sets sorted and each once) and its one-point
+/// stops alone under `open_points`; a proof leaf names its set under `open_together`, with no
+/// `open_point`, and the claim's `open_points` lists every parameter a leaf stopped at.
+#[test]
+fn a_stop_at_several_parameters_together_keeps_its_set_and_takes_its_version() {
+    use super::ReadingModeArg::Strict;
+    let (p, q) = ("overload-uncovered-arguments", "int-pow-negative");
+    let search = |open_points: Vec<String>, open_together: Vec<Vec<String>>| super::SearchReport {
+        complete: false,
+        solutions: Vec::new(),
+        log: Vec::new(),
+        implementation_chosen_values: Vec::new(),
+        readings: Vec::new(),
+        open_points,
+        open_together,
+        reading_mode: super::ReadingModeReport::of(Strict, &[], true),
+    };
+    let alone = search(vec![p.to_owned(), q.to_owned()], Vec::new());
+    assert_eq!(alone.schema(), super::SEARCH_REPORT_SCHEMA_READINGS);
+    assert!(
+        serde_json::to_value(&alone)
+            .unwrap()
+            .get("open_together")
+            .is_none()
+    );
+    let together = search(Vec::new(), vec![vec![p.to_owned(), q.to_owned()]]);
+    assert_eq!(together.schema(), super::SEARCH_REPORT_SCHEMA_OPEN_TOGETHER);
+    let document = serde_json::to_value(&together).unwrap();
+    assert!(document.get("open_points").is_none(), "{document}");
+    assert_eq!(document["open_together"], serde_json::json!([[p, q]]));
+
+    let leaf = |open_point: Option<&str>, open_together: Option<Vec<String>>| super::ProofLeaf {
+        state: super::Term::new(
+            k_rust::kore::ast::Pattern::Top {
+                sort: k_rust::kore::ast::Sort::Application {
+                    name: "SortS".into(),
+                    arguments: Vec::new(),
+                },
+            },
+            k_rust::kast::Term::Sequence(Vec::new()),
+        ),
+        depth: 1,
+        outcome: "indeterminate".to_owned(),
+        certified: false,
+        vacuous: false,
+        claim_steps: Vec::new(),
+        contradicted_total: None,
+        detail: None,
+        open_point: open_point.map(str::to_owned),
+        open_together,
+    };
+    let proof = |leaves: Vec<super::ProofLeaf>| {
+        let open_points = super::proof_open_points(&leaves);
+        super::ProofReport {
+            claim: "SPEC.c".into(),
+            modality: super::Modality::AllPath,
+            origin: None,
+            verdict: super::Verdict::Indeterminate,
+            trusted_claims: Vec::new(),
+            provided_hooks: None,
+            reading_mode: super::ReadingModeReport::of(Strict, &[], !open_points.is_empty()),
+            readings: Vec::new(),
+            leaves,
+            crash: None,
+            open_points,
+        }
+    };
+    let one = proof(vec![leaf(Some(p), None)]);
+    assert!(!one.stops_open_together());
+    assert_eq!(
+        super::prove_report_schema([&one]),
+        super::PROVE_REPORT_SCHEMA_READINGS
+    );
+    let joint = proof(vec![
+        leaf(Some(q), None),
+        leaf(None, Some(vec![p.to_owned(), q.to_owned()])),
+    ]);
+    assert!(joint.stops_open_together());
+    assert_eq!(
+        super::prove_report_schema([&one, &joint]),
+        super::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
+    );
+    assert_eq!(
+        super::ProofVersion::of(&one)
+            .join(super::ProofVersion::of(&joint))
+            .schema(),
+        super::PROVE_REPORT_SCHEMA_OPEN_TOGETHER
+    );
+    let document = serde_json::to_value(&joint).unwrap();
+    // The claim's list is sorted by name, each once.
+    assert_eq!(document["open_points"], serde_json::json!([q, p]));
+    assert_eq!(document["leaves"][0]["open_point"], q);
+    assert!(document["leaves"][0].get("open_together").is_none());
+    assert!(document["leaves"][1].get("open_point").is_none());
+    assert_eq!(
+        document["leaves"][1]["open_together"],
+        serde_json::json!([p, q])
+    );
+}
+
 /// A search whose states stopped at steps depending on two parameters on different branches,
 /// one of them on two states, reports both, sorted and each once; other incomplete entries
 /// name none.
@@ -1850,9 +1954,54 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
     ];
     assert_eq!(
         super::search_open_points(&incomplete),
-        ["mint-literal-out-of-range", "rule-with-two-priorities"]
+        (
+            vec![
+                "mint-literal-out-of-range".to_owned(),
+                "rule-with-two-priorities".to_owned()
+            ],
+            Vec::<Vec<String>>::new()
+        )
     );
-    assert!(super::search_open_points(&[IncompleteSearchOutput::ResultBound]).is_empty());
+    assert_eq!(
+        super::search_open_points(&[IncompleteSearchOutput::ResultBound]),
+        (Vec::new(), Vec::new())
+    );
+    // A state stopped at several parameters together keeps its set whole, beside the one-point
+    // stops: a stop at P and Q together is no stop at P and none at Q. Each set is as the stop
+    // names it, in the registry's row order; the sets are sorted and each once.
+    let together = |parameters: &[&str]| SearchFailureOutput::OpenPoint {
+        parameter: None,
+        parameters: Some(parameters.iter().map(|&name| name.to_owned()).collect()),
+        rule: None,
+        term: None,
+    };
+    let (p, q) = ("overload-uncovered-arguments", "int-pow-negative");
+    let joint = vec![
+        IncompleteSearchOutput::Indeterminate {
+            state: state(),
+            reason: together(&[p, q]),
+        },
+        IncompleteSearchOutput::Simplification {
+            state: state(),
+            error: open("rule-with-two-priorities"),
+        },
+        IncompleteSearchOutput::Indeterminate {
+            state: state(),
+            reason: together(&[p, q]),
+        },
+    ];
+    assert_eq!(
+        super::search_open_points(&joint),
+        (
+            vec!["rule-with-two-priorities".to_owned()],
+            vec![vec![p.to_owned(), q.to_owned()]]
+        )
+    );
+    // Only joint stops: no one-point stop, and the set (which makes the search's document name
+    // its reading mode, as a one-point stop does).
+    let (alone, sets) = super::search_open_points(&joint[..1]);
+    assert!(alone.is_empty());
+    assert_eq!(sets, [[p, q]]);
 }
 
 /// A builtin domain is the sort its hook names (`kk:t405-hook-attribute`, [ruling.kore] (3)):
