@@ -1925,11 +1925,15 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// are both positive (so finite and nonzero), and the real power f^g is the value of a datum D
 /// of that format: the application is D ([`exact_power`]). So `2.0 ^Float 3.0` is `8.0` and
 /// `3.0 ^Float 2.0` is `9.0`, in every format the backend reads exactly.
+/// kk:t826-float-pow-negative-base (settled) states it, by the same reading, at a negative base
+/// and an exponent whose value is a positive integer, f^g the product of g factors f, where that
+/// is the value of a datum: `-2.0 ^Float 3.0` is `-8.0` and `-2.0 ^Float 2.0` is `4.0`.
 ///
 /// Two operands of different formats are the open point float-arith-mixed-formats
 /// (kk:t145-float-arith-two-formats names `^Float`), read as [`mixed_formats`] says. Every other
-/// application is one t535 rules nothing of (its reason (5)) and no registry parameter names: a
-/// zero, negative, infinite or NaN operand, and a power that is the value of no datum of the
+/// application is one t535 and t826 rule nothing of (their reasons (5)) and no registry parameter
+/// names: a zero operand, a negative exponent, a negative base at an exponent that is no integer
+/// (`-4.0 ^Float 0.5`), an infinite or NaN operand, and a power that is the value of no datum of the
 /// format (irrational, as `2.0 ^Float 0.5`; with more significant bits than the format holds, as
 /// `3.0 ^Float 40.0`; beyond the format's range, as `2.0 ^Float 2000.0`). The backend has no
 /// evaluator there and answers `NotImplemented`: the application is left unevaluated, its
@@ -1953,8 +1957,11 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 }
 
 /// The datum of the operands' format whose value is the real power f^g of `base`'s value f to
-/// `exponent`'s value g, where both are of one format, f > 0, g > 0 and such a datum exists
-/// (kk:t535-float-pow-exact (3)); `None` everywhere else, t535's open cases. Decided by exact
+/// `exponent`'s value g, where both are of one format, g > 0, such a datum exists, and either
+/// f > 0 (kk:t535-float-pow-exact (3)) or f < 0 and g is an integer, f^g then the product of g
+/// factors f (kk:t826-float-pow-negative-base (2), (3)); `None` everywhere else, the cases those
+/// entries leave open (a zero operand, a negative exponent, a negative base at an exponent that
+/// is no integer, an infinite or NaN operand). Decided by exact
 /// arithmetic on the two values, never by a rounded power: a rounded power is a datum near f^g
 /// at every operand, and the text names a datum only where f^g is its value.
 ///
@@ -1987,7 +1994,12 @@ fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
     else {
         return None;
     };
-    if base.negative || exponent.negative || base.format != exponent.format {
+    if exponent.negative || base.format != exponent.format {
+        return None;
+    }
+    // A negative base is ruled only at an integer exponent (kk:t826-float-pow-negative-base); at
+    // b < 0 the exponent is no integer, which t826 (5) leaves unruled.
+    if base.negative && b.is_negative() {
         return None;
     }
     let (w, c, n) = if b.is_negative() {
@@ -2024,6 +2036,8 @@ fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
         }
         w.pow(u32::try_from(n).ok()?)
     };
+    // The product of n factors f is negative exactly where f is and n is odd.
+    let negative = base.negative && n.bit(0);
     let scale = (c * BigInt::from(n))
         .to_i64()
         .filter(|scale| scale.unsigned_abs() <= MAX_FLOAT_CANONICAL_BITS)?;
@@ -2033,13 +2047,14 @@ fn exact_power(base: &FloatValue, exponent: &FloatValue) -> Option<FloatValue> {
     } else {
         (significand.clone(), one << scale.unsigned_abs())
     };
-    let Ok(Rounding::Value(datum)) = round_to_format(false, numerator, denominator, &base.format)
+    let Ok(Rounding::Value(datum)) =
+        round_to_format(negative, numerator, denominator, &base.format)
     else {
         return None;
     };
     let power = FloatValue {
         format: base.format.clone(),
-        negative: false,
+        negative,
         magnitude: FloatMagnitude::Finite {
             significand,
             quantum: BigInt::from(scale),
@@ -3810,10 +3825,63 @@ mod tests {
         }
     }
 
-    /// Every case kk:t535-float-pow-exact leaves open (its reason (5)), which no registry
-    /// parameter names: the backend has no evaluator there, and leaves the application
-    /// unevaluated, `NotImplemented`, reading nothing. A zero, negative, infinite or NaN operand;
-    /// a power that is the value of no datum: irrational (`2.0 ^Float 0.5`, `8.0 ^Float 0.25`),
+    /// kk:t826-float-pow-negative-base's points: at a negative base and an exponent whose value
+    /// is a positive integer, the power is the product of that many factors of the base, and
+    /// where it is a datum's value that datum is the application's value, negative at an odd
+    /// exponent (`-2.0 ^Float 3.0` is `-8.0`, the final `c(-8.0p53x11)` of control c1565) and
+    /// positive at an even one; in binary64, binary32 and p113x15, reading no open point. The
+    /// contrast pins the cause of t826's open case: `-4.0 ^Float 0.5` is left unevaluated while
+    /// `-4.0 ^Float 2.0` is `16.0` and `4.0 ^Float 0.5` is `2.0`, so only the negative base at an
+    /// exponent that is no integer is declined, not the base or the exponent alone.
+    #[test]
+    fn power_at_a_negative_base_and_integer_exponent_is_the_exact_datum() {
+        let points = [
+            ("-2.0", "3.0", "-8.0"),
+            ("-2.0", "2.0", "4.0"),
+            ("-3.0", "3.0", "-27.0"),
+            ("-0.5", "3.0", "-0.125"),
+            ("-1.0", "1.0e300", "1.0"),
+            ("-1.5", "1.0", "-1.5"),
+        ];
+        for suffix in ["", "f", "p113x15"] {
+            for (base, exponent, power) in points {
+                if suffix == "f" && exponent == "1.0e300" {
+                    continue;
+                }
+                let (base, exponent, power) = (
+                    format!("{base}{suffix}"),
+                    format!("{exponent}{suffix}"),
+                    format!("{power}{suffix}"),
+                );
+                assert_eq!(
+                    evaluate("FLOAT.pow", &[float(&base), float(&exponent)]),
+                    Ok(datum(&power)),
+                    "{base} ^Float {exponent}"
+                );
+                assert_reads_no_mixed_formats("FLOAT.pow", &base, &exponent);
+            }
+        }
+        for (base, exponent, power) in [("-4.0", "2.0", "16.0"), ("4.0", "0.5", "2.0")] {
+            assert_eq!(
+                evaluate("FLOAT.pow", &[float(base), float(exponent)]),
+                Ok(datum(power)),
+                "{base} ^Float {exponent}"
+            );
+        }
+        assert_eq!(
+            evaluate("FLOAT.pow", &[float("-4.0"), float("0.5")]),
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::NotImplemented
+            ))
+        );
+    }
+
+    /// Every case kk:t535-float-pow-exact and kk:t826-float-pow-negative-base leave open (their
+    /// reasons (5)), which no registry parameter names: the backend has no evaluator there, and
+    /// leaves the application unevaluated, `NotImplemented`, reading nothing. A zero operand, a
+    /// negative exponent (at either sign of base), a negative base at an exponent that is no
+    /// integer, an infinite or NaN operand; a power that is the value of no datum, at either sign
+    /// of base: irrational (`2.0 ^Float 0.5`, `8.0 ^Float 0.25`),
     /// of more significant bits than the format holds (3^34 needs 54, `1.5 ^Float 100.0`), beyond
     /// the largest finite value (`2.0 ^Float 1024.0`, `2.0 ^Float 1.0e300`) or below the least
     /// subnormal (`0.5 ^Float 1075.0`). A rounded power names a datum at every one of these; the
@@ -3825,10 +3893,15 @@ mod tests {
             ("-0.0", "2.0"),
             ("2.0", "0.0"),
             ("2.0", "-0.0"),
-            ("-2.0", "2.0"),
+            ("-2.0", "0.0"),
             ("2.0", "-1.0"),
+            ("-2.0", "-1.0"),
             ("-8.0", "0.5"),
+            ("-4.0", "0.5"),
+            ("-3.0", "34.0"),
+            ("-2.0", "1024.0"),
             ("Infinity", "2.0"),
+            ("-Infinity", "3.0"),
             ("2.0", "Infinity"),
             ("NaN", "1.0"),
             ("1.0", "NaN"),
