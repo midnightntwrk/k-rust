@@ -884,7 +884,9 @@ t471-round-trip-nan-some-nan-taken = ["hooks"]
 t725-nan-builtin-total-taken = ["hooks"]
 # FLOATROUND: t725's unnamed and t532's irrational-angle rest, read through the text's declaration as
 # FLOATNAN4 and FLOATNAN3/H2NONE2 read them, against the decided nearest-even.
-# (t725-total-builtin-total-taken is retired, FLOATROUND2: MUTATIONS.toml's note beside t725-unnamed-taken.)
+# t725-total-builtin-total-taken: t725's unnamed with existence read from K's declaration whatever
+# the text declares (retired by FLOATROUND2, restored by COLAND1; killed by value at c4266).
+t725-total-builtin-total-taken = ["defaults"]
 t725-unnamed-taken = ["defaults"]
 t532-irrational-angle-rest-taken = ["defaults"]
 # FLOATROUND2 (c4271): an unnamed-datum NaN result (hNaNAny) read by isNaN as unnamed, against isNaN's

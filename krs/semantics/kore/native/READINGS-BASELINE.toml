@@ -428,7 +428,8 @@ strict = false
 # answers by rule t725-nonzero-rounding-unread, the decided nearest-even, whose datum kore.k cannot
 # compute, so KK-WAVE0-S2-FLOAT-POINT-UNREAD (DEFAULTS row float-exp-sin-cos-atan-rounding). The
 # mutant t725-unnamed-taken (the declaration's answer back, hDeclSilent) is killed by value at
-# c4266-c4269 and c3938 ({d} against rest's conditioned final).
+# c4266-c4269 and c3938 ({d} against rest's conditioned final); t725-total-builtin-total-taken
+# (unnamed with existence read from K's declaration, hUnnamed) at c4266-c4269.
 "kk:t725-float-exp-sin-cos-atan#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t725-float-exp-sin-cos-atan#unnamed" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t727-float-sign#rest" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }

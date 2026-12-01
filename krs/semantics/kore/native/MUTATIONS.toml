@@ -5817,26 +5817,13 @@ misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at binary64's NaN
   find = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hDeclSilent'''
   replace = '''rule [t725-nan-declared]: fTot(_, fNaN(_, _)) => hUnnamed'''
 
-# t725-total-builtin-total-taken is retired (FLOATROUND2, 2026-12-02). Its edit made rule
-#   t725-nonzero-rounding-unread (before FLOATROUND, t725-total-declared) answer hUnnamed: exp, sin,
-#   cos and atan at a finite nonzero datum the unnamed application whatever the evaluated text
-#   declares, K's declaration (total) read in place of the text's own. Its premise was FLOATNAN4's
-#   (k-rust-a8's ruling (1) of 2026-12-01): no sentence names which Float the result is, so the
-#   text's own one-value fact decides between one unnamed value and t468's rest, and the mutant took
-#   K's fact instead. a8's FLOAT-rounding ruling of 2026-12-02 02:00 supersedes that premise at every
-#   finite nonzero operand: the value is the datum nearest the real value (decided nearest-even,
-#   registry parameter float-exp-sin-cos-atan-rounding), whatever either declaration says, so the
-#   question it took a side on (which declaration's one-value fact decides an unnamed value) no
-#   longer arises at the point. Its reading against the decided default is t725's unnamed, which
-#   t725-unnamed-taken takes through the text's own declaration (hDeclSilent). The two answer the
-#   same wherever the text writes the functional axiom (c4266-c4269: hDeclSilent is the unnamed
-#   application there; at c4266 both answer {c(ex(1.0))}, killed by value) and part only at a text
-#   that declares exp not total, c3938, where this edit gives {d}, which is c3938's end (e rounded is
-#   a datum, so c(ex(1.0)) => d applies), and t725-unnamed-taken rest's conditioned final, which
-#   differs (FLOATROUND2: krust 48414cea98 krun of each edit's own kcompile, desktop, answer.ts
-#   --expect). So the two do not answer alike on every control: this edit is the weaker one, killed
-#   only where the text writes the functional axiom, and it is retired on the superseded premise,
-#   not as equivalent to t725-unnamed-taken.
+[[mutation]]
+id = "t725-total-builtin-total-taken"
+misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at a finite nonzero datum are the unnamed application whatever the evaluated text declares: kk:t725-float-exp-sin-cos-atan's reading unnamed at its point (4), with the one value's existence read from K's declaration (total, domains.md:1613-1620) rather than from the text's own, against the decided nearest-even (registry parameter float-exp-sin-cos-atan-rounding; k-rust-a8's ruling of 2026-12-02, FLOATROUND: rounding a computed irrational result is one question across FLOAT): the value is the datum nearest the real value, as at logFloat(2.0). K's declaration is a sentence about the K production; an unnamed value at a KORE symbol needs an existence basis that reaches the text, here basis (e), function{}() together with total{}() written on the text's declaration (k-rust-a8's ruling of 2026-12-02 05:00, kk:t465), which this edit does not ask for. (Retired by FLOATROUND2 on FLOATNAN4's premise, superseded; restored by COLAND1, 2026-12-02: the edit differs from the end value against value, so it is neither retired nor Unknown.) The edit is at the rule t725-nonzero-rounding-unread (kore.k, fTotAt). native/controls/c4266-floatround-exp-one kills it by value: ex declared total, the end the datum nearest e, {c(2.718281828459045090795598298427648842334747314453125p53x11)}; taken, {c(ex(1.0p53x11))}, the application standing for a value none names (kore.k itself answers KK-WAVE0-S2-FLOAT-POINT-UNREAD there, waived); c4267-c4269 likewise at sin, cos and atan. Where the text declares exp not total (native/controls/c3938-floatnan4-exp-number-not-total) it answers {d}, c3938's end: nearest-even gives the value whatever the declaration says, so the existence half of the reading has no effect at this point; at a NaN, where no rounding row decides, the same reading is t725-nan-builtin-total-taken's, killed by value at native/controls/c3936-floatnan3-exp-nan-not-total (COLAND1: krust 48414cea98 krun of the mutant's own kcompile over the batch's merged kore.k, desktop, answer.ts --expect: differs at c4266, equal at c3938) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hTicket(ticketFloatPointUnread())'''
+  replace = '''rule [t725-nonzero-rounding-unread]: fTotAt(_, false, _) => hUnnamed'''
 
 [[mutation]]
 id = "t725-unnamed-taken"

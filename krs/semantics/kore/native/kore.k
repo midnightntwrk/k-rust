@@ -20306,8 +20306,9 @@ module KORE-NATIVE
   // registry parameter float-exp-sin-cos-atan-rounding, decided nearest-even). Alternatives: t725's
   // reading unnamed, read through the text's own declaration as FLOATNAN4 did (hDeclSilent: the
   // unnamed application where the text writes the functional axiom, t468's rest where it writes none),
-  // t725-unnamed-taken. (Unnamed read from K's declaration whatever the text declares,
-  // t725-total-builtin-total-taken, is retired: its FLOATNAN4 premise is superseded here, MUTATIONS.toml.)
+  // t725-unnamed-taken; unnamed with its existence read from K's declaration whatever the text
+  // declares (no basis that reaches the text, k-rust-a8's ruling of 2026-12-02 05:00),
+  // t725-total-builtin-total-taken.
   //   At a NaN the value is no datum and no rounding applies (its (5)), so no sentence states a value
   // and t725 reads one value there from K's declaration, total. The text kore.k evaluates may declare
   // the symbol otherwise, and its own declaration is what constrains the application (k-rust-a8's
