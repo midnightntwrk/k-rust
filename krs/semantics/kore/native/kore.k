@@ -2219,21 +2219,88 @@ module KORE-NATIVE
   // it also reads \equals(E, true) with E a predicate at Bool (reqAtBool), t307's point, judged by
   // the registry's decided default (section 5, rule t307-req-predicate-default). Since SIDE1 it also
   // reads \ceil of such a term (rule t234-lhs-ceil-read), and since SIDE2 every predicate predRead
-  // reads (rule t234-lhs-pred-read).
+  // reads (rule t234-lhs-pred-read), and a predicate conjunct inside the term part, taken out of it
+  // and added to the requires (rule t234-lhs-inner-pred-hoisted).
   syntax Req ::= "noReq"          [symbol(noReq)]
                | req(KorePattern) [symbol(req)]
   syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
   syntax Req ::= lhsReq(KorePattern) [function, total, symbol(lhsReq)]
-  rule lhsTerm(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) )) => P
+  rule lhsTerm(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) )) => cutTerm(P)
     requires isPred(Q) andBool notBool isPred(P)
-  rule lhsTerm(\and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => P
+  rule lhsTerm(\and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => cutTerm(P)
     requires isPred(Q) andBool notBool isPred(P)
-  rule lhsTerm(P:KorePattern) => P [owise]
-  rule lhsReq(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) )) => req(Q)
+  rule lhsTerm(P:KorePattern) => cutTerm(P) [owise]
+  rule lhsReq(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) )) => reqsIn(P, req(Q))
     requires isPred(Q) andBool notBool isPred(P)
-  rule lhsReq(\and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => req(Q)
+  rule lhsReq(\and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => reqsIn(P, req(Q))
     requires isPred(Q) andBool notBool isPred(P)
-  rule lhsReq(_) => noReq [owise]
+  rule lhsReq(P:KorePattern) => reqsIn(P, noReq) [owise]
+
+  // A predicate conjunct inside the term part (SIDE2 slice 2b): \and{S}(t, Q) at an argument position
+  // under applications, or under another such conjunction, Q a predicate other than \top and t no
+  // predicate, as kompile writes #Ceil(go(X)) and {X #Equals 1} beside a term inside the cells
+  // (kk:t234-lhs-and-pred [ruling.kore]). The left side C[\and{S}(t, Q)], C a context of applications,
+  // is the cut C[Z] with Z in \and{S}(t, Q), and Z is in \and{S}(t, Q) exactly where Z is in t and Q
+  // holds (t234 [ruling] (5); kk:t233-rule-conn-cut [ruling] (1)): a symbol's application to the empty
+  // set is empty. So the left side denotes what C[t] denotes where Q holds and nothing where it does
+  // not: Q is a conjunct of the requires, beside the top one (t234 (1)). cutTerm is the term part with
+  // each such Q taken out; reqsIn the requires with each added (addPred), left to right after the top
+  // one. A predicate holds at a valuation or not whatever its sort (t746 (1), t745 (2)), so predAt
+  // writes the requires so far at the sort of the conjunction it is joined at. Only applications and
+  // two-operand conjunctions are walked: under \not, \or or a binder the cut does not reduce so
+  // (kk:t126-rule-lhs-not, kk:t122-rule-lhs-exists). A \top operand is left where it is, read as the
+  // whole carrier (rule t124-lhs-top-read). A left side with none has the term part and requires it
+  // had.
+  syntax KorePattern  ::= cutTerm(KorePattern)                                          [function, total, symbol(cutTerm)]
+                        | cutAnd(Bool, Bool, KoreSort, KorePattern, KorePattern)        [function, total, symbol(cutAnd)]
+                        | predAt(KoreSort, KorePattern)                                 [function, total, symbol(predAt)]
+  syntax KorePatterns ::= cutAll(KorePatterns)                                          [function, total, symbol(cutAll)]
+                        | predAtAll(KoreSort, KorePatterns)                             [function, total, symbol(predAtAll)]
+  syntax Req ::= reqsIn(KorePattern, Req)                                               [function, total, symbol(reqsIn)]
+               | reqsAnd(Bool, Bool, KoreSort, KorePattern, KorePattern, Req)           [function, total, symbol(reqsAnd)]
+               | reqsAll(KorePatterns, Req)                                             [function, total, symbol(reqsAll)]
+               | addPred(Req, KoreSort, KorePattern)                                    [function, total, symbol(addPred)]
+               | joinReq(Req, KoreSort, KorePattern)                                    [function, total, symbol(joinReq)]
+  syntax Bool ::= cutPred(KorePattern) [function, total, symbol(cutPred)]
+  rule cutPred(\top { _:KoreSort } ( )) => false
+  rule cutPred(P:KorePattern) => isPred(P) [owise]
+  rule cutTerm(\and { S:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
+    => cutAnd(cutPred(B) andBool notBool isPred(A), cutPred(A) andBool notBool isPred(B), S, A, B)
+  rule cutTerm(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, cutAll(Ps))
+  rule cutTerm(P:KorePattern) => P [owise]
+  rule cutAnd(true, _, _, A:KorePattern, _) => cutTerm(A)
+  rule cutAnd(false, true, _, _, B:KorePattern) => cutTerm(B)
+  rule cutAnd(false, false, S:KoreSort, A:KorePattern, B:KorePattern) => \and { S } ( `kore'Patterns`(cutTerm(A), `kore'Patterns`(cutTerm(B), .KorePatterns)) )
+  rule cutAll(.KorePatterns) => .KorePatterns
+  rule cutAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(cutTerm(P), cutAll(Ps))
+  rule reqsIn(\and { S:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ), R)
+    => reqsAnd(cutPred(B) andBool notBool isPred(A), cutPred(A) andBool notBool isPred(B), S, A, B, R)
+  rule reqsIn(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), R) => reqsAll(Ps, R)
+  rule reqsIn(_, R) => R [owise]
+  rule reqsAnd(true, _, S:KoreSort, A:KorePattern, B:KorePattern, R) => reqsIn(A, addPred(R, S, B))
+  rule reqsAnd(false, true, S:KoreSort, A:KorePattern, B:KorePattern, R) => reqsIn(B, addPred(R, S, A))
+  rule reqsAnd(false, false, _, A:KorePattern, B:KorePattern, R) => reqsIn(B, reqsIn(A, R))
+  rule reqsAll(.KorePatterns, R) => R
+  rule reqsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), R) => reqsAll(Ps, reqsIn(P, R))
+  rule [t234-lhs-inner-pred-hoisted]: addPred(R, S:KoreSort, Q:KorePattern) => joinReq(R, S, Q)
+  rule joinReq(noReq, _, Q:KorePattern) => req(Q)
+  rule joinReq(req(A:KorePattern), S:KoreSort, Q:KorePattern) => req(\and { S } ( `kore'Patterns`(predAt(S, A), `kore'Patterns`(Q, .KorePatterns)) ))
+  rule predAt(S:KoreSort, \top { _:KoreSort } ( )) => \top { S } ( )
+  rule predAt(S:KoreSort, \bottom { _:KoreSort } ( )) => \bottom { S } ( )
+  rule predAt(S:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => \and { S } ( predAtAll(S, Ps) )
+  rule predAt(S:KoreSort, \or { _:KoreSort } ( Ps:KorePatterns )) => \or { S } ( predAtAll(S, Ps) )
+  rule predAt(S:KoreSort, \not { _:KoreSort } ( P:KorePattern )) => \not { S } ( predAt(S, P) )
+  rule predAt(S:KoreSort, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => \implies { S } ( predAt(S, P) , predAt(S, Q) )
+  rule predAt(S:KoreSort, \iff { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => \iff { S } ( predAt(S, P) , predAt(S, Q) )
+  rule predAt(S:KoreSort, \equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => \equals { S1 , S } ( A , B )
+  rule predAt(S:KoreSort, \in { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => \in { S1 , S } ( A , B )
+  rule predAt(S:KoreSort, \ceil { S1:KoreSort , _:KoreSort } ( A:KorePattern )) => \ceil { S1 , S } ( A )
+  rule predAt(S:KoreSort, \floor { S1:KoreSort , _:KoreSort } ( P:KorePattern )) => \floor { S1 , S } ( P )
+  rule predAt(S:KoreSort, \exists { _:KoreSort } ( V:KoreElemVar , B:KorePattern )) => \exists { S } ( V , predAt(S, B) )
+  rule predAt(S:KoreSort, \forall { _:KoreSort } ( V:KoreElemVar , B:KorePattern )) => \forall { S } ( V , predAt(S, B) )
+  rule predAt(_, P:KorePattern) => P [owise]   // no predicate: none reaches it (reqsAnd adds predicates only)
+  rule predAtAll(_, .KorePatterns) => .KorePatterns
+  rule predAtAll(S:KoreSort, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(predAt(S, P), predAtAll(S, Ps))
   syntax Bool ::= reqRead(Map, Map, Req, KorePattern) [function, total, symbol(reqRead)]   // the requires, the term part
                 | eqReqRead(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqRead)]   // reqAtBool's verdict, .., the \equals, the term part
   rule reqRead(_, _, noReq, _) => true

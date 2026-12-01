@@ -3727,6 +3727,14 @@ misunderstanding = "A sort's carrier is read as possibly empty, so a quantifier 
   replace = '''rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
     => #if `kore'ElemVar`(X, S) in freeVars(B, .Set) #then jdOf(conj(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), conjOf(B))) #else jFails #fi'''
 
+[[mutation]]
+id = "t234-lhs-inner-pred-ignored-taken"
+misunderstanding = "A predicate conjunct inside a left side's term part, \\and{S}(t, Q) under applications with Q a predicate (kompile's form of #Ceil(go(X)) beside go(X) inside the cells, kk:t234-lhs-and-pred [ruling.kore]), is read as holding at every valuation: the rule applies wherever the term part matches. Against kk:t234-lhs-and-pred [ruling] (1) and (5) and kk:t233-rule-conn-cut [ruling] (1): the left side C[\\and{S}(t, Q)] is the cut C[Z] with Z in t where Q holds, so it denotes C[t] where Q holds and nothing where it does not. The edit is at the labelled rule t234-lhs-inner-pred-hoisted (kore.k section 2, addPred), which adds such a Q to the requires; taken, Q is dropped and only the cut term is kept. native/controls/c3067-kdside2-t234-inner-ceil-undefined kills it (w(go(0)) with r1 = w(\\and(go(X), \\ceil(1 /Int X))) => b beside w(go(X)) => c [priority(60)]: {c}; taken, {b}); c3066-kdside2-t234-inner-ceil-defined does not move (w(go(1)): the \\ceil holds, {b} under both) [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t234-lhs-inner-pred-hoisted]: addPred(R, S:KoreSort, Q:KorePattern) => joinReq(R, S, Q)'''
+  replace = '''rule [t234-lhs-inner-pred-hoisted]: addPred(R, _:KoreSort, _:KorePattern) => R'''
+
 # --- KDBYTES5: the BYTES MInt variants and the codecs (kore.k BYTESSLICE)
 
 [[mutation]]
