@@ -540,9 +540,9 @@ pub struct TranslationState {
     /// The readings owed by the applications a [`Occurrences::Shared`] translation named by
     /// identity (`Self::note_occurrence`), asked only where a verdict rests on that naming.
     shared_owed: crate::term::ConstructorCountAsks,
-    /// The constant of each occurrence an [`Occurrences::Fresh`] translation named, with its
-    /// sort, declared beside the mappings.
-    occurrence_constants: Vec<(Sort, String)>,
+    /// The constant of each occurrence an [`Occurrences::Fresh`] translation named, declared
+    /// beside the mappings with the apartness of their heads (`Self::occurrence_declarations`).
+    occurrence_constants: Vec<OccurrenceConstant>,
     /// An [`Occurrences::Fresh`] translation met an occurrence under a binder that mentions a
     /// bound variable, which no constant reads: the query is not posed.
     unread_occurrence: bool,
@@ -579,6 +579,20 @@ pub(crate) enum Occurrences {
         )
     )]
     Fresh,
+}
+
+/// The constant an [`Occurrences::Fresh`] translation gives one occurrence: a free SMT constant
+/// of the occurrence's sort, which the solver may make equal to another occurrence's or not, so
+/// two occurrences of one constructor term may be one element or two (never a fixed index, which
+/// would state them two). Where the occurrence is an application of a free constructor
+/// (`HeadRole::FreeConstructor`), `head` is that constructor, and the constant is apart from
+/// another occurrence's of a different free constructor where the ground of their distinctness
+/// is no reading (`TranslationState::occurrence_declarations`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct OccurrenceConstant {
+    sort: Sort,
+    name: String,
+    head: Option<Arc<crate::term::Symbol>>,
 }
 
 impl Default for TranslationState {
@@ -1112,7 +1126,7 @@ impl TranslationState {
     pub fn translate_term(&mut self, term: &Term) -> Result<SExpr, TranslationError> {
         // A value memoized for a term holding an occurrence named afresh would name a later
         // occurrence as the first one (`Occurrences::Fresh`): each is translated anew.
-        if self.occurrences == Occurrences::Fresh && !self.owed_within(term).owes_nothing() {
+        if self.names_afresh(term) {
             return self.translate_term_node(term);
         }
         if self.congruence.is_none()
@@ -1699,6 +1713,15 @@ impl TranslationState {
         &mut self,
         predicate: &Predicate,
     ) -> Result<SExpr, TranslationError> {
+        // `\equals(φ, φ)` is `\top` for every pattern φ: equality is set equality, and a
+        // pattern denotes one set, whether it is empty, one element or several. It is read
+        // before its sides are named, so it rests on no reading of how many elements they
+        // denote (`Occurrences`), and names no occurrence of them in either translation.
+        if let Predicate::Equals(left, right) = predicate
+            && left == right
+        {
+            return Ok(SExpr::atom("true"));
+        }
         let word = if self.bound_variables.is_empty() {
             self.word_predicates.get(predicate).cloned()
         } else {
@@ -2042,6 +2065,13 @@ impl TranslationState {
         SExpr::atom(name)
     }
 
+    /// Whether an [`Occurrences::Fresh`] translation names an occurrence of `term` apart from
+    /// its other occurrences: `term` holds an application whose at most one value rests on a
+    /// constructor reading (`Self::owed_within`).
+    fn names_afresh(&mut self, term: &Term) -> bool {
+        self.occurrences == Occurrences::Fresh && !self.owed_within(term).owes_nothing()
+    }
+
     /// The readings owed by the applications in `term` whose at most one value rests on a
     /// constructor reading (`SymbolAttributes::one_value_rests_on_constructor_reading`).
     fn owed_within(&mut self, term: &Term) -> crate::term::ConstructorCountAsks {
@@ -2108,10 +2138,63 @@ impl TranslationState {
                     self.unread_occurrence = true;
                 }
                 let name = self.fresh_name();
-                self.occurrence_constants.push((term.sort(), name.clone()));
+                let head = match term.kind() {
+                    TermKind::Application { symbol, .. }
+                        if symbol.attributes.head_role() == HeadRole::FreeConstructor =>
+                    {
+                        Some(symbol.clone())
+                    }
+                    _ => None,
+                };
+                self.occurrence_constants.push(OccurrenceConstant {
+                    sort: term.sort(),
+                    name: name.clone(),
+                    head,
+                });
                 Some(SExpr::atom(name))
             }
         }
+    }
+
+    /// The declarations of the constants an [`Occurrences::Fresh`] translation named
+    /// ([`OccurrenceConstant`]), and the apartness of two of a sort whose occurrences are
+    /// applications of two different free constructors. kk:t396-ctor-attribute-alone (4) states
+    /// that no element is both a c-term and a d-term, so whichever element each occurrence
+    /// denotes, the two differ. That is asserted only where the ground of the distinctness is no
+    /// reading (`ConstructorGround::WrittenAxiom` or `ReadingFree`): a pair apart by
+    /// `constructor{}()`'s reading alone (`AttributeOnly`) is left unrelated, so the query rests
+    /// on no reading. Two occurrences of one constructor are left unrelated too: they may be one
+    /// element or two.
+    fn occurrence_declarations(&mut self) -> Result<Vec<String>, TranslationError> {
+        use crate::term::head::ConstructorGround;
+        let mut declarations = Vec::with_capacity(self.occurrence_constants.len());
+        for occurrence in self.occurrence_constants.clone() {
+            declarations.push(format!(
+                "(declare-const {} {})",
+                occurrence.name,
+                self.smt_sort(&occurrence.sort)?
+            ));
+        }
+        for (index, left) in self.occurrence_constants.iter().enumerate() {
+            let Some(left_head) = &left.head else {
+                continue;
+            };
+            for right in &self.occurrence_constants[index + 1..] {
+                let Some(right_head) = &right.head else {
+                    continue;
+                };
+                if left.sort != right.sort || left_head.name == right_head.name {
+                    continue;
+                }
+                if matches!(
+                    ConstructorGround::of_differing_root_symbols(Some(left_head), Some(right_head)),
+                    Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree)
+                ) {
+                    declarations.push(format!("(assert (distinct {} {}))", left.name, right.name));
+                }
+            }
+        }
+        Ok(declarations)
     }
 
     /// A Boolean constant that stands for a predicate without an SMT translation; it forgets
@@ -2238,9 +2321,7 @@ impl TranslationState {
                 declarations.push(format!("(assert (>= {name} 0))"));
             }
         }
-        for (sort, name) in self.occurrence_constants.clone() {
-            declarations.push(format!("(declare-const {name} {})", self.smt_sort(&sort)?));
-        }
+        declarations.extend(self.occurrence_declarations()?);
         for (_, name) in &self.predicate_mappings {
             declarations.push(format!("(declare-const {name} Bool)"));
         }

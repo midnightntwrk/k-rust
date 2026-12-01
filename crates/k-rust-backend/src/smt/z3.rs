@@ -1534,11 +1534,29 @@ impl Z3Solver {
             .cloned()
             .chain(predicates.iter().flat_map(Predicate::free_variables))
             .collect::<BTreeSet<_>>();
-        let query = match self.prelude.query(predicates, substitution, &[], false)? {
-            Ok(query) => query,
-            Err(error) => return Ok(Err(error.into())),
+        // An `Unsat` is a refutation and may rest on a constructor term's one value, as in
+        // `is_sat` (`by_occurrence`). The query naming each occurrence apart is approximate, so
+        // its model is no K valuation: where it is satisfiable the answer is `Unknown`.
+        let model = |occurrences| -> Stoppable<Result<(ModelResult, _), SmtError>> {
+            let query = match self.prelude.query_naming(
+                predicates,
+                substitution,
+                &[],
+                false,
+                occurrences,
+            )? {
+                Ok(query) => query,
+                Err(error) => return Ok(Err(error.into())),
+            };
+            let answer = self.solve_model(&query, &variables)?;
+            Ok(answer.map(|answer| (answer, query.shared_owed())))
         };
-        self.solve_model(&query, &variables)
+        by_occurrence(
+            model(Occurrences::Shared)?,
+            |answer| *answer == ModelResult::Unsat,
+            ModelResult::Unknown,
+            || model(Occurrences::Fresh),
+        )
     }
 }
 
@@ -1834,6 +1852,111 @@ mod tests {
             Ok(Ok(Validity::Valid))
         );
         assert_eq!(strict.opened(), None);
+    }
+
+    /// `\equals(φ, φ)` is `\top` whatever φ denotes, so `\equals(c(), c())` and
+    /// `\equals(p(c()), p(c()))` are valid in a strict run asking nothing (ruling a8 (a)). The
+    /// contrast differs only in the cause: `p(c()) = true` under the known `p(c()) = true` reads
+    /// two occurrences of `c()`, which may be two elements, so it is contingent there and the
+    /// run stops at the count.
+    #[test]
+    fn an_equality_of_a_pattern_with_itself_is_valid_asking_no_count() {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        let definition = BackendDefinition::internalize(
+            &parse_definition(OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let s = Substitution::new();
+        for side in ["c{}()", "p{}(c{}())"] {
+            let side = term(&definition, side);
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(
+                solver.check_predicates(&[], &s, &[Predicate::Equals(side.clone(), side)]),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(strict.opened(), None);
+            assert!(strict.readings().is_empty());
+        }
+        let holds = Predicate::Equals(
+            term(&definition, "p{}(c{}())"),
+            term(&definition, r#"\dv{SortBool{}}("true")"#),
+        );
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(
+            solver.check_predicates(std::slice::from_ref(&holds), &s, &[holds.clone()]),
+            Ok(Ok(Validity::Contingent))
+        );
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        );
+    }
+
+    /// `c`, `d` and `e` are constructors no sentence states one value of; a written sentence
+    /// states `c` and `d` apart, and none states `e` apart from `c`.
+    const APART_OCCURRENCE_TEXT: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortS{} []
+            symbol c{}() : SortS{} [constructor{}()]
+            symbol d{}() : SortS{} [constructor{}()]
+            symbol e{}() : SortS{} [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(c{}(), d{}())) []
+        endmodule []"#;
+
+    /// The translation that names each occurrence apart (`Occurrences::Fresh`, ruling a8): two
+    /// occurrences of `c()` may be one element (`X = c() ∧ Y = c() ∧ X = Y` is satisfiable) or
+    /// two (`X = c() ∧ Y = c() ∧ ¬(X = Y)` is too), never an index that fixes either. An
+    /// occurrence of `c()` and one of `d()`, which a written sentence states apart, are apart
+    /// (`X = c() ∧ X = d()` is unsatisfiable); one of `c()` and one of `e()`, apart by
+    /// `constructor{}()`'s reading alone, are left unrelated (satisfiable), the contrast that
+    /// differs only in the written sentence.
+    #[test]
+    fn a_fresh_translation_lets_two_occurrences_coincide_and_keeps_written_apartness() {
+        let definition = BackendDefinition::internalize(
+            &parse_definition(APART_OCCURRENCE_TEXT).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let equals = |left: &str, right: &str| {
+            Predicate::Equals(term(&definition, left), term(&definition, right))
+        };
+        let fresh = |predicates: &[Predicate]| {
+            let query = solver
+                .prelude
+                .query_naming(
+                    predicates,
+                    &Substitution::new(),
+                    &[],
+                    false,
+                    Occurrences::Fresh,
+                )
+                .unwrap()
+                .unwrap();
+            solver.solve_query(&query, None).unwrap().unwrap()
+        };
+        let x_c = equals("X:SortS{}", "c{}()");
+        let y_c = equals("Y:SortS{}", "c{}()");
+        let same = equals("X:SortS{}", "Y:SortS{}");
+        assert_eq!(
+            fresh(&[x_c.clone(), y_c.clone(), same.clone()]),
+            Satisfiability::Sat
+        );
+        assert_eq!(
+            fresh(&[x_c.clone(), y_c, Predicate::Not(Arc::new(same))]),
+            Satisfiability::Sat
+        );
+        assert_eq!(
+            fresh(&[x_c.clone(), equals("X:SortS{}", "d{}()")]),
+            Satisfiability::Unsat
+        );
+        assert_eq!(
+            fresh(&[x_c, equals("X:SortS{}", "e{}()")]),
+            Satisfiability::Sat
+        );
     }
 
     /// HM-40a3: a typed answer reports the provided hooks its preparation read to every claim
