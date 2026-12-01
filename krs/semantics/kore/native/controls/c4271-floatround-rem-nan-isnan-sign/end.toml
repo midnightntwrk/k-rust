@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c4271-floatround-rem-nan-isnan-sign (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4271-FLOATROUND-REM-NAN-ISNAN-SIGN"
+argument = '''
+The text: c3934-floatnan3-rem-nan-operand's application rm(NaN, 3.0), rm hooked FLOAT.rem, function and
+not total, as K's text declares %Float (domains.md:1567); isn and sg hooked FLOAT.isNaN and FLOAT.sign,
+function and total with the functional axioms kompile writes, as K's text declares isNaN and signFloat;
+go => c(isn(rm(NaN, 3.0)), sg(rm(NaN, 3.0))), c a constructor of two Bool arguments with its one-value,
+apart, injectivity and no-junk axioms. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of rm(NaN, 3.0). kk:t809-float-rem-special-operands's point nan-operand, decided nan-operand-nan
+(registry parameter float-rem-nan-operand): a NaN of the operands' format, binary64, whose datum (sign
+and payload) no sentence names (c3934's end). What the row states of it is that it is a NaN of format
+binary64 (k-rust-a8, 2026-12-02, after e1's FLOATNAN-K-2: "is a NaN of format F" is a stated fact of an
+unnamed-datum NaN result).
+isn of it: isNaN is true at every NaN (domains.md:1541; kk:t141-float-thin-formats (4)), so true.
+sg of it: signFloat names the sign of the datum, which no sentence names here; sg is total (its
+functional axiom), so the application is one Bool none names, written as the application standing for
+it: sg(rm(NaN, 3.0p53x11)), the operands written as kore.k spells them (c3934's convention).
+The end under nan-operand-nan: {c(true, sg(rm(NaN, 3.0p53x11)))}, the pinned [default_end]. Under
+t809's other reading (no value) the c-term is undefined and the step blocks under t03's
+applied-blocks, as at c3934.
+The count of the c-term. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c, a
+symbol sentence at SortS with none of the attributes it excludes, and c carries functional{}() beside
+its written one-value axiom (the hooked rm, isn and sg are outside the test). Under t400's
+at-least-one that axiom keeps its at-least part alone, and under
+kk:t397-functional-attribute-alone's stated-laws-only the attribute adds no bound. Then two models of
+the text part the finals: in one, c(true, b), b the Bool sg(rm(NaN, 3.0)) denotes, is one element, and
+go's step reaches it alone; in the other it is two elements e1 and e2 (the injectivity, apartness and
+no-junk sentences hold of both), and go's step reaches each, so no pattern list gives the finals in
+every model (T400REGEN; as at native/controls/c1340-floatnan-rem-nan-probes, whose c has the same
+declaration). Under t400's one-value, or under t397's functional-axiom, which restores the bound
+(k-rust-a8's ruling of 2026-12-02 07:15), c(true, b) is one element in every model. So t397 and t400
+part the end only together, and both are in the open set.
+The strict block is open on t809, t03, t397 and t400: their readings give the ends above. Under the
+decided defaults (nan-operand-nan; applied-blocks, which this end then does not use; one-value and
+functional-axiom) it is the one below.
+What this control tells. A kore.k that left isNaN unread at the unnamed NaN would answer a ticket or
+the application isn(rm(NaN, 3.0p53x11)); one that named the sign would answer c(true, false) or
+c(true, true): each differs from the end by value.
+'''
+
+[[end]]
+open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("true"), Lblsg{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0p53x11"))))']
+defaults = { float-rem-nan-operand = "nan-operand-nan", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

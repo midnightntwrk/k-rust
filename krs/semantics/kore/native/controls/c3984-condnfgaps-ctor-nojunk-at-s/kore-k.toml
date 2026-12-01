@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3984-condnfgaps-ctor-nojunk-at-s.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. c3985's: sorts S and F; go, e and d : F -> S carrying constructor{}(), functional{}() and
+#   injective{}(); constants k and m of F carrying no attribute; the one-value axioms of go, e, every
+#   d-term, k and m; the apart axioms \not(\and(go, e)), \not(\and(go, d(X0))) and \not(\and(e, d(X0)));
+#   d's one-way axiom; and the rewrite axioms go => d(k) and d(m) => e; with one more sentence, the
+#   no-junk sentence at S, axiom{} \or{S}(go, e, \exists{S}(X0:F, d(X0)), \bottom{S}()) [constructor{}()].
+#   The start is go.
+#   The no-junk sentence states that every element of S is go's, e's or some d-term's (a disjunction
+#   denotes the union of what its disjuncts denote, introduction-to-matching-logic.tex:732-736,
+#   kk:t192-sort-no-constructor (3), settled). Both of c3985's models satisfy it: with F one element,
+#   S = {go, e, d(k)}; with F = {k, m} two, S = {go, e, d(k), d(m)}; in each every element of S is one of
+#   those terms'. So it decides neither whether k and m are one element nor anything else the step at
+#   d(k) reads, and the argument of c3985 holds unchanged: go steps to d(k), whether d(k) is d(m)'s
+#   element is a fact the theory does not state (kk:t423-unstated-fact-conditional-end (6)(ii)), and under
+#   kk:t400-ctor-functional's default one-value the end is c3985's conditioned list, d(k) cut by d(m),
+#   and e under \ceil(\and(d(m), d(k))); under at-least-one the strict end is open on t400 as there.
+#   What kore.k answers, and what that tells. kore.k reads no no-junk sentence. This one applies go, e and
+#   d, symbols of the split's terms, so it meets the fact's closure and stays in section 5b's gate's
+#   List, where rule [t423-condnf-unread] holds it as bearing: kore.k keeps the ticket,
+#   unsupported("KK-WAVE0-L3-UNSTATED") (FLOW.toml's waiver; it waits for the reading of no-junk
+#   sentences at the split's sort, L3COND). Had kore.k split here it would have answered this end (the
+#   split refuted as unsound beside such a sentence would answer another value). It answers neither, so
+#   the hypothesis that 5b splits wrongly beside a no-junk sentence at S is neither refuted nor
+#   confirmed here, only kept from a value.
+
+[inputs]
+DEF = { "$file" = "c3984-condnfgaps-ctor-nojunk-at-s.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3984-CONDNFGAPS-CTOR-NOJUNK-AT-S"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

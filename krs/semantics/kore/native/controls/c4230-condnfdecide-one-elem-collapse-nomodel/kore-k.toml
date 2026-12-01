@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4230-condnfdecide-one-elem-collapse-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel's text (c3570's run sorts and
+#   symbols without their no-junk sentences; sorts D and E; a constant a of D and constants e1 and e2 of E,
+#   carrying no attribute; f : D -> E carrying function{}(); the one-value axioms of a, e1 and e2; the
+#   sentence axiom{R} \equals{E, R}(f(inj{E, D}(X:E)), X:E); the apart axiom \not(\and(e1, e2)); the
+#   no-junk sentence axiom{} \or{D}(a, \bottom{D}()) [constructor{}()]; no subsort attribute). The start
+#   is ys(w), which the rewrite axiom ys(w) => q steps with no split.
+#   Under kk:t400-ctor-functional's one-value (the registry's default) the theory has no model. A
+#   disjunction denotes the union of what its disjuncts denote (introduction-to-matching-logic.tex:732-736,
+#   kk:t192-sort-no-constructor (3), settled) and an axiom holds in a model only where it denotes the whole
+#   carrier, so a's set is all of D; t400's test selects a (a symbol sentence, result sort not SortK, no
+#   excluded attribute), so under one-value its one-value axiom stands whole and D is one element d. The
+#   \equals sentence is no equation axiom by kk:t12-eq-priority-owise's classification (no \implies), so
+#   it is a sentence of the theory as written, true at every valuation: at X := x, f(inj{E, D}(x)) is {x}
+#   (tex:880-885). A symbol applied to the empty set denotes the empty set (tex:704-715, as
+#   kk:t399-inj-coherence-convention [ruling.kore] (5) reads it), so inj{E, D}(x) is a nonempty set of D's
+#   elements, {d}, and f(d) is {x}, at every x of E. e1 and e2 each have an element (their one-value
+#   axioms' at-least part) and share none (the apart axiom), so f(d) is {x1} and {x2} with x1 not x2: no
+#   interpretation of f satisfies the text. t399's convention adds sentences only along a written subsort
+#   pair, of which there is none ([ruling.kore] (3)-(4)), and adds sentences only, which give no model to
+#   sentences that have none. So the default end is nomodel, whatever the start. The entry that states
+#   it is kk:t836-written-facts-no-denotation: written facts (the \equals sentence at two valuations, the
+#   one-value sentences, the written apart axiom) demand at one application, f(d), two subsets, {x1} and
+#   {x2}, which no subset is (its reason (3), the construct; (4a'), the clauses are its instances, not its
+#   boundary; the apartness written; a written one-value sentence's at-most part at a symbol t400's test
+#   selects, a's, needed, so under one-value only). kk:t192-sort-no-constructor states only that a carrier
+#   is not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no
+#   model.
+#   Under t400's at-least-one, a's at-most part is set aside ([ruling.kore] (1), (4)) and the text has a
+#   model: D = {d1, d2}, a both, inj{E, D}(x_i) = {d_i}, f(d_i) = {x_i}, E = {x1, x2} with e1 = {x1}, e2 =
+#   {x2}, and c3570's model on the run's sorts (where c3570's no-junk sentences, which this text does not
+#   write, held already). There the run steps ys(w) to q. So t400 parts the end (k-rust-a8's ruling of
+#   2026-12-01 23:20 on BYTES2: at a symbol t400's test selects the at-most part stands under one-value
+#   only), and the strict end is open on t400, as c3570's is.
+#   What kore.k answers. Rule [t192-nojunk-one-collapse] (kore.k, the nomodel checks before the start is
+#   read) reads the no-junk sentence of one nullary generator a with exactly one value (oneValueWhy, which
+#   under the default counts a's written one-value sentence), the written \equals of f applied at D and
+#   the element variable X of E, and the written apart pair e1, e2 at E, each valued: it answers
+#   nomodel(kk:t836-written-facts-no-denotation), the default end.
+#   What this control kills. The mutation t192-nojunk-one-collapse-unread (MUTATIONS.toml) gives the rule
+#   false, kore.k before CONDNFDECIDE: taken, no check finds the no model, the start ys(w) steps by the
+#   rewrite axiom with no split and no gate, and the answer is the finals q, a value at a text with no
+#   model. t400-at-least-one-taken also answers q here (a's one value is unstated under it).
+
+[inputs]
+DEF = { "$file" = "c4230-condnfdecide-one-elem-collapse-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4230-CONDNFDECIDE-ONE-ELEM-COLLAPSE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
