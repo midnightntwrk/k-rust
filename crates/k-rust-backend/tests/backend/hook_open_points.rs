@@ -1603,21 +1603,40 @@ fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
                     (WritingMatch::Applies | WritingMatch::AppliesUnderMerged, _) => {
                         assert_eq!(term, applied, "{at}: {leaf:#?}");
                         assert_eq!(leaf.depth, 2, "{at}");
-                        let taken = match expected {
-                            WritingMatch::AppliesUnderMerged => {
-                                vec![("rangemap-contiguous-split-writing", "merged")]
-                            }
-                            _ => vec![],
+                        // The end `match` wrote, `doneZ(true)`, asks its count ([`END_COUNT`]):
+                        // recorded in default mode, a strict run's stop at the end (re-pinned,
+                        // ruling a8).
+                        let taken = match (expected, mode) {
+                            (_, ReadingMode::Strict) => vec![],
+                            (WritingMatch::AppliesUnderMerged, _) => vec![
+                                END_COUNT,
+                                ("rangemap-contiguous-split-writing", "merged"),
+                            ],
+                            _ => vec![END_COUNT],
                         };
                         assert_eq!(readings, taken, "{at}");
+                        assert_eq!(
+                            stopped_at_count(&leaf.halt_reason),
+                            mode == ReadingMode::Strict,
+                            "{at}"
+                        );
                     }
                     (WritingMatch::Refuted, _) => {
+                        // The final state `go` wrote, `goR(..)`, asks its count the same way.
                         assert_eq!(term, held, "{at}");
-                        assert!(
-                            matches!(leaf.halt_reason, HaltReason::Stuck),
-                            "{at}: {leaf:#?}"
-                        );
-                        assert!(readings.is_empty(), "{at}");
+                        match mode {
+                            ReadingMode::Default => {
+                                assert!(
+                                    matches!(leaf.halt_reason, HaltReason::Stuck),
+                                    "{at}: {leaf:#?}"
+                                );
+                                assert_eq!(readings, [END_COUNT], "{at}");
+                            }
+                            ReadingMode::Strict => {
+                                assert!(stopped_at_count(&leaf.halt_reason), "{at}");
+                                assert!(readings.is_empty(), "{at}");
+                            }
+                        }
                     }
                     (WritingMatch::Undecided, _) => {
                         assert_eq!(term, held, "{at}");
@@ -1702,12 +1721,28 @@ fn a_range_map_writing_matches_by_its_map_wherever_the_pattern_meets_it() {
                 };
                 assert_eq!(format!("{:?}", leaf.pattern.term), end, "{at}");
                 assert_eq!(leaf.depth, depth, "{at}");
-                assert!(
-                    matches!(leaf.halt_reason, HaltReason::Stuck),
-                    "{at}: {leaf:#?}"
-                );
                 assert!(leaf.pattern.constraints.is_empty(), "{at}: {leaf:#?}");
-                assert!(leaf.readings().is_empty(), "{at}: {leaf:#?}");
+                // The final state a rule wrote (`doneZ(true)` by `match`, the subject by `go`)
+                // asks its count ([`END_COUNT`]): recorded in default mode, a strict run's stop
+                // at the end (re-pinned, ruling a8).
+                let readings: Vec<_> = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect();
+                match mode {
+                    ReadingMode::Default => {
+                        assert!(
+                            matches!(leaf.halt_reason, HaltReason::Stuck),
+                            "{at}: {leaf:#?}"
+                        );
+                        assert_eq!(readings, [END_COUNT], "{at}");
+                    }
+                    ReadingMode::Strict => {
+                        assert!(stopped_at_count(&leaf.halt_reason), "{at}");
+                        assert!(readings.is_empty(), "{at}");
+                    }
+                }
             }
         }
     }
@@ -1882,6 +1917,31 @@ const END_COUNT: (&str, &str) = ("constructor-term-value-count", "one-value");
 /// which it does not read, its state kept and no reading taken ([`END_COUNT`]).
 fn stopped_at_end(end: String) -> Leaf {
     (end, vec![], Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
+}
+
+/// The leaf of a run in `mode` that reaches `end` (printed), a state its last step wrote, where a
+/// strict run reads nothing before it: a default-mode run records the end's count
+/// ([`END_COUNT`]) beside `readings`, sorted by parameter; a strict one stops at the end
+/// ([`stopped_at_end`]).
+fn ended_at(end: String, mode: ReadingMode, readings: &[(&'static str, &'static str)]) -> Leaf {
+    match mode {
+        ReadingMode::Default => {
+            let mut readings = readings.to_vec();
+            readings.push(END_COUNT);
+            readings.sort_unstable();
+            (end, readings, None)
+        }
+        ReadingMode::Strict => stopped_at_end(end),
+    }
+}
+
+/// Whether `halt` is a strict run's stop at an end at kk:t400's count ([`stopped_at_end`]).
+fn stopped_at_count(halt: &HaltReason) -> bool {
+    matches!(
+        halt,
+        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+            if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+    )
 }
 
 /// The run of `go() => wrap(application)` from `go()`, `application` at the open point `point`:
@@ -2095,16 +2155,17 @@ fn a_list_operation_off_its_range_is_the_point_list_off_range() {
         ),
     ] {
         let definition = definition(&go("go{}()", wrap, &application));
+        // The end `go` wrote asks its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(
+                [ended_at(
                     format!(
                         "{:?}",
                         internal_term(&definition, &format!("{wrap}{{}}({value})"))
                     ),
-                    vec![],
-                    None
+                    mode,
+                    &[]
                 )],
                 "{application} {mode:?}"
             );
@@ -2422,10 +2483,11 @@ fn a_surrogate_number_is_the_point_string_surrogate_code_points() {
             "{:?}",
             internal_term(&definition, &format!("doneS{{}}({application})"))
         );
+        // The end `go` wrote, `doneS(..)`, asks its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 strict_leaves(&run(&definition, "go{}()", mode)),
-                [(successor.clone(), vec![], None)],
+                [ended_at(successor.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
@@ -2583,10 +2645,11 @@ fn an_answer_on_code_points_above_255_is_the_code_point_answer_in_every_mode() {
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
         let end = printed(&format!("{wrap}{{}}({value})"));
+        // The end `go` wrote asks its count (re-pinned, ruling a8).
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [ended_at(end.clone(), mode, &[])],
                 "{application}: {mode:?}"
             );
         }
@@ -2622,11 +2685,17 @@ fn a_length_above_255_is_the_number_of_code_points() {
     ));
     let printed = |source: &str| format!("{:?}", internal_term(&above, source));
     let end = printed(&format!("doneI{{}}({})", int(3)));
+    // The end `go` wrote asks its count; the start `init()` simplifies to, which no step wrote,
+    // owes none (re-pinned, ruling a8).
     for start in ["go{}()", "init{}()"] {
         for mode in MODES {
+            let expected = match start {
+                "go{}()" => ended_at(end.clone(), mode, &[]),
+                _ => (end.clone(), vec![], None),
+            };
             assert_eq!(
                 leaves(&execution(&above, start, mode)),
-                [(end.clone(), vec![], None)],
+                [expected],
                 "{start}: {mode:?}"
             );
         }
@@ -2724,6 +2793,8 @@ fn a_length_above_255_is_the_number_of_code_points() {
         assert_eq!(default.len(), 1, "{application}: default: {default:?}");
         let (term, mut taken, stop) = default.into_iter().next().expect("one leaf");
         taken.sort();
+        // The end `go` wrote also records its count (re-pinned, ruling a8).
+        readings.push(END_COUNT);
         readings.sort();
         assert_eq!(
             (term, taken, stop),
@@ -2748,9 +2819,13 @@ fn a_length_above_255_is_the_number_of_code_points() {
     );
     for start in ["go{}()", "init{}()"] {
         for mode in MODES {
+            let expected = match start {
+                "go{}()" => ended_at(end.clone(), mode, &[]),
+                _ => (end.clone(), vec![], None),
+            };
             assert_eq!(
                 leaves(&execution(&below, start, mode)),
-                [(end.clone(), vec![], None)],
+                [expected],
                 "{start}: {mode:?}: below U+0100"
             );
         }
@@ -2775,10 +2850,11 @@ fn a_string_of_code_points_up_to_255_reads_nothing_of_the_row() {
             "{:?}",
             internal_term(&definition, &format!("doneI{{}}({})", int(value)))
         );
+        // The end `go` wrote asks its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [ended_at(end.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
@@ -2804,10 +2880,11 @@ fn a_search_from_past_the_end_is_minus_one_with_no_reading() {
             "{:?}",
             internal_term(&definition, &format!("doneI{{}}({})", int(-1)))
         );
+        // The end `go` wrote asks its count (re-pinned, ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [ended_at(end.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
@@ -2900,10 +2977,11 @@ fn a_search_from_a_negative_index_is_the_search_from_0() {
         "{:?}",
         internal_term(&definition, &format!("doneI{{}}({})", int(2)))
     );
+    // The end `go` wrote asks its count (re-pinned, ruling a8).
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
-            [(end.clone(), vec![], None)],
+            [ended_at(end.clone(), mode, &[])],
             "{mode:?}"
         );
     }
@@ -2929,10 +3007,12 @@ fn the_string_applications_beside_the_points_take_no_reading() {
             "{:?}",
             internal_term(&definition, &format!("{wrap}{{}}({value})"))
         );
+        // No reading of a `STRING` point; the end `go` wrote asks only its count (re-pinned,
+        // ruling a8).
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(end.clone(), vec![], None)],
+                [ended_at(end.clone(), mode, &[])],
                 "{application} {mode:?}"
             );
         }
