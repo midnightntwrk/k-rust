@@ -334,3 +334,134 @@ fn a_tie_apart_by_the_constructor_attribute_alone_is_recorded_in_both_modes() {
         assert_eq!(readings(&result), Vec::<String>::new(), "{mode:?}");
     }
 }
+
+/// `f(X0) = c requires f(X0) = asked`, X0 in a: the sibling's `requires` reaches the application
+/// the tie is decided at.
+fn equation_asking(asked: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\equals{{SortS{{}}, R}} (Lblf{{}}(X0:SortS{{}}), \
+         Lbl{asked}{{}}()), \\and{{R}} (\\in{{SortS{{}}, R}} (X0:SortS{{}}, Lbla{{}}()), \
+         \\top{{R}} ())), \\equals{{SortS{{}}, R}} (Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}} \
+         (Lblc{{}}(), \\top{{SortS{{}}}} ()))) []\n"
+    )
+}
+
+/// f(a) = b, and f(a) = c where f(a) = b: the tie's probe of the second equation decides its
+/// `requires` through f(a) itself. That evaluation of f(a) applies the first equation and
+/// probes the second again, whose `requires` at f(a) is then already being decided and is left
+/// undecided, so the probes end at one nesting; the outer `requires` holds (b = b) and the tie is
+/// recorded. Contrast, differing only in the `requires` (f(a) = c): every model gives f(a) the
+/// value b, so the second equation's `requires` fails there, the sibling does not apply, and the
+/// run ends at b with no tie.
+#[test]
+fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
+    let holds = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation_asking("b")),
+    );
+    let fails = text(
+        true,
+        &(equation("a", "Lblb{}()", "") + &equation_asking("c")),
+    );
+    for mode in MODES {
+        assert_eq!(ties(&run(&holds, mode)), the_tie(&holds, false), "{mode:?}");
+        let result = run(&fails, mode);
+        assert_eq!(ties(&result), [], "{mode:?}");
+        assert_eq!(
+            halts(&result),
+            [(internal_term(&fails, "Lblb{}()"), None)],
+            "{mode:?}"
+        );
+    }
+}
+
+/// A run `start => r(tchr(55296))`, where `tchr` is `total` and hooked to `STRING.chr`: at a
+/// surrogate's number the hook declines with a defined value it does not compute (the registry
+/// row string-surrogate-code-points' default gives none, which `total` excludes), taking no
+/// reading, so the application is `Unspecified` and `equations`, each written `tchr(X0) = rhs`
+/// for X0 in 55296, give it its value, each attempt lasting to the end of the lineage that
+/// takes its step.
+fn unspecified_text(equations: &[&str]) -> BackendDefinition {
+    let mut source = String::from(
+        "[]\nmodule M\n  \
+         hooked-sort SortInt{} [hook{}(\"INT.Int\"), hasDomainValues{}()]\n  \
+         hooked-sort SortString{} [hook{}(\"STRING.String\"), hasDomainValues{}()]\n  \
+         sort SortK{} []\n  \
+         hooked-symbol tchr{}(SortInt{}) : SortString{} [function{}(), total{}(), hook{}(\"STRING.chr\")]\n  \
+         hooked-symbol concat{}(SortString{}, SortString{}) : SortString{} [function{}(), total{}(), hook{}(\"STRING.concat\")]\n  \
+         symbol Lblstart{}() : SortK{} [constructor{}(), functional{}()]\n  \
+         symbol Lblr{}(SortString{}) : SortK{} [constructor{}(), functional{}()]\n",
+    );
+    for rhs in equations {
+        source.push_str(&format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} \
+             (X0:SortInt{{}}, \\dv{{SortInt{{}}}}(\"55296\")), \\top{{R}} ())), \
+             \\equals{{SortString{{}}, R}} (tchr{{}}(X0:SortInt{{}}), \\and{{SortString{{}}}} \
+             ({rhs}, \\top{{SortString{{}}}} ()))) []\n"
+        ));
+    }
+    source.push_str(
+        "  axiom{} \\rewrites{SortK{}} (Lblstart{}(), Lblr{}(tchr{}(\\dv{SortInt{}}(\"55296\")))) []\n\
+         endmodule []\n",
+    );
+    load(&source)
+}
+
+fn run_start(definition: &BackendDefinition, mode: ReadingMode) -> ExecutionResult {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "Lblstart{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+}
+
+/// At an `Unspecified` application, a tie's probe of a sibling opens an attempt of its own on the
+/// application while the attempt of the equation that applied is still open, nested in it. Once
+/// the probe returns, the application is still on the stack at the outer attempt's depth, so
+/// where that attempt's lineage reaches the application again (`tchr(55296) =
+/// concat("x", tchr(55296))`) it finds it there: the attempt states the application through
+/// itself and fails, and the other equation gives the value "v", whichever is written first.
+/// The probe's value, `concat("x", tchr(55296))`, is not decided apart from "v", so no tie is
+/// recorded. Contrast, differing only in that value: a sibling stating "w", apart from "v",
+/// records the tie at the same application.
+#[test]
+fn a_tie_probe_at_an_unspecified_application_leaves_the_open_attempt_on_the_stack() {
+    let recurring = r#"concat{}(\dv{SortString{}}("x"), tchr{}(X0:SortInt{}))"#;
+    let value = r#"\dv{SortString{}}("v")"#;
+    let other = r#"\dv{SortString{}}("w")"#;
+    for equations in [[recurring, value], [value, recurring]] {
+        let definition = unspecified_text(&equations);
+        for mode in MODES {
+            let result = run_start(&definition, mode);
+            assert_eq!(ties(&result), [], "{equations:?} {mode:?}");
+            assert_eq!(
+                halts(&result),
+                [(
+                    internal_term(&definition, &format!("Lblr{{}}({value})")),
+                    None
+                )],
+                "{equations:?} {mode:?}"
+            );
+        }
+    }
+    let tie = unspecified_text(&[value, other]);
+    for mode in MODES {
+        assert_eq!(
+            ties(&run_start(&tie, mode)),
+            [(
+                internal_term(&tie, r#"tchr{}(\dv{SortInt{}}("55296"))"#),
+                [internal_term(&tie, value), internal_term(&tie, other)],
+                false,
+                true,
+            )],
+            "{mode:?}"
+        );
+    }
+}

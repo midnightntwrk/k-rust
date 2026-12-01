@@ -10164,11 +10164,25 @@ fn unspecified_function_scan(
         },
     };
     let diagnostics = diagnostic::mark();
-    // The evaluation of the first attempt that applied with a result other than the subject,
-    // with its equation. The scan may try siblings of the equation that applied after it, for
-    // a decision about the application only (`scan::note_tie`, the readings of its order): their
-    // evaluations are not kept, and the result's is the applied equation's own.
-    let mut opened: Option<(Arc<RewriteRule>, UnspecifiedEvaluation)> = None;
+    // The evaluation of the attempt that applied with a result other than the subject.
+    let mut opened = None;
+    // Whether an attempt of the scan applied. The scan ends with the equation that applied, but
+    // may first try other equations at the application, each a probe for a decision about it
+    // only: whether a non-executable sibling may apply, the readings of the order, a tie
+    // (`scan::note_tie`). A probe is nested in the attempt that applied, which is still open,
+    // and is removed when it returns, what it read read by that attempt
+    // (`UnspecifiedEvaluation`); it gives an applied result nothing and leaves the evaluation's
+    // history as it was. Its `requires` is decided without the console, as every attempt's is,
+    // and it has no lineage, so it has no console effect to undo.
+    let mut applied = false;
+    // What the probes that did not apply read, and the lowest depth below them an undecided
+    // one was contingent on, as the history notes an attempt's. A probe can keep the scan from
+    // ending applied (a non-executable sibling that may apply blocks it, as may the readings
+    // of the order): the application is then left unevaluated on the probes' outcomes, so
+    // these are added to the history it rests on. Where the scan ends applied they are
+    // dropped: the value rests on the equation that applied, not on a probe.
+    let mut probed = Reads::default();
+    let mut probed_contingent = None;
     // The equations this scan does not try, read before the scan adds to them: those it adds
     // are tried in it.
     let excluded = if crate::coverage::records_guards() {
@@ -10197,6 +10211,7 @@ fn unspecified_function_scan(
             {
                 return Ok(EquationAttempt::Recurred);
             }
+            let probe = applied;
             let evaluation = UnspecifiedEvaluation::enter(term);
             let attempt = apply_equation(
                 definition,
@@ -10209,6 +10224,31 @@ fn unspecified_function_scan(
                 set_aside,
                 applied_instance,
             )?;
+            if probe {
+                return Ok(match attempt {
+                    // The application itself, not stated empty: no value, as below.
+                    EquationAttempt::Applied(result)
+                        if result.term == *term
+                            && !result
+                                .conjoined()
+                                .any(|predicate| *predicate == Predicate::False) =>
+                    {
+                        probed.merge(&evaluation.reads_below(), usize::MAX);
+                        EquationAttempt::Recurred
+                    }
+                    EquationAttempt::Applied(result) => EquationAttempt::Applied(result),
+                    EquationAttempt::Indeterminate(reason) => {
+                        probed_contingent =
+                            min_depth(probed_contingent, evaluation.contingent_cut());
+                        probed.merge(&evaluation.reads_below(), usize::MAX);
+                        EquationAttempt::Indeterminate(reason)
+                    }
+                    attempt => {
+                        probed.merge(&evaluation.reads_below(), usize::MAX);
+                        attempt
+                    }
+                });
+            }
             match attempt {
                 // The `requires` holds, with whatever it reached left as it is, so it holds for
                 // every value of what it reached; the attempt goes on in the lineage, which
@@ -10217,9 +10257,7 @@ fn unspecified_function_scan(
                 // empty and has no lineage.
                 EquationAttempt::Applied(result) => {
                     if result.term != *term {
-                        if opened.is_none() {
-                            opened = Some((Arc::clone(rule), evaluation));
-                        }
+                        opened = Some(evaluation);
                     } else if !result
                         .conjoined()
                         .any(|predicate| *predicate == Predicate::False)
@@ -10231,6 +10269,7 @@ fn unspecified_function_scan(
                         history.excluded.push(Arc::clone(rule));
                         return Ok(EquationAttempt::Recurred);
                     }
+                    applied = true;
                     Ok(EquationAttempt::Applied(result))
                 }
                 // An undecided `requires` keeps the application unevaluated; if what it reached
@@ -10256,17 +10295,17 @@ fn unspecified_function_scan(
         } else {
             RootStep::Other
         };
-        let unspecified = opened
-            .filter(|(opener, _)| Arc::ptr_eq(opener, &rule))
-            .map(|(_, evaluation)| {
-                Box::new(UnspecifiedStep {
-                    evaluation,
-                    history,
-                    diagnostics,
-                })
-            });
+        let unspecified = opened.map(|evaluation| {
+            Box::new(UnspecifiedStep {
+                evaluation,
+                history,
+                diagnostics,
+            })
+        });
         return Ok(ControlFlow::Break((*result, step, Some(rule), unspecified)));
     }
+    history.reads.merge(&probed, usize::MAX);
+    history.contingent = min_depth(history.contingent, probed_contingent);
     // The evaluation ends with the application unevaluated. If an attempt failed in it, it is
     // recorded with what it read, for later evaluations that would read the same.
     if !history.excluded.is_empty() && !history.exhausted {
@@ -10772,8 +10811,10 @@ fn unspecified_reuse() -> bool {
 #[derive(Default)]
 struct UnspecifiedStack {
     entries: Vec<StackEntry>,
-    /// The depth of each entry's application; an application is entered only when it is not on
-    /// the stack, so each has one depth.
+    /// The depth of the innermost entry of each application. Evaluation enters an application
+    /// only when it is not on the stack; the one entry nested in another of its own application
+    /// is a probe of a sibling of the equation that applied there (`scan::note_tie`), which
+    /// hides the outer entry until it is removed ([`StackEntry::shadows`]).
     depths: FxHashMap<Term, usize>,
     /// At each depth, the prefix of the entry last removed there, which an entry for the same
     /// application on the same prefix shares, so that equal prefixes are mostly one object.
@@ -10793,6 +10834,10 @@ struct StackEntry {
     cuts: Vec<(Term, usize)>,
     prefix: Arc<StackPrefix>,
     reads: Reads,
+    /// The depth of the entry below of the same application that this one hides, if any: the
+    /// application's depth again once this entry is removed, so an occurrence the outer
+    /// attempt's lineage reaches later is still found on the stack.
+    shadows: Option<usize>,
 }
 
 /// The applications on the evaluation stack from the bottom up to one entry, as a list sharing
@@ -10868,13 +10913,14 @@ impl UnspecifiedEvaluation {
                     below,
                 }),
             };
+            let shadows = stack.depths.insert(application.clone(), depth);
             stack.entries.push(StackEntry {
                 application: application.clone(),
                 cuts: Vec::new(),
                 prefix,
                 reads: Reads::default(),
+                shadows,
             });
-            stack.depths.insert(application.clone(), depth);
             Self { depth }
         })
     }
@@ -10999,7 +11045,17 @@ impl Drop for UnspecifiedEvaluation {
             let mut reads = Reads::default();
             for (depth, entry) in entries.drain(start..).enumerate() {
                 let depth = start + depth;
-                depths.remove(&entry.application);
+                // The application is at the depth of the entry this one hid, if that entry
+                // stays; an entry hidden that is removed here too was itself handled first.
+                match entry.shadows {
+                    Some(below) if below < start => {
+                        depths.insert(entry.application.clone(), below);
+                    }
+                    Some(_) => {}
+                    None => {
+                        depths.remove(&entry.application);
+                    }
+                }
                 if vacated.len() <= depth {
                     vacated.resize(depth + 1, None);
                 }
