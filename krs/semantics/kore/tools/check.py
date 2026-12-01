@@ -3649,7 +3649,13 @@ def reading_coverage(package, registry=None):
 #                  answers that waiver's ticket at the control, so no kore.k mutant can take another
 #                  reading there, and the defaults wait on the ticket the waiver already records. Once
 #                  kore.k reaches the end the waiver lapses (kink), and the row is a fault again.
-# None of the four is a fault. A fault: a listed parameter no entry decides, or a reading that is
+#   recorded no mutation  a listed parameter has no alternative mutant, and every other reading at
+#                  its point is recorded in native/UNMUTATED.toml (no in-place edit of kore.k
+#                  expresses it, each record giving its argument and what reopens it; e.g. t481's
+#                  least-fixpoint, whose mutant only turned the refusal into a ticket and was retired
+#                  by construction, AUDIT2, a8 2026-12-01). Once a mutant takes such a reading, the
+#                  record is itself a fault (UNMUTATED.toml) and the row is checked as (a) again.
+# None of the five is a fault. A fault: a listed parameter no entry decides, or a reading that is
 # not its default, a pick or its policy's own name; a parameter with no alternative mutant (outside waiting ticket), or whose recorded alternatives
 # all survive; a marker of a mutant that is no decided parameter's alternative; and (b), which binds
 # only the recorded killer (a kill of a control kink.lock does not name is not seen).
@@ -3663,6 +3669,7 @@ HELD = 'held'
 PENDING_RECORD = 'pending record'
 UNATTESTED = 'unattested'
 WAITING_TICKET = 'waiting ticket'
+END_UNMUTATED = 'recorded no mutation'
 CONTROLS_DIR = f'{NATIVE}/controls/'
 
 
@@ -3780,17 +3787,25 @@ def lock_evidence(package):
     return rows, known
 
 
-def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiting=None):
+def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiting=None, unmutated=None):
     """The END_DEFAULTS check over structured inputs: controls (control_end_defaults), decided
-    (decided_parameters), takers_at ({(point, reading): [mutant]}, waived mutants out), lock and
-    known (lock_evidence), mutants (MUTATIONS.toml's ids), waiting (expectation_waived_controls).
-    {'rows': [(control, parameter, reading, status, detail)], 'faults': [str]}."""
+    (decided_parameters), takers_at ({(point, reading): [mutant]}, waived mutants out; every reading
+    of the report is a key), lock and known (lock_evidence), mutants (MUTATIONS.toml's ids), waiting
+    (expectation_waived_controls), unmutated (the (point, reading) pairs native/UNMUTATED.toml
+    records). {'rows': [(control, parameter, reading, status, detail)], 'faults': [str]}."""
     rows, faults = [], []
     waiting = waiting or {}
+    unmutated = unmutated or set()
 
     def alternatives(p, reading):
         points = decided[p].get('points') or [decided[p]['point']]
         return sorted({m for (pt, r), ms in takers_at.items() if pt in points and r != reading for m in ms})
+
+    def recorded_others(p, reading):
+        """The other readings at p's points, where each one is recorded in UNMUTATED.toml; [] else."""
+        points = decided[p].get('points') or [decided[p]['point']]
+        others = sorted({(pt, r) for (pt, r) in takers_at if pt in points and r != reading})
+        return others if others and all(o in unmutated for o in others) else []
 
     alt_of = {}
     for p, d in decided.items():
@@ -3818,6 +3833,12 @@ def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiti
                 rows.append((c, p, r, WAITING_TICKET,
                              f'no mutant takes another reading at kk:{decided[p]["point"]}, and kore.k answers '
                              f'{waiting[c] or "a ticket"} at the control (its expectation waiver)'))
+                continue
+            recorded = [] if alts else recorded_others(p, r)
+            if recorded:
+                rows.append((c, p, r, END_UNMUTATED,
+                             'no in-place edit of kore.k takes another reading, each recorded in '
+                             f'{UNMUTATED_FILE}: ' + ', '.join(f'kk:{pt}#{rd}' for pt, rd in recorded)))
                 continue
             if not alts:
                 faults.append(f'{where}: no mutant takes another reading at kk:{decided[p]["point"]}')
@@ -3869,8 +3890,10 @@ def end_defaults_report(package, report):
     decided = decided_parameters(loaded_entries(package), registry)
     mutants = [m for m, _ in native_mutations(package)]
     lock, known = lock_evidence(package)
+    records = set(report['unmutated']['records'])
+    unmutated = {(row['point'], row['reading']) for row in report['ids'] if row['id'] in records}
     return end_defaults_check(control_end_defaults(package), decided, takers_at, lock, known, set(mutants),
-                              expectation_waived_controls(package))
+                              expectation_waived_controls(package), unmutated)
 
 
 def expectation_waived_controls(package):
@@ -4873,7 +4896,8 @@ def main(args, package=PACKAGE):
         print(f'end defaults: {c}: {p} = {r}: {status}' + (f' ({detail})' if detail else ''))
     for f in ends['faults']:
         print(f'end defaults: FAIL {f}')
-    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED, WAITING_TICKET)}
+    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED, WAITING_TICKET,
+                                                                                END_UNMUTATED)}
     print('end defaults: ' + ', '.join(f'{n} {s}' for s, n in counted_ends.items())
           + f', {len(ends["faults"])} faults (kink.lock records one killer per mutant)')
     fine = (passed == len(entries) and registry_fine and readings_fine and not cycles

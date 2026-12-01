@@ -624,15 +624,18 @@ misunderstanding = "a set variable named more than once in a rule's left side is
   find = '''freeIndex(U, I) +Int 1)'''
   replace = '''freeIndex(U, I))'''
 
-[[mutation]]
-id = "t481-least-fixpoint-taken"
-misunderstanding = "kk:t481-recursive-alias's reading least-fixpoint is taken: an alias reached again in its own expansion is defined as the least solution of its defining equation, so a pattern applying it is a pattern (loop(X) the empty set) and the theory keeps an axiom that applies it (against the registry's decided default undefined, parameter recursive-alias-application: the definition by := names a pattern only where the replacement ends, so such a pattern stands for none, an axiom applying it leaves the module no theory, and the request is refused naming the entry; KDALSET, kore.k section 15). kore.k computes no least fixpoint, so the reading taken answers the construct ticket KK-WAVE0-S2-ALIAS-REC, its answer before KDALSET. The edit is rule [t481-undefined], whose refusal becomes that ticket. native/controls/c92-alias-recursive kills it (a => loop(b) read by the run: refused against the ticket), as do c96-alias-recursive-unread (the axiom at another sort than the start's, never read) and c650-alias-recursive-start (the start applies loop, no axiom does)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
-       <answer> _ => refused(recursiveAlias()) </answer>'''
-  replace = '''rule [t481-undefined]: <k> aliasVerdict(C, Ax) => .K </k>
-       <answer> _ => unsupported("KK-WAVE0-S2-ALIAS-REC") </answer>'''
+# t481-least-fixpoint-taken is retired by construction (AUDIT2; k-rust-a8's ruling of 2026-12-01:
+#   its only kills, c92-alias-recursive, c96-alias-recursive-unread and c650-alias-recursive-start,
+#   were the refusal naming kk:t481-recursive-alias against the mutant's ticket). Its one edit
+#   turned rule [t481-undefined]'s answer, refused(recursiveAlias()), into unsupported
+#   KK-WAVE0-S2-ALIAS-REC (kore.k section 15, aliasVerdict), and that rule is the one place the
+#   refusal is set. So on every input the mutant either agrees with kore.k (where the rule does not
+#   apply) or answers a ticket (where kore.k refuses): it never gives a value or a no model that
+#   kore.k does not, and no value can kill it. The edit never computed the reading it was named
+#   for: least-fixpoint gives values (an application of a recursive alias is a pattern, its least
+#   solution), and kore.k computes no least fixpoint. If kore.k later computes least fixpoints, that
+#   new site gets its own mutants then. Its PREMISES.toml row (defaults) and its [code_mutant] row
+#   in READINGS-BASELINE.toml went with it.
 
 [[mutation]]
 id = "t481-named-before-t751-taken"
