@@ -1691,21 +1691,13 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "depends on c442's waived expectation: the mutant gives inj{S,T} a written pair's sentences, one element each, and answers a plain final, against the end undetermined; once the waiver goes c442 kills it again"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1262-str2tok-t527-token2string-hooked-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t527-token2string"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t527 (settled) states nothing of STRING.token2string at a sort with a hook, and n2s's written one-value axiom makes n2s(7) one String no sentence names: the end under t400's decided one-value is c of the held application; kore.k reads token2string at a token sort with no hook alone (TOKENSLICE, tokenDomain), so it answers the hook ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1532-jsonk-object-value-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-JSON-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t834-json2string-object-non-entry"
-ticket = "KK-WAVE0-S2-JSON-ARG"
-reason = "t834's decided converted makes JSON2String({ 1 }) one string no sentence names: the default end is c of the held application; kore.k does not read an object holding a value that is no entry and answers the construct's ticket"
+# c1262-str2tok-t527-token2string-hooked-ticket and c1532-jsonk-object-value-ticket had expectation
+# waivers here (KK-WAVE0-S2-HOOK and KK-WAVE0-S2-JSON-ARG): dropped by HOOKSUP3. kore.k reads
+# STRING.token2string at a sort hooked INT.Int as a hook's point no sentence describes
+# (kk:t527-token2string (4); rule t527-token2string-hooked-silent, decided by the text's existence
+# basis), and an object holding an item that is no entry as t834's class under its decided converted
+# (rule t834-json2string-object-non-entry-converted); both reach their [default_end] (krust 48414cea98
+# krun on mac-worker, answer.ts --expect).
 
 # c1339-worseev-t493-equated-and-form had an expectation waiver here at KK-EQ-OFF-FORM (AUDIT4): kore.k
 # read neither p's nor r's form \and(\equals(..), \top). Since READAND (eqBody, at classify) a stated
