@@ -68,7 +68,7 @@ name = "maps"
 same_as = "kk:t764-array-sort#maps"
 
 [reading.kore.end]
-nomodel = "kk:t764-array-sort#maps"
+nomodel = ["kk:t764-array-sort#maps"]
 
 [[reading]]
 name = "representations"

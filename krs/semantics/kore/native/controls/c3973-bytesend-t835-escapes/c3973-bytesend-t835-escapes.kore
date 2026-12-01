@@ -1,0 +1,23 @@
+[]
+module C3973-BYTESEND-T835-ESCAPES
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E is a plain sort holding BE, with the id
+  // and keyword kompile writes for it
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblk{}(SortB{}) : SortS{} []
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  // i2b is BYTES.int2bytes, by its hook (domains.md:2082)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  // go, every k-term and BE denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) []
+  // no element is both go and a k-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblk{}(X0:SortB{}))) []
+  // go steps to k of the ten bytes 61 22 5c 09 0a 20 7f ff 00 80, most significant first: the
+  // integer 0x61225c090a207fff0080 in ten bytes, big endian
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblk{}(Lbli2b{}(\dv{SortN{}}("10"), \dv{SortN{}}("458703369979922692898944"), LblbigEndianBytes{}()))) []
+endmodule []

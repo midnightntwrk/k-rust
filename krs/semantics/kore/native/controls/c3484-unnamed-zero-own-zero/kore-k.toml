@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3484-unnamed-zero-own-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3483-unnamed-floor-zero-number-rule's, with the literal 0.0 in place of 1.0 in the second
+#   rewrite axiom: go => c(floor(0.5)) and c(0.0) => e, each literal a \dv of F; floor declared with
+#   hook{}("FLOAT.floor"), function and total, as K's text declares floorFloat (domains.md:1610), with the
+#   functional axiom kompile writes for a symbol declared total. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   floor(0.5). By kk:t247-float-round-integral (settled) floorFloat gives the integral value next below
+#   one half, 0, which both zeros of binary64 have; which zero, its sign, no sentence names (t247 (4)).
+#   floor is declared total and its functional axiom states one element: a zero of binary64 whose sign
+#   is unnamed, the application standing for it.
+#   The step at c(floor(0.5)). 0.0 is a zero of binary64 (kk:t90-float-literal-forms (2); which zero is
+#   kk:t290-float-literal-neg-zero's, and under each of its readings it is one zero of binary64). The rule
+#   c(0.0) => e meets c(floor(0.5)) exactly where floor(0.5) is 0.0's element (c's one-way axiom), and
+#   whether the unnamed zero is that zero no sentence says. c(floor(0.5)) is one element and c(0.0) is
+#   ground, so in each model either the state is in the left side or it shares no element with it
+#   (kk:t423-unstated-fact-conditional-end; ../SCHEMA.md 2.3, "A value the text names none of"). Not met,
+#   the state stays, cut by the left side, and is final: \and(c(floor(0.5)), \not(c(0.0))). Met, the
+#   step gives e under the predicate that the state meets the left side, and e is final
+#   (kk:t06-final-configuration). The two finals are one list in every model, under every reading of the
+#   points the run meets, so the strict end is that list. kore.k writes the state's 0.5 in its one
+#   spelling, 0.5p53x11, the same element, and the left side as the text writes it.
+#   What this control tells. A zero against a zero of its own format is the class branch where the class
+#   leaves the verdict to which member the value is (rule t423-unnamed-inspected-which, by way of
+#   t143-unnamed-zero-class-apart; lane UNNAMEDDATA, measured by lane FLOATNAN). Taken apart (mutation
+#   t423-unnamed-inspected-apart-taken) the run ends at {c(floor(0.5))} alone.
+
+[inputs]
+DEF = { "$file" = "c3484-unnamed-zero-own-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3484-UNNAMED-ZERO-OWN-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfloor\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.5p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfloor\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.5p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

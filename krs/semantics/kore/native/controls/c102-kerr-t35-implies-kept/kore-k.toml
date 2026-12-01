@@ -33,4 +33,4 @@ MODULE = "C102-KERR-T35-IMPLIES-KEPT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\")))" } }]

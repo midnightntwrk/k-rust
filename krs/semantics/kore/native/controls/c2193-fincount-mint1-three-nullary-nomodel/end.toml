@@ -27,4 +27,4 @@ answered {a} (measured at this text with the width parameter SortEight, which wr
 '''
 
 [[end]]
-nomodel = "kk:t810-mint-carrier"
+nomodel = ["kk:t810-mint-carrier"]

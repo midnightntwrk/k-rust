@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3970-smalli2-t495-b2i-order-agree.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B hooked BYTES.Bytes, N hooked INT.Int, plain sorts E and G; BE and Unsigned
+#   declared with the ids and symbol'Kywd' kompile writes for them (domains.md:2044, 2054); le at E with
+#   LE's symbol'Kywd' and the id Lblle, and sg at G with Signed's symbol'Kywd' and the id Lblsg, ids
+#   that name none of BYTES' constants; i2b hooked BYTES.int2bytes and b2i hooked BYTES.bytes2int,
+#   function and total; the one-value axioms of go, every c-term and the four constants; the apart axiom
+#   \not(\and(go, c(X0))); and go => c(b2i(i2b(2, 257, BE), le, Unsigned)). The run starts at go.
+#   i2b(2, 257, BE) is the bytes <01 01> (kk:t180-int2bytes-length, settled). le's two marks part:
+#   kk:t790-hook-constant-recognition's point, unsettled. Under by-kywd le is LE and b2i reads <01 01>
+#   little-endian, 257; under by-id (the registry's decided default, hook-constant-recognition) le is a
+#   value outside BYTES' constants, kk:t495-bytes-foreign-enum-value's point, whose decided default
+#   described (bytes-conversion-added-enum-constructor) treats it as LE or as BE, the text not saying
+#   which: both read <01 01> unsigned as 257 (domains.md:2059-2063), so the value is 257 in every
+#   interpretation; under t790's rest the application has no stated value. Under by-id t495's readings
+#   part the end as well: closed-sort puts a definition that adds a value to Endianness outside the
+#   text, and rest states the conversion's one value at le only where module BYTES's equations reach
+#   it, which they do not here, so the application is unnamed. The strict end is open on t790 and
+#   t495, and under the defaults go steps to the one element c(257) (kk:t02-step-
+#   successors [ruling.kore] (2), (3)), final by the apart axiom (kk:t06-final-configuration).
+#   What this control tells. t495-rest-taken leaves b2i(<01 01>, le, Unsigned) the unnamed
+#   application, whose Bytes argument is written as its \dv (kk:t835-bytes-end-written-form):
+#   {c(b2i(\dv{SortB{}}("\x01\x01"), le, Unsigned))} against {c(257)}, a value kill.
+
+[inputs]
+DEF = { "$file" = "c3970-smalli2-t495-b2i-order-agree.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3970-SMALLI2-T495-B2I-ORDER-AGREE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"257\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

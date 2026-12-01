@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4093-floatfmtk-p53x12-past-ten-400.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, as c1004's: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); exp2
+#   at (F) : N declared with hook{}("FLOAT.exponent"), function and total, as K's text declares
+#   exponentFloat (domains.md:1527), with the functional axiom kompile writes for a symbol declared
+#   total; constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(exp2(1.0e400p53x12), exp2(1.0e-401p53x12)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals are of both of kk:t90-float-literal-forms's readings' forms; their suffix names 53 bits
+#   of precision and 12 of exponent (domains.md:1484-1490), a format like any other
+#   (kk:t141-float-thin-formats). On IEEE 754's binary representation at those widths emax = 2^11 - 1 =
+#   2047 and the least normal exponent 1 - emax = -2046. 10^400 lies in [2^1328, 2^1329) (log2(10^400)
+#   is about 1328.77) and 10^-401 in [2^-1333, 2^-1332) (log2 about -1332.09), each far inside its
+#   binade (2^1329 / 10^400 is about 1.17, 10^-401 / 2^-1333 about 1.07, against a relative unit in the
+#   last place of 2^-52), and both in the format's normal range. So t90 (2) states each value, the
+#   nearest datum, which is of the binade's exponent: 1 x 2^1328 <= v < 2^1329 for the first and the
+#   same at -1333 for the second, two normal data, neither a zero.
+#   The value of exp2 at each is kk:t728-float-exponent's open point (registry parameter
+#   float-exponent-value); each reading names one integer at a normal datum:
+#   - field: the biased exponent field, e + 2^(M-1) - 1: 1328 + 2047 = 3375 and -1333 + 2047 = 714
+#     (t728's reading field, its answer). The end is {c(3375, 714)}.
+#   - exponent: the exponent e of the value (+ or -) 1.f x 2^e: 1328 and -1333 (t728's reading
+#     exponent, its answer). The end is {c(1328, -1333)}.
+#   In each, c is a constructor, go's rule has no requires and c-terms are no left side, so go's one
+#   successor is final (kk:t06-final-configuration). The readings give different ends, so the strict end
+#   is t728's open point, open("kk:t728-float-exponent") (../SCHEMA.md 2.3, `open`).
+#   In default mode the registry's float-exponent-value is decided exponent, and the end is
+#   {c(1328, -1333)}, the [default_end] below.
+#   What this control tells. Both literals have more than 400 decimal digits of magnitude either way (the
+#   first is 10^400, the second below 10^-400), and both are data of p53x12, whose range reaches 2^2048
+#   above and 2^-2098 below. A reader that cuts the literal's decimal exponent at 10^400 and 10^-400
+#   (binary64's bounds) reads the first past the range and the second as a zero; the cut must be the
+#   format's own (FLOATFMT-K: fClassL).
+#   kore.k's host computes no format but binary32 and binary64 yet, so the run answers the format's
+#   ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the format's arithmetic).
+
+[inputs]
+DEF = { "$file" = "c4093-floatfmtk-p53x12-past-ten-400.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4093-FLOATFMTK-P53X12-PAST-TEN-400"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1328\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1333\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

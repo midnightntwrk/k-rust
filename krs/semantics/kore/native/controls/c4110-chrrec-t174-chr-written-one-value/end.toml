@@ -37,4 +37,4 @@ go's rule applied with no successor (kk:t03-applied-rule-blocks's decided defaul
 '''
 
 [[end]]
-nomodel = "kk:t836-written-facts-no-denotation"
+nomodel = ["kk:t836-written-facts-no-denotation"]

@@ -38,4 +38,4 @@ MODULE = "C2205-WORSEEV-T340-NOMODEL-BESIDE-TICKET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

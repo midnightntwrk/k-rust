@@ -30,4 +30,4 @@ MODULE = "C3620-RENAME2-UNBOUND-VAR-EQ-RHS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t191-eq-rhs-unbound-var\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t191-eq-rhs-unbound-var\\\"\",\"String\")))" } }]

@@ -2409,9 +2409,10 @@ const MIXED_FLOAT_FORMATS: &str = r#"
 module MIXED
   imports DOMAINS
   imports FLOAT
-  syntax Pgm ::= div(Float, Float) | pick(Float, Float)
+  syntax Pgm ::= div(Float, Float) | pick(Float, Float) | root(Float, Int)
   configuration <k> $PGM:Pgm </k>
   rule div(X, Y) => X /Float Y
+  rule root(X, N) => rootFloat(X, N)
   rule pick(X, Y) => true requires X /Float Y >Float 0.0
   rule pick(X, Y) => false requires notBool (X /Float Y >Float 0.0)
 endmodule
@@ -2460,25 +2461,29 @@ fn backend_execute_leaves_float_arithmetic_over_two_formats_unevaluated() {
 /// The facade's `execute_kore` reports a Float operation of a format the backend does not compute
 /// (p113x15) as the capability gap it is, the unsupported-hook halt naming the hook and the
 /// format, not as a simplification error.
+///
+/// Re-pinned (cause: `+Float`, `-Float`, `*Float` and `/Float` are computed at every format whose
+/// fields are at least 2): the operation was `div(1.0p113x15, 3.0p113x15)`, whose quotient is now
+/// the exact one rounded to nearest under float-inexact-arithmetic-rounding's default; its place
+/// is taken by `rootFloat`, which is not computed at such a format.
 #[test]
 fn backend_execute_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for program in ["div(1.0p113x15, 3.0p113x15)"] {
-        let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
-        let result = execute(&compiled, "MIXED", Some(10));
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{program}: {result:?}");
-        };
-        assert_eq!(
-            leaf.reason,
-            HaltReasonOutput::UnsupportedHook,
-            "{program}: {result:?}"
-        );
-        let detail = leaf.detail.as_deref().unwrap_or_default();
-        assert!(
-            detail.contains("unsupported hook 'FLOAT.div'") && detail.contains("p113x15"),
-            "{program}: {detail}"
-        );
-    }
+    let program = "root(2.0p113x15, 3)";
+    let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
+    let result = execute(&compiled, "MIXED", Some(10));
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{program}: {result:?}");
+    };
+    assert_eq!(
+        leaf.reason,
+        HaltReasonOutput::UnsupportedHook,
+        "{program}: {result:?}"
+    );
+    let detail = leaf.detail.as_deref().unwrap_or_default();
+    assert!(
+        detail.contains("unsupported hook 'FLOAT.root'") && detail.contains("p113x15"),
+        "{program}: {detail}"
+    );
 }
 
 /// The facade's `search_pattern_kore` is an execution too: the quotient a rule condition reads,

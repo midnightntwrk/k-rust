@@ -1,0 +1,31 @@
+[]
+module C4082-PARAM7-T468-BYTES-GETMINT-NO-WIDTH
+  sort SortS{} []
+  // N is Int's domain and B Bytes' by their sort hooks; M is MInt by its sort hook, at one parameter;
+  // W is a sort with neither mark of a width
+  hooked-sort SortN{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortB{} [hasDomainValues{}(), hook{}("BYTES.Bytes")]
+  hooked-sort SortM{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  sort SortW{} []
+  sort SortE{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{SortW{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  // i2b is BYTES.int2bytes by its hook, as c1641 declares it
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  // gb is BYTES.getMInt by its hook, declared at one sort parameter as the library declares it, function and not total (domains.md:2119)
+  hooked-symbol Lblgb{W}(SortB{}, SortM{W}) : SortM{W} [function{}(), hook{}("BYTES.getMInt")]
+  // Int2MInt by its attribute, at its sort parameter, a function
+  hooked-symbol LblInt2MInt{W}(SortN{}) : SortM{W} [function{}(), hook{}("MINT.integer")]
+  // go steps to c(gb{W}(i2b(3, 6382179, BE), Int2MInt{W}(1))): the three bytes 97, 98, 99
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblgb{SortW{}}(Lbli2b{}(\dv{SortN{}}("3"), \dv{SortN{}}("6382179"), LblbigEndianBytes{}()), LblInt2MInt{SortW{}}(\dv{SortN{}}("1"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{SortW{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, LblbigEndianBytes{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{SortW{}}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{SortW{}}), Lblc{}(Y0:SortM{SortW{}})), Lblc{}(\and{SortM{SortW{}}}(X0:SortM{SortW{}}, Y0:SortM{SortW{}}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{SortW{}}, Lblc{}(X0:SortM{SortW{}})), \bottom{SortS{}}()) [constructor{}()]
+  // Int2MInt at W is a total function: its one-value sentence at that instance; gb has none
+  axiom{R} \exists{R}(Val:SortM{SortW{}}, \equals{SortM{SortW{}}, R}(Val:SortM{SortW{}}, LblInt2MInt{SortW{}}(K0:SortN{}))) []
+endmodule []
