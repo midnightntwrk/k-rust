@@ -3561,8 +3561,8 @@ id = "lhs-and-second-operand-unread"
 misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns is read as what its first operand matches, the second unread: kk:t18-as-pattern's reading of the as-pattern \\and(P, V), whose variable operand V holds every element at some valuation, carried to an operand that is a term. Against kk:t234-lhs-and-pred [ruling] (3) and reason (1): \\and denotes the intersection of what its operands denote (introduction-to-matching-logic.tex:732-736), so T is in it only where T is in both. The edit drops the second operand's verdict in match's conjunction rule (rule t234-lhs-and-match, kore.k section 4). native/controls/c451-lhsand-operand-apart kills it (e(d(a, a)) is final, d(a, a) apart from d(_, b); taken, r1 applies and the end is {r(a)}), and so does c452-lhsand-shared-apart (h(d(a, b)) is final, its shared X bound to a and to b; taken, {r(a)}), and since KDSIDE c706-lhs-top-and-apart (c(\\and(\\top, a)) => r at c(b): {c(b)}; taken, the first operand \\top alone, {r}). c450-lhsand-terms-step does not: both operands match there"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T))'''
-  replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), matched(.Map))'''
+  find = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T), P1), match(Fa, P2, T), P2)'''
+  replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T), P1), matched(.Map), P2)'''
 
 [[mutation]]
 id = "t356-range-rest-taken"
@@ -5168,9 +5168,9 @@ misunderstanding = "a List pattern's frame with another frame after it takes the
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
-    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In), F), M))'''
   replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
-    => listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M)'''
+    => listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In), F), M)'''
 
 [[mutation]]
 id = "t812-list-longest-cut-taken"
@@ -5178,7 +5178,7 @@ misunderstanding = "a List pattern's frame with another frame after it takes the
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
-    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In), F), M))'''
   replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
     => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, M)'''
 
@@ -5188,9 +5188,9 @@ misunderstanding = "a List pattern's frame with another frame after it must take
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
-    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))'''
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In), F), M))'''
   replace = '''rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
-    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, #if In ==K .List #then M #else listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M) #fi)'''
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, #if In ==K .List #then M #else listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In), F), M) #fi)'''
 
 [[mutation]]
 id = "t812-set-frames-overlap-taken"
@@ -5515,8 +5515,8 @@ id = "t794-role-by-sort-key-taken"
 misunderstanding = "A collection sort's unit is the symbol its unit{}() key names, so a sort that carries no unit{}() key has no unit to write its empty value with, whatever symbol of the text is hooked with its domain's unit hook, against kk:t794-collection-sort-keys (settled): the keys concat{}(), element{}() and unit{}() of a sort state no sentence, unit{}() is read by no convention, and a text with it removed means what it meant; kk:t34-collection-values [ruling.kore] (2) takes the unit as the symbol at the sort declared with the unit hook. The edit is at rule [t794-role-by-hook] (kore.k section 12, roleSym): at the unit role, a sort whose declaration carries no unit{}() key gets none (noElem), the reading of the sort's keys that KDSMALL2 retired. native/controls/c2508-kdsmall2-t794-unit-by-hook kills it (measured 2026-11-30 by krust 48414cea98 krun of the mutant's own kcompile on mac-worker and answer.ts --expect, SMALL2W): c292's text without T's unit{}() key, nil hooked SET.unit; the end is c292's finals, the empty sets written nil; taken, unwritable(\"SortT{}\", \"kk:t503-set-difference-intersection\") at sdiff({1, 2}, {1, 2}), an end of another kind (no writing in the text's symbols), not a ticket [premise: collections]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem)'''
-  replace = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => #if R ==K roleUnit andBool notBool hasNamed({At:Map [ N ] orDefault .List}:>List, #token("unit", "KoreId")) #then noElem #else roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem) #fi'''
+  find = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, symIds(At), noElem)'''
+  replace = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => #if R ==K roleUnit andBool notBool hasNamed({At:Map [ N ] orDefault .List}:>List, #token("unit", "KoreId")) #then noElem #else roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, symIds(At), noElem) #fi'''
 
 [[mutation]]
 id = "unit-undeclared-marks-erratum"

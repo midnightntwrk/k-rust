@@ -4317,8 +4317,8 @@ module KORE-NATIVE
   // one acc where there is one.
   syntax Acc ::= accsOf(List)          [function, total, symbol(accsOf)]
   syntax List ::= flatAccs(List)       [function, total, symbol(flatAccs)]
-                | addEach(Facts, Acc, List)  [function, total, symbol(addEach)]
-                | addAll(Facts, List, Match) [function, total, symbol(addAll)]
+                | addEach(Facts, Acc, List, KorePattern)  [function, total, symbol(addEach)]   // .., the pattern matched
+                | addAll(Facts, List, Match, KorePattern) [function, total, symbol(addAll)]    // .., the pattern matched
   rule accsOf(L) => accsNorm(flatAccs(L))
   syntax Acc ::= accsNorm(List) [function, total, symbol(accsNorm)]
   rule accsNorm(ListItem(A:Acc)) => A
@@ -4327,18 +4327,19 @@ module KORE-NATIVE
   rule flatAccs(.List) => .List
   rule flatAccs(ListItem(accs(L1)) L) => flatAccs(L1) flatAccs(L)
   rule flatAccs(ListItem(A) L) => ListItem(A) flatAccs(L) [owise]
-  rule addEach(_, _, .List) => .List
-  rule addEach(Fa, A, ListItem(Th:Map) Ths) => ListItem(addMatch(Fa, A, matched(Th))) addEach(Fa, A, Ths)
-  rule addEach(Fa, A, ListItem(_) Ths) => addEach(Fa, A, Ths) [owise]
-  rule addAll(_, .List, _) => .List
-  rule addAll(Fa, ListItem(A:Acc) As, M) => ListItem(addMatch(Fa, A, M)) addAll(Fa, As, M)
-  rule addAll(Fa, ListItem(_) As, M) => addAll(Fa, As, M) [owise]
+  rule addEach(_, _, .List, _) => .List
+  rule addEach(Fa, A, ListItem(Th:Map) Ths, P:KorePattern) => ListItem(addMatch(Fa, A, matched(Th), P)) addEach(Fa, A, Ths, P)
+  rule addEach(Fa, A, ListItem(_) Ths, P:KorePattern) => addEach(Fa, A, Ths, P) [owise]
+  rule addAll(_, .List, _, _) => .List
+  rule addAll(Fa, ListItem(A:Acc) As, M, P:KorePattern) => ListItem(addMatch(Fa, A, M, P)) addAll(Fa, As, M, P)
+  rule addAll(Fa, ListItem(_) As, M, P:KorePattern) => addAll(Fa, As, M, P) [owise]
 
   syntax Match ::= match(Facts, KorePattern, KorePattern)            [function, total, symbol(match)]
                  | argsDone(Facts, KorePattern, Acc)                 [function, total, symbol(argsDone)]
                  | headsApart(Why)                                   [function, total, symbol(headsApart)]
   syntax Acc   ::= matchArgs(Facts, KorePatterns, KorePatterns, Acc) [function, total, symbol(matchArgs)]
-                 | addMatch(Facts, Acc, Match)                       [function, total, symbol(addMatch)]
+                 | addMatch(Facts, Acc, Match, KorePattern)          [function, total, symbol(addMatch)]   // .., the pattern matched
+                 | mergeBy(Facts, Acc, Map, List)                    [function, total, symbol(mergeBy)]
                  | mergeSub(Facts, Acc, Map, List)                   [function, total, symbol(mergeSub)]
                  | conflict(Acc, Match)                              [function, total, symbol(conflict)]
 
@@ -4450,7 +4451,7 @@ module KORE-NATIVE
   // arguments' are (mergeSub), and the verdict by andDone below.
   rule [t234-lhs-and-match]: match(Fa, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ), T:KorePattern)
     => andDone(Fa, \and { S } ( `kore'Patterns`(P1, `kore'Patterns`(P2, .KorePatterns)) ),
-               addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T)))
+               addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T), P1), match(Fa, P2, T), P2))
   // \top (KDSIDE): it denotes the whole carrier of its sort (kk:t124-rule-lhs-top [ruling] and reason
   // (2): \top is \exists x. x, introduction-to-matching-logic.tex:679, 737-741), so every element of T
   // is in it, at every valuation, and it binds no variable. Under a symbol, c(\top) holds c(x) for
@@ -4678,16 +4679,46 @@ module KORE-NATIVE
   rule sameHead(_, M) => M [owise]
 
   rule matchArgs(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns), A)
-    => matchArgs(Fa, Ps, Ts, addMatch(Fa, A, match(Fa, P, T)))
+    => matchArgs(Fa, Ps, Ts, addMatch(Fa, A, match(Fa, P, T), P))
   rule matchArgs(_, _, _, A) => A [owise]   // the numbers agree: the patterns are valid
 
-  rule addMatch(Fa, acc(Th0, B, C, W), matched(Th)) => mergeSub(Fa, acc(Th0, B, C, W), Th, keys_list(Th))
-  rule addMatch(_, acc(Th, _, C, W), apart) => acc(Th, true, C, W)
-  rule addMatch(_, acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
+  // A match's valuation Th merged into the accumulated one, each variable Th binds visited once
+  // (mergeSub). The verdict is the same for every visit order (KEYSORDER4): each visit reads only
+  // the accumulated valuation's entry at its own variable, which no other visit writes (a visit
+  // adds only a variable the accumulated valuation lacks, and every visited variable is a
+  // different key of Th); C only ever becomes true; and W folds by worse, which on the Whys met
+  // here is commutative and associative. Every why(A) the matcher builds holds openAt(..) or
+  // unsupported(..) (worse's note, section 3: undecided(A) is built only with those, or with
+  // silentAnswer(), an unsupported(..)), and on those worse is a join: the least ticket where
+  // there is one, else the union of the open sets, noWhy its unit. So no order of the Map's keys is
+  // read (keys_list's order is kk:t451-collection-member-order's open point): the variables are
+  // visited in the order of their first occurrence in the pattern P matched (patVars), a structure
+  // the text fixes. Th's keys are variables of P: the matcher binds a variable only where P has it
+  // (the variable rule, a collection pattern's frame, and the merges of P's parts). mergeBy checks
+  // that the variables listed are all of Th's keys; elsewhere the merge is the construct this
+  // definition does not read, never a valuation with a binding dropped (none reaches it).
+  rule addMatch(Fa, acc(Th0, B, C, W), matched(Th), P:KorePattern) => mergeBy(Fa, acc(Th0, B, C, W), Th, keysAmong(patVars(P, .List), Th))
+  rule addMatch(_, acc(Th, _, C, W), apart, _) => acc(Th, true, C, W)
+  rule addMatch(_, acc(Th, B, C, W), undecided(A:Answer), _) => acc(Th, B, C, worse(W, why(A)))
   // Several valuations: one alternative for each (matchedAll, above); alternatives take each
   // further verdict alike.
-  rule addMatch(Fa, acc(Th0, B, C, W), matchedAll(Ths)) => accsOf(addEach(Fa, acc(Th0, B, C, W), Ths))
-  rule addMatch(Fa, accs(As), M) => accsOf(addAll(Fa, As, M))
+  rule addMatch(Fa, acc(Th0, B, C, W), matchedAll(Ths), P:KorePattern) => accsOf(addEach(Fa, acc(Th0, B, C, W), Ths, P))
+  rule addMatch(Fa, accs(As), M, P:KorePattern) => accsOf(addAll(Fa, As, M, P))
+  rule mergeBy(Fa, A, Th, Vs) => mergeSub(Fa, A, Th, Vs) requires size(Vs:List) ==Int size(Th:Map)
+  rule mergeBy(_, acc(Th0, B, C, W), _, _) => acc(Th0, B, C, worse(W, why(unsupported(ticketUnbuilt())))) [owise]
+
+  // The variables of a pattern, element and set variables, each once, in order of first
+  // occurrence, through every construct (subPatterns, section 1), a bound one included.
+  syntax List ::= patVars(KorePattern, List) [function, total, symbol(patVars)]   // the pattern, the variables met
+                | patVarsAll(List, List)     [function, total, symbol(patVarsAll)]
+                | patVarNew(KorePattern, List) [function, total, symbol(patVarNew)]
+  rule patVars(`kore'ElemVar`(X:KoreId, S:KoreSort), Vs) => patVarNew(`kore'ElemVar`(X, S), Vs)
+  rule patVars(`kore'SetVar`(X:KoreSetVarId, S:KoreSort), Vs) => patVarNew(`kore'SetVar`(X, S), Vs)
+  rule patVars(P:KorePattern, Vs) => patVarsAll(subPatterns(P), Vs) [owise]
+  rule patVarsAll(.List, Vs) => Vs
+  rule patVarsAll(ListItem(P:KorePattern) Ps, Vs) => patVarsAll(Ps, patVars(P, Vs))
+  rule patVarsAll(ListItem(_) Ps, Vs) => patVarsAll(Ps, Vs) [owise]
+  rule patVarNew(V:KorePattern, Vs) => #if listHas(Vs, V) #then Vs #else Vs ListItem(V) #fi
 
   rule mergeSub(_, A, _, .List) => A
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] ], B, C, W), Th2, Vs)
@@ -8530,17 +8561,29 @@ module KORE-NATIVE
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
   rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
-    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th:Map [ `kore'ElemVar`(X, S) ]}:>KorePattern), J))
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th:Map [ `kore'ElemVar`(X, S) ]}:>KorePattern), J, T))
   rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
 
-  syntax PJ ::= boundBy(Facts, Map, Match, Jd) [function, total, symbol(boundBy)]
-  rule boundBy(Fa, Th, matched(Th2), J) => merged(Fa, Th, Th2, keys_list(Th2), J)
-  rule boundBy(_, Th, apart, J) => pj(Th, jAnd(J, jFails))
-  rule boundBy(_, Th, undecided(A:Answer), J) => pj(Th, jAnd(J, jStop(evStop(A))))
-  rule boundBy(_, Th, matchedAll(_), J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
+  syntax PJ ::= boundBy(Facts, Map, Match, Jd, KorePattern) [function, total, symbol(boundBy)]   // .., the term matched
+              | mergedBy(Bool, Facts, Map, Map, List, Jd)    [function, total, symbol(mergedBy)]   // every binding listed, ..
+  rule boundBy(Fa, Th, matched(Th2), J, T:KorePattern) => mergedBy(size(keysAmong(patVars(T, .List), Th2)) ==Int size(Th2:Map), Fa, Th, Th2, keysAmong(patVars(T, .List), Th2), J)
+  rule boundBy(_, Th, apart, J, _) => pj(Th, jAnd(J, jFails))
+  rule boundBy(_, Th, undecided(A:Answer), J, _) => pj(Th, jAnd(J, jStop(evStop(A))))
+  rule boundBy(_, Th, matchedAll(_), J, _) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
+  rule mergedBy(true, Fa, Th, Th2, Vs, J) => merged(Fa, Th, Th2, Vs, J)
+  rule mergedBy(false, _, Th, _, _, J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketUnbuilt())))))   // a binding of no variable of T: none reaches it
   // The bindings added; a variable bound before at another value compared with it. The verdict
-  // is a conjunction, so the order of the keys does not change it.
+  // is the same for every visit order (KEYSORDER4): a visit reads only Th's entry at its own
+  // variable, which no other visit writes (each adds only a variable Th lacks, and the visited
+  // variables are different keys of Th2), and J folds by jAnd, on which jFails absorbs, jHolds is
+  // the unit and two stops combine by worseEv. The stops met here are evStop(A) of a match's
+  // undecided(A), A an openAt(..) or unsupported(..) (worse's note, section 3), and worseEv on
+  // those, beside J's own stop, keeps the higher rank and at one rank takes the least ticket or the
+  // union of the open sets: a join, commutative and associative. So Th2's keys are visited in the
+  // order of their first occurrence in the term T matched (patVars, section 4), never in the open
+  // order of keys_list (kk:t451-collection-member-order); T is a term of constructor-like symbols
+  // and variables (ctorTerm), and the matcher binds only its variables.
   rule merged(_, Th, _, .List, J) => pj(Th, J)
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] ], Th2, Vs, J)
     requires notBool V in_keys(Th)
@@ -9194,7 +9237,7 @@ module KORE-NATIVE
   rule hbSet(E, F:KoreSymbolId, hbSifted(K, false)) => E:Map [ F <- K ] requires K =/=K .List
   rule hbSiftOf(_, _, _, .List, K, B) => hbSifted(K, B)
   rule hbSiftOf(At, Sy, Ex, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, K, B)
-    => hbSiftBy(hbEqn(At, Sy, hbRankOf(Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), At, Sy, Ex, L, K, B)
+    => hbSiftBy(hbEqn(At, Sy, hbRankOf(At, Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), At, Sy, Ex, L, K, B)
   rule hbSiftOf(At, Sy, Ex, ListItem(X) L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(X), B) [owise]
   rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K, B)
   rule hbSiftBy(hbFails, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K, true)
@@ -9293,12 +9336,18 @@ module KORE-NATIVE
   // outside-order neither restricts nor is restricted.
   syntax HbRk ::= "hbRankOpen"              [symbol(hbRankOpen)]
                 | hbBelow(KorePatterns, List) [symbol(hbBelow)]   // f's arguments, f's equation axioms of a smaller number
-                | hbRankOf(Map, Int)                     [function, total, symbol(hbRankOf)]
+                | hbRankOf(Map, Map, Int)                [function, total, symbol(hbRankOf)]   // attributes, Ex, the place
                 | hbRankKeys(Map, Int, List)             [function, total, symbol(hbRankKeys)]
                 | hbRankIn(List, Int, List, Map, List)   [function, total, symbol(hbRankIn)]   // to search, the place, f's equation axioms, Ex, the keys left
                 | hbRankBy(EqAx, List)                   [function, total, symbol(hbRankBy)]
                 | hbBelowOf(EqAx, List, List)            [function, total, symbol(hbBelowOf)]  // the axiom, to read, smaller
-  rule hbRankOf(Ex, I) => hbRankKeys(Ex, I, keys_list(Ex))
+  // The keys are visited in the text's order (keysAmong(symIds(At), Ex), section 2: Ex's keys are
+  // the heads of equation axioms, symbols in scope), and the answer is the same for every visit
+  // order (KEYSORDER4): Ex is eqsOf's (section 6, ctxOf), which numbers the stated axioms by their
+  // place, one more at each, and puts the axiom at place I, eqn(I, ..), under its one head's key
+  // and nowhere else. So at most one key's list holds an eqn numbered I, once, and the search finds
+  // that one (or none) whatever the order of the keys.
+  rule hbRankOf(At, Ex, I) => hbRankKeys(Ex, I, keysAmong(symIds(At), Ex))
   rule hbRankKeys(_, _, .List) => hbBelow(.KorePatterns, .List)
   rule hbRankKeys(Ex, I, ListItem(F:KoreSymbolId) Ks) => hbRankIn(eqsAt(Ex, F), I, eqsAt(Ex, F), Ex, Ks)
   rule hbRankKeys(Ex, I, ListItem(_) Ks) => hbRankKeys(Ex, I, Ks) [owise]
@@ -14534,16 +14583,16 @@ module KORE-NATIVE
   rule pick(Fa, RB, OW, E:KorePattern, Es, ListItem(X) After, Before, Fs, A, M)
     => pick(Fa, RB, OW, E, Es, After, Before ListItem(X), Fs, A, assign(Fa, RB, OW, Es, Before After, Fs, pairAcc(Fa, A, E, X), M))
   rule pairAcc(Fa, A, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G, Ss, Xs:KorePatterns)) => matchArgs(Fa, Ps, Xs, A)
-  rule pairAcc(Fa, A, _, _) => addMatch(Fa, A, undecided(unsupported(ticketCollArg()))) [owise]   // a pair of another element symbol: none at one sort
+  rule pairAcc(Fa, A, E:KorePattern, _) => addMatch(Fa, A, undecided(unsupported(ticketCollArg())), E) [owise]   // a pair of another element symbol: none at one sort
   rule frames(_, _, OW, .List, .List, A, M) => mAdd(M, collDone(OW, A))
   rule [t38-no-frame-exact-size]: frames(_, _, _, .List, ListItem(_) _, _, M) => M   // a pair no element pattern takes and no frame: no valuation
-  rule frames(Fa, RB, OW, ListItem(F:KorePattern), Ts, A, M) => mAdd(M, collDone(OW, addMatch(Fa, A, frameMatch(F, RB, Ts))))
+  rule frames(Fa, RB, OW, ListItem(F:KorePattern), Ts, A, M) => mAdd(M, collDone(OW, addMatch(Fa, A, frameMatch(F, RB, Ts), F)))
   rule frames(Fa, RB, OW, ListItem(F:KorePattern) ListItem(F2) Fs, Ts, A, M) => frameSplit(Fa, RB, OW, F, ListItem(F2) Fs, Ts, .List, .List, A, M)
   rule frames(_, _, _, _, _, _, M) => M [owise]
   // A frame before others: each part of the pairs left, the others taking the rest (t38 (3); at the
   // library's Set, kk:t812-collection-patterns-two-frames [ruling.kore] (3): each item left in exactly
   // one frame, the splits disjoint).
-  rule frameSplit(Fa, RB, OW, F:KorePattern, Fs, .List, In, Out, A, M) => frames(Fa, RB, OW, Fs, Out, addMatch(Fa, A, frameMatch(F, RB, In)), M)
+  rule frameSplit(Fa, RB, OW, F:KorePattern, Fs, .List, In, Out, A, M) => frames(Fa, RB, OW, Fs, Out, addMatch(Fa, A, frameMatch(F, RB, In), F), M)
   rule [t812-frames-disjoint-split]: frameSplit(Fa, RB, OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
     => frameSplit(Fa, RB, OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, RB, OW, F, Fs, R, In, Out ListItem(X), A, M))
   // A frame's value: the map of its pairs; of none, the unit (t34 [ruling.kore] (2)(b)).
@@ -14592,9 +14641,9 @@ module KORE-NATIVE
   syntax Bool ::= framesIn(List) [function, total, symbol(framesIn)]
   rule listFrameBy(false, Fa, RB, OW, F:KorePattern, Ps, Ts, A, M) => listFrame(Fa, RB, OW, F, Ps, Ts, A, M)
   rule [t812-list-frames-cut]: listFrameBy(true, Fa, RB, OW, F:KorePattern, Ps, Ts, A, M) => listCut(Fa, RB, OW, F, Ps, .List, Ts, A, M)
-  rule listCut(Fa, RB, OW, F:KorePattern, Ps, In, .List, A, M) => listWalk(Fa, RB, OW, Ps, .List, addMatch(Fa, A, frameMatch(F, RB, In)), M)
+  rule listCut(Fa, RB, OW, F:KorePattern, Ps, In, .List, A, M) => listWalk(Fa, RB, OW, Ps, .List, addMatch(Fa, A, frameMatch(F, RB, In), F), M)
   rule [t812-list-frame-each-cut]: listCut(Fa, RB, OW, F:KorePattern, Ps, In, ListItem(X) R, A, M)
-    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In)), M))
+    => listCut(Fa, RB, OW, F, Ps, In ListItem(X), R, A, listWalk(Fa, RB, OW, Ps, ListItem(X) R, addMatch(Fa, A, frameMatch(F, RB, In), F), M))
   rule framesIn(.List) => false
   rule framesIn(ListItem(`kore'ElemVar`(_:KoreId, _:KoreSort)) _) => true
   rule framesIn(ListItem(_) L) => framesIn(L) [owise]
@@ -15154,10 +15203,15 @@ module KORE-NATIVE
   // and where C, one at C1's signature (c1Sym) as well; noElem where the text declares none. Two
   // such symbols denote one value, the hook's, so either writes it; the one taken is the least by
   // name (symString), so that the written term does not hang on the order of the text.
+  // The symbols are visited in the text's order (symIds, section 2: every key of Sy once), and the
+  // answer is the same for every visit order (KEYSORDER4): whether G is a candidate reads G alone,
+  // roleLeast keeps the lesser of the one kept and G, and symString is one-to-one on symbol names
+  // (a KoreId has no backslash, a KoreSlashId begins with one), so <String is a strict total order
+  // on the candidates and the fold ends at their least whatever the order.
   syntax ElemOf ::= roleSym(Map, Map, CollSort, KoreSort, CollRole, Bool)               [function, total, symbol(roleSym)]
                   | roleSymIn(Map, Map, CollSort, KoreSort, CollRole, Bool, List, ElemOf) [function, total, symbol(roleSymIn)]
                   | roleLeast(ElemOf, KoreSymbolId)                                    [function, total, symbol(roleLeast)]
-  rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, keys_list(Sy), noElem)
+  rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, symIds(At), noElem)
   rule roleSym(_, _, _, _, _, _) => noElem [owise]   // a sort variable is no collection sort of the text's: none reaches it
   rule roleSymIn(_, _, _, _, _, _, .List, E) => E
   rule roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(G:KoreSymbolId) L, E) => roleSymIn(Sy, At, K, S, R, C, L, roleLeast(E, G))
