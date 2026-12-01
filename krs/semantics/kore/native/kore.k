@@ -10502,27 +10502,37 @@ module KORE-NATIVE
                 | sextDom(List)     [function, total, symbol(sextDom)]
                 | powDom(List)      [function, total, symbol(powDom)]
                 | powmodDom(List)   [function, total, symbol(powmodDom)]
+  // Each no value below that a settled entry states (t31, t200, t201, t203's C = 0) is the text's own
+  // statement, through kk:t405-hook-attribute [ruling] (B), so it is h2NoneStated, which hookApp reads
+  // against a written one-value sentence of the symbol (rule t836-hook-no-value-no-model, section 9:
+  // no element by the hook and exactly one by the sentence, no model). It is never the host's answer:
+  // each predicate decides by the arguments' values before any host call (H2NONE, a8's CHRREC ruling
+  // of 2026-12-01: a text's stated no value is settled, kk:t836-written-facts-no-denotation covers it).
+  // Alternatives, each the site read as the unsorted no value (h2None: empty whatever the text writes
+  // of the symbol's one value): the mutations t31-div-zero-stated-unread, t200-shift-negative-stated-
+  // unread, t200-log2-nonpositive-stated-unread, t201-bitrange-negative-stated-unread,
+  // t201-sext-nonpositive-stated-unread, t203-powmod-zero-stated-unread.
   // t31: at B = 0 none of the four has a value.
-  rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0
+  rule [t31-div-zero-stated-no-value]: divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2NoneStated requires B ==Int 0
   rule divDom(_) => h2In [owise]
   // t200: shifting by a negative quantity has no value.
-  rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires N <Int 0
+  rule [t200-shift-negative-stated-no-value]: shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2NoneStated requires N <Int 0
   rule shiftDom(_) => h2In [owise]
   // t200: log2Int of zero or a negative number has no value.
-  rule log2Dom(ListItem(hInt(X))) => h2None requires X <=Int 0
+  rule [t200-log2-nonpositive-stated-no-value]: log2Dom(ListItem(hInt(X))) => h2NoneStated requires X <=Int 0
   rule log2Dom(_) => h2In [owise]
   // t201: (I >>Int IDX) modInt (1 <<Int LEN) has none at IDX < 0 or LEN < 0.
-  rule bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <Int 0
+  rule [t201-bitrange-negative-stated-no-value]: bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <Int 0
   rule bitRangeDom(_) => h2In [owise]
   // t201: the equation at 1440 applies 1 <<Int (LEN -Int 1) too, so none at LEN <= 0.
-  rule sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <=Int 0
+  rule [t201-sext-nonpositive-stated-no-value]: sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <=Int 0
   rule sextDom(_) => h2In [owise]
   // t202 at B < 0: the registry's decided default (powNeg, below).
   rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => powNeg(A, B) requires B <Int 0
   rule powDom(_) => h2In [owise]
   // t203: at C = 0 no value, at every B (tested first); t208 at B < 0 and C not 0: the registry's
   // decided default (powmodNeg, below), read from int-pow-negative's answer at the same A and B.
-  rule powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2None requires C ==Int 0
+  rule [t203-powmod-zero-stated-no-value]: powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2NoneStated requires C ==Int 0
   rule powmodDom(ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => powmodNeg(powNeg(A, B), C) requires C =/=Int 0 andBool B <Int 0
   rule powmodDom(_) => h2In [owise]
 
@@ -10541,8 +10551,11 @@ module KORE-NATIVE
   //   of A at B is the inverse of A's power at -B > 0; that power is 1 or -1, its own inverse, so
   //   the value is A ^Int (0 -Int B), the integer power at a positive exponent (h2Val), and the
   //   host's operation is not asked at B < 0;
-  // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value (h2None:
-  //   the application denotes nothing).
+  // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value
+  //   (h2NoneDecided: a registry row's decided no value, so the application denotes nothing where no
+  //   sentence of the text states the symbol's one value, and is the unnamed application where one
+  //   does: rule t802-decided-no-value-unnamed, section 9; H2NONE, after CHRREC. Alternative: the
+  //   unsorted no value, empty against a written one value, t202-decided-no-value-unsorted-taken).
   // The alternatives, each taken at the whole point: rest (t202-rest-taken: at every B < 0 the
   // text states no value and no absence, each interpretation giving A ^Int B its own value or
   // none, so the application stays a residual of unknown definedness, h2Rest); integer-power
@@ -10552,7 +10565,7 @@ module KORE-NATIVE
   // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
   rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
   // int-pow-negative's pick at |A| > 1 and at A = 0: kk:t202-int-pow-negative#no-value.
-  rule [t202-pow-negative-no-value]: powNeg(A, _) => h2None requires absInt(A) =/=Int 1
+  rule [t202-pow-negative-no-value]: powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1
   //
   // kk:t208-int-powmod-negative, parameter int-powmod-negative, policy stated-value-else-none,
   // picks integer-power and no-value, by int-pow-negative's pick at the same A and B. Every
@@ -10569,8 +10582,9 @@ module KORE-NATIVE
   // kk:t208-int-powmod-negative#integer-power, its remainder by C.
   rule [t208-powmod-negative-integer-power]: powmodNeg(h2Val(V), C) => h2Val(V %Int C)
   // int-powmod-negative's pick where the power has no value (|A| > 1, A = 0):
-  // kk:t208-int-powmod-negative#no-value.
-  rule [t208-powmod-negative-no-value]: powmodNeg(h2None, _) => h2None
+  // kk:t208-int-powmod-negative#no-value, a decided no value as t202's is (h2NoneDecided; H2NONE).
+  // Alternative: t208-decided-no-value-unsorted-taken (h2None, empty against a written one value).
+  rule [t208-powmod-negative-no-value]: powmodNeg(h2NoneDecided, _) => h2NoneDecided
   // Another answer of powNeg, h2Rest under a t202 mutation, is carried as it is: the residual is
   // then the application A ^%Int B C, which in each interpretation is (A ^Int B) %Int C or nothing.
   rule powmodNeg(D, _) => D [owise]
@@ -10596,8 +10610,10 @@ module KORE-NATIVE
   // hNoValueDecided carries it the same way; where a sentence of the text states the symbol's one
   // value, the decided reading's interpretations are no interpretations of the text and the value is
   // the unnamed application (rule t802-decided-no-value-unnamed, section 9). Every other h2None keeps
-  // hNoValue (CHRREC marks t174's two rules and t712's only; whether each other h2None site is stated
-  // by the text or decided by a row is not sorted here).
+  // hNoValue. CHRREC marked t174's two rules and t712's; H2NONE (a8's CHRREC ruling, 2026-12-01)
+  // marks the INT predicates of this section: t31, t200, t201 and t203's C = 0 stated, t202's and
+  // t208's no-value picks decided. The sites H2NONE sorted and left unmarked (STRING, BYTES, FLOAT,
+  // MINT, JSON and the collections) are listed in its hand-back for a follow-up lane.
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | "hNoValueStated" [symbol(hNoValueStated)]
                 | "hNoValueDecided" [symbol(hNoValueDecided)]

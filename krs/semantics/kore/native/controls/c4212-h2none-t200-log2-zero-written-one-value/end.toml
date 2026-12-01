@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c4212-h2none-t200-log2-zero-written-one-value
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane H2NONE, c4210's text at INT.log2); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4212-H2NONE-T200-LOG2-ZERO-WRITTEN-ONE-VALUE"
+argument = '''
+The text: c4210-h2none-t31-div-zero-written-one-value's, with lg declared function{}() and
+hook{}("INT.log2") from N to N in place of tdiv, lg's one-value sentence written, \exists Val. Val = lg(K0)
+at every K0 of N (introduction-to-matching-logic.tex:960-964), and go's one rewrite axiom
+go => c(lg(\dv{N}("0"))). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Two written facts about lg(0). (1) The hook: lg is INT.log2 (kk:t405-hook-attribute [ruling] (A)), and
+where K's text states the operation has no value the production has none (its (B)); K's text states
+that log2Int has no value at zero or a negative number (kk:t200-int-shift-log2, settled). So lg(0) is the
+empty set. (2) The written one-value sentence: lg(0) is exactly one element of N.
+No subset of N's carrier is both, so the text has no model (tex:704-713): kk:t836-written-facts-no-
+denotation's construct, its clause (c) as k-rust-a8's CHRREC ruling of 2026-12-01 widens it to a hook's
+stated no value beside a one-value sentence. The end names t836, not t200 or t405, which supply the
+premise. No reading of an unsettled entry is used, so the strict end is the no model. kore.k reads it at
+rule t200-log2-nonpositive-stated-no-value (h2NoneStated) and rule t836-hook-no-value-no-model.
+What this control kills. t200-log2-nonpositive-stated-unread: the site read as the unsorted no value,
+lg(0) empty, go's rule applied with no successor (kk:t03-applied-rule-blocks's decided default
+applied-blocks), {}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

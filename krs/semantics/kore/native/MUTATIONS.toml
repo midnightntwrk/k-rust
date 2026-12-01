@@ -1309,8 +1309,8 @@ id = "h2-zero-divisor-guard-dropped"
 misunderstanding = "the zero-divisor guard dropped, a division by zero read as having a value, here the quotient 0 a host may give, so tdiv(1, 0) is 0 and go steps to c(0) (against kk:t31-int-division: at B = 0 none of /Int, %Int, divInt and modInt has a value, domains.md:1233-1237, #False; HOOK-PLAN.md section 1, rule 2: every host call is guarded by the ruled domain, and the host's behaviour off it is never the meaning). The value is written out because a bare host call at 0 leaves the mutant's end undecided, kink's unknown, not a kill: the edited tdiv rule divides (#if B ==Int 0 #then 0 #else A #fi) by (#if B ==Int 0 #then 1 #else B #fi), 0 /Int 1 at B = 0 and A /Int B elsewhere, so no host call is made at 0 whichever order the operands are evaluated in, and the rule stays one sentence. native/controls/c46-h2-int-div-zero kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0'''
-  replace = '''rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2In requires B ==Int 0'''
+  find = '''rule [t31-div-zero-stated-no-value]: divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2NoneStated requires B ==Int 0'''
+  replace = '''rule [t31-div-zero-stated-no-value]: divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2In requires B ==Int 0'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)'''
@@ -1329,8 +1329,8 @@ id = "h2-shift-guard-dropped"
 misunderstanding = "the shift guard dropped, a shift by a negative quantity read as the opposite shift, so shr(1, -1) is 1 <<Int 1 = 2 and the start c(shr(1, -1)) is the final c(2) (against kk:t200-int-shift-log2: for N < 0 neither X >>Int N nor X <<Int N has a value, domains.md:1239-1242, #False; HOOK-PLAN.md section 1, rule 2). The value is written out because a bare host call at N < 0 leaves the mutant's end undecided, kink's unknown, not a kill: the edited shr rule is (A <<Int L) >>Int R with L = -N, R = 0 at N < 0 and L = 0, R = N elsewhere, so both shifts are by non-negative quantities whichever order the operands are evaluated in, and the rule stays one sentence. native/controls/c48-h2-int-shr-negative kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires N <Int 0'''
-  replace = '''rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2In requires N <Int 0'''
+  find = '''rule [t200-shift-negative-stated-no-value]: shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2NoneStated requires N <Int 0'''
+  replace = '''rule [t200-shift-negative-stated-no-value]: shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2In requires N <Int 0'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A >>Int N)'''
@@ -1632,7 +1632,7 @@ misunderstanding = "kk:t202-int-pow-negative's reading rest is taken: the text s
   replace = '''powNeg(A, _) => h2Rest requires absInt(A) ==Int 1'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
+  find = '''powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1'''
   replace = '''powNeg(A, _) => h2Rest requires absInt(A) =/=Int 1'''
 
 [[mutation]]
@@ -1640,7 +1640,7 @@ id = "t202-integer-power-taken"
 misunderstanding = "kk:t202-int-pow-negative's reading integer-power is taken at the whole point: A ^Int B at B < 0 is the power at |A| = 1 and is not stated elsewhere, so at |A| > 1 and A = 0 the application stays a residual of unknown definedness, as under rest (h2Rest; before INTB2 this mutation answered the ticket KK-WAVE0-S2-POW-NEG) (against the registry's decided default, parameter int-pow-negative, policy stated-value-else-none, whose pick at |A| not 1 is no-value, the application having no value). native/controls/c52-h2-int-pow-negative kills it: under the default pow(2, -1) has no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the end holds the residual c(pow(2, -1)), a kill by value. native/controls/c119-kdefaults-t208-no-value kills it by value through pm, whose value at B < 0 is read from pow's: the end is {}; taken, c(pm(2, -1, 5), pm(0, -1, 5)) stays a residual. native/controls/c118-kdefaults-t202-unit-base does not tell it apart: it reads pow only at |A| = 1, where the two agree, and the mutant gives its end {c(1, -1, 1, -1, 0)}. All three measured by AUDIT8 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
+  find = '''powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1'''
   replace = '''powNeg(A, _) => h2Rest requires absInt(A) =/=Int 1'''
 
 [[mutation]]
@@ -1649,7 +1649,7 @@ misunderstanding = "kk:t202-int-pow-negative's reading no-value is taken at the 
   [[mutation.edit]]
   file = "kore.k"
   find = '''powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1'''
-  replace = '''powNeg(A, _) => h2None requires absInt(A) ==Int 1'''
+  replace = '''powNeg(A, _) => h2NoneDecided requires absInt(A) ==Int 1'''
 
 [[mutation]]
 id = "t208-rest-taken"
@@ -1660,16 +1660,16 @@ misunderstanding = "kk:t208-int-powmod-negative's reading rest is taken: the tex
   replace = '''powmodNeg(h2Val(_), _) => h2Rest'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''powmodNeg(h2None, _) => h2None'''
-  replace = '''powmodNeg(h2None, _) => h2Rest'''
+  find = '''powmodNeg(h2NoneDecided, _) => h2NoneDecided'''
+  replace = '''powmodNeg(h2NoneDecided, _) => h2Rest'''
 
 [[mutation]]
 id = "t208-integer-power-taken"
 misunderstanding = "kk:t208-int-powmod-negative's reading integer-power is taken at the whole point: A ^%Int B C at B < 0 and C not 0 is the power's remainder by C at |A| = 1 and is not stated elsewhere, so where the power has no value the application stays a residual of unknown definedness (h2Rest; before INTB2 this mutation answered the ticket KK-WAVE0-S2-POWMOD-NEG) (against the registry's decided default, parameter int-powmod-negative, by int-pow-negative's pick: no-value at |A| > 1 and A = 0, so (A ^Int B) %Int C has none, kk:t30-hooks-strict). native/controls/c119-kdefaults-t208-no-value kills it: under the default pm(2, -1, 5) and pm(0, -1, 5) have no value, so go's rule, whose right side is empty, applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}; taken, the end holds the residuals c(pm(2, -1, 5), pm(0, -1, 5))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''powmodNeg(h2None, _) => h2None'''
-  replace = '''powmodNeg(h2None, _) => h2Rest'''
+  find = '''powmodNeg(h2NoneDecided, _) => h2NoneDecided'''
+  replace = '''powmodNeg(h2NoneDecided, _) => h2Rest'''
 
 [[mutation]]
 id = "t208-no-value-taken"
@@ -1677,7 +1677,7 @@ misunderstanding = "kk:t208-int-powmod-negative's reading no-value is taken at t
   [[mutation.edit]]
   file = "kore.k"
   find = '''powmodNeg(h2Val(V), C) => h2Val(V %Int C)'''
-  replace = '''powmodNeg(h2Val(_), _) => h2None'''
+  replace = '''powmodNeg(h2Val(_), _) => h2NoneDecided'''
 
 # --- the decided defaults (KDEFAULTS, k-rust-a8's ruling of 2026-11-27) ----------------------------
 
@@ -1979,6 +1979,73 @@ misunderstanding = "A hook's no value that a registry row decides (a decided rea
   file = "kore.k"
   find = '''rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => evHookUnnamed'''
   replace = '''rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => vals(.List)'''
+
+# --- H2NONE (a8's CHRREC ruling, 2026-12-01): each INT predicate's no value sorted as the text's
+# statement (h2NoneStated) or a registry row's decision (h2NoneDecided); each mutation reads one site
+# as the unsorted no value (h2None: empty whatever the text writes of the symbol's one value).
+[[mutation]]
+id = "t31-div-zero-stated-unread"
+misunderstanding = "INT.tdiv's no value at a divisor 0, which K's text states (kk:t31-int-division, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (its clause (c), widened by a8's CHRREC ruling of 2026-12-01 to a hook's stated no value): where a written one-value sentence states tdiv(1, 0) to be exactly one element, the hook's stated absence and the sentence leave it no allowed denotation, and the text has no model. native/controls/c4210-h2none-t31-div-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {} (go's rule applied with no successor)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t31-div-zero-stated-no-value]: divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2NoneStated requires B ==Int 0'''
+  replace = '''rule [t31-div-zero-stated-no-value]: divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0'''
+
+[[mutation]]
+id = "t200-shift-negative-stated-unread"
+misunderstanding = "INT.shr's and INT.shl's no value at a negative shift, which K's text states (kk:t200-int-shift-log2, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with shr's one-value sentence written, shr(1, -1) has no allowed denotation and the text has no model. native/controls/c4211-h2none-t200-shr-negative-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t200-shift-negative-stated-no-value]: shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2NoneStated requires N <Int 0'''
+  replace = '''rule [t200-shift-negative-stated-no-value]: shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires N <Int 0'''
+
+[[mutation]]
+id = "t200-log2-nonpositive-stated-unread"
+misunderstanding = "INT.log2's no value at zero or a negative number, which K's text states (kk:t200-int-shift-log2, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with lg's one-value sentence written, lg(0) has no allowed denotation and the text has no model. native/controls/c4212-h2none-t200-log2-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t200-log2-nonpositive-stated-no-value]: log2Dom(ListItem(hInt(X))) => h2NoneStated requires X <=Int 0'''
+  replace = '''rule [t200-log2-nonpositive-stated-no-value]: log2Dom(ListItem(hInt(X))) => h2None requires X <=Int 0'''
+
+[[mutation]]
+id = "t201-bitrange-negative-stated-unread"
+misunderstanding = "INT.bitRange's no value at IDX < 0 or LEN < 0, which K's text states (kk:t201-int-bitrange, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with br's one-value sentence written, br(5, -1, 2) has no allowed denotation and the text has no model. native/controls/c4213-h2none-t201-bitrange-negative-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t201-bitrange-negative-stated-no-value]: bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <Int 0'''
+  replace = '''rule [t201-bitrange-negative-stated-no-value]: bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <Int 0'''
+
+[[mutation]]
+id = "t201-sext-nonpositive-stated-unread"
+misunderstanding = "INT.signExtendBitRange's no value at IDX < 0 or LEN <= 0, which K's text states (kk:t201-int-bitrange, settled; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with sx's one-value sentence written, sx(5, 0, 0) has no allowed denotation and the text has no model. native/controls/c4214-h2none-t201-sext-zero-length-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t201-sext-nonpositive-stated-no-value]: sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <=Int 0'''
+  replace = '''rule [t201-sext-nonpositive-stated-no-value]: sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <=Int 0'''
+
+[[mutation]]
+id = "t203-powmod-zero-stated-unread"
+misunderstanding = "INT.powmod's no value at C = 0, which K's text states (kk:t203-int-powmod, settled, its (4); kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01): with pm's one-value sentence written, pm(2, 3, 0) has no allowed denotation and the text has no model. native/controls/c4215-h2none-t203-powmod-zero-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation); taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t203-powmod-zero-stated-no-value]: powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2NoneStated requires C ==Int 0'''
+  replace = '''rule [t203-powmod-zero-stated-no-value]: powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2None requires C ==Int 0'''
+
+[[mutation]]
+id = "t202-decided-no-value-unsorted-taken"
+misunderstanding = "INT.pow's no value at B < 0 and |A| not 1, the registry's decided pick (parameter int-pow-negative, kk:t202-int-pow-negative#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): a decided no value is a default's, the written sentence gives pow(2, -1) exactly one element in every interpretation of the text, so the decided reading's interpretations are none of it and the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4216-h2none-t202-pow-negative-written-one-value kills it: under the default {c(pow(2, -1))}; taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''powNeg(A, _) => h2NoneDecided requires absInt(A) =/=Int 1'''
+  replace = '''powNeg(A, _) => h2None requires absInt(A) =/=Int 1'''
+
+[[mutation]]
+id = "t208-decided-no-value-unsorted-taken"
+misunderstanding = "INT.powmod's no value at B < 0, C not 0 and |A| not 1, the registry's decided pick (parameter int-powmod-negative, kk:t208-int-powmod-negative#no-value, read from int-pow-negative's), is read as the unsorted no value and kept against a written one-value sentence. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30) and its CHRREC ruling (2026-12-01): the written sentence gives pm(2, -1, 5) exactly one element in every interpretation of the text, so the value is the unnamed application (rule t802-decided-no-value-unnamed). native/controls/c4217-h2none-t208-powmod-negative-written-one-value kills it: under the default {c(pm(2, -1, 5))}; taken, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''powmodNeg(h2NoneDecided, _) => h2NoneDecided'''
+  replace = '''powmodNeg(h2NoneDecided, _) => h2None'''
 
 [[mutation]]
 id = "t175-some-value-taken"

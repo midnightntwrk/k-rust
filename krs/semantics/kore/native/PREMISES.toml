@@ -234,6 +234,18 @@ t836-hook-no-value-no-model-unread = ["hooks"]
 # CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
 # sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
 t802-decided-no-value-unnamed-unread = ["hooks"]
+# H2NONE (a8's CHRREC ruling, 2026-12-01): an INT predicate's no value that a settled entry states,
+# read as the unsorted no value against a written one-value sentence, so `hooks`.
+t31-div-zero-stated-unread = ["hooks"]
+t200-shift-negative-stated-unread = ["hooks"]
+t200-log2-nonpositive-stated-unread = ["hooks"]
+t201-bitrange-negative-stated-unread = ["hooks"]
+t201-sext-nonpositive-stated-unread = ["hooks"]
+t203-powmod-zero-stated-unread = ["hooks"]
+# H2NONE: a registry row's decided no value kept against a written one-value sentence, `hooks` and
+# `defaults` (the decided reading's interpretations excluded, as t802-decided-no-value-unnamed-unread).
+t202-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t208-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]
