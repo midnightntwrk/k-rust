@@ -954,3 +954,14 @@ t423-held-head-at-d-asked = ["ends"]
 # UNSTATED3: section 5a'' (a held application at a held start) removed, the missing fact's ticket
 # kept (kk:t423-unstated-fact-conditional-end (7)).
 t423-held-app-start-ticket = ["ends"]
+# UNSTG1: the split gate's set-aside of a no-junk sentence meeting the closed set, with a base and no
+# over-count, removed (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)).
+unstg1-nojunk-generated-dropped = ["ends"]
+# UNSTG1: the whole-text no model of a no-junk sentence of \bottom alone, and of one of nullary
+# generators beside a valued term apart from each, removed (kk:t192-sort-no-constructor (1), (3)).
+t192-nojunk-empty-dropped = ["ends"]
+t192-nojunk-apart-term-dropped = ["ends"]
+# UNSTG2: the ground congruence closure's two uses removed: the split gate's release where it leaves
+# T meeting L open, and the match it decides where it puts L and T in one class (a8's G1b).
+unstg2-cc-open-dropped = ["ends"]
+unstg2-cc-meets-dropped = ["ends"]

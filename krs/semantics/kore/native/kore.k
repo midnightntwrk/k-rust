@@ -5098,7 +5098,7 @@ module KORE-NATIVE
     => ngSplitTake(A ==K unsupported(ticketNonGround())
                    andBool condTaken(L) andBool condRhsOk(L, R) andBool ngCover(lhsTerm(L), T)
                    andBool splitRead(Cx, lhsTerm(L), T)
-                   andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T)),
+                   andBool gatePass(Cx, lhsTerm(L), T),
                    Cx, Sg, lhsTerm(L), T, A)
   rule ngSplitTake(true, Cx, Sg, L:KorePattern, T:KorePattern, A:Answer) => ngSplitBy(stateSort(cxSy(Cx), T), Sg, L, T, A)
   rule ngSplitTake(false, _, _, _, _, _) => noSplit
@@ -5249,7 +5249,7 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R) results(Cx, Sg, Rs, T)
+    => resOf(I, lhsReq(L), ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T)), R) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   // A rule's verdicts at T: one for each valuation of its left side (kk:t38-collection-patterns
   // [ruling] "a rule gives a successor for each such substitution", reason (2): the axiom holds at
@@ -5843,7 +5843,7 @@ module KORE-NATIVE
   syntax KItem ::= cbBoundBy(Bool, Ctx, KoreSort, KorePattern) [symbol(cbBoundBy)]
   rule <k> cbBoundBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(SetItem(cbBoundEntry())) </answer>
-  rule <k> cbBoundBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  rule <k> cbBoundBy(false, Cx, S:KoreSort, P:KorePattern) => njNoModelBy(njNoModelIn(cxFa(Cx), cxSens(Cx)), Cx, S, P) </k>
   syntax String ::= cbBoundEntry() [function, total, symbol(cbBoundEntry)]
   rule cbBoundEntry() => "kk:t842-carrier-bound-nomodel"
   syntax CbPair ::= cbPr(Int, Int)                              [symbol(cbPr)]   // quantifier positions i < j
@@ -5955,6 +5955,70 @@ module KORE-NATIVE
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
     requires cbAp(C, E) in Ap:Set
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
+  // Then a written no-junk sentence that empties its sort (UNSTG1; after CONDNFDECIDE's and
+  // CARRIERBOUND's checks, COLAND3: the chain still answers the first no model it meets, as main's
+  // does; a8's whole-text union ruling of 2026-12-02 06:50 is lane WHOLEUNION's). An \or{S}(D1, .., Dn) axiom holds
+  // in a model only where it denotes all of S's carrier, a disjunction denoting the union of its
+  // disjuncts (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled),
+  // and every carrier is non-empty (t192 (1), settled). Two forms leave no model, read from written
+  // sentences alone, so under every reading of every entry:
+  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty]): the sentence denotes the empty set,
+  //     so S's carrier would be empty (c3571);
+  //   - every disjunct but \bottom is a nullary application g{}() (no \exists prefix), and a nullary
+  //     symbol c of result sort S, no disjunct of the sentence, has a written one-value axiom and a
+  //     written apart sentence against each of those g (rule [t192-nojunk-apart-term]): c's term is
+  //     non-empty (the axiom's at-least part, which every reading of kk:t400-ctor-functional keeps),
+  //     lies within S's carrier, which is the union of the g's terms, and shares no element with any
+  //     of them (the apart sentences), so it is empty (c3573: c apart from a and b, \or{D}(a, b,
+  //     \bottom{D}())). Neither reads a count or the at-most part of a one-value axiom.
+  // Such a sentence leaves the text no model whatever the run applies (k-rust-a8's CTORPREM3 ruling:
+  // a no-junk sentence's effect is whole-text), so the check stands with the other whole-text no-model
+  // checks, before the tickets, and the answer is nomodel(kk:t192-sort-no-constructor), the entry
+  // whose settled clauses state it.
+  syntax KItem ::= njNoModelBy(Bool, Ctx, KoreSort, KorePattern) [symbol(njNoModelBy)]
+  rule <k> njNoModelBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem("kk:t192-sort-no-constructor")) </answer>
+  rule <k> njNoModelBy(false, Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx)), Cx, S, P) </k>
+  syntax Bool ::= njNoModelIn(Facts, List)                    [function, total, symbol(njNoModelIn)]
+                | njEmptyAt(Facts, KorePattern)               [function, total, symbol(njEmptyAt)]
+                | njAllBottom(KorePatterns)                   [function, total, symbol(njAllBottom)]
+                | njApartTermIn(Facts, KoreSort, List, List)  [function, total, symbol(njApartTermIn)]
+                | njApartTerm(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(njApartTerm)]
+                | njApartAll(Set, KoreSymbolId, List)         [function, total, symbol(njApartAll)]
+  syntax List ::= njNullaryGens(KorePatterns)                 [function, total, symbol(njNullaryGens)]
+  syntax KItem ::= njNotNullary() [symbol(njNotNullary)]
+  rule njNoModelIn(_, .List) => false
+  rule njNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njEmptyAt(Fa, P) orBool njNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njNoModelIn(Fa, ListItem(_) L) => njNoModelIn(Fa, L) [owise]
+  rule [t192-nojunk-empty]: njEmptyAt(_, \or { _:KoreSort } ( Ds:KorePatterns )) => true
+    requires njAllBottom(Ds)
+  rule [t192-nojunk-apart-term]: njEmptyAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))
+    requires notBool njAllBottom(Ds) andBool notBool njNotNullary() in listSet(njNullaryGens(Ds))
+  rule njEmptyAt(_, _) => false [owise]
+  rule njAllBottom(.KorePatterns) => true
+  rule njAllBottom(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njAllBottom(Ds)
+  rule njAllBottom(_) => false [owise]
+  // The nullary generators of the disjuncts, njNotNullary() where a disjunct is neither \bottom nor
+  // a nullary application with no sort argument.
+  rule njNullaryGens(.KorePatterns) => .List
+  rule njNullaryGens(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njNullaryGens(Ds)
+  rule njNullaryGens(`kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns), Ds:KorePatterns)) => ListItem(G) njNullaryGens(Ds)
+  rule njNullaryGens(`kore'Patterns`(_:KorePattern, Ds:KorePatterns)) => ListItem(njNotNullary()) njNullaryGens(Ds) [owise]
+  rule njApartTermIn(_, _, _, .List) => false
+  rule njApartTermIn(Fa, S:KoreSort, Gs, ListItem(C:KoreSymbolId) L) => njApartTerm(Fa, S, C, Gs) orBool njApartTermIn(Fa, S, Gs, L)
+  rule njApartTermIn(Fa, S:KoreSort, Gs, ListItem(_) L) => njApartTermIn(Fa, S, Gs, L) [owise]
+  rule njApartTerm(facts(Fu, Di, _, _, Sy), S:KoreSort, C:KoreSymbolId, Gs)
+    => njNullaryAt({Sy:Map [ C ]}:>SymDecl, S) andBool C in Fu andBool notBool C in listSet(Gs) andBool njApartAll(Di, C, Gs)
+    requires C in_keys(Sy)
+  rule njApartTerm(_, _, _, _) => false [owise]
+  syntax Bool ::= njNullaryAt(SymDecl, KoreSort) [function, total, symbol(njNullaryAt)]
+  rule njNullaryAt(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), S:KoreSort) => R ==K S
+  rule njNullaryAt(_, _) => false [owise]
+  rule njApartAll(_, _, .List) => true
+  rule njApartAll(Di, C:KoreSymbolId, ListItem(G:KoreSymbolId) L) => (dpair(C, G) in Di orBool dpair(G, C) in Di) andBool njApartAll(Di, C, L)
+  rule njApartAll(_, _, _) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
@@ -6982,7 +7046,7 @@ module KORE-NATIVE
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires condTaken(L) andBool condRhsOk(L, R)
      andBool splitRead(Cx, lhsTerm(L), T)
-     andBool notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, lhsTerm(L), T)), cxSy(Cx), factRel(Cx, lhsTerm(L), T))
+     andBool gatePass(Cx, lhsTerm(L), T)
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
@@ -7291,7 +7355,6 @@ module KORE-NATIVE
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
-  rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
   // element), each of a form the establishment covers and none injecting into S (njInjInto).
@@ -7332,6 +7395,40 @@ module KORE-NATIVE
   rule njFormOk(\forall { _:KoreSort } ( _:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ,
                   \equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ) ) )) => true
   rule njFormOk(_) => false [owise]
+  // A no-junk sentence that meets the closure (UNSTG1; c99's \or at Exp of .E, the plus terms and
+  // x, at the split on whether plus(x, x) is x's element). Where it has a base and no over-count
+  // (njBase and njOnlyGens, the two tests above) and its sort S is a sort of the closed set, it
+  // decides no fact the split can rest on, whatever symbols of the fact it applies. The fact is
+  // about ground terms; every symbol whose result sort is S is a generator of the sentence, no sort
+  // lies below S and S has neither a hook nor domain values (njOnlyGens), so every ground term at S
+  // denotes elements of C, the elements the generators build from the other sorts' carriers and
+  // from C itself, closed under them. Take any model of the other sentences and cut S's carrier to
+  // C: C is not empty (njBase: a base has an element in every model, kk:t192-sort-no-constructor
+  // (1)'s non-empty carriers kept); every element of C is a generator's value at arguments in C or
+  // in another sort's carrier, so the no-junk sentence holds there (t710 (2), (5): it states the
+  // one-step property and nothing else); the sentences kore.k reads at S (one-value, equation,
+  // equality, apart and rewrite sentences of S's symbols) speak of every element of S at once or
+  // name a value a generator builds, so they hold on C; and each ground term keeps its value, so
+  // whether one ground term meets another is the same fact in the cut model. So the sentence adds
+  // no model's fact beyond the other sentences' and removes no model they have: it cannot decide
+  // the fact the split rests on (kk:t423-unstated-fact-conditional-end (6)(ii)), and the gate sets
+  // it aside. Any other unread sentence written at S bears by itself, S lying in the closed set, so
+  // the cut is never asked of a sentence the gate does not test. Where the base, the count or S's
+  // place in the set is not established, the sentence stays in the gate's List (the rule below),
+  // where it meets the set and bears, as before. "The sentences kore.k reads at S hold on C" is
+  // established only where each is of a covered form and none injects into S (njReadsAt, CONDNF3's
+  // measure (b) and CONDNFINJ: an application whose declared result is a sort parameter builds S's
+  // elements no generator builds, so njOnlyGens' count misses it), the same test the apart rule above
+  // asks for the same cut (COLAND3).
+  rule [t423-condnf-nojunk-generated]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
+             andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
+             andBool njReadsAt(Sy, P, As)
+  syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
+  rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
+  rule njSortOf(_) => .Set [owise]
+  rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
   rule njSet(true, _) => .List
   rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
   rule unreadBears(ListItem(njEmpty(_)) _, _, _, _) => true
@@ -7358,6 +7455,221 @@ module KORE-NATIVE
   rule noVarSorts(.List) => .Set
   rule noVarSorts(ListItem(S:KoreSort) L) => SetItem(S) |Set noVarSorts(L) requires sortVarsOf(S) ==K .Set
   rule noVarSorts(ListItem(_) L) => noVarSorts(L) [owise]
+  // Ground congruence closure (UNSTG2; k-rust-a8's ruling G1b of 2026-12-02: a ground congruence
+  // closure over the read equalities and constructor equations is in scope, sound in every model;
+  // a true \equals(T, L) makes T meet L only with the set non-empty). The gate above counts a
+  // constructor equation among the unread (rule [t423-condnf-ctor-combined]) because kore.k derived
+  // nothing from it with other sentences. Here kore.k derives what such equations decide where
+  // the sentences that meet the fact's closed set are of three kinds only, each read by what it
+  // states:
+  //   - a ground equation A = B between applications of unhooked, unparameterised symbols, bare,
+  //     under \implies(\top, ..) (also with AUDIT4's \and(.., \top)), an operand \and(t, \top)
+  //     read as t (ctorSide), or \forall X. X = C -> A = B with C ground and one element
+  //     (valuesIn), which at X = C's element states A = B with C put for X, and at every other X
+  //     nothing;
+  //   - a one-value axiom \exists V. V = t;
+  //   - an apart fact \not(\and(F(..), G(..))), F and G two symbols read apart (apartWhy), and a
+  //     rewrite axiom, which constrains \next alone;
+  // every symbol there unhooked, unparameterised, and of arity 0 or not one way (oneWayWhy: no
+  // injectivity fact, which would add a Horn clause the closure does not read); no other sentence,
+  // read or not, meets the set (ccScanOf). The set is grown through the constructor equations
+  // as through any read sentence (ccCx), so a sentence reached only through one is met too.
+  // E, the ground equations, and the universe U, every subterm of E's sides, of L and of T. The
+  // closure M is the least congruence on U containing E (union of classes by E, then of
+  // f(s1..sn) and f(t1..tn) with si and ti in one class, to a fixpoint); by the congruence
+  // closure theorem (Nelson and Oppen) two terms of U are equal in every model of E exactly where
+  // M puts them in one class, and the quotient of the ground terms by the congruence E generates
+  // is a model of E in which each symbol is a total function, so of every one-value axiom too; an
+  // apart fact of heads F and G holds there exactly where no class holds an F-term and a G-term
+  // (two terms of different heads meet only through an equation of E at the root, whose sides lie
+  // in U), so the check over U's classes (ccClash) decides it. The rewrite axioms hold in it with
+  // a transition relation chosen to give each element of a left side a successor in the right
+  // side's one value; the sentences meeting nothing of the set share no symbol or sort with these
+  // and hold in a model of their own beside it, the gate's own argument. So:
+  //   - a class of U holding two apart heads: the text may have no model, and the closure decides
+  //     nothing (ccOff, the ticket stands);
+  //   - L and T in one class: \equals(L, T) holds in every model, and T meets L wherever the set is
+  //     non-empty: T or L one value (valuesIn), t400's default one-value; its at-least-one keeps
+  //     the non-empty set too ([t12-ctor-equation-closure-meets], at the match);
+  //   - else, with L = T added, a class holding two apart heads: T and L are apart in every model
+  //     (ccOff here; the matcher's verdict stands);
+  //   - else both quotients, with and without L = T, are models of every sentence that meets the
+  //     set, so the theory does not decide whether T meets L: the split's ground
+  //     (kk:t423-unstated-fact-conditional-end (6)(ii)), and the gate takes it
+  //     ([t423-condnf-cc-open]).
+  syntax CcVerdict ::= "ccMerged" [symbol(ccMerged)] | "ccOpen" [symbol(ccOpen)] | "ccOff" [symbol(ccOff)]
+  syntax CcSen ::= ccEqn(KorePattern, KorePattern) [symbol(ccEqn)]
+                 | "ccFact" [symbol(ccFact)]
+                 | "ccBad"  [symbol(ccBad)]
+  syntax CcScan ::= ccScan(Bool, List) [symbol(ccScan)]   // every sentence meeting the set of the three kinds, the equations
+  syntax CcSen ::= ccSenOf(Facts, KorePattern)            [function, total, symbol(ccSenOf)]
+                 | ccEqnOf(KorePattern, KorePattern)      [function, total, symbol(ccEqnOf)]
+  syntax CcScan ::= ccScanRel(Facts, List, Map, Rel)      [function, total, symbol(ccScanRel)]
+                  | ccScanOf(Facts, List, Map, Set, Set)  [function, total, symbol(ccScanOf)]
+                  | ccScanAdd(CcSen, CcScan)              [function, total, symbol(ccScanAdd)]
+  syntax CcVerdict ::= ccVerdict(Ctx, KorePattern, KorePattern)                 [function, total, symbol(ccVerdict)]
+                     | ccVerdictBy(Facts, CcScan, KorePattern, KorePattern)     [function, total, symbol(ccVerdictBy)]
+                     | ccJudge(Facts, Map, List, KorePattern, KorePattern)      [function, total, symbol(ccJudge)]
+                     | ccJudgeBy(Bool, Bool, Facts, Map, List, KorePattern, KorePattern) [function, total, symbol(ccJudgeBy)]
+  syntax Bool ::= ccGround(KorePattern)                   [function, total, symbol(ccGround)]
+                | ccGroundAll(KorePatterns)               [function, total, symbol(ccGroundAll)]
+                | ccSymsOk(Facts, List)                   [function, total, symbol(ccSymsOk)]
+                | ccSymOk(Facts, KoreSymbolId)            [function, total, symbol(ccSymOk)]
+                | ccDeclOk(Facts, KoreSymbolId, SymDecl)  [function, total, symbol(ccDeclOk)]
+                | ccArgsSame(Map, KorePatterns, KorePatterns) [function, total, symbol(ccArgsSame)]
+                | ccClash(Facts, Map, List, List)         [function, total, symbol(ccClash)]
+                | ccClashOne(Facts, Map, KorePattern, List) [function, total, symbol(ccClashOne)]
+                | ccClashPair(Facts, Map, KorePattern, KorePattern) [function, total, symbol(ccClashPair)]
+  syntax List ::= ccSensOf(List, Map, Map)                [function, total, symbol(ccSensOf)]
+                | ccSubs(KorePattern)                     [function, total, symbol(ccSubs)]
+                | ccSubsAll(KorePatterns)                 [function, total, symbol(ccSubsAll)]
+                | ccEqSubs(List)                          [function, total, symbol(ccEqSubs)]
+  syntax Ctx ::= ccCx(Ctx)                                [function, total, symbol(ccCx)]
+  syntax KorePattern ::= ccRep(Map, KorePattern)          [function, total, symbol(ccRep)]
+  syntax Map ::= ccPut(Map, KorePattern, KorePattern)     [function, total, symbol(ccPut)]
+               | ccInit(List)                             [function, total, symbol(ccInit)]
+               | ccUnion(Map, List, KorePattern, KorePattern) [function, total, symbol(ccUnion)]
+               | ccRen(Map, List, KorePattern, KorePattern)   [function, total, symbol(ccRen)]
+               | ccRenAt(Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccRenAt)]
+               | ccEqs(Map, List, List)                   [function, total, symbol(ccEqs)]
+               | ccClose(Map, List)                       [function, total, symbol(ccClose)]
+               | ccCloseBy(Map, Map, List)                [function, total, symbol(ccCloseBy)]
+               | ccCong(Map, List, List)                  [function, total, symbol(ccCong)]
+               | ccCongOne(Map, KorePattern, List, List)  [function, total, symbol(ccCongOne)]
+               | ccCongPair(Map, KorePattern, KorePattern, List) [function, total, symbol(ccCongPair)]
+  rule ccGround(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ccGroundAll(Ps)
+  rule ccGround(_) => false [owise]
+  rule ccGroundAll(.KorePatterns) => true
+  rule ccGroundAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ccGround(P) andBool ccGroundAll(Ps)
+  rule ccEqnOf(A:KorePattern, B:KorePattern) => ccEqn(ctorSide(A), ctorSide(B))
+    requires ccGround(ctorSide(A)) andBool ccGround(ctorSide(B))
+  rule ccEqnOf(_, _) => ccBad [owise]
+  rule ccSenOf(_, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => ccEqnOf(A, B)
+  rule ccSenOf(_, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => ccEqnOf(A, B)
+  rule ccSenOf(_, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ) )) => ccEqnOf(A, B)
+  rule ccSenOf(Fa, \forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( X , C:KorePattern ) ,
+                     \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ))
+    => ccEqnOf(subst(ccPut(.Map, X, C), A), subst(ccPut(.Map, X, C), B))
+    requires ccGround(C) andBool valuesIn(Fa, C) ==K noWhy
+  rule ccSenOf(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , _:KorePattern ) )) => ccFact
+  rule ccSenOf(Fa, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns)) ) )) => ccFact
+    requires F =/=K G andBool apartWhy(Fa, F, G) ==K noWhy
+  rule ccSenOf(_, \rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern )) => ccFact
+  rule ccSenOf(_, _) => ccBad [owise]
+  rule ccSymsOk(_, .List) => true
+  rule ccSymsOk(Fa, ListItem(F:KoreSymbolId) Fs) => ccSymOk(Fa, F) andBool ccSymsOk(Fa, Fs)
+  rule ccSymsOk(_, _) => false [owise]
+  rule ccSymOk(facts(Fu, Di, In, At, Sy), F:KoreSymbolId) => ccDeclOk(facts(Fu, Di, In, At, Sy), F, {Sy:Map [ F ]}:>SymDecl)
+    requires F in_keys(Sy)
+  rule ccSymOk(_, _) => false [owise]
+  rule ccDeclOk(_, _, sym(.KoreSortVars, .KoreSorts, _:KoreSort, false)) => true
+  rule ccDeclOk(Fa, F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, _:KoreSort, false)) => oneWayWhy(Fa, F) =/=K noWhy
+    requires As =/=K .KoreSorts
+  rule ccDeclOk(_, _, _) => false [owise]
+  // The gate's sentences with each constructor equation a read one.
+  rule ccSensOf(.List, _, _) => .List
+  rule ccSensOf(ListItem(stated(_, P:KorePattern, As)) Us, At, Sy) => ListItem(readSen(P)) ccSensOf(Us, At, Sy)
+    requires ctorEqAx(P, As, At, Sy)
+  rule ccSensOf(ListItem(U) Us, At, Sy) => ListItem(U) ccSensOf(Us, At, Sy) [owise]
+  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us, At, Sy))
+  rule ccCx(Cx) => Cx [owise]
+  rule ccScanRel(Fa, Us, Sy, rel(Fs, Ss)) => ccScanOf(Fa, Us, Sy, Fs, Ss)
+  rule ccScanRel(_, _, _, _) => ccScan(false, .List) [owise]
+  rule ccScanOf(_, .List, _, _, _) => ccScan(true, .List)
+  rule ccScanOf(Fa, ListItem(readSen(P:KorePattern)) Us, Sy, Fs, Ss)
+    => ccScanAdd(#if ccSymsOk(Fa, symsList(P)) #then ccSenOf(Fa, P) #else ccBad #fi, ccScanOf(Fa, Us, Sy, Fs, Ss))
+    requires elemMeets(Sy, P, Fs, Ss)
+  rule ccScanOf(_, ListItem(stated(_, P:KorePattern, _)) _, Sy, Fs, Ss) => ccScan(false, .List)
+    requires elemMeets(Sy, P, Fs, Ss)
+  rule ccScanOf(Fa, ListItem(_) Us, Sy, Fs, Ss) => ccScanOf(Fa, Us, Sy, Fs, Ss) [owise]
+  rule ccScanAdd(ccEqn(A:KorePattern, B:KorePattern), ccScan(Ok:Bool, Es)) => ccScan(Ok, ListItem(ccEqn(A, B)) Es)
+  rule ccScanAdd(ccFact, S:CcScan) => S
+  rule ccScanAdd(_, _) => ccScan(false, .List) [owise]
+  rule ccSubs(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => ListItem(`kore'App`(F, Ss, Ps)) ccSubsAll(Ps)
+  rule ccSubs(_) => .List [owise]
+  rule ccSubsAll(.KorePatterns) => .List
+  rule ccSubsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ccSubs(P) ccSubsAll(Ps)
+  rule ccEqSubs(.List) => .List
+  rule ccEqSubs(ListItem(ccEqn(A:KorePattern, B:KorePattern)) Es) => ccSubs(A) ccSubs(B) ccEqSubs(Es)
+  rule ccEqSubs(ListItem(_) Es) => ccEqSubs(Es) [owise]
+  rule ccPut(M:Map, K:KorePattern, V:KorePattern) => M:Map [ K <- V ]
+  rule ccInit(.List) => .Map
+  rule ccInit(ListItem(P:KorePattern) L) => ccPut(ccInit(L), P, P)
+  rule ccInit(ListItem(_) L) => ccInit(L) [owise]
+  rule ccRep(M:Map, P:KorePattern) => {M:Map [ P ]}:>KorePattern requires P in_keys(M)
+  rule ccRep(_, P:KorePattern) => P [owise]
+  // A and B's classes made one: every term of B's class takes A's representative.
+  rule ccUnion(M:Map, Us, A:KorePattern, B:KorePattern) => ccRen(M, Us, ccRep(M, B), ccRep(M, A))
+  rule ccRen(M:Map, .List, _, _) => M
+  rule ccRen(M:Map, ListItem(U:KorePattern) Us, Old:KorePattern, New:KorePattern) => ccRen(ccRenAt(M, U, Old, New), Us, Old, New)
+  rule ccRen(M:Map, ListItem(_) Us, Old:KorePattern, New:KorePattern) => ccRen(M, Us, Old, New) [owise]
+  rule ccRenAt(M:Map, U:KorePattern, Old:KorePattern, New:KorePattern) => ccPut(M, U, New) requires ccRep(M, U) ==K Old
+  rule ccRenAt(M:Map, _, _, _) => M [owise]
+  rule ccEqs(M:Map, _, .List) => M
+  rule ccEqs(M:Map, Us, ListItem(ccEqn(A:KorePattern, B:KorePattern)) Es) => ccEqs(ccUnion(M, Us, A, B), Us, Es)
+  rule ccEqs(M:Map, Us, ListItem(_) Es) => ccEqs(M, Us, Es) [owise]
+  rule ccClose(M:Map, Us) => ccCloseBy(M, ccCong(M, Us, Us), Us)
+  rule ccCloseBy(M:Map, M2:Map, _) => M requires M ==K M2
+  rule ccCloseBy(_, M2:Map, Us) => ccClose(M2, Us) [owise]
+  rule ccCong(M:Map, .List, _) => M
+  rule ccCong(M:Map, ListItem(U:KorePattern) Us, All) => ccCong(ccCongOne(M, U, All, All), Us, All)
+  rule ccCong(M:Map, ListItem(_) Us, All) => ccCong(M, Us, All) [owise]
+  rule ccCongOne(M:Map, _, .List, _) => M
+  rule ccCongOne(M:Map, U:KorePattern, ListItem(V:KorePattern) Ws, All) => ccCongOne(ccCongPair(M, U, V, All), U, Ws, All)
+  rule ccCongOne(M:Map, U:KorePattern, ListItem(_) Ws, All) => ccCongOne(M, U, Ws, All) [owise]
+  rule ccCongPair(M:Map, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Qs:KorePatterns), All)
+    => ccUnion(M, All, `kore'App`(F, Ss, Ps), `kore'App`(G, Gs, Qs))
+    requires F ==K G andBool Ss ==K Gs andBool ccArgsSame(M, Ps, Qs)
+             andBool ccRep(M, `kore'App`(F, Ss, Ps)) =/=K ccRep(M, `kore'App`(G, Gs, Qs))
+  rule ccCongPair(M:Map, _, _, _) => M [owise]
+  rule ccArgsSame(_, .KorePatterns, .KorePatterns) => true
+  rule ccArgsSame(M:Map, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns))
+    => ccRep(M, P) ==K ccRep(M, Q) andBool ccArgsSame(M, Ps, Qs)
+  rule ccArgsSame(_, _, _) => false [owise]
+  rule ccClash(_, _, .List, _) => false
+  rule ccClash(Fa, M:Map, ListItem(U:KorePattern) Us, All) => ccClashOne(Fa, M, U, All) orBool ccClash(Fa, M, Us, All)
+  rule ccClash(Fa, M:Map, ListItem(_) Us, All) => ccClash(Fa, M, Us, All) [owise]
+  rule ccClashOne(_, _, _, .List) => false
+  rule ccClashOne(Fa, M:Map, U:KorePattern, ListItem(V:KorePattern) Vs) => ccClashPair(Fa, M, U, V) orBool ccClashOne(Fa, M, U, Vs)
+  rule ccClashOne(Fa, M:Map, U:KorePattern, ListItem(_) Vs) => ccClashOne(Fa, M, U, Vs) [owise]
+  rule ccClashPair(Fa, M:Map, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Qs:KorePatterns))
+    => F =/=K G andBool ccRep(M, `kore'App`(F, Ss, Ps)) ==K ccRep(M, `kore'App`(G, Gs, Qs)) andBool apartWhy(Fa, F, G) ==K noWhy
+  rule ccClashPair(_, _, _, _) => false [owise]
+  rule ccVerdict(Cx, L:KorePattern, T:KorePattern)
+    => ccVerdictBy(cxFa(Cx), ccScanRel(cxFa(Cx), cxSens(ccCx(Cx)), cxSy(Cx), factRel(ccCx(Cx), L, T)), L, T)
+    requires ccGround(L) andBool ccGround(T) andBool ccSymsOk(cxFa(Cx), symsList(L) symsList(T))
+  rule ccVerdict(_, _, _) => ccOff [owise]
+  rule ccVerdictBy(Fa, ccScan(true, Es), L:KorePattern, T:KorePattern)
+    => ccJudge(Fa, ccClose(ccEqs(ccInit(ccSubs(L) ccSubs(T) ccEqSubs(Es)), ccSubs(L) ccSubs(T) ccEqSubs(Es), Es), ccSubs(L) ccSubs(T) ccEqSubs(Es)),
+               ccSubs(L) ccSubs(T) ccEqSubs(Es), L, T)
+  rule ccVerdictBy(_, _, _, _) => ccOff [owise]
+  rule ccJudge(Fa, M:Map, Us, L:KorePattern, T:KorePattern) => ccJudgeBy(ccClash(Fa, M, Us, Us), ccRep(M, L) ==K ccRep(M, T), Fa, M, Us, L, T)
+  rule ccJudgeBy(true, _, _, _, _, _, _) => ccOff
+  rule ccJudgeBy(false, true, _, _, _, _, _) => ccMerged
+  rule ccJudgeBy(false, false, Fa, M:Map, Us, L:KorePattern, T:KorePattern)
+    => #if ccClash(Fa, ccClose(ccUnion(M, Us, L, T), Us), Us, Us) #then ccOff #else ccOpen #fi
+  // The split gate: the unread sentences as before (rules [t423-condnf-unread], [t423-condnf-closure]);
+  // where they bear, the closure above at a fact it leaves open, the constructor equations it reads
+  // set aside and the set grown through them, every other unread sentence tested as before.
+  syntax Bool ::= gatePass(Ctx, KorePattern, KorePattern)             [function, total, symbol(gatePass)]
+                | gatePassBy(Bool, Ctx, KorePattern, KorePattern)     [function, total, symbol(gatePassBy)]
+  rule gatePass(Cx, L:KorePattern, T:KorePattern)
+    => gatePassBy(notBool unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), elemRel(Cx, L, T)), cxSy(Cx), factRel(Cx, L, T)), Cx, L, T)
+  rule gatePassBy(true, _, _, _) => true
+  rule [t423-condnf-cc-open]: gatePassBy(false, Cx, L:KorePattern, T:KorePattern)
+    => ccVerdict(Cx, L, T) ==K ccOpen
+       andBool notBool unreadBearsOn(njKeep(cxSens(ccCx(Cx)), cxSens(ccCx(Cx)), cxFa(Cx), elemRel(ccCx(Cx), L, T)), cxSy(Cx), factRel(ccCx(Cx), L, T))
+  // At the match: L and T in one class with one of them one value, T is L's element in every model
+  // (the closure above), whatever the matcher left undecided for a missing fact.
+  syntax Match ::= ccMatch(Ctx, KorePattern, KorePattern, Match)           [function, total, symbol(ccMatch)]
+                 | ccMatchBy(CcVerdict, Facts, KorePattern, KorePattern, Match) [function, total, symbol(ccMatchBy)]
+  rule ccMatch(Cx, L:KorePattern, T:KorePattern, undecided(unsupported(S:String)))
+    => ccMatchBy(ccVerdict(Cx, L, T), cxFa(Cx), L, T, undecided(unsupported(S)))
+    requires S ==String ticketUnstated()
+  rule ccMatch(_, _, _, M:Match) => M [owise]
+  rule [t12-ctor-equation-closure-meets]: ccMatchBy(ccMerged, Fa, L:KorePattern, T:KorePattern, _) => matched(.Map)
+    requires valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy
+  rule ccMatchBy(_, _, _, _, M:Match) => M [owise]
   // The no-junk form: an \or at S of \bottom{S}() and generators applied to the variables of their
   // \exists prefix, each variable once bound.
   rule njAt(\or { S:KoreSort } ( Ds:KorePatterns )) => njDisjs(S, Ds)

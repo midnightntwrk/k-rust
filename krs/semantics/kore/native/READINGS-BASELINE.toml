@@ -367,8 +367,8 @@ strict = false
 "kk:t491-anywhere-production-value#is-value" = { status = "equivalent" }
 "kk:t491-anywhere-production-value#may-denote-nothing" = { status = "equivalent" }
 "kk:t493-injective-attribute-alone#attribute-only" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
-"kk:t493-injective-attribute-alone#injectivity-axiom" = { status = "uncovered", waits_on = "MUTCOV", gap = "waived" }
-"kk:t493-injective-attribute-alone#injectivity-unless-equated" = { status = "uncovered", waits_on = "MUTCOV", gap = ["kill-unrecorded", "waived"] }
+"kk:t493-injective-attribute-alone#injectivity-axiom" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
+"kk:t493-injective-attribute-alone#injectivity-unless-equated" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t493-injective-attribute-alone#unique-output" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t494-rfind-out-of-range/below-zero#bound-at-or-after" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t494-rfind-out-of-range/below-zero#bound-at-or-before" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
