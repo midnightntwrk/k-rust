@@ -5944,3 +5944,23 @@ misunderstanding = "UNSTG1: the rule t192-nojunk-apart-term is removed: a writte
   file = "kore.k"
   find = '''    => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))'''
   replace = '''    => false andBool njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))'''
+
+[[mutation]]
+id = "unstg2-cc-open-dropped"
+misunderstanding = "UNSTG2: the rule t423-condnf-cc-open is removed: where a constructor equation meets the split's closed set, the gate keeps the ticket even where the ground congruence closure of the equations, beside one-value axioms, apart facts and rewrite axioms alone, leaves T meeting L open, as if such an equation could decide the fact with the other sentences in a way the closure does not derive. By meaning the two quotients of the ground terms, by the congruence the equations generate with and without T = L, are models of every sentence meeting the set (no class holding two apart heads), so the theory does not decide the fact: the split's ground (kk:t423-unstated-fact-conditional-end (6)(ii); k-rust-a8's ruling G1b of 2026-12-02). Expected killer native/controls/c1660-kdt493new-injective-equated: under the rule its conditioned list; removed, unsupported(\"KK-WAVE0-L3-UNSTATED\"). A ticket is no kill (a8's OVERASK): survivor, needs killer (UNSTG2, 2026-12-02)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => ccVerdict(Cx, L, T) ==K ccOpen
+       andBool notBool unreadBearsOn'''
+  replace = '''    => false andBool ccVerdict(Cx, L, T) ==K ccOpen
+       andBool notBool unreadBearsOn'''
+
+[[mutation]]
+id = "unstg2-cc-meets-dropped"
+misunderstanding = "UNSTG2: the rule t12-ctor-equation-closure-meets is removed: where the ground congruence closure of the equations meeting the fact's closed set puts L and T in one class, with T or L one value, the matcher's undecided verdict stands, as if T's being L's element were a fact the theory leaves open. By meaning \\equals(L, T) then holds in every model (the congruence closure theorem), and the set being non-empty, T is L's element and the rule applies (k-rust-a8's ruling G1b of 2026-12-02; kk:t02-step-successors [ruling.kore] (1), (2)). Expected killers native/controls/c1286-kreadctor4-t12-ctor-equation-decides-start and c1222-ksplitgate4-t423-unread-bears-through-read: under the rule c cut by k(a), and {c}; removed, the split gate finds the fact decided (not open) and keeps unsupported(\"KK-WAVE0-L3-UNSTATED\"). A ticket is no kill (a8's OVERASK): survivor, needs killer (UNSTG2, 2026-12-02)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy
+  rule ccMatchBy'''
+  replace = '''    requires false andBool (valuesIn(Fa, T) ==K noWhy orBool valuesIn(Fa, L) ==K noWhy)
+  rule ccMatchBy'''

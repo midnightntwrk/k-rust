@@ -896,3 +896,7 @@ unstg1-nojunk-generated-dropped = ["ends"]
 # generators beside a valued term apart from each, removed (kk:t192-sort-no-constructor (1), (3)).
 t192-nojunk-empty-dropped = ["ends"]
 t192-nojunk-apart-term-dropped = ["ends"]
+# UNSTG2: the ground congruence closure's two uses removed: the split gate's release where it leaves
+# T meeting L open, and the match it decides where it puts L and T in one class (a8's G1b).
+unstg2-cc-open-dropped = ["ends"]
+unstg2-cc-meets-dropped = ["ends"]
