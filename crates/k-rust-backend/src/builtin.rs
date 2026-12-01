@@ -6886,13 +6886,23 @@ mod tests {
             evaluate_hook("FLOAT.abs", &[float_term("-1.0p2x8")]),
             Ok(Ok(BuiltinResult::Value(float_term("1e0p2x8"))))
         );
-        assert_uncomputed_format(
+        // So is the quotient of two values of one such format (re-pinned: `/Float` there was the
+        // unsupported-hook outcome before the arithmetic was computed at every format), and
+        // `rootFloat`, not computed there, is the outcome naming the format.
+        assert_eq!(
             evaluate_hook(
                 "FLOAT.div",
                 &[float_term("1.0p113x15"), float_term("1.0p113x15")],
             ),
-            &["FLOAT.div", "p113x15"],
-            "div(1.0p113x15, 1.0p113x15)",
+            Ok(Ok(BuiltinResult::Value(float_term("1e0p113x15"))))
+        );
+        assert_uncomputed_format(
+            evaluate_hook(
+                "FLOAT.root",
+                &[float_term("2.0p113x15"), int_term(BigInt::from(2))],
+            ),
+            &["FLOAT.root", "p113x15"],
+            "root(2.0p113x15, 2)",
         );
         // A value the literal reader holds exactly at a huge precision is negated exactly.
         assert_eq!(
