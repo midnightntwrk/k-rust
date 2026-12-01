@@ -2637,11 +2637,11 @@ misunderstanding = "kk:t445-bytes2int-empty's point (Bytes2Int of .Bytes) is rea
 
 [[mutation]]
 id = "t460-rest-taken"
-misunderstanding = "kk:t460-memset-negative-count's point (memset at a negative count, any index and v) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-NEG-COUNT); the registry's decided default is no-value (kcore/open-points.toml memset-negative-count). The edit is at the labelled rule t460-memset-negative-count (kore.k BYTESSLICE). native/controls/c540-bytes3-t460-memset-negative-count kills it: {} under the default; the ticket under rest"
+misunderstanding = "kk:t460-memset-negative-count's point (memset at a negative count, any index and v) is read by rest, one value or none left to each interpretation, so what holds under every interpretation is the application itself, a residual of unknown definedness (h2Rest, as t202-rest-taken's; AUDIT11 restated it by meaning from the ticket KK-WAVE0-S2-MEMSET-NEG-COUNT, which killed nothing by value); the registry's decided default is no-value (kcore/open-points.toml memset-negative-count). The edit is at the labelled rule t460-memset-negative-count (kore.k BYTESSLICE). native/controls/c4303-audit11-t460-memset-negative-count-stands kills it by value: under the default mset(..) has no value, go's rule gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}; taken, the end holds the residual c(mset([0, 0], 0, -1, 0)). At native/controls/c540-bytes3-t460-memset-negative-count ({} under the default) the residual is read by bytes2int and the mutant answers a ticket (KK-WAVE0-S2-BYTES-ENUM), no kill by meaning. Measured by AUDIT11 (2026-12-02, krust 48414cea98 krun of the mutant's own kcompile on the desktop, answer.ts --expect against kdaudit9's kore-k.toml at 317bf2a917)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2None'''
-  replace = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2Open(ticketMemsetNegCount())'''
+  replace = '''rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2Rest'''
 
 [[mutation]]
 id = "t478-description-taken"
