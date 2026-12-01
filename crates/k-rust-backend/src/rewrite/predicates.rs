@@ -620,10 +620,31 @@ impl UndecidedCause {
     }
 }
 
+/// The point a satisfiability query that gave `answer` is undecided at, where the run's scope
+/// stopped at one during it (since `stops`): a strict query whose translation left a
+/// constructor term's value count unread (`constructor-term-value-count`,
+/// kk:t400-ctor-functional) answers `Unknown`, and a reading of the count may decide it (a8's
+/// T400-SMT (7)), so a consumer that acts on "not refuted" is undecided at the point, not by
+/// the solver, and names it instead of a bare `Unknown`. Any point the query's work stopped at
+/// is named so, not only that one: the query's answer may rest on each, and the point named is
+/// the last one the scope stopped at (`open_point::stopped_since`). `None` where the query
+/// decided, or stopped at no point.
+pub(crate) fn undecided_at_point(
+    stops: &crate::open_point::StopMark,
+    answer: &Result<crate::smt::Satisfiability, crate::smt::SmtError>,
+) -> Option<crate::open_point::OpenPoint> {
+    use crate::smt::Satisfiability;
+    if matches!(answer, Ok(Satisfiability::Sat | Satisfiability::Unsat)) {
+        return None;
+    }
+    crate::open_point::stopped_since(stops)
+}
+
 /// Whether `constraints` have an instance ([`Refutation`]): decided by their constants where
 /// those decide them, otherwise by asking `solver`. A stop of the query is returned. A query the
 /// solver left undecided after its translation took no reading of a hookless literal is
-/// undecided at that point ([`UndecidedCause::Point`]), any other with the solver's answer.
+/// undecided at that point ([`UndecidedCause::Point`]), as is one whose work stopped at a point
+/// ([`undecided_at_point`]); any other with the solver's answer.
 pub(crate) fn solver_refutation(
     solver: &dyn crate::smt::SmtSolver,
     constraints: &[Predicate],
@@ -635,29 +656,18 @@ pub(crate) fn solver_refutation(
         Truth::Unknown => {
             let unread = crate::hookless::unread_mark();
             let stops = crate::open_point::stops();
-            let unknown = |reason| {
-                // a8, T400-SMT (7): a strict query whose translation left a constructor term's
-                // value count unread (kk:t400-ctor-functional) is undecided at that point, not
-                // by the solver: a reading of the count may refute the constraints.
-                crate::open_point::stopped_since(&stops)
-                    .filter(|point| {
-                        *point == crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
-                    })
-                    .map_or(
-                        UndecidedCause::Solver(SmtError::Unknown(reason)),
-                        UndecidedCause::Point,
-                    )
-            };
-            let cause = match solver.is_sat(constraints, &Substitution::new())? {
+            let answer = solver.is_sat(constraints, &Substitution::new())?;
+            let point = undecided_at_point(&stops, &answer);
+            let error = match answer {
                 Ok(Satisfiability::Unsat) => return Ok(Refutation::Refuted),
                 Ok(Satisfiability::Sat) => return Ok(Refutation::NotRefuted),
-                Ok(Satisfiability::Unknown(reason)) => unknown(reason),
-                Err(error) => UndecidedCause::Solver(error),
+                Ok(Satisfiability::Unknown(reason)) => SmtError::Unknown(reason),
+                Err(error) => error,
             };
             Refutation::Undecided(if crate::hookless::unread_since(unread) {
                 UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
             } else {
-                cause
+                point.map_or(UndecidedCause::Solver(error), UndecidedCause::Point)
             })
         }
     })
