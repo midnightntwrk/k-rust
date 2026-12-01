@@ -9374,6 +9374,10 @@ module KORE-NATIVE
   // all of them it is kept (rule t340-hook-eq-witness-not-proof), and hookApp answers the eqTicket
   // (KK-WAVE0-S2-HOOK-EQ or, at INT.add, KK-WAVE0-S2-ADD-EQ): deciding it true needs a symbolic check.
   // A sibling's variables, read for the priority restriction (hbSibVs), stay Bool's alone.
+  // Since HOOKEQ4 LIST's unit, element, concat and size at the library's signature are read too
+  // (hbListHook, hbList: list values hSeq, compared item by item in order, rule t34-hook-eq-list-values),
+  // so a ground sentence of them is decided here; a variable of a List sort is not admitted (hbVarsOwn),
+  // and a List concatenation's sentence with one is read by witness after ccKeep (hlKeep, below).
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
@@ -9727,7 +9731,8 @@ module KORE-NATIVE
   // states, and the written ones state nothing beside them. A List cell collection's sort is not read
   // here (c1Sym's cellSym admits none: t207 (6)'s point).
   // Not decided here, and kept on F's eqTicket: a sentence of another form, Set's and Map's
-  // commutativity among them (which kompile 7.1.337 does not write).
+  // commutativity among them (which kompile 7.1.337 does not write). At LIST.concat such a sentence is
+  // read next by witness (hlKeep, HOOKEQ4, below).
   // Set's idempotency sentence at the library's Set sort is no sentence of the theory
   // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), nor at a Set cell
   // collection's sort, where it is held open (kk:t207-hook-result-sort [ruling.kore] (3), rule

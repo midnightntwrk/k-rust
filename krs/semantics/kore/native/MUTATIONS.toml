@@ -5136,7 +5136,7 @@ misunderstanding = "two list values read inside a LIST hook's own sentence (HOOK
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(A ==K B)'''
-  replace = '''rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(list2Set(A) ==K list2Set(B))'''
+  replace = '''rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(List2Set(A) ==K List2Set(B))'''
 
 # hook-eq-coll-map-unread-taken is retired by construction with hook-eq-coll-order-ticket-kept
 #   (AUDIT3; the argument is written above, at that mutant's place).
