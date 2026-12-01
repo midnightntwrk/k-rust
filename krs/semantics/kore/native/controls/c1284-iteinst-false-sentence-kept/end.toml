@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c1284-iteinst-false-sentence-kept (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane ITEINST); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. c624's sentence with Y for X on its right side: false of the
+# conditional, so not dropped by ITEINST's decision (iteKeep, kore.k section 9).
+module = "C1284-ITEINST-FALSE-SENTENCE-KEPT"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The text: c624-keqite-sentence-applies's, its sentence \implies(\top, \equals(ite{N}(true, X, Y), X))
+replaced by \implies(\top, \equals(ite{N}(true, X, Y), Y)), which applies ite at N, the instance the
+run applies: go => c(ite{N}(true, 1, 2)). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+(3)).
+The signature. ite{N} passes kk:t405-hook-attribute [ruling.kore] (2)'s test per instance
+(kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
+The values. The theory holds ite's value at N as kk:t32-keq-ite states it at every instance (t454
+[ruling]): ite{N}(true, x, y) is x at every x and y of N.
+The sentence. \top implies the equality at every valuation of X and Y
+(introduction-to-matching-logic.tex:767-768), so at X = 1 and Y = 2 it states ite{N}(true, 1, 2) = 2.
+The hook gives the left side 1, and 1 and 2 are two integers (t405 [ruling.kore] (3)). A function
+application has at most one value, so the text states two values of one application there and has no
+model (kk:t340-hook-eq-values, settled, form no-model; kk:t336-ite-own-hook reason (4): had the
+equation been false of the conditional at some arguments, the text would have stated two values
+there; kk:t193-hook-eq-user (3)).
+The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
+kore.k decides a sentence of ite at an instance only where it is true of the conditional (iteKeep,
+kore.k section 9, ITEINST), and tells none false: this one stays on the instance's list, and the run
+answers the interim ticket KK-WAVE0-S2-HOOK-EQ (iteStrict's eqTicket, through iteHook) under an
+expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
+What this control kills. t336-ite-sentence-unchecked-taken (MUTATIONS.toml) drops every sentence of
+ite at a passing instance as true of the hook without deciding it, so the run goes on to c(1) where the
+text has no model.
+'''
+
+[[end]]
+nomodel = "kk:t340-hook-eq-values"
