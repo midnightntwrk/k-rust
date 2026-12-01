@@ -16,7 +16,8 @@ by-kywd (the symbol is none of JSON-SYNTAX's constructors, so the text adds a co
 JSON, the extended sort kk:t475-json-string-conversions (7) sets aside), by-id (the symbol is null) and
 rest (an application at a term written with it has no stated value).
 The strict end. The text does not choose, and the readings give different ends: the end is open on
-kk:t790-hook-constant-recognition.
+kk:t790-hook-constant-recognition, and by the count paragraph below on
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional.
 The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
 parameter hook-constant-recognition). LblJSONnull is null, so the text's JSON is the unextended sort and
 every term is read as at c1530: each of the three applications is one string no sentence names (t475,
