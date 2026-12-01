@@ -1510,7 +1510,7 @@ module KORE-NATIVE
 
   rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm, aliasDefs(L), cellDecls(L)) </k>
        <missing> _ => X </missing>
-       <attrs> _ => sortAttrs(L, symAttrs(L)) </attrs>
+       <attrs> _ => withSymOrder(sortAttrs(L, symAttrs(L)), L) </attrs>
 
   // The axioms of the theory: the written ones but the errata ("errata", above), then each kept one
   // read through its aliases (section 15). An erratum is a written sentence by its exact form, so the
@@ -1563,6 +1563,36 @@ module KORE-NATIVE
   rule symAttrs(ListItem(hooked-symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort `kore'Attrs`(Al:KoreAppList)) L)
     => putAttrs(symAttrs(L), F, attrList(Al))
   rule symAttrs(ListItem(_) L) => symAttrs(L) [owise]
+
+  // The symbols in scope in the text's order (KEYSORDER2). The symbol map (<symbols>, readSentences)
+  // is a Map, and the order of its keys_list is the open point kk:t451-collection-member-order
+  // leaves unevaluated at two keys or more, so no fold may visit a Map's keys through it. The order a
+  // fold visits the symbols in is taken from the text instead: the scope's sentence List, the
+  // declaration order of its symbol, hooked-symbol and alias sentences, each name once at its first
+  // declaration. These are the names readSentences keys the symbol map by, so the List holds every
+  // key of <symbols>, each once, and nothing else. It is kept in the attribute map under
+  // symOrderKey, a key no KORE name is (as cellsKey and mintLitsKey), so every Facts and Ctx that
+  // holds the attributes holds it, and no Facts gains an argument. A fold whose result is the same
+  // for every visit order (an orBool, a |Set union, an update of each key's own entry) reads it
+  // through symIds; a fold whose result depends on the order does not, and stays on keys_list.
+  syntax KItem ::= "symOrderKey" [symbol(symOrderKey)]
+  syntax Map  ::= withSymOrder(Map, List)  [function, total, symbol(withSymOrder)]   // attributes, the scope's sentences
+  syntax List ::= symIdsOf(List, Set)      [function, total, symbol(symIdsOf)]       // the sentences to read, the names met
+                | symIdsNew(Bool, KoreSymbolId, List, Set) [function, total, symbol(symIdsNew)]   // whether met, the name, ..
+                | symIds(Map)              [function, total, symbol(symIds)]         // attributes
+  rule withSymOrder(At, L) => At:Map [ symOrderKey <- symIdsOf(L, .Set) ]
+  rule symIdsOf(.List, _) => .List
+  rule symIdsOf(ListItem(symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort _:KoreAttrs) L, Sn)
+    => symIdsNew(F in Sn, F, L, Sn)
+  rule symIdsOf(ListItem(hooked-symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort _:KoreAttrs) L, Sn)
+    => symIdsNew(F in Sn, F, L, Sn)
+  rule symIdsOf(ListItem(alias `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort where _:KoreApp := _:KorePattern _:KoreAttrs) L, Sn)
+    => symIdsNew(F in Sn, F, L, Sn)
+  rule symIdsOf(ListItem(_) L, Sn) => symIdsOf(L, Sn) [owise]
+  rule symIdsNew(false, F:KoreSymbolId, L, Sn) => ListItem(F) symIdsOf(L, Sn |Set SetItem(F))
+  rule symIdsNew(true, _, L, Sn) => symIdsOf(L, Sn)
+  rule symIds(At) => {At:Map [ symOrderKey ]}:>List requires symOrderKey in_keys(At)
+  rule symIds(At) => .List requires notBool symOrderKey in_keys(At)
 
   // ================================================================ the step (lane L3)
   //
@@ -3430,7 +3460,7 @@ module KORE-NATIVE
                | equatedHeads(KorePatterns)   [function, total, symbol(equatedHeads)]
                | unitEquated(Map, Map, List)  [function, total, symbol(unitEquated)]   // symbols, attributes, symbols to visit
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
-  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, keys_list(Sy)) |Set unitPaired(Sy, At, keys_list(Sy))
+  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, symIds(At)) |Set unitPaired(Sy, At, symIds(At))
   rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
@@ -4010,7 +4040,7 @@ module KORE-NATIVE
   rule finDeclSorts(_) => .KoreSorts [owise]
   // A sort all of whose constructors take it (Bool-dispatched on a constructor C that takes its own
   // result sort S, S with no sort parameter, no hook, no domain values and no sort below it).
-  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule finBaseIn(_, .List) => false
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
@@ -4587,7 +4617,7 @@ module KORE-NATIVE
                 | t764MapsAt(Facts, KoreSymbolId)     [function, total, symbol(t764MapsAt)]
   syntax String ::= t764MapsReading() [function, total, symbol(t764MapsReading)]
   rule t764MapsReading() => "kk:t764-array-sort#maps"
-  rule t764NoModel(facts(Fu, Di, In, At, Sy)) => t764NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule t764NoModel(facts(Fu, Di, In, At, Sy)) => t764NoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule t764NoModelIn(_, .List) => false
   rule t764NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t764MapsAt(Fa, C) orBool t764NoModelIn(Fa, L)
   rule t764NoModelIn(Fa, ListItem(_) L) => t764NoModelIn(Fa, L) [owise]
@@ -9317,10 +9347,13 @@ module KORE-NATIVE
   rule hbEqv(_, _) => hNone [owise]
   rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
   // Whether some symbol's equation axioms or equalities hold a sentence decided false (the text has
-  // no model; hookTextBy, before the start is read).
+  // no model; hookTextBy, before the start is read). Each map's keys are heads of applications in
+  // the theory's axioms (eqsOf, ctorHold, bareEquality, addEquality), so symbols in scope of a valid
+  // text: the symbols in the text's order (symIds, section 2) visit every key, and a symbol with no
+  // entry holds no list (eqsAt is .List there, which is no false sentence).
   syntax Bool ::= hbFalseText(Ctx)    [function, total, symbol(hbFalseText)]
-                | hbFalseAny(Map, List) [function, total, symbol(hbFalseAny)]   // f |-> its eqn List, its keys
-  rule [t340-hook-eq-false-text]: hbFalseText(ectx(_, E, Q, _, _)) => hbFalseAny(E, keys_list(E)) orBool hbFalseAny(Q, keys_list(Q))
+                | hbFalseAny(Map, List) [function, total, symbol(hbFalseAny)]   // f |-> its eqn List, the symbols to visit
+  rule [t340-hook-eq-false-text]: hbFalseText(ectx(Fa, E, Q, _, _)) => hbFalseAny(E, symIds(cxAtOf(Fa))) orBool hbFalseAny(Q, symIds(cxAtOf(Fa)))
   rule hbFalseAny(_, .List) => false
   rule hbFalseAny(E, ListItem(F:KoreSymbolId) Ks) => hbFalseIn(eqsAt(E, F)) orBool hbFalseAny(E, Ks)
   rule hbFalseAny(E, ListItem(_) Ks) => hbFalseAny(E, Ks) [owise]
@@ -21170,7 +21203,7 @@ module KORE-NATIVE
   // text's one injection, and the pairs where it gives each element one element.
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
-    => facts(Fu |Set subClosure(supersOf(Ps, .Map)) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
+    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
              |Set meetItems(supersOf(Ps, .Map)) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At, Sy)
 
   // ---- a cell below its collection (T260)
@@ -21271,17 +21304,20 @@ module KORE-NATIVE
   // Each sort's written supersorts; then each sort's cone, every sort reached from it upward.
   syntax Map  ::= supersOf(List, Map)      [function, total, symbol(supersOf)]
   syntax List ::= supersAt(Map, KoreSort)  [function, total, symbol(supersAt)]
-  syntax Set  ::= subClosure(Map)                          [function, total, symbol(subClosure)]
-                | subCones(Map, List)                      [function, total, symbol(subCones)]   // .., the sorts with a written supersort
+  // The cones are visited in the order of the written pairs (KEYSORDER2: never the open order of
+  // the map's keys_list): each pair's lower sort A is a key of the map, each key is some pair's A,
+  // and a sort visited twice adds its one cone twice, which the union keeps once.
+  syntax Set  ::= subClosure(Map, List)                    [function, total, symbol(subClosure)]   // each sort's written supersorts, the written pairs
+                | subCones(Map, List)                      [function, total, symbol(subCones)]   // .., the written pairs to visit
                 | coneFrom(Map, KoreSort, List, Set)       [function, total, symbol(coneFrom)]   // .., the sort, to visit, seen
   rule supersOf(.List, M) => M
   rule supersOf(ListItem(subPair(A:KoreSort, B:KoreSort)) L, M) => supersOf(L, M:Map [ A <- ListItem(B) supersAt(M, A) ])
   rule supersOf(ListItem(_) L, M) => supersOf(L, M) [owise]
   rule supersAt(M, A:KoreSort) => {M:Map [ A ]}:>List requires A in_keys(M)
   rule supersAt(M, A:KoreSort) => .List requires notBool A in_keys(M)
-  rule subClosure(M) => subCones(M, keys_list(M))
+  rule subClosure(M, Ps) => subCones(M, Ps)
   rule subCones(_, .List) => .Set
-  rule subCones(M, ListItem(A:KoreSort) L) => coneFrom(M, A, supersAt(M, A), .Set) |Set subCones(M, L)
+  rule subCones(M, ListItem(subPair(A:KoreSort, _:KoreSort)) L) => coneFrom(M, A, supersAt(M, A), .Set) |Set subCones(M, L)
   rule subCones(M, ListItem(_) L) => subCones(M, L) [owise]
   rule coneFrom(_, _, .List, _) => .Set
   rule coneFrom(M, A:KoreSort, ListItem(B:KoreSort) Ws, Sn) => coneFrom(M, A, Ws, Sn) requires B in Sn
@@ -21365,7 +21401,7 @@ module KORE-NATIVE
                 | t770PointAt(Facts, KoreSymbolId, KoreId) [function, total, symbol(t770PointAt)]
   syntax String ::= t770ClashEntry() [function, total, symbol(t770ClashEntry)]
   rule t770ClashEntry() => "kk:t401-inj-ctor-distinct"
-  rule t770NoModel(facts(Fu, Di, In, At, Sy)) => t770NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule t770NoModel(facts(Fu, Di, In, At, Sy)) => t770NoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule t770NoModelIn(_, .List) => false
   rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(Fa, C) orBool t770NoModelIn(Fa, L)
   rule t770NoModelIn(Fa, ListItem(_) L) => t770NoModelIn(Fa, L) [owise]
