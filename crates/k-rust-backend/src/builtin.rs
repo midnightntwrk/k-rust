@@ -2121,6 +2121,7 @@ fn evaluate_hook_with_context(
     total: impl Into<Totality>,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
+    let total = total.into();
     let _application = Application::enter(total, arguments);
     crate::stop::check()?;
     // A name the hook table serves is its provider's, before any namespace of the dispatch.

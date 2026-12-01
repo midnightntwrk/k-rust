@@ -157,7 +157,7 @@ pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     match hook {
         "BYTES.empty" => empty(arguments),
@@ -179,7 +179,7 @@ pub(super) fn evaluate(
         "BYTES.padLeftMInt" => pad_mint(arguments, true, Allowance::of_process()),
         "BYTES.reverse" => reverse(arguments),
         "BYTES.length" => length(arguments),
-        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total),
+        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total.read()),
         "BYTES.concat" => concatenate(arguments),
         "BYTES.int2bytes" => int_to_bytes(arguments, Allowance::of_process()),
         "BYTES.bytes2int" => bytes_to_int(arguments),

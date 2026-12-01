@@ -44,11 +44,11 @@ pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     match hook {
-        "MINT.integer" => integer(arguments, result_sort, total),
-        "MINT.bitwidth" => bitwidth(arguments, total),
+        "MINT.integer" => integer(arguments, result_sort, total.read()),
+        "MINT.bitwidth" => bitwidth(arguments, total.read()),
         "MINT.svalue" => reading(hook, arguments, |word| word.signed()),
         "MINT.uvalue" => reading(hook, arguments, |word| BigInt::from(word.residue.clone())),
         "MINT.add" => wrapping(hook, "+MInt", arguments, |left, right| left + right),
@@ -80,9 +80,9 @@ pub(super) fn evaluate(
         "MINT.smin" => extremum(hook, arguments, Reading::Signed, Ordering::is_lt),
         "MINT.umax" => extremum(hook, arguments, Reading::Unsigned, Ordering::is_gt),
         "MINT.umin" => extremum(hook, arguments, Reading::Unsigned, Ordering::is_lt),
-        "MINT.pow" => power(arguments, total),
-        "MINT.round" => round(arguments, result_sort, total),
-        "MINT.MInt2bytes" => to_bytes(arguments, total),
+        "MINT.pow" => power(arguments, total.read()),
+        "MINT.round" => round(arguments, result_sort, total.read()),
+        "MINT.MInt2bytes" => to_bytes(arguments, total.read()),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),

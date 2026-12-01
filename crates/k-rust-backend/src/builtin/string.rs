@@ -27,7 +27,8 @@ use crate::{
 pub(super) struct Declaration<'a> {
     pub(super) result_sort: Option<&'a Sort>,
     pub(super) facts: Option<&'a dyn DeclarationFacts<Sort = Sort>>,
-    pub(super) total: bool,
+    /// Read only where an outcome depends on it ([`super::Totality::read`]).
+    pub(super) total: super::Totality,
 }
 
 pub(super) fn evaluate(
@@ -937,7 +938,7 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
     let (Some(result_sort), Some(facts)) = (declaration.result_sort, declaration.facts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let names_no_element = || names_no_element(&arguments[0], declaration.total);
+    let names_no_element = || names_no_element(&arguments[0], declaration.total.read());
     let Some(kind) = facts.domain_kind(result_sort) else {
         // A closed sort with domain values and no kind is a sort hooked `MINT.MInt` that names no
         // width, so no text is a literal of it. A sort whose argument is still a sort variable
@@ -1162,7 +1163,7 @@ mod tests {
         Declaration {
             result_sort,
             facts: None,
-            total: false,
+            total: false.into(),
         }
     }
 
@@ -1809,7 +1810,7 @@ mod tests {
         let total = Declaration {
             result_sort: None,
             facts: None,
-            total: true,
+            total: true.into(),
         };
         let off: Vec<(&str, Term)> = vec![
             ("STRING.ord", string_term("ab")),

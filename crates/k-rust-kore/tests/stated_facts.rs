@@ -45,6 +45,10 @@ fn one_value(name: &str) -> Option<StatedFact> {
 fn each_form_and_its_same_sentence_variants_are_read() {
     let definition = definition();
     assert_eq!(fact(&definition, "f1"), one_value("a"));
+    // A parametric axiom holds at every instance of its sort variables: written at `par{P}` for
+    // its own `P`, it states one value at every instance of `par`. Its contrast
+    // `f1-parametric`, written at the one instance `par{SortS{}}`, is not read.
+    assert_eq!(fact(&definition, "f1-every-instance"), one_value("par"));
     assert_eq!(fact(&definition, "f1-swapped-renamed"), one_value("g"));
     assert_eq!(fact(&definition, "f1-with-attributes"), one_value("h"));
     let apart = |f: &str, g: &str| Some(StatedFact::Apart(f.to_owned(), g.to_owned()));
