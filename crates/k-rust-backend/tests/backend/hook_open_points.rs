@@ -7274,15 +7274,19 @@ mod set_overlap_readings {
     /// it beside `applied-blocks` (`start` applies there with no value). Each count lists the readings of the states it counts that have no entry of their own.
     /// A default run of `dropI({1, 2, 3})`, whose one step, `drop-i`, takes `hook-carries`, the
     /// registry's decided default, gives three states at depth one, `builtI` of each pair, on a
-    /// prefix that is clean: with `builtI({X} R)` the first is `firstCleanReach`,
-    /// listing `hook-carries` on its entry, matching stops there (two states matched, the
-    /// refutation at depth zero taking no reading), no reach is dirty and no count lists a
-    /// reading. (Moved: these were the test's dirty reaches, from when every reading, a decided
-    /// one too, left a prefix unclean.) With the pattern `builtI({7} R)` each state at depth one is
-    /// refuted under `hook-carries` (an instance whose `R` holds `7` concatenates two sets with
-    /// an element in common), so `refuted` and `matched` list it, once, over four refutations,
-    /// and with no dirty reach `dirtyReaches` lists nothing. In every case every other field of
-    /// the result is the field of the run without `matchStates`.
+    /// prefix that is clean. `drop-i` wrote each `builtI(..)`, a constructor no sentence gives one
+    /// value, so each end records [`END_COUNT`](super::END_COUNT) beside `hook-carries`, and a
+    /// match that counts one of them as one reached state rests on that count too, the start,
+    /// which no step wrote, owing nothing. With `builtI({X} R)` the first is `firstCleanReach`,
+    /// listing `hook-carries` and the count on its entry, matching stops there (two states
+    /// matched, the refutation at depth zero taking no reading), no reach is dirty and no count
+    /// lists a reading. (Moved: these were the test's dirty reaches, from when every reading, a
+    /// decided one too, left a prefix unclean.) With the pattern `builtI({7} R)` each state at
+    /// depth one is refuted under `hook-carries` (an instance whose `R` holds `7` concatenates
+    /// two sets with an element in common) and the count, so `refuted` and `matched` list both,
+    /// once, over four refutations, and with no dirty reach `dirtyReaches` lists nothing. In
+    /// every case every other field of the result is the field of the run without
+    /// `matchStates`.
     #[test]
     fn a_state_match_count_lists_the_readings_of_the_states_it_counts_without_an_entry() {
         use k_rust_backend::rewrite::{CountReadings, StateMatchOptions, StateMatches};
@@ -7333,7 +7337,7 @@ mod set_overlap_readings {
             assert!(
                 leaves(&plain)
                     .iter()
-                    .all(|leaf| leaf.2 == [CARRIES] && leaf.3.is_none()),
+                    .all(|leaf| leaf.2 == [super::END_COUNT, CARRIES] && leaf.3.is_none()),
                 "{target}: {:?}",
                 leaves(&plain)
             );
@@ -7379,7 +7383,10 @@ mod set_overlap_readings {
             );
             assert!(found.first_dirty_reach.is_none() && found.undecided.is_empty());
             let first = found.first_clean_reach.as_ref().expect("a clean reach");
-            assert_eq!((first.depth, listed(&first.readings)), (1, vec![CARRIES]));
+            assert_eq!(
+                (first.depth, listed(&first.readings)),
+                (1, vec![super::END_COUNT, CARRIES])
+            );
             assert_eq!(found.count_readings, CountReadings::default());
 
             let found = matched(&[1, 2, 3], &apart, proof_agreement);
@@ -7389,9 +7396,146 @@ mod set_overlap_readings {
                 "{found:?}"
             );
             assert!(found.first_dirty_reach.is_none() && found.undecided.is_empty());
-            assert_eq!(listed(&found.count_readings.refuted), [CARRIES]);
-            assert_eq!(listed(&found.count_readings.matched), [CARRIES]);
+            assert_eq!(
+                listed(&found.count_readings.refuted),
+                [super::END_COUNT, CARRIES]
+            );
+            assert_eq!(
+                listed(&found.count_readings.matched),
+                [super::END_COUNT, CARRIES]
+            );
             assert_eq!(found.count_readings.dirty_reaches, []);
+        }
+    }
+
+    /// [`FROM_END`]'s `hold` takes `holdI({1, 2, 3}, .List)` to `dropI({1, 2, 3})`, writing
+    /// `dropI(..)`, a constructor no sentence gives one value, and reading nothing else. Matched
+    /// against `dropI(S)` with the depth bounded at one, the run's start is refuted, reading
+    /// nothing, and the state at depth one, the bound's end, matches. Counting it as one reached
+    /// state rests on how many elements `dropI({1, 2, 3})` denotes, which the path's step wrote
+    /// (kk:t400-ctor-functional): a default run's end records [`END_COUNT`](super::END_COUNT), and
+    /// its match lists it on `firstCleanReach`; a strict run's end carries the open point on its
+    /// bound, and its match, which takes no reading, leaves the state `undecided-match`. The
+    /// contrast differs only in that cause: from `dropI({1, 2, 3})` itself, at depth zero, the
+    /// state no step wrote owes nothing, and it reaches the target in both modes, listing no
+    /// reading. In every case every other field of the result is the field of the run without
+    /// `matchStates`.
+    #[test]
+    fn a_state_match_reaches_a_written_state_under_its_count_and_a_started_one_under_none() {
+        use k_rust_backend::rewrite::{
+            CountReadings, HaltReason, IndeterminateReason, StateMatchOptions, StateMatches,
+            UndecidedMatchReason,
+        };
+
+        let definition = {
+            let source = format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\nendmodule []\n");
+            let syntax =
+                with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+        };
+        let pattern = |source: &str| Pattern {
+            term: internal_term(&definition, source),
+            constraints: Vec::new(),
+        };
+        let set = format!(
+            "isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({}))",
+            int(1),
+            int(2),
+            int(3)
+        );
+        let held = format!("holdI{{}}({set}, listUnit{{}}())");
+        let dropped = format!("dropI{{}}({set})");
+        let target = "dropI{}(S:SortISet{})";
+        // The run from `start` to `depth` in `mode`, and its matches against `target`, after
+        // checking that the rest of its result is the result without `matchStates`.
+        let run = |start: &str, depth: u64, mode: ReadingMode| {
+            let options = |matching: bool| ExecutionOptions {
+                max_depth: depth,
+                reading_mode: mode,
+                match_states: matching.then(|| StateMatchOptions {
+                    target: pattern(target),
+                    proof_agreement: false,
+                    chain: None,
+                }),
+                ..ExecutionOptions::default()
+            };
+            let run = |matching: bool| {
+                k_rust_backend::rewrite::execute_with_solver(
+                    &definition,
+                    pattern(start),
+                    options(matching),
+                    &k_rust_backend::smt::NoSolver,
+                )
+            };
+            let plain = run(false);
+            let mut with = run(true);
+            let found: StateMatches = with.state_matches.take().expect("the run matched states");
+            assert_eq!(with, plain, "{mode:?}");
+            (plain, found)
+        };
+        let listed = |readings: &[k_rust_backend::open_point::ParameterReading]| {
+            readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let reach_readings = |found: &StateMatches| {
+            assert!(found.undecided.is_empty() && found.first_dirty_reach.is_none());
+            assert_eq!(found.count_readings, CountReadings::default());
+            let reach = found.first_clean_reach.as_ref().expect("a clean reach");
+            listed(&reach.readings)
+        };
+
+        // Default: the end records the count, and the reach lists it.
+        let (result, found) = run(&held, 1, ReadingMode::Default);
+        assert_eq!(
+            leaves(&result),
+            [(
+                printed(&definition, &dropped),
+                vec![],
+                vec![super::END_COUNT],
+                None
+            )]
+        );
+        assert_eq!((found.matched, found.refuted), (2, 1));
+        assert_eq!(reach_readings(&found), [super::END_COUNT]);
+
+        // Strict: the bound carries the open point, and the match is left undecided.
+        let (result, found) = run(&held, 1, ReadingMode::Strict);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("one leaf");
+        };
+        assert!(matches!(
+            leaf.halt_reason,
+            HaltReason::DepthBound {
+                open: Some(IndeterminateReason::OpenPoint {
+                    point: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                    ..
+                })
+            }
+        ));
+        assert_eq!((found.matched, found.refuted), (2, 1));
+        assert!(found.first_clean_reach.is_none());
+        assert!(found.count_readings.is_empty());
+        let [entry] = found.undecided.as_slice() else {
+            panic!("one undecided state");
+        };
+        assert_eq!(
+            (entry.reason, entry.count, entry.first.depth),
+            (UndecidedMatchReason::UndecidedMatch, 1, 1)
+        );
+        assert_eq!(entry.first.readings, []);
+
+        // The contrast: the start owes nothing, so it reaches under no reading in both modes.
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, found) = run(&dropped, 0, mode);
+            assert_eq!(
+                leaves(&result),
+                [(printed(&definition, &dropped), vec![], vec![], None)],
+                "{mode:?}"
+            );
+            assert_eq!((found.matched, found.refuted), (1, 0), "{mode:?}");
+            assert_eq!(reach_readings(&found), [], "{mode:?}");
         }
     }
 

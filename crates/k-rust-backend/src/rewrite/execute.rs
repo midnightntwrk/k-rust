@@ -936,7 +936,13 @@ impl<'a> Execution<'a> {
                 windows.merged(path, &forward);
             }
             if let Some(matcher) = &mut self.matcher {
-                matcher.absorbed(mark, state.depth, &state.pattern, &state.diagnostics);
+                matcher.absorbed(
+                    mark,
+                    state.depth,
+                    &state.pattern,
+                    &state.diagnostics,
+                    state.owed_count.as_ref(),
+                );
             }
             return true;
         }
@@ -950,7 +956,9 @@ impl<'a> Execution<'a> {
 
     /// Match a reached, normalized state against the target of
     /// [`ExecutionOptions::match_states`] (`state_match`), when the run asks for it; returns what
-    /// the merge table keeps of the verdict.
+    /// the merge table keeps of the verdict. The state's owed count is carried past its step
+    /// already ([`carry_owed_count`]), and stays on it for the end that asks it ([`end_halt`]):
+    /// the match asks it apart, for its own answer.
     fn match_state(&mut self, state: &mut ExecutionState) -> MatchMark {
         if let Some(chain) = &mut self.chain {
             let (progress, _) = chain.observe(
@@ -968,6 +976,7 @@ impl<'a> Execution<'a> {
                 state.depth,
                 &state.pattern,
                 &state.diagnostics,
+                state.owed_count.as_ref(),
             ),
             None => MatchMark::Other,
         }
@@ -1734,11 +1743,8 @@ impl<'a> Execution<'a> {
                 state.stops += u64::from(event);
             }
         }
-        // The step's points, now that its successor is shown defined (`probe`).
-        let mut state = match state.probing.take() {
-            Some(probing) => self.probe_step(state, *probing, false)?,
-            None => state,
-        };
+        // The successor is shown defined: it owes what its step adds to the count, before a
+        // probe's answer may end the path there and match it (`state_match`, on counted states).
         if let Some(producer) = state.producer.clone() {
             carry_owed_count(
                 self.definition,
@@ -1747,6 +1753,11 @@ impl<'a> Execution<'a> {
                 &producer.rule.unique_id,
             );
         }
+        // The step's points, now that its successor is shown defined (`probe`).
+        let mut state = match state.probing.take() {
+            Some(probing) => self.probe_step(state, *probing, false)?,
+            None => state,
+        };
         if state.depth >= self.options.max_depth {
             // A state the depth bound stops is reached; it takes no part in merging.
             if let ExecutionStateKind::Rewritable = state.kind {

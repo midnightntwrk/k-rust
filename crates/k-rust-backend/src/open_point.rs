@@ -3338,6 +3338,17 @@ pub(crate) fn written_successor_count_stop(
     })
 }
 
+/// Whether work reads `count` where an answer of its own rests on it, each chosen reading asked
+/// as [`written_successor_count_stop`] asks it: every one taken. Work that answers apart from a
+/// run in its mode (a state match, [`read_apart`]) withholds where a run would stop, and its
+/// answer is then left undecided, not taken as built: the claim it would make (a state counted
+/// as one reached state) is the one that rests on the count.
+pub(crate) fn written_successor_count_read(count: crate::term::WrittenSelectedCount) -> bool {
+    count
+        .asks()
+        .all(|(reading, pair)| value_count_answer_at(reading, pair) == Answer::Read)
+}
+
 /// How a run answers an application's exactly one element where t400's `one-value` and t397's
 /// `functional-axiom` each suffice ([`written_successor_count_stop`]): where the run names one
 /// of the two (or `rest` at its point), that one is taken, and the pair rests on it alone;

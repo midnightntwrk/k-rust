@@ -1697,6 +1697,17 @@ pub(crate) fn ask_owed_count_at_end(
     )
 }
 
+/// [`ask_owed_count`] where a count of states rests on `owed`, the count a matched state's path
+/// owes (`state_match`): a reach or a refutation counts the state as one reached state, which
+/// rests on how many elements the selected applications its path's steps wrote denote. It is
+/// asked in the enclosing scope, the state's match's own, apart from the run
+/// (`open_point::read_apart`): a default-mode reading is the match's, listed with the state it
+/// counts, as an end's is the end's alone ([`ask_owed_count_at_end`]); a strict scope, which
+/// withholds where a run's would stop, takes none. Whether the count was read.
+pub(crate) fn owed_count_answered(owed: &OwedCount) -> bool {
+    crate::open_point::written_successor_count_read(owed.count)
+}
+
 /// [`introduced_count`] of `applied`'s successor once its normalization settles it, where a
 /// decision about the step itself rests on the count: that the candidate is its state's one
 /// successor (`execute`, a single candidate under `StopAtBranch` or a stop rule). `None` where
