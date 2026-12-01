@@ -2952,7 +2952,16 @@ fn c56_keq_at_a_bool_sort_of_another_name_answers_its_end() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
+    // `k` is written `functional{}()` too, so its at most one value rests on the pair, t400's
+    // `one-value` or t397's `functional-axiom`, either sufficing (ruling a8, 2026-12-02: the
+    // pair at every site asking t400's at-most part): a default run records both.
+    assert_eq!(
+        default.readings,
+        [
+            "kk:t397-functional-attribute-alone#functional-axiom",
+            "kk:t400-ctor-functional#one-value"
+        ]
+    );
     match control_record(control, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");

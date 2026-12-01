@@ -388,10 +388,12 @@ fn missing_one_value_owing(
     while let Some(term) = pending.pop() {
         if let TermKind::Application { symbol, .. } = term.kind() {
             if symbol.attributes.one_value_rests_on_constructor_reading() {
-                let reading = symbol.attributes.value_count_reading();
+                // One symbol per ask: a reading asked alone and the same reading's pair are
+                // two asks (`SymbolAttributes::value_count_ask`).
+                let ask = symbol.attributes.value_count_ask();
                 if !resting
                     .iter()
-                    .any(|seen| seen.attributes.value_count_reading() == reading)
+                    .any(|seen| seen.attributes.value_count_ask() == ask)
                 {
                     resting.push(std::sync::Arc::clone(symbol));
                 }
@@ -579,10 +581,10 @@ fn instance_one_value_owing_at<'s>(
             owing.push(variable);
         }
         for symbol in owed {
-            let reading = symbol.attributes.value_count_reading();
+            let ask = symbol.attributes.value_count_ask();
             if !resting
                 .iter()
-                .any(|seen| seen.attributes.value_count_reading() == reading)
+                .any(|seen| seen.attributes.value_count_ask() == ask)
             {
                 resting.push(symbol);
             }
@@ -4497,11 +4499,11 @@ impl<'a> Matcher<'a> {
                     Err(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
                     Ok(resting) => {
                         for symbol in resting {
-                            let reading = symbol.attributes.value_count_reading();
+                            let ask = symbol.attributes.value_count_ask();
                             if !self
                                 .constructor_shared
                                 .iter()
-                                .any(|seen| seen.attributes.value_count_reading() == reading)
+                                .any(|seen| seen.attributes.value_count_ask() == ask)
                             {
                                 self.constructor_shared.push(symbol);
                             }
