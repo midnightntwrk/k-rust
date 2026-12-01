@@ -258,19 +258,10 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
-# INJAPART (2026-12-02, a8's third ruling; kk:t841-several-sort-injections (4) beside
-# kk:t806-rangemap-non-int-arguments and kk:t401-inj-ctor-distinct (2)): c4139's end by meaning;
-# kore.k answers the unstated fact's ticket. INJAPART3 (a8 2026-12-02): the bounds read as Ints rest
-# on t841 (4) too, so the end is re-argued (the start's own value, end.toml) and the ticket now comes
-# from the bound (rule t841-range-key-int-unstated). `reaches` by krust krun of this branch's kore.k
-# plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4139-injapart-two-injections-range-key/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t841-several-sort-injections"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the text declares inj and inj2 with sortInjection{}(), so which of them K's account of subsorts, and so the hook's Int keys, is about is unstated (t841 [ruling] (4)): no sentence states that the bounds inj{N,KItem}(0) and inj{N,KItem}(1) are the hook's Ints 0 and 1, nor whether inj{T,KItem}(\"m\") is an Int; the finals are true, false or none across the text's models, and the one list that states them in every model is the start's own value, ink(\"m\", M) (end.toml's argument); kore.k answers KK-WAVE0-L3-UNSTATED at the first bound (rule t841-range-key-int-unstated)"
+# INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
+# answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules
+# t841-range-key-int-unstated and t841-range-key-non-int-unstated give the RANGEMAP residual), and its
+# expectation waiver (INJAPART, INJAPART3) is removed.
 
 # NONGROUND2 (2026-11-30): c2093, c2094, c2184 and c2252 answer their ends (the list conditioned on
 # Y, rule ng-split-verdict-varies, krust krun of this branch's kore.k plus answer.ts --expect), and

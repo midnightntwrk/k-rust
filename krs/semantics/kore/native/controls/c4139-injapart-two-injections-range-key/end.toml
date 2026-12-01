@@ -1,9 +1,9 @@
 # The end the native kore.k must give the control c4139-injapart-two-injections-range-key (README.md,
 # "Controls"; INJAPART, kk:t806-rangemap-non-int-arguments beside kk:t401-inj-ctor-distinct (2) and
-# kk:t841-several-sort-injections (4); re-argued by INJAPART3 under a8's ruling of 2026-12-02 on the
-# Int reading of an injected literal): the module whose theory is read, the end, and the argument
-# for it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
-# writes kore-k.toml beside it.
+# kk:t841-several-sort-injections (4); re-argued by INJAPART3 and, under a8's ruling of 2026-12-02 on
+# c4139's end, by INJAPART4: a held residual): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it.
 module = "C4139-INJAPART-TWO-INJECTIONS-RANGE-KEY"
 argument = '''
 The text: native/controls/c1791-kdt806-t806-key-non-int's, without r and lod, with a second symbol
@@ -15,19 +15,19 @@ N < KItem and T < KItem written with inj. No sentence names inj2, and the text h
 Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and "m" for inj{SortT{}, SortKItem{}}(
 \dv{SortT{}}("m")); each is one element by its subsort sentence. The start is ink("m", M), M =
 elem(Range(0, 1), 1).
-The point. The hook's keys and bounds are Ints carried into KItem by the injection K's account of
-subsorts speaks of, the one kk:t399-inj-coherence-convention's coherence is about: RANGEMAP's
-sentences speak of a range [i, j) of Ints and of a key that is an Int or not
+The point it rests on. The hook's keys and bounds are Ints carried into KItem by the injection K's
+account of subsorts speaks of, the one kk:t399-inj-coherence-convention's coherence is about:
+RANGEMAP's sentences speak of a range [i, j) of Ints and of a key that is an Int or not
 (kk:t806-rangemap-non-int-arguments). Which of the two symbols that carry sortInjection{}() that
-account is about is unstated (kk:t841-several-sort-injections [ruling] (4)), and no written sentence
-relates inj's terms to inj2's (point (3)). So the text states neither that the element of 0, written
-inj{N,KItem}(\dv{N}("0")), is the hook's Int 0, nor that it is not; the same of 1, and of whether
-"m" is an Int at all (kk:t401-inj-ctor-distinct (2) would make "m" no Int at the account's
-injection, as at c1791, but it is not stated which symbol that is). Each is the unstated fact's, with
-no reading (t841 [ruling.kore] (2)), so none is in an open set.
+account is about is unstated (kk:t841-several-sort-injections [ruling] (4), several injections),
+and no written sentence relates inj's terms to inj2's (point (3)). So the text states neither that
+the element of 0, written inj{N,KItem}(\dv{N}("0")), is the hook's Int 0, nor that it is not; the
+same of 1, and of whether "m" is an Int at all (kk:t401-inj-ctor-distinct (2) would make "m" no Int
+at the account's injection, as at c1791, but it is not stated which symbol that is). Each is the
+unstated fact's, with no reading (t841 [ruling.kore] (2)), so none is in an open set.
 The models. In every model the run ends at the start's value: nothing holds \next, \rewrites or \mu,
 and the text has no rewrite axiom, so the finals are the elements ink("m", M) denotes
-(kk:t06-final-configuration). Three kinds of model of the written sentences:
+(kk:t06-final-configuration). Three classes of model of the written sentences:
   - M1: the elements of 0 and 1 are the hook's Ints 0 and 1, and "m" is 0's element: M is the map
     [0, 1) r|-> 1 holding 0, and ink gives true; the finals are {true}.
   - M2: as M1 with "m" no Int, or an Int other than 0: ink gives false (t806, or 0 alone is in
@@ -35,30 +35,34 @@ and the text has no rewrite axiom, so the finals are the elements ink("m", M) de
   - M3: the element of 0 is no Int: elem has no value at a bound that is no Int (t806, settled),
     so M and ink("m", M) denote nothing, and there is no final (kk:t30-hooks-strict).
 Each satisfies every written sentence: the subsort sentences give each of 0, 1 and "m" one element
-of KItem and say nothing of which, and no sentence names inj2. So no conditioned list of the bare
-values true and false is the end: a condition that the bounds are the hook's Ints would name the
-account's injection, which no symbol of the text is stated to be, and without that condition the two
-conditioned finals INJAPART wrote (true under the meet of 0 and "m", false under its negation) give
-a final in M3, where there is none. kk:t423-unstated-fact-conditional-end (7)'s undetermined form is
-not the end either: its test asks for two models whose finals differ while every pattern without
-\next, \rewrites or \mu denotes one set in both, and here the finals are the start's own elements,
-which the pattern ink("m", M) denotes in every model (M1, M2, M3 differ in what it denotes, not in
-the step relation). So the one list that states the finals in every model is that pattern itself:
-the value the text names none of (../SCHEMA.md 2.3), which denotes true in M1, false in M2 and
-nothing in M3. It holds no \next, \rewrites or \mu (t423 (5)'s test), and no reading parts it, so
-nothing is open.
+of KItem and say nothing of which, and no sentence names inj2.
+The end: a held residual (a8's ruling of 2026-12-02 on c4139). No condition is nameable: one that
+the bounds are the hook's Ints would name the account's injection, which no symbol of the text is
+stated to be, and without it the two conditioned finals INJAPART wrote (true under the meet of 0 and
+"m", false under its negation) give a final in M3, where there is none. kk:t423-unstated-fact-
+conditional-end (7)'s undetermined form is not the end either: its test asks for two models whose
+finals differ while every pattern without \next, \rewrites or \mu denotes one set in both, and here
+the finals are what the pattern ink("m", M) denotes in each model (M1, M2 and M3 differ in what it
+denotes, not in the step relation). Nor is it ../SCHEMA.md 2.3's value the text names none of: that
+form claims that exactly one value exists, and in M3 none does. So the end holds the smallest
+undecided subterm, the point it rests on recorded (t841 (4), several injections): the bounds are read
+before the key, and whether elem(Range(0, 1), 1) has a value turns on the point, so ink, which reads
+the map, holds too, and the rest of the term (nothing above ink) evaluates around it. The held
+pattern is the start itself, ink("m", M): it denotes {true} in M1, {false} in M2 and nothing in M3,
+exactly the finals in each model, and claims no existence. It holds no \next, \rewrites or \mu
+(t423 (5)'s test), and no reading parts it, so nothing is open, and the end is strict.
 What kore.k computes. The bounds 0 and 1 are Int literals under an injection, read before the key:
 the text declares two sortInjection{}() symbols (injSymIn's severalSyms), so rule
-[t841-range-key-int-unstated] answers the unstated fact's ticket unsupported("KK-WAVE0-L3-UNSTATED")
-at the bound, and the ticket stands under a FLOW expectation waiver. (Before INJAPART3 the bounds
-were read as the Ints 0 and 1 and rule [t841-range-key-non-int-unstated] answered the same ticket at
-the key "m".)
-Under a reading that took the literals as the hook's Ints at every sortInjection{}() symbol and t401
-(2) at every such symbol, the end would be {false}: the value of M2 only (the mutation
-t841-range-key-non-int-any-injection-taken on kore.k before INJAPART3; at INJAPART3's kore.k the
-bounds' gate answers first). Under the Int reading alone (the mutation
-t841-range-key-int-any-injection-taken) the key "m" still meets t806's gate, which answers the
-ticket.
+[t841-range-key-int-unstated] gives the bound the marker evRangeRest, and the in_keys application
+that reads the map is held as a residual of unknown definedness (rmByAt, rmRestBy, rmResidOf;
+residual, section 7): the final is ink("m", M), this end. (Before INJAPART4 the same rule answered
+the ticket KK-WAVE0-L3-UNSTATED, under a FLOW expectation waiver; before INJAPART3 the bounds were
+read as the Ints 0 and 1 and rule [t841-range-key-non-int-unstated] answered it at the key "m".)
+What this control tells. Neither t841 mutant is killed here: under t841-range-key-int-any-injection-
+taken the bounds are read as 0 and 1, and the key "m" meets t806's non-Int test, which holds the
+same residual (rule t841-range-key-non-int-unstated); under t841-range-key-non-int-any-injection-
+taken the Int bounds are held first. Their killers are c4390-injapart4-int-key ({true}) and
+c4391-injapart4-non-int-bounds ({}), each this text with one change.
 '''
 
 [[end]]
