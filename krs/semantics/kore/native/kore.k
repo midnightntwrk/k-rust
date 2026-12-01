@@ -2218,7 +2218,8 @@ module KORE-NATIVE
   // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind). Since KDDEFGAPS
   // it also reads \equals(E, true) with E a predicate at Bool (reqAtBool), t307's point, judged by
   // the registry's decided default (section 5, rule t307-req-predicate-default). Since SIDE1 it also
-  // reads \ceil of such a term (rule t234-lhs-ceil-read).
+  // reads \ceil of such a term (rule t234-lhs-ceil-read), and since SIDE2 every predicate predRead
+  // reads (rule t234-lhs-pred-read).
   syntax Req ::= "noReq"          [symbol(noReq)]
                | req(KorePattern) [symbol(req)]
   syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
@@ -2248,7 +2249,43 @@ module KORE-NATIVE
   // range over its whole sort, as at \equals above.
   rule [t234-lhs-ceil-read]: reqRead(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
     => fnTerm(Sy, At, A, true) andBool freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set)
-  rule reqRead(_, _, _, _) => false [owise]
+  // Every other predicate conjunct (SIDE2): one predRead reads, whose free variables the term part
+  // binds. A predicate denotes the whole carrier where it holds and nothing where it does not
+  // (kk:t746-definedness-equality-membership [ruling] (1) for \ceil, \floor, \equals and \in;
+  // kk:t745-propositional-connectives-quantifiers [ruling] (2) for the connectives and \exists over
+  // operands that are predicates), so the left side denotes what the term part denotes where it
+  // holds and nothing elsewhere (kk:t234-lhs-and-pred [ruling] (1)): a requires, judged as written
+  // at the match's valuation (section 5, reqJdg's owise rule, jdg).
+  rule [t234-lhs-pred-read]: reqRead(Sy, At, req(Q:KorePattern), P:KorePattern)
+    => predRead(Sy, At, Q) andBool freeVars(Q, .Set) <=Set freeVars(P, .Set) [owise]
+  // The predicates read in a requires: those jdg (section 7) judges without its owise ticket, over
+  // terms a right side may hold (fnTerm). \and and \or of two operands, the arity t745 (2) rules
+  // (its (3)(a): other arities are a silence); \floor of a predicate, which holds where its operand
+  // does, a predicate being the whole carrier or nothing (t746 (1)); \exists of a predicate in which
+  // its variable is not free, which holds where the predicate does, every carrier being nonempty
+  // (introduction-to-matching-logic.tex's models; kk:t782-unification-world: a sort with no
+  // production still has an element). \exists binding its variable (kk:t122-rule-lhs-exists),
+  // \floor of a term, \forall and \iff (kk:t305-floor-forall-in-rules), and \equals or \in of an
+  // operand that is no such term, \equals(E, true) with E a predicate among them (t307's form, read
+  // at the top alone, rule eqReqRead), are not read. \or here is a union of two predicates, each
+  // the whole carrier or nothing (t745 (2), t746 (1)): no value set of several Booleans, which is
+  // kk:t125-req-or's question and stays a term \or inside \equals(e, true), which fnTerm refuses.
+  syntax Bool ::= predRead(Map, Map, KorePattern) [function, total, symbol(predRead)]
+  rule predRead(_, _, \top { _:KoreSort } ( )) => true
+  rule predRead(_, _, \bottom { _:KoreSort } ( )) => true
+  rule predRead(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
+    => predRead(Sy, At, P) andBool predRead(Sy, At, Q)
+  rule predRead(Sy, At, \or { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
+    => predRead(Sy, At, P) andBool predRead(Sy, At, Q)
+  rule predRead(Sy, At, \not { _:KoreSort } ( P:KorePattern )) => predRead(Sy, At, P)
+  rule predRead(Sy, At, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => predRead(Sy, At, P) andBool predRead(Sy, At, Q)
+  rule predRead(Sy, At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
+  rule predRead(Sy, At, \in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
+  rule predRead(Sy, At, \ceil { _:KoreSort , _:KoreSort } ( A:KorePattern )) => fnTerm(Sy, At, A, true)
+  rule predRead(Sy, At, \floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => predRead(Sy, At, P)
+  rule predRead(Sy, At, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
+    => predRead(Sy, At, B) andBool notBool `kore'ElemVar`(X, S) in freeVars(B, .Set)
+  rule predRead(_, _, _) => false [owise]
   rule eqReqRead(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
        andBool freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set)
@@ -8886,8 +8923,9 @@ module KORE-NATIVE
     => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
   // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
-  // its variables the term part's; another predicate, a connective, -CONNECTIVE (formTicket), and a
-  // variable the term part lacks -UNBOUND-VAR (KDRENAME2; before, both -SIDE).
+  // its variables the term part's; since SIDE2 (KDSIDE3) the predicates predRead reads, their terms
+  // walked so too; another predicate, a connective, -CONNECTIVE (formTicket), and a variable the term
+  // part lacks -UNBOUND-VAR (KDRENAME2; before, both -SIDE).
   syntax Gate ::= reqGate(Map, Map, Req, KorePattern) [function, total, symbol(reqGate)]
                 | reqVarsGate(Bool)                   [function, total, symbol(reqVarsGate)]
   rule reqGate(_, _, noReq, _) => formed
@@ -8897,7 +8935,31 @@ module KORE-NATIVE
   // A \ceil conjunct, as reqRead reads it (rule t234-lhs-ceil-read): its operand walked as a right side's.
   rule reqGate(Sy, At, req(\ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )), P:KorePattern)
     => rhsGate(Sy, At, A, true) &&G reqVarsGate(freeVars(\ceil { S1 , S2 } ( A ), .Set) <=Set freeVars(P, .Set))
-  rule reqGate(_, _, req(Q:KorePattern), _) => notRead(formTicket(Q, ticketUnbuilt())) [owise]   // Q a predicate (lhsReq's isPred): a connective
+  // Every other predicate, as reqRead reads it (rule t234-lhs-pred-read): predGate, predRead's walk.
+  // A form predRead does not read is named by formTicket (KDRENAME2): a connective, -CONNECTIVE.
+  rule reqGate(Sy, At, req(Q:KorePattern), P:KorePattern)
+    => predGate(Sy, At, Q) &&G reqVarsGate(freeVars(Q, .Set) <=Set freeVars(P, .Set)) [owise]
+  syntax Gate ::= predGate(Map, Map, KorePattern) [function, total, symbol(predGate)]
+  rule predGate(_, _, \top { _:KoreSort } ( )) => formed
+  rule predGate(_, _, \bottom { _:KoreSort } ( )) => formed
+  rule predGate(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
+    => predGate(Sy, At, P) &&G predGate(Sy, At, Q)
+  rule predGate(Sy, At, \or { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
+    => predGate(Sy, At, P) &&G predGate(Sy, At, Q)
+  rule predGate(Sy, At, \not { _:KoreSort } ( P:KorePattern )) => predGate(Sy, At, P)
+  rule predGate(Sy, At, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => predGate(Sy, At, P) &&G predGate(Sy, At, Q)
+  rule predGate(Sy, At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => rhsGate(Sy, At, A, true) &&G rhsGate(Sy, At, B, true)
+  rule predGate(Sy, At, \in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => rhsGate(Sy, At, A, true) &&G rhsGate(Sy, At, B, true)
+  rule predGate(Sy, At, \ceil { _:KoreSort , _:KoreSort } ( A:KorePattern )) => rhsGate(Sy, At, A, true)
+  rule predGate(Sy, At, \floor { S1:KoreSort , S2:KoreSort } ( P:KorePattern ))
+    => predGateIf(isPred(P), predGate(Sy, At, P), \floor { S1 , S2 } ( P ))
+  rule predGate(Sy, At, \exists { S1:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
+    => predGateIf(notBool `kore'ElemVar`(X, S) in freeVars(B, .Set), predGate(Sy, At, B), \exists { S1 } ( `kore'ElemVar`(X, S) , B ))
+  rule predGate(_, _, Q:KorePattern) => notRead(formTicket(Q, ticketUnbuilt())) [owise]
+  // The walk where predRead's side condition holds; the form's own ticket where it does not.
+  syntax Gate ::= predGateIf(Bool, Gate, KorePattern) [function, total, symbol(predGateIf)]
+  rule predGateIf(true, G, _) => G
+  rule predGateIf(false, _, Q:KorePattern) => notRead(formTicket(Q, ticketUnbuilt()))
   // As eqReqRead: \equals of two terms, or a predicate at Bool (reqAtBool) whose variables P binds.
   syntax Gate ::= eqReqGate(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqGate)]
   rule eqReqGate(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)

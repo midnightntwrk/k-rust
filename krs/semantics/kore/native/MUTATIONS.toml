@@ -3717,6 +3717,16 @@ misunderstanding = "A left side's \\ceil conjunct is read as holding at every va
   find = '''rule [t234-lhs-ceil-judged]: reqJdg(false, Cx, Sg, Th, \ceil { S1:KoreSort , S2:KoreSort } ( A:KorePattern )) => jdg(Cx, Sg, .List, Th, \ceil { S1 , S2 } ( A ))'''
   replace = '''rule [t234-lhs-ceil-judged]: reqJdg(false, _, _, _, \ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => jHolds'''
 
+[[mutation]]
+id = "t782-exists-empty-carrier-taken"
+misunderstanding = "A sort's carrier is read as possibly empty, so a quantifier \\exists{S}(X:T, P) whose variable P does not hold free holds nowhere: \\exists X:MetaVariable. \\top, the left side's conjunct of c1063's go rule, is read as \\bottom. Against kk:t782-unification-world [ruling] (MetaVariable, a sort with no production, has an element in every model; every carrier of a model is non-empty, introduction-to-matching-logic.tex:704-710) and kk:t745-propositional-connectives-quantifiers [ruling] (2) (\\exists denotes the union, over every element of the carrier, of what its body denotes: with X not free and the carrier non-empty, what P denotes). The edit is at jdg's \\exists rule (kore.k section 7), which a left side's predicate conjunct reaches since SIDE2 (KDSIDE3; predRead admits \\exists of a predicate where its variable is not free); taken, such a quantifier fails. native/controls/c1063-sort-library-constructor-sorts kills it: its end c(#istream(0), #sint); taken, go's rule applies nowhere and go is final, {go} [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
+    => jdOf(conj(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), conjOf(B)))'''
+  replace = '''rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
+    => #if `kore'ElemVar`(X, S) in freeVars(B, .Set) #then jdOf(conj(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), conjOf(B))) #else jFails #fi'''
+
 # --- KDBYTES5: the BYTES MInt variants and the codecs (kore.k BYTESSLICE)
 
 [[mutation]]
