@@ -7447,7 +7447,18 @@ mod tests {
             "b{}(c{}())"
         );
         assert!(path.get("candidates").is_none(), "{value:#}");
-        assert_eq!(path["readings"], model_condition, "{value:#}");
+        // T400-END: the path's leaf `b(c())` is an end at the `functional{}()` constructor `b`
+        // the rule wrote, so it also records that count's pair; the open leaf, the start, is no
+        // end and records the set-variable reading alone.
+        assert_eq!(
+            path["readings"],
+            serde_json::json!([
+                {"parameter": "constructor-term-value-count", "reading": "one-value"},
+                {"parameter": "functional-attribute-meaning", "reading": "functional-axiom"},
+                {"parameter": "rewrite-free-set-variable", "reading": "model-condition"}
+            ]),
+            "{value:#}"
+        );
     }
 
     #[test]
