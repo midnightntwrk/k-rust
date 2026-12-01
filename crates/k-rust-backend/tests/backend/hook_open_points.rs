@@ -368,7 +368,12 @@ fn assert_splits_in(
             .collect::<Vec<_>>()
     };
     // The undecided part claims no end and asks no count; the guarded successor, an end the
-    // step wrote, also records its count ([`END_COUNT`]; re-recorded, ruling a8).
+    // step wrote, also records its count ([`END_COUNT`]; re-recorded, ruling a8). The two differ
+    // only there: `readings` (the split's own, `applied-blocks`) is on both, the count on the
+    // end alone. The split's definedness `⌈wrap(a)⌉ = ⌈a⌉` rests on the wrapper's at least one
+    // value, which kk:t400-ctor-functional's two readings both give (its reason (2), (5)), so it
+    // asks nothing; its at most one value, the count, rests only on the end's claim, never on a
+    // leaf beside it (`step::ask_owed_count_at_end`).
     assert_eq!(
         undefined.pattern.term,
         internal_term(definition, start),
@@ -1713,6 +1718,46 @@ fn the_unevaluated_hooks_split_on_their_definedness_at_a_symbolic_operand() {
             &application(&start(sort)),
         );
     }
+}
+
+/// The contrast of [`the_unevaluated_hooks_split_on_their_definedness_at_a_symbolic_operand`]
+/// where the wrapper's at least one value rests on a reading: `wrapF`, declared `functional{}()`
+/// alone, no constructor and no sentence speaking of it, has a value only under
+/// kk:t397-functional-attribute-alone's `functional-axiom` (under `stated-laws-only` the
+/// attribute states nothing). The split's `⌈wrapF(a)⌉` rests on that reading, so a default-mode
+/// run records it on both leaves of the split, the successor set resting on it, and a strict run
+/// stops before the step at its point. `wrapF` is no constructor, so the end asks no count.
+#[test]
+fn a_split_under_a_wrapper_whose_value_rests_on_a_reading_records_that_reading() {
+    let application = |operand: &str| fill(operand, 1, 2);
+    let definition = definition(&format!(
+        "symbol wrapF{{}}(SortList{{}}) : SortC{{}} [functional{{}}()]\n{}",
+        go("goL{}(X:SortList{})", "wrapF", &application("X:SortList{}"))
+    ));
+    let start = "goL{}(V:SortList{})";
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    let axiom = ("functional-attribute-meaning", "functional-axiom");
+    assert_eq!(
+        leaves(&run(&definition, start, ReadingMode::Default)),
+        [
+            (printed(start), vec![axiom, APPLIED_BLOCKS], None),
+            (
+                printed(&format!("wrapF{{}}({})", application("V:SortList{}"))),
+                vec![axiom, APPLIED_BLOCKS],
+                None
+            ),
+        ],
+        "default"
+    );
+    assert_eq!(
+        leaves(&run(&definition, start, ReadingMode::Strict)),
+        [(
+            printed(start),
+            vec![],
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        )],
+        "strict"
+    );
 }
 
 /// One leaf of a run: its term as the internal term prints, its readings as (parameter,
