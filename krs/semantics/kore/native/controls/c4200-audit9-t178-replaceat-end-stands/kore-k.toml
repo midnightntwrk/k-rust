@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4200-audit9-t178-replaceat-end-stands.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E with
+#   BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes
+#   for that constant; i2b and rat declared with the hooks BYTES.int2bytes and BYTES.replaceAt at the
+#   sorts K's text states them at, rat function{}() and no total{}(); constants go and c of one Bytes
+#   argument; the one-value axioms of go, every c-term, BE and i2b; go and c apart; c one-to-one; the
+#   no-junk axioms of S and E; and the one rewrite axiom go => c(rat(i2b(4, 0, BE), 2, i2b(2, 258, BE))).
+#   The run starts at go. It is c303-bytesslice-t178-replaceat-end's replaceAt, held by c as it is, read by
+#   no other hook.
+#   The value. i2b(4, 0, BE) = [0, 0, 0, 0] and i2b(2, 258, BE) = [1, 2] (kk:t180-int2bytes-length (2)).
+#   rat([0, 0, 0, 0], 2, [1, 2]): index + N = 2 + 2 = 4, the length, which is no valid index
+#   (kk:t177-bytes-valid-index), so the #False sentence's letter excludes the value the description names
+#   (domains.md:2143-2149). That is kk:t178-replaceat-end-bound's point. The registry decides it,
+#   parameter replaceat-end-bound, default description (kcore/open-points.toml): [0, 0, 1, 2], one element.
+#   The end. go steps to c([0, 0, 1, 2]), which no rule rewrites (kk:t06-final-configuration): the end is
+#   {c([0, 0, 1, 2])}.
+#   What this control tells. Under t178's letter rat(..) has no value, the rule gives go no successor
+#   (kk:t03-applied-rule-blocks's decided default applied-blocks) and the end is {}. Under t178's rest the
+#   text states neither a value nor its absence, so rat(..) is a residual of unknown definedness; c holds it
+#   and nothing reads it, so under applied-blocks the final is c of the residual application itself,
+#   {c(rat(i2b(4, 0, BE), 2, i2b(2, 258, BE)))} (SCHEMA.md 2.3), a value by meaning that differs from the
+#   default's. c303 reads the same replaceAt through bytes2int and length, where the residual meets other
+#   hooks and kore.k answers a ticket; here it stands. Three readings, three ends: the strict end is open
+#   on kk:t178-replaceat-end-bound.
+
+[inputs]
+DEF = { "$file" = "c4200-audit9-t178-replaceat-end-stands.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4200-AUDIT9-T178-REPLACEAT-END-STANDS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\x00\\\\x00\\\\x01\\\\x02\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

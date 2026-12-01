@@ -1,0 +1,16 @@
+[]
+module C4203-AUDIT9-T427-LITERAL-STANDS
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; its name says nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{SortEight{}}))) []
+  // go steps to c of the literal 300 at width 8, held as it is and read by no hook
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortM{SortEight{}}}("300p8"))) []
+endmodule []
