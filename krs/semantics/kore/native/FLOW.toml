@@ -871,17 +871,9 @@ reason = "the rewrite axiom a => b /\\ @X holds at @X = {}, the set variable's r
 # pattern at every split (kore.k section 12, "matching a collection pattern"), so c278 ends at its
 # four finals.
 
-# t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
-# stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the
-# interim ticket of a collection hook a sentence applies at the start's application of cat
-# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; a8's ruling of 2026-11-27 on KERR-2's question).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c102-kerr-t35-implies-kept/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t35-set-concat-overlap"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "statements (3) and (4) of the ruling: the idempotency equality under a premise is not the erratum's form and stays, and the theory has no model; kore.k answers its interim hook-equation ticket at the start's application of cat"
+# t35's idempotency axiom under \implies{R}(\top{R}(), ..) (c102-kerr-t35-implies-kept, KERR) had an
+# expectation waiver here at KK-WAVE0-S2-HOOK-EQ: dropped by HOOKEQSET, which reads the sentence by
+# witness at K = SetItem(x) (kore.k section 9, hlKeep) and answers nomodel(kk:t35-set-concat-overlap).
 
 # Written value facts that leave an application with no allowed denotation (k-rust-a8's ruling Q1,
 # 2026-12-01): kk:t836-written-facts-no-denotation rules the no model and names it. Its text had an
@@ -929,17 +921,12 @@ reason = "clauses (c) and (a'): below 50 f(a)'s empty value beside f's one-value
 # waiver here (ticket KK-NOMODEL-UNIT-FACT): NOMODEL's check (kore.k section 3, "no model under the
 # unit law", case (b)) reaches its ruled end nomodel(kk:t100-ctor-unit), so the waiver is gone.
 
-# A LIST hook a sentence of the text applies (COLLSLICE, the LIST increment's gaps): the equation
-# size(nil) = 0 states the value LIST.size's hook gives (kk:t405-hook-attribute A; kk:t11-eq-applies),
-# so the end is ruled. kore.k reads no hook a sentence applies and answers the interim ticket
-# (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; listAt's eqTicket).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c248-collslice-list-hook-eq/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "ruling (A): the hook gives size(nil) the empty sequence's number of items, 0, and the text's own equation size(nil) = 0 states that value, so the end is r(nil, k(0), 0); kore.k answers its interim hook-equation ticket at the start's application of size"
+# c248-collslice-list-hook-eq (size(nil) = 0 under LIST.size and LIST.unit, COLLSLICE) had an
+# expectation waiver here at KK-WAVE0-S2-HOOK-EQ: kore.k read no LIST hook inside a sentence. Since
+# HOOKEQ4 hbKeep reads LIST's unit, element, concat and size at the library's signature (hbListHook,
+# hbList, kore.k section 9), so the ground sentence is true of the hooks and dropped
+# (kk:t193-hook-eq-user (3)), and c248 reaches its end r(nil, k(0), 0) (krust krun, answer.ts
+# --expect): the waiver is gone.
 
 # c600-intb2-hook-in-equation (a hook applied in the right side of another function's equation, INTB2's
 # control) had an expectation waiver here (ticket KK-WAVE0-S2-ADD-EQ, KDC600): kore.k held f's equation
@@ -1049,38 +1036,15 @@ cites = "kk:t832-alias-fixpoint-right-side"
 ticket = "KK-VALIDITY-UNDECIDED-4C"
 reason = "settled (kk:t832-alias-fixpoint-right-side): the right side \\mu{}(@Z:SortS{}, X:SortS{}) is a valid pattern of SortS{}, the declared result sort, so definition condition 4c holds and the text is valid; no pattern applies fix, so it adds no sentence, a => b steps a to b and b is final; kore.k does not read a fixpoint's sort and answers KK-VALIDITY-UNDECIDED-4C"
 
-# A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
-# every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
-# kk:t34-collection-values [ruling.kore] (2)(b)'s own forms against the hook (ccKeep) and keeps this one
-# on concat's list, so it answers the interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; plainHook).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1619-hookeqc-t34-list-unit-false-kept/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t340-hook-eq-values"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "the ruling: an equation false of a hook's values at some argument leaves the text no model; concat(K, unit()) = unit() states at K = elem(1) that the list of 1 is the list of none; kore.k answers its interim hook-equation ticket at the start's application of concat, where a sentence it does not decide applies concat"
-
-# c1619's sentence mirrored, List's left unit form with the unit at its right side (HOOKEQC2): false of
-# LIST.concat at every nonempty list, kept on concat's list, so the interim ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1621-hookeqc2-t34-list-unit-left-false-kept/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t340-hook-eq-values"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "the ruling: an equation false of a hook's values at some argument leaves the text no model; concat(unit(), K) = unit() states at K = elem(1) that the list of 1 is the list of none; kore.k answers its interim hook-equation ticket at the start's application of concat, where a sentence it does not decide applies concat"
-
-# A sentence of List's associativity shape with K1 and K2 swapped on its right side (HOOKEQC2): false of
-# LIST.concat (the lists 1, 2 and 2, 1 at K1 = elem(1), K2 = elem(2), K3 = unit()), so the text has no
-# model; neither direction is of the associativity form, both stay on concat's list: the interim ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1622-hookeqc2-t34-list-assoc-permuted-kept/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t340-hook-eq-values"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "the ruling: an equation false of a hook's values at some argument leaves the text no model; concat(concat(K1, K2), K3) = concat(K2, concat(K1, K3)) states at K1 = elem(1), K2 = elem(2), K3 = unit() that the list 1, 2 is the list 2, 1; kore.k answers its interim hook-equation ticket at the start's application of concat, where a sentence it does not decide applies concat"
+# c1619-hookeqc-t34-list-unit-false-kept (concat(K, unit()) = unit()),
+# c1621-hookeqc2-t34-list-unit-left-false-kept (concat(unit(), K) = unit()) and
+# c1622-hookeqc2-t34-list-assoc-permuted-kept (concat(concat(K1, K2), K3) = concat(K2, concat(K1, K3)))
+# had expectation waivers here at KK-WAVE0-S2-HOOK-EQ (HOOKEQC, HOOKEQC2): ccKeep keeps them, not of
+# kk:t34-collection-values [ruling.kore] (2)(b)'s forms. Since HOOKEQ4 a List concatenation's kept
+# sentence is read at a few lists per List variable (hlKeep, kore.k section 9: the empty list and the
+# lists of the item 0 and of the item 1, rule t340-hook-eq-list-witness): each is false at one (K =
+# elem(0); K1 = elem(0), K2 = elem(1), K3 = unit()), a witness, so each reaches its end
+# nomodel(kk:t340-hook-eq-values) (krust krun, answer.ts --expect), and the waivers are gone.
 
 # A BYTES hook kore.k's host does not evaluate (BYTESSLICE increment 2, HOOK-PLAN.md 6.2 (c)): memset
 # of a run ending at the length has the description's value (kk:t449-memset-end-bound, settled), the

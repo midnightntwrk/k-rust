@@ -5755,7 +5755,7 @@ module KORE-NATIVE
   // 06:50, binding). Each check below decides, from written sentences and the facts alone, never from
   // <rules> or the start, that the text has no model, and names the entry that states it: the empty
   // axiom (t840), the unit law (t100, or t833 where its variants state it), t770's either-or sentence,
-  // a BOOL hook's own sentence (t340), ARRAY under t764's reading maps, a cell below its collection
+  // a BOOL hook's own sentence (t340), a hook's own sentence false by one side's no value (t35), ARRAY under t764's reading maps, a cell below its collection
   // (t260), a finite hooked carrier (t405), a sort generated with no base (t710), a MINT carrier
   // (t810), a one-element no-junk sort against two apart values (t836, rule
   // t192-nojunk-one-collapse), and a written carrier bound (t842, rule t842-carrier-bound-nomodel).
@@ -5794,13 +5794,14 @@ module KORE-NATIVE
        wholeJoin(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy),
        wholeJoin(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()),
        wholeJoin(wholeIf(hbFalseText(Cx), hookEqValues()),
+       wholeJoin(wholeIf(hbVoidText(Cx), setOverlapEntry()),
        wholeJoin(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()),
        wholeJoin(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()),
        wholeJoin(wholeIf(finNoModel(cxFa(Cx)), finCarrierEntry()),
        wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
        wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
-                 wholeIf(cbNoModel(Sy, St), cbBoundEntry())))))))))))
+                 wholeIf(cbNoModel(Sy, St), cbBoundEntry()))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
@@ -5847,6 +5848,14 @@ module KORE-NATIVE
   // answer is nomodel before the start is read, as under the unit law (k-rust-a8, 2026-11-30,
   // KDEQOFF: no model is a property of the text, not of the symbol applied). The decision is the
   // context's (hbKeep's hookEqFalse lists), and it reads no rule.
+  // A hook's own sentence that hbKeep or hlKeep (section 9, HOOKEQSET) decides false where one side
+  // has no value and the other one, such as _Set_(K, K) = K at K a set of one item (hbVoidText): the
+  // text has no model by kk:t35-set-concat-overlap ([ruling.kore] (3); (4): a sentence of that meaning
+  // in a form other than the erratum's stays in the theory with its own no model), whatever the run
+  // applies, so the answer is nomodel before the start is read, as t340's. The decision is the
+  // context's (the hookEqVoid markers); it reads no rule. Where a sentence is false both of the hooks'
+  // values and by one side's no value, t340 and t35 each state the no model, and the answer names both
+  // (the union, k-rust-a8's ruling of 2026-12-02 06:50).
   // ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point", t764NoModel),
   // which reads the facts alone: under t764's decided rest it leaves every theory its models; maps
   // (the mutation t764-maps-taken) leaves a text that imports ARRAY none, nomodel of t764's reading
@@ -8221,7 +8230,8 @@ module KORE-NATIVE
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
-  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
+  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC), and then a
+  // List concatenation's other sentences by witness (hlKeep, section 9, HOOKEQ4).
   // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
   // read beside the equation axioms as written (ctxBy, Ex).
   // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
@@ -8230,12 +8240,12 @@ module KORE-NATIVE
   // Eq), and so are the facts, which section 3b's ovlInvRecord completes (ctxRead) and whose record
   // ovlInvSens reads back (ctxSens, Rd); both read the sentences as written, as before T244STEP.
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
-  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy))
+  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, Fa, ovlInvSens(St, St, Fa, Ex, Eq))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -10029,8 +10039,8 @@ module KORE-NATIVE
   //     (hookApp), as at a hook no sentence applies.
   //   - False at one: the text states two values of one application there, and has no model
   //     (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4)). One such sentence
-  //     is enough, whatever F's others state (t340 (5)): F's list becomes ListItem(hookEqFalse)
-  //     (rule t340-hook-eq-false). The text then has no model whatever the run applies: since
+  //     is enough, whatever F's others state (t340 (5)): F's list gains hookEqFalse, beside the
+  //     sentences kept (rule t340-hook-eq-false; hbSet, since HOOKEQSET). The text then has no model whatever the run applies: since
   //     KDEQOFF the run answers nomodel(kk:t340-hook-eq-values) before the start is read (rule
   //     t340-hook-eq-false-text, wholeNoModel); hookApp's own answer there (rule
   //     t340-hook-eq-false-no-model) is no longer reached by a run.
@@ -10052,10 +10062,27 @@ module KORE-NATIVE
   // all of them it is kept (rule t340-hook-eq-witness-not-proof), and hookApp answers the eqTicket
   // (KK-WAVE0-S2-HOOK-EQ or, at INT.add, KK-WAVE0-S2-ADD-EQ): deciding it true needs a symbolic check.
   // A sibling's variables, read for the priority restriction (hbSibVs), stay Bool's alone.
+  // Since HOOKEQ4 LIST's unit, element, concat and size at the library's signature are read too
+  // (hbListHook, hbList: list values hSeq, compared item by item in order, rule t34-hook-eq-list-values),
+  // so a ground sentence of them is decided here; a variable of a List sort is not admitted (hbVarsOwn),
+  // and a List concatenation's sentence with one is read by witness after ccKeep (hlKeep, below).
+  // Since HOOKEQSET SET's unit, element and concat at the library's signature are read too
+  // (hbSetHook, hbList: set values hSet, compared by their items whatever the order, rule
+  // t34-hook-eq-set-values), and an application of SET.concat at two sets with an item in common has no
+  // value (hVoid, rule t35-hook-eq-set-overlap-void). A sentence one side of which has no value at a
+  // valuation where the other has one is false there by kk:t35-set-concat-overlap's own no model, not
+  // t340's (verdict hbVoids, marker hookEqVoid, rule t35-hook-eq-set-void-fails); a Set concatenation's
+  // sentence with a variable of the Set sort is read by witness in hlKeep, as a List's is.
+  // Each marker is added to F's list beside what is kept, and neither erases the other: where a symbol's
+  // sentences fail both ways, both entries state the no model and both are answered (k-rust-a8's ruling
+  // of 2026-12-02 06:50, the union of the entries that state it).
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
-  syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // F's whole list, where a BOOL hook's own sentence is false of the hook
+  syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // on F's list, where a hook's own sentence is false of the hook (t340)
+                | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35)
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
-                | "hbFails" [symbol(hbFails)]
+                | "hbFails" [symbol(hbFails)]   // false at a valuation: two values (t340)
+                | "hbVoids" [symbol(hbVoids)]   // false at a valuation: no value against a value (t35)
+                | "hbBoth"  [symbol(hbBoth)]    // false both ways, at two valuations or two sentences
                 | "hbOpen"  [symbol(hbOpen)]
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
   syntax HbVals ::= hbVals(List)  [symbol(hbVals)]
@@ -10064,10 +10091,18 @@ module KORE-NATIVE
                | hbKeepKeys(Map, Map, Map, Map, List)             [function, total, symbol(hbKeepKeys)]
                | hbKeepAt(Bool, Map, Map, Map, Map, KoreSymbolId) [function, total, symbol(hbKeepAt)]
                | hbSet(Map, KoreSymbolId, HbSift)                 [function, total, symbol(hbSet)]
+               | hbSetTo(Map, KoreSymbolId, List)                 [function, total, symbol(hbSetTo)]
+  syntax List ::= hbMark(Bool, EqAx)                  [function, total, symbol(hbMark)]
   syntax Bool ::= hbHookSym(Map, Map, KoreSymbolId) [function, total, symbol(hbHookSym)]   // symbols, attributes
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | intTotalHook(String)                [function, total, symbol(intTotalHook)]
+                | hbListHook(String)                  [function, total, symbol(hbListHook)]
+                | hbSetHook(String)                   [function, total, symbol(hbSetHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
+                | hbVoidIn(List)                      [function, total, symbol(hbVoidIn)]
+                | hbHasMark(List, EqAx)               [function, total, symbol(hbHasMark)]
+                | hb340(HbEq)                         [function, total, symbol(hb340)]
+                | hb35(HbEq)                          [function, total, symbol(hb35)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
                 | hbVarsOwn(Map, List)                [function, total, symbol(hbVarsOwn)]   // the sentence's own: Bool's or Int's
   syntax Int ::= hbIntVars(Map, List) [function, total, symbol(hbIntVars)]   // how many are of a sort hooked INT.Int
@@ -10084,6 +10119,7 @@ module KORE-NATIVE
                 | hbBelowBy(HbEq, HVal)              [function, total, symbol(hbBelowBy)]   // the written verdict, whether an equation of a smaller number applies there
                 | hbSame(Bool)             [function, total, symbol(hbSame)]
                 | hbJoin(HbEq, HbEq)       [function, total, symbol(hbJoin)]
+                | hbJoinBy(Bool, Bool, HbEq, HbEq) [function, total, symbol(hbJoinBy)]   // false two values somewhere, no value against one somewhere
   syntax List ::= hbRhos(Map, List)            [function, total, symbol(hbRhos)]   // attributes, the variables: their valuations (hbDomOf)
                 | hbExtend(KItem, List, List)  [function, total, symbol(hbExtend)]   // the variable, its values, the valuations so far
                 | hbExtendAt(KItem, List, Map) [function, total, symbol(hbExtendAt)]
@@ -10099,6 +10135,13 @@ module KORE-NATIVE
                 | hbVar(Map, KorePattern)             [function, total, symbol(hbVar)]
                 | hbLit(DvLit)                        [function, total, symbol(hbLit)]
                 | hbApp(Bool, String, HbVals)         [function, total, symbol(hbApp)]
+                | hbAppBy(Bool, String, List)         [function, total, symbol(hbAppBy)]   // a LIST hook of hbListHook, the hook, the values
+                | hbList(String, List)                [function, total, symbol(hbList)]
+                | hSeq(List)                          [symbol(hSeq)]   // a list value: its items in order (HOOKEQ4)
+                | hSet(List)                          [symbol(hSet)]   // a set value: its items, each once, as written (HOOKEQSET)
+                | "hVoid"                             [symbol(hVoid)]  // an application with no value (HOOKEQSET)
+                | "hWit"                              [symbol(hWit)]   // one element of KItem's carrier, unnamed, one only with itself (HOOKEQSET)
+                | hsConcat(Bool, List, List)          [function, total, symbol(hsConcat)]   // whether the two sets have no item in common, their items
   syntax HbVals ::= hbTerms(Map, Map, Map, KorePatterns) [function, total, symbol(hbTerms)]
                   | hbCons(HVal, HbVals)                 [function, total, symbol(hbCons)]
   syntax EvRes ::= hbFalseBy(Bool, EvRes) [function, total, symbol(hbFalseBy)]
@@ -10116,7 +10159,27 @@ module KORE-NATIVE
        orBool H ==String "INT.min" orBool H ==String "INT.max" orBool H ==String "INT.abs" orBool H ==String "INT.le"
        orBool H ==String "INT.lt" orBool H ==String "INT.ge" orBool H ==String "INT.gt" orBool H ==String "INT.eq"
        orBool H ==String "INT.ne"
-  rule hbHookSym(Sy, At, F:KoreSymbolId) => (boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F)
+  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
+       orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
+       orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
+  // SET's unit, element and concatenation (HOOKEQSET), each at the library's signature alone (libSig:
+  // () : S, (KItem) : S and (S, S) : S, S hooked SET.Set; kk:t405-hook-attribute [ruling.kore] (2)),
+  // never at a Set cell collection's sort, whose shared instance is kk:t207-hook-result-sort (5)'s open
+  // point (kk:t35-set-concat-overlap [ruling.kore] (4), (6)). By kk:t34-collection-values [ruling] and
+  // [ruling.kore] (3) S's elements are the finite sets of KItem's, unit the empty one and element the
+  // one of one item; by kk:t35-set-concat-overlap [ruling] concat is the set of the items of both where
+  // the two have no item in common, and has no value where they have one. Read here by hbList.
+  rule [t35-hook-eq-set-hooks]: hbSetHook(H) => H ==String "SET.unit" orBool H ==String "SET.element"
+       orBool H ==String "SET.concat"
+  // LIST's unit, element, concatenation and size (HOOKEQ4), each at the library's signature alone
+  // (libSig: () : S, (KItem) : S, (S, S) : S and (S) : N, S hooked LIST.List, N hooked INT.Int;
+  // kk:t405-hook-attribute [ruling.kore] (2)), never at a List cell collection's sort (t207 (6)'s point).
+  // Each gives a value at every argument: by kk:t34-collection-values [ruling] and [ruling.kore] (3),
+  // S's elements are the finite sequences of KItem's, unit the empty one, element the one of one item,
+  // concat the concatenation (a value at every two lists, total{}()), and size the number of items
+  // (domains.md:1039), an integer. Read here by hbList, not by hookValue.
+  rule [t34-hook-eq-list-hooks]: hbListHook(H) => H ==String "LIST.unit" orBool H ==String "LIST.element"
+       orBool H ==String "LIST.concat" orBool H ==String "LIST.size"
   // Each key's entry is rewritten from its own entry and Ex alone, so the fold is the same for every
   // visit order: the keys are visited in the text's order (keysAmong(symIds(At), E), section 2).
   rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
@@ -10125,15 +10188,24 @@ module KORE-NATIVE
   rule hbKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hbKeepKeys(E, Ex, At, Sy, Ks) [owise]
   rule hbKeepAt(false, E, _, _, _, _) => E
   rule [t193-hook-eq-sifted]: hbKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, Ex, eqsAt(E, F), .List, false))
-  rule hbSet(E, F:KoreSymbolId, hbSifted(_, true)) => E:Map [ F <- ListItem(hookEqFalse) ]
-  rule hbSet(E, F:KoreSymbolId, hbSifted(.List, false)) => removeAll(E, SetItem(F))
-  rule hbSet(E, F:KoreSymbolId, hbSifted(K, false)) => E:Map [ F <- K ] requires K =/=K .List
+  // F's list after the sift: hookEqFalse where a sentence was false of the hook (t340), before the
+  // sentences kept, among them a hookEqVoid for each sentence false at a valuation where one side has no
+  // value (t35, rule hbSiftBy's hbVoids). Nothing is erased: each marker the text's no model rests on
+  // stays, beside the other (the union, k-rust-a8 2026-12-02 06:50), and a marker is no sentence, so
+  // ccKeep and hlKeep pass over it.
+  rule hbSet(E, F:KoreSymbolId, hbSifted(K:List, B)) => hbSetTo(E, F, hbMark(B, hookEqFalse) K:List)
+  rule hbSetTo(E, F:KoreSymbolId, .List) => removeAll(E, SetItem(F))
+  rule hbSetTo(E, F:KoreSymbolId, L:List) => E:Map [ F <- L ] requires L =/=K .List
+  rule hbMark(true, M:EqAx) => ListItem(M)
+  rule hbMark(false, _) => .List
   rule hbSiftOf(_, _, _, .List, K, B) => hbSifted(K, B)
   rule hbSiftOf(At, Sy, Ex, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, K, B)
     => hbSiftBy(hbEqn(At, Sy, hbRankOf(At, Ex, I), eqn(I, F, Ts, P, Q, As)), eqn(I, F, Ts, P, Q, As), At, Sy, Ex, L, K, B)
   rule hbSiftOf(At, Sy, Ex, ListItem(X) L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(X), B) [owise]
   rule [t193-hook-eq-true-adds-nothing]: hbSiftBy(hbHolds, _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K, B)
   rule hbSiftBy(hbFails, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K, true)
+  rule hbSiftBy(hbVoids, _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(hookEqVoid), B)
+  rule hbSiftBy(hbBoth, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K ListItem(hookEqVoid), true)
   rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(Q), B)
   rule hbEqn(At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
     => hbEqnVs(At, Sy, Rk, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
@@ -10200,6 +10272,30 @@ module KORE-NATIVE
   // integer (kk:t405-hook-attribute (D), [ruling.kore] (3): distinct literals denote distinct
   // integers); else the text states two values of one application there (kk:t340-hook-eq-values).
   rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)
+  // Two lists (HOOKEQ4): one value exactly where they have the same items in the same order
+  // (kk:t34-collection-values [ruling.kore] (2)(c), the items one where they are one integer or one
+  // Boolean, kk:t405-hook-attribute (D)); else the text states two values of one application there
+  // (kk:t340-hook-eq-values (3): the list of one element is not the list of none).
+  rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(A ==K B)
+  // Two sets (HOOKEQSET): one value exactly where they have the same items, whatever the order in which
+  // they were written (kk:t34-collection-values [ruling]: two terms with the same items denote one set,
+  // whatever the order; [ruling.kore] (2)(c), SET's P: the same items however often and in whatever
+  // order written; the items one where they are one integer or one Boolean, kk:t405-hook-attribute (D),
+  // and hWit one with itself alone); else the text states two values of one application there
+  // (kk:t340-hook-eq-values (1)).
+  rule [t34-hook-eq-set-values]: hbAtBy(hBool(true), hSet(A:List), hSet(B:List)) => hbSame(listSet(A:List) ==K listSet(B:List))
+  // One side with no value (an application of SET.concat at two sets with an item in common, or of a
+  // symbol at such an argument), the other with one: an equality holds where its two sides denote one
+  // set of elements (\equals, kk:t11-eq-applies), and here one denotes none and the other one element,
+  // so the sentence is false at that valuation and the text has no model. That is
+  // kk:t35-set-concat-overlap's own no model ([ruling.kore] (3): at K = SetItem(x), _Set_(K, K) has no
+  // value while K has one, and the equality fails; (4): a sentence of that meaning in another form stays
+  // in the theory with its own no model), not two values of one application (t340).
+  rule [t35-hook-eq-set-void-fails]: hbAtBy(hBool(true), hVoid, hSet(_)) => hbVoids
+  rule [t35-hook-eq-set-void-fails-right]: hbAtBy(hBool(true), hSet(_), hVoid) => hbVoids
+  // Both sides with no value: both denote the empty set, so the equality holds there, and the sentence
+  // states nothing at that valuation (the premise of t35 (3)'s failure, a value on one side, is not met).
+  rule [t35-hook-eq-set-void-holds]: hbAtBy(hBool(true), hVoid, hVoid) => hbHolds
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
@@ -10293,11 +10389,24 @@ module KORE-NATIVE
   rule hbOr(_, _) => hNone [owise]
   rule hbSame(true) => hbHolds
   rule [t340-hook-eq-false]: hbSame(false) => hbFails
-  rule hbJoin(hbHolds, R) => R
-  rule hbJoin(hbFails, _) => hbFails
-  rule hbJoin(hbOpen, hbFails) => hbFails
-  rule hbJoin(hbOpen, hbHolds) => hbOpen
-  rule hbJoin(hbOpen, hbOpen) => hbOpen
+  // Two verdicts joined: false where either is, with each kind of falsity either shows (t340's two
+  // values, t35's no value against a value: the union, HOOKEQSET); else open where either is open.
+  rule hbJoin(A, B) => hbJoinBy(hb340(A) orBool hb340(B), hb35(A) orBool hb35(B), A, B)
+  rule hbJoinBy(true, true, _, _) => hbBoth
+  rule hbJoinBy(true, false, _, _) => hbFails
+  rule hbJoinBy(false, true, _, _) => hbVoids
+  rule hbJoinBy(false, false, hbHolds, R) => R
+  rule hbJoinBy(false, false, hbOpen, _) => hbOpen
+  rule hb340(hbFails) => true
+  rule hb340(hbBoth) => true
+  rule hb340(hbVoids) => false
+  rule hb340(hbHolds) => false
+  rule hb340(hbOpen) => false
+  rule hb35(hbVoids) => true
+  rule hb35(hbBoth) => true
+  rule hb35(hbFails) => false
+  rule hb35(hbHolds) => false
+  rule hb35(hbOpen) => false
   rule hbTerm(_, _, Rho, `kore'ElemVar`(X:KoreId, S:KoreSort)) => hbVar(Rho, `kore'ElemVar`(X, S))
   rule hbTerm(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hbLit(litOf(At, S, L))
   rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(hbHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
@@ -10310,12 +10419,44 @@ module KORE-NATIVE
   // value whatever the spelling ("7", "07", "+7"; kk:t405-hook-attribute [ruling.kore] (3)). HOOKEQ1.
   rule [t405-hook-eq-int-literal]: hbLit(dvLitInt(I)) => hInt(I)
   rule hbLit(_) => hNone [owise]
-  rule hbApp(true, H, hbVals(L)) => hookValue(H, L)
+  rule hbApp(true, H, hbVals(L)) => hbAppBy(hbListHook(H) orBool hbSetHook(H), H, L)
   rule hbApp(_, _, _) => hNone [owise]
+  rule hbAppBy(false, H, L) => hookValue(H, L)
+  rule hbAppBy(true, H, L) => hbList(H, L)
+  // A list value (HOOKEQ4): hSeq(L), L its items in order, each an integer or a Boolean read
+  // (hInt, hBool: KItem's own domain, the element's argument sort at libSig). kk:t34-collection-values
+  // [ruling] and [ruling.kore] (3): the empty sequence, the one of one item, the concatenation, and the
+  // number of items, which counts an item as often as it occurs. The number is written by LIST.size's
+  // own label, `sizeList`: size(L) has more than one parse beside the parametric sizeMInt production,
+  // and the no-Z3 frontend does not choose (NOZ3).
+  rule hbList("LIST.unit", .List) => hSeq(.List)
+  rule hbList("LIST.element", ListItem(hInt(I))) => hSeq(ListItem(hInt(I)))
+  rule hbList("LIST.element", ListItem(hBool(B))) => hSeq(ListItem(hBool(B)))
+  rule hbList("LIST.concat", ListItem(hSeq(A:List)) ListItem(hSeq(B:List))) => hSeq(A:List B:List)
+  rule [t34-hook-eq-list-size]: hbList("LIST.size", ListItem(hSeq(A:List))) => hInt(`sizeList`(A:List))
+  // A set value (HOOKEQSET): hSet(L), L its items, each once, in the order written (the order carries
+  // no meaning: rule t34-hook-eq-set-values compares the items alone). kk:t34-collection-values [ruling]
+  // and [ruling.kore] (3): the empty set and the set of one item; kk:t35-set-concat-overlap [ruling]: the
+  // concatenation of two sets with no item in common is the set of the items of both, and has no value
+  // where they have one (hsConcat). An argument with no value leaves the application none
+  // (kk:t10-fn-innermost: an application denotes its values at its arguments' values, and an argument
+  // that denotes none gives it none).
+  rule hbList("SET.unit", .List) => hSet(.List)
+  rule hbList("SET.element", ListItem(hInt(I))) => hSet(ListItem(hInt(I)))
+  rule hbList("SET.element", ListItem(hBool(B))) => hSet(ListItem(hBool(B)))
+  rule hbList("SET.concat", ListItem(hSet(A:List)) ListItem(hSet(B:List))) => hsConcat(intersectSet(listSet(A:List), listSet(B:List)) ==K .Set, A, B)
+  rule hbList("SET.concat", ListItem(hVoid) ListItem(_)) => hVoid
+  rule hbList("SET.concat", ListItem(hSet(_)) ListItem(hVoid)) => hVoid
+  rule [t35-hook-eq-set-disjoint]: hsConcat(true, A:List, B:List) => hSet(A:List B:List)
+  rule [t35-hook-eq-set-overlap-void]: hsConcat(false, _, _) => hVoid
+  rule hbList(_, _) => hNone [owise]
   rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
   rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))
   rule hbCons(hBool(B), hbVals(L)) => hbVals(ListItem(hBool(B)) L)
   rule hbCons(hInt(I), hbVals(L)) => hbVals(ListItem(hInt(I)) L)
+  rule hbCons(hSeq(A:List), hbVals(L)) => hbVals(ListItem(hSeq(A)) L)
+  rule hbCons(hSet(A:List), hbVals(L)) => hbVals(ListItem(hSet(A)) L)
+  rule hbCons(hVoid, hbVals(L)) => hbVals(ListItem(hVoid) L)
   rule hbCons(_, _) => hbNoVals [owise]
   rule hbPred(_, _, _, \top { _:KoreSort } ( )) => hBool(true)
   rule hbPred(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns )) => hbConj(At, Sy, Rho, Ps)
@@ -10331,7 +10472,10 @@ module KORE-NATIVE
   rule hbEqv(hBool(A), hBool(B)) => hBool(A ==Bool B)
   rule hbEqv(hInt(A), hInt(B)) => hBool(A ==Int B)
   rule hbEqv(_, _) => hNone [owise]
-  rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
+  rule hbFalseIn(L) => hbHasMark(L, hookEqFalse)
+  rule hbVoidIn(L) => hbHasMark(L, hookEqVoid)
+  rule hbHasMark(.List, _) => false
+  rule hbHasMark(ListItem(X) L, M:EqAx) => X ==K M orBool hbHasMark(L, M)
   // Whether some symbol's equation axioms or equalities hold a sentence decided false (the text has
   // no model; wholeNoModel, before the start is read). Each map's keys are heads of applications in
   // the theory's axioms (eqsOf, ctorHold, bareEquality, addEquality), so symbols in scope of a valid
@@ -10343,6 +10487,18 @@ module KORE-NATIVE
   rule hbFalseAny(_, .List) => false
   rule hbFalseAny(E, ListItem(F:KoreSymbolId) Ks) => hbFalseIn(eqsAt(E, F)) orBool hbFalseAny(E, Ks)
   rule hbFalseAny(E, ListItem(_) Ks) => hbFalseAny(E, Ks) [owise]
+  // The same of a sentence false where one side has no value and the other one (hookEqVoid; HOOKEQSET):
+  // the text has no model by kk:t35-set-concat-overlap ([ruling.kore] (3), (4)), answered before the
+  // start is read (one of the whole-text checks, wholeNoModel, section 5), its id beside t340's where
+  // both hold (their union).
+  syntax Bool ::= hbVoidText(Ctx)      [function, total, symbol(hbVoidText)]
+                | hbVoidAny(Map, List) [function, total, symbol(hbVoidAny)]
+  syntax String ::= setOverlapEntry() [function, total, symbol(setOverlapEntry)]
+  rule setOverlapEntry() => "kk:t35-set-concat-overlap"
+  rule [t35-hook-eq-void-text]: hbVoidText(ectx(Fa, E, Q, _, _)) => hbVoidAny(E, symIds(cxAtOf(Fa))) orBool hbVoidAny(Q, symIds(cxAtOf(Fa)))
+  rule hbVoidAny(_, .List) => false
+  rule hbVoidAny(E, ListItem(F:KoreSymbolId) Ks) => hbVoidIn(eqsAt(E, F)) orBool hbVoidAny(E, Ks)
+  rule hbVoidAny(E, ListItem(_) Ks) => hbVoidAny(E, Ks) [owise]
   rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(SetItem(hookEqValues()))
   rule hbFalseBy(false, E) => E
 
@@ -10379,7 +10535,8 @@ module KORE-NATIVE
   // states, and the written ones state nothing beside them. A List cell collection's sort is not read
   // here (c1Sym's cellSym admits none: t207 (6)'s point).
   // Not decided here, and kept on F's eqTicket: a sentence of another form, Set's and Map's
-  // commutativity among them (which kompile 7.1.337 does not write).
+  // commutativity among them (which kompile 7.1.337 does not write). At LIST.concat such a sentence is
+  // read next by witness (hlKeep, HOOKEQ4, below).
   // Set's idempotency sentence at the library's Set sort is no sentence of the theory
   // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), nor at a Set cell
   // collection's sort, where it is held open (kk:t207-hook-result-sort [ruling.kore] (3), rule
@@ -10453,6 +10610,120 @@ module KORE-NATIVE
   rule ccSameResult(_, _, _) => false [owise]
   rule ccVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule ccVar(_) => false [owise]
+
+  // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
+  //
+  // A sentence of F, F declared with hook{}("LIST.concat") at the library's signature (S, S) : S
+  // (libSig; kk:t405-hook-attribute [ruling.kore] (2)), that ccKeep keeps (not of the order forms of
+  // kk:t34-collection-values [ruling.kore] (2)(b)) is a sentence beside the value the hook gives F at
+  // every two lists (kk:t405-hook-attribute A; t34 [ruling], reason (3)). It holds at every valuation of
+  // its variables (kk:t11-eq-applies), and a variable of S ranges over every finite sequence of KItem's
+  // elements (t34 [ruling.kore] (3)): among them the empty one and, where KItem is a domain sort read
+  // (hooked INT.Int or BOOL.Bool, kk:t405-hook-attribute (D)), the one of the item 0 and the one of the
+  // item 1 (true and false at BOOL.Bool). Each variable of S is read at those few lists (hlDomOf; a
+  // variable of Bool's or Int's sort as hbKeep reads it), and each valuation by the hooks as hbKeep reads
+  // a ground one (hbAt: hbList's values, compared by t34 [ruling.kore] (2)(c), under the sentence's
+  // number, hbRanked). Where the sentence fails at one, that valuation is a witness: the text states two
+  // values of one application of F there and has no model (kk:t340-hook-eq-values, settled, no-model, (1)
+  // and (3)), and F's list gains hookEqFalse, as hbKeep's (rule t340-hook-eq-list-witness).
+  // Holding at those few proves nothing of the others: the verdict starts open (hbAll seeded hbOpen), and
+  // such a sentence stays on F's list and on its eqTicket.
+  // It runs after ccKeep, so a sentence of the order forms is dropped first, by form, whatever this test
+  // would find.
+  // Since HOOKEQSET the same holds of F declared with hook{}("SET.concat") at the library's signature
+  // (S, S) : S, S hooked SET.Set (hlConcat). A variable of S ranges over every finite set of KItem's
+  // elements (t34 [ruling.kore] (3)); it is read at the empty set and, where the text declares S's
+  // element symbol (hsElemIn: hooked SET.element at the library's signature, its result S, which the
+  // hook gives the set of one item at every KItem, kk:t405-hook-attribute A, t34 (3)), at sets of one
+  // item: at a domain sort read, of 0 and of 1 (true and false), as for a list; at another sort, of hWit,
+  // one element of KItem's carrier, which is not empty (kk:t35-set-concat-overlap [ruling.kore] (3):
+  // "SetItem is functional and every carrier has an element, so some set SetItem(x) has a value"; rule
+  // t35-hook-eq-set-witness). hWit is compared with itself alone, so no valuation reads it beside a
+  // domain value. Where such a sentence fails at a valuation where one side has no value (two sets with
+  // an item in common) and the other one, the text has no model by t35's own no model (hbVoids), and
+  // F's list gains hookEqVoid (rule t35-hook-eq-set-witness-void); where it fails by two values, t340's
+  // hookEqFalse. Either marker is added beside F's list, never in place of another (the union).
+  syntax Map ::= hlKeep(Map, Map, Map, Map)                        [function, total, symbol(hlKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
+               | hlKeepKeys(Map, Map, Map, Map, List)              [function, total, symbol(hlKeepKeys)]
+               | hlKeepAt(Bool, Map, Map, Map, Map, KoreSymbolId)  [function, total, symbol(hlKeepAt)]
+               | hlSet(HbEq, Map, KoreSymbolId)                    [function, total, symbol(hlSet)]
+  syntax Bool ::= hlConcat(Map, Map, KoreSymbolId)                 [function, total, symbol(hlConcat)]   // symbols, attributes
+                | hlVarsOk(Map, KoreSort, List)                    [function, total, symbol(hlVarsOk)]   // attributes, F's sort, the variables
+                | hsElemIn(Map, Map, KoreSort, List)               [function, total, symbol(hsElemIn)]   // symbols, attributes, S, the symbols to visit
+  syntax HbEq ::= hlEqn(Map, Map, HbRk, KoreSort, EqAx)            [function, total, symbol(hlEqn)]
+                | hlEqnVs(Map, Map, HbRk, KoreSort, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hlEqnVs)]
+                | hlEqnBy(Bool, Map, Map, HbRk, KoreSort, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hlEqnBy)]
+                | hlNoIn(Map, Map, Map, KoreSort, List)            [function, total, symbol(hlNoIn)]   // attributes, symbols, the equation axioms, F's sort, F's list
+                | hlNo(HbEq)                                       [function, total, symbol(hlNo)]     // a falsity, else holds
+  syntax List ::= hlRhos(Map, KoreSort, List, List)  [function, total, symbol(hlRhos)]    // attributes, F's sort, its values read, the variables
+                | hlDomOf(Map, KoreSort, List, KItem) [function, total, symbol(hlDomOf)]
+                | hlCollVals(Map, Map, KoreSort)     [function, total, symbol(hlCollVals)]   // attributes, symbols, F's sort: the values read
+                | hlCollBy(Bool, Map, Map, KoreSort) [function, total, symbol(hlCollBy)]     // F's sort hooked SET.Set
+                | hlLists(List)                  [function, total, symbol(hlLists)]   // KItem's items read: the lists of none and of one
+                | hlItems(Map)                   [function, total, symbol(hlItems)]
+                | hsSets(List)                   [function, total, symbol(hsSets)]    // the items read: the sets of none and of one
+                | hsItemsBy(Bool, Map)           [function, total, symbol(hsItemsBy)] // S's element symbol declared, attributes
+  rule hlKeep(E, Ex, At, Sy) => hlKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
+  rule hlKeepKeys(E, _, _, _, .List) => E
+  rule hlKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hlKeepKeys(hlKeepAt(hlConcat(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
+  rule hlKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hlKeepKeys(E, Ex, At, Sy, Ks) [owise]
+  rule [t35-hook-eq-set-witness-concat]: hlConcat(Sy, At, F:KoreSymbolId) => (hookOf(At, F) ==String "LIST.concat" orBool hookOf(At, F) ==String "SET.concat") andBool libSig(Sy, At, F)
+  rule hlKeepAt(false, E, _, _, _, _) => E
+  rule hlKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hlSet(hlNoIn(At, Sy, Ex, resultAt(Sy, F), eqsAt(E, F)), E, F)
+  rule [t340-hook-eq-list-witness]: hlSet(hbFails, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqFalse) ]
+  rule [t35-hook-eq-set-witness-void]: hlSet(hbVoids, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqVoid) ]
+  rule hlSet(hbBoth, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqFalse) ListItem(hookEqVoid) ]
+  rule hlSet(hbHolds, E, _) => E
+  rule hlSet(hbOpen, E, _) => E
+  rule hlNoIn(_, _, _, _, .List) => hbHolds
+  rule hlNoIn(At, Sy, Ex, S:KoreSort, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L)
+    => hbJoin(hlNo(hlEqn(At, Sy, hbRankOf(Ex, I), S, eqn(I, F, Ts, P, Q, As))), hlNoIn(At, Sy, Ex, S, L))
+  rule hlNoIn(At, Sy, Ex, S:KoreSort, ListItem(_) L) => hlNoIn(At, Sy, Ex, S, L) [owise]
+  rule hlNo(hbFails) => hbFails
+  rule hlNo(hbVoids) => hbVoids
+  rule hlNo(hbBoth) => hbBoth
+  rule hlNo(hbHolds) => hbHolds
+  rule hlNo(hbOpen) => hbHolds
+  rule hlEqn(At, Sy, Rk, S:KoreSort, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => hlEqnVs(At, Sy, Rk, S, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
+  rule hlEqn(_, _, _, _, _) => hbOpen [owise]
+  rule hlEqnVs(At, Sy, Rk, S:KoreSort, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hlEqnBy(hlVarsOk(At, S, Vs) andBool size(Vs:List) <=Int 4, At, Sy, Rk, S, F, Ts, P, Q, Vs)
+  rule hlEqnBy(false, _, _, _, _, _, _, _, _, _) => hbOpen
+  rule hlEqnBy(true, At, Sy, Rk, S:KoreSort, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hbAll(At, Sy, Rk, hlRhos(At, S, hlCollVals(At, Sy, S), Vs), F, Ts, P, Q, hbOpen)
+  rule hlVarsOk(_, _, .List) => true
+  rule hlVarsOk(At, S:KoreSort, ListItem(`kore'ElemVar`(_:KoreId, S2:KoreSort)) L)
+    => (S2 ==K S orBool domainSort(At, S2, "BOOL.Bool") orBool domainSort(At, S2, "INT.Int")) andBool hlVarsOk(At, S, L)
+  rule hlVarsOk(_, _, ListItem(_) _) => false [owise]
+  rule hlRhos(_, _, _, .List) => ListItem(.Map)
+  rule hlRhos(At, S:KoreSort, Ws:List, ListItem(V) L) => hbExtend(V, hlDomOf(At, S, Ws, V), hlRhos(At, S, Ws, L))
+  rule hlDomOf(At, S:KoreSort, Ws:List, `kore'ElemVar`(X:KoreId, S2:KoreSort))
+    => #if S2 ==K S #then Ws #else hbDomOf(At, `kore'ElemVar`(X, S2)) #fi
+  rule hlDomOf(_, _, _, _) => .List [owise]
+  // F's sort's values read: lists at LIST.List, sets at SET.Set (libSig admits no other).
+  rule hlCollVals(At, Sy, S:KoreSort) => hlCollBy(domainSort(At, S, "SET.Set"), At, Sy, S)
+  rule hlCollBy(false, At, _, _) => hlLists(hlItems(At))
+  rule hlCollBy(true, At, Sy, S:KoreSort) => hsSets(hsItemsBy(hsElemIn(Sy, At, S, symIds(At)), At))
+  rule hsSets(.List) => ListItem(hSet(.List))
+  rule hsSets(ListItem(W) L) => hsSets(L) ListItem(hSet(ListItem(W)))
+  // The items of the sets of one item read (HOOKEQSET): none where the text declares no element symbol
+  // of S (nothing then states that S holds a set of one item); else at a domain sort two of its
+  // elements, as hlItems; at another sort the one witness hWit (kk:t35-set-concat-overlap
+  // [ruling.kore] (3): every carrier has an element).
+  rule hsItemsBy(false, _) => .List
+  rule [t35-hook-eq-set-witness]: hsItemsBy(true, At) => #if domainSort(At, kitemSort(), "INT.Int") orBool domainSort(At, kitemSort(), "BOOL.Bool") #then hlItems(At) #else ListItem(hWit) #fi
+  rule hsElemIn(_, _, _, .List) => false
+  rule hsElemIn(Sy, At, S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => (hookOf(At, G) ==String "SET.element" andBool libSig(Sy, At, G) andBool resultAt(Sy, G) ==K S) orBool hsElemIn(Sy, At, S, L)
+  rule hsElemIn(Sy, At, S:KoreSort, ListItem(_) L) => hsElemIn(Sy, At, S, L) [owise]
+  rule hlLists(.List) => ListItem(hSeq(.List))
+  rule hlLists(ListItem(W) L) => hlLists(L) ListItem(hSeq(ListItem(W)))
+  // KItem's items read: at a domain sort, two of its elements (kk:t405-hook-attribute (D)); at
+  // another sort none is assumed, and the variable is read at the empty list alone.
+  rule hlItems(At) => #if domainSort(At, kitemSort(), "INT.Int") #then ListItem(hInt(0)) ListItem(hInt(1))
+                      #else #if domainSort(At, kitemSort(), "BOOL.Bool") #then ListItem(hBool(true)) ListItem(hBool(false))
+                      #else .List #fi #fi
 
   // ================================================================ 10. the tickets of a construct not read (H0b)
   //

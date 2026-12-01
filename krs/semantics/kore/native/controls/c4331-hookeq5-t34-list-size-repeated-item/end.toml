@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4331-hookeq5-t34-list-size-repeated-item (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKEQ5); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. A ground sentence that the list 1, 1 has two items: true of the LIST hooks,
+# since an item written twice is counted twice.
+module = "C4331-HOOKEQ5-T34-LIST-SIZE-REPEATED-ITEM"
+argument = '''
+The text: c4330-hookeq4-t34-list-ground-permuted's, with N declared with hook{}("INT.Int") and size
+declared by hook{}("LIST.size") at (T) : N (which passes kk:t405-hook-attribute [ruling.kore] (2)'s
+test, as c248's size does), its one-value axiom, and the one sentence replaced by the ground equality
+\equals(size(concat(elem(1), elem(1))), 2). The start is a(concat(elem(1), elem(2))). No name is read.
+The values. By the hook attributes, T's elements are the finite sequences of KItem's elements, elem the
+one of one item, concat their concatenation, and size the number of a sequence's items (kk:t405-hook-attribute
+A and D; kk:t34-collection-values [ruling], reason (3), [ruling.kore] (2)-(3); domains.md:1039). An item
+may occur in a list more than once (kk:t34-collection-values [ruling]), and a sequence's number of items
+counts each place: concat(elem(1), elem(1)) is the sequence 1, 1, of two items, so size gives it 2, an
+integer, written 2 (kk:t405-hook-attribute [ruling.kore] (3)).
+The sentence. Its two sides are one integer, 2, at the hooks: it states no value beside the hooks', and
+is true of them (kk:t193-hook-eq-user (3)). No other sentence bears on concat or elem.
+The run. a(concat(elem(1), elem(2))): the hooks give the argument the list 1, 2, which the rewrite
+axiom's left side matches with X = 1 and F = elem(2) (one element pattern at the head, beside one frame;
+kk:t38-collection-patterns), giving b(1, elem(2)): one value (the one-value axioms; elem(2) the list of
+one item), and no rewrite axiom applies to it (a b-term is no a-term). One final
+(kk:t06-final-configuration). No unsettled entry bears.
+kore.k reads the ground sentence by the hooks (hbKeep, section 9: hbList's values, rule
+t34-hook-eq-list-size counting every item) and finds it true, so it is dropped.
+What this control kills. t34-list-size-items-once-taken (MUTATIONS.toml) counts a list's distinct items,
+so size(concat(elem(1), elem(1))) is 1 there, the sentence is false of the hooks, and the text is taken
+to have no model, nomodel(kk:t340-hook-eq-values), where it has the final b(1, elem(2)).
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
+]

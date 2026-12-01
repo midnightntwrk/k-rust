@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3953-hookeqset-t35-set-ground-true.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3952-hookeqset-t35-set-ground-overlap's, its one sentence replaced by two ground equalities:
+#   \equals(concat(elem(1), elem(2)), concat(elem(2), elem(1))) and
+#   \equals(concat(elem(1), elem(1)), concat(elem(2), elem(2))). KItem declared with hook{}("INT.Int"); T
+#   with hook{}("SET.Set"), its element symbol elem declared at (KItem); unit, elem and concat by their SET
+#   hooks at the library's signatures (kk:t405-hook-attribute [ruling.kore] (2)), concat with function{}()
+#   and no total{}(); a at T and b at (KItem, T) with their one-value, no-confusion, apart and no-junk
+#   axioms; the rewrite axiom a(concat(elem(X), F)) => b(X, F). The start is a(concat(elem(1), elem(2))). No
+#   name is read.
+#   The values, as at c3952: T's elements the finite sets of KItem's elements, elem the set of one item,
+#   concat the set of the items of both where they have no item in common and no value where they have one
+#   (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3);
+#   kk:t35-set-concat-overlap [ruling]).
+#   The first sentence. 1 and 2 are two integers (kk:t405-hook-attribute [ruling.kore] (3)), so both sides
+#   are the set of 1 and 2: two terms with the same items denote one set, whatever the order
+#   (kk:t34-collection-values [ruling]; [ruling.kore] (2)(c)). True at the hooks' values.
+#   The second sentence. Each side is two sets with an item in common, so neither has a value
+#   (kk:t35-set-concat-overlap [ruling]): both sides denote the empty set, and the equality holds
+#   (kk:t11-eq-applies; kk:t34-collection-values [ruling.kore] (2)(b): an order sentence of SET "holds also
+#   where one side has no value, the other then having none"). True as well.
+#   So each states nothing beside the hooks (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)), and the
+#   hook gives concat its value: the start is a(s), s the set of 1 and 2, with two successors, b(1, elem(2))
+#   and b(2, elem(1)), both final (kk:t38-collection-patterns [ruling] reason (6), kk:t02-step-successors,
+#   kk:t06-final-configuration), as at c1618-hookeqc-t34-set-order-eqs.
+#   The end: the finals b(1, elem(2)) and b(2, elem(1)), each one-item set written as its elem term
+#   (../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
+#   bears.
+#   What this control kills. t34-set-values-order-taken (MUTATIONS.toml) compares two set values item by
+#   item in order, as lists: the first sentence's sides 1, 2 and 2, 1 then differ, and the text is read as
+#   having no model, nomodel(kk:t340-hook-eq-values), where it has the two finals. t35-set-void-void-fails-
+#   taken reads an equality of two sides with no value as false: the second sentence then fails,
+#   nomodel(kk:t35-set-concat-overlap), where it holds.
+
+[inputs]
+DEF = { "$file" = "c3953-hookeqset-t35-set-ground-true.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3953-HOOKEQSET-T35-SET-GROUND-TRUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
