@@ -100,10 +100,7 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
                 internal_term(&definition, &source),
                 "{mode:?} {source}: {term:?}"
             );
-            assert!(
-                diagnostics.is_empty(),
-                "{mode:?} {source}: {diagnostics:?}"
-            );
+            assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
             let ceil = with_evaluation(mode, || {
                 unstopped::simplify_predicate_with_solver(
                     &definition,
@@ -284,7 +281,9 @@ fn the_load_reads_the_formats_of_a_deep_float_chain_in_linear_time() {
 /// A degree of 0 or below, an even root of a negative value or of `-0.0`, a degree the form does
 /// not fix and an even root of a radicand whose sign the form does not fix are outside-domain in
 /// some model, where every `Float`, of either format, is a value, so their sum with a binary64
-/// operand is not named.
+/// operand is not named. So is a root of a NaN (`rootFloat(NaNf, 2)`): no sentence states a value
+/// there, only the declaration constrains the application, and the Float it is may be of any
+/// format (`builtin::evident_format`; moved, cause FLOATNAN-K-3: it was named, binary32).
 #[test]
 fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
     let unknown = format!("int2Float{{}}(seed{{}}(), {}, {})", int("24"), int("8"));
@@ -319,5 +318,5 @@ fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
         })
         .collect::<Vec<_>>();
     named.sort();
-    assert_eq!(named, ["even", "evennan", "evenzero", "odd", "oddunknown"]);
+    assert_eq!(named, ["even", "evenzero", "odd", "oddunknown"]);
 }

@@ -4355,7 +4355,8 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             "partialAtan2",
             format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
         ),
-        // Two formats: the one-format answer; float-arith-mixed-formats is not read.
+        // Two formats: the one-format answer, read after float-arith-mixed-formats (a8's ruling
+        // 2026-12-02; below). Moved: it read the declaration's row alone.
         (
             "partialAtan2",
             format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
@@ -4363,9 +4364,11 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     ];
     for (hooked, application) in &partial {
         let definition = definition_of(application);
+        let two_formats = application.contains("1.0f");
         let default = run(&definition, "go{}()", ReadingMode::Default);
         assert!(!default.leaves.is_empty(), "{application}");
         let mut holds = false;
+        let applied = internal_term(&definition, application);
         for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
             // The step's right side may have no value, so where no other rule applies the leaf
             // also records kk:t03-applied-rule-blocks's default, as the controls' ends list.
@@ -4373,33 +4376,57 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
                 readings.contains(&("random-and-uuid-results", "rest")),
                 "{application} default: {readings:?}"
             );
+            if two_formats {
+                assert!(
+                    readings.contains(&("float-arith-mixed-formats", "some-value")),
+                    "{application} default: {readings:?}"
+                );
+            }
             assert_eq!(stop, None, "{application} default");
             // The application is `rest`'s answer, recorded: no unsupported hook is reported, and
             // its definedness, which `rest` leaves to each interpretation, is the leaf's
-            // condition.
+            // condition: where it is defined the step is taken and the application kept; where
+            // it is not, the step's right side has no value and the rule blocks, the leaf
+            // keeping no application. Since main's merge a run keeps that blocked branch as a
+            // leaf of its own, `\not \ceil` of the application its condition; that leaf rests on
+            // `rest` too, so it must record it (asserted above; open at the FLOATMERGE lane's
+            // hand-back: the blocked leaf records no reading).
             assert!(
                 !reports_an_unevaluated_hook(leaf),
                 "{application} default: {:?}",
                 leaf.diagnostics
             );
-            let applied = internal_term(&definition, application);
-            assert!(
+            let defined =
                 leaf.pattern.constraints.iter().any(
-                    |constraint| matches!(constraint, Predicate::Ceil(term) if *term == applied)
-                ),
+                    |constraint| matches!(constraint, Predicate::Ceil(term) if *term == applied),
+                );
+            let undefined = leaf.pattern.constraints.iter().any(|constraint| {
+                matches!(constraint, Predicate::Not(inner)
+                    if matches!(inner.as_ref(), Predicate::Ceil(term) if *term == applied))
+            });
+            let mut kept = false;
+            leaf.pattern
+                .term
+                .visit_symbols(&mut |symbol| kept |= symbol.name.as_ref() == *hooked);
+            assert!(
+                (defined && kept) || (undefined && !kept),
                 "{application} default: {:?}",
                 leaf.pattern.constraints
             );
-            leaf.pattern
-                .term
-                .visit_symbols(&mut |symbol| holds |= symbol.name.as_ref() == *hooked);
+            holds |= defined && kept;
         }
         assert!(holds, "{application} default: the application kept");
         let strict = strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict));
         assert!(!strict.is_empty(), "{application}");
+        // At two formats the format's question comes first.
+        let first = if two_formats {
+            OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+        } else {
+            point
+        };
         for (_, readings, stop) in strict {
             assert_eq!(readings, [], "{application} strict");
-            assert_eq!(stop, Some(point), "{application} strict");
+            assert_eq!(stop, Some(first), "{application} strict");
         }
     }
     // The contrast, differing only in that no reading is taken: work outside every run's scope
