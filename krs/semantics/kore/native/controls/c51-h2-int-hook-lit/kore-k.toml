@@ -24,18 +24,10 @@
 #   with it go's successors are not what any entry rules.
 #   The text is valid (t405 (11), settled; kk:t815-dv-outside-domain (2)), and no host operation applies
 #   to tdiv there: kore.k holds the application itself (KDADDLIT, rule t815-hook-held).
-#   tdiv's one value. tdiv carries function{}() alone and no written one-value sentence, but its hook's
-#   sentences state its value: INT.tdiv's sentences (domains.md:1256-1258; kk:t31-int-division) state one
-#   value, t-division's quotient, at every integer n when the divisor is nonzero. So at the divisor 2 tdiv
-#   has exactly one value at every element n of N: a hook-domain one-value fact, the value K's text states
-#   for the hook inside its domain (HOOK-PLAN.md 6.2 (a), kore.k calling the host for what K's text states,
-#   behind the domain), not kk:t468-rand-uuid-results's point, which reaches a hooked function only where its
-#   hook states nothing there (kk:t405-hook-attribute (14)). (k-rust-a8's ruling of 2026-12-01 for L3COND3
-#   (1): c51 stands.)
 #   The step. The result restriction asks that the result c(tdiv(\dv{N}("7.0"), \dv{N}("2"))) denote one
 #   element (kk:t02-step-successors [ruling.kore] (3)). No sentence says whether \dv{N}("7.0") denotes
-#   an element, so the one fact the step needs of the result, D's one value, is written nowhere, as at
-#   c44-h1-bool-not-literal; given an element n of D, tdiv(n, 2) and c of it are one element each.
+#   an element, and tdiv carries no one-value fact, so the fact the step needs of the result is written
+#   nowhere, as at c44-h1-bool-not-literal.
 #   Write D for \dv{N}("7.0"). No sentence but the rewrite axiom writes D, which constrains the
 #   transitions, not what D denotes, so across the text's models D denotes none, one or several
 #   elements of N (Int's carrier, the integers). The three cases, as at c30-h0-int-not-literal:
@@ -43,8 +35,8 @@
 #     kk:t03-applied-rule-blocks's applied-blocks go has no successor and is not final, the finals [];
 #     under undefined-rhs-does-not-block go is final, [go].
 #   - D one element n: the divisor 2 is not 0, so tdiv(n, 2) is t-division's one quotient (INT.tdiv's
-#     sentences, kk:t31-int-division: the hook-domain one-value fact above), the result one element,
-#     apart from go and final: the finals [c(tdiv(\dv{N}("7.0"), \dv{N}("2")))].
+#     sentences, kk:t31-int-division), the result one element, apart from go and final: the finals
+#     [c(tdiv(\dv{N}("7.0"), \dv{N}("2")))].
 #   - D two elements, 0 and 2: the result denotes {c(0), c(1)}; two models alike in every symbol's
 #     interpretation, go stepping to c(0) alone in one and to c(1) alone in the other, both satisfy
 #     every sentence, and their finals {c(0)} and {c(1)} differ while every pattern without \next,
@@ -52,12 +44,21 @@
 #   No reading of t03 fixes a list (the single test, a8 2026-11-30), and t423 (7) rules that no other
 #   form holds, so the text determines no finals list: the end is undetermined, naming
 #   kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3). t405 settles the \dv at Int, so no open
-#   point of kk:t815-dv-outside-domain bears, and the end is strict. kore.k answers
-#   KK-WAVE0-L3-UNSTATED there (rule t423-held-dv-one-value-unstated), under a FLOW.toml expectation
-#   waiver: its section 5a test (2) (heldWhy at the step's result) finds no one-value fact at tdiv's head,
-#   since kore.k reads INT.tdiv's stated value only at literal arguments and not as a one-value fact at a
-#   held \dv, a kore.k gap (L3COND3), not a point of the text. (Before KDADDLIT kore.k answered the hook's ticket here, KK-WAVE0-S2-HOOK-LIT, now
-#   narrowed.)
+#   point of kk:t815-dv-outside-domain bears, and the end is strict.
+#   Not a held term, nor a conditioned list (a8's test of 2026-12-02, its first form that denotes the
+#   finals pointwise in every model). The list [c(tdiv(D, 2))] holding the residual denotes c(0) where D
+#   is {0} and c(1) where D is {2}, but in the two-element pair above it denotes {c(0), c(1)} in both
+#   models while their finals are {c(0)} and {c(1)}: no pattern without \next, \rewrites or \mu tells
+#   the two models apart, so neither that list nor a list conditioned on any pattern of the text's
+#   symbols denotes the finals in both (t423 (7); kk:t405-hook-attribute reason (11): no sentence
+#   constrains such a \dv, so D may denote two elements). This differs from
+#   c4139-injapart-two-injections-range-key's held residual, whose text has no rewrite axiom: there the
+#   finals are what the start denotes, with no choice of successor.
+#   kore.k answers that end (rules t423-held-head-at-witnesses and t423-held-dv-undetermined, section
+#   5a: tdiv's one value is asked at two witnesses of D, where INT.tdiv's sentences at the non-zero
+#   divisor 2 give it, kk:t31-int-division; UNSTATED2). (Before UNSTATED2 it answered
+#   KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver; before KDADDLIT the hook's ticket,
+#   KK-WAVE0-S2-HOOK-LIT, now narrowed.)
 
 [inputs]
 DEF = { "$file" = "c51-h2-int-hook-lit.kore" }
