@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits's text without its two no-junk
@@ -22,7 +23,24 @@
 #   written sentences, no attribute): the end is nomodel. Without the no-junk sentence the text has a
 #   model (D with an element inj{E, D}(x) for each x in E, f its inverse), and its end is c3570's
 #   conditioned list: the sentences at D and E name no symbol of the run and are at no sort of its terms.
-#   What kore.k answers. kore.k does not decide that the text has no model. Its split gate (rule
+#   The readings, and the id (CONDNFDECIDE, 2026-12-02). "Each is all of D" needs D to be one element,
+#   which is a's one-value axiom's at-most part, and kk:t400-ctor-functional's test selects a, so that
+#   part stands under one-value only (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2); "under every
+#   reading" above does not stand. Under at-least-one the text has a model: D = {d1, d2}, a both,
+#   inj{E, D}(x_i) = d_i (inj is out of t400's test, its one-value axiom stands whole), f(d_i) = {x_i}, e1 =
+#   {x1}, e2 = {x2}, and c3570's model on the run's sorts. So the strict end is open on t400 and the no
+#   model is the default end. Under one-value, D = {d}, inj{E, D}(x) = {d} at every x, and f(d) is {x1} and
+#   {x2}: written facts demand two subsets at one application, which no subset is, the no model
+#   kk:t836-written-facts-no-denotation states (its reason (3), the construct, and (4a'), the clauses its
+#   instances, not its boundary; the apartness written; the at-most part of a written one-value sentence
+#   at a symbol t400 selects needed, so under one-value only). kk:t192-sort-no-constructor states that a
+#   carrier is not empty, and its (3) the disjunction's denotation, one step; it states no no model, so it
+#   is no id of this end.
+#   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
+#   start is read and answers nomodel(kk:t836-written-facts-no-denotation), the default end; the split gate
+#   is not reached, so the gate mutations below answer the same here and this control no longer tells them
+#   apart (READINGS-BASELINE). Before CONDNFDECIDE:
+#   What kore.k answered. kore.k did not decide that the text has no model. Its split gate (rule
 #   [t423-condnf-nojunk-apart]) finds the no-junk sentence apart from the fact's element closure, with a
 #   base (a, a valued nullary symbol) and no over-count kore.k can see (a is the only symbol whose result
 #   sort is D: inj, an injection, is left to the written subsort relation, of which no pair is written).
@@ -48,4 +66,4 @@ MODULE = "C3981-CONDNFGAPS-NOJUNK-EXISTS-INST-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

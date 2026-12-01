@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3983-condnfgaps-ng-nojunk-exists-inst-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. native/controls/c2093-nonground-verdict-varies's (z and s(T) of T; check(T, T), found and
@@ -21,7 +22,19 @@
 #   denies. So no model satisfies the text, at every valuation of Y and under every reading of every
 #   entry: the end is nomodel. Without the no-junk sentence the text is c2093's beside sentences with a
 #   model, whose end is c2093's list.
-#   What kore.k answers. kore.k does not decide that the text has no model. r1's verdict at check(Y, z)
+#   The readings, and the id (CONDNFDECIDE, 2026-12-02). c3981's argument uses a's one-value axiom's
+#   at-most part (D one element), which stands under kk:t400-ctor-functional's one-value only, t400's test
+#   selecting a (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2); under at-least-one the sentences at D
+#   and E have c3981's model (D = {d1, d2}, a both, inj{E, D}(x_i) = d_i, f(d_i) = {x_i}) beside c2093's.
+#   So the strict end is open on t400 and the no model is the default end, stated by
+#   kk:t836-written-facts-no-denotation (written facts demand, at the one application f(d), the subsets
+#   {x1} and {x2}; its reason (3) and (4a')), not by kk:t192-sort-no-constructor, which states only that a
+#   carrier is not empty (c3981's end.toml).
+#   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
+#   start is read, at every valuation of Y, and answers nomodel(kk:t836-written-facts-no-denotation), the
+#   default end; section 4b's gate is not reached, so the gate mutations below answer the same here and this
+#   control no longer tells them apart (READINGS-BASELINE). Before CONDNFDECIDE:
+#   What kore.k answered. kore.k did not decide that the text has no model. r1's verdict at check(Y, z)
 #   varies by valuation, and rule [ng-split-verdict-varies] takes section 5b's gate with the same
 #   arguments as rule [t423-condnf-var-split], the whole List of sentences among them: the no-junk
 #   sentence meets nothing of the fact's element closure, has a base and no over-count kore.k can see,
@@ -43,4 +56,4 @@ MODULE = "C3983-CONDNFGAPS-NG-NOJUNK-EXISTS-INST-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

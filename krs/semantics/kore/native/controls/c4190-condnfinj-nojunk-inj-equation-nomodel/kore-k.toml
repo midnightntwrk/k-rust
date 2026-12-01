@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel's text without its one-value
@@ -26,7 +27,24 @@
 #   pair, of which there is none, kk:t399-inj-coherence-convention [ruling.kore] (3)-(4)): the end is
 #   nomodel. Without the no-junk sentence the text has a model (D with an element for each x of E,
 #   inj{E, D} that element, f its inverse), and its end is c3570's conditioned list.
-#   What kore.k answers. kore.k does not decide that the text has no model. Before CONDNFINJ its split
+#   The readings, and the id (CONDNFDECIDE, 2026-12-02). "Under every reading" above does not stand: the
+#   argument uses a's one-value axiom's at-most part (D one element), and kk:t400-ctor-functional's test
+#   selects a (a symbol sentence, result sort not SortK, no excluded attribute), so that part stands under
+#   one-value only (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2). Under at-least-one the text has a
+#   model: D = {d1, d2}, a both, inj{E, D}(x_i) = {d_i}, f(d_i) = {x_i}, e1 = {x1}, e2 = {x2}, and c3570's
+#   model on the run's sorts (c3570's strict end is itself open on t400). So the strict end is open on t400
+#   and the no model is the default end. The entry that states it is kk:t836-written-facts-no-denotation:
+#   written facts demand at one application, f(d), the subsets {x1} and {x2}, which no subset is (its
+#   reason (3), the construct, and (4a'), the clauses its instances, not its boundary; the apartness
+#   written, as its narrowing asks; a written one-value sentence's at-most part at a symbol t400 selects
+#   needed, so under one-value only, as (4a') says). kk:t192-sort-no-constructor states that a carrier is
+#   not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no model,
+#   so it is no id of this end (ids are part of the value, NOMODELSET).
+#   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] (kore.k, the nomodel checks
+#   before the start is read) decides this no model by value and answers
+#   nomodel(kk:t836-written-facts-no-denotation), the default end, before the split gate is reached. The
+#   gate's history, which no longer reaches this text's answer, follows.
+#   What kore.k answered before. kore.k did not decide that the text has no model. Before CONDNFINJ its split
 #   gate (rule [t423-condnf-nojunk-apart]) set the no-junk sentence aside: apart from the fact's element
 #   closure, a base (a, a valued nullary symbol), no over-count it could see (njNoOther passed inj over as
 #   a symbol whose result sort is D, and no pair of the subsort relation is written below D), and the one
@@ -38,10 +56,12 @@
 #   inj{E, D}, whose values must lie in D's carrier though no generator need build them, so the sentence is
 #   held as bearing and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"),
 #   which is not this end (FLOW.toml's waiver).
-#   What this control kills. The mutation t423-condnf-nojunk-inj-passed-taken (MUTATIONS.toml) lets an
-#   injection into the sort pass the over-count test, kore.k before CONDNFINJ: taken, the sentence is set
-#   aside, the split on whether ys(z) is ys(w)'s element is made and the answer is c3570's conditioned
-#   list, ys(z) cut by ys(w) and q under their meet, a value where the end is no model.
+#   What this control kills. Before CONDNFDECIDE the mutation t423-condnf-nojunk-inj-passed-taken
+#   (MUTATIONS.toml), which lets an injection into the sort pass the over-count test, answered c3570's
+#   conditioned list here. Since CONDNFDECIDE the no model is decided before the gate, so that mutation
+#   answers the default end here too and this control no longer tells it apart (READINGS-BASELINE). It
+#   kills t192-nojunk-one-collapse-unread only against a ticket (taken, the gate holds the sentence and
+#   the answer is KK-WAVE0-L3-UNSTATED), which is no kill; c4230 kills it by value.
 
 [inputs]
 DEF = { "$file" = "c4190-condnfinj-nojunk-inj-equation-nomodel.kore" }
@@ -50,4 +70,4 @@ MODULE = "C4190-CONDNFINJ-NOJUNK-INJ-EQUATION-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
