@@ -354,7 +354,9 @@ registry departure decides a point the text settles; which row it names is check
 `krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
 readingMode?, readings?)` gives krust's own record of a native case as the JSON of
 `k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, cause?, readings,
-parameter?, picks}`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+parameter?, sort?, picks}`). An `undetermined` answer has no `finals`, and its `reason` is the
+entry with its part, `kk:t423-unstated-fact-conditional-end (7)` (`{value, kast, text}`, the K
+`String` of kore.k's `undetermined(String)`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
 `kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
 readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
 lists them whole beside the readings the run took. Where krust cannot apply one (its code has no

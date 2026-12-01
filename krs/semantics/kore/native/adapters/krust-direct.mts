@@ -39,6 +39,9 @@
 //   nomodel(Id)          {"end": "final", "cells": {"answer": nomodel(Id)}}, the theory has no
 //                        model (decided before any search), Id the entry that rules it; the cell
 //                        built by the binding (kastApplyNative over the reason's KAST, printKastNative).
+//   undetermined(E)      {"end": "final", "cells": {"answer": undetermined(E)}}, two models alike in
+//                        every symbol's interpretation reach different finals, E the entry with its
+//                        part (kk:t423-unstated-fact-conditional-end (7)); the cell built as nomodel's.
 // A request the adapter does not accept (below, "Hypotheses") is answered by the adapter, not by krust:
 //   could-not-apply      {"end": "could-not-apply", "reason": "adapter-refused: ..",
 //                        "class": "adapter-refused", "readings": [..]}, `readings` (and
@@ -128,6 +131,9 @@ const ADAPTER_REFUSED = "adapter-refused:";
 const ADAPTER_REFUSED_CLASS = "adapter-refused";
 // The label of kore.k's answer of a theory with no model (kore.k, `syntax Answer ::= nomodel(String)`).
 const NOMODEL = "nomodel";
+// The label of kore.k's answer of a text that determines no finals list (kore-syntax.k,
+// `syntax Answer ::= undetermined(String)`).
+const UNDETERMINED = "undetermined";
 const MODES = ["default", "strict"] as const;
 type Mode = (typeof MODES)[number];
 
@@ -151,7 +157,7 @@ type Reason = { value: string; kast: string; text: string };
 type Pick = { row: string; pick: string };
 type Answer = { readings: string[]; picks?: Pick[] } & (
   | { answer: "finals"; finals: string[] }
-  | { answer: "refused" | "unsupported" | "nomodel"; reason: Reason; cause: string }
+  | { answer: "refused" | "unsupported" | "nomodel" | "undetermined"; reason: Reason; cause: string }
   | { answer: "exhausted"; cause: string }
 );
 
@@ -277,10 +283,10 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
   if (untaken.length > 0) {
     return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's default run does not take ${untaken.join(", ")} (it takes [${readings.join(", ")}])`, rests);
   }
-  if ((answer.answer === "refused" || answer.answer === "unsupported" || answer.answer === "nomodel") && typeof answer.reason?.text !== "string") {
+  if ((answer.answer === "refused" || answer.answer === "unsupported" || answer.answer === "nomodel" || answer.answer === "undetermined") && typeof answer.reason?.text !== "string") {
     fail(1, `krust's ${answer.answer} record names no reason`);
   }
-  if (answer.answer === "nomodel" && typeof answer.reason.kast !== "string") {
+  if ((answer.answer === "nomodel" || answer.answer === "undetermined") && typeof answer.reason.kast !== "string") {
     fail(1, `krust's ${answer.answer} record names no reason`);
   }
   switch (answer.answer) {
@@ -321,6 +327,11 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     case "nomodel": {
       // kore.k's answer nomodel(Id), built and printed by the binding from the reason's K String.
       const kast = s.binding.kastApplyNative(NOMODEL, [answer.reason.kast]);
+      return { end: "final", cells: { answer: s.binding.printKastNative(kast) }, ...rests };
+    }
+    case "undetermined": {
+      // kore.k's answer undetermined(E), built and printed by the binding from the reason's K String.
+      const kast = s.binding.kastApplyNative(UNDETERMINED, [answer.reason.kast]);
       return { end: "final", cells: { answer: s.binding.printKastNative(kast) }, ...rests };
     }
     default:
