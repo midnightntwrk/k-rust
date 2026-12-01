@@ -246,6 +246,18 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (1)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that d and inj2(a) share no element; the end is t423's conditioned list (the start cut by d, and c under their meet; end.toml's argument); kore.k's apartAt asks apartWhy there (rule t841-inj-ctor-apart-unstated), which finds no written sentence and answers KK-WAVE0-L3-UNSTATED without writing the split"
 
+# INJAPART (2026-12-02, a8's second ruling; kk:t841-several-sort-injections (4) beside
+# kk:t401-inj-ctor-distinct (2)): c4138's end is t423's conditioned list by meaning; kore.k answers
+# the unstated fact's ticket at two applications of one injection at different sorts. `reaches` by
+# krust krun of this branch's kore.k plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4138-injapart-two-injections-inj-inj/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t841-several-sort-injections"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
+
 # NONGROUND2 (2026-11-30): c2093, c2094, c2184 and c2252 answer their ends (the list conditioned on
 # Y, rule ng-split-verdict-varies, krust krun of this branch's kore.k plus answer.ts --expect), and
 # their expectation waivers (FINFOLLOW3, SMALL4) are removed.

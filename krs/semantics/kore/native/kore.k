@@ -20985,7 +20985,7 @@ module KORE-NATIVE
     requires A =/=K D andBool injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
   rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)),
                       `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
-    => injInjBy(injInjApart(Fa, F, A, D, S))
+    => injInjAt(Fa, injInjApart(Fa, F, A, D, S))
     requires A =/=K D andBool notBool (injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
   rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
   // Two injections into one sort, neither link of a chain above: kk:t401-inj-ctor-distinct (2), read
@@ -20997,8 +20997,27 @@ module KORE-NATIVE
   // coherence (t401 [ruling] (3), which says nothing there), and where a pair is off the relation
   // the convention adds nothing: the match keeps ticketInj, not read here. The items
   // commonBelow(B1, B2) of section 18 (meetItems) name every two sorts with a sort at or below both.
+  // The convention is read only where the text declares exactly one sortInjection{}() symbol, as
+  // section 18's (1) is (apartInjBy): where it declares two or more, which of them t401's convention
+  // is about is unstated (kk:t841-several-sort-injections [ruling] (4): K's account speaks of one
+  // injection, and no sentence says which of several symbols carrying the attribute it is), so (2)
+  // adds no sentence at any of them, and whether inj{A,S}(P) and inj{D,S}(V) share an element is the
+  // unstated fact's: KK-WAVE0-L3-UNSTATED, which kk:t423-unstated-fact-conditional-end's form answers
+  // (t841 [ruling] (8), [ruling.kore] (2); a8 2026-12-02, INJAPART). No written sentence at an
+  // injection's sort arguments is read as apartness here (the written apart pairs, dpair, are of
+  // symbols without sort arguments), as at one injection where the test fails. The count is
+  // injSymIn's (section 3b), read only where injInjApart holds, and is order-free. noSym does not
+  // occur there (injInjApart reads injSym(F)) and keeps ticketInj. Taking (2) at every
+  // sortInjection{}() symbol is the mutation t841-inj-inj-apart-any-injection-taken.
   syntax Match ::= injInjBy(Bool) [function, total, symbol(injInjBy)]
+                 | injInjAt(Facts, Bool)    [function, total, symbol(injInjAt)]    // facts, injInjApart
+                 | injInjSym(MaybeSym)      [function, total, symbol(injInjSym)]   // the text's sortInjection{}() symbols
   syntax Bool  ::= injInjApart(Facts, KoreSymbolId, KoreSort, KoreSort, KoreSort) [function, total, symbol(injInjApart)]   // facts, inj, S1, S2, S
+  rule injInjAt(_, false) => injInjBy(false)
+  rule injInjAt(Fa, true) => injInjSym(injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
+  rule injInjSym(someSym(_:KoreSymbolId)) => injInjBy(true)
+  rule [t841-inj-inj-apart-unstated]: injInjSym(severalSyms) => undecided(unsupported(ticketUnstated()))
+  rule injInjSym(noSym) => injInjBy(false)
   rule [t401-inj-inj-apart]: injInjBy(true) => apart
   rule injInjBy(false) => undecided(unsupported(ticketInj()))
   rule injInjApart(facts(Fu, _, _, At, Sy), F:KoreSymbolId, A:KoreSort, D:KoreSort, S:KoreSort)
