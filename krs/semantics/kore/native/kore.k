@@ -3810,7 +3810,9 @@ module KORE-NATIVE
   rule finHeads(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(D:KoreSymbolId) L) => ListItem(D) finHeads(facts(Fu, Di, In, At, Sy), S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
   rule finHeads(Fa, S:KoreSort, ListItem(_) L) => finHeads(Fa, S, L) [owise]
-  rule finBest(_, L:List, _, B:Int, Cap:Int) => B requires B >=Int Cap orBool L ==K .List
+  // The best so far once no head is left, or once it reaches the cap (Bool-dispatched on B against Cap).
+  rule finBest(_, .List, _, B:Int, _) => B
+  rule finBest(_, _:List, _, B:Int, Cap:Int) => B requires B >=Int Cap
   rule finBest(Fa, ListItem(D) L, Hs, B:Int, Cap:Int) => finBest(Fa, L, Hs, maxInt(B, finSum(Fa, finPick(Fa, Hs, ListItem(D)), Cap)), Cap)
     requires B <Int Cap
   rule finPick(_, .List, Ch) => Ch
@@ -3862,9 +3864,12 @@ module KORE-NATIVE
   rule finAllTake(_, _, _, .List) => true
   rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(At, Sy, S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S)
-  // A constructor whose result is a sort variable is a generator at S too, and takes no S.
-  rule finAllTake(At, Sy, _:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
+  // A constructor whose result is a sort variable is a generator at S too, and takes no S. Where S is
+  // that variable itself (no sort the caller passes: finPlainDecl's S is an application), D's result
+  // is S and the rule above reads it (apart from it by cycResIs).
+  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
     requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult({Sy:Map [ D ]}:>SymDecl)
+             andBool notBool cycResIs(Sy, D, S)
   rule finAllTake(At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(At, Sy, S, L) [owise]
   rule finVarResult(sym(_, _, _:KoreId, _)) => true
   rule finVarResult(_) => false [owise]
@@ -4114,6 +4119,7 @@ module KORE-NATIVE
   rule [t332-overload-preimage]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
     => ovlPreMatch(Fa, Gp, ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+             andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
              andBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
   // Where c does not divide n no injected integer is taken to inj(n), and under the registry's
   // decided terms-only (row overloading-constructor-in-left-side; the no-junk sentence naming Q and
@@ -4123,8 +4129,12 @@ module KORE-NATIVE
   rule [t332-terms-only]: match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
     => apart
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
-             andBool ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invNone
-  // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff.
+             andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
+             andBool notBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
+  // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff. It is total and
+  // its value one of the three constructors of InvCase, so the three rules at two heads apart are
+  // told apart by two literals and their negations, as written (lane CRITPAIR-CHOICE): invOff (the
+  // heads-apart rule), else invPre (t332-overload-preimage), else invNone (t332-terms-only).
   syntax InvCase ::= invPre(KoreSymbolId, KoreSort, KoreSort, Int) [symbol(invPre)]   // the injection, its sorts, the preimage i
                    | "invNone" [symbol(invNone)]
                    | "invOff"  [symbol(invOff)]
@@ -4277,10 +4287,13 @@ module KORE-NATIVE
   // chooses (undecided, silentAnswer, as at any unnamed value). Taken before the rules above it reads
   // the map from ch(M)'s own argument, a range map term the evaluation wrote (rmShown), and the other
   // side as an Int key (rmKey); any other pair is left to them.
-  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T)) requires rmChPair(Fa, P, T) [priority(42)]
+  rule [t716-choice-keys-match]: match(Fa, P:KorePattern, T:KorePattern) => rmChMatch(Fa, rmChSide(Fa, P), rmChSide(Fa, T))
+    requires rmChPair(Fa, P, T) andBool notBool rmElemPair(Fa, P, T) [priority(42)]
   // The two rules of priority 42 are apart by their operands' heads: [t469-element-proper-range-one-way]
   // reads two applications of one symbol hooked RANGEMAP.elementRng, [t716-choice-keys-match] a pair
-  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead).
+  // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead), and one symbol has one hook.
+  // The second guard's notBool rmElemPair states that, so the pair is refuted as written; it removes
+  // no pair rmChPair admits.
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
@@ -7241,17 +7254,28 @@ module KORE-NATIVE
   rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1
   rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
   // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
-  // the result is one whatever the order of the operands.
+  // the result is one whatever the order of the operands. The second operand is the lesser exactly
+  // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
+  // applies to each pair (<String is a strict total order: where S2 <String S1 fails and the sorts
+  // differ, S1 <String S2 holds, so the negation is the first rule's former guard).
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
-    requires S1 <String S2 orBool (S1 ==String S2 andBool notBool E2 <String E1)
+    requires notBool unwritableBefore(S2, E2, S1, E1)
   rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
-    requires S2 <String S1 orBool (S1 ==String S2 andBool E2 <String E1)
-  // Two settled no models of one rank (worseev-text-nomodel-rank), the lesser id; of two ranks the
-  // rank rules above decide, the one on the text alone.
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires noModelByText(T1) ==Bool noModelByText(T2) andBool notBool T2 <String T1
-  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires noModelByText(T1) ==Bool noModelByText(T2) andBool T2 <String T1
-  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires notBool noModelByText(T)
-  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires notBool noModelByText(T)
+    requires unwritableBefore(S2, E2, S1, E1)
+  // Whether unwritable(S, E) comes strictly before unwritable(S', E'): by sort, then by entry.
+  syntax Bool ::= unwritableBefore(String, String, String, String) [function, total, symbol(unwritableBefore)]
+  rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)
+  // Two no models of one rank (worseev-text-nomodel-rank): of two settled ones the lesser id, and a
+  // settled one beside the interim one (evNoModel, rank 4) where it ranks 4 too; of two ranks the
+  // rank rules above decide, the one on the text alone. The guards compare the ranks themselves,
+  // so each excludes both rank rules. (==Bool binds looser than andBool: a test of one rank written
+  // `noModelByText(T1) ==Bool noModelByText(T2) andBool ..` reads as `.. ==Bool (.. andBool ..)`.)
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1)
+    requires evRank(evNoModelAt(T1)) ==Int evRank(evNoModelAt(T2)) andBool notBool T2 <String T1
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2)
+    requires evRank(evNoModelAt(T1)) ==Int evRank(evNoModelAt(T2)) andBool T2 <String T1
+  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T) requires evRank(evNoModelAt(T)) ==Int evRank(evNoModel)
+  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T) requires evRank(evNoModel) ==Int evRank(evNoModelAt(T))
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
@@ -8711,8 +8735,10 @@ module KORE-NATIVE
   rule hbBelowOf(E:EqAx, ListItem(S:EqAx) L, Acc)
     => #if numOpen(S) #then hbRankOpen
        #else hbBelowOf(E, L, #if eqDecidedNum(eqNum(S)) <Int eqDecidedNum(eqNum(E)) #then Acc ListItem(S) #else Acc #fi) #fi
-  rule hbBelowOf(E:EqAx, ListItem(_) L, Acc) => hbBelowOf(E, L, Acc) [owise]
-  rule hbBelowOf(_, _, _) => hbRankOpen [owise]   // not reached: hbRankIn passes an eqn
+  // Elsewhere open: an axiom that is not an eqn at the list's end, or an item of the list that is no
+  // equation axiom (neither reached: hbRankIn passes an eqn and f's equation axioms; a8 2026-12-01,
+  // an input no caller passes gets the undecided answer).
+  rule hbBelowOf(_, _, _) => hbRankOpen [owise]
   // Whether A_p holds at the valuation Rho: some sibling S of a smaller number applies to the
   // arguments' values there, at some valuation of its own variables (renamed apart: its own Map),
   // each of Bool's sort as hbVarsOk requires, under which its written premise holds and its argument
@@ -13815,7 +13841,8 @@ module KORE-NATIVE
   // rmShown does not read, oneValueWhy's answer stands.
   rule [t716-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, .KorePatterns))
     => rmChGuardBy(W, rmShown(W, Fa, M))
-    requires W =/=K noWhy andBool rmChGuarded(Fa, F) andBool notBool unitElemHooked(Fa, F)   // apart by the hooks' names; written so the pair is refuted
+    requires W =/=K noWhy andBool rmChGuarded(Fa, F) andBool notBool rmGuarded(Fa, F)   // apart by the hooks' names (one symbol has one hook); notBool rmGuarded states it, so the pair with the rule below is refuted as written
+     andBool notBool unitElemHooked(Fa, F)
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
     requires W =/=K noWhy andBool rmGuarded(Fa, F) andBool notBool unitElemHooked(Fa, F)   // the range map's guarded fact, below
@@ -19277,9 +19304,11 @@ module KORE-NATIVE
   // capture is one element, read from the same answer the value is (substVal's sCapture), as headGuard
   // reads an H1 hook's unnamed value; elsewhere the written facts' Why stands. Every term the readers
   // meet here is a value the evaluation built, so a symbol a sentence applies (eqTicket) is not met.
+  // Apart from PRINTKORE's rule by printInst: substApp admits a SUBSTITUTION hook only (substSortsOk),
+  // printInst KREFLECTION.printKORE only, so no symbol meets both.
   syntax Why ::= substHead(Why, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(substHead)]
   rule headValueAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns) => substHead(oneValueAt(Fa, F, `kore'Sorts`(S, Ss)), Fa, F, Ps)
-    requires substApp(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, `kore'Sorts`(S, Ss), Ps))
+    requires substApp(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, `kore'Sorts`(S, Ss), Ps)) andBool notBool printInst(Fa, F)
   rule substHead(noWhy, _, _, _) => noWhy
   rule substHead(W, Fa, F:KoreSymbolId, Ps:KorePatterns) => #if substVal(Fa, hookOf(cxAtOf(Fa), F), Ps) ==K sCapture #then noWhy #else W #fi
     requires W =/=K noWhy
