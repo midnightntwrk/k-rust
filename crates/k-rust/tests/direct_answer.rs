@@ -2707,9 +2707,11 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
 /// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
 /// (`^Float` at a NaN, row float-arith-nan-operand); c3934 (`%Float` at a NaN, pinned by
 /// `a_remainder_at_a_nan_is_a_nan_no_sentence_names`); c3935 (Float2String's spelling); c3937 and
-/// c3938 (atan2's quarter turn, `expFloat(1.0)`), which row float-transcendental-rounding decides
-/// since a8's widening of 2026-12-01, krust lacking the evaluator (`KK-KRUST-L3-HOOK`), their
-/// end.toml still the declaration reading until e5 updates them.
+/// c3938 (atan2's quarter turn, `expFloat(1.0)`), whose values rows
+/// float-atan2-irrational-rounding and float-exp-sin-cos-atan-rounding decide (krust reads the
+/// second since a8's ruling of 2026-12-02, and the first at two positive operands), krust lacking
+/// the evaluator (`KK-KRUST-L3-HOOK`), their end.toml still the declaration reading until e5
+/// updates them.
 #[test]
 fn floatnan_controls_reach_their_declaration_readings() {
     for control in [

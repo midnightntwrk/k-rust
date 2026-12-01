@@ -243,6 +243,21 @@ pub enum UnsupportedHookReason {
     ResultTooLarge {
         detail: String,
     },
+    /// The application has a value, which a decided row's reading the run took states, and this
+    /// backend has no evaluator that computes it (its ticket): `expFloat(1.0)` under
+    /// float-exp-sin-cos-atan-rounding's `nearest-even`, the datum of binary64 nearest e. The
+    /// reading is recorded where it is taken (`at_open_point`), and that reading, not an
+    /// assumption, gives the application its value, so an evaluator reports this only where the
+    /// reading does, and the simplifier takes the application's `\ceil` to hold, as at
+    /// [`ResultTooLarge`](Self::ResultTooLarge), unlike a partial
+    /// [`NotImplemented`](Self::NotImplemented) application's. Otherwise it is deferred as
+    /// `NotImplemented` is: term simplification leaves the application unevaluated, the symbol's
+    /// equations still give it the value they state, and a run that uses its value is the
+    /// unsupported-hook error naming the hook (`simplify::refuse_uncomputed_applications`). It is
+    /// no resource bound ([`Self::is_resource_bound`]).
+    ValueUncomputed {
+        detail: String,
+    },
     /// The definition does not determine the application's value: the hook is `total` and its
     /// documentation gives no value on these arguments, or the definition's documents disagree
     /// on whether a value exists. The application denotes whatever value the definition admits.
@@ -334,6 +349,10 @@ impl fmt::Display for UnsupportedHookReason {
             Self::ArgumentOutOfRange { detail } | Self::ResultTooLarge { detail } => {
                 formatter.write_str(detail)
             }
+            Self::ValueUncomputed { detail } => write!(
+                formatter,
+                "no evaluator in this backend for the value the reading taken states: {detail}"
+            ),
             Self::Unspecified { detail, .. } => {
                 write!(
                     formatter,
@@ -1381,6 +1400,7 @@ pub(crate) fn evaluated_definedness(
                 | BuiltinResult::Stands
                 | BuiltinResult::Unsupported(
                     UnsupportedHookReason::ResultTooLarge { .. }
+                    | UnsupportedHookReason::ValueUncomputed { .. }
                     | UnsupportedHookReason::Unspecified { defined: true, .. },
                 ) => HookDefinedness::Defined,
                 BuiltinResult::Bottom(Undefinedness::Stated) => HookDefinedness::Undefined,
@@ -3681,6 +3701,9 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_INEXACT_CONVERSION,
         OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
+        OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING,
+        OpenPoint::ATAN2_ARGUMENT_ORDER,
+        OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
         OpenPoint::FLOAT_REM_ZERO_DIVISOR,
         OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,

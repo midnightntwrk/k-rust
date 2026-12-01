@@ -512,6 +512,31 @@ open_points! {
     pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
         Self::at("float-inexact-arithmetic-rounding");
 
+    /// kk:t725-float-exp-sin-cos-atan, (4)'s point: `expFloat`, `sinFloat`, `cosFloat` and
+    /// `atanFloat` at a finite nonzero operand of a format krust reads, whose real value is
+    /// irrational and so the value of no datum (`builtin::float`). The registry decides the row's
+    /// default [`NEAREST_EVEN`], the datum nearest that value, which krust has no evaluator for:
+    /// a default-mode run records it and leaves the application unevaluated, defined, as the
+    /// unsupported hook (`builtin::UnsupportedHookReason::ValueUncomputed`); `unnamed` gives the
+    /// one value a `total` declaration gives, which no text names, and states none at a symbol
+    /// declared a function alone.
+    pub const FLOAT_EXP_SIN_COS_ATAN_ROUNDING: Self = Self::at("float-exp-sin-cos-atan-rounding");
+
+    /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
+    /// asked at two finite operands of one format, not negative and not both zero, whose angle
+    /// differs between the two orders (`builtin::float`). The registry decides the row's default
+    /// [`ORDINATE_FIRST`].
+    pub const ATAN2_ARGUMENT_ORDER: Self = Self::at("atan2-argument-order");
+
+    /// kk:t532-float-atan2, point irrational-angle: `atan2Float` where the angle the order names
+    /// at two finite operands of one format, not negative and not both zero, is irrational, so
+    /// the value of no datum (`builtin::float`). The registry decides the row's default
+    /// [`NEAREST_EVEN`], the datum nearest the angle, which krust has no evaluator for: a
+    /// default-mode run records it and leaves the application unevaluated, defined, as the
+    /// unsupported hook (`builtin::UnsupportedHookReason::ValueUncomputed`); `rest` gives some
+    /// value or none.
+    pub const FLOAT_ATAN2_IRRATIONAL_ROUNDING: Self = Self::at("float-atan2-irrational-rounding");
+
     /// kk:t809-float-rem-special-operands, point zero-result-sign: `%Float` over a finite
     /// dividend and a finite nonzero divisor of one format krust reads exactly whose remainder
     /// `f - n*g` is 0 (`6.0 %Float 3.0`, `0.0 %Float 3.0`), which both zeros have
@@ -1359,8 +1384,21 @@ pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 ///   input's sign;
 /// - float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): an inexact `+Float`,
 ///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
-///   same way in that format, the overflow and underflow taking the exact result's sign.
+///   same way in that format, the overflow and underflow taking the exact result's sign;
+/// - float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan): `expFloat`, `sinFloat`,
+///   `cosFloat` and `atanFloat` at a finite nonzero operand are the datum of its format nearest
+///   the irrational real value;
+/// - float-atan2-irrational-rounding (kk:t532-float-atan2, point irrational-angle): `atan2Float`
+///   at an irrational angle is the datum of the operands' format nearest it.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
+/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
+/// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
+#[cfg(test)]
+pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
+/// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
+/// four has the one value its total declaration gives, which no sentence names.
+pub(crate) const UNNAMED: &str = "unnamed";
 /// kk:t809-float-rem-special-operands' reading `positive-zero`, of zero-result-sign: "Every zero
 /// remainder is the positive zero of the operands' format".
 pub(crate) const POSITIVE_ZERO: &str = "positive-zero";
@@ -3829,6 +3867,10 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // (:65-71) and `dividend-sign` (:73-79), the point's only readings, each name a zero, and
     // each one's `value` is `{ zero-result-sign = "some" }`.
     OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
+    // Not float-exp-sin-cos-atan-rounding: its `unnamed` takes its one value from a declaration
+    // that is `total` (t725-float-exp-sin-cos-atan/entry.toml, (6)), so at a symbol declared a
+    // function alone that reading names none; a `total` declaration is read where it is met
+    // (`builtin::definedness_holds_in_every_reading`).
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
