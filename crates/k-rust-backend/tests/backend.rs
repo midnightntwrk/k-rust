@@ -21,6 +21,8 @@ mod data_terms;
 mod deferred_definedness;
 #[path = "backend/definedness_classes.rs"]
 mod definedness_classes;
+#[path = "backend/equation_ties.rs"]
+mod equation_ties;
 #[path = "backend/evaluation_mode.rs"]
 mod evaluation_mode;
 #[path = "backend/execution_stack_stops.rs"]

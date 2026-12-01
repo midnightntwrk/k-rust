@@ -9826,7 +9826,7 @@ fn simplify_root(
         apply_theory_noting_cuts::<FunctionTheory>(
             definition,
             term,
-            known_predicates,
+            assumptions,
             options,
             active_conditions,
             solver,
@@ -9864,7 +9864,7 @@ fn simplify_root(
     let simplification_scan = match apply_theory_noting_cuts::<SimplificationTheory>(
         definition,
         term,
-        known_predicates,
+        assumptions,
         options,
         active_conditions,
         solver,
@@ -10145,7 +10145,11 @@ fn unspecified_function_scan(
         },
     };
     let diagnostics = diagnostic::mark();
-    let mut opened = None;
+    // The evaluation of the first attempt that applied with a result other than the subject,
+    // with its equation. The scan may try siblings of the equation that applied after it, for
+    // a decision about the application only (`scan::note_tie`, the readings of its order): their
+    // evaluations are not kept, and the result's is the applied equation's own.
+    let mut opened: Option<(Arc<RewriteRule>, UnspecifiedEvaluation)> = None;
     // The equations this scan does not try, read before the scan adds to them: those it adds
     // are tried in it.
     let excluded = if crate::coverage::records_guards() {
@@ -10157,6 +10161,7 @@ fn unspecified_function_scan(
         known_predicates,
         options,
         excluded: &excluded,
+        path_condition_empty: assumptions.path_condition.is_empty(),
     };
     let scan = scan_term_theory::<FunctionTheory>(
         definition,
@@ -10193,7 +10198,9 @@ fn unspecified_function_scan(
                 // empty and has no lineage.
                 EquationAttempt::Applied(result) => {
                     if result.term != *term {
-                        opened = Some(evaluation);
+                        if opened.is_none() {
+                            opened = Some((Arc::clone(rule), evaluation));
+                        }
                     } else if !result
                         .conjoined()
                         .any(|predicate| *predicate == Predicate::False)
@@ -10230,13 +10237,15 @@ fn unspecified_function_scan(
         } else {
             RootStep::Other
         };
-        let unspecified = opened.map(|evaluation| {
-            Box::new(UnspecifiedStep {
-                evaluation,
-                history,
-                diagnostics,
-            })
-        });
+        let unspecified = opened
+            .filter(|(opener, _)| Arc::ptr_eq(opener, &rule))
+            .map(|(_, evaluation)| {
+                Box::new(UnspecifiedStep {
+                    evaluation,
+                    history,
+                    diagnostics,
+                })
+            });
         return Ok(ControlFlow::Break((*result, step, Some(rule), unspecified)));
     }
     // The evaluation ends with the application unevaluated. If an attempt failed in it, it is
@@ -11596,16 +11605,18 @@ fn cacheable_equation_head(definition: &BackendDefinition, term: &Term) -> bool 
 fn apply_theory<K: TermTheory>(
     definition: &BackendDefinition,
     term: &Term,
-    known_predicates: &[Predicate],
+    assumptions: &TermAssumptions<'_>,
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
     indeterminate: &mut IndeterminateAttempts,
 ) -> SimplifyResult<TheoryScan<K>> {
+    let known_predicates = assumptions.predicates;
     let untried = UntriedGuards {
         known_predicates,
         options,
         excluded: &[],
+        path_condition_empty: assumptions.path_condition.is_empty(),
     };
     scan_term_theory::<K>(
         definition,
@@ -11640,7 +11651,7 @@ fn apply_theory<K: TermTheory>(
 fn apply_theory_noting_cuts<K: TermTheory>(
     definition: &BackendDefinition,
     term: &Term,
-    known_predicates: &[Predicate],
+    assumptions: &TermAssumptions<'_>,
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
@@ -11651,17 +11662,19 @@ fn apply_theory_noting_cuts<K: TermTheory>(
         return apply_theory::<K>(
             definition,
             term,
-            known_predicates,
+            assumptions,
             options,
             active_conditions,
             solver,
             indeterminate,
         );
     }
+    let known_predicates = assumptions.predicates;
     let untried = UntriedGuards {
         known_predicates,
         options,
         excluded: &[],
+        path_condition_empty: assumptions.path_condition.is_empty(),
     };
     scan_term_theory::<K>(
         definition,

@@ -3537,6 +3537,7 @@ mod tests {
                     rewrite_rule_origin: None,
                     ground: true,
                     observed_in: k_rust::backend::ObservedInOutput::Run,
+                    tie: None,
                 },
             );
             assert_eq!(
