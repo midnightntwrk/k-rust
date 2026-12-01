@@ -397,13 +397,16 @@ impl ContradictedTotal {
     }
 }
 
-/// Whether `term` is an application of a symbol the definition declares `total` or `functional`.
+/// Whether `term` is an application of a symbol the definition declares `total` or `functional`,
+/// or of which a written F1 sentence states one value at the application's instance.
 fn is_total_application(term: &Term) -> bool {
     matches!(
         term.kind(),
-        TermKind::Application { symbol, .. }
+        TermKind::Application { symbol, sort_arguments, .. }
             if symbol.attributes.is_computed()
-                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly)
+                && symbol
+                    .attributes
+                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)
     )
 }
 
@@ -885,12 +888,14 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     let occurs = |term: &Term| occurs_under_total_context(term, subject);
     match term.kind() {
         TermKind::Application {
-            symbol, arguments, ..
+            symbol,
+            sort_arguments,
+            arguments,
         } => {
             arguments.iter().any(occurs)
                 && symbol
                     .attributes
-                    .has_one_value(crate::term::OneValue::Exactly)
+                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)
         }
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
@@ -5124,23 +5129,27 @@ fn normalize_injection_equality(
 /// An argument of a sort that carries no hook the hook reads it by (`ArgumentSortUnhooked`) is
 /// deferred as `NotImplemented` is: the hook's description states nothing there, neither a
 /// value nor the application's definedness, so its `\ceil` at a partial symbol is unknown.
+///
+/// The symbol's one value is read at the application's instance (`sort_arguments`) and last:
+/// where `reason` defers the application already, the answer does not depend on it, so a one
+/// value that rests on `functional{}()` alone is not asked there (kk:t397; kk:t400's rule).
 fn defers_uncomputed(
     definition: &BackendDefinition,
     symbol: &Symbol,
+    sort_arguments: &[crate::term::Sort],
     hook: &str,
     reason: &UnsupportedHookReason,
 ) -> bool {
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
-        && ((symbol.attributes.is_computed()
+        && (matches!(
+            reason,
+            UnsupportedHookReason::NotImplemented
+                | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+        ) || (symbol.attributes.is_computed()
             && symbol
                 .attributes
-                .has_one_value(crate::term::OneValue::Exactly))
-            || matches!(
-                reason,
-                UnsupportedHookReason::NotImplemented
-                    | UnsupportedHookReason::ArgumentSortUnhooked { .. }
-            ))
+                .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)))
 }
 
 /// Why a hooked application on constructor-like arguments that neither its evaluator (whose
@@ -5242,7 +5251,9 @@ fn uncomputed_refusal(
     term: &Term,
 ) -> SimplifyResult<Option<UnsupportedHookReason>> {
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         return Ok(None);
@@ -5270,7 +5281,11 @@ fn uncomputed_refusal(
     Ok(
         match uncomputed_reason(outcome, has_equations(definition, term)) {
             Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => Some(reason),
-            Some(reason) if defers_uncomputed(definition, symbol, hook, &reason) => Some(reason),
+            Some(reason)
+                if defers_uncomputed(definition, symbol, sort_arguments, hook, &reason) =>
+            {
+                Some(reason)
+            }
             _ => None,
         },
     )
@@ -5283,9 +5298,11 @@ fn uncomputed_refusal(
 /// evaluator and no equation (`NotImplemented`) is unknown.
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
     matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
-        || matches!(term.kind(), TermKind::Application { symbol, .. }
+        || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
             if symbol.attributes.is_computed()
-                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly))
+                && symbol
+                    .attributes
+                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments))
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5404,9 +5421,11 @@ fn push_predicate_terms(
 ) -> SimplifyResult<()> {
     match predicate {
         Predicate::Ceil(term) => {
-            let total = matches!(term.kind(), TermKind::Application { symbol, .. }
+            let total = matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
                 if symbol.attributes.is_computed()
-                    && symbol.attributes.has_one_value(crate::term::OneValue::Exactly));
+                    && symbol
+                        .attributes
+                        .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments));
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?
@@ -10289,7 +10308,9 @@ fn root_unrewritten(
     }
     let placeholder = cut || (unspecified && contingent.is_some());
     let TermKind::Application {
-        symbol, arguments, ..
+        symbol,
+        sort_arguments,
+        arguments,
     } = term.kind()
     else {
         debug_assert!(unsupported.is_none() && !stands);
@@ -10353,7 +10374,9 @@ fn root_unrewritten(
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
                         unevaluated(reason)
                     }
-                    Some(reason) if defers_uncomputed(definition, symbol, hook, &reason) => {
+                    Some(reason)
+                        if defers_uncomputed(definition, symbol, sort_arguments, hook, &reason) =>
+                    {
                         builtin_supported = false;
                         unevaluated(reason)
                     }

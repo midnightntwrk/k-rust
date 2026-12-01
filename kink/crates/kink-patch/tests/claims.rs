@@ -811,12 +811,17 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
     // ground: possibly no model; a ceil lemma: its own). What `total`/`functional`'s removal rests
     // on is unchanged: k-rust still takes the attribute as an axiom (no definedness obligation
     // through a total application), so a mutant that may falsify it must not carry it.
+    // Re-pinned for NOMODELSET (k-rust 4256021a20, a8's ruling): the native catalogue's direct
+    // answer of a ground `total` record is now spelled as a set of entries,
+    // `nomodel({kk:t190-eq-ens-total})`, paths ending in nomodel under different entries answering
+    // their union. That is the answer's form only; the attribute is still an axiom, so the removal
+    // stands on the same ground.
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "## A contradicted `total` attribute is named, not repaired",
         lines: 11,
-        digest: "768e9faffbfc29b1f3ffaef056c71a79eb60a7a844aec63d26bbd45e683dfe01",
+        digest: "b59afb47b3530cab1a76db3bd4ede39e3879462c38fd9c30fad41cecc56c6d32",
     },
     passage::Passage {
         file: "docs/compatibility.md",

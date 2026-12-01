@@ -1767,7 +1767,7 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading no-confusion is taken
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))'''
   replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
 
 [[mutation]]
@@ -2692,8 +2692,8 @@ misunderstanding = "kk:t728-float-exponent's reading field is taken: exponentFlo
   replace = '''rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hInt(0)'''
 
 [[mutation]]
-id = "t532-abscissa-first-taken"
-misunderstanding = "kk:t532-float-atan2's reading abscissa-first is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. native/controls/c1003-float-atan2-order kills it: atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, no value stated, the application a residual at c1003's declaration (t532-quarter-turn-declared, FLOATNAN3), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile)"
+id = "t532-argument-order-abscissa-first-taken"
+misunderstanding = "kk:t532-float-atan2's reading abscissa-first of point argument-order (kk:t532-float-atan2/argument-order#abscissa-first; named t532-abscissa-first-taken while t532 had one point) is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. At native/controls/c1003-float-atan2-order atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, the application a residual at c1003's declaration (t532-quarter-turn-declared, FLOATNAN3), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile, KDTFROUNDFIX 2026-12-02): a ticket against a value, no kill by meaning, so the mutant is owed a value killer (READINGS-BASELINE.toml [code_mutant]); once FLOATROUND rounds the quarter turn to the datum nearest pi/2 (t532 (3a), nearest-even), c1003 under it ends {c(false)}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)'''
@@ -5380,7 +5380,7 @@ misunderstanding = "kk:t710-ctor-terms-finite's reading one-step is taken: being
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), keys_list(Sy))'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finAllTake(At, Sy, resultOf({Sy:Map [ C ]}:>SymDecl), symIds(At))'''
   replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
 
 [[mutation]]

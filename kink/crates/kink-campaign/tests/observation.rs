@@ -118,6 +118,7 @@ fn campaign<'a>(validator: &'a NativeValidator, tests: &'a [TestCase], depth: u6
         module: "CONSOLE",
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time: NO_CLOCK,
@@ -970,6 +971,7 @@ fn a_prefix_program_with_a_crashing_path_meets_the_crash_policy() {
         let rejecting = [test_from("fall", -50, CrashPolicy::Reject)];
         let rejected = Campaign {
             classify: &done_crashes,
+            tickets: None,
             ..campaign(&validator, &rejecting, DEPTH)
         };
         let refused = refusal(&rejected, &generation, options);
@@ -977,6 +979,7 @@ fn a_prefix_program_with_a_crashing_path_meets_the_crash_policy() {
         let comparing = [test_from("fall", -50, CrashPolicy::CompareIdentity)];
         let compared = Campaign {
             classify: &done_crashes,
+            tickets: None,
             ..campaign(&validator, &comparing, DEPTH)
         };
         let admitted = run(&compared, &generation, options);

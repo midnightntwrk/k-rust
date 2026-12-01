@@ -748,10 +748,21 @@ fn the_identities_touch_only_the_controls_they_were_admitted_for() {
 /// The six admitted cases (a8, 2026-11-29), and c18, whose premise names the membership variable:
 /// the identity holds there too, and c18 stays outside the backend's fragment by its non-Bool
 /// premise.
-const TOUCHED: [(&str, &str); 7] = [
+///
+/// Admitted 2026-12-01, each at a site of its identity's form, where the identity holds for
+/// every pattern: c2200's equation for k ends its argument conjunction with a bare `\in`
+/// (`terminate`, `\and{R}(φ, \top{R}()) = φ`); c1339's and c2206's equation f(X0) = j(X0) and
+/// c4050's and c4051's owise equation f(X0) = g(X0) have the argument conjunct `\in(X0, P)` with
+/// `X0` free in the right operand (`bind`, `X ∈ P` exactly where `X ∈ P ∩ {X}`).
+const TOUCHED: [(&str, &str); 12] = [
     ("c10-t211-owise-premise", "terminate"),
+    ("c1339-worseev-t493-equated-and-form", "bind"),
     ("c18-undefined-premise", "bind"),
+    ("c2200-fnargs-string-total", "terminate"),
+    ("c2206-worseev-t12-default-nomodel-beside-ticket", "bind"),
     ("c24-self-equation", "bind"),
+    ("c4050-audit2-t214-owise-unvalued", "bind"),
+    ("c4051-audit2-t214-owise-both-read", "bind"),
     ("c705-lhs-top-step", "tops"),
     ("c706-lhs-top-and-apart", "tops"),
     ("c840-selfcyc-self-application-final", "bind"),

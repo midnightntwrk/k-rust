@@ -9,18 +9,34 @@
 #   and c(X) => d, 1.0 a \dv of F, a datum of binary64. K's text declares expFloat total (domains.md:1613);
 #   this text declares less. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of ex.
-#   The value of ex(1.0). kk:t725-float-exp-sin-cos-atan (4): e^1 is irrational, the value of no datum, and
-#   no sentence names a rounding, so no sentence states which Float the result is; the one value t725 reads
-#   there comes from K's declaration, total. The evaluated text's own declaration is what constrains the
-#   application (k-rust-a8's ruling (1) of 2026-12-01, on the premise of its ruling (b); t405 reason (14)):
-#   ex is a function and not total here, so ex(1.0) is one Float or nothing, and whether it has a value is
-#   kk:t468-rand-uuid-results's point.
-#   The steps and the end: as at c3936. Under any-member {d}; under closure-none {}, or {go}. Under the
-#   registry's decided defaults the one conditioned final below, 1.0 written as kore.k spells its datum of
-#   binary64 (c1560's convention), d not holding the application (../SCHEMA.md 2.3, CONDNF); t400 joins the
-#   open set for the count of d, decided one-value.
+#   The value of ex(1.0) is kk:t725-float-exp-sin-cos-atan's open point ((4), (6)): e^1 is irrational, the
+#   value of no datum, and the readings part on which Float the operation gives there.
+#   - nearest-even, decided (registry parameter float-exp-sin-cos-atan-rounding): the value is e rounded
+#     to the nearest datum of binary64, a Float the rounding names. k-rust-a8's FLOAT-rounding ruling of
+#     2026-12-02 takes this reading to a text that does not declare the symbol total as well: the hook
+#     carries FLOAT's exp, whose value the rounding names, so the declaration's lack of totality leaves
+#     nothing open. ex(1.0) has that value, c(ex(1.0)) is one element, and c(X) => d applies to it.
+#   - unnamed, t725's other reading: no sentence names the value, and t725 reads its one value from K's
+#     declaration, total. The evaluated text's own declaration is what constrains the application then
+#     (k-rust-a8's ruling (1) of 2026-12-01, on the premise of its ruling (b); t405 reason (14)): ex is a
+#     function and not total here, so ex(1.0) is one Float or nothing, and whether it has a value is
+#     kk:t468-rand-uuid-results's point. Under any-member {d}; under closure-none {}, or {go}
+#     (kk:t03-applied-rule-blocks); under rest the one conditioned final
+#     \and{SortS{}}(d, \ceil{SortF{}, SortS{}}(ex(1.0))), d not holding the application (../SCHEMA.md 2.3,
+#     CONDNF).
+#   The readings give different ends, so the strict end is open on t725, and on t468 and t03, which bear
+#   under unnamed; t400 joins the open set for the count of d, decided one-value (as at c3936). Under the
+#   registry's decided defaults, nearest-even first, the end is {d}, the [default_end] below; t468 and t03
+#   are not met under nearest-even, and their decided defaults are named as every open id with a default
+#   is.
 #   What this control tells. Before lane FLOATNAN4 kore.k gave the unnamed application here whatever the
-#   text declared (rule t725-total-unnamed), {d}; under t725-total-builtin-total-taken, that reading, {d}.
+#   text declared (rule t725-total-unnamed), {d}; under t725-total-builtin-total-taken, that answer, {d}.
+#   From FLOATNAN4 the declaration's answer, rest's conditioned final (rule t725-total-declared), which
+#   was this control's end while t725 (4) was read as no rounding named. Under the FLOAT-rounding ruling
+#   the declaration's answer is t725's unnamed (the mutant t725-unnamed-taken, owed with FLOATROUND's
+#   routing), told apart here by the conditioned final against {d}. Until FLOATROUND routes the finite
+#   nonzero operand to nearest-even, kore.k reaches the conditioned final here, under an expectation
+#   waiver (FLOW.toml).
 
 [inputs]
 DEF = { "$file" = "c3938-floatnan4-exp-number-not-total.kore" }
@@ -29,4 +45,4 @@ MODULE = "C3938-FLOATNAN4-EXP-NUMBER-NOT-TOTAL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblex\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

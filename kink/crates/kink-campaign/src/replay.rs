@@ -179,6 +179,7 @@ fn replay_checked(
         module: declaration.module,
         observation: declaration.observation,
         classify: declaration.classify,
+        tickets: None,
         tests: declaration.tests,
         budget: declaration.budget,
     };

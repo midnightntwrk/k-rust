@@ -35,6 +35,13 @@
 //!   "no model" by (`backend::execution::claim_means_no_model`). Where the search finds the
 //!   absence under several entries, the answer names their union (`combine`).
 //!
+//! - `undetermined(<entry>)`, two models of the text alike in every symbol's interpretation
+//!   whose finals differ, so the text determines no finals list
+//!   (kk:t423-unstated-fact-conditional-end (7), [`UNDETERMINED_ENTRY`];
+//!   [`DirectAnswer::Undetermined`]). The form and its place among the reasons (`combine`) are
+//!   krust's; no run gives it yet, since krust's load refuses the texts where kore.k writes it
+//!   (a `\dv` that is no literal of its hooked sort, which kore.k holds as written).
+//!
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
 //! strict run meets, so it cannot tell whether the readings' ends differ; a `total` claim
 //! contradicted on a condition no fact shows satisfiable (a non-ground record) does not decide
@@ -253,6 +260,23 @@ pub fn reason_term(reason: &str) -> crate::kast::Term {
     }
 }
 
+/// The entry an `undetermined` answer names, with the part of it that rules the answer:
+/// kk:t423-unstated-fact-conditional-end (7), settled. Where two models of the text, alike in
+/// every symbol's interpretation, have different finals from the start, every pattern without
+/// `\next`, `\rewrites` or `\mu` denotes one set in both, so no finals list states the end and no
+/// other form holds there: the text determines no finals list (`krs/semantics/kore/SCHEMA.md`
+/// 2.3, the `undetermined` row). kore.k writes `undetermined(<this string>)`, one string that
+/// names the entry and its part (`syntax Answer ::= undetermined(String)`, rule `heldEntry`).
+pub const UNDETERMINED_ENTRY: &str = "kk:t423-unstated-fact-conditional-end (7)";
+
+/// kore.k's answer `undetermined(<entry>)` as a KAST term: the application of its label
+/// (`syntax Answer ::= undetermined(String) [symbol(undetermined)]`, kore-syntax.k) to the K
+/// `String` of `entry` ([`reason_term`]), the content of the answer cell such an end holds.
+#[must_use]
+pub fn undetermined_term(entry: &str) -> crate::kast::Term {
+    crate::kast::Term::apply("undetermined", vec![reason_term(entry)])
+}
+
 /// kore.k's answer of a theory with no model, `nomodel(S)`, `S` the K `Set` of the entries' ids,
 /// each the K `String` [`reason_term`] writes: `SetItem(I)` for one id, and for several their
 /// items joined by `_Set_`, nested to the right. A set's denotation does not depend on the order
@@ -293,6 +317,11 @@ pub enum Reason {
     /// follows from, found in the search ([`claim_reason`]). One path's reason names one entry;
     /// the answer names the union of every path's (`combine`).
     NoModel(&'static str),
+    /// `undetermined(<entry>)`: on one path, two models of the text alike in every symbol's
+    /// interpretation reach different finals ([`UNDETERMINED_ENTRY`]). No refusal of the load
+    /// or the search maps to it yet: krust's load refuses the texts where kore.k writes it (a
+    /// `\dv` that is no literal of its hooked sort), so no run reaches the step it is read at.
+    Undetermined(&'static str),
     /// No answer: the stop depends on the host, not on the case and the build.
     HostDependent,
 }
@@ -393,6 +422,14 @@ pub enum DirectAnswer<K = Pattern> {
     /// its writing is missing; the other finals are not given.
     Unwritable {
         sort: Sort,
+        entry: &'static str,
+        cause: String,
+    },
+    /// `undetermined(<entry>)`: the text determines no finals list from the start, since two of
+    /// its models alike in every symbol's interpretation have different finals; `entry` is
+    /// [`UNDETERMINED_ENTRY`], `cause` names the pair's ground. No finals are stated. Answered
+    /// only where no other path's finals are unknown ([`Reason::Undetermined`], `combine`).
+    Undetermined {
         entry: &'static str,
         cause: String,
     },
@@ -908,7 +945,13 @@ fn kore_k_float_spelling(
 ///    that exists and that the build declines to build: ruling a8): `exhausted`. A branch that
 ///    is unsupported for another reason stays so whatever a bound refused elsewhere, since a
 ///    larger build would still answer it `unsupported`;
-/// 5. else `finals`.
+/// 5. else a path whose finals differ between two models alike in every symbol's
+///    interpretation: `undetermined(<entry>)`, the first found. It comes after every reason that
+///    leaves a path's finals unknown (`unsupported`, `exhausted`): the end is the union of every
+///    path's finals, and finals an unfinished path would add may hold both models' finals in each
+///    model, so that the union agrees across them; only where every other path's finals are known
+///    does the pair's disagreement reach the end;
+/// 6. else `finals`.
 ///
 /// A refusal is decided before any search (at load, or reading the start against the module), so
 /// it never meets another reason.
@@ -948,9 +991,11 @@ fn combine<K>(
         .iter()
         .filter_map(|(reason, cause)| match reason {
             Reason::Unsupported(ticket) => Some((*ticket, cause)),
-            Reason::Refused(_) | Reason::Exhausted | Reason::NoModel(_) | Reason::HostDependent => {
-                None
-            }
+            Reason::Refused(_)
+            | Reason::Exhausted
+            | Reason::NoModel(_)
+            | Reason::Undetermined(_)
+            | Reason::HostDependent => None,
         })
         .min_by_key(|(ticket, _)| *ticket);
     if let Some((ticket, cause)) = least {
@@ -964,6 +1009,15 @@ fn combine<K>(
         .find(|(reason, _)| *reason == Reason::Exhausted)
     {
         return Ok(DirectAnswer::Exhausted {
+            cause: cause.clone(),
+        });
+    }
+    if let Some((Reason::Undetermined(entry), cause)) = reasons
+        .iter()
+        .find(|(reason, _)| matches!(reason, Reason::Undetermined(_)))
+    {
+        return Ok(DirectAnswer::Undetermined {
+            entry,
             cause: cause.clone(),
         });
     }
@@ -1161,7 +1215,8 @@ pub fn search_answer_under<K: Clone>(
         | DirectAnswer::Exhausted { .. }
         | DirectAnswer::NoModel { .. }
         | DirectAnswer::CouldNotApply { .. }
-        | DirectAnswer::Unwritable { .. }) => Ok(answer),
+        | DirectAnswer::Unwritable { .. }
+        | DirectAnswer::Undetermined { .. }) => Ok(answer),
     }
 }
 
@@ -1384,12 +1439,16 @@ pub enum AnswerKind {
     /// `unwritable`, kore.k's spelling of the answer (`unwritable(..)`) and of an end's key:
     /// the document's `sort` and `reason` (the entry) are its two arguments.
     Unwritable,
+    /// `undetermined`, kore.k's spelling of the answer (`undetermined(..)`) and of an end's key:
+    /// the document's `reason` (the entry with its part) is its one argument, and it has no
+    /// `finals`.
+    Undetermined,
 }
 
-/// The reason of a refused, unsupported or unwritable answer, or one of the entries of a nomodel
-/// answer: the entry id or ticket, and the K `String` kore.k's answer holds for it
-/// ([`reason_term`]; for nomodel, as an element of its `Set`, [`nomodel_term`]) as KAST JSON v4
-/// and as K text.
+/// The reason of a refused, unsupported, unwritable or undetermined answer, or one of the entries
+/// of a nomodel answer: the entry id (with its part, for undetermined) or ticket, and the K
+/// `String` kore.k's answer holds for it ([`reason_term`]; for nomodel, as an element of its
+/// `Set`, [`nomodel_term`]) as KAST JSON v4 and as K text.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReasonDocument {
@@ -1401,7 +1460,7 @@ pub struct ReasonDocument {
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
 /// `{answer, finals?, reason?, reasons?, cause?, parameter?, sort?, readings, picks}`, `finals`
 /// each a KORE JSON v1 document (a string), `reason` the one entry or ticket of a `refused`,
-/// `unsupported` or `unwritable` answer, `reasons` the entries of a `nomodel` answer (never
+/// `unsupported`, `unwritable` or `undetermined` answer, `reasons` the entries of a `nomodel` answer (never
 /// empty, each once, sorted by `value` in code-point order: the elements of the `Set` kore.k's
 /// `nomodel(_)` holds, [`nomodel_term`]), `sort` an `unwritable` answer's sort as KORE text,
 /// `picks` each `{row, pick}`. `readings` is required: a document without it does not read.
@@ -1504,6 +1563,12 @@ impl DirectRecord {
                 Some(reason_document(entry)?),
                 Some(cause.clone()),
             ),
+            DirectAnswer::Undetermined { entry, cause } => (
+                AnswerKind::Undetermined,
+                None,
+                Some(reason_document(entry)?),
+                Some(cause.clone()),
+            ),
         };
         let sort = if let DirectAnswer::Unwritable { sort, .. } = &self.answer {
             Some(sort.to_string())
@@ -1548,6 +1613,7 @@ fn reason_answer<K>(reason: Reason, cause: String) -> Result<DirectAnswer<K>, Di
             entries: BTreeSet::from([entry]),
             cause,
         }),
+        Reason::Undetermined(entry) => Ok(DirectAnswer::Undetermined { entry, cause }),
         Reason::HostDependent => Err(DirectFailure(format!(
             "the run stopped for a reason of the host: {cause}"
         ))),
@@ -2252,6 +2318,95 @@ mod tests {
             "kk:t900-two-points/neg-special#neg-flips"
         );
         assert!(reading_id("no-such-parameter", "rest").is_err());
+    }
+
+    /// An `undetermined` path reaches the answer only where every other path's finals are known:
+    /// a reason that leaves some path's finals unknown (`unsupported`, `exhausted`) comes before
+    /// it, in either order, since the finals that path would add may make the union agree across
+    /// the two models; an absence of a model comes before it as a fact of the theory; a stop of
+    /// the host gives no answer. Contrast: alone, beside finals of other paths, it is the answer,
+    /// so each case above differs from it only in the reason it meets.
+    #[test]
+    fn undetermined_comes_after_every_reason_that_leaves_finals_unknown() {
+        let undetermined = (
+            Reason::Undetermined(UNDETERMINED_ENTRY),
+            "two models".to_owned(),
+        );
+        let answer = |reasons: Vec<(Reason, String)>| combine(reasons, vec![1_u8]);
+        assert_eq!(
+            answer(vec![undetermined.clone()]),
+            Ok(DirectAnswer::Undetermined {
+                entry: UNDETERMINED_ENTRY,
+                cause: "two models".to_owned(),
+            })
+        );
+        let other = |reason| (reason, "another path".to_owned());
+        for reason in [
+            Reason::Unsupported(tickets::UNDECIDED),
+            Reason::Exhausted,
+            Reason::NoModel(TOTAL_CONTRADICTED),
+        ] {
+            for reasons in [
+                vec![undetermined.clone(), other(reason)],
+                vec![other(reason), undetermined.clone()],
+            ] {
+                let expected = match reason {
+                    Reason::Unsupported(ticket) => DirectAnswer::Unsupported {
+                        ticket,
+                        cause: "another path".to_owned(),
+                    },
+                    Reason::Exhausted => DirectAnswer::Exhausted {
+                        cause: "another path".to_owned(),
+                    },
+                    Reason::NoModel(entry) => DirectAnswer::NoModel {
+                        entries: BTreeSet::from([entry]),
+                        cause: "another path".to_owned(),
+                    },
+                    Reason::Refused(_) | Reason::Undetermined(_) | Reason::HostDependent => {
+                        unreachable!()
+                    }
+                };
+                assert_eq!(answer(reasons), Ok(expected), "{reason:?}");
+            }
+        }
+        assert!(answer(vec![undetermined, other(Reason::HostDependent)]).is_err());
+        assert_eq!(answer(Vec::new()), Ok(DirectAnswer::Finals(vec![1])));
+    }
+
+    /// An `undetermined` record's document: the answer `undetermined`, the entry with its part as
+    /// its reason (the K `String` kore.k's `undetermined(_)` holds, as KAST JSON v4 and as K
+    /// text), its cause, and no finals; it reads back as itself.
+    #[test]
+    fn an_undetermined_record_names_its_entry_and_no_finals() {
+        let record = DirectRecord {
+            answer: DirectAnswer::Undetermined {
+                entry: UNDETERMINED_ENTRY,
+                cause: "two models".to_owned(),
+            },
+            readings: Vec::new(),
+            picks: Vec::new(),
+        };
+        let document = record.document().expect("the record has a document");
+        assert_eq!(document.answer, AnswerKind::Undetermined);
+        assert_eq!(document.finals, None);
+        assert_eq!(document.cause.as_deref(), Some("two models"));
+        let reason = document.reason.clone().expect("the entry is its reason");
+        assert_eq!(reason.value, "kk:t423-unstated-fact-conditional-end (7)");
+        assert_eq!(
+            crate::kast::json::from_str(&reason.kast).expect("KAST JSON"),
+            reason_term(UNDETERMINED_ENTRY)
+        );
+        assert_eq!(
+            reason.text,
+            r#"#token("\"kk:t423-unstated-fact-conditional-end (7)\"","String")"#
+        );
+        let json = serde_json::to_value(&document).expect("JSON");
+        assert_eq!(json["answer"], "undetermined");
+        assert!(json.get("finals").is_none(), "{json}");
+        assert_eq!(
+            RecordDocument::from_json(&json.to_string()).expect("reads back"),
+            document
+        );
     }
 
     /// Paths that end in nomodel under different entries answer nomodel of their union, each
