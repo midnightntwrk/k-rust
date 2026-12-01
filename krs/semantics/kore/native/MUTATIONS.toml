@@ -2440,7 +2440,7 @@ id = "t441-rest-taken"
 misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so the readings cannot all be run to an end and kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO. native/controls/c343-mintslice-t441-div-zero kills it too: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, the ticket"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''mintDivZero(H, _, _) => hNoValue requires'''
+  find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
   replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
 
 [[mutation]]
@@ -2448,7 +2448,7 @@ id = "t441-some-value-taken"
 misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-MINT-UNNAMED (against the registry's decided default, parameter mint-division-by-zero, default no-value). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it and native/controls/c343-mintslice-t441-div-zero too (each the end {} under the default); taken, each answers the ticket"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''mintDivZero(H, _, _) => hNoValue requires'''
+  find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
   replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
 
 [[mutation]]
@@ -2456,8 +2456,16 @@ id = "t441-modulus-dividend-taken"
 misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken: %sMInt and %uMInt at a zero divisor are the dividend, its own N bits, the modulus taken as the residue modulo 0, and /sMInt and /uMInt there are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO at the quotients (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE), one rule choosing by the hook. native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, go steps to c(7p8, 7p8). native/controls/c343-mintslice-t441-div-zero kills it too: under the default the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''mintDivZero(H, _, _) => hNoValue requires'''
+  find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
   replace = '''mintDivZero(H, N, X) => #if H ==String "MINT.urem" orBool H ==String "MINT.srem" #then hMInt(N, X) #else hTicket(ticketMIntDivZero()) #fi requires'''
+
+[[mutation]]
+id = "t441-total-declared-unread"
+misunderstanding = "kk:t441-mint-division-by-zero's decided default no-value is kept at a declaration that writes total{}() beside function{}(): udiv, sdiv, urem and srem at a zero divisor denote nothing whatever the text's declaration states (against k-rust-a8's ruling of 2026-12-02, HOURSLAND5: a decided reading chooses only where the text is silent and keeps every written sentence; the default's premise is the declaration's function and not total (t441 (2), domains.md:3005-3008), and a text writing total{}() on its declaration is not silent there: function{}() with total{}() gives the symbol exactly one value at every argument, kk:t465-total-with-function, settled, k-rust-a8's existence basis (e), at every instance of a sort-parametric declaration; the application is then one element the text names none of, the unnamed value, not a no model). The edit is at rule t441-mint-div-zero-no-value (kore.k section 11, mintDivZero), whose right side becomes the plain no value hNoValue, which no hook reader decides by the one-value fact. native/controls/c4262-hoursland5-t441-udiv-instance-total-zero kills it: udiv{W} declared function{}() and total{}(), go => c(udiv{SixtyFour}(7p64, 0p64)), c(X) => d; under the decided default and the declared total {d}; taken, {} [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, _, _) => hNoValueDecided requires'''
+  replace = '''mintDivZero(H, _, _) => hNoValue requires'''
 
 [[mutation]]
 id = "t178-letter-taken"

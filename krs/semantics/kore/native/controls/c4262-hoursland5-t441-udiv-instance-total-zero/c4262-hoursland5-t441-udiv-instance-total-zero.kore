@@ -1,0 +1,24 @@
+[]
+module C4262-HOURSLAND5-T441-UDIV-INSTANCE-TOTAL-ZERO
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; the names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortSixtyFour{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{SortSixtyFour{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // udiv declared at one sort parameter, total by its attributes alone: no one-value axiom of udiv is
+  // written, at any instance or as a schema
+  hooked-symbol Lbludiv{W}(SortM{W}, SortM{W}) : SortM{W} [function{}(), total{}(), hook{}("MINT.udiv")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortM{SortSixtyFour{}}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortM{SortSixtyFour{}}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortM{SortSixtyFour{}}), Lbld{}())) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortM{SortSixtyFour{}}, Lblc{}(X0:SortM{SortSixtyFour{}})), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+  // udiv's instance at width 64 at a zero divisor: kk:t441-mint-division-by-zero's point
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbludiv{SortSixtyFour{}}(\dv{SortM{SortSixtyFour{}}}("7p64"), \dv{SortM{SortSixtyFour{}}}("0p64")))) []
+  // any c-term steps to d: the step reads that c's argument has a value, not which
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortM{SortSixtyFour{}}), Lbld{}()) []
+endmodule []

@@ -321,6 +321,7 @@ t427-rest-taken = ["defaults"]
 t441-rest-taken = ["defaults"]
 t441-some-value-taken = ["defaults"]
 t441-modulus-dividend-taken = ["defaults"]
+t441-total-declared-unread = ["hooks"]
 # BYTESSLICE's decided points (kcore/open-points.toml rows replaceat-end-bound, memset-bounds,
 # bytes-negative-start, memset-value-range, bytes-to-int-empty): each -taken mutant edits a labelled
 # default rule, so `defaults`.

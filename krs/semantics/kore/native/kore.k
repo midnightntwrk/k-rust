@@ -7082,7 +7082,7 @@ module KORE-NATIVE
   // When it is written: every successor's step values pass (stepValuesWhy), some successor drops an
   // unknown residual T holds (residsKeptWhy's silentAnswer), T's sort is a state sort the conditions
   // can be written at, and each dropped residual's head has a declared result sort, the \ceil's
-  // operand sort (stateSort of R). Otherwise the ticket KK-EQ-SILENT stands (the rule above in
+  // operand sort (residSort of R, at an instance its result sort there). Otherwise the ticket KK-EQ-SILENT stands (the rule above in
   // section 8). A successor U gets one \ceil per residual of T it does not hold (dropsAt), beside
   // the predicates and carried cuts of T's own conditions (condCarry); the first condition of a run
   // makes its queue states under conditions as the first split does (condQueue, condSeen).
@@ -7114,10 +7114,35 @@ module KORE-NATIVE
   rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds, U)) andBool dropSorted(Sy, Ds, Us)
   rule dropSorted(Sy, Ds, ListItem(_) Us) => dropSorted(Sy, Ds, Us) [owise]
   rule residSortedAll(_, .List) => true
-  rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(stateSort(Sy, R)) andBool residSortedAll(Sy, Rs)
+  rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(residSort(Sy, R)) andBool residSortedAll(Sy, Rs)
   rule residSortedAll(_, _) => false [owise]
   rule condSortKnown(condSortOf(_)) => true
   rule condSortKnown(_) => false [owise]
+  // The sort of a dropped residual, the \ceil's operand sort (t423 (5)'s conditioned end). A residual
+  // headed by a symbol applied at no sort arguments has its declaration's result sort (stateSort). A
+  // residual applied at sorts Ss is an application of the symbol's instance at Ss: a declaration with
+  // sort parameters is one operation for each assignment of sorts to its parameters, and its instance
+  // at Ss is the symbol a declaration without sort parameters at those sorts is
+  // (kk:t454-sort-parametric-hook-signature (1)), so its result sort is the declared result sort with
+  // each parameter replaced by its sort in Ss. Where the declaration's parameters and Ss differ in
+  // number (instOf's paramCount) the application is no instance of it and no sort is read, so the
+  // ticket stands as before. Take m2b{W}(M{W}) : B hooked MINT.MInt2bytes, function{}() alone, go =>
+  // c(m2b{SixtyFour}(1p64)) and c(X) => d (native/controls/c4263-hoursland5-t468-mint2bytes-instance-
+  // function-only): m2b{SixtyFour}(1p64) is t468's rest, a residual of sort B, and the end is
+  // \and(d, \ceil{B, S}(m2b{SixtyFour}(1p64))), as c4260's at a symbol without sort parameters.
+  // A state's own sort is stateSort's (its readers at sections 6 and 8 are unchanged).
+  syntax CondSort ::= residSort(Map, KorePattern)         [function, total, symbol(residSort)]
+                    | residInstSort(SymDecl, KoreSorts)   [function, total, symbol(residInstSort)]
+                    | instCondSort(Inst, KoreSort)        [function, total, symbol(instCondSort)]
+  rule residSort(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => stateSort(Sy, `kore'App`(F, .KoreSorts, Ps))
+  rule [t423-cond-end-instance-resid-sort]: residSort(Sy, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), _:KorePatterns))
+    => residInstSort({Sy:Map [ F ]}:>SymDecl, `kore'Sorts`(S, Ss))
+    requires F in_keys(Sy)
+  rule residSort(_, _) => noCondSort [owise]
+  rule residInstSort(sym(Vs:KoreSortVars, _, R:KoreSort, _), Ss:KoreSorts) => instCondSort(instOf(Vs, Ss, .Map), R)
+  rule residInstSort(_, _) => noCondSort [owise]
+  rule instCondSort(theta(Th:Map), R:KoreSort) => condSortOf(substSort(Th, R))
+  rule instCondSort(_, _) => noCondSort [owise]
   rule dropsAt(.List, _) => .List
   rule dropsAt(ListItem(R:KorePattern) Ds, U:KorePattern) => #if heldIn(R, U) #then dropsAt(Ds, U) #else ListItem(R) dropsAt(Ds, U) #fi
   rule dropsAt(ListItem(_) Ds, U:KorePattern) => dropsAt(Ds, U) [owise]
@@ -7126,7 +7151,7 @@ module KORE-NATIVE
     => ListItem(cst(U, conds(S, dropCeils(Sy, S, dropsAt(Ds, U), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
   rule dropSuccs(Sy, Ds, C, ListItem(X) Us) => ListItem(X) dropSuccs(Sy, Ds, C, Us) [owise]
   rule dropCeils(_, _, .List, Ps) => Ps
-  rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(stateSort(Sy, R), S, R), Ps))
+  rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(residSort(Sy, R), S, R), Ps))
   rule dropCeils(Sy, S:KoreSort, ListItem(_) Rs, Ps) => dropCeils(Sy, S, Rs, Ps) [owise]
   rule residCeil(condSortOf(S2:KoreSort), S:KoreSort, R:KorePattern) => \ceil { S2 , S } ( R )
   // Not reached: dropStated requires each dropped residual's sort (residSortedAll).
@@ -11196,16 +11221,33 @@ module KORE-NATIVE
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
   //
   // Parameter mint-division-by-zero, default no-value: none of the four has a value at a zero
-  // divisor (hNoValue). They are the machine counterparts of /Int and %Int, which K's text leaves
-  // without a value at a zero divisor, and they are function and not total, where a zero divisor is
-  // the one argument at which that partiality can apply to %uMInt. The application denotes nothing.
-  // The alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
+  // divisor. They are the machine counterparts of /Int and %Int, which K's text leaves without a
+  // value at a zero divisor, and K's declarations make them function and not total (t441 (2),
+  // domains.md:3005-3008), where a zero divisor is the one argument at which that partiality can
+  // apply to %uMInt. Where the text is so silent, the application denotes nothing.
+  // A decided reading chooses only where the text is silent, and keeps every written sentence (the
+  // default's own premise is the declaration's "function and not total"). A text that writes the
+  // symbol's one value is not silent there: a symbol declared function{}() with total{}() has exactly
+  // one value at every argument (kk:t465-total-with-function, settled; k-rust-a8's existence basis
+  // (e), 2026-12-02 05:00, read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, hooked or
+  // not, at every instance of a sort-parametric declaration), as does a written one-value sentence
+  // (basis (a)). There no-value states nothing against the written sentence, and the application is
+  // one element the text names none of: the unnamed value, not a no model (k-rust-a8, 2026-12-02,
+  // HOURSLAND5). So the default's no value is hNoValueDecided, a registry row's no value, which the
+  // hook readers decide by the text's one-value fact at the symbol or its instance (hookApp, silentAt
+  // and mintParamAt through hookNoValueIn, section 9: rule t802-decided-no-value-unnamed where the
+  // fact is written, vals(.List) where it is not). native/controls/c4262-hoursland5-t441-udiv-instance-
+  // total-zero (udiv{W} declared function{}() and total{}(), 7p64 / 0p64) ends in {d}; c342 and c343,
+  // declared function{}() alone, in {}. The alternative (mutation t441-total-declared-unread): the
+  // no value kept against the declared total{}(), hNoValue, the application empty at every text.
+  // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
   // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
   // ticketMIntUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
-  // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value.
-  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
+  // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value, where the
+  // text states no one value (t465, basis (e)).
+  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValueDecided requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
   rule mintDivZero(_, _, _) => hNone [owise]
 
   // The tickets of MINTSLICE's points (native/TICKETS.toml).
