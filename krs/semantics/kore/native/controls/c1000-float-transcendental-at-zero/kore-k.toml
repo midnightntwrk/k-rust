@@ -18,10 +18,11 @@
 #   are zeros of binary64, of value 0 under every reading of kk:t290-float-literal-neg-zero, and nothing
 #   below depends on which zero either names.
 #   The first two arguments. expFloat and cosFloat at either zero of binary64 are 1.0, the one datum of
-#   binary64 of value 1 (kk:t725-float-exp-sin-cos-atan, settled, point 1), so exp(0.0) and cos(-0.0)
-#   are 1.0, written 1.0p53x11.
+#   binary64 of value 1 (kk:t725-float-exp-sin-cos-atan (3), stated under both readings of its open
+#   point, which is the value at a finite nonzero operand and is not reached here), so exp(0.0) and
+#   cos(-0.0) are 1.0, written 1.0p53x11.
 #   The other six. sinFloat(0.0) and atanFloat(-0.0) are a zero of binary64, the sign unstated
-#   (kk:t725-float-exp-sin-cos-atan point 2); logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and
+#   (kk:t725-float-exp-sin-cos-atan (3)); logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and
 #   acosFloat(1.0) have the value 0, a zero of binary64, the sign unstated
 #   (kk:t531-float-log-tan-asin-acos, settled, point 1). Neither entry names the datum, so the bare
 #   applications have no datum to write; each is compared with 0.0 by eq. ==Float is the equality of
