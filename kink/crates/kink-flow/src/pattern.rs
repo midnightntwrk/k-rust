@@ -4244,6 +4244,7 @@ mod tests {
         let record = || UnevaluatedHookOutput {
             hook: "FOO.bar".into(),
             reason: "unsupported".into(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         };
         let lists: [fn(&mut KorePatternSearchResponse) -> &mut Vec<UnevaluatedHookOutput>; 2] = [

@@ -8459,6 +8459,7 @@ mod tests {
                     .push(BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "BYTES.padRight".into(),
                         reason: "the result exceeds the allowance".into(),
+                        resource_bound: false,
                     });
                 assert!(matches!(
                     runtime.judge(&campaign, test, &executed(raw())).run,
@@ -8483,6 +8484,7 @@ mod tests {
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),
                     reason: "listed only".into(),
+                    resource_bound: false,
                     observed_in: k_rust::backend::ObservedInOutput::Run,
                 };
                 let mut recorded = raw();
@@ -9187,6 +9189,7 @@ mod tests {
                     BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                         hook: "TEST.hook".into(),
                         reason: "unavailable".into(),
+                        resource_bound: false,
                     },
                 );
                 let (evidence, terminals) =
