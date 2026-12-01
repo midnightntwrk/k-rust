@@ -2674,7 +2674,7 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `floorFloat` of its argument into a cell no later rule
+/// A definition whose first step writes `ceilFloat` of its argument into a cell no later rule
 /// reads, and whose second step ends the program: the application stays in the final
 /// configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
@@ -2695,10 +2695,7 @@ endmodule
 /// A Float of a format the backend does not compute has a value the definition gives:
 /// `rootFloat` of a p113x15 value (an inexact operation there, under the ticket
 /// krust-float-arbitrary-format-arithmetic) halts with the unsupported-hook error naming the hook
-/// and the format, not a builtin error. `ceilFloat(3.5p11x2)` is 4, above `p11x2`'s largest
-/// value 2047/512, so no datum of the format: not computed either. `ceilFloat` is total, so its
-/// application is left unevaluated where it is computed and the run goes on (`next()` reaches
-/// `done()`); it is refused only at the end, where the final configuration holds it.
+/// and the format, not a builtin error.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2): the
 /// total hook was `absFloat`, which is now computed exactly at p113x15 (`ab(-1.0p113x15)` ends in
@@ -2710,6 +2707,13 @@ endmodule
 /// `fl(1.5p113x15)` halted here; the quotient is now 1/3 rounded once to nearest
 /// (float-inexact-arithmetic-rounding's default `nearest-even`), and `floorFloat(1.5p113x15)` is
 /// 1. Their places are taken by `rt(1.5p113x15, 3)` and, at the end, `ceilFloat(3.5p11x2)`.
+///
+/// Re-pinned (cause: an integral rounding whose integer lies past the format's range reads
+/// rat2float-above-range, kk:t537-rat2float-nearest (4)): `ceilFloat(3.5p11x2)`, whose integer 4
+/// is above `p11x2`'s largest value 2047/512, was refused at the end of the run; the default run
+/// now takes `overflow-to-infinity` and ends with `Infinityp11x2` in `<out>`. No total `FLOAT`
+/// hook is left that the backend computes at binary64 and refuses at a format whose fields are
+/// at least 2, so the refusal deferred to the end of the run has no instance here any more.
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
     for (program, hook) in [("rt(1.5p113x15, 3)", "FLOAT.root")] {
@@ -2743,15 +2747,15 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
         );
     }
     let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(3.5p11x2)");
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stderr.contains("unsupported hook 'FLOAT.ceil'") && stderr.contains("p11x2"),
-        "{stderr}"
+        output.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        stderr.contains("halted at depth 2"),
-        "the run is refused at its end, after next() steps to done(): {stderr}"
+        stdout.contains("Infinityp11x2") && stdout.contains("done"),
+        "{stdout}"
     );
 }
 

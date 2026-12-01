@@ -264,6 +264,15 @@ open_points! {
     /// conversion is the input itself under every reading and reads nothing.
     pub const FLOAT_INEXACT_CONVERSION: Self = Self::at("float-inexact-conversion");
 
+    /// kk:t537-rat2float-nearest, point `above-range`: an exact value put into a format where its
+    /// magnitude is at or above the format's largest finite value plus half a unit in its last
+    /// place. krust reads it at `ceilFloat` of a positive float and `floorFloat` of a negative
+    /// one whose integer lies past the operand's format's finite range (`ceilFloat(3.5p11x2)`
+    /// names 4, past `p11x2`'s largest value 3.998046875), which round that integer into the
+    /// format (domains.md:1655-1658) (`builtin::float`). The registry decides the row's default
+    /// [`OVERFLOW_TO_INFINITY`]. `FLOAT.rat2float` itself is not evaluated.
+    pub const RAT2FLOAT_ABOVE_RANGE: Self = Self::at("rat2float-above-range");
+
     /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
     /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
     /// `E` with no precision written depend (`Float2String(F, format)`, `STRING.floatFormat`).

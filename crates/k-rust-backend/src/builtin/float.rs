@@ -245,7 +245,7 @@ fn arbitrary_format_arithmetic(
     };
     out_of_range(format!(
         "this backend does not evaluate the inexact operation {hook} on {named}; it evaluates \
-         inexact Float arithmetic on binary32 (p24x8) and binary64 (p53x11) only (ticket \
+         {hook} on binary32 (p24x8) and binary64 (p53x11) only (ticket \
          krust-float-arbitrary-format-arithmetic)"
     ))
 }
@@ -296,8 +296,9 @@ enum FormatArguments {
 }
 
 /// The detail of the unsupported-hook outcome of `hook` applied to Floats of `formats`, the
-/// formats the backend does not compute: the definition gives the application a value, which
-/// this backend does not evaluate.
+/// formats the backend does not compute there: a format with a field of 1, or, at `minFloat` and
+/// `maxFloat` over two formats, a format other than binary32 and binary64. The definition gives
+/// the application a value, which this backend does not evaluate.
 fn uncomputed_operands(hook: &str, formats: &[&FloatFormat]) -> BuiltinResult {
     let named = match formats {
         [format] => format!("a Float of the format {format}"),
@@ -310,18 +311,23 @@ fn uncomputed_operands(hook: &str, formats: &[&FloatFormat]) -> BuiltinResult {
                 .join(" and ")
         ),
     };
+    let evaluated = if formats.iter().all(|format| format.has_a_field_of_one()) {
+        "Floats of formats whose precision and exponent fields are both at least 2 only"
+    } else {
+        "binary32 (p24x8) and binary64 (p53x11) Floats, and on Floats of one other format whose \
+         fields are both at least 2"
+    };
     out_of_range(format!(
-        "this backend does not evaluate {hook} on {named}; it evaluates {hook} on binary32 \
-         (p24x8) and binary64 (p53x11) Floats only"
+        "this backend does not evaluate {hook} on {named}; it evaluates {hook} on {evaluated}"
     ))
 }
 
 /// The detail of the unsupported-hook outcome of `hook` rounding to `format`, a format the
-/// backend does not compute.
+/// backend does not compute (a format with a field of 1).
 fn uncomputed_destination(hook: &str, format: &FloatFormat) -> BuiltinResult {
     out_of_range(format!(
         "this backend does not evaluate {hook} to the format {format}; it evaluates {hook} to \
-         binary32 (p24x8) and binary64 (p53x11) only"
+         formats whose precision and exponent fields are both at least 2 only"
     ))
 }
 
@@ -1084,7 +1090,8 @@ fn zero_token(term: &Term) -> bool {
 /// An integral rounding (`direction`), whose value `operation` computes from a binary32 or
 /// binary64 value and [`generic::integral`] from a value of any other format whose fields are at
 /// least 2; at an operand of a format with a field of 1 the unsupported-hook outcome. At a zero
-/// operand the datum is read as [`at_zero_operand_signs`] says.
+/// operand the datum is read as [`at_zero_operand_signs`] says, and where the integer lies past
+/// the format's finite range as [`integer_past_range`] says.
 fn unary(
     hook: &str,
     arguments: &[Term],
@@ -1103,19 +1110,17 @@ fn unary(
         }
         Operand::Generic { value, .. } => {
             let result = match generic::integral(&value, direction) {
-                Ok(Some(result)) => result,
-                Ok(None) => {
-                    return Ok(out_of_range(format!(
-                        "this backend does not evaluate {hook} at {}: the integer it rounds to \
-                         is no datum of the format {}, so no sentence gives it a value there",
-                        value.text(),
-                        value.format
-                    )));
+                Ok(generic::Integer::Value(result)) => result,
+                Ok(generic::Integer::PastRange { negative }) => {
+                    return integer_past_range(&value.format, negative, &arguments[0]);
                 }
                 Err(_) => return Ok(beyond_bound(hook, &value.format)),
             };
             at_zero_operand_signs(&[(value, &arguments[0])], result, |operands| {
-                generic::integral(&operands[0], direction).ok().flatten()
+                match generic::integral(&operands[0], direction) {
+                    Ok(generic::Integer::Value(result)) => Some(result),
+                    Ok(generic::Integer::PastRange { .. }) | Err(_) => None,
+                }
             })
         }
         Operand::Uncomputed {
@@ -1726,6 +1731,32 @@ fn inexact_conversion(rounded: Term, at: &Term) -> HookResult<BuiltinResult> {
     })
 }
 
+/// `ceilFloat` of a positive float or `floorFloat` of a negative one, at `at`, whose integer
+/// (sign `negative`) lies past the finite range of `format`, the operand's format. The sentences
+/// name that integer (domains.md:1583-1586), and domains.md:1655-1658 says the two operations
+/// round twice where it is not representable in the format: the integer is put into the format
+/// as Rat2Float puts an exact value, so the value is kk:t537-rat2float-nearest's point
+/// `above-range` (row rat2float-above-range), read as `super::at_open_point` says. Its default
+/// `overflow-to-infinity` states the infinity of the integer's sign: a default-mode run takes it,
+/// records it and gives that infinity, a strict run stops at the application, and work that
+/// holds in every reading withholds. krust computes no other reading (`nearest-finite`), and the
+/// application is left unevaluated there.
+fn integer_past_range(
+    format: &FloatFormat,
+    negative: bool,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::OVERFLOW_TO_INFINITY;
+    let point = OpenPoint::RAT2FLOAT_ABOVE_RANGE;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        OVERFLOW_TO_INFINITY => Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+            &FloatValue::infinity(format.clone(), negative),
+        )))),
+        _ => None,
+    })
+}
+
 fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 1)?;
     let Some(value) = read_float(hook, &arguments[0])? else {
@@ -1961,8 +1992,7 @@ fn uncomputed_pair(hook: &str, left: &FloatFormat, right: &FloatFormat) -> Built
     if left != right && !left.contains(right) && !right.contains(left) {
         return out_of_range(format!(
             "this backend does not evaluate {hook} on Floats of the formats {left} and {right}: \
-             neither format contains the other, so neither is the result's format; it evaluates \
-             {hook} on binary32 (p24x8) and binary64 (p53x11) Floats only"
+             neither format contains the other, so neither is the result's format"
         ));
     }
     uncomputed_operands_of(hook, left, right)
@@ -5357,13 +5387,17 @@ mod tests {
     /// `floorFloat`, `ceilFloat` and `truncFloat` at a format other than binary32 and binary64:
     /// IEEE 754's roundToIntegral in each direction (`docs/amendments.md`, AM-6), an integer
     /// result of value 0 the zero of the operand's sign, read at the same points as at binary64.
-    /// Where the integer is no datum of the format (`ceilFloat(3.5p11x2)` is 4, above `p11x2`'s
-    /// largest value 2047/512, its `emax` being 1), no sentence gives it a value of the format:
-    /// not evaluated, while `ceilFloat(2.5p11x2)`, 3, is.
+    /// Where the integer lies past the format's finite range (`ceilFloat(3.5p11x2)` names 4, above
+    /// `p11x2`'s largest value 2047/512, its `emax` being 1), the operations round it into the
+    /// format (domains.md:1655-1658), kk:t537-rat2float-nearest's point `above-range`: a strict
+    /// run stops, and a default-mode run takes `overflow-to-infinity`, records it, and gives the
+    /// infinity of the integer's sign. The contrasts differ only in the cause: at the same
+    /// operands `truncFloat`, `floorFloat` of 3.5 and `ceilFloat` of -3.5 name 3 and -3, within
+    /// the range, and `ceilFloat(2.5p11x2)` names 3; each reads nothing.
     #[test]
     fn integral_roundings_at_a_generic_format_have_values() {
-        use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::ReadingMode;
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{OVERFLOW_TO_INFINITY, ReadingMode};
         for (hook, operand, expected) in [
             ("FLOAT.floor", "2.5p3x4", "2.0p3x4"),
             ("FLOAT.ceil", "2.5p3x4", "3.0p3x4"),
@@ -5376,6 +5410,10 @@ mod tests {
             ("FLOAT.ceil", "Infinityp3x4", "Infinityp3x4"),
             ("FLOAT.trunc", "NaNp3x4", "NaNp3x4"),
             ("FLOAT.ceil", "2.5p11x2", "3.0p11x2"),
+            ("FLOAT.trunc", "3.5p11x2", "3.0p11x2"),
+            ("FLOAT.floor", "3.5p11x2", "3.0p11x2"),
+            ("FLOAT.ceil", "-3.5p11x2", "-3.0p11x2"),
+            ("FLOAT.trunc", "-3.5p11x2", "-3.0p11x2"),
         ] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 assert_eq!(
@@ -5385,13 +5423,16 @@ mod tests {
                 );
             }
         }
-        match evaluate("FLOAT.ceil", &[float("3.5p11x2")]) {
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
-                detail,
-            })) => {
-                assert!(detail.contains("no datum"), "{detail}")
-            }
-            other => panic!("ceilFloat(3.5p11x2): {other:?}"),
+        for (hook, operand, expected) in [
+            ("FLOAT.ceil", "3.5p11x2", "Infinityp11x2"),
+            ("FLOAT.floor", "-3.5p11x2", "-Infinityp11x2"),
+        ] {
+            assert_reads(
+                OpenPoint::RAT2FLOAT_ABOVE_RANGE,
+                OVERFLOW_TO_INFINITY,
+                &datum(expected),
+                || evaluate(hook, &[float(operand)]),
+            );
         }
         for (hook, operand, own) in [
             (

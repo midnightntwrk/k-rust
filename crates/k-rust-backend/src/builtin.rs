@@ -3575,6 +3575,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
         OpenPoint::FLOAT_INEXACT_CONVERSION,
+        OpenPoint::RAT2FLOAT_ABOVE_RANGE,
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
         OpenPoint::FLOAT_REM_ZERO_DIVISOR,

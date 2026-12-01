@@ -224,22 +224,41 @@ pub(super) enum Integral {
     Trunc,
 }
 
+/// What an integral rounding gives at a value of a format ([`integral`]).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Integer {
+    /// The value of the format the rounding gives.
+    Value(FloatValue),
+    /// The integer the sentence names lies past the format's finite range, with the sign
+    /// `negative`: putting it into the format is kk:t537-rat2float-nearest's point `above-range`,
+    /// which the caller reads.
+    PastRange { negative: bool },
+}
+
 /// The integer `direction` gives at `value` (IEEE 754's roundToIntegral in that direction,
 /// `docs/amendments.md`, AM-6), as a value of `value`'s format: a NaN, an infinity and a zero are
 /// themselves, an integer is itself, and an integer result of value 0 is the zero of the
-/// operand's sign. `Ok(None)` where the integer is no datum of the format: a format whose largest
-/// finite value is below its precision's integers (`ceilFloat(3.5p11x2)` is 4, above
-/// `p11x2`'s largest value 2047/512), which no sentence gives a value of that format.
+/// operand's sign.
+///
+/// The integer `n` the sentence names (domains.md:1583-1588) is put into the operand's format by
+/// a second rounding where the format does not hold it (domains.md:1655-1658), the one
+/// Rat2Float does at `n` (kk:t537-rat2float-nearest (4)). At a format whose fields are at least
+/// 2 the range holds 1, and a float that is not an integer lies in a binade `[2^k, 2^(k+1))`
+/// whose last place is below 1, so `k < P - 1` and every integer of magnitude at most `2^(k+1)`
+/// has at most `P` bits: `n` fails to be a datum only past the range, at or above its overflow
+/// threshold (t537 (4)). That is [`Integer::PastRange`] (`ceilFloat(3.5p11x2)` names 4, past
+/// `p11x2`'s largest value 3.998046875), and `floorFloat` of a negative float the same with the
+/// sign; `truncFloat`'s integer lies between 0 and the operand and never reaches it.
 pub(super) fn integral(
     value: &FloatValue,
     direction: Integral,
-) -> Result<Option<FloatValue>, FloatTextRefusal> {
+) -> Result<Integer, FloatTextRefusal> {
     if value.is_nan() || value.is_infinite() || value.is_zero() {
-        return Ok(Some(value.clone()));
+        return Ok(Integer::Value(value.clone()));
     }
     let (negative, numerator, denominator) = value.ratio().expect("a finite value");
     if denominator.is_one() {
-        return Ok(Some(value.clone()));
+        return Ok(Integer::Value(value.clone()));
     }
     // The denominator is a power of two above 1 and the numerator odd: the value is no integer,
     // and its magnitude lies strictly between `whole` and `whole + 1`.
@@ -251,18 +270,25 @@ pub(super) fn integral(
     };
     let magnitude = if away { whole + 1_u8 } else { whole };
     if magnitude.is_zero() {
-        return Ok(Some(FloatValue::zero(value.format.clone(), negative)));
+        return Ok(Integer::Value(FloatValue::zero(
+            value.format.clone(),
+            negative,
+        )));
     }
     Ok(
         match round_to_format(negative, magnitude.clone(), BigUint::one(), &value.format)? {
-            Rounding::Value(result)
-                if result.ratio().is_some_and(|(_, numerator, denominator)| {
-                    denominator.is_one() && numerator == magnitude
-                }) =>
-            {
-                Some(result)
+            Rounding::Value(result) => {
+                // Within the range the integer is a datum (above), so the rounding is exact.
+                debug_assert!(
+                    result.ratio().is_some_and(|(_, numerator, denominator)| {
+                        denominator.is_one() && numerator == magnitude
+                    }),
+                    "an integer within the range of {} is a datum of it",
+                    value.format
+                );
+                Integer::Value(result)
             }
-            Rounding::Value(_) | Rounding::Overflow { .. } => None,
+            Rounding::Overflow { negative } => Integer::PastRange { negative },
         },
     )
 }
