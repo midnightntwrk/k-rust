@@ -22,7 +22,7 @@ use k_rust_backend::{
 };
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::{internal_term, unstopped};
+use crate::support::{internal_term, unstopped, with_constructor_axioms};
 
 const POINT: OpenPoint = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
 const WRITTEN_SIGN: (&str, &str) = ("float-zero-literal-sign", "written-sign");
@@ -43,8 +43,12 @@ module MAIN
       done{}()) [label{}("one")]
 endmodule []"#;
 
+/// [`FIXTURE`] with kompile's no-confusion and injectivity sentences for `atF` and `done`
+/// (`support::with_constructor_axioms`): `atF` decomposes by a written sentence, so a separation
+/// of two `atF` applications rests on their zero tokens alone.
 fn definition() -> BackendDefinition {
-    let syntax = parse_definition(FIXTURE).expect("the zero-pair fixture parses");
+    let syntax =
+        with_constructor_axioms(parse_definition(FIXTURE).expect("the zero-pair fixture parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the zero-pair fixture loads")
 }
 

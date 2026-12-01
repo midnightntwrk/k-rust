@@ -327,6 +327,7 @@
 //! not existential, and are not read as obligations (an unmet expectation still keeps its case).
 //! A fuzz template list may name a case (`program`); it is not read.
 
+use crate::progress::{Line, say};
 use crate::{
     cli::{EXIT_UNASKED, EXIT_YES, FrontEnd, Verb, completed},
     coverage::{CoverageOptions, FAMILIES, WAIVED},
@@ -511,7 +512,7 @@ trait Ask {
     /// The cell of `source` on the case at `case`, and whether a cache served it.
     fn ask(&mut self, source: Source, case: usize) -> Result<(Answer, bool), Refusal>;
     /// A progress line.
-    fn announce(&self, line: &str);
+    fn announce(&self, line: Line<'_>);
     /// The run's `outcome_cache` and `baseline_runs` and the query's `pattern_cache` as they
     /// stand (null for a family that did not run).
     fn caches(&self) -> [Value; 3];
@@ -529,7 +530,7 @@ impl Ask for Complete {
         ))
     }
 
-    fn announce(&self, _: &str) {}
+    fn announce(&self, _: Line<'_>) {}
 
     fn caches(&self) -> [Value; 3] {
         self.0.clone()
@@ -594,10 +595,8 @@ impl Ask for Askers<'_, '_, '_> {
         }
     }
 
-    fn announce(&self, line: &str) {
-        if let Some(progress) = self.progress {
-            progress(line);
-        }
+    fn announce(&self, line: Line<'_>) {
+        say(self.progress, line);
     }
 
     fn caches(&self) -> [Value; 3] {
@@ -783,10 +782,8 @@ struct Inputs<'a> {
 }
 
 impl Inputs<'_> {
-    fn announce(&self, line: &str) {
-        if let Some(progress) = self.front.progress {
-            progress(line);
-        }
+    fn announce(&self, line: Line<'_>) {
+        say(self.front.progress, line);
     }
 
     fn lock(&self, kind: LockKind) -> Option<&Lock> {
@@ -883,7 +880,7 @@ impl Inputs<'_> {
     fn full_documents(&self) -> Result<FullDocuments, (Value, u8)> {
         let mut run = None;
         if let Some(list) = self.list {
-            self.announce("prune: run --full of the mutation list");
+            self.announce(Line::PruneRunFull);
             let (document, ok) = crate::search::run_stored(
                 self.manifest,
                 list,
@@ -899,7 +896,7 @@ impl Inputs<'_> {
         }
         let mut query = None;
         if let Some(list) = self.pattern_list {
-            self.announce("prune: query --full of the patterns");
+            self.announce(Line::PruneQueryFull);
             let (document, ok) = crate::query::query(self.manifest, list, &self.query_options());
             if completed(crate::cli::query_status(&document), ok) == EXIT_UNASKED {
                 return Err(self.family_refused("patterns", &document, Verb::Query));
@@ -962,7 +959,7 @@ impl Inputs<'_> {
         let Some(list) = self.list else {
             return f(None);
         };
-        self.announce("prune: run of the mutation list (the first-kill search)");
+        self.announce(Line::PruneRunFirstKill);
         // The lock's killers order the search, the mutations' own and each (mutation,
         // projection)'s (decision U2); none is a cell.
         let recorded = self.lock(LockKind::Run).map(|lock| Recorded {
@@ -997,7 +994,7 @@ impl Inputs<'_> {
         let Some(list) = self.pattern_list else {
             return f(None);
         };
-        self.announce("prune: query of the patterns (each walk to its first hit)");
+        self.announce(Line::PruneQueryFirstHit);
         let recorded = self
             .lock(LockKind::Query)
             .map(Lock::witnesses)
@@ -1867,9 +1864,7 @@ fn prepare(
             json!({"path": null, "corpus_own": true}),
         ],
     };
-    if let Some(progress) = front.progress {
-        progress("prune: coverage of the corpus");
-    }
+    say(front.progress, Line::PruneCoverage);
     let coverage_options = CoverageOptions {
         cache: options.cache.clone(),
         ..CoverageOptions::default()
@@ -2616,23 +2611,18 @@ impl Facts {
             Cell::Unknown => insert(&mut obligation.unknown, case),
             Cell::Not => {}
         }
-        ask.announce(&format!(
-            "prune: {} `{}`{} on `{}`: {}{}",
-            obligation.family,
-            obligation.id,
-            listed.map_or_else(String::new, |listed| format!(" under `{}`", listed.name)),
-            self.cases[case],
-            match cell {
-                Cell::Discharges => "discharges",
-                Cell::Not => "does not discharge",
-                Cell::Unknown => "unknown",
+        ask.announce(Line::PruneCell {
+            family: obligation.family,
+            id: &obligation.id,
+            listed: listed.map(|listed| listed.name.as_str()),
+            case: &self.cases[case],
+            discharges: match cell {
+                Cell::Discharges => Some(true),
+                Cell::Not => Some(false),
+                Cell::Unknown => None,
             },
-            match cached {
-                Some(true) => " (cached)",
-                Some(false) => "",
-                None => " (asked for another projection)",
-            }
-        ));
+            cached,
+        });
         Ok(())
     }
 

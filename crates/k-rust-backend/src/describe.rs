@@ -610,6 +610,11 @@ impl Display for UndecidedReason {
                 "the match fails only at two Float values whose separation rests on {point}, \
                  and no reading of it separating them was taken"
             ),
+            Self::ConstructorAttribute => formatter.write_str(
+                "the match fails only through a free constructor's no confusion that the \
+                 constructor attribute alone states (constructor-attribute-meaning), and no \
+                 reading of it was taken",
+            ),
             Self::RangeMapWriting(pattern, subject) => write!(
                 formatter,
                 "the range map writings {} and {} may denote one map, which was neither shown \
@@ -636,6 +641,15 @@ impl Display for MissingFact {
             Self::Injectivity(symbol) => write!(
                 formatter,
                 "that {symbol} is injective, as its match binds the arguments of one instance of the left-hand side"
+            ),
+            Self::Apartness {
+                head,
+                ground,
+                constructor,
+            } => write!(
+                formatter,
+                "that an application of {head} at which no equation applies is not one of the constructor {constructor} (its value there is governed by {})",
+                ground.entry()
             ),
         }
     }

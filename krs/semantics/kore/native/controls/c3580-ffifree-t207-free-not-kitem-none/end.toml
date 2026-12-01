@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c3580-ffifree-t207-free-not-kitem-none (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3580-FFIFREE-T207-FREE-NOT-KITEM-NONE"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The text: c3579-ffifree-t207-free-below-kitem-unit's, less its subsort axiom and the injection: sorts
+S, K, KItem and N, no sentence putting N below KItem; dotk{}() : SortK{}; a constant a of N; fr
+declared with hook{}("FFI.free") at (N) : K, function{}() and no total{}(); and the rewrite axiom
+go => c(fr(a)). The names read are dotk and the sorts SortK{} and SortKItem{}
+(kk:t405-hook-attribute [ruling.kore] (2)); no other.
+The point. As at c3579: (N) : K is not #free's signature, so fr is kk:t207-hook-result-sort's point
+(7). Under rest fr(a) is an element of K or none per interpretation, and where none,
+kk:t03-applied-rule-blocks's readings part as well; under hook-carries fr is the library operation's
+graph at the declared sorts. The strict end is open on both.
+The end under the registry's decided defaults, hook-at-declared-sort's hook-carries
+(kcore/open-points.toml; its reason, at FFI.free: "Where it does not [declare N below SortKItem], an
+element of N is no argument of the operation, the graph holds no pair, and the application has no
+value") and rule-blocks-with-undefined-result's applied-blocks. The library operation takes a KItem to
+.K (kk:t778-ffi-hooks-ffitype (2)), and no sentence makes a, an element of N, a KItem; so the graph at
+(N) : K holds no pair at a. K's text states the operation's value, so the point is not silent, and
+the absence of a pair is the absence of a value. fr(a) has no value, c(fr(a)) denotes nothing
+(kk:t10-fn-innermost (2)), go's rule applies and gives no successor under applied-blocks, and go has
+no final: the end {} (kore.k section 11, KKWORLD, [t207-free-not-kitem-no-value]).
+What this control tells. t207-free-not-kitem-rest-taken, rest's reading at (7), gives the residual
+c(fr(a)); that is not {}. Before FFIFREE kore.k answered the ticket KK-T207-FFI-FREE-SIG here.
+'''
+
+[[end]]
+open = ["kk:t207-hook-result-sort", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = []
+defaults = { hook-at-declared-sort = "hook-carries", rule-blocks-with-undefined-result = "applied-blocks" }

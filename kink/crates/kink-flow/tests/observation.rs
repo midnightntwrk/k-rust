@@ -373,9 +373,9 @@ fn a_key_and_a_context_without_observe_are_the_ones_before_observations() {
         keys(&key),
         [
             "budget",
+            "evaluation",
             "execution",
             "kink",
-            "kink_build",
             "program",
             "schema_version"
         ]

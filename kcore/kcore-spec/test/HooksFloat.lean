@@ -114,7 +114,7 @@
      data have values whatever their formats and the result is a Bool, so the comparison is stated;
      `hook` compares the exact values (`vals`: `1.0 ==Float 1.0f` is true). The arithmetic of two
      formats has an unnamed Float result.
-  5. float-rem-quotient-tie chooses the even quotient: 5 %Float 2 is 1, and 3 %Float 2 is -1.
+  5. kk:t146-float-rem-tie (settled, quotient-2) chooses the even quotient: 5 %Float 2 is 1, and 3 %Float 2 is -1.
   Readings, marked: "the next lowest / next highest floating-point value which is an integer" is
   the integer itself at an integer (so `floorFloat(2.0f)` is `2.0f`; no point of `vals` is at an
   integer); "the smallest positive finite value" (1603-1604) counts subnormal data [R].

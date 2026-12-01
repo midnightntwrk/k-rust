@@ -887,6 +887,28 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// `Float2String(1.0)` written ground is marked by its run, and `String2Float("1.5")` and
 /// `roundFloat(1.0, 113, 15)` end unmarked, exactly as the same applications the run evaluates.
 /// The passage entry is dropped.
+///
+/// FLOATBATCH re-pin (2026-11-30; krust-floatbatch-2 `7a41bc7b13`, with k-rust's t142 and t804
+/// points, `e7b429f328`). Three Backend scope lines moved. (1) The IEEE value line (6c9e9468 ->
+/// f1afde03) no longer says the arithmetic hooks round to nearest with ties to even by their
+/// `smt-hook`s: one-format `+Float`, `-Float`, `*Float` and `/Float` give the exact result where
+/// it is a datum of the format. (2) The conversion line, re-anchored on its new opening, keeps
+/// `rootFloat` of a positive finite value correctly rounded (AM-4) and `Int2Float` of 0 as `+0`
+/// (AM-5), but an inexact `Int2Float` or `roundFloat` is now the open point
+/// `float-inexact-conversion` (kk:t142), decided `nearest-even`. (3) The old literal line is
+/// gone; its successor, re-anchored, opens with the inexact one-format arithmetic, the open point
+/// `float-inexact-arithmetic-rounding` (kk:t804), decided `nearest-even`, and then states the
+/// literal reading unchanged (AM-8: correctly rounded under roundTiesToEven, an in-range literal
+/// one element), with `float-literal-above-range` decided `overflow-to-infinity` where krust's
+/// pick read the same. Re-derived: admission rests on every in-range literal naming one element,
+/// which is unchanged, and on a fold writing only values a run computes unmarked
+/// (`a_fold_writes_only_values_a_run_computes_unmarked`). The fold now leaves an inexact
+/// conversion or arithmetic result unevaluated (work outside a run's reading scope), so it writes
+/// fewer values, never a new one. A default-mode run, as kink's are, computes the same
+/// ties-to-even values as before and records `nearest-even` on the leaf, so an end that rests on
+/// one holds under that recorded decided reading (kink `trust.md`, "What every verdict holds
+/// under") where it rested on a determination; a strict run stops there. So admission reads the
+/// same, and trust.md's P-F1 and P-F4 now name those readings.
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {
@@ -921,14 +943,15 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             ),
             passage(
                 "## Backend scope",
-                "Where the `FLOAT` text names a conversion into a format, or a root, without",
-                "cdde9b19735df34e0f58be93944810dd99abe0270148fcc667e96060f161186b",
+                "Where the `FLOAT` text names a root without a rounding, k-rust reads it",
+                "e9d1f93281143017a6506efdaf056757941d5668f87c9cbab695283484e5836e",
             ),
-            // GAP K1: the literal reading moved to its own line after the conversions' classes.
+            // GAP K1: the literal reading moved to its own line after the conversions' classes;
+            // FLOATBATCH: that line opens with the inexact arithmetic row, the literal reading after.
             passage(
                 "## Backend scope",
-                "The arithmetic hooks are not affected: their `smt-hook`s name",
-                "af2e06af60b79f5e88e9c9141a377b685b078303e4b87f474a15d6bbb65dbba9",
+                "Where the exact sum, difference, product or quotient of `+Float`",
+                "75d6c5811d954b9b6086df00e58dc8499d516d55d29e97b8a51649baea5348e2",
             ),
             passage(
                 "## Backend scope",
@@ -939,7 +962,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Backend scope",
                 "A `Float` is an IEEE 754 value whose precision and exponent width",
-                "6c9e9468529f06e497884d8cbf602a4c8a8304d64c9386ebc634fc03d2d8491c",
+                "f1afde035c864485ee47e554060a564c4b3ded4182ade2e3640359a474d67ba4",
             ),
             passage(
                 "## Backend scope",
@@ -971,6 +994,17 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
 /// contract fixes the payload: one stored form per value, kept by every reader and route, chosen
 /// by the sort's KORE name, and printed one fixed way. A change of any of them fails here, and the
 /// codec is read again against it.
+///
+/// HOOKSORT re-pin (2026-11-30; krust-floatbatch-2, `a412518b42`, `49b6987c25`): the "form is
+/// chosen by the sort's KORE name" line (c54e6e6d -> 08ce1f1a) keeps its first sentence
+/// byte-identical and replaces "The backend's `BYTES` hooks evaluate values of `SortBytes` only"
+/// with: they evaluate every sort the definition hooks `BYTES.Bytes`, reading a payload's bytes
+/// in the form of its sort's name and storing a result at a sort of another name in that sort's
+/// form, the term the literal of the same bytes loads as. Re-derived: the codec rests on one
+/// stored form per value, chosen by the sort's KORE name (one byte per code point at `SortBytes`,
+/// the UTF-8 of one code point per byte at a renamed sort). That still holds, and hook results at
+/// a renamed sort now reach an end in exactly that form, the form the codec already decodes for
+/// that sort's literals, so the codec reads them as the byte sequences they are.
 #[test]
 fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
     let passage = |file, anchor, opening, digest| passage::Passage {
@@ -1015,7 +1049,7 @@ fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
             ),
             strings(
                 "The form is chosen by the sort's KORE name",
-                "c54e6e6d36f497a6870a39456a8563ea5754229a342b3403b7bcba741761bff4",
+                "08ce1f1a4e95d5407df3cc5ec43a77b8dbe6d55063b09f75ee9a14c86c4c3980",
             ),
             // e317ce56 -> 9475749a at RAWCTL (krust-raw-literal): one sentence appended, that a
             // literal its KORE text wrote raw prints raw again; what the writers write for an
