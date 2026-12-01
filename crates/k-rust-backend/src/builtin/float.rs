@@ -3648,7 +3648,7 @@ mod tests {
 
     /// The evident format of `term`, computed bottom-up as `ill_formed` computes it.
     fn evident(term: &Term) -> Option<FloatFormat> {
-        evident_format(term, |operand| evident(operand))
+        evident_format(term, evident)
     }
 
     /// `floorFloat`, `ceilFloat`, `truncFloat` and `rootFloat` at a NaN datum have no evident
