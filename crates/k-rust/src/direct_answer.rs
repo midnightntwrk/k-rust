@@ -1398,7 +1398,7 @@ impl DirectRecord {
     /// # Errors
     /// [`DirectFailure`] where a final or a reason cannot be written.
     pub fn document(&self) -> Result<RecordDocument, DirectFailure> {
-        let reason = |value: &str| -> Result<ReasonDocument, DirectFailure> {
+        let reason_document = |value: &str| -> Result<ReasonDocument, DirectFailure> {
             let term = reason_term(value);
             Ok(ReasonDocument {
                 value: value.to_owned(),
@@ -1430,13 +1430,13 @@ impl DirectRecord {
             DirectAnswer::Refused { entry, cause } => (
                 AnswerKind::Refused,
                 None,
-                Some(reason(entry)?),
+                Some(reason_document(entry)?),
                 Some(cause.clone()),
             ),
             DirectAnswer::Unsupported { ticket, cause } => (
                 AnswerKind::Unsupported,
                 None,
-                Some(reason(ticket)?),
+                Some(reason_document(ticket)?),
                 Some(cause.clone()),
             ),
             DirectAnswer::Exhausted { cause } => {
@@ -1451,7 +1451,7 @@ impl DirectRecord {
             DirectAnswer::Unwritable { entry, cause, .. } => (
                 AnswerKind::Unwritable,
                 None,
-                Some(reason(entry)?),
+                Some(reason_document(entry)?),
                 Some(cause.clone()),
             ),
         };
@@ -1469,7 +1469,7 @@ impl DirectRecord {
             Some(
                 entries
                     .iter()
-                    .map(|entry| reason(entry))
+                    .map(|entry| reason_document(entry))
                     .collect::<Result<Vec<_>, _>>()?,
             )
         } else {
