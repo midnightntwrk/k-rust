@@ -1091,7 +1091,7 @@ reason = "the ruling gives memset of a run ending at the length the description'
 # (settled) states the value, two digits per byte in order, the host's BYTES.bytes2hex, which krust
 # does not evaluate; kore.k answers its host ticket (TICKETS.toml,
 # KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX). The letter side, one String no sentence names, is
-# c309's, an end at KK-WAVE0-S2-STR-UNNAMED with no waiver.
+# c309's, since KDHOURS1 the unnamed application, and c3521's, which reads it without writing it.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c308-bytesslice-t477-bytes2hex-host/kore-k.toml"
@@ -1099,6 +1099,108 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-B
 cites = "kk:t477-bytes2hex-letter-case"
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
 reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
+
+# c309 (KDHOURS2; BYTES1): its default end is c of the application bh at the one byte 0xab (since
+# BYTES1 t468's rest residual, bh's one-value axiom unwritten), which holds a Bytes value written in
+# G10's form, \dv{SortB{}}("\xab"). G10 landed (BYTESEND, rule t835-bytes-end-dv), so its
+# KK-WAVE0-S2-BYTES-END waiver is gone (HOURSLAND).
+
+# INT.add at two unnamed integers (KDHOURS2, k-rust-a8's ruling (b) of 2026-11-30 on
+# KK-WAVE0-S2-ADD-ARG): the sum is the unnamed application only where no sentence of the text
+# constrains it, which kore.k does not establish. c3633: no sentence constrains c() + d(), the end
+# (default mode) {k(plus(c(), d()))}; kore.k answers KK-WAVE0-S2-ADD-TWO-UNNAMED. c3632: the sentence
+# c() + d() = 5 names it, the end {k(5)}; kore.k answers KK-WAVE0-S2-ADD-EQ, the sentence applying
+# INT.add. `reaches` is kore.k's answer by krust krun of kdhours1's kompiled kore.k at 92a11dd10e
+# (2026-11-30), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3633-kdhours2-add-two-unnamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-TWO-UNNAMED\\\"\",\"String\"))" } }] }
+cites = "kk:t296-total-silent-hook"
+ticket = "KK-WAVE0-S2-ADD-TWO-UNNAMED"
+reason = "c() and d() are each one integer no sentence names (t405 D, t396 (13), t400 one-value), plus is total with its one value written, and no sentence constrains the sum, so the end under the decided defaults is k(plus(c(), d())), the unnamed application; kore.k does not establish that no sentence constrains a sum of two unnamed arguments and answers the ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3632-kdhours2-add-two-unnamed-named/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t296-total-silent-hook"
+ticket = "KK-WAVE0-S2-ADD-EQ"
+reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, so the end under the decided defaults is k(5); kore.k answers its interim hook-equation ticket for INT.add, which a sentence of the text applies"
+
+# c3634 (KDHOURS3, k-rust-a8's soundness ruling of 2026-11-30 on rule t405-int-ctor-unnamed): the
+# equation 5 = c() names c's value with c on its right side, so c() is 5 in every model and the end is
+# {k(6)}, strict. kore.k reads c() as unnamed only where no stated axiom mentions c, and does not read
+# what this sentence says of c: it answers KK-WAVE0-S2-ADD-ARG. `reaches` is kore.k's answer by krust
+# krun of kdhours1's kompiled kore.k at e3f67f2c68 (mac-worker, 2026-11-30), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "the equation 5 = c() gives c() the one integer 5 in every model, whatever t400's reading, so plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what a sentence that mentions c says of c's value and keeps INT.add's argument ticket"
+
+# c3635 (KDHOURS4, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3: a symbol named by an
+# attribute that adds a sentence is mentioned): hadd, hooked INT.add, carries unit{}(e()), and the
+# unit convention's law hadd(K, e()) = K makes e() the integer 0 in every model, so the end is {k(1)},
+# strict. kore.k reads e() as unnamed only where no stated axiom and no such sentence mentions e, and
+# does not read what the law says of e: it answers a ticket. `reaches` is kore.k's answer by krust
+# krun of kdhours1's kompiled kore.k at 861247871c (mac-worker, 2026-12-01), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "the unit law the convention adds at hadd (t100 [ruling.kore] (2)), hadd(K, e()) = K with hadd INT.add by its hook (t405's D), gives e() the one integer 0 in every model, whatever t400's reading, so plus(e(), 1) is 1 and the end is k(1); kore.k does not read what a sentence that mentions e says of e's value and keeps INT.add's argument ticket"
+
+# c3640 (KDHOURS5, k-rust-a8's ruling 3 of 2026-11-30: the sentences constructor{}() and
+# injective{}() add are mentions): c() and h(N) carry constructor{}() at N hooked INT.Int, and a written
+# no-junk sentence makes every integer but 5 an h-term; the attribute's no confusion of c with h (every
+# reading of t396) makes c() the integer 5, so the end is {k(6)}, strict. kore.k reads c() as unnamed
+# only where no such sentence mentions c, and does not read what they say of c: it answers
+# KK-WAVE0-S2-ADD-ARG. `reaches` is kore.k's answer by krust krun of kdhours1's kompiled kore.k at
+# 0bf62db1dd (mac-worker, 2026-12-01), read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
+
+# The kills of t405-int-ctor-lhs-only-taken (c3634, c3635) and t405-int-ctor-unit-unmentioned-taken
+# (c3635) count by the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each
+# mutant answers a value, {k(plus(c(), 1))} or {k(plus(e(), 1))}, that differs by meaning from the
+# control's end, {k(6)} or {k(1)}, where kore.k answers a ticket under the control's expectation
+# waiver (krust krun of each mutant's own kcompile and answer.ts --expect: KDHOURS3 at c3634, KDHOURS4
+# at c3635 for the unit mutant; the lhs-only mutant at c3635 by the rules, not built).
+# kink-flow counts a waived program towards no kill, so each mutation waiver stands while its
+# controls' expectation waivers do (`while_waived`) and lapses into their kill when they go.
+[[waiver]]
+check = "mutation"
+mutation = "t405-int-ctor-lhs-only-taken"
+while_waived = ["native/controls/c3634-kdhours3-t405-int-ctor-rhs-named/kore-k.toml", "native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3634 the mutant ends {k(plus(c(), 1))} against the end {k(6)}, 5 = c() naming c() with c off an equation's left side, where kore.k answers KK-WAVE0-S2-ADD-ARG under c3634's expectation waiver; c3635 the same against {k(1)}; kink-flow counts a waived program towards no kill, so this waiver stands while those expectation waivers do, and lapses into their kill when kore.k reads what the sentence says of c"
+
+[[waiver]]
+check = "mutation"
+mutation = "t405-int-ctor-unit-unmentioned-taken"
+while_waived = ["native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
+cites = "kk:t100-ctor-unit"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3635 the mutant ends {k(plus(e(), 1))} against the end {k(1)}, the unit law at hadd naming e() as 0 (t100 [ruling.kore] (2), t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3635's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3635's kill when kore.k reads what the law says of e"
+
+[[waiver]]
+check = "mutation"
+mutation = "t405-int-ctor-ctor-unmentioned-taken"
+while_waived = ["native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml"]
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WAVE0-S2-ADD-ARG"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 the mutant ends {k(plus(c(), 1))} against the end {k(6)}, the constructor attribute's no confusion of c with h naming c() as 5 beside the written no-junk sentence (t396, t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3640's expectation waiver (krust krun of the mutant's own kcompile at 747c95424c on mac-worker, answer.ts --expect, KDHOURS5); kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3640's kill when kore.k reads what those sentences say of c"
 
 # Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
@@ -1544,21 +1646,10 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "s2n carries function{}() (at most one value, t244 (5)) and no sentence states whether s2n(\"abc\") has one; under t400's and t03's defaults the end is c(s2n(\"abc\")), the unnamed application held, its definedness absorbed, by t423 (5); kore.k answers KK-WAVE0-L3-UNSTATED where the step asks the off-literal token's one value"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c309-bytesslice-t477-bytes2hex-letter/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-STR-UNNAMED"
-reason = "t477 (4) gives Bytes2Hex at 0xab one String no sentence names, and nothing inspects it; under t400's default the end is c(bh(i2b(1, 171, LE))), the unnamed application held, by t423 (5); kore.k answers KK-WAVE0-S2-STR-UNNAMED, carrying no unnamed String"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c522-mintslice-t473-mint2bytes-unnamed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-UNNAMED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-BYTES-UNNAMED"
-reason = "t473 (2) gives MInt2Bytes at 1p64 one Bytes no sentence names, and nothing inspects it; under t400's default the end is c(m2b(1p64)), the unnamed application held, by t423 (5); kore.k answers KK-WAVE0-S2-BYTES-UNNAMED, carrying no unnamed Bytes"
+# c309 and c522 (BYTES1, merged at HOURSLAND): their STR-UNNAMED and BYTES-UNNAMED waivers are gone;
+# Bytes2Hex at a letter digit and MInt2Bytes off width 256 are points no sentence describes
+# (hDeclSilent), and neither text writes the symbol's one-value axiom, so t468's rest residual.
+# c245's and c246's HOOK-LIT and HOOK-ARG waivers went on main (their ends are reached).
 
 # The mutations whose only named killer is one of the controls just waived (MUTATIONS.toml): each
 # mutant decides the unstated fact and answers a plain final, against the end by meaning; not

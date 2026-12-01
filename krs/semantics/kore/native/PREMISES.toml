@@ -71,6 +71,8 @@ open-wherever-a-parameter-forks = ["ends"]
 eq-false-ensures-unblocks = ["equations"]
 t13-closure-none-taken = ["defaults"]
 t465-no-value-taken = ["silent"]
+t465-hooked-left-out-taken = ["silent"]
+t465-instance-unread = ["silent"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -392,6 +394,7 @@ t427-rest-taken = ["defaults"]
 t441-rest-taken = ["defaults"]
 t441-some-value-taken = ["defaults"]
 t441-modulus-dividend-taken = ["defaults"]
+t441-total-declared-unread = ["hooks"]
 # BYTESSLICE's decided points (kcore/open-points.toml rows replaceat-end-bound, memset-bounds,
 # bytes-negative-start, memset-value-range, bytes-to-int-empty): each -taken mutant edits a labelled
 # default rule, so `defaults`.
@@ -430,6 +433,11 @@ t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
 # NOMUT-MISC: t181's at-least, its own answer: the padding one unnamed Bytes (hUnnamed inside t181's domain).
 t181-at-least-taken = ["defaults"]
+t477-letter-no-value-taken = ["hooks"]
+t296-add-unnamed-no-value-taken = ["hooks"]
+t405-int-ctor-lhs-only-taken = ["silent"]
+t405-int-ctor-unit-unmentioned-taken = ["silent"]
+t405-int-ctor-ctor-unmentioned-taken = ["silent"]
 # kk:t461-bytes-string-char-map is settled latin1 (re-read 2026-11-30, a8's request): its evidence
 # mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
 # t184's mutants do, so `hooks`.
@@ -643,6 +651,11 @@ t468-closure-none-taken-undescribed = ["defaults"]
 # libraryHook; a function not total takes t468's point, decided rest (t468's other two readings).
 t468-closure-none-taken-foreign = ["defaults"]
 t468-any-member-taken-foreign = ["defaults"]
+# BYTES1: a point no sentence describes (hDeclSilent), its value existing by the text's written
+# one-value axiom (a8's existence ruling, t495): the unnamed application there, else t468's point,
+# decided rest. Its t296 probe and t468 closure-none are FLOATNAN's -declared rows (one rule since
+# HOURSLAND); any-member at MInt2Bytes's site.
+t468-any-member-taken-mint2bytes = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
 # readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
