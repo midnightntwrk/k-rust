@@ -738,6 +738,9 @@ hook-eq-coll-unit-unchecked = ["hooks"]
 # (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3.)
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
+# HOOKEQ4: two list values inside a hook's sentence compared whatever the order, against
+# kk:t34-collection-values [ruling.kore] (2)(c).
+t34-list-values-order-free-taken = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]

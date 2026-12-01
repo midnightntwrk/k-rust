@@ -7576,7 +7576,8 @@ module KORE-NATIVE
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
-  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
+  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC), and then a
+  // List concatenation's other sentences by witness (hlKeep, section 9, HOOKEQ4).
   // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
   // read beside the equation axioms as written (ctxBy, Ex).
   // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
@@ -7585,12 +7586,12 @@ module KORE-NATIVE
   // Eq), and so are the facts, which section 3b's ovlInvRecord completes (ctxRead) and whose record
   // ovlInvSens reads back (ctxSens, Rd); both read the sentences as written, as before T244STEP.
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
-  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy))
+  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, Fa, ovlInvSens(St, St, Fa, Ex, Eq))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -9388,6 +9389,7 @@ module KORE-NATIVE
   syntax Bool ::= hbHookSym(Map, Map, KoreSymbolId) [function, total, symbol(hbHookSym)]   // symbols, attributes
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | intTotalHook(String)                [function, total, symbol(intTotalHook)]
+                | hbListHook(String)                  [function, total, symbol(hbListHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
                 | hbVarsOwn(Map, List)                [function, total, symbol(hbVarsOwn)]   // the sentence's own: Bool's or Int's
@@ -9420,6 +9422,9 @@ module KORE-NATIVE
                 | hbVar(Map, KorePattern)             [function, total, symbol(hbVar)]
                 | hbLit(DvLit)                        [function, total, symbol(hbLit)]
                 | hbApp(Bool, String, HbVals)         [function, total, symbol(hbApp)]
+                | hbAppBy(Bool, String, List)         [function, total, symbol(hbAppBy)]   // a LIST hook of hbListHook, the hook, the values
+                | hbList(String, List)                [function, total, symbol(hbList)]
+                | hSeq(List)                          [symbol(hSeq)]   // a list value: its items in order (HOOKEQ4)
   syntax HbVals ::= hbTerms(Map, Map, Map, KorePatterns) [function, total, symbol(hbTerms)]
                   | hbCons(HVal, HbVals)                 [function, total, symbol(hbCons)]
   syntax EvRes ::= hbFalseBy(Bool, EvRes) [function, total, symbol(hbFalseBy)]
@@ -9437,7 +9442,17 @@ module KORE-NATIVE
        orBool H ==String "INT.min" orBool H ==String "INT.max" orBool H ==String "INT.abs" orBool H ==String "INT.le"
        orBool H ==String "INT.lt" orBool H ==String "INT.ge" orBool H ==String "INT.gt" orBool H ==String "INT.eq"
        orBool H ==String "INT.ne"
-  rule hbHookSym(Sy, At, F:KoreSymbolId) => (boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F)
+  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
+       orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
+  // LIST's unit, element, concatenation and size (HOOKEQ4), each at the library's signature alone
+  // (libSig: () : S, (KItem) : S, (S, S) : S and (S) : N, S hooked LIST.List, N hooked INT.Int;
+  // kk:t405-hook-attribute [ruling.kore] (2)), never at a List cell collection's sort (t207 (6)'s point).
+  // Each gives a value at every argument: by kk:t34-collection-values [ruling] and [ruling.kore] (3),
+  // S's elements are the finite sequences of KItem's, unit the empty one, element the one of one item,
+  // concat the concatenation (a value at every two lists, total{}()), and size the number of items
+  // (domains.md:1039), an integer. Read here by hbList, not by hookValue.
+  rule [t34-hook-eq-list-hooks]: hbListHook(H) => H ==String "LIST.unit" orBool H ==String "LIST.element"
+       orBool H ==String "LIST.concat" orBool H ==String "LIST.size"
   // Each key's entry is rewritten from its own entry and Ex alone, so the fold is the same for every
   // visit order: the keys are visited in the text's order (keysAmong(symIds(At), E), section 2).
   rule hbKeep(E, Ex, At, Sy) => hbKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
@@ -9521,6 +9536,11 @@ module KORE-NATIVE
   // integer (kk:t405-hook-attribute (D), [ruling.kore] (3): distinct literals denote distinct
   // integers); else the text states two values of one application there (kk:t340-hook-eq-values).
   rule [t340-hook-eq-int-values]: hbAtBy(hBool(true), hInt(A), hInt(B)) => hbSame(A ==Int B)
+  // Two lists (HOOKEQ4): one value exactly where they have the same items in the same order
+  // (kk:t34-collection-values [ruling.kore] (2)(c), the items one where they are one integer or one
+  // Boolean, kk:t405-hook-attribute (D)); else the text states two values of one application there
+  // (kk:t340-hook-eq-values (3): the list of one element is not the list of none).
+  rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(A ==K B)
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
@@ -9625,12 +9645,25 @@ module KORE-NATIVE
   // value whatever the spelling ("7", "07", "+7"; kk:t405-hook-attribute [ruling.kore] (3)). HOOKEQ1.
   rule [t405-hook-eq-int-literal]: hbLit(dvLitInt(I)) => hInt(I)
   rule hbLit(_) => hNone [owise]
-  rule hbApp(true, H, hbVals(L)) => hookValue(H, L)
+  rule hbApp(true, H, hbVals(L)) => hbAppBy(hbListHook(H), H, L)
   rule hbApp(_, _, _) => hNone [owise]
+  rule hbAppBy(false, H, L) => hookValue(H, L)
+  rule hbAppBy(true, H, L) => hbList(H, L)
+  // A list value (HOOKEQ4): hSeq(L), L its items in order, each an integer or a Boolean read
+  // (hInt, hBool: KItem's own domain, the element's argument sort at libSig). kk:t34-collection-values
+  // [ruling] and [ruling.kore] (3): the empty sequence, the one of one item, the concatenation, and the
+  // number of items, which counts an item as often as it occurs.
+  rule hbList("LIST.unit", .List) => hSeq(.List)
+  rule hbList("LIST.element", ListItem(hInt(I))) => hSeq(ListItem(hInt(I)))
+  rule hbList("LIST.element", ListItem(hBool(B))) => hSeq(ListItem(hBool(B)))
+  rule hbList("LIST.concat", ListItem(hSeq(A:List)) ListItem(hSeq(B:List))) => hSeq(A:List B:List)
+  rule [t34-hook-eq-list-size]: hbList("LIST.size", ListItem(hSeq(A:List))) => hInt(size(A:List))
+  rule hbList(_, _) => hNone [owise]
   rule hbTerms(_, _, _, .KorePatterns) => hbVals(.List)
   rule hbTerms(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => hbCons(hbTerm(At, Sy, Rho, P), hbTerms(At, Sy, Rho, Ps))
   rule hbCons(hBool(B), hbVals(L)) => hbVals(ListItem(hBool(B)) L)
   rule hbCons(hInt(I), hbVals(L)) => hbVals(ListItem(hInt(I)) L)
+  rule hbCons(hSeq(A:List), hbVals(L)) => hbVals(ListItem(hSeq(A)) L)
   rule hbCons(_, _) => hbNoVals [owise]
   rule hbPred(_, _, _, \top { _:KoreSort } ( )) => hBool(true)
   rule hbPred(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns )) => hbConj(At, Sy, Rho, Ps)
@@ -9768,6 +9801,80 @@ module KORE-NATIVE
   rule ccSameResult(_, _, _) => false [owise]
   rule ccVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule ccVar(_) => false [owise]
+
+  // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
+  //
+  // A sentence of F, F declared with hook{}("LIST.concat") at the library's signature (S, S) : S
+  // (libSig; kk:t405-hook-attribute [ruling.kore] (2)), that ccKeep keeps (not of the order forms of
+  // kk:t34-collection-values [ruling.kore] (2)(b)) is a sentence beside the value the hook gives F at
+  // every two lists (kk:t405-hook-attribute A; t34 [ruling], reason (3)). It holds at every valuation of
+  // its variables (kk:t11-eq-applies), and a variable of S ranges over every finite sequence of KItem's
+  // elements (t34 [ruling.kore] (3)): among them the empty one and, where KItem is a domain sort read
+  // (hooked INT.Int or BOOL.Bool, kk:t405-hook-attribute (D)), the one of the item 0 and the one of the
+  // item 1 (true and false at BOOL.Bool). Each variable of S is read at those few lists (hlDomOf; a
+  // variable of Bool's or Int's sort as hbKeep reads it), and each valuation by the hooks as hbKeep reads
+  // a ground one (hbAt: hbList's values, compared by t34 [ruling.kore] (2)(c), under the sentence's
+  // number, hbRanked). Where the sentence fails at one, that valuation is a witness: the text states two
+  // values of one application of F there and has no model (kk:t340-hook-eq-values, settled, no-model, (1)
+  // and (3)), and F's list becomes ListItem(hookEqFalse), as hbKeep's (rule t340-hook-eq-list-witness).
+  // Holding at those few proves nothing of the others: the verdict starts open (hbAll seeded hbOpen), and
+  // such a sentence stays on F's list and on its eqTicket.
+  // It runs after ccKeep, so a sentence of the order forms is dropped first, by form, whatever this test
+  // would find.
+  syntax Map ::= hlKeep(Map, Map, Map, Map)                        [function, total, symbol(hlKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
+               | hlKeepKeys(Map, Map, Map, Map, List)              [function, total, symbol(hlKeepKeys)]
+               | hlKeepAt(Bool, Map, Map, Map, Map, KoreSymbolId)  [function, total, symbol(hlKeepAt)]
+               | hlSet(Bool, Map, KoreSymbolId)                    [function, total, symbol(hlSet)]
+  syntax Bool ::= hlConcat(Map, Map, KoreSymbolId)                 [function, total, symbol(hlConcat)]   // symbols, attributes
+                | hlFalseIn(Map, Map, Map, KoreSort, List)         [function, total, symbol(hlFalseIn)]   // attributes, symbols, the equation axioms, F's sort, F's list
+                | hlFails(HbEq)                                    [function, total, symbol(hlFails)]
+                | hlVarsOk(Map, KoreSort, List)                    [function, total, symbol(hlVarsOk)]   // attributes, F's sort, the variables
+  syntax HbEq ::= hlEqn(Map, Map, HbRk, KoreSort, EqAx)            [function, total, symbol(hlEqn)]
+                | hlEqnVs(Map, Map, HbRk, KoreSort, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List)       [function, total, symbol(hlEqnVs)]
+                | hlEqnBy(Bool, Map, Map, HbRk, KoreSort, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [function, total, symbol(hlEqnBy)]
+  syntax List ::= hlRhos(Map, KoreSort, List)    [function, total, symbol(hlRhos)]    // attributes, F's sort, the variables
+                | hlDomOf(Map, KoreSort, KItem)  [function, total, symbol(hlDomOf)]
+                | hlLists(List)                  [function, total, symbol(hlLists)]   // KItem's items read: the lists of none and of one
+                | hlItems(Map)                   [function, total, symbol(hlItems)]
+  rule hlKeep(E, Ex, At, Sy) => hlKeepKeys(E, Ex, At, Sy, keysAmong(symIds(At), E))
+  rule hlKeepKeys(E, _, _, _, .List) => E
+  rule hlKeepKeys(E, Ex, At, Sy, ListItem(F:KoreSymbolId) Ks) => hlKeepKeys(hlKeepAt(hlConcat(Sy, At, F), E, Ex, At, Sy, F), Ex, At, Sy, Ks)
+  rule hlKeepKeys(E, Ex, At, Sy, ListItem(_) Ks) => hlKeepKeys(E, Ex, At, Sy, Ks) [owise]
+  rule hlConcat(Sy, At, F:KoreSymbolId) => hookOf(At, F) ==String "LIST.concat" andBool libSig(Sy, At, F)
+  rule hlKeepAt(false, E, _, _, _, _) => E
+  rule hlKeepAt(true, E, Ex, At, Sy, F:KoreSymbolId) => hlSet(hlFalseIn(At, Sy, Ex, resultAt(Sy, F), eqsAt(E, F)), E, F)
+  rule [t340-hook-eq-list-witness]: hlSet(true, E, F:KoreSymbolId) => E:Map [ F <- ListItem(hookEqFalse) ]
+  rule hlSet(false, E, _) => E
+  rule hlFalseIn(_, _, _, _, .List) => false
+  rule hlFalseIn(At, Sy, Ex, S:KoreSort, ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L)
+    => hlFails(hlEqn(At, Sy, hbRankOf(Ex, I), S, eqn(I, F, Ts, P, Q, As))) orBool hlFalseIn(At, Sy, Ex, S, L)
+  rule hlFalseIn(At, Sy, Ex, S:KoreSort, ListItem(_) L) => hlFalseIn(At, Sy, Ex, S, L) [owise]
+  rule hlFails(hbFails) => true
+  rule hlFails(_) => false [owise]
+  rule hlEqn(At, Sy, Rk, S:KoreSort, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
+    => hlEqnVs(At, Sy, Rk, S, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
+  rule hlEqn(_, _, _, _, _) => hbOpen [owise]
+  rule hlEqnVs(At, Sy, Rk, S:KoreSort, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hlEqnBy(hlVarsOk(At, S, Vs) andBool size(Vs:List) <=Int 4, At, Sy, Rk, S, F, Ts, P, Q, Vs)
+  rule hlEqnBy(false, _, _, _, _, _, _, _, _, _) => hbOpen
+  rule hlEqnBy(true, At, Sy, Rk, S:KoreSort, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, Vs)
+    => hbAll(At, Sy, Rk, hlRhos(At, S, Vs), F, Ts, P, Q, hbOpen)
+  rule hlVarsOk(_, _, .List) => true
+  rule hlVarsOk(At, S:KoreSort, ListItem(`kore'ElemVar`(_:KoreId, S2:KoreSort)) L)
+    => (S2 ==K S orBool domainSort(At, S2, "BOOL.Bool") orBool domainSort(At, S2, "INT.Int")) andBool hlVarsOk(At, S, L)
+  rule hlVarsOk(_, _, ListItem(_) _) => false [owise]
+  rule hlRhos(_, _, .List) => ListItem(.Map)
+  rule hlRhos(At, S:KoreSort, ListItem(V) L) => hbExtend(V, hlDomOf(At, S, V), hlRhos(At, S, L))
+  rule hlDomOf(At, S:KoreSort, `kore'ElemVar`(X:KoreId, S2:KoreSort))
+    => #if S2 ==K S #then hlLists(hlItems(At)) #else hbDomOf(At, `kore'ElemVar`(X, S2)) #fi
+  rule hlDomOf(_, _, _) => .List [owise]
+  rule hlLists(.List) => ListItem(hSeq(.List))
+  rule hlLists(ListItem(W) L) => hlLists(L) ListItem(hSeq(ListItem(W)))
+  // KItem's items read: at a domain sort, two of its elements (kk:t405-hook-attribute (D)); at
+  // another sort none is assumed, and the variable is read at the empty list alone.
+  rule hlItems(At) => #if domainSort(At, kitemSort(), "INT.Int") #then ListItem(hInt(0)) ListItem(hInt(1))
+                      #else #if domainSort(At, kitemSort(), "BOOL.Bool") #then ListItem(hBool(true)) ListItem(hBool(false))
+                      #else .List #fi #fi
 
   // ================================================================ 10. the tickets of a construct not read (H0b)
   //

@@ -5053,9 +5053,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, ccKeep(hbKeep(Eq, .Map, At, Sy), At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, .Map, At, Sy), At, Sy), .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
@@ -5129,6 +5129,14 @@ misunderstanding = "a sentence of a collection concatenation's associativity sha
   replace = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
                                    `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
     => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+
+[[mutation]]
+id = "t34-list-values-order-free-taken"
+misunderstanding = "two list values read inside a LIST hook's own sentence (HOOKEQ4: hbList's values) are taken as one list wherever they have the same items, whatever their order and however often each is written, as two sets would be, against kk:t34-collection-values [ruling] (an item may occur more than once and the order counts: ListItem(1) ListItem(2) and ListItem(2) ListItem(1) are two lists) and [ruling.kore] (2)(c) (two lists are one exactly where they have the same items in the same order); a sentence equating two such lists is then true of the hooks and dropped, though it states two values of one application and leaves the text no model (kk:t340-hook-eq-values, settled, no-model). The edit is at the labelled rule t34-hook-eq-list-values (kore.k, section 9). native/controls/c4330-hookeq4-t34-list-ground-permuted kills it: concat(elem(1), elem(2)) = concat(elem(2), elem(1)), kore.k nomodel(kk:t340-hook-eq-values), the mutant the final b(1, elem(2)) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(A ==K B)'''
+  replace = '''rule [t34-hook-eq-list-values]: hbAtBy(hBool(true), hSeq(A:List), hSeq(B:List)) => hbSame(list2Set(A) ==K list2Set(B))'''
 
 # hook-eq-coll-map-unread-taken is retired by construction with hook-eq-coll-order-ticket-kept
 #   (AUDIT3; the argument is written above, at that mutant's place).

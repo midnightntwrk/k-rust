@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4330-hookeq4-t34-list-ground-permuted.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1622-hookeqc2-t34-list-assoc-permuted-kept's, its one sentence replaced by the ground
+#   equality \equals(concat(elem(1), elem(2)), concat(elem(2), elem(1))). KItem declared with
+#   hook{}("INT.Int"); T with hook{}("LIST.List"), its element symbol elem declared at (KItem); unit, elem
+#   and concat by their LIST hooks, at () : T, (KItem) : T and (T, T) : T, which pass
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test; a at T and b at (KItem, T); their one-value,
+#   no-confusion, apart and no-junk axioms; the rewrite axiom a(concat(elem(X), F)) => b(X, F). The start is
+#   a(concat(elem(1), elem(2))). No name is read.
+#   The values. By the hook attributes, T's elements are the finite sequences of KItem's elements, elem the
+#   one of one item and concat their concatenation (kk:t405-hook-attribute A and D;
+#   kk:t34-collection-values [ruling], reason (3), [ruling.kore] (2)-(3)); 1 and 2 are two integers
+#   (kk:t405-hook-attribute [ruling.kore] (3)).
+#   The sentence. The hooks give its left side the list 1, 2 and its right side the list 2, 1: two lists,
+#   since the order counts (kk:t34-collection-values [ruling]: ListItem(1) ListItem(2) and ListItem(2)
+#   ListItem(1) are two lists; [ruling.kore] (2)(c): the same items in the same order). A function
+#   application has at most one value, so the text states two values of one application of concat and has
+#   no model (kk:t340-hook-eq-values, settled, form no-model; kk:t193-hook-eq-user (3)).
+#   The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
+#   kore.k reads the ground sentence by the hooks (hbKeep, section 9, HOOKEQ4: hbList's values, compared
+#   item by item in order, rule t34-hook-eq-list-values) and finds it false.
+#   What this control kills. t34-list-values-order-free-taken (MUTATIONS.toml) compares two lists by their
+#   items whatever the order, so the sentence holds, is dropped, and the run goes on to b(1, elem(2)) where
+#   the text has no model.
+
+[inputs]
+DEF = { "$file" = "c4330-hookeq4-t34-list-ground-permuted.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4330-HOOKEQ4-T34-LIST-GROUND-PERMUTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]
