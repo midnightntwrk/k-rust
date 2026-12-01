@@ -2365,8 +2365,8 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 
 # c1-collection-value-operand-unread is retired by construction (AUDIT10, 2026-12-02, in the form of
 #   t481-least-fixpoint-taken's retirement; a8 held it pending AUDIT12's reading of decVal's rules and
-#   of worseEv's six other callers, (iii) and (iv) below; still pending on the two points (iv) names as
-#   not read). Its one edit turned decVal's rule for a
+#   of worseEv's six other callers, (iii) and (iv) below; AUDIT13 closed (iv)'s point (b), (v) below;
+#   still pending on (iv)'s point (a) alone). Its one edit turned decVal's rule for a
 #   collection operand whose value is a collection term (kore.k section 12: dec(K, Cx, Sg, Stk, Th, V)
 #   where collTermAt(K, Cx, V)) into decStop(evStop(unsupported(ticketCollArg()))), and its only
 #   kill, native/controls/c249-collslice-list-step, was the end b(k(2), 2) against that ticket.
@@ -2448,7 +2448,25 @@ misunderstanding = "kk:t356-list-off-range's reading rest is taken: K's text sta
 #   decItems (lookupBy, listBy, inBy, ...) can give a rank-6 evNoModelAt whose id Set is not Y's
 #   (a fork's noModelEndAt union, classesAt, holding t340 beside another id): there kore.k's union
 #   and the mutant's Y would differ by ids, a kill (a8: a different id Set is a different value),
-#   and the mutant would then need a faithful edit and a measurement. If neither is reachable, on
+#   and the mutant would then need a faithful edit and a measurement.
+#   (v) Point (b) is unreachable (AUDIT13, 2026-12-02, read and measured). A rank-6 evNoModelAt holds
+#   kk:t340-hook-eq-values (textAloneIds is that id alone), and the one rule that produces it in a run,
+#   [t340-hook-eq-false-no-model] (hbFalseBy at hookApp, reading cxEqs and cxEqualities of the run's
+#   Cx), is never met: the run starts only through groundChecked's modelOf(convCtx(ctxOf(..))), whose
+#   chain passes hookTextBy(hbFalseText(Cx)) before the start is read, and hbFalseText visits every
+#   declared symbol's lists in the same E and Q (ctxSens is the one ectx builder; convCtx keeps E and
+#   Q; rmFactsCx's maps are empty), so a hookEqFalse list hookApp could meet answers
+#   nomodel(kk:t340-hook-eq-values) first. classesAt's and narrowEnd's unions hold only ids a run
+#   produced, so no Set of rank 6 arises in a run either. Measured: the text composing c249's list
+#   step, c129's t409 fork and c2205's false or sentence (a(X) => c(f(get(X, 1)), or(false, false)),
+#   scratch control AUDIT13/c4350-held) answers nomodel(kk:t340-hook-eq-values) before any step, under
+#   kore.k and under the faithful edit (decVal(K, Cx, _, _, _, vals(ListItem(V))) =>
+#   decStop(evStop(unsupported(ticketCollArg()))) requires collTermAt(K, Cx, V), which compiles under
+#   -w all; c249 answers KK-WAVE0-S2-COLL-ARG there), krust 48414cea98 krun and answer.ts. So a sibling
+#   of rank >= 6 in a run is an evNeeds fork only, and the case (ii) leaves is kore.k's D at decNone or
+#   at decStop of an evNeeds beside a sibling fork. Point (a) closes it (D is decItems or a stop of
+#   rank <= 5); without (a), the fork order argument of (iv) would have to be read through branch,
+#   endsOf and narrowEnd for a fork the mutant makes and kore.k does not. If (a) holds, on
 #   every input the mutant agrees with kore.k or answers a ticket: it never gives a value or a no
 #   model kore.k does not, and no value can kill it (a8's OVERASK ruling). It named no reading: the
 #   term denotes the collection of its items whatever names it (kk:t34-collection-values), and an
