@@ -5559,7 +5559,7 @@ module KORE-NATIVE
   syntax KItem ::= hookTextBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookTextBy)]
                  | hookVoidBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookVoidBy)]
   rule <k> hookTextBy(true, Cx, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(hookEqValues()) |Set hbVoidIds(hbVoidText(Cx))) </answer>
+       <answer> _ => nomodel(SetItem(hookEqValues()) |Set hbVoidIds(hbVoidText(Cx)) |Set hbDivIds(hbDivText(Cx))) </answer>
   rule <k> hookTextBy(false, Cx, S:KoreSort, P:KorePattern) => hookVoidBy(hbVoidText(Cx), Cx, S, P) </k>
   // Then a hook's own sentence that hbKeep or hlKeep (section 9, HOOKEQSET) decides false where one
   // side has no value and the other one, such as _Set_(K, K) = K at K a set of one item: the text has
@@ -5569,9 +5569,19 @@ module KORE-NATIVE
   // context's (the hookEqVoid markers); it reads no rule. When the whole-text checks answer the union
   // of every check that holds (WHOLEUNION), this check is one of them: hbVoidText(Cx) with
   // setOverlapEntry().
-  rule [t35-hook-eq-void-text-nomodel]: <k> hookVoidBy(true, _, _, _) => .K </k>
-       <answer> _ => nomodel(SetItem(setOverlapEntry())) </answer>
-  rule <k> hookVoidBy(false, Cx, S:KoreSort, P:KorePattern) => arrayMapsBy(t764NoModel(cxFa(Cx)), Cx, S, P) </k>
+  rule [t35-hook-eq-void-text-nomodel]: <k> hookVoidBy(true, Cx, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem(setOverlapEntry()) |Set hbDivIds(hbDivText(Cx))) </answer>
+  rule <k> hookVoidBy(false, Cx, S:KoreSort, P:KorePattern) => hookDivBy(hbDivText(Cx), Cx, S, P) </k>
+  // Then a hook's own sentence that hbKeep decides false where one side is a division at a zero
+  // divisor and the other an integer (HOOKSUP2): such as quot(X, Y) = X at Y = 0. The text has no
+  // model by kk:t31-int-division's absence at B = 0 (the sentence states an integer equal to what
+  // denotes none), whatever the run applies, and the answer is nomodel before the start is read, as
+  // t340's and t35's (hookTextBy, hookVoidBy, whose answers carry this id beside theirs where both
+  // hold). The decision is the context's (the hookEqDiv markers); it reads no rule.
+  syntax KItem ::= hookDivBy(Bool, Ctx, KoreSort, KorePattern) [symbol(hookDivBy)]
+  rule [t31-hook-eq-div-text-nomodel]: <k> hookDivBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(SetItem(intDivEntry())) </answer>
+  rule <k> hookDivBy(false, Cx, S:KoreSort, P:KorePattern) => arrayMapsBy(t764NoModel(cxFa(Cx)), Cx, S, P) </k>
   // Then ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point"), which reads
   // the facts alone, as the unit law's and t770's checks do: under t764's decided rest it leaves every
   // theory its models, and the run goes on; maps (the mutation t764-maps-taken) leaves a text that
@@ -9399,16 +9409,21 @@ module KORE-NATIVE
   // valuation where the other has one is false there by kk:t35-set-concat-overlap's own no model, not
   // t340's (verdict hbVoids, marker hookEqVoid, rule t35-hook-eq-set-void-fails); a Set concatenation's
   // sentence with a variable of the Set sort is read by witness in hlKeep, as a List's is.
+  // Since HOOKSUP2 a division hook's application at a zero divisor has no value too (hDivNone), and a
+  // sentence false where it meets an integer is false by kk:t31-int-division's absence (verdict
+  // hbDivs, marker hookEqDiv, rule t31-hook-eq-int-div-zero-fails).
   // Each marker is added to F's list beside what is kept, and neither erases the other: where a symbol's
   // sentences fail both ways, both entries state the no model and both are answered (k-rust-a8's ruling
   // of 2026-12-02 06:50, the union of the entries that state it).
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // on F's list, where a hook's own sentence is false of the hook (t340)
                 | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35)
+                | "hookEqDiv"   [symbol(hookEqDiv)]     // on F's list, where one side has no value by a zero divisor and the other one (t31; HOOKSUP2)
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
                 | "hbFails" [symbol(hbFails)]   // false at a valuation: two values (t340)
                 | "hbVoids" [symbol(hbVoids)]   // false at a valuation: no value against a value (t35)
                 | "hbBoth"  [symbol(hbBoth)]    // false both ways, at two valuations or two sentences
+                | hbDivs(Bool, Bool) [symbol(hbDivs)]   // false at a valuation: no value by a zero divisor against a value (t31), and whether t340's, t35's falsity too (HOOKSUP2)
                 | "hbOpen"  [symbol(hbOpen)]
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
   syntax HbVals ::= hbVals(List)  [symbol(hbVals)]
@@ -9427,9 +9442,11 @@ module KORE-NATIVE
                 | hbSetHook(String)                   [function, total, symbol(hbSetHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVoidIn(List)                      [function, total, symbol(hbVoidIn)]
+                | hbDivIn(List)                       [function, total, symbol(hbDivIn)]
                 | hbHasMark(List, EqAx)               [function, total, symbol(hbHasMark)]
                 | hb340(HbEq)                         [function, total, symbol(hb340)]
                 | hb35(HbEq)                          [function, total, symbol(hb35)]
+                | hb31(HbEq)                          [function, total, symbol(hb31)]
                 | hbVarsOk(Map, List)                 [function, total, symbol(hbVarsOk)]
                 | hbVarsOwn(Map, List)                [function, total, symbol(hbVarsOwn)]   // the sentence's own: Bool's or Int's
   syntax Int ::= hbIntVars(Map, List) [function, total, symbol(hbIntVars)]   // how many are of a sort hooked INT.Int
@@ -9460,6 +9477,7 @@ module KORE-NATIVE
                 | hbSame(Bool)             [function, total, symbol(hbSame)]
                 | hbJoin(HbEq, HbEq)       [function, total, symbol(hbJoin)]
                 | hbJoinBy(Bool, Bool, HbEq, HbEq) [function, total, symbol(hbJoinBy)]   // false two values somewhere, no value against one somewhere
+                | hbJoinDiv(Bool, Bool, Bool, HbEq, HbEq) [function, total, symbol(hbJoinDiv)]   // t31's falsity somewhere, then as hbJoinBy
   syntax List ::= hbRhos(Map, List)            [function, total, symbol(hbRhos)]   // attributes, the variables: their valuations (hbDomOf)
                 | hbExtend(KItem, List, List)  [function, total, symbol(hbExtend)]   // the variable, its values, the valuations so far
                 | hbExtendAt(KItem, List, Map) [function, total, symbol(hbExtendAt)]
@@ -9481,6 +9499,8 @@ module KORE-NATIVE
                 | hSet(List)                          [symbol(hSet)]   // a set value: its items, each once, as written (HOOKEQSET)
                 | "hVoid"                             [symbol(hVoid)]  // an application with no value (HOOKEQSET)
                 | "hWit"                              [symbol(hWit)]   // one element of KItem's carrier, unnamed, one only with itself (HOOKEQSET)
+                | "hDivNone"                          [symbol(hDivNone)]   // an application of a division hook at a zero divisor: no value (t31; HOOKSUP2)
+                | hbIntVal(Bool, HVal)                [function, total, symbol(hbIntVal)]   // whether a division hook of intDivHook, its hookValue
                 | hsConcat(Bool, List, List)          [function, total, symbol(hsConcat)]   // whether the two sets have no item in common, their items
   syntax HbVals ::= hbTerms(Map, Map, Map, KorePatterns) [function, total, symbol(hbTerms)]
                   | hbCons(HVal, HbVals)                 [function, total, symbol(hbCons)]
@@ -9504,12 +9524,20 @@ module KORE-NATIVE
   // one's value at every pair of integers whose divisor is not 0 (the quotient by t-division or by
   // Euclidean division, and the remainder), and no value at a zero divisor. So inside a hook's own
   // sentence an application of one is read by its hook too (hookValue's rows, h2Value at divDom):
-  // an integer where the divisor is not 0, and hNoValue at 0, which no comparison of hbAtBy reads, so
-  // the sentence is open at that valuation (hbAtBy's owise) and is decided by its other valuations
-  // alone: false at one of them is a witness (kk:t340-hook-eq-values (1), (2)); holding at every one
-  // read never drops a sentence with a valuation left open. Which entry would name a no model where
-  // one side has no value at the zero divisor and the other one is not ruled here (no entry puts
-  // kk:t35-set-concat-overlap's reading there). INT.pow and INT.powmod are not here: their value at
+  // an integer where the divisor is not 0, and at 0 no value, hDivNone (rule
+  // t31-hook-eq-int-div-zero-none; HOOKSUP2). An equality holds at a valuation where its two sides
+  // denote one set of elements (\equals): where one side is a division at a zero divisor, which
+  // denotes none, and the other one an integer, which denotes one element, the sentence is false at
+  // that valuation (rule t31-hook-eq-int-div-zero-fails and its mirror). A sentence whose premise
+  // holds there (an axiom with premise \top states it at every valuation, the zero divisor
+  // included) then leaves the text no model, and the entry that states it is kk:t31-int-division
+  // itself (the absence at B = 0), not t340's two values (k-rust-a8, HOOKSUP: verdict hbDivs, marker
+  // hookEqDiv, the id beside t340's and t35's by the union where they hold too). Where the premise
+  // fails at the zero divisor (hbAtBy's hBool(false)) the sentence states nothing there; where it
+  // is not read (hNone) the valuation stays open. Both sides with no value hold there (both denote
+  // none, rule t31-hook-eq-int-div-zero-holds). A division at a zero divisor inside another
+  // application is not carried (hbCons reads no hDivNone): that valuation stays open, never decided.
+  // INT.pow and INT.powmod are not here: their value at
   // B < 0 is a registry default (powNeg), which a no model of the text must not rest on.
   rule [t31-hook-eq-int-division]: intDivHook(H) => H ==String "INT.tdiv" orBool H ==String "INT.tmod"
        orBool H ==String "INT.ediv" orBool H ==String "INT.emod"
@@ -9560,6 +9588,7 @@ module KORE-NATIVE
   rule hbSiftBy(hbFails, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K, true)
   rule hbSiftBy(hbVoids, _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(hookEqVoid), B)
   rule hbSiftBy(hbBoth, _, At, Sy, Ex, L, K, _) => hbSiftOf(At, Sy, Ex, L, K ListItem(hookEqVoid), true)
+  rule hbSiftBy(hbDivs(F, V), _, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K hbMark(V, hookEqVoid) ListItem(hookEqDiv), F orBool B)
   rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(Q), B)
   rule hbEqn(At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
     => hbEqnVs(At, Sy, Rk, F, Ts, P, Q, hbVarsIn(ListItem(P) patList(Ts) ListItem(Q), .Set, .List))
@@ -9717,6 +9746,14 @@ module KORE-NATIVE
   // Both sides with no value: both denote the empty set, so the equality holds there, and the sentence
   // states nothing at that valuation (the premise of t35 (3)'s failure, a value on one side, is not met).
   rule [t35-hook-eq-set-void-holds]: hbAtBy(hBool(true), hVoid, hVoid) => hbHolds
+  // A division at a zero divisor against an integer (HOOKSUP2): the one side denotes none
+  // (kk:t31-int-division, settled: at B = 0 none of the four has a value), the other one element, so
+  // the equality is false at that valuation; the text has no model by t31's own statement of the
+  // absence (k-rust-a8's ruling for c3950), not by two values of one application (t340).
+  rule [t31-hook-eq-int-div-zero-fails]: hbAtBy(hBool(true), hDivNone, hInt(_)) => hbDivs(false, false)
+  rule [t31-hook-eq-int-div-zero-fails-right]: hbAtBy(hBool(true), hInt(_), hDivNone) => hbDivs(false, false)
+  // Both sides divisions at a zero divisor: both denote none, the equality holds there.
+  rule [t31-hook-eq-int-div-zero-holds]: hbAtBy(hBool(true), hDivNone, hDivNone) => hbHolds
   rule hbAtBy(_, _, _) => hbOpen [owise]
   // The sentence under its number (KDRANKBOOL; kk:t12-eq-priority-owise [ruling.kore], the
   // priority restriction of equations): an equation axiom of number p enters the theory with the
@@ -9805,8 +9842,11 @@ module KORE-NATIVE
   rule hbSame(true) => hbHolds
   rule [t340-hook-eq-false]: hbSame(false) => hbFails
   // Two verdicts joined: false where either is, with each kind of falsity either shows (t340's two
-  // values, t35's no value against a value: the union, HOOKEQSET); else open where either is open.
-  rule hbJoin(A, B) => hbJoinBy(hb340(A) orBool hb340(B), hb35(A) orBool hb35(B), A, B)
+  // values, t35's no value against a value: the union, HOOKEQSET; t31's no value at a zero divisor
+  // against a value, HOOKSUP2); else open where either is open.
+  rule hbJoin(A, B) => hbJoinDiv(hb31(A) orBool hb31(B), hb340(A) orBool hb340(B), hb35(A) orBool hb35(B), A, B)
+  rule hbJoinDiv(true, F, V, _, _) => hbDivs(F, V)
+  rule hbJoinDiv(false, F, V, A, B) => hbJoinBy(F, V, A, B)
   rule hbJoinBy(true, true, _, _) => hbBoth
   rule hbJoinBy(true, false, _, _) => hbFails
   rule hbJoinBy(false, true, _, _) => hbVoids
@@ -9822,6 +9862,10 @@ module KORE-NATIVE
   rule hb35(hbFails) => false
   rule hb35(hbHolds) => false
   rule hb35(hbOpen) => false
+  rule hb340(hbDivs(F, _)) => F
+  rule hb35(hbDivs(_, V)) => V
+  rule hb31(hbDivs(_, _)) => true
+  rule hb31(_) => false [owise]
   rule hbTerm(_, _, Rho, `kore'ElemVar`(X:KoreId, S:KoreSort)) => hbVar(Rho, `kore'ElemVar`(X, S))
   rule hbTerm(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hbLit(litOf(At, S, L))
   rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(hbHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
@@ -9836,7 +9880,11 @@ module KORE-NATIVE
   rule hbLit(_) => hNone [owise]
   rule hbApp(true, H, hbVals(L)) => hbAppBy(hbListHook(H) orBool hbSetHook(H), H, L)
   rule hbApp(_, _, _) => hNone [owise]
-  rule hbAppBy(false, H, L) => hookValue(H, L)
+  rule hbAppBy(false, H, L) => hbIntVal(intDivHook(H), hookValue(H, L))
+  // A division hook's no value (divDom's h2None at a zero divisor) is kk:t31-int-division's stated
+  // absence (HOOKSUP2): hDivNone, which hbAtBy reads (rule t31-hook-eq-int-div-zero-fails).
+  rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValue) => hDivNone
+  rule hbIntVal(_, V) => V [owise]
   rule hbAppBy(true, H, L) => hbList(H, L)
   // A list value (HOOKEQ4): hSeq(L), L its items in order, each an integer or a Boolean read
   // (hInt, hBool: KItem's own domain, the element's argument sort at libSig). kk:t34-collection-values
@@ -9916,6 +9964,22 @@ module KORE-NATIVE
   rule hbVoidAny(E, ListItem(_) Ks) => hbVoidAny(E, Ks) [owise]
   rule hbVoidIds(true) => SetItem(setOverlapEntry())
   rule hbVoidIds(false) => .Set
+  // The same of a sentence false where one side is a division at a zero divisor and the other an
+  // integer (hookEqDiv; HOOKSUP2): the text has no model by kk:t31-int-division's absence at B = 0,
+  // answered before the start is read (hookDivBy, section 5), its id beside t340's and t35's where
+  // they hold (hbDivIds; the union, k-rust-a8 2026-12-02 06:50).
+  syntax Bool ::= hbDivText(Ctx)      [function, total, symbol(hbDivText)]
+                | hbDivAny(Map, List) [function, total, symbol(hbDivAny)]
+  syntax Set ::= hbDivIds(Bool) [function, total, symbol(hbDivIds)]
+  syntax String ::= intDivEntry() [function, total, symbol(intDivEntry)]
+  rule intDivEntry() => "kk:t31-int-division"
+  rule hbDivIn(L) => hbHasMark(L, hookEqDiv)
+  rule [t31-hook-eq-div-text]: hbDivText(ectx(Fa, E, Q, _, _)) => hbDivAny(E, symIds(cxAtOf(Fa))) orBool hbDivAny(Q, symIds(cxAtOf(Fa)))
+  rule hbDivAny(_, .List) => false
+  rule hbDivAny(E, ListItem(F:KoreSymbolId) Ks) => hbDivIn(eqsAt(E, F)) orBool hbDivAny(E, Ks)
+  rule hbDivAny(E, ListItem(_) Ks) => hbDivAny(E, Ks) [owise]
+  rule hbDivIds(true) => SetItem(intDivEntry())
+  rule hbDivIds(false) => .Set
   rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(SetItem(hookEqValues()))
   rule hbFalseBy(false, E) => E
 
@@ -10090,6 +10154,7 @@ module KORE-NATIVE
   rule [t340-hook-eq-list-witness]: hlSet(hbFails, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqFalse) ]
   rule [t35-hook-eq-set-witness-void]: hlSet(hbVoids, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqVoid) ]
   rule hlSet(hbBoth, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqFalse) ListItem(hookEqVoid) ]
+  rule hlSet(hbDivs(B, V), E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) hbMark(B, hookEqFalse) hbMark(V, hookEqVoid) ListItem(hookEqDiv) ]
   rule hlSet(hbHolds, E, _) => E
   rule hlSet(hbOpen, E, _) => E
   rule hlNoIn(_, _, _, _, .List) => hbHolds
@@ -10099,6 +10164,7 @@ module KORE-NATIVE
   rule hlNo(hbFails) => hbFails
   rule hlNo(hbVoids) => hbVoids
   rule hlNo(hbBoth) => hbBoth
+  rule hlNo(hbDivs(B, V)) => hbDivs(B, V)
   rule hlNo(hbHolds) => hbHolds
   rule hlNo(hbOpen) => hbHolds
   rule hlEqn(At, Sy, Rk, S:KoreSort, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
