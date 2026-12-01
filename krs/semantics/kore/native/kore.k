@@ -3549,7 +3549,8 @@ module KORE-NATIVE
   // \equals{S, R}(A, B) it denotes (eqBody, section "axiom kinds", READAND), so it is of the first
   // form: c1339's p, \and(\equals(j(a), j(b)), \top), marks j.
   // Not read (a gap, on the unsound side): an \equals under another connective (a \forall below
-  // the top-level prefix, an \and whose first operand is no \equals, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
+  // the top-level prefix, an \and whose first operand is no \equals and whose other is no \top
+  // (\and(φ, \top) is φ, rule [t493-unless-equated-and-top-body], UNREADEQ2), \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
   // relation is the step's, not equality; section "axiom kinds"). The functional axiom
   // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
   // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
@@ -3576,6 +3577,15 @@ module KORE-NATIVE
     => equatedHead(A)
   rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
     => equatedHead(A)
+  // UNREADEQ2 (k-rust-a8's ruling (iii) of 2026-12-02): a body \and{S}(φ, \top{S}()) (\top first, or
+  // nested) states what φ states (closedSen, section 6, rule [unreadeq2-and-top-body]), so it is
+  // read wherever φ is: \and(\implies(P, \equals(A, B)), \top) marks A's head as the \implies form
+  // does. The \and whose first operand is the \equals stays [t493-unless-equated-and]'s.
+  syntax Bool ::= firstIsEquality(KorePatterns) [function, total, symbol(firstIsEquality)]
+  rule firstIsEquality(`kore'Patterns`(P:KorePattern, _:KorePatterns)) => isEquality(P)
+  rule firstIsEquality(_) => false [owise]
+  rule [t493-unless-equated-and-top-body]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => equatedBy(closedSen(\and { S } ( Ps )))
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule equatedBy(_) => .Set [owise]
   rule equatedHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(equatedSym(F))
   rule [t493-unless-equated-and-top]: equatedHead(\and { S:KoreSort } ( Ps:KorePatterns )) => equatedHead(andTop(\and { S } ( Ps )))
@@ -7439,7 +7449,11 @@ module KORE-NATIVE
   // The application f(T1..Tn) may be written \and{S}(f(T1..Tn), \top{S}()), as kompile writes an
   // equation's right side: it denotes what f(T1..Tn) does, and is read so (addEquality through
   // andTop, READAND); a body \and{R}(\equals{S, R}(A, B), \top{R}()) is the bare form (eqBody, at
-  // classify). The left side of the \implies form is read as written, t12's key (eqDefines).
+  // classify). The left side of the \implies form is read as written, t12's key (eqDefines); a
+  // left side \and(t, \top) is no equation axiom's and is held as AUDIT4's form (rule
+  // [unreadeq2-left-and-top-equality], UNREADEQ2), as is a sentence behind a top-level \forall
+  // prefix or an \and with \top (closedSen, rules [unreadeq2-closure-equality-forall] and
+  // [unreadeq2-closure-equality-and]).
   // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
   // application is read as an equation's premise and right side are, and it has no number. No
   // simplification axiom is one.
@@ -7456,18 +7470,78 @@ module KORE-NATIVE
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, Sy, At, E)
     => equalitiesOf(L, I +Int 1, Sy, At, ctorEquality(#if eqDefines(A, At) #then E #else addEquality(E, At, I, P, B, A, As, R) #fi, Sy, At, I, P, A, B, As))
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool leftAndTop(A)
+  // UNREADEQ2 (k-rust-a8's ruling (ii) of 2026-12-02, with AUDIT4): a left side written
+  // \and{S}(t, \top{S}()) under \implies is t (andTop, section "axiom kinds", READAND: \top{S} is the
+  // whole carrier, so the conjunction denotes what t does), so the sentence states what
+  // \implies(P, \equals(t, B)) states and is read wherever t is read there. It is no equation axiom:
+  // kk:t12-eq-priority-owise [ruling.kore] keys one on its written form, the application f(T1..Tn)
+  // the first operand of \equals ("No other axiom is one, whatever it states"), so eqsOf takes none
+  // of these and eqDefines does not reach it; by t12's 3rd bullet it is a sentence of the theory as
+  // written, with no number. So it is held as AUDIT4's form is (impEquality): an equality of each
+  // operand's function symbol where the operand applies one, under P, t's included, and a
+  // constructor equation of t's head (ctorEquality reads andTop(A) already). Before UNREADEQ2 the
+  // rule above held B's side only, and readAxiom counted the sentence read only where B applies a
+  // function symbol (then t's side was dropped with no ticket). The alternative, the form unread
+  // (mutation unreadeq2-left-and-top-unread, an edit of rule [unreadeq2-left-and-top]), is kore.k
+  // before it; native/controls/c4146-unreadeq2-left-and-top-premise kills it by value.
+  rule [unreadeq2-left-and-top-equality]: equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, Sy, At, E)
+    => equalitiesOf(L, I +Int 1, Sy, At, impEquality(\equals { S1 , S2 } ( A , B ), Sy, At, I, P, As, R, E))
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool leftAndTop(A)
+  syntax Bool ::= leftAndTop(KorePattern) [function, total, symbol(leftAndTop)]
+  rule [unreadeq2-left-and-top]: leftAndTop(\and { S:KoreSort } ( Ps:KorePatterns )) => andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule leftAndTop(_) => false [owise]
+  // UNREADEQ2 (k-rust-a8's rulings (i) and (iii) of 2026-12-02, with AUDIT4): a sentence written
+  // behind a top-level \forall prefix, or as \and{S}(φ, \top{S}()) (\top first, or nested), is the
+  // sentence φ (closedSen).
+  //   - (i) An axiom holds in a model exactly where its pattern denotes the whole carrier at every
+  //     valuation, and \forall X. φ denotes the whole carrier exactly where φ does at every value of
+  //     X (\forall is the meet over X's values; introduction-to-matching-logic.tex:767-786): the
+  //     prefix writes out the universal closure every axiom carries, so \forall X. φ states what φ
+  //     states (rule [unreadeq2-forall-closure]; nested prefixes alike).
+  //   - (iii) \top{S} is the whole carrier, so \and{S}(φ, \top{S}()) holds exactly where φ does
+  //     (introduction-to-matching-logic.tex:732-736; andTop, READAND), and a body so written states
+  //     what φ states (rule [unreadeq2-and-top-body]). A body \and(\equals(..), \top) is held bare at
+  //     classify already (eqBody); this reaches the others, \and(\implies(P, φ), \top) among them.
+  // So equalitiesOf, readAxiom and ctorEqShape read such a sentence wherever they read φ, with one
+  // difference that is t12's: no such sentence is an equation axiom (kk:t12-eq-priority-owise
+  // [ruling.kore] keys one on its written form \implies{R}(P, \equals{S,R}(f(T1..Tn), Q)): "No other
+  // axiom is one, whatever it states"), so eqsOf takes none, and where φ is \implies(P, \equals(A,
+  // B)) (or AUDIT4's \implies(P, \and(\equals(A, B), \top))) it is held as AUDIT4's form is
+  // (impEquality: an equality of each operand's function symbol under P, f's left side included,
+  // and a constructor equation of A's head), never dropped as eqDefines drops an equation axiom's
+  // left side. Where φ is a bare \equals it is held as the bare form (bareEquality, ctorEquality).
+  // Every other φ stays unread, as written (GP-7: \not, \in, \or and \ceil over f stay on the
+  // ticket, k-rust-a8's ruling (3) of 2026-12-02). The written constructor equation under
+  // \forall X. \implies(\equals(X, C), \equals(A, B)) (READCTOR, c1754) is one instance: held as
+  // before (ctorEquality under the premise \equals(X, C); addEquality holds nothing of constructor
+  // operands). The alternatives, each form unread (mutations unreadeq2-forall-closure-unread and
+  // unreadeq2-and-top-body-unread, edits of the two labelled rules), are killed by value at
+  // native/controls/c4145-unreadeq2-forall-closure-premise and c4147-unreadeq2-and-top-body-premise.
+  syntax KorePattern ::= closedSen(KorePattern) [function, total, symbol(closedSen)]
+  rule [unreadeq2-forall-closure]: closedSen(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => closedSen(P)
+  rule [unreadeq2-and-top-body]: closedSen(\and { S:KoreSort } ( Ps:KorePatterns )) => closedSen(andTop(\and { S } ( Ps )))
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule closedSen(P:KorePattern) => P [owise]
+  rule [unreadeq2-closure-equality-forall]: equalitiesOf(ListItem(stated(_, \forall { T:KoreSort } ( X:KoreElemVar , Q:KorePattern ), As)) L, I, Sy, At, E)
+    => equalitiesOf(L, I +Int 1, Sy, At, closedEquality(closedSen(\forall { T } ( X , Q )), Sy, At, I, As, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
-  rule equalitiesOf(ListItem(stated(_, \forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { S:KoreSort , R:KoreSort } ( X , C:KorePattern ) ,
-                      \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), As)) L, I, Sy, At, E)
-    => equalitiesOf(L, I +Int 1, Sy, At, ctorEquality(E, Sy, At, I, \equals { S , R } ( X , C ), A, B, As))
+  rule [unreadeq2-closure-equality-and]: equalitiesOf(ListItem(stated(_, \and { S:KoreSort } ( Ps:KorePatterns ), As)) L, I, Sy, At, E)
+    => equalitiesOf(L, I +Int 1, Sy, At, closedEquality(closedSen(\and { S } ( Ps )), Sy, At, I, As, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  syntax Map ::= closedEquality(KorePattern, Map, Map, Int, List, Map) [function, total, symbol(closedEquality)]   // φ, symbols, attributes, the place, ..
+  rule closedEquality(\equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), Sy, At, I, As, E)
+    => ctorEquality(bareEquality(ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), As), At, I, A, B, As, R, E), Sy, At, I, \and { R } ( .KorePatterns ), A, B, As)
+  rule closedEquality(\implies { R:KoreSort } ( P:KorePattern , Q:KorePattern ), Sy, At, I, As, E)
+    => impEquality(impBody(Q), Sy, At, I, P, As, R, E)
+  rule closedEquality(_, _, _, _, _, E) => E [owise]
   // AUDIT4 (k-rust-a8's ruling of 2026-12-02): a conclusion written \and{R}(\equals{S, R}(A, B),
   // \top{R}()) (or with \top first, or nested) is the equality \equals{S, R}(A, B) it denotes
   // (andTop, section "axiom kinds", READAND: \top{R} is the whole carrier, so the conjunction holds
   // exactly where the \equals does). These readers read what a sentence says, so they read
   // \implies{R}(P, \and{R}(\equals(A, B), \top{R}())) wherever they read \implies{R}(P, \equals(A,
-  // B)), and so under the \forall prefix of the third form (impBody; readAxiom and ctorEqShape
-  // below read the same forms). Such an \implies is no equation axiom: kk:t12-eq-priority-owise
+  // B)), and so behind a top-level \forall prefix or an \and with \top (closedEquality above,
+  // UNREADEQ2; readAxiom and ctorEqShape below read the same forms). Such an \implies is no equation axiom: kk:t12-eq-priority-owise
   // [ruling.kore] keys an equation axiom on its written form \implies{R}(P, \equals{S, R}(f(..),
   // Q)) ("No other axiom is one, whatever it states"), so eqsOf takes none of them, and t12's
   // 3rd bullet makes it a sentence of the theory as written, with no number. So it is held as the
@@ -7480,13 +7554,14 @@ module KORE-NATIVE
   // identifies one written sentence (eqsOf by t12; the errata at kk:t100-ctor-unit (4)(a);
   // T400CHECK's kompile functional axiom). The alternative, these forms unread (mutation
   // audit4-implies-and-top-unread, an edit of rule [audit4-implies-and-top]), is kore.k before
-  // AUDIT4.
+  // AUDIT4. It is killed by value where a constructor equation's premise evaluates an application
+  // at which the form's sentence and an equation state apart values, so that the premise meets a
+  // no model (native/controls/c4148-unreadeq2-audit4-premise-no-model: read, no model; unread, the
+  // premise's ticket is a verdict with no value and the constructor's term stands and is final,
+  // rule [t12-ctor-equation-undecided]).
   rule [audit4-equality-implies-and-top]: equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ), As)) L, I, Sy, At, E)
     => equalitiesOf(L, I +Int 1, Sy, At, impEquality(impBody(\and { S } ( Ps )), Sy, At, I, P, As, R, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool isEquality(impBody(\and { S } ( Ps )))
-  rule [audit4-equality-forall-and-top]: equalitiesOf(ListItem(stated(Vs:KoreSortVars, \forall { T:KoreSort } ( X:KoreElemVar , \implies { U:KoreSort } ( Q:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ) ), As)) L, I, Sy, At, E)
-    => equalitiesOf(ListItem(stated(Vs, \forall { T } ( X , \implies { U } ( Q , impBody(\and { S } ( Ps )) ) ), As)) L, I, Sy, At, E)
-    requires isEquality(impBody(\and { S } ( Ps )))
   rule equalitiesOf(ListItem(_) L, I, Sy, At, E) => equalitiesOf(L, I +Int 1, Sy, At, E) [owise]
   syntax KorePattern ::= impBody(KorePattern) [function, total, symbol(impBody)]
   syntax Map ::= impEquality(KorePattern, Map, Map, Int, KorePattern, List, KoreSort, Map) [function, total, symbol(impEquality)]   // the equality, symbols, attributes, the place, the premise, ..
@@ -7590,28 +7665,40 @@ module KORE-NATIVE
   // three forms; ctorEqForm is the one test of both places. An operand addEquality holds through
   // andTop (READAND) is read through it here too, so a sentence is read exactly where a reader
   // holds it: both operands of a bare equality, and the right one under \implies. The left one
-  // under \implies is read as written, as eqsOf and eqDefines read it (t12's key).
+  // under \implies is read as written, as eqsOf and eqDefines read it (t12's key), and through
+  // andTop where it is written \and(t, \top) (UNREADEQ2 (ii), leftAndTop).
+  // UNREADEQ2 (ii): a left side \and(t, \top) is read where t is (leftAndTop; equalitiesOf holds
+  // t's side through impEquality, rule [unreadeq2-left-and-top-equality]).
   rule readAxiom(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
-    => fnApp(A, At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, P, A, B)
+    => fnApp(A, At) orBool (leftAndTop(A) andBool fnApp(andTop(A), At)) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, P, A, B)
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
     => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
-  rule readAxiom(\forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { S:KoreSort , R:KoreSort } ( X , C:KorePattern ) ,
-                   \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
-    => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)   // factOf reads no \forall: no fact of this form
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), exactly where
   // equalitiesOf holds it: under \implies as the bare form is held, both operands through andTop
   // and the constructor equation under the premise P (no equation axiom holds f's left side here,
-  // so it is read where addEquality holds it); under the \forall prefix as the third form above.
+  // so it is read where addEquality holds it).
   syntax Bool ::= impRead(KorePattern, KorePattern, Map, Map) [function, total, symbol(impRead)]   // the equality, the premise, attributes, symbols
   rule readAxiom(\implies { _:KoreSort } ( P:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ), At, Sy)
     => impRead(impBody(\and { S } ( Ps )), P, At, Sy)
     requires isEquality(impBody(\and { S } ( Ps )))
-  rule readAxiom(\forall { T:KoreSort } ( X:KoreElemVar , \implies { U:KoreSort } ( Q:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ) ), At, Sy)
-    => readAxiom(\forall { T } ( X , \implies { U } ( Q , impBody(\and { S } ( Ps )) ) ), At, Sy)
-    requires isEquality(impBody(\and { S } ( Ps )))
   rule impRead(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern, At, Sy)
     => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, P, A, B)
   rule impRead(_, _, _, _) => false [owise]   // not reached: the rules above ask isEquality
+  // UNREADEQ2 (i) and (iii): a sentence behind a top-level \forall prefix or an \and with \top is
+  // read where its φ (closedSen) is, exactly as equalitiesOf holds it (closedEquality): a bare
+  // \equals as the bare form, an \implies as AUDIT4's form (impRead, both operands through andTop).
+  // Any other φ is read only where the sentence as written is a fact (factOf reads no \forall).
+  syntax Bool ::= closedRead(KorePattern, KorePattern, Map, Map) [function, total, symbol(closedRead)]   // φ, the sentence, attributes, symbols
+  rule readAxiom(\forall { T:KoreSort } ( X:KoreElemVar , Q:KorePattern ), At, Sy)
+    => closedRead(closedSen(\forall { T } ( X , Q )), \forall { T } ( X , Q ), At, Sy)
+  rule readAxiom(\and { S:KoreSort } ( Ps:KorePatterns ), At, Sy)
+    => closedRead(closedSen(\and { S } ( Ps )), \and { S } ( Ps ), At, Sy)
+  rule closedRead(\equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), _, At, Sy)
+    => readAxiom(\equals { S , R } ( A , B ), At, Sy)
+  rule closedRead(\implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ), _, At, Sy)
+    => impRead(impBody(Q), P, At, Sy)
+    requires isEquality(impBody(Q))
+  rule closedRead(_, P:KorePattern, _, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
   rule readAxiom(P:KorePattern, _, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
   rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => fnAttr(At, F)
   rule fnApp(_, _) => false [owise]
@@ -7688,17 +7775,20 @@ module KORE-NATIVE
     => ctorEqForm(Sy, At, P, A, B)
   rule ctorEqShape(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
     => ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
-  rule ctorEqShape(\forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { S:KoreSort , R:KoreSort } ( X , C:KorePattern ) ,
-                     \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ), At, Sy)
-    => ctorEqForm(Sy, At, \equals { S , R } ( X , C ), A, B)
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), as
   // equalitiesOf's ctorEquality reads it: the same form with the \equals for the conjunction.
   rule ctorEqShape(\implies { R:KoreSort } ( P:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ), At, Sy)
     => ctorEqShape(\implies { R } ( P , impBody(\and { S } ( Ps )) ), At, Sy)
     requires isEquality(impBody(\and { S } ( Ps )))
-  rule ctorEqShape(\forall { T:KoreSort } ( X:KoreElemVar , \implies { U:KoreSort } ( Q:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ) ), At, Sy)
-    => ctorEqShape(\forall { T } ( X , \implies { U } ( Q , impBody(\and { S } ( Ps )) ) ), At, Sy)
-    requires isEquality(impBody(\and { S } ( Ps )))
+  // UNREADEQ2 (i) and (iii): behind a top-level \forall prefix or an \and with \top, the shape of φ
+  // (closedSen), as equalitiesOf's closedEquality reads it; READCTOR's \forall X. \implies(\equals(X,
+  // C), \equals(A, B)) is the \implies shape above with the premise \equals(X, C).
+  rule ctorEqShape(\forall { T:KoreSort } ( X:KoreElemVar , Q:KorePattern ), At, Sy)
+    => ctorEqShape(closedSen(\forall { T } ( X , Q )), At, Sy)
+    requires closedSen(\forall { T } ( X , Q )) =/=K \forall { T } ( X , Q )
+  rule ctorEqShape(\and { S:KoreSort } ( Ps:KorePatterns ), At, Sy)
+    => ctorEqShape(closedSen(\and { S } ( Ps )), At, Sy)
+    requires closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule ctorEqShape(_, _, _) => false [owise]
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),

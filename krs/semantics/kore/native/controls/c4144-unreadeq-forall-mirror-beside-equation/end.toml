@@ -30,14 +30,17 @@ against an applying written sentence that is no equation axiom, that no set sati
 ..., or either under a premise that holds there", reason (6e); the \forall prefix is the closure
 of the axiom's own variable, so q is the mirror under the premise \equals(X, a), which holds at
 a): nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`).
-How kore.k reads q (UNREADEQ): no reader takes q's form. eqsOf takes no \forall; equalitiesOf and
-readAxiom read the \forall form only as a constructor equation (ctorEqForm), and f is no
-constructor; factOf reads no \forall. So q is a sentence kore.k does not read that applies f, and
-f(a) is covered by e. kore.k answers the construct's ticket there, KK-EQ-OFF-FORM (rule
-[unreadeq-covered-ticket]), under FLOW.toml's expectation waiver; before UNREADEQ it answered e's
-value, the finals b, against the no model (the soundness hole READAND3 found: an unread sentence
-was consulted only at an application no equation covers). The ticket path is pinned here; no
-mutant is killed here, a ticket being no kill.
+How kore.k reads q (UNREADEQ2, k-rust-a8's ruling (i) of 2026-12-02): the top-level \forall
+prefix is the axiom's universal closure, so q is read as \implies(\equals(X, a), \equals(c, f(X)))
+(closedSen, rule [unreadeq2-forall-closure]); that is no equation axiom (eqsOf keys on the written
+form, t12), so it is held as AUDIT4's form, an equality of f under the premise (closedEquality,
+impEquality), and against e's value at f(a) it is the no model of rule
+[t836-equality-against-equations]. Under UNREADEQ alone no reader took q's form (a \forall was read
+only as a constructor equation), and kore.k answered the construct's ticket KK-EQ-OFF-FORM here
+(rule [unreadeq-covered-ticket]) under a FLOW.toml expectation waiver, now gone; before UNREADEQ it
+answered e's value, the finals b, against the no model (the soundness hole READAND3 found).
+unreadeq2-forall-closure-unread (MUTATIONS.toml) answers that ticket here, no kill; it is killed by
+value at native/controls/c4145-unreadeq2-forall-closure-premise.
 '''
 
 [[end]]
