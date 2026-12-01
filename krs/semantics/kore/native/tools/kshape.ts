@@ -6,7 +6,7 @@
 //   bun native/tools/kshape.ts apply   --binding BINDING ID...
 //
 // Run from native/. BINDING is the napi binding's entry (dist/index.js) of a build that has
-// `kompileShape` with its `left` (main at FORMRW-3, 8dc4114cc6, or later); DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
+// `kompileShape` with its `left` and `readings` (main at FORMRW-5, 1f32d17cef, or later); DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
 //
 // A control's text is controls/<id>/<id>.kore (README.md, "Controls"). `kompileShape` writes the control
 // kompile writes for the same declarations: each constructor's marks (constructor, functional, injective)
@@ -29,6 +29,10 @@
 //   - `invalid`, `not-fixed-point`, `hypothesis-left`: the shaped text breaks validity(), gains more
 //     from a second kompileShape, or still takes a mark or leaves a symbol at the reference legs' step 0
 //     (beyond the symbols at a hooked sort kompileShape itself leaves, its `left`);
+//   - `takes-reading`: kompileShape's `readings` is not empty (the row lists them by catalogue
+//     id): the shaped text writes as a sentence what the text states only under a reading of its
+//     attributes (kk:t397-functional-attribute-alone#functional-axiom, the functional axiom of a
+//     symbol it leaves at a hooked sort), so it means the original only under that reading;
 //   - `multi-block`: end.toml has several [[end]] blocks (documents under other READINGS), which
 //     compare does not run.
 // compare: DIR1/<id>.out and DIR2/<id>.out are krust krun outputs (`--sort KorePattern`) of the control's
@@ -116,7 +120,7 @@ const CONTROLS = "controls";
 const textOf = (id: string) => `${CONTROLS}/${id}/${id}.kore`;
 const allIds = () => readdirSync(CONTROLS).filter((d) => existsSync(textOf(d))).sort();
 
-type Row = { id: string; status: string; reason?: string; added?: Record<string, number>; skipped?: unknown[] };
+type Row = { id: string; status: string; reason?: string; added?: Record<string, number>; skipped?: unknown[]; readings?: string[] };
 
 function classify(id: string): { row: Row; text?: string } {
   if (STARTING_LIST.has(id)) return { row: { id, status: "starting-list" } };
@@ -152,6 +156,14 @@ function classify(id: string): { row: Row; text?: string } {
   if (marked.applied.length || left.length) {
     return { row: { id, status: "hypothesis-left", reason: JSON.stringify({ applied: marked.applied, left }) } };
   }
+  // kompileShape's `readings` (FORMRW-5) are the readings of the text's attributes its additions
+  // take, by catalogue id: a symbol it leaves at a hooked sort gets the functional axiom its own
+  // functional{}() states only under kk:t397-functional-attribute-alone's default reading
+  // functional-axiom. The shaped text writes that reading as a sentence, so under t397's other
+  // reading it states an at-most the original text does not, and the control's strict end would
+  // lose t397's point; the conversion is a by-hand decision, as for `cites-t396-t397`.
+  if (!Array.isArray(conv.readings)) throw new Error("the binding's kompileShape reports no `readings`: use a build from main at FORMRW-5 (1f32d17cef) or later");
+  if (conv.readings.length > 0) return { row: { id, status: "takes-reading", readings: conv.readings } };
   // A control with several [[end]] blocks is several documents, some under READINGS other than
   // readings{}(); compare only checks the strict one, so it is left for a later pass.
   if ((end.end ?? []).length !== 1) return { row: { id, status: "multi-block" } };
@@ -161,6 +173,8 @@ function classify(id: string): { row: Row; text?: string } {
   // mark states: facts about functions, which a control may have left unwritten on purpose
   // (KK-EQ-TOTAL-ATTR's controls), so plan lists them for the argument's check. It over-lists: a
   // symbol the text already marks constructor{}() is listed too, since only added marks are seen.
+  // A candidate takes no reading (above), so no functional axiom of a symbol kompileShape leaves
+  // at a hooked sort reaches this list.
   const ctors = new Set(conv.applied.filter((a: any) => a.added === "constructor-mark").map((a: any) => a.symbol));
   const functionFacts = [...new Set(conv.applied
     .filter((a: any) => (a.added === "functional-axiom" && !ctors.has(a.symbol)) || /^(assoc|idem|unit)-axiom$/.test(a.added))
