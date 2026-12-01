@@ -5915,7 +5915,14 @@ module KORE-NATIVE
 
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, succs(Us), Q, Seen, Fs, FL) => stepped(Cx, Rs, Sg, T, Us, Q, Seen, Fs, FL) ... </k>
   rule <k> stepAt(_, _, _, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(E)) ... </k>
-    requires notBool isNeeds(E)
+    requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer())
+  // A right side whose value a collection hook or KEQUAL.ite drops a residual from (keptOf's
+  // silentAnswer, section 12): the right side is evaluated once more with the drops marked
+  // (pDropMark, dropMark, section 12), and the step goes on under each dropped residual's \ceil
+  // where markStepGo holds (rule [t423-cond-end-hook-dropped]); else silentAnswer, as before.
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepStop(E), Q, Seen, Fs, FL)
+        => markStepAt(Cx, Rs, Sg, T, stepEv(Cx, Sg [ pDropMark <- true ], Res, I), Q, Seen, Fs, FL) ... </k>
+    requires E ==K evStop(silentAnswer())
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
         => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
   // No rule of the least number I gives T a value: kk:t03-applied-rule-blocks's point, whose
@@ -7168,7 +7175,7 @@ module KORE-NATIVE
        andBool condSortKnown(stateSort(cxSy(Cx), T))
        andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
   rule dropSorted(_, _, .List) => true
-  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds, U)) andBool dropSorted(Sy, Ds, Us)
+  rule dropSorted(Sy, Ds, ListItem(U:KorePattern) Us) => residSortedAll(Sy, dropsAt(Ds markDs(U), unmark(U))) andBool dropSorted(Sy, Ds, Us)
   rule dropSorted(Sy, Ds, ListItem(_) Us) => dropSorted(Sy, Ds, Us) [owise]
   rule residSortedAll(_, .List) => true
   rule residSortedAll(Sy, ListItem(R:KorePattern) Rs) => condSortKnown(stateSort(Sy, R)) andBool residSortedAll(Sy, Rs)
@@ -7180,7 +7187,7 @@ module KORE-NATIVE
   rule dropsAt(ListItem(_) Ds, U:KorePattern) => dropsAt(Ds, U) [owise]
   rule dropSuccs(_, _, _, .List) => .List
   rule dropSuccs(Sy, Ds, conds(S:KoreSort, Ps, Ns, A:Answer), ListItem(U:KorePattern) Us)
-    => ListItem(cst(U, conds(S, dropCeils(Sy, S, dropsAt(Ds, U), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
+    => ListItem(cst(unmark(U), conds(S, dropCeils(Sy, S, dropsAt(Ds markDs(U), unmark(U)), Ps), .List, A))) dropSuccs(Sy, Ds, conds(S, Ps, Ns, A), Us)
   rule dropSuccs(Sy, Ds, C, ListItem(X) Us) => ListItem(X) dropSuccs(Sy, Ds, C, Us) [owise]
   rule dropCeils(_, _, .List, Ps) => Ps
   rule dropCeils(Sy, S:KoreSort, ListItem(R:KorePattern) Rs, Ps) => dropCeils(Sy, S, Rs, condAdd(residCeil(stateSort(Sy, R), S, R), Ps))
@@ -7199,6 +7206,50 @@ module KORE-NATIVE
         => explore(Cx, Rs, Sg, Q unseen(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us), Seen),
                    Seen |Set listSet(dropSuccs(cxSy(Cx), unknownResids(Sg, St), condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
     requires pCond in_keys(Sg)
+
+  // A residual a right side's own evaluation drops (kk:t423-unstated-fact-conditional-end (5);
+  // kk:t13-fn-no-equation's rest, the decided default; ../SCHEMA.md 2.3, CONDNF). Take
+  // go => r(size(el(f(c)))), f declared function{}() alone and c uncovered (native/controls/
+  // c790-resid-dropped-by-list-size). f(c) is a residual R of unknown definedness: in each
+  // interpretation one element or none. The right side's application size(el(R)) denotes, where R
+  // is one element, the list of one item's size 1; where R is none, el(R) denotes nothing (a symbol
+  // applied to the empty set gives the empty set), and so do size of it and r of that. So the
+  // right side denotes r(1) exactly where R has a value: the pattern \and(r(1), \ceil(R))
+  // (introduction-to-matching-logic.tex:836-845), and under kk:t03-applied-rule-blocks's decided
+  // applied-blocks go's rule applies in every model and its successors are that set: go steps to
+  // r(1) under the predicate \ceil(R), the same conditioned state section 5b writes where a match
+  // binding drops R (rule [t13-rest-dropped]). keptOf (section 12) is where a value is chosen that
+  // does not hold R: size's Int, a lookup's or choice's other key or value, KEQUAL.ite's chosen
+  // branch. The first evaluation answers silentAnswer there; the right side is evaluated again with
+  // pDropMark in the readings, under which keptIn gives the value V marked with the residuals it
+  // drops, dropMark(V, Ds), a pattern denoting V where each of Ds has a value: an application above
+  // it holds it as an argument (a constructor) or reads it as no one-value value (valuesIn, match:
+  // silentAnswer, as at the first evaluation), and keptOf's checks see the marked residuals as held
+  // (heldIn, unknownResids), so no route drops a mark without a mark. Each successor U is then its
+  // unmarked term under the \ceil of each residual marked in it or held by T that the unmarked term
+  // does not hold (dropsAt; one that it still holds carries its definedness pointwise), written by
+  // section 5b's droppedAt. Under undefined-rhs-does-not-block go is also final where R has none
+  // (go under \not(\ceil(R))), which this does not write: silentAnswer stands there
+  // (markStepGo's pBlocks).
+  syntax KItem ::= markStepAt(Ctx, List, Map, KorePattern, StepEv, List, Set, Set, List) [symbol(markStepAt)]
+  syntax Bool ::= markStepGo(Ctx, Map, KorePattern, StepEv)   [function, total, symbol(markStepGo)]
+                | markStated(Ctx, Map, KorePattern, List)     [function, total, symbol(markStated)]
+  syntax List ::= succsOf(StepEv)                             [function, total, symbol(succsOf)]
+  rule succsOf(succs(Us)) => Us
+  rule succsOf(_) => .List [owise]
+  rule markStepGo(Cx, Sg, T:KorePattern, succs(Us)) => markStated(Cx, Sg, T, Us)
+  rule markStepGo(_, _, _, _) => false [owise]
+  rule markStated(Cx, Sg, T:KorePattern, Us)
+    => (Sg[pBlocks] orDefault blocksDefault()) ==K true
+       andBool marksIn(Us)
+       andBool stepValuesWhy(cxFa(Cx), Sg, ListItem(T) unmarkList(Us)) ==K noWhy
+       andBool condSortKnown(stateSort(cxSy(Cx), T))
+       andBool dropSorted(cxSy(Cx), unknownResids(Sg, T), Us)
+  rule [t423-cond-end-hook-dropped]: <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, Q, Seen, Fs, FL)
+        => droppedAt(stateSort(cxSy(Cx), St), Cx, Rs, Sg, St, succsOf(E), Q, Seen, Fs, FL) ... </k>
+    requires markStepGo(Cx, Sg, St, E)
+  rule <k> markStepAt(Cx, _, Sg, St:KorePattern, E, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
+    requires notBool markStepGo(Cx, Sg, St, E)
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
@@ -15323,6 +15374,63 @@ module KORE-NATIVE
                  | evResids(Map, EvRes)                              [function, total, symbol(evResids)]
   rule keptOf(Ds, vals(ListItem(V:KorePattern))) => #if allHeldIn(Ds, V) #then vals(ListItem(V)) #else evStop(silentAnswer()) #fi
   rule keptOf(_, E) => E [owise]
+  // keptIn: keptOf where the run asks it, else, under pDropMark (a right side evaluated again at a
+  // step, section 5b, rule [t423-cond-end-hook-dropped]), the value marked with the residuals it
+  // does not hold, dropMark(V, Ds): a pattern that denotes V where each of Ds has a value and
+  // nothing elsewhere, as the application does. The mark is read where a value's residuals are read
+  // (unknownResids: the marked residuals; heldIn: they are held, the marked pattern denoting nothing
+  // where one does), and as no value of known one-valuedness elsewhere (valuesIn, match:
+  // silentAnswer, the first evaluation's answer); a step's successor is unmarked before it is a
+  // state (unmark, markDs: dropSuccs, dropSorted). pDropMark is in the readings of that evaluation
+  // alone, never in a run's.
+  syntax Param ::= "pDropMark" [symbol(pDropMark)]
+  syntax KorePattern ::= dropMark(KorePattern, List) [symbol(dropMark)]
+  syntax EvRes ::= keptIn(Map, List, EvRes) [function, total, symbol(keptIn)]
+  rule keptIn(Sg, Ds, E) => keptOf(Ds, E) requires notBool pDropMark in_keys(Sg)
+  rule [t423-drop-mark]: keptIn(Sg, Ds, vals(ListItem(V:KorePattern))) => vals(ListItem(dropMark(V, dropsAt(Ds, V))))
+    requires pDropMark in_keys(Sg) andBool notBool allHeldIn(Ds, V)
+  rule keptIn(Sg, Ds, vals(ListItem(V:KorePattern))) => vals(ListItem(V))
+    requires pDropMark in_keys(Sg) andBool allHeldIn(Ds, V)
+  rule keptIn(Sg, _, E) => E requires pDropMark in_keys(Sg) andBool notBool isOneVal(E)
+  syntax Bool ::= isOneVal(EvRes) [function, total, symbol(isOneVal)]
+  rule isOneVal(vals(ListItem(_:KorePattern))) => true
+  rule isOneVal(_) => false [owise]
+  rule heldIn(R:KorePattern, dropMark(V:KorePattern, Ds)) => inDs(R, Ds) orBool heldIn(R, V)
+    requires R =/=K dropMark(V, Ds)
+  rule unknownResids(Sg, dropMark(V:KorePattern, Ds)) => Ds unknownResids(Sg, V)
+    requires notBool pResid(dropMark(V, Ds)) in_keys(Sg)
+  rule valuesIn(_, dropMark(_:KorePattern, _)) => why(silentAnswer())
+  rule [t423-drop-mark-match]: match(_, P:KorePattern, T:KorePattern) => undecided(silentAnswer())
+    requires isDropMark(P) orBool isDropMark(T) [priority(25)]
+  syntax Bool ::= inDs(KorePattern, List)       [function, total, symbol(inDs)]
+                | isDropMark(KorePattern)       [function, total, symbol(isDropMark)]
+                | marksIn(List)                 [function, total, symbol(marksIn)]
+  rule inDs(_, .List) => false
+  rule inDs(R:KorePattern, ListItem(D) Ds) => R ==K D orBool inDs(R, Ds)
+  rule inDs(_, _) => false [owise]
+  rule isDropMark(dropMark(_:KorePattern, _)) => true
+  rule isDropMark(_) => false [owise]
+  rule marksIn(.List) => false
+  rule marksIn(ListItem(U:KorePattern) Us) => markDs(U) =/=K .List orBool marksIn(Us)
+  rule marksIn(_) => false [owise]
+  syntax KorePattern  ::= unmark(KorePattern)       [function, total, symbol(unmark)]
+  syntax KorePatterns ::= unmarkAll(KorePatterns)   [function, total, symbol(unmarkAll)]
+  syntax List ::= unmarkList(List)                  [function, total, symbol(unmarkList)]
+                | markDs(KorePattern)               [function, total, symbol(markDs)]
+                | markDsAll(KorePatterns)           [function, total, symbol(markDsAll)]
+  rule unmark(dropMark(V:KorePattern, _)) => unmark(V)
+  rule unmark(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, unmarkAll(Ps))
+  rule unmark(P:KorePattern) => P [owise]
+  rule unmarkAll(.KorePatterns) => .KorePatterns
+  rule unmarkAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(unmark(P), unmarkAll(Ps))
+  rule unmarkList(.List) => .List
+  rule unmarkList(ListItem(U:KorePattern) Us) => ListItem(unmark(U)) unmarkList(Us)
+  rule unmarkList(ListItem(X) Us) => ListItem(X) unmarkList(Us) [owise]
+  rule markDs(dropMark(V:KorePattern, Ds)) => Ds markDs(V)
+  rule markDs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => markDsAll(Ps)
+  rule markDs(_) => .List [owise]
+  rule markDsAll(.KorePatterns) => .List
+  rule markDsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => markDs(P) markDsAll(Ps)
   rule evResids(Sg, vals(ListItem(V:KorePattern))) => unknownResids(Sg, V)
   rule evResids(_, _) => .List [owise]
   rule itemResids(_, .List) => .List
@@ -15333,7 +15441,7 @@ module KORE-NATIVE
   rule decResids(_, _) => .List [owise]
   rule argResids(Sg, argVals(Vs:KorePatterns)) => unknownResidsAll(Sg, Vs)
   rule argResids(_, _) => .List [owise]
-  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptOf(decResids(Sg, D) argResids(Sg, A), lookupBy(Fa, R, D, A))
+  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptIn(Sg, decResids(Sg, D) argResids(Sg, A), lookupBy(Fa, R, D, A))
 
   // M[K] (kk:t37-map-lookup-missing): the value of the pair whose key is one key with K; none where
   // every key is apart from K; an undecided pair's answer otherwise. R is the lookup's result sort.
@@ -15413,7 +15521,7 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
-    => keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
+    => keptIn(Sg, itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule listVal("LIST.size", Cx, _, _, _, F:KoreSymbolId, _, Es, .KorePatterns) => vals(ListItem(intDv(resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), size(Es)::Int)))
     requires F in_keys(cxSy(Cx))
@@ -15649,7 +15757,7 @@ module KORE-NATIVE
   rule makeBy(_, _, _, argNone) => vals(.List)
   rule makeBy(_, _, _, argStop(E)) => E
   rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => keptOf(unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
+    => keptIn(Sg, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
   rule makeOut(_, _, idxStop(E), _) => E
   rule makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N
@@ -15744,7 +15852,7 @@ module KORE-NATIVE
   rule sizeMIntAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
   rule sizeMIntBy(_, _, decNone) => vals(.List)
   rule sizeMIntBy(_, _, decStop(E)) => E
-  rule sizeMIntBy(Sg, R:KoreSort, decItems(Es:List)) => keptOf(itemResids(Sg, Es), sizeMIntOut(R, resultWidth(R), size(Es:List)::Int))
+  rule sizeMIntBy(Sg, R:KoreSort, decItems(Es:List)) => keptIn(Sg, itemResids(Sg, Es), sizeMIntOut(R, resultWidth(R), size(Es:List)::Int))
   rule sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N))) requires N <Int 2 ^Int W
   rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N
   rule sizeMIntOut(_, _, _) => evStop(unsupported(ticketMIntWidth())) [owise]   // rwNone, rwUnruled (t800 (8))
@@ -15762,7 +15870,7 @@ module KORE-NATIVE
   rule inBy(_, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule inBy(_, _, _, decItems(_), argStop(E)) => E
   rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
+    => keptIn(Sg, itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
   rule inBy(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
 
   // ---------------------------------------------------------------- 12 (c). the total MAP and SET operations (lane KKCOLLQ)
@@ -15837,7 +15945,7 @@ module KORE-NATIVE
                  | queryVal(String, Ctx, Facts, KoreSort, List)                          [function, total, symbol(queryVal)]
   rule queryAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule queryAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryDecs(H, Cx, Sg, F, decsOf(csigArgs(cSigOf(H)), Cx, Sg, Stk, Th, Ps))
-  rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds) => keptOf(decsResids(Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
+  rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds) => keptIn(Sg, decsResids(Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
   rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
@@ -16205,7 +16313,7 @@ module KORE-NATIVE
   rule rmBy(_, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule rmBy(_, _, _, _, decItems(_), argStop(E)) => E
   rule rmBy(H, Cx, Sg, F:KoreSymbolId, decItems(Is), argVals(Vs:KorePatterns))
-    => keptOf(rmResids(Sg, Is) unknownResidsAll(Sg, Vs), rmVal(H, Cx, resultAt(cxSy(Cx), F), Is, Vs))
+    => keptIn(Sg, rmResids(Sg, Is) unknownResidsAll(Sg, Vs), rmVal(H, Cx, resultAt(cxSy(Cx), F), Is, Vs))
   rule rmBy(_, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   syntax List ::= rmResids(Map, List) [function, total, symbol(rmResids)]
   rule rmResids(_, .List) => .List
@@ -16394,7 +16502,7 @@ module KORE-NATIVE
   rule rmOn(_, _, Sg, _, _, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
     requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(H, Cx, Sg, Stk, Th, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => rmRestOf(F, Vs, keptOf(unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs)))
+    => rmRestOf(F, Vs, keptIn(Sg, unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs)))
     requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(_, _, _, _, _, _, argNone) => vals(.List)
   rule rmOn(_, _, _, _, _, _, argStop(E)) => E
@@ -16853,7 +16961,7 @@ module KORE-NATIVE
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
   syntax EvRes ::= choiceDec(Map, Ctx, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
-  rule choiceDec(Sg, Cx, A, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, A, K, D))
+  rule choiceDec(Sg, Cx, A, K, D) => keptIn(Sg, decResids(Sg, D), choiceBy(Cx, A, K, D))
   rule choiceBy(_, _, _, decNone) => vals(.List)
   rule choiceBy(_, _, _, decStop(E)) => E
   rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
@@ -16915,7 +17023,7 @@ module KORE-NATIVE
     => listingDec(Sg, H, Cx, resultAt(cxSy(Cx), F), `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(listingKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)),
                   dec(listingKind(H), Cx, Sg, Stk, Th, C))
   rule listingAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
-  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptOf(decResids(Sg, D), listingBy(H, Cx, R, A, D))
+  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptIn(Sg, decResids(Sg, D), listingBy(H, Cx, R, A, D))
   rule listingBy(_, _, _, _, decNone) => vals(.List)
   rule listingBy(_, _, _, _, decStop(E)) => E
   rule [t451-set2list]: listingBy("SET.set2list", Cx, R:KoreSort, A:KorePattern, decItems(S)) => listOut("SET.set2list", Cx, R, A, S)
@@ -20274,7 +20382,7 @@ module KORE-NATIVE
                  | iteVal(HArgs, EvRes, EvRes)             [function, total, symbol(iteVal)]    // the condition read, the two branches' values
   rule iteAt(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))))
     => iteKept(Sg, plainHook(Cx, F), cxAt(Cx), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y))
-  rule iteKept(Sg, Pl, At, EC, EX, EY) => keptOf(evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))
+  rule iteKept(Sg, Pl, At, EC, EX, EY) => keptIn(Sg, evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))
   rule iteAt(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evParam passes three arguments only
   rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))
   rule iteStrict(_, _, argNone) => vals(.List)

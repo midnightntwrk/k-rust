@@ -3081,7 +3081,7 @@ id = "ite-dropped-residual-unchecked"
 misunderstanding = "#if C #then X #else Y #fi's chosen branch is read as the application's value in every model even where it does not hold a residual of unknown definedness (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest) that the branch not taken or the condition holds: kk:t30-hooks-strict makes the application denote nothing where any of its three arguments does, so where the residual denotes nothing the chosen branch's element is not the application's, and the end is conditioned on the residual (the silent point). The edit is at iteKept (kore.k, section 16): the three values are not checked (keptOf). native/controls/c794-resid-dropped-by-ite kills it at both documents: go => r(ite(true, a, f(c))), f(c) t13's residual, ends KK-EQ-SILENT; unchecked, {r(a)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => keptOf(evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))'''
+  find = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => keptIn(Sg, evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))'''
   replace = '''rule iteKept(_, Pl, At, EC, EX, EY) => iteBy(Pl, At, EC, EX, EY)'''
 
 [[mutation]]
@@ -3882,8 +3882,8 @@ id = "ite-unchosen-branch-unevaluated"
 misunderstanding = "#if C #then X #else Y #fi has the chosen branch's value whatever the other branch denotes: domains.md:2314-2317's 'if the first argument evaluates to true, the second argument is returned' (and its remark that #if does not short-circuit on symbolic execution) read as a statement of the value, so the branch not taken is not evaluated. Against kk:t30-hooks-strict (settled: an application of a hooked symbol to an argument that denotes nothing denotes nothing, 'of each argument of #if'; its reason (3): the sentence states the order of evaluation, not the value) and kk:t32-keq-ite's point #if true #then 1 #else 1 /Int 0 #fi, no value. The edit, each rule still one rule (kore.k section 16), sends iteKept's application (iteAt's three values, since lane RESID3), where the hook is plain and the condition has one value, to iteBy, whose rule t30-ite-strict now chooses the branch at that value and returns that branch's evaluation as it is, with no check of the residuals the branch not taken holds; every other application goes to the strict combination (iteStrict), its value checked to hold the three values' residuals (keptOf), as before. native/controls/c621-keqite-else-undefined kills it (go => c(ite{N}(true, 1, tdiv(1, 0))) ends {} under the registry's applied-blocks; taken, {c(1)}), and so does c794-resid-dropped-by-ite (KK-EQ-SILENT; taken, {r(a)}: the residual the branch not taken holds goes unchecked), each measured by krust krun of the mutant (MUTFIXD)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => keptOf(evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))'''
-  replace = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => #if Pl andBool sizeOfVals(EC) ==Int 1 #then iteBy(true, At, EC, EX, EY) #else keptOf(evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))) #fi'''
+  find = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => keptIn(Sg, evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteBy(Pl, At, EC, EX, EY))'''
+  replace = '''rule iteKept(Sg, Pl, At, EC, EX, EY) => #if Pl andBool sizeOfVals(EC) ==Int 1 #then iteBy(true, At, EC, EX, EY) #else keptIn(Sg, evResids(Sg, EC) evResids(Sg, EX) evResids(Sg, EY), iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))) #fi'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))'''
@@ -4720,9 +4720,9 @@ misunderstanding = "E in L is read as true at the empty list, against kk:t504-li
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))'''
+    => keptIn(Sg, itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))'''
   replace = '''rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptOf(itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), #if Es ==K .List #then kSame #else crossOne(cxFa(Cx), E, Es) #fi))'''
+    => keptIn(Sg, itemResids(Sg, Es) unknownResids(Sg, E), inclOut(resultAt(cxSy(Cx), F), #if Es ==K .List #then kSame #else crossOne(cxFa(Cx), E, Es) #fi))'''
 
 [[mutation]]
 id = "t787-closure-none-taken"
