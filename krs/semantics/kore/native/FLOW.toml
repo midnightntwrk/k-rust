@@ -1235,13 +1235,13 @@ reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 
 # them on the host); an end holding a Bytes value answered KK-WAVE0-S2-BYTES-END until BYTESEND. Each `reaches` is kore.k's answer by krust krun on the control's
 # text and start (READINGS readings{}()), of kore.k at kdbatch2 over e5-batch2 8c01eff152
 # (2026-11-29), read with answer.ts. Each waiver goes when the slice that reads its construct lands.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1080-maplists-t451-one-entry-per-key/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t451-collection-member-order"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "every reading of t451 and t206 states keys_list a list of each key once, values a list of each key's value once and Set2List an ordering of the set's members, and no point here has two items that differ: the end is r(li(k(1)), lnil, lcat(li(k(5)), li(k(5))), lnil, li(k(1)), lnil) under every reading; kore.k reads none of MAP.keys_list, MAP.values or SET.set2list and answers the hook ticket"
+# None of the 8 is waived any more: the last, c1080-maplists-t451-one-entry-per-key (KK-WAVE0-S2-HOOK),
+# went in POSTB2 (2026-12-02): since KEYSORDER's order-free folds (batch 2, krs-coland2) kore.k reads
+# MAP.keys_list, MAP.values and SET.set2list there, and c1080 equals its end
+# r(li(k(1)), lnil, lcat(li(k(5)), li(k(5))), lnil, li(k(1)), lnil) under krust 48414cea98 and under
+# 7c1849b94d, a krust that leaves keys_list unevaluated as kink does (krust krun of kore.k at main
+# 62bbd67270 on mac-worker, answer.ts --expect and PINQUAL's pq.ts: one top, nothing unreduced), and
+# e1's no-z3 kink-flow probe at main 62bbd67270 reports the waiver's outcome "lapsed".
 
 # HOOK (2026-12-01) applies MINT.not, neg, add, sub, mul, shl, ashr and lshr on the host: c1100
 # equals its default end (krust 48414cea98 krun of kore.k at kdhook b30518b174 on mac-worker,

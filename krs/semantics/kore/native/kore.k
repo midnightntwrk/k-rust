@@ -6074,12 +6074,19 @@ module KORE-NATIVE
     => njOneArg(Fa, F, D, E)
   rule njOneEq(_, _, _) => false [owise]
   rule njOneArg(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, D:KoreSort, E:KoreSort)
-    => njOneArgDecl({Sy:Map [ F ]}:>SymDecl, D) andBool njTwoApart(facts(Fu, Di, In, At, Sy), E, keys_list(Sy))
+    => njOneArgDecl({Sy:Map [ F ]}:>SymDecl, D) andBool njTwoApart(facts(Fu, Di, In, At, Sy), E, keysAmong(symIds(At), Sy))
     requires F in_keys(Sy)
   rule njOneArg(_, _, _, _) => false [owise]
   rule njOneArgDecl(sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), _:KoreSort, _), D:KoreSort) => A ==K D
   rule njOneArgDecl(_, _) => false [owise]
-  // (3): two valued symbols of result sort E, written apart
+  // (3): two valued symbols of result sort E, written apart. The symbols are visited in the text's
+  // order, keysAmong(symIds(At), Sy) (section 2: every key of the symbol map once, nothing else),
+  // never keys_list(Sy), whose order is kk:t451-collection-member-order's open point (KEYSORDER).
+  // The result does not depend on the visit order: njTwoApart asks only whether SOME pair of
+  // distinct symbols G, H, both valued in E, is written apart. Each pair is met once (G before H in
+  // the list), and the test there reads dpair(G, H) in Di, which is symmetric: every reader that
+  // adds a dpair adds both orientations (rule factOf's \not(\and) sentence, apartOne). So the
+  // orBool over the pairs is the same whichever of G and H comes first.
   rule njTwoApart(_, _, .List) => false
   rule njTwoApart(Fa, E:KoreSort, ListItem(G:KoreSymbolId) L)
     => (njValuedIn(Fa, G, E) andBool njTwoApartOf(Fa, E, G, L)) orBool njTwoApart(Fa, E, L)
