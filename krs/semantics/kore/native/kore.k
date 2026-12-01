@@ -8311,11 +8311,42 @@ module KORE-NATIVE
   rule resultOf(ali(_, _, R:KoreSort)) => R
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => hookRestBy(F, Vs, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
+              hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy,
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
               tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), oneValueWhy(cxFa(Cx), F) ==K noWhy, hookOf(cxAt(Cx), F),   // STR2TOK, section 17
-                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))
+                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))
     requires F in_keys(cxSy(Cx))
+  // A hook's no value that the text states (hNoValueStated, section 11: kk:t174-chr-off-range's, settled,
+  // read through kk:t405-hook-attribute [ruling] (B): where K's text states the operation has no value,
+  // the production has none), at F(Vs). The Bool is the one-value test the site hands unnTotal too
+  // (oneValueWhy, or oneValueAt at an instance): at a hooked symbol it holds only where a sentence of
+  // the text states F's one value (a written one-value sentence, or an attribute the decided defaults
+  // read as one: functional{}(), injective{}()), never by total{}() beside function{}() alone, which
+  // totalFunction reads at fnSym's symbols only (kk:t495-bytes-foreign-enum-value's existence ruling,
+  // a8, 2026-11-30). Where it does not hold, F(Vs) denotes nothing, vals(.List), as at hNoValue. Where
+  // it holds, the text's written facts state two things of F(Vs): no element, by the hook, and exactly
+  // one, by the one-value sentence (introduction-to-matching-logic.tex:960-964). No subset of the
+  // result carrier is both, so no interpretation of F satisfies them and the text has no model
+  // (the model definition alone, tex:704-713): nomodel(kk:t836-written-facts-no-denotation), whose
+  // construct is written value facts that leave an application no allowed denotation (its reason
+  // (4a'), a8's ruling of 2026-12-01: its clauses are instances, not its boundary; its clause (c) is
+  // this shape with an equation's empty right side in place of the hook's stated absence). t174 and
+  // t405 (B) supply the premise, the stated absence, and are not named (a8: the end names the entry
+  // that states the no model). kk:t296-total-silent-hook does not reach it: the text is not silent
+  // at F(Vs) (a8, CHRTOTALFIX). The marker evHookNoValueStated never leaves hookApp, silentAt or
+  // mintParamAt, each of which reads it here.
+  // The alternative (mutation t836-hook-no-value-no-model-unread): the clash read as no value,
+  // F(Vs) empty and the rule that holds it giving no successor.
+  syntax EvRes ::= "evHookNoValueStated"       [symbol(evHookNoValueStated)]
+                 | hookNoValueIn(Bool, EvRes)  [function, total, symbol(hookNoValueIn)]
+                 | hookNoValueBy(Bool)         [function, total, symbol(hookNoValueBy)]
+  syntax String ::= writtenFactsNoDenotation() [function, total, symbol(writtenFactsNoDenotation)]
+  rule writtenFactsNoDenotation() => "kk:t836-written-facts-no-denotation"
+  rule hookNoValueIn(B:Bool, evHookNoValueStated) => hookNoValueBy(B)
+  rule hookNoValueIn(_, E) => E [owise]
+  rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => evNoModelAt(writtenFactsNoDenotation())
+  rule hookNoValueBy(false) => vals(.List)
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
   // definedness, as [t13-rest] does at an uncovered function (section 7). The marker evHookRest never
@@ -9376,6 +9407,7 @@ module KORE-NATIVE
   // shifts t200's). Each decides by its arguments' values alone, applying no partial operation.
   syntax HDom ::= "h2In"         [symbol(h2In)]
                 | "h2None"       [symbol(h2None)]
+                | "h2NoneStated" [symbol(h2NoneStated)]   // no value, stated by the text (below)
                 | h2Open(String) [symbol(h2Open)]
                 | h2Val(Int)     [symbol(h2Val)]
                 | "h2Rest"       [symbol(h2Rest)]   // a point whose decided default is rest: the application stays, a residual
@@ -9472,7 +9504,13 @@ module KORE-NATIVE
   // hookApp, which alone holds the symbol and the values (hookRestBy, section 9). h2From(J, D) is
   // the answer D read at the index J in place of the third argument's (a value that moves the
   // index, as [t184-find-negative-from-start] does: the host is then asked at J, inside its domain).
+  // h2NoneStated is no value as h2None is, at a point where the text itself states the absence, a
+  // settled entry's and no registry row's: kk:t174-chr-off-range's. hNoValueStated carries it to
+  // hookApp, silentAt and mintParamAt, which alone know whether a sentence of the text states the
+  // symbol's one value there (hookNoValueIn, section 9). Every other h2None keeps hNoValue (CHRREC
+  // marks t174's two rules only; whether other h2None sites are stated or decided is not sorted here).
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
+                | "hNoValueStated" [symbol(hNoValueStated)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
   syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
@@ -9488,6 +9526,7 @@ module KORE-NATIVE
   rule h2Value(h2In, "INT.bitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(bitRangeInt(I, IDX, LEN))
   rule h2Value(h2In, "INT.signExtendBitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(signExtendBitRangeInt(I, IDX, LEN))
   rule h2Value(h2None, _, _) => hNoValue
+  rule h2Value(h2NoneStated, _, _) => hNoValueStated
   rule h2Value(h2Open(T), _, _) => hTicket(T)
   rule h2Value(h2Val(V), _, _) => hInt(V)
   rule h2Value(h2Rest, _, _) => hRest
@@ -9496,6 +9535,7 @@ module KORE-NATIVE
   // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation;
   // rest is hookApp's marker, which hookRestBy turns into the residual.
   rule encodeH(_, hNoValue) => vals(.List)
+  rule encodeH(_, hNoValueStated) => evHookNoValueStated   // hookApp's marker, which hookNoValueIn reads (section 9)
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
   rule encodeH(_, hRest) => evHookRest
 
@@ -11489,6 +11529,10 @@ module KORE-NATIVE
   // beside it. Evidence mutants, no readings: t174-some-value-evidence (a value no sentence names,
   // which kore.k does not carry, ticketStrUnnamed) and t174-rest-evidence (each interpretation's
   // choice, which its reason (3) makes no reading; ticketChrOrd).
+  // The text states that absence, so both rules answer h2NoneStated, the text's no value (CHRREC,
+  // from CHRTOTALFIX): where a sentence of the text also states chr's or ord's one value (a written
+  // one-value sentence), the two clash and hookApp answers nomodel(kk:t836-written-facts-no-denotation)
+  // (rule t836-hook-no-value-no-model, section 9); elsewhere it is no value, as h2None.
   // A surrogate's number is a code point, no point of t174's. chrChar there is
   // kk:t712-chrchar-surrogate, whose readings are aliases of kk:t802-string-surrogate-characters's
   // (a8, 2026-11-30): t712's point is t802's, decided by row string-surrogate-code-points,
@@ -11498,10 +11542,10 @@ module KORE-NATIVE
   // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
   // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
   // value holds (native/UNMUTATED.toml).
-  rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
+  rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2NoneStated requires V <Int 0 orBool V >Int 1114111
   rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
-  rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1
+  rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2NoneStated requires lengthString(S) =/=Int 1
   rule ordDom(_) => h2In [owise]
   // substrString(S, B, E): described at 0 <= B < E <= the length n (domains.md:1751-1755), the host's
   // substr there (h2In). Every other pair is a point of one entry, each decided by a registry row
@@ -18564,8 +18608,9 @@ module KORE-NATIVE
   rule silentAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => silentBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
-              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))
+    => silentBy(`kore'App`(F, Ss, Vs), hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy,
+              hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
+              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule silentAt(_, _, _, argNone) => vals(.List)
   rule silentAt(_, _, _, argStop(E)) => E
@@ -18646,8 +18691,9 @@ module KORE-NATIVE
   rule mintParamAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => mintParamBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
-              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))
+    => mintParamBy(`kore'App`(F, Ss, Vs), hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,
+              hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E

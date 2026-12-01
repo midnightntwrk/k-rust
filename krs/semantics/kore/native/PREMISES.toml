@@ -218,6 +218,10 @@ t400-at-least-one-taken = ["defaults"]
 # `hooks`.
 t174-some-value-evidence = ["hooks"]
 t174-rest-evidence = ["hooks"]
+# CHRREC (from CHRTOTALFIX): a hook's no value the text states (t174), against a written one-value
+# sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
+# no value, a hook's stated value broken, so `hooks`.
+t836-hook-no-value-no-model-unread = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]
