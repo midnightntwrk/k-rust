@@ -1158,14 +1158,14 @@ impl SymbolAttributes {
             })
     }
 
-    /// The point a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
-    /// or at a pair the one the run's named readings leave to decide it
+    /// The points a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
+    /// or at a pair the set the run's named readings leave open
     /// (`open_point::value_count_stop_point`); kk:t400's where none is chosen.
     #[must_use]
-    pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoint {
+    pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoints {
         let pair = self.value_count_ask().1;
         self.constructor_count_reading().map_or(
-            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into(),
             |reading| crate::open_point::value_count_stop_point(reading, pair),
         )
     }

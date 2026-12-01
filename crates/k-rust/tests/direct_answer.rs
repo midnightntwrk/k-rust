@@ -123,6 +123,34 @@ fn assert_stops_at_end_count(record: &DirectRecord, parameter: &str, context: &s
     );
 }
 
+/// `record`, a strict run's, stops at the count of an end whose constructor term carries
+/// `functional{}()` too ([`ONE_VALUE_PAIR`]): either reading sufficing, the end parts only
+/// where both points take another reading, so the stop is at [`VALUE_COUNT`] and
+/// [`FUNCTIONAL_MEANING`] together (kk:t397's and kk:t400's ends: open on both), not at one of
+/// them, taking no reading. Re-pinned from [`assert_stops_at_end_count`] at one point when the
+/// pair's stop became a set (STOPSET with T400-END).
+#[track_caller]
+fn assert_stops_at_end_pair(record: &DirectRecord, context: &str) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
+            assert!(
+                cause.contains("strict stop at the parameters ")
+                    && cause.contains(" together)")
+                    && cause.contains(VALUE_COUNT)
+                    && cause.contains(FUNCTIONAL_MEANING),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    assert!(
+        record.readings.is_empty(),
+        "{context}: {:?}",
+        record.readings
+    );
+}
+
 /// The records of a strict and a default run of `start` in `definition`'s module `module`.
 fn strict_and_default(definition: &str, module: &str, start: &str) -> (DirectRecord, DirectRecord) {
     let run = |mode| direct_record(definition, module, start, BUDGET, mode).unwrap();
@@ -1912,7 +1940,7 @@ fn a_strict_stop_is_unsupported_until_the_readings_are_compared() {
         "{default:?}"
     );
     assert_eq!(default.readings, ONE_VALUE_PAIR);
-    assert_stops_at_end_count(&strict, VALUE_COUNT, "chr(65) strict");
+    assert_stops_at_end_pair(&strict, "chr(65) strict");
 }
 
 /// A search response over JSON values, its states and entries as given.
@@ -2735,11 +2763,7 @@ fn floatslice_controls_at_a_float_sort_of_another_name_reach_their_ends() {
         other => panic!("{control} default: {other:?}"),
     }
     assert_eq!(default.readings, ONE_VALUE_PAIR);
-    assert_stops_at_end_count(
-        &control_record(control, ReadingModeArg::Strict),
-        VALUE_COUNT,
-        control,
-    );
+    assert_stops_at_end_pair(&control_record(control, ReadingModeArg::Strict), control);
     let control = "c505-floatslice-t140-inexact-sum";
     let record = control_record(control, ReadingModeArg::Default);
     match &record.answer {
@@ -2888,6 +2912,25 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
     })
 }
 
+/// The entries end.toml's one `[[end]]` states `control`'s strict end open on (its `open`, a
+/// string or a list of them); empty where the end is decided.
+fn control_open_entries(control: &str) -> Vec<String> {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    match end["end"].as_array().unwrap()[0].get("open") {
+        None => Vec::new(),
+        Some(toml::Value::String(entry)) => vec![entry.clone()],
+        Some(toml::Value::Array(entries)) => entries
+            .iter()
+            .map(|entry| entry.as_str().unwrap().to_owned())
+            .collect(),
+        Some(other) => panic!("{control}: open {other:?}"),
+    }
+}
+
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
 /// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
 /// application
@@ -2897,6 +2940,13 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
 /// and ends in `[default_end]`, the application's definedness the condition of its final; a
 /// strict run stops there. Moved: before, krust gave IEEE 754's NaN at floor, round, root, max
 /// and min, and refused exponent, log, exp and atan2 as hooks with no evaluator.
+///
+/// Which point a strict end is open on is read from end.toml's `[[end]] open`, not inferred from
+/// its finals' absence: an end open on kk:t400-ctor-functional (the count of the constructor term
+/// a rule wrote, T400-END) is not t468's. There a default-mode run records t400's `one-value`
+/// and ends in `[default_end]`'s finals, and a strict run stops at t400's point,
+/// constructor-term-value-count. Moved: c3488's end was decided (cause: KRS T400K3 0aebe06592
+/// opened c3488 on t400).
 ///
 /// Not pinned: c1000 and c1003, whose values a sentence or a decided row states (t725 (3), row
 /// atan2-argument-order), krust lacking the evaluator (`KK-KRUST-L3-HOOK`); c3933 and c3939
@@ -2925,12 +2975,25 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3932-floatnan3-root-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
     ] {
+        let open = control_open_entries(control);
+        let open_on = |entry: &str| open.iter().any(|open| open == entry);
+        let (on_rest, on_count) = (
+            open_on("kk:t468-rand-uuid-results"),
+            open_on("kk:t400-ctor-functional"),
+        );
+        assert!(
+            open.iter().all(|entry| {
+                entry == "kk:t468-rand-uuid-results" || entry == "kk:t400-ctor-functional"
+            }),
+            "{control}: open {open:?}"
+        );
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);
             let rest = record
                 .readings
                 .iter()
                 .any(|taken| taken == "kk:t468-rand-uuid-results#rest");
+            let one_value = record.readings.iter().any(|taken| taken == ONE_VALUE);
             match (control_end_in(control, mode), record.answer) {
                 (Some(expected), DirectAnswer::Finals(finals)) => {
                     // The finals are compared by count: krust writes each Float literal in its
@@ -2943,8 +3006,10 @@ fn floatnan_controls_reach_their_declaration_readings() {
                         "{control} {mode:?}: {:?} against {expected:?}",
                         printed(&finals)
                     );
-                    let open = control_end_in(control, ReadingModeArg::Strict).is_none();
-                    assert_eq!(rest, open, "{control} {mode:?}: {:?}", record.readings);
+                    assert_eq!(rest, on_rest, "{control} {mode:?}: {:?}", record.readings);
+                    if on_count {
+                        assert!(one_value, "{control} {mode:?}: {:?}", record.readings);
+                    }
                     // Under rest the final is conditioned on the application's definedness: an
                     // `\and` one of whose operands is a `\ceil`, as end.toml's.
                     if rest {
@@ -2962,10 +3027,20 @@ fn floatnan_controls_reach_their_declaration_readings() {
                 }
                 (None, DirectAnswer::Unsupported { ticket, cause }) => {
                     assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
-                    assert!(
-                        cause.contains("random-and-uuid-results"),
-                        "{control}: {cause}"
-                    );
+                    // The stop names the point the end is open on: t468's, or t400's count
+                    // (beside t397's where the constructor is written `functional{}()` too).
+                    if on_count {
+                        assert!(
+                            cause.contains(VALUE_COUNT)
+                                && !cause.contains("random-and-uuid-results"),
+                            "{control}: {cause}"
+                        );
+                    } else {
+                        assert!(
+                            on_rest && cause.contains("random-and-uuid-results"),
+                            "{control}: {cause}"
+                        );
+                    }
                 }
                 (expected, other) => panic!("{control} {mode:?}: {other:?}, end {expected:?}"),
             }
@@ -3438,8 +3513,8 @@ endmodule []
 /// (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1)): the final is
 /// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments, in a
 /// default run, which reads the pair of the `d(..)` its rule wrote (`d` is written
-/// `functional{}()`). No one-value sentence speaks of `d`, so a strict run stops at
-/// functional-attribute-meaning there ([`assert_stops_at_end_count`]).
+/// `functional{}()`). A strict run stops there at both points of the pair together
+/// ([`assert_stops_at_end_pair`]).
 #[test]
 fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
     let (strict, default) = strict_and_default(KEQ_CTORS_APART, "M", "Lblgo{}()");
@@ -3453,7 +3528,7 @@ fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
         other => panic!("{other:?}"),
     }
     assert_eq!(default.readings, ONE_VALUE_PAIR);
-    assert_stops_at_end_count(&strict, FUNCTIONAL_MEANING, "strict");
+    assert_stops_at_end_pair(&strict, "strict");
 }
 
 /// c57-h3-keq-literals-apart: `KEQUAL.eq` and `KEQUAL.ne` of `kseq(k(7), dotk)` and
@@ -3707,11 +3782,7 @@ fn a_float_of_a_format_other_than_binary32_and_binary64_reaches_its_value() {
     // absFloat's points (abs-zero, abs-infinity, abs-nan) are kk:t143-float-special-operands':
     // the run reads none of them.
     assert_eq!(record.readings, ONE_VALUE_PAIR, "{control}");
-    assert_stops_at_end_count(
-        &control_record(control, ReadingModeArg::Strict),
-        VALUE_COUNT,
-        control,
-    );
+    assert_stops_at_end_pair(&control_record(control, ReadingModeArg::Strict), control);
 }
 
 /// `finals` of `control`, each Float `\dv` in krust's canonical text of the literal

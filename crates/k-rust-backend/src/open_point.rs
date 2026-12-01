@@ -3528,21 +3528,22 @@ pub(crate) fn value_count_pair(facts: WrittenCountFacts) -> bool {
 #[must_use]
 pub(crate) fn value_count_answer_at(reading: ValueCountReading, pair: bool) -> Answer {
     if pair {
-        either_count_answer(reading)
+        either_count_answer()
     } else {
         value_count_answer(reading)
     }
 }
 
-/// The point a strict stop at [`value_count_answer_at`] names: `reading`'s, or, at a pair, the
-/// one reading the run's named readings leave to decide it ([`either_count_reading`]), `reading`'s
-/// where both are asked together.
+/// The points a strict stop at [`value_count_answer_at`] names: `reading`'s alone, or, at a
+/// pair, the set [`answer_either`] stops at over [`EITHER_COUNT`] ([`either_stop_points`]): both
+/// points where the run names neither, the answer open at the two together; the one left where
+/// the run's named readings contradict the other.
 #[must_use]
-pub(crate) fn value_count_stop_point(reading: ValueCountReading, pair: bool) -> OpenPoint {
+pub(crate) fn value_count_stop_point(reading: ValueCountReading, pair: bool) -> OpenPoints {
     if pair {
-        either_count_reading().unwrap_or(reading).point()
+        either_stop_points(&EITHER_COUNT)
     } else {
-        reading.point()
+        reading.point().into()
     }
 }
 
@@ -3599,7 +3600,7 @@ pub(crate) fn value_count_decides_symbolically_at(reading: ValueCountReading, pa
 /// is asked after the single readings, by [`either_count_answer`].
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
-) -> Option<OpenPoint> {
+) -> Option<OpenPoints> {
     count.asks().find_map(|(reading, pair)| {
         (value_count_answer_at(reading, pair) == Answer::Open)
             .then(|| value_count_stop_point(reading, pair))
@@ -3617,26 +3618,25 @@ pub(crate) fn written_successor_count_read(count: crate::term::WrittenSelectedCo
         .all(|(reading, pair)| value_count_answer_at(reading, pair) == Answer::Read)
 }
 
+/// The two alternatives of an application's exactly one element where t400's `one-value` and
+/// t397's `functional-axiom` each suffice (ruling a8, 2026-12-02), as [`answer_either`] takes
+/// them: kk:t397's [`FUNCTIONAL_AXIOM`] first, then kk:t400's [`ONE_VALUE`], the order a
+/// default-mode run records them in.
+const EITHER_COUNT: [(OpenPoint, &[ParameterReading]); 2] = [
+    (OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, &[FUNCTIONAL_AXIOM]),
+    (OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, &[ONE_VALUE]),
+];
+
 /// How a run answers an application's exactly one element where t400's `one-value` and t397's
-/// `functional-axiom` each suffice ([`written_successor_count_stop`]): where the run names one
-/// of the two (or `rest` at its point), that one is taken, and the pair rests on it alone;
-/// where it names the other parameter at another reading (t400's `at-least-one`), the pair
-/// rests on the remaining one alone, asked as at any site; elsewhere both are asked together,
-/// so a default-mode run records both, the answer resting on the pair, and a strict one stops.
-///
-/// Known gap: the open set of that stop is both points, but a stop names one
-/// (`rewrite::IndeterminateReason::OpenPoint::point`, the scope's record of its first stop,
-/// [`answer`] taking one point): it names `stop`'s, the point
-/// [`value_count_reading`] chooses at the symbol, one of the two.
-fn either_count_answer(stop: ValueCountReading) -> Answer {
-    use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
-    match either_count_reading() {
-        Some(reading) => value_count_answer(reading),
-        None => answer(
-            stop.point(),
-            &[FunctionalAxiom.reading(), ConstructorOneValue.reading()],
-        ),
-    }
+/// `functional-axiom` each suffice ([`written_successor_count_stop`]): [`answer_either`] over
+/// [`EITHER_COUNT`]. The answer parts from the one the pair gives only where both points take
+/// another reading, so it rests on their set: where the run names one of the two, that one is
+/// taken, and the pair rests on it alone; where it names the other parameter at another reading
+/// (t400's `at-least-one`), the remaining one is left, as at any site; elsewhere a default-mode
+/// run records both, and a strict one stops at both points together (kk:t397 and kk:t400's
+/// ends: open on both), not at one of them.
+fn either_count_answer() -> Answer {
+    answer_either(&EITHER_COUNT)
 }
 
 /// The one reading of the pair a run's named readings leave to decide it
@@ -3662,8 +3662,8 @@ fn either_count_reading() -> Option<ValueCountReading> {
 thread_local! {
     /// How many times work on this thread took no reading where it asked
     /// [`constructor_one_value_answer`] (it stopped there or withheld the decision), and the
-    /// point of the latest such answer.
-    static CONSTRUCTOR_UNREAD: std::cell::Cell<(u64, Option<OpenPoint>)> =
+    /// points of the latest such answer.
+    static CONSTRUCTOR_UNREAD: std::cell::Cell<(u64, Option<OpenPoints>)> =
         const { std::cell::Cell::new((0, None)) };
 }
 
@@ -3673,10 +3673,11 @@ pub(crate) fn constructor_unread_mark() -> u64 {
     CONSTRUCTOR_UNREAD.get().0
 }
 
-/// The point of the latest answer of [`constructor_one_value_answer`] on this thread that took
+/// The points of the latest answer of [`constructor_one_value_answer`] on this thread that took
 /// no reading since `mark` ([`constructor_unread_mark`]), `None` where every one since took its
-/// reading: what the work left undecided may be decided by that reading.
-pub(crate) fn constructor_unread_since(mark: u64) -> Option<OpenPoint> {
+/// reading: what the work left undecided may be decided by a reading there (at a pair, by one
+/// of the two).
+pub(crate) fn constructor_unread_since(mark: u64) -> Option<OpenPoints> {
     let (count, point) = CONSTRUCTOR_UNREAD.get();
     if count == mark { None } else { point }
 }
@@ -3989,13 +3990,17 @@ type Alternative = (OpenPoint, bool, Vec<ParameterReading>);
 ///   any ([`OpenPoints`]): its answer is open at all of them together. Work that takes no
 ///   reading withholds.
 ///
-/// `alternatives` is nonempty.
-// No step asks it yet: the sites whose end parts only if every point of a set takes another
-// reading (t400 with t397 at a selected constructor, t145 with t837 at a two-format NaN) take
-// it up when they land.
-#[cfg_attr(not(test), allow(dead_code))]
+/// `alternatives` is nonempty. The pair of t400's `one-value` and t397's `functional-axiom` at
+/// a selected constructor written `functional{}()` asks it ([`either_count_answer`]); t145 with
+/// t837 at a two-format NaN takes it up when it lands.
 pub(crate) fn answer_either(alternatives: &[(OpenPoint, &[ParameterReading])]) -> Answer {
-    let alternatives: Vec<Alternative> = alternatives
+    answer_either_decided(&either_alternatives(alternatives))
+}
+
+/// `alternatives` as [`answer_either`] puts them to the innermost scope: each with whether its
+/// readings are decided there ([`decided_at`]).
+fn either_alternatives(alternatives: &[(OpenPoint, &[ParameterReading])]) -> Vec<Alternative> {
+    alternatives
         .iter()
         .map(|(point, readings)| {
             let decided = decided_at(*point, readings, |parameter| {
@@ -4007,8 +4012,25 @@ pub(crate) fn answer_either(alternatives: &[(OpenPoint, &[ParameterReading])]) -
             });
             (*point, decided, readings.to_vec())
         })
-        .collect();
-    answer_either_decided(&alternatives)
+        .collect()
+}
+
+/// The points a stop at [`answer_either`] over `alternatives` names in the innermost scope,
+/// asking and recording nothing: the set it is open at there. Where the scope takes an
+/// alternative, and outside a scope, no stop is made there, and this is every alternative's
+/// point, the set the answer rests on.
+pub(crate) fn either_stop_points(alternatives: &[(OpenPoint, &[ParameterReading])]) -> OpenPoints {
+    let alternatives = either_alternatives(alternatives);
+    let open = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| either_in(record.mode, &record.named, &alternatives))
+    });
+    match open {
+        Some(EitherStand::Open(points)) => points,
+        _ => OpenPoints::of(alternatives.iter().map(|(point, _, _)| *point))
+            .expect("answer_either is given an alternative"),
+    }
 }
 
 /// What a scope of `mode` answering by the named readings `named` does with the alternatives of
@@ -5865,8 +5887,8 @@ mod tests {
     /// `one-value` or t397's `functional-axiom`, either sufficing, so every site asking t400's
     /// at-most part asks the pair (ruling a8, 2026-12-02): the collection hooks, unification and
     /// matching through [`constructor_one_value_answer`], the symbolic deciders through
-    /// [`value_count_decides_symbolically_at`]. Default records both; strict stops at the point
-    /// the symbol's chosen reading names; a strict run naming either alone reads that one alone;
+    /// [`value_count_decides_symbolically_at`]. Default records both; strict stops at both points
+    /// together ([`answer_either`]); a strict run naming either alone reads that one alone;
     /// a symbolic decider in strict mode answers no without stopping (t400's `at-least-one` has
     /// no code path, so no run names it and that case is not reached here). The contrast, a reading asked
     /// alone (no `functional{}()`), stays open where the other reading of the pair is named.
@@ -5885,10 +5907,14 @@ mod tests {
                 );
             }
             {
+                // Open at both points together, whichever the symbol's chosen reading names.
+                let both = OpenPoints::of([FunctionalAxiom.point(), ConstructorOneValue.point()]);
                 let run = ReadingScope::enter(ReadingMode::Strict);
                 assert_eq!(constructor_one_value_answer(stop, true), Answer::Open);
-                assert_eq!(run.opened(), Some(stop.point().into()), "{stop:?}");
-                assert_eq!(value_count_stop_point(stop, true), stop.point());
+                assert_eq!(run.opened(), both, "{stop:?}");
+                assert_eq!(Some(value_count_stop_point(stop, true)), both);
+                // Asked alone (no `functional{}()`), the stop is at the reading's point only.
+                assert_eq!(value_count_stop_point(stop, false), stop.point());
             }
             for (id, reading) in [
                 ("kk:t400-ctor-functional#one-value", ONE_VALUE),

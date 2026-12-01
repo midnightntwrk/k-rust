@@ -942,9 +942,15 @@ fn constructor_tables_written_as_simplifications_agree_by_a_reading() {
     };
     let strict = ReadingScope::enter(ReadingMode::Strict);
     assert!(matches!(validity(), Ok(Ok(Validity::Unknown(_)))));
+    // Moved: the strict stop is at the pair's two points together (cause: the {t397, t400} pair's
+    // stop became a set, `open_point::either_count_answer`, ruling a8 2026-12-02), where it
+    // named functional-attribute-meaning alone.
     assert_eq!(
         strict.opened(),
-        Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        crate::open_point::OpenPoints::of([
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+        ])
     );
     drop(strict);
     let default = ReadingScope::enter(ReadingMode::Default);

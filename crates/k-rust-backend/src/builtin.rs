@@ -1500,12 +1500,18 @@ fn evaluate_with_context(
     // `Term::at_most_one_element_read`). Where several are unread, every one of them is a true
     // reason the value is left open, and the answer names one: the first of that order,
     // whichever source's site asked first. The two readings of what a value denotes come
-    // before the count of a term's values, which counts the values of terms holding them.
+    // before the count of a term's values, which counts the values of terms holding them. A
+    // count left open at a pair of points (t400's `one-value` with t397's `functional-axiom`,
+    // `open_point::either_count_answer`) is left open at each, and names the first of them
+    // here, as the field names one point; a strict run's stop names the set
+    // (`open_point::stopped_since`).
     let unread_point = if crate::hookless::unread_since(unread) {
         Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
     } else {
-        crate::term::head::unread_pair_since(unread_pair)
-            .or_else(|| crate::open_point::constructor_unread_since(constructor_unread))
+        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
+            crate::open_point::constructor_unread_since(constructor_unread)
+                .map(crate::open_point::OpenPoints::first)
+        })
     };
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on such a reading, and

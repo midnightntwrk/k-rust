@@ -7322,16 +7322,22 @@ mod cell_set_overlap {
 
     /// The leaf at `end`, a state a rule wrote, of a run in `mode` that reads nothing before it:
     /// the pair [`ONE_VALUE`] and [`FUNCTIONAL_AXIOM`] recorded in default mode; a strict run's
-    /// stop at the end, naming the point of the pair the symbol's reading chooses,
-    /// functional-attribute-meaning (one of the two, `open_point::either_count_answer`'s known
-    /// gap).
+    /// stop at the end, open at both points of the pair together, either reading sufficing
+    /// (kk:t397's and kk:t400's ends: open on both; re-pinned from the one point
+    /// functional-attribute-meaning when the pair's stop became a set).
     fn ended(end: String, mode: ReadingMode) -> Leaf {
         match mode {
             ReadingMode::Default => (end, vec![ONE_VALUE, FUNCTIONAL_AXIOM], Halt::Other),
             ReadingMode::Strict => (
                 end,
                 vec![],
-                Halt::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
+                Halt::Open(
+                    k_rust_backend::open_point::OpenPoints::of([
+                        OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                        OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                    ])
+                    .expect("two points"),
+                ),
             ),
         }
     }

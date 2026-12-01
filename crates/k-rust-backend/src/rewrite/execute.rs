@@ -1280,9 +1280,9 @@ impl<'a> Execution<'a> {
             .extend(&crate::path_facts::diagnostics(&facts));
         // A step's stop: the decision to take the candidate as the state's one successor rests
         // on the count, and the state before the step is the leaf.
-        Ok(stopped.map(|point| IndeterminateReason::OpenPoint {
+        Ok(stopped.map(|points| IndeterminateReason::OpenPoint {
             rule_id: applied.unique_id.clone(),
-            points: point.into(),
+            points,
             at: super::OpenPointAt::Step,
         }))
     }

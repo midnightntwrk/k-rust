@@ -120,9 +120,10 @@ fn counted(readings: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'st
 }
 
 /// The leaf b of a run from a in `mode` whose step took no reading of a priority row: default
-/// mode records [`PAIR`]; a strict run ends at the same depth-bound leaf carrying the open point
-/// of the pair its stop names, `functional-attribute-meaning` for these constants (no one-value
-/// sentence is written), the user's bound being the stop (ruling a8 (b)), and records nothing.
+/// mode records [`PAIR`]; a strict run ends at the same depth-bound leaf carrying the open
+/// points of the pair together, either reading sufficing (kk:t397's and kk:t400's ends: open on
+/// both; re-pinned from the one point `functional-attribute-meaning` when the pair's stop became
+/// a set), the user's bound being the stop (ruling a8 (b)), and records nothing.
 fn reached(
     b: &str,
     mode: ReadingMode,
@@ -135,7 +136,9 @@ fn reached(
         ReadingMode::Strict => (
             b.to_owned(),
             vec![],
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
+            OpenPoints::of(
+                PAIR.map(|(parameter, _)| OpenPoint::of_listed(parameter).expect("a registry row")),
+            ),
         ),
         _ => (b.to_owned(), counted(&[]), None),
     }

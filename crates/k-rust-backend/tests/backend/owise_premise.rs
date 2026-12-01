@@ -41,11 +41,20 @@ const FUNCTIONAL_AXIOM: (&str, &str) = ("functional-attribute-meaning", "functio
 /// premise these tests are about.
 const END_COUNT: [(&str, &str); 2] = [ONE_VALUE, FUNCTIONAL_AXIOM];
 
-/// The open point a run in `mode` naming nothing halts at on an end of [`END_COUNT`]: a strict
-/// run stops there, its state the end, naming `constructor-term-value-count` (the constants'
-/// one-value sentence speaks of them); a default-mode run records the count and halts at none.
+/// The open points a run in `mode` naming nothing halts at on an end of [`END_COUNT`]: a strict
+/// run stops there, its state the end, open at both points of the pair together, either reading
+/// sufficing (kk:t397's and kk:t400's ends: open on both; re-pinned from the one point
+/// `constructor-term-value-count` when the pair's stop became a set); a default-mode run
+/// records the count and halts at none.
 fn end_point(mode: ReadingMode) -> Option<OpenPoints> {
-    (mode == ReadingMode::Strict).then_some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+    (mode == ReadingMode::Strict)
+        .then(|| {
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
+        })
+        .flatten()
 }
 
 /// The readings a default-mode run records at an end of [`END_COUNT`] beside `readings`, the

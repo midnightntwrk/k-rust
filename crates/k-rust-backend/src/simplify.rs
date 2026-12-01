@@ -9995,7 +9995,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        points: symbol.attributes.constructor_count_point().into(),
+                        points: symbol.attributes.constructor_count_point(),
                         term: term.clone(),
                     }
                     .into());
