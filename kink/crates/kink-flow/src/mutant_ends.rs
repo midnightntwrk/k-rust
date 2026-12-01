@@ -89,8 +89,13 @@ pub enum NotData {
     /// An end is not its own terminal value under the other definition.
     NotData,
     /// The side's run ends in a ticket, an end the flow declares incomplete (kink-campaign
-    /// `judge_tickets`): no value to compare (a8's ruling: a ticket answer is never a kill).
+    /// `judge_tickets`), and the other side's does not end in that ticket: no value to compare
+    /// (a8's ruling: a ticket answer is never a kill).
     Ticket,
+    /// Both sides' runs end in one ticket (kink-campaign `CrossCause::SameTicket`): the pair's own
+    /// slots agree where the ends do, and a difference there is unknown. No projection of the
+    /// ends record reads it yet, so each refuses it (`crate::projected`), never a kill.
+    SameTicket,
 }
 
 impl NotData {
@@ -100,13 +105,20 @@ impl NotData {
             Self::NoData => "no-data",
             Self::NotData => "not-data",
             Self::Ticket => "ticket",
+            Self::SameTicket => "same-ticket",
         }
     }
 
     fn parse(text: &str) -> Option<Self> {
-        [Self::NoEnds, Self::NoData, Self::NotData, Self::Ticket]
-            .into_iter()
-            .find(|cause| cause.as_str() == text)
+        [
+            Self::NoEnds,
+            Self::NoData,
+            Self::NotData,
+            Self::Ticket,
+            Self::SameTicket,
+        ]
+        .into_iter()
+        .find(|cause| cause.as_str() == text)
     }
 
     const fn of(cause: &CrossCause) -> Self {
@@ -115,6 +127,7 @@ impl NotData {
             CrossCause::NoData => Self::NoData,
             CrossCause::NotData(_) => Self::NotData,
             CrossCause::Ticket(_) => Self::Ticket,
+            CrossCause::SameTicket(_) => Self::SameTicket,
         }
     }
 }

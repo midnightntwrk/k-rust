@@ -1161,6 +1161,15 @@ fn whole(ends: &MutantEnds) -> Result<(), String> {
                  answer is never a kill"
             ));
         }
+        // Both sides end in one ticket: the run's own slots agree where the ends do, but this
+        // projection reads no difference at a ticket as unknown yet, so it compares none.
+        if not == Some(crate::mutant_ends::NotData::SameTicket) {
+            return Err(
+                "both runs end in one ticket, an end the flow declares incomplete: a difference \
+                 there is never a kill, and this projection does not compare ends at a ticket"
+                    .to_owned(),
+            );
+        }
     }
     if let Some(not) = ends.across.mutant {
         return Err(format!(

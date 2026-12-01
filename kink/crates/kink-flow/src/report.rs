@@ -1519,7 +1519,20 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
     } else {
         ("mutant", "baseline")
     };
-    // A ticket answer is never a kill (a8's ruling, kink-campaign `judge_tickets`).
+    // A ticket answer is never a kill, and the same ticket on both sides agrees (a8's ruling,
+    // kink-campaign `judge_tickets`).
+    if let CrossCause::SameTicket(ticket) = &refusal.cause {
+        let text = ticket
+            .text
+            .as_deref()
+            .map_or_else(String::new, |text| format!(" ({text})"));
+        return format!(
+            "same ticket: both runs end at `{}`{text}, an end the flow declares incomplete, \
+             where the definition gives the program no value yet; they agree on the ticket, and a \
+             difference beside it is never a kill, so the program is unknown for the mutant",
+            ticket.end
+        );
+    }
     if let CrossCause::Ticket(ticket) = &refusal.cause {
         let text = ticket
             .text
@@ -1569,7 +1582,10 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
         CrossCause::NotData(Some(failure)) => {
             format!("{head}; there, {}", non_value_text(failure))
         }
-        CrossCause::NotData(None) | CrossCause::NoEnds | CrossCause::Ticket(_) => format!(
+        CrossCause::NotData(None)
+        | CrossCause::NoEnds
+        | CrossCause::Ticket(_)
+        | CrossCause::SameTicket(_) => format!(
             "{head} (every node passes its own test there, but its canonical form there differs)"
         ),
     }

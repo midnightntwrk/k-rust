@@ -2196,7 +2196,9 @@ mod kink_tier {
     /// reaches `defer`, so the row is `unknown` (not `survived`), its reason naming the ticket,
     /// under the default projection and under `accepts` alike; an unknown is no answer
     /// (`EXIT_UNANSWERED`). Value against value still kills: `print-more` changes what
-    /// `print 3 ;` prints, and `print` kills it.
+    /// `print 3 ;` prints, and `print` kills it. The same ticket on both sides agrees:
+    /// `todo-same` defers `todo 7` to `later(7 +Int 0)`, the same end at the same ticket `KK-7`,
+    /// and every other program agrees, so it is `survived` (a8's ruling, 2026-12-01).
     #[test]
     #[ignore = "kink"]
     fn a_ticket_baseline_kills_nothing() {
@@ -2209,7 +2211,10 @@ mod kink_tier {
              replace = \"print I ;\"\n\n\
              [[mutation]]\nid = \"print-more\"\nmisunderstanding = \"print adds one\"\n\n  \
              [[mutation.edit]]\n  rule = \"run\"\n  find = \"_ => I\"\n  \
-             replace = \"_ => I +Int 1\"\n",
+             replace = \"_ => I +Int 1\"\n\n\
+             [[mutation]]\nid = \"todo-same\"\nmisunderstanding = \"todo defers the same\"\n\n  \
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  \
+             replace = \"later(I +Int 0)\"\n",
         );
         let (document, status) = command(
             &dir,
@@ -2244,6 +2249,12 @@ mod kink_tier {
             (&json!("killed"), &json!("print")),
             "{row:#}"
         );
+        let row = mutation_row(&document, "todo-same");
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&json!("survived"), &Value::Null),
+            "{row:#}"
+        );
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
     }
 
@@ -2252,8 +2263,9 @@ mod kink_tier {
     /// (ticket `KK-3`), where the baseline gives a value (`finished`, `<out>` 3). The two differ,
     /// but the mutant answers with a placeholder, which shows nothing wrong with its semantics:
     /// `print` does not kill it, under the default projection or `accepts` (where a ticket is a
-    /// `refused` end, so the acceptances would differ). `fail` agrees and `todo`'s baseline is at a
-    /// ticket, so the row is `unknown`, its reason naming the ticket.
+    /// `refused` end, so the acceptances would differ). `fail` agrees, and so does `todo`, whose
+    /// run ends at the same ticket `KK-7` on both sides, so the row is `unknown` by `print` alone,
+    /// its reason naming the ticket.
     #[test]
     #[ignore = "kink"]
     fn a_mutant_ticket_kills_nothing() {
