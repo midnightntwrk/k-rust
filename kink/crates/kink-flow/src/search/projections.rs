@@ -1644,24 +1644,32 @@ impl Search<'_, '_> {
         if let crate::compare::Acceptance::NotCompared(reason) = &baseline {
             return Some(Verdict::Unknown(projected::unknown_reason(reason)));
         }
-        let mutant = match ends() {
-            EndsAt::Record(ends) => projected::mutant_acceptance(
-                &ends,
-                &self.spec.result,
-                self.manifest.stop.is_some(),
-                finished,
-                |ends| {
-                    self.spec.declared_ends(
-                        &self.manifest.end_renderer,
-                        ends,
-                        &self.spec.result.not_compared,
-                    )
-                },
+        let (mutant, ends) = match ends() {
+            EndsAt::Record(ends) => (
+                projected::mutant_acceptance(
+                    &ends,
+                    &self.spec.result,
+                    self.manifest.stop.is_some(),
+                    finished,
+                    |ends| {
+                        self.spec.declared_ends(
+                            &self.manifest.end_renderer,
+                            ends,
+                            &self.spec.result.not_compared,
+                        )
+                    },
+                ),
+                Some(ends),
             ),
-            EndsAt::Unusable(reason) => Err(reason),
+            EndsAt::Unusable(reason) => (Err(reason), None),
             EndsAt::Missing => return None,
         };
-        Some(projected::accepts_verdict(&baseline, mutant))
+        let verdict = projected::accepts_verdict(&baseline, mutant);
+        // The same ticket on both sides agrees; a difference beside it is unknown (a8's ruling).
+        Some(match &ends {
+            Some(ends) => projected::at_same_ticket(ends, verdict),
+            None => verdict,
+        })
     }
 
     /// Whether the channel `count` counts is a log of `[observe]` (read again where a path
@@ -1727,6 +1735,8 @@ impl Search<'_, '_> {
             Ok(mutant) => mutant,
             Err(reason) => return Some(Verdict::Unknown(reason)),
         };
+        // A difference beside one ticket on both sides is never a kill (a8's ruling).
+        let at_ticket = |verdict| projected::at_same_ticket(&ends, verdict);
         let baseline = match projected
             .baselines
             .entry(c)
@@ -1737,7 +1747,7 @@ impl Search<'_, '_> {
         };
         if self.manifest.definition.is_none() {
             return Some(match self.spec.projections.get(&projection.name) {
-                Some(Ok(cells)) => projected::native_cells(cells, baseline, &mutant),
+                Some(Ok(cells)) => at_ticket(projected::native_cells(cells, baseline, &mutant)),
                 Some(Err(reason)) => Verdict::Unknown(format!(
                     "the projection's cells name no comparison: {reason}"
                 )),
@@ -1757,7 +1767,7 @@ impl Search<'_, '_> {
                 not_compared: &self.spec.result.not_compared,
             }) {
                 Ok(EndsJudged::Equal) => Verdict::Agree,
-                Ok(EndsJudged::Different(_)) => Verdict::Killed,
+                Ok(EndsJudged::Different(_)) => at_ticket(Verdict::Killed),
                 Ok(EndsJudged::Inconclusive(reason)) | Err(reason) => Verdict::Unknown(reason),
             },
         )

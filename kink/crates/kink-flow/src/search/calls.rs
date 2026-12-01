@@ -1170,6 +1170,8 @@ impl Search<'_, '_> {
                         },
                         open_application: outcome == CachedOutcome::Unknown
                             && opens.get(&test.test_id) == Some(&Undecided::Open),
+                        ticket: outcome == CachedOutcome::Unknown
+                            && opens.get(&test.test_id) == Some(&Undecided::Ticket),
                         cause,
                         smt_unknowns: notes.map_or(0, |notes| count(notes.smt_unknowns)),
                         decider_smt_unknowns: notes

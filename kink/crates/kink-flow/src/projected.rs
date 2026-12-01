@@ -1149,8 +1149,9 @@ pub fn mutant_side(
 /// Whether `ends` are every end of the mutant's run, data under the baseline's definition and
 /// the reverse ([`mutant_side`]); else why not.
 fn whole(ends: &MutantEnds) -> Result<(), String> {
-    // A ticket answer is never a kill (a8's ruling): a side at a ticket is no value to compare
-    // under any projection (kink-campaign `judge_tickets`).
+    // A ticket answer is never a kill (a8's ruling): a side at a ticket the other side does not
+    // end in is no value to compare under any projection (kink-campaign `judge_tickets`). Both
+    // sides at one ticket are compared as any pair ([`at_same_ticket`]).
     for (side, not) in [
         ("mutant", ends.across.mutant),
         ("baseline", ends.across.baseline),
@@ -1160,15 +1161,6 @@ fn whole(ends: &MutantEnds) -> Result<(), String> {
                 "the {side}'s run ends in a ticket, an end the flow declares incomplete: a ticket \
                  answer is never a kill"
             ));
-        }
-        // Both sides end in one ticket: the run's own slots agree where the ends do, but this
-        // projection reads no difference at a ticket as unknown yet, so it compares none.
-        if not == Some(crate::mutant_ends::NotData::SameTicket) {
-            return Err(
-                "both runs end in one ticket, an end the flow declares incomplete: a difference \
-                 there is never a kill, and this projection does not compare ends at a ticket"
-                    .to_owned(),
-            );
         }
     }
     if let Some(not) = ends.across.mutant {
@@ -1191,6 +1183,26 @@ fn whole(ends: &MutantEnds) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// `verdict`, a program's verdict under a projection that read the mutant's ends record `ends`,
+/// under the ticket rule (a8's ruling, 2026-12-01: the same ticket on both sides agrees, and a
+/// difference at a ticket is never a kill): where both runs end in one ticket
+/// ([`crate::mutant_ends::Across::same_ticket`]) an agreement stands and a kill is `unknown`, as
+/// kink-campaign's `ticketed` does to the run's own slots. What the projection observes of the
+/// two ends is compared as any pair's: an `accepts` projection their acceptance (the ticket's
+/// declared end is a refusal on both sides), a cells projection the cells it keeps.
+#[must_use]
+pub fn at_same_ticket(ends: &MutantEnds, verdict: Verdict) -> Verdict {
+    if ends.across.same_ticket && verdict == Verdict::Killed {
+        Verdict::Unknown(
+            "both runs end in one ticket, an end the flow declares incomplete, and differ beside \
+             it: a difference at a ticket is never a kill"
+                .to_owned(),
+        )
+    } else {
+        verdict
+    }
 }
 
 /// `end` as `projection`'s slot reads it: its cells left out as `\top`, the counter erased.

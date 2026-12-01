@@ -2193,12 +2193,14 @@ mod kink_tier {
     /// `unsupported`, declared incomplete (the definition gives it no value yet), and its case
     /// states no end; the mutant `todo-answers` gives it one, ending `finished` with `<out>` 7.
     /// `todo` stays in O, and kink-campaign's ticket rule makes its pair unknown: no other program
-    /// reaches `defer`, so the row is `unknown` (not `survived`), its reason naming the ticket,
+    /// reaches `defer`, so the row is `unknown` (not `survived`), its cause naming the ticket,
     /// under the default projection and under `accepts` alike. Value against value still kills:
     /// `print-more` changes what `print 3 ;` prints, and `print` kills it. The same ticket on both
     /// sides agrees: `todo-same` defers `todo 7` to `later(7 +Int 0)`, the same end at the same
     /// ticket `KK-7`, and every other program agrees, so it is `survived` (a8's ruling,
-    /// 2026-12-01); a survivor is a finding (`EXIT_NO`), which outranks the unknown.
+    /// 2026-12-01), under `accepts` too, which observes that both sides refuse `todo`; a survivor
+    /// is a finding (`EXIT_NO`), which outranks the unknown. `todo-answers`' reason is
+    /// `differs-only-at-tickets`: `todo`, its one undecided program, differs only at the ticket.
     #[test]
     #[ignore = "kink"]
     fn a_ticket_baseline_kills_nothing() {
@@ -2236,8 +2238,10 @@ mod kink_tier {
             (&json!("unknown"), &Value::Null),
             "{row:#}"
         );
+        // Its only undecided program differs from it only at the ticket (rule (d)).
+        assert_eq!(row["reason"], "differs-only-at-tickets", "{row:#}");
         assert!(
-            row.to_string().contains("ticket"),
+            row.to_string().contains("KK-7"),
             "the unknown names the ticket: {row:#}"
         );
         let accepts = projection(row, "accepts");
@@ -2252,6 +2256,14 @@ mod kink_tier {
         let row = mutation_row(&document, "todo-same");
         assert_eq!(
             (&row["status"], &row["killer"]),
+            (&json!("survived"), &Value::Null),
+            "{row:#}"
+        );
+        // `accepts` observes whether each side accepts: both refuse `todo` at the one ticket, so it
+        // agrees there too (the ends record's `same_ticket`, `projected::at_same_ticket`).
+        let accepts = projection(row, "accepts");
+        assert_eq!(
+            (&accepts["status"], &accepts["killer"]),
             (&json!("survived"), &Value::Null),
             "{row:#}"
         );

@@ -362,7 +362,7 @@ use crate::{
     projected::{self, Judge, ProjectionStatus, Verdict},
     reparse,
     report::{
-        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, WORK_BUDGET_REASON, action,
+        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, TICKET_REASON, WORK_BUDGET_REASON, action,
         action_spelled, claims_value, executed_cause, horizon_reason, matrix, observation_slot,
         observation_verdict, open_application_cause, refused_action, rules_value, slots_value,
         specification_diagnostics_value, survivor_horizons, survivors, typing_diagnostics_value,

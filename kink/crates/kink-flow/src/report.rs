@@ -706,6 +706,14 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              no program can tell it apart by its end: accept it as unknown, write the \
              misunderstanding as a mutant that ends, or drop the mutation"
         }
+        "unknown" if reason == Some(TICKET_REASON) => {
+            "give the definition a value where the ticket stands, or accept the mutation as \
+             unknown: every program the mutant did not judge differs from it only at a ticket, an \
+             end the flow declares incomplete (each cause names the end and its ticket), where the \
+             definition gives the program no value yet, so a difference there pins a placeholder \
+             and is never a kill; a program the mutant runs to the same ticket with the same ends \
+             agrees"
+        }
         "unknown" if reason == Some(OPEN_APPLICATION_REASON) => {
             "write a program on which the mutant reduces every application it builds of the \
              function the cause names: every program the mutant did not judge ends with such an \
@@ -1227,6 +1235,12 @@ pub fn open_application_cause(
 /// mutant, with an application of a function the mutation edits that no equation of the mutant
 /// reduces ([`open_application_cause`]): the end is no value, so kink cannot compare it.
 pub const OPEN_APPLICATION_REASON: &str = "open-application";
+
+/// The reason of an `unknown` row that no program kills and every undecided program of which,
+/// live or from the outcome cache, differs from the mutant only at a ticket, an end the flow
+/// declares incomplete (a8's ruling, 2026-12-01: a ticket answer is never a kill, and the same
+/// ticket on both sides agrees): each such program's cause names its ticket.
+pub const TICKET_REASON: &str = "differs-only-at-tickets";
 
 /// The reason of an `unknown` row every undecided program of which, live or from the outcome
 /// cache, is undecided because kink's work budget cut the mutant's run (FB45-KINK: its last leaf

@@ -92,10 +92,6 @@ pub enum NotData {
     /// `judge_tickets`), and the other side's does not end in that ticket: no value to compare
     /// (a8's ruling: a ticket answer is never a kill).
     Ticket,
-    /// Both sides' runs end in one ticket (kink-campaign `CrossCause::SameTicket`): the pair's own
-    /// slots agree where the ends do, and a difference there is unknown. No projection of the
-    /// ends record reads it yet, so each refuses it (`crate::projected`), never a kill.
-    SameTicket,
 }
 
 impl NotData {
@@ -105,67 +101,79 @@ impl NotData {
             Self::NoData => "no-data",
             Self::NotData => "not-data",
             Self::Ticket => "ticket",
-            Self::SameTicket => "same-ticket",
         }
     }
 
     fn parse(text: &str) -> Option<Self> {
-        [
-            Self::NoEnds,
-            Self::NoData,
-            Self::NotData,
-            Self::Ticket,
-            Self::SameTicket,
-        ]
-        .into_iter()
-        .find(|cause| cause.as_str() == text)
+        [Self::NoEnds, Self::NoData, Self::NotData, Self::Ticket]
+            .into_iter()
+            .find(|cause| cause.as_str() == text)
     }
 
-    const fn of(cause: &CrossCause) -> Self {
-        match cause {
+    /// The cause `cause` names, `None` for [`CrossCause::SameTicket`], which says nothing of
+    /// whether a side's ends are data ([`Across::same_ticket`]).
+    const fn of(cause: &CrossCause) -> Option<Self> {
+        Some(match cause {
             CrossCause::NoEnds => Self::NoEnds,
             CrossCause::NoData => Self::NoData,
             CrossCause::NotData(_) => Self::NotData,
             CrossCause::Ticket(_) => Self::Ticket,
-            CrossCause::SameTicket(_) => Self::SameTicket,
-        }
+            CrossCause::SameTicket(_) => return None,
+        })
     }
 }
 
-/// What the pair's cross-definition judgement (kink-campaign `judge_across`) said of each side's
-/// ends: `None` where they are data under the other side's definition, or where they were not
-/// judged (the mutant's, when its ends are not [`MutantEnds::complete`]).
+/// What the pair's cross-definition judgement (kink-campaign `judge_across`, then its ticket
+/// rule, `judge_tickets`) said of each side's ends: `None` where they are data under the other
+/// side's definition, or where they were not judged (the mutant's, when its ends are not
+/// [`MutantEnds::complete`]); and whether both sides end in one ticket.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Across {
     /// The baseline's ends under the mutant's definition.
     pub baseline: Option<NotData>,
     /// The mutant's ends under the baseline's definition.
     pub mutant: Option<NotData>,
+    /// Both sides' runs end in one ticket, an end the flow declares incomplete (kink-campaign
+    /// `CrossCause::SameTicket`). Being one ticket says nothing of whether the ends are data, so
+    /// it is apart from [`Self::baseline`] and [`Self::mutant`], which keep the judgement's own
+    /// cause: a projection compares such a pair as any pair, and a difference it finds there is
+    /// never a kill (a8's ruling, 2026-12-01; `crate::projected::at_same_ticket`). In the record
+    /// only where true, so a record of no ticket keeps its bytes.
+    pub same_ticket: bool,
 }
 
 impl Across {
-    /// The terminal refusals of the mutant's evidence of a pair (`RunNotes::across`), by side.
+    /// The terminal refusals of the mutant's evidence of a pair (`RunNotes::across`), by side:
+    /// each side's first cause that is not the same ticket, and whether the pair is at one.
     fn of(notes: &RunNotes) -> Self {
-        let side = |baseline_end: bool| {
+        let terminal = || {
             notes
                 .across
                 .iter()
-                .find(|refusal| {
-                    refusal.end == CrossEnd::Terminal && refusal.baseline_end == baseline_end
-                })
-                .map(|refusal| NotData::of(&refusal.cause))
+                .filter(|refusal| refusal.end == CrossEnd::Terminal)
+        };
+        let side = |baseline_end: bool| {
+            terminal()
+                .filter(|refusal| refusal.baseline_end == baseline_end)
+                .find_map(|refusal| NotData::of(&refusal.cause))
         };
         Self {
             baseline: side(true),
             mutant: side(false),
+            same_ticket: terminal()
+                .any(|refusal| matches!(refusal.cause, CrossCause::SameTicket(_))),
         }
     }
 
     fn value(self) -> Value {
-        json!({
+        let mut value = json!({
             "baseline": self.baseline.map(NotData::as_str),
             "mutant": self.mutant.map(NotData::as_str),
-        })
+        });
+        if self.same_ticket {
+            value["same_ticket"] = json!(true);
+        }
+        value
     }
 
     fn from_value(value: &Value) -> Option<Self> {
@@ -177,6 +185,10 @@ impl Across {
         Some(Self {
             baseline: side("baseline")?,
             mutant: side("mutant")?,
+            same_ticket: match value.get("same_ticket") {
+                None => false,
+                Some(same) => same.as_bool().filter(|same| *same)?,
+            },
         })
     }
 }
@@ -659,6 +671,7 @@ mod tests {
             Across {
                 baseline: None,
                 mutant: Some(NotData::NoData),
+                same_ticket: false,
             }
         );
     }
