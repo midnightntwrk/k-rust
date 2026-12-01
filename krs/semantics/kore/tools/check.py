@@ -2247,21 +2247,26 @@ def point_rows(baseline):
     return points, faults
 
 
-# a code mutant behind a ticket (a8, 2026-12-01): a mutant of native/MUTATIONS.toml that takes no
-# reading (its entry is settled, so it has no reading id) and is no evidence mutant, whose only kill
-# today would be a ticket answer, which is no kill by meaning (a8's OVERASK: the killer must give a
-# value, or a no-model, that differs by meaning). The baseline's [code_mutant] table holds one row
-# per such mutant, keyed by its id: status "uncovered", `behind_ticket` (the tickets) and `reason`,
-# edited by hand and kept by the writer, and `ticket_killers` (optional), the programs, spelled as
-# native/kink.lock spells a killer, at which the mutant was measured to answer one of those tickets.
-# Derived as [reading] is, from TOML alone (code_mutant_check): kink.lock's recorded killers of the
-# mutant (`killer` and each projection's) are its kills; a recorded killer is a ticket kill where the
-# row names it in `ticket_killers` or its expected answer names a ticket of the row (a FLOW.toml
-# expectation waiver of that program, whose `ticket` is the answer the program is expected to give).
-# Any other recorded killer may be a value kill: the row is droppable, a stale row reported and kept
-# by the writer. kink.lock records one killer per mutant, the first it finds, so a killer outside
-# ticket_killers may be another program at which the mutant answers a ticket; whether it is a value
-# kill is read at that program, and the row is dropped (or the program added) by hand.
+# a mutant owed a value killer (a8, 2026-12-01; widened by a8's audit item (C), 2026-12-01): a
+# mutant of native/MUTATIONS.toml whose only kill today is a ticket answer, which is no kill by
+# meaning (a8's OVERASK and its rule "a ticket answer is never a kill": a kill by a ticket, refused
+# against a ticket, or a ticket against another ticket, is none; the killer must give a value, or a
+# no-model, that differs by meaning). Mostly a code mutant (no reading taken, no evidence mutant),
+# but a mutant that takes a reading, or an evidence mutant, is admitted too: a tabled mutant is out
+# of `killed`, as a waived one is, so no recorded kill of it covers its reading or its evidence row
+# while it is owed. The baseline's [code_mutant] table holds one row per such mutant, keyed by its
+# id: status "uncovered", `behind_ticket` (the tickets) and `reason` (the measured answers and the
+# value killer owed), edited by hand and kept by the writer, and `ticket_killers` (optional): a
+# program at which the mutant answers one of those tickets, accepted only as a recorded fact, where
+# native/kink.lock holds the mutant's own answer there as that ticket (a8's ruling 1, 2026-12-01).
+# kink.lock's [[run.mutation]] rows (schema kink-flow-verdicts) record the killers and never the
+# mutant's answer at one, so today no entry is backed and each is a fault (code_mutant_check); a
+# measured ticket answer is written in `reason`. A recorded killer is a ticket kill where the program
+# is expected to answer a ticket of the row (a FLOW.toml expectation waiver of it, whose `ticket` is
+# kore.k's own answer there: a difference from a ticket is no kill by meaning). Any other recorded
+# killer may be a value kill, the row's first, at which the row leaves the table; since the lock
+# does not say what the mutant answered, the row is droppable, a stale row reported and kept by the
+# writer, and dropped by hand once the answer at that program is read to be a value.
 CODE_MUTANT = 'code_mutant'
 TICKET_KILLERS = 'ticket_killers'
 CODE_MUTANT_KEYS = ('status', BEHIND_TICKET, 'reason', TICKET_KILLERS)
@@ -2305,35 +2310,32 @@ def code_mutant_rows(baseline):
     return rows, faults
 
 
-def code_mutant_check(package, rows, mutations, taken_by, evidence, kills, waived, expected):
+def code_mutant_check(package, rows, mutations, kills, waived, expected):
     """{'rows', 'droppable', 'kept', 'faults'} of the [code_mutant] rows (code_mutant_rows) against the
-    tree: a row's id is a mutation of native/MUTATIONS.toml (`mutations`) that takes no reading
-    (`taken_by`, mutant -> its reading ids) and is no evidence mutant, and each of its
-    ticket_killers is a file of the package, else the row is a fault. Of the rest, a row whose
+    tree: a row's id is a mutation of native/MUTATIONS.toml (`mutations`), and each of its
+    ticket_killers is a recorded fact, kink.lock holding the mutant's own answer at that program as
+    a ticket of the row (a8's ruling 1); kink.lock records no mutant's answer (its [[run.mutation]]
+    rows hold killers alone), so every entry is a fault until it does. Of the rest, a row whose
     mutant kink.lock records killed (`kills`, recorded_kills; a waived mutant kills nothing) by a
-    program that is no ticket kill of the row is droppable (mutant id -> those killers): neither in
-    its ticket_killers nor expected to answer one of its tickets (`expected`, expectation_tickets).
-    Every other row holds (`rows`, each with the ticket kills kink.lock records, `recorded`).
-    `kept` is every row but the faulty ones, droppable ones included: what the writer writes."""
+    program that is no ticket kill of the row is droppable (mutant id -> those killers): not
+    expected to answer one of its tickets (`expected`, expectation_tickets). Every other row holds
+    (`rows`, each with the ticket kills kink.lock records, `recorded`). `kept` is every row but the
+    faulty ones, droppable ones included: what the writer writes."""
     held, droppable, kept, faults = {}, {}, {}, []
     for mid, row in sorted(rows.items()):
         own = []
         if mid not in mutations:
             own.append(f'no mutation of native/MUTATIONS.toml has the id {mid}')
-        elif taken_by.get(mid):
-            own.append(f'the mutant takes {", ".join(taken_by[mid])}: its kill is that reading\'s '
-                       'coverage, a [reading] row, no code mutant')
-        elif mid in evidence:
-            own.append('an evidence mutant is no code mutant ([evidence])')
-        own += [f'{TICKET_KILLERS}: {k} is no file of the package' for k in row[TICKET_KILLERS]
-                if not os.path.isfile(os.path.join(package, k))]
+        own += [f'{TICKET_KILLERS}: {k}: native/kink.lock holds no answer of the mutant there (its '
+                '[[run.mutation]] rows record killers, never the mutant\'s answer), so the ticket is no '
+                'recorded fact (a8\'s ruling 1); write the measured answer in reason'
+                for k in row[TICKET_KILLERS]]
         if own:
             faults += [f'{mid}: code-mutant row: {f}' for f in own]
             continue
         kept[mid] = row
         recorded = [] if mid in waived else kills.get(mid, [])
-        value = [k for k in recorded
-                 if k not in row[TICKET_KILLERS] and not expected.get(k, set()) & set(row['tickets'])]
+        value = [k for k in recorded if not expected.get(k, set()) & set(row['tickets'])]
         if value:
             droppable[mid] = value
         else:
@@ -3255,7 +3257,10 @@ def reading_coverage(package, registry=None):
     # path below (a mutant's own reading, a default's alternatives, a policy's unpicked readings, an
     # evidence mutant) counts it
     waived = mutation_waivers(package)
-    killed = {m: k for m, k in killers(package).items() if m not in waived}
+    # a mutant owed a value killer ([code_mutant], a8's audit item (C)) kills nothing either: its
+    # recorded kills are ticket answers, no kill by meaning, until its row leaves the table
+    code_rows, code_faults = code_mutant_rows(load_baseline(package))
+    killed = {m: k for m, k in killers(package).items() if m not in waived and m not in code_rows}
     unmutated, unmutated_fault = unmutated_rows(package)
     loaded = loaded_entries(package)
     # the pending rows from the registry cause's source (pending_rows_path); a file that does not
@@ -3533,10 +3538,9 @@ def reading_coverage(package, registry=None):
             other_claimers.append({'mutant': mid, 'claims': claimed,
                                    'rule_names': sorted({expected[h] for h in claimed})})
     # the code mutants (a8, 2026-12-01): every mutant that takes no reading and is no evidence
-    # mutant; those whose only kill is a ticket are the baseline's [code_mutant] rows
+    # mutant; a mutant whose only kill is a ticket, code mutant or not, is a [code_mutant] row
     code_ids = [mid for mid, _ in mutations if mid not in evidence and not taken_by.get(mid)]
-    code_rows, code_faults = code_mutant_rows(load_baseline(package))
-    code = code_mutant_check(package, code_rows, {mid for mid, _ in mutations}, taken_by, evidence,
+    code = code_mutant_check(package, code_rows, {mid for mid, _ in mutations},
                              recorded_kills(package), waived, expectation_tickets(package))
     code['faults'] = code_faults + code['faults']
     code['count'] = len(code_ids)
@@ -3914,9 +3918,12 @@ def status_class(status):
 # compared as for any class. The faults fail the run only where the baseline's
 # `strict` is true (a8 sets it once the KD slices finish); otherwise each is printed and the run
 # goes on. The [code_mutant] rows (CODE_MUTANT, a8, 2026-12-01) are checked by code_mutant_check: a
-# malformed row, or one that names no code mutant, fails the run as a behind-ticket row's fault
-# does; a droppable row (a kill recorded by no ticket killer of the row) is a stale row, which the
-# writer keeps: it is dropped by hand once the kill is read to be one by value.
+# malformed row, one that names no mutation, or a ticket killer kink.lock does not back, fails the
+# run as a behind-ticket row's fault does; a droppable row (a kill recorded at a program not
+# expected to answer a ticket of the row) is a stale row, which the writer keeps: it is dropped by
+# hand once the kill is read to be one by value. The writer keeps what is edited by hand (a8's
+# ruling 3 on READINGS2, 2026-12-01): an uncovered row's node (`waits_on`) beside its derived gap,
+# and every comment below the header, in front of the row it stood before (hand_comments).
 
 
 def load_baseline(package):
@@ -3924,14 +3931,66 @@ def load_baseline(package):
     return load_toml_or_none(os.path.join(package, NATIVE, BASELINE_FILE))
 
 
-def baseline_text(report, old):
+def hand_comments(text):
+    """The comments edited by hand in a baseline's text (a8's ruling 3 on READINGS2): table name ->
+    [(anchor, lines)], in the file's order, each block of comment lines below the first table
+    header with the key of the row that follows it in its table (tomllib reads the row's line), or
+    None where the table ends first. The writer's own header, above the first table, is not one.
+    The lines are kept as written, unread."""
+    out, table, block = {}, None, []
+    for line in (text or '').splitlines():
+        stripped = line.strip()
+        if stripped.startswith('['):
+            if table is not None and block:
+                out.setdefault(table, []).append((None, block))
+            table, block = stripped.strip('[]').strip(), []
+        elif table is None or not stripped:
+            continue
+        elif stripped.startswith('#'):
+            block.append(line)
+        elif block:
+            try:
+                keys = list(tomllib.loads(line))
+            except tomllib.TOMLDecodeError:
+                keys = []
+            out.setdefault(table, []).append((keys[0] if len(keys) == 1 else None, block))
+            block = []
+    if table is not None and block:
+        out.setdefault(table, []).append((None, block))
+    return out
+
+
+def placed_comments(blocks, keys):
+    """(before, tail) of a table's hand comment blocks (hand_comments) against the keys it is
+    written with: before, key -> the lines written in front of it; tail, the lines written after
+    the table's last row. A block stands before its row; one whose row is gone stands where that
+    row stood, before the next key in order (the table's end where none follows), never dropped."""
+    before, tail = {}, []
+    ordered = sorted(keys)
+    for anchor, lines in blocks or []:
+        if anchor is None:
+            tail += lines
+            continue
+        at = anchor if anchor in keys else next((k for k in ordered if k > anchor), None)
+        if at is None:
+            tail += lines
+        else:
+            before.setdefault(at, []).extend(lines)
+    return before, tail
+
+
+def baseline_text(report, old, old_text=None):
     """The baseline for `report`, keeping `strict` and each behind-ticket and point-ticket row from
-    `old` (the report carries them); every other uncovered id is written with its gaps, derived. A
-    regression (regressions: covered in `old`, uncovered now) keeps its covered row, reading id or
-    evidence mutant, so that the ratchet only shrinks: the writer never lowers it."""
+    `old` (the report carries them); every other uncovered id is written with its gaps, derived,
+    and with the node (`waits_on`) `old` held for it, edited by hand (a8's ruling 3 on READINGS2).
+    The hand comments of `old_text` (hand_comments) are kept in front of their rows. A regression
+    (regressions: covered in `old`, uncovered now) keeps its covered row, reading id or evidence
+    mutant, so that the ratchet only shrinks: the writer never lowers it."""
     old = old or {}
     strict = old.get('strict') is True
     kept = regressions(report, old)
+    comments = hand_comments(old_text)
+    held = old.get('reading') if isinstance(old.get('reading'), dict) else {}
     lines = [
         '# The ratchet of the readings coverage (MUTCHECK-2, k-rust-a8, graph v75), written by',
         '# `python3 -I tools/check.py --readings-baseline` and compared by every run of check.py',
@@ -3945,7 +4004,9 @@ def baseline_text(report, old):
         '# mutation waiver carries the survivor: its ticket), no-citing-rule (a default or policy',
         '# no DEFAULTS.toml row cites), pick-without-control, no-krs-control (a frontend id) or',
         '# alias-without-target; an id missing several carries them all, a list in that order',
-        '# (RBSTATUS2). An uncovered id kore.k never reaches, a construct ticket answering',
+        '# (RBSTATUS2), and the node of the goal graph it waits on (waits_on) where one was written',
+        '# by hand: the writer keeps it, and keeps every comment below this header in front of its',
+        '# row (a8, READINGS2). An uncovered id kore.k never reaches, a construct ticket answering',
         '# first, carries instead waits_on (the node of the goal graph), behind_ticket (the tickets)',
         '# and reason, edited by hand and kept by the writer, and is counted apart inside the',
         '# uncovered ids; a point-ticket row carries point_ticket in place of behind_ticket.',
@@ -3955,23 +4016,30 @@ def baseline_text(report, old):
         '# (native/UNMUTATED.toml), or from it to anything but covered-by-mutant, fails, and so does',
         '# an uncovered id this file does not hold; a gap that differs from the present one is a',
         '# stale row. The run fails for these only where strict is true; until then each is printed.',
-        '# [code_mutant] (a8, 2026-12-01) maps a code mutant (a mutation of MUTATIONS.toml that takes',
-        '# no reading and is no evidence mutant) whose only kill today would be a ticket answer, no',
-        '# kill by meaning, to status "uncovered", behind_ticket (the tickets), reason and, where',
-        '# measured, ticket_killers (the programs at which it answers one of them), edited by hand and',
-        '# kept by the writer. A kill kink.lock records by a program neither in ticket_killers nor',
-        '# expected to answer one of the tickets (a FLOW.toml expectation waiver) may be a value kill:',
-        '# the row is reported droppable and kept; read the answer there, then drop the row (a value',
-        '# kill) or add the program to ticket_killers (a ticket), by hand.',
+        '# [code_mutant] (a8, 2026-12-01) maps a mutant owed a value killer (a mutation of',
+        '# MUTATIONS.toml whose only kill today is a ticket answer, no kill by meaning: a ticket is',
+        '# never a kill, against a value, a refusal or another ticket; mostly a code mutant, which',
+        '# takes no reading and is no evidence mutant) to status "uncovered", behind_ticket (the',
+        '# tickets) and reason (the measured answers, the killer owed), edited by hand and kept by the',
+        '# writer. A tabled mutant kills nothing: its recorded kills cover no reading and no evidence',
+        '# row. ticket_killers is accepted only where kink.lock holds the mutant\'s own answer there',
+        '# as one of the tickets, which its run rows do not yet record (a8, READINGS2 ruling 1). A',
+        '# kill kink.lock records at a program not expected to answer one of the tickets (a FLOW.toml',
+        '# expectation waiver) may be the first value kill, at which the row leaves the table: it is',
+        '# reported droppable and kept; read the answer there, then drop the row by hand.',
         f'strict = {"true" if strict else "false"}',
         '',
         '[reading]',
     ]
+    before, tail = placed_comments(comments.get('reading'), {r['id'] for r in report['ids']})
     for row in sorted(report['ids'], key=lambda r: r['id']):
+        lines += before.get(row['id'], [])
         cls = status_class(row['status'])
         if row['id'] in kept['ids']:
             cls = kept['ids'][row['id']]
         value = f'status = {json.dumps(cls)}'
+        old_row = held.get(row['id']) if isinstance(held.get(row['id']), dict) else {}
+        node = old_row.get('waits_on')
         if cls == UNCOVERED and BEHIND_TICKET in row:
             # a behind-ticket row keeps its node, its tickets and its reason
             b = row[BEHIND_TICKET]
@@ -3983,21 +4051,31 @@ def baseline_text(report, old):
             value += (f', waits_on = {json.dumps(p["node"])}, {POINT_TICKET} = '
                       f'[{", ".join(json.dumps(t) for t in p["tickets"])}], reason = {json.dumps(p["reason"])}')
         elif cls == UNCOVERED:
+            # a node edited by hand stays beside the derived gap (a8's ruling 3 on READINGS2)
+            if is_text(node) and node != UNASSIGNED:
+                value += f', waits_on = {json.dumps(node)}'
             value += f', {GAP} = {json.dumps(gap_value(row[GAP]))}'
         lines.append(f'{json.dumps(row["id"])} = {{ {value} }}')
+    lines += tail
     lines += ['', '[evidence]']
+    before, tail = placed_comments(comments.get('evidence'), set(report['evidence_mutants']))
     for mid, ev in sorted(report['evidence_mutants'].items()):
+        lines += before.get(mid, [])
         status = COVERED if mid in kept['evidence'] else ev['status']
         lines.append(f'{json.dumps(mid)} = {{ status = {json.dumps(status)} }}')
-    # a code mutant behind a ticket keeps its row, a droppable one too (code_mutant_check): kink.lock
-    # names one killer, so whether its kill is by value is read by hand
+    lines += tail
+    # a mutant owed a value killer keeps its row, a droppable one too (code_mutant_check): kink.lock
+    # does not say what the mutant answered, so whether a kill is by value is read by hand
     lines += ['', f'[{CODE_MUTANT}]']
+    before, tail = placed_comments(comments.get(CODE_MUTANT), set(report[CODE_MUTANT]['kept']))
     for mid, row in sorted(report[CODE_MUTANT]['kept'].items()):
+        lines += before.get(mid, [])
         value = (f'status = {json.dumps(UNCOVERED)}, {BEHIND_TICKET} = '
                  f'[{", ".join(json.dumps(t) for t in row["tickets"])}], reason = {json.dumps(row["reason"])}')
         if row[TICKET_KILLERS]:
             value += f', {TICKET_KILLERS} = [{", ".join(json.dumps(k) for k in row[TICKET_KILLERS])}]'
         lines.append(f'{json.dumps(mid)} = {{ {value} }}')
+    lines += tail
     return '\n'.join(lines) + '\n'
 
 
@@ -4024,13 +4102,18 @@ def write_baseline(package):
         print(f'readings baseline: not written: {len(code["faults"])} faults of [{CODE_MUTANT}]')
         return 1
     old = load_baseline(package)
-    text = baseline_text(report, old)
-    with open(os.path.join(package, NATIVE, BASELINE_FILE), 'w') as f:
+    path = os.path.join(package, NATIVE, BASELINE_FILE)
+    old_text = None
+    if os.path.exists(path):
+        with open(path) as f:
+            old_text = f.read()
+    text = baseline_text(report, old, old_text)
+    with open(path, 'w') as f:
         f.write(text)
     kept = regression_faults(regressions(report, old))
     print(f'readings baseline: wrote {os.path.join(NATIVE, BASELINE_FILE)}: {len(report["ids"])} reading ids, '
-          f'{len(report["evidence_mutants"])} evidence mutants, {len(code["rows"])} code mutants behind a '
-          f'ticket; uncovered by gap: {gaps_text(report)}'
+          f'{len(report["evidence_mutants"])} evidence mutants, {len(code["kept"])} mutants owed a value '
+          f'killer; uncovered by gap: {gaps_text(report)}'
           + (f'; {len(kept)} regressions kept covered (the ratchet only shrinks): {"; ".join(kept)}'
              if kept else '')
           + (f'; droppable [{CODE_MUTANT}] rows, kept (a kill recorded by no ticket killer: read it, '
@@ -4215,7 +4298,7 @@ def readings_lines(report, verdict):
     lines += [f'code-mutant: droppable: {m}: native/kink.lock records a kill by no ticket killer ({", ".join(k)})'
               for m, k in sorted(code['droppable'].items())]
     lines.append(f'code-mutant: {code["count"]} code mutants (no reading taken, no evidence mutant), '
-                 f'{code["killed"]} killed in native/kink.lock; {len(code["rows"])} behind a ticket '
+                 f'{code["killed"]} killed in native/kink.lock; {len(code["rows"])} owed a value killer '
                  f'(native/{BASELINE_FILE} [{CODE_MUTANT}]): '
                  + (', '.join(f'{m} ({", ".join(r["tickets"])})' for m, r in code['rows'].items()) or 'none')
                  + f'; {len(code["droppable"])} droppable, {len(code["faults"])} faults')

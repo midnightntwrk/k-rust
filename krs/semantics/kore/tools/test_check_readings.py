@@ -910,16 +910,16 @@ class Ratchet(unittest.TestCase):
         with self.assertRaises(SystemExit):
             p.main(['--readings-baseline', '--waits-on', 'H24'])
 
-    def test_writer_keeps_strict_and_puts_the_gap_in_place_of_a_node(self):
+    def test_writer_keeps_strict_and_puts_the_gap_beside_a_node(self):
         p = Package([ONE], baseline=self.baseline(
             '"kk:t91-one-point#first" = { status = "uncovered", waits_on = "KDEFAULTS" }\n', strict=True))
         p.main(['--readings-baseline'])
         data = check.load_baseline(p.root)
         self.assertIs(data['strict'], True)
         # first, the default, is missing its alternatives' mutants and its citing rule: both, a list
-        # (a8, RBSTATUS2), one gap a string
+        # (a8, RBSTATUS2), one gap a string; its hand node stays beside them (a8, READINGS2 ruling 3)
         self.assertEqual(data['reading']['kk:t91-one-point#first'],
-                         {'status': 'uncovered', 'gap': ['no-mutant', 'no-citing-rule']})
+                         {'status': 'uncovered', 'waits_on': 'KDEFAULTS', 'gap': ['no-mutant', 'no-citing-rule']})
         self.assertEqual(data['reading']['kk:t91-one-point#third'], {'status': 'uncovered', 'gap': 'no-mutant'})
 
     def test_faults_and_stale_rows(self):
@@ -1395,6 +1395,35 @@ class BehindTicket(unittest.TestCase):
                          {'status': 'uncovered', 'gap': 'no-mutant'})
         self.assertEqual(p.verdict()[1]['faults'], [])
 
+    def test_writer_keeps_hand_nodes_and_comments(self):
+        # a8's ruling 3 on READINGS2: a bare node stays beside the derived gap, and every comment
+        # below the header stays in front of its row, a comment whose row is gone where it stood
+        rows = ('# about first\n# a second line\n' + self.REST
+                + '# about an id the catalogue lost\n"kk:t91-one-point#gone" = { status = "uncovered", waits_on = "X" }\n'
+                + '"kk:t91-one-point#second" = { status = "uncovered", waits_on = "H25" }\n# the table ends\n')
+        p = Package([ONE], baseline=self.baseline(rows) + '# about the evidence table\n')
+        p.main(['--readings-baseline'])
+        held = check.load_baseline(p.root)['reading']
+        self.assertEqual(held['kk:t91-one-point#first'],
+                         {'status': 'uncovered', 'waits_on': 'H24', 'gap': ['no-mutant', 'no-citing-rule']})
+        self.assertEqual(held['kk:t91-one-point#second'], {'status': 'uncovered', 'waits_on': 'H25', 'gap': 'no-mutant'})
+        self.assertEqual(held['kk:t91-one-point#third'], {'status': 'uncovered', 'gap': 'no-mutant'})
+        path = os.path.join(p.root, 'native', 'READINGS-BASELINE.toml')
+        with open(path) as f:
+            text = f.read()
+        lines = text.splitlines()
+        first = lines.index('# about first')
+        self.assertEqual(lines[first + 1], '# a second line')
+        self.assertTrue(lines[first + 2].startswith('"kk:t91-one-point#first"'))
+        lost = lines.index('# about an id the catalogue lost')
+        self.assertTrue(lines[lost + 1].startswith('"kk:t91-one-point#second"'))
+        end = lines.index('# the table ends')
+        self.assertTrue(lines[end - 1].startswith('"kk:t91-one-point#third"'))
+        self.assertIn('# about the evidence table', lines)
+        p.main(['--readings-baseline'])
+        with open(path) as f:
+            self.assertEqual(f.read(), text)
+
 
 def frontend(*rows, form='control'):
     """FRONTEND-TESTS.toml's rows of one form, each (reading, test), (reading, test, argument) or a
@@ -1412,8 +1441,8 @@ def frontend(*rows, form='control'):
 
 
 class CodeMutant(unittest.TestCase):
-    """The baseline's [code_mutant] table (a8, 2026-12-01): a mutant of no reading whose only kill
-    today would be a ticket answer, no kill by meaning (OVERASK)."""
+    """The baseline's [code_mutant] table (a8, 2026-12-01; widened by the audit item (C)): a mutant
+    whose only kill today is a ticket answer, no kill by meaning (OVERASK), owed a value killer."""
     MID = 't95-code-taken-back'
     TICKET_KILLER = 'native/controls/c9-x/kore-k.toml'
 
@@ -1441,15 +1470,18 @@ class CodeMutant(unittest.TestCase):
         self.assertEqual(seen['stale'], [])
         lines = check.readings_lines(report, seen)
         self.assertIn(f'code-mutant: 1 code mutants (no reading taken, no evidence mutant), 0 killed in '
-                      f'native/kink.lock; 1 behind a ticket (native/READINGS-BASELINE.toml [code_mutant]): '
+                      f'native/kink.lock; 1 owed a value killer (native/READINGS-BASELINE.toml [code_mutant]): '
                       f'{self.MID} (KK-T); 0 droppable, 0 faults', lines)
 
-    def test_a_ticket_killer_of_the_row_holds(self):
+    def test_a_ticket_killer_is_no_recorded_fact(self):
+        # a8's ruling 1: accepted only where kink.lock holds the mutant's own answer there, which its
+        # run rows never record, even where they name the program as the killer
         report, seen = self.package(self.row(killers=[self.TICKET_KILLER]),
                                     lock=verdict(self.MID, killer=self.TICKET_KILLER)).verdict()
-        self.assertEqual(report['code_mutant']['rows'][self.MID]['recorded'], [self.TICKET_KILLER])
-        self.assertEqual(report['code_mutant']['droppable'], {})
-        self.assertEqual(seen['stale'], [])
+        faults = report['code_mutant']['faults']
+        self.assertEqual(len(faults), 1)
+        self.assertIn(f'ticket_killers: {self.TICKET_KILLER}: native/kink.lock holds no answer of the mutant', faults[0])
+        self.assertTrue(check.readings_fail(report, seen))
 
     def test_a_killer_expected_to_answer_the_ticket_holds(self):
         flow = ('[[waiver]]\ncheck = "expectation"\nprogram = "native/controls/c8-y/kore-k.toml"\n'
@@ -1461,9 +1493,10 @@ class CodeMutant(unittest.TestCase):
 
     def test_another_killer_is_droppable_and_the_writer_keeps_it(self):
         other = 'native/controls/c7-z/kore-k.toml'
+        flow = (f'[[waiver]]\ncheck = "expectation"\nprogram = "{self.TICKET_KILLER}"\nticket = "KK-T"\n')
         lock = (f'[[run.mutation]]\nid = "{self.MID}"\nstatus = "killed"\nkiller = "{self.TICKET_KILLER}"\n'
                 f'projections = [{{ name = "kore-text", status = "killed", killer = "{other}" }}]\n')
-        p = self.package(self.row(killers=[self.TICKET_KILLER]), lock=lock)
+        p = self.package(self.row(), lock=lock, flow=flow)
         report, seen = p.verdict()
         self.assertEqual(report['code_mutant']['droppable'], {self.MID: [other]})
         self.assertEqual(report['code_mutant']['rows'], {})
@@ -1478,11 +1511,11 @@ class CodeMutant(unittest.TestCase):
         self.assertEqual(sorted(check.load_baseline(p.root)['code_mutant']), [self.MID])
 
     def test_the_writer_keeps_a_holding_row(self):
-        p = self.package(self.row(killers=[self.TICKET_KILLER]))
+        p = self.package(self.row())
         self.assertEqual(p.main(['--readings-baseline'])[0], 0)
         kept = check.load_baseline(p.root)['code_mutant'][self.MID]
         self.assertEqual(kept, {'status': 'uncovered', 'behind_ticket': ['KK-T'],
-                                'reason': 'its killer answers the ticket', 'ticket_killers': [self.TICKET_KILLER]})
+                                'reason': 'its killer answers the ticket'})
         with open(os.path.join(p.root, 'native', 'READINGS-BASELINE.toml')) as f:
             before = f.read()
         p.main(['--readings-baseline'])
@@ -1494,7 +1527,7 @@ class CodeMutant(unittest.TestCase):
             (self.row(), mutation('t95-other', 'x'), 'no mutation of native/MUTATIONS.toml has the id'),
             (self.row(tickets=()), None, 'behind_ticket is no non-empty list of distinct ticket names'),
             (self.row(extra=', waits_on = "X"'), None, 'unknown key waits_on'),
-            (self.row(killers=['native/controls/c6-none/kore-k.toml']), None, 'is no file of the package'),
+            (self.row(killers=[self.TICKET_KILLER]), None, 'holds no answer of the mutant there'),
         ]
         for row, mutations, fault in cases:
             with self.subTest(fault=fault):
@@ -1508,12 +1541,19 @@ class CodeMutant(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn('not written', out)
 
-    def test_a_mutant_that_takes_a_reading_is_no_code_mutant(self):
-        p = Package([ONE], mutations=mutation('t91-second-taken-back', 'x'),
+    def test_a_mutant_that_takes_a_reading_is_owed_and_covers_nothing(self):
+        # the audit item (C): a reading's mutant whose only kill is a ticket is tabled too, and its
+        # recorded kill covers its reading no more than a waived mutant's does
+        second = 'kk:t91-one-point#second'
+        lock = verdict('t91-second-taken-back')
+        p = Package([ONE], mutations=mutation('t91-second-taken-back', 'x'), lock=lock)
+        self.assertTrue(p.status(second).startswith('covered-by-mutant'))
+        p = Package([ONE], mutations=mutation('t91-second-taken-back', 'x'), lock=lock,
                     baseline='[reading]\n[code_mutant]\n"t91-second-taken-back" = { ' + self.row() + ' }\n')
-        faults = p.report()['code_mutant']['faults']
-        self.assertEqual(len(faults), 1)
-        self.assertIn('the mutant takes kk:t91-one-point#second', faults[0])
+        report = p.report()
+        self.assertEqual(report['code_mutant']['faults'], [])
+        self.assertEqual(report['code_mutant']['droppable'], {'t91-second-taken-back': ['native/controls/c9-x/kore-k.toml']})
+        self.assertTrue(p.status(second).startswith('uncovered'))
 
 
 def kompile_exit(code):
