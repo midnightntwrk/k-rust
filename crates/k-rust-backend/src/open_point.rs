@@ -232,7 +232,10 @@ open_points! {
 
     /// kk:t525-float-bounds-no-positive-datum, point min-no-positive-datum: `minValueFloat(1, 1)`,
     /// the smallest positive finite value of `p1x1`, whose finite data are its two zeros
-    /// (`builtin::float`).
+    /// (`builtin::float`). Also read, as the row of the entry whose premise (3) gives the data
+    /// of the formats with a field of 1, beside the row an arithmetic hook at two formats reads
+    /// where only such a format holding both operands lacks the one-format result
+    /// (`builtin::float`'s `EveryHoldingFormat::NotAtAThinFormat`).
     pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self::at("float-min-value-off-domain");
 
     /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
