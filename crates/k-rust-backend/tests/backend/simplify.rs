@@ -8269,28 +8269,34 @@ fn reflexive_k_equality_keeps_the_operand_definedness() {
 fn k_equality_of_whole_sequences_keeps_the_operand_definedness() {
     let item = "inj{SortInt{}, SortKItem{}}($D)";
     let pair = format!("kseq{{}}({item}, kseq{{}}({item}, dotk{{}}()))");
-    // `true` on an operand compared with itself holds under both readings of
-    // kk:t400-ctor-functional, though the prelude's `kseq` and `dotk` have no one-value
-    // sentence: whatever the operand denotes, it denotes on both sides, so a default run records
-    // nothing of the count (ruling a8, which sites ask t400). `false` rests on no-confusion and
-    // asks nothing either.
+    let counted = |scope: &k_rust_backend::open_point::ReadingScope| {
+        scope
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "constructor-term-value-count")
+    };
+    // `eqK`'s `true` and `neK`'s `false` on an operand compared with itself identify the element
+    // each side denotes with the other's. The fixture's `kseq` and `dotk` have no one-value
+    // sentence and no `functional{}()`, so their terms denote one element only under
+    // kk:t400-ctor-functional's `one-value`; under `at-least-one` the application also compares
+    // two different elements of the operand. So the answer rests on the count even against
+    // itself (ruling a8, which sites ask t400 (3')), and a default run records `one-value`.
     {
         let scope = crate::support::default_run();
         assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
         assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
-        assert!(
-            !scope
-                .readings()
-                .iter()
-                .any(|reading| reading.parameter == "constructor-term-value-count"),
-            "{:?}",
-            scope.readings()
-        );
+        assert!(counted(&scope), "{:?}", scope.readings());
     }
-    assert_hook_keeps_argument_definedness(
-        &format!("eqK{{}}(kseq{{}}({item}, dotk{{}}()), dotk{{}}())"),
-        FALSE,
-    );
+    // The contrast: `false` between operands apart by no-confusion holds of every element pair
+    // whatever the count, and asks nothing.
+    {
+        let scope = crate::support::default_run();
+        assert_hook_keeps_argument_definedness(
+            &format!("eqK{{}}(kseq{{}}({item}, dotk{{}}()), dotk{{}}())"),
+            FALSE,
+        );
+        assert!(!counted(&scope), "{:?}", scope.readings());
+    }
 }
 
 #[test]
