@@ -265,6 +265,8 @@ t179-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t460-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t478-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t542-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+# H2NONE6: the collections' stated no value (hooks), t36's map concatenation first.
+t36-map-concat-stated-unread = ["hooks"]
 t175-some-value-taken = ["defaults"]
 t175-rest-taken = ["defaults"]
 t466-base2string-letter-case-uppercase-taken = ["defaults"]

@@ -14483,6 +14483,15 @@ module KORE-NATIVE
   syntax Dec  ::= decItems(List)  [symbol(decItems)]
                 | "decNone"       [symbol(decNone)]
                 | decStop(EvRes)  [symbol(decStop)]
+  // A concatenation's no value that K's text states through its hook (lane H2NONE6, a8's CHRREC
+  // ruling of 2026-12-01 as H2NONE sorted the INT predicates': h2NoneStated, section 11). It is made
+  // only where the concatenation itself has no value by its hook (crossed's t36 rule), and it never
+  // leaves decHead's concatenation rule, which reads it at once against the concatenation symbol's
+  // one-value fact (decStated); an operand with no value propagates as decNone (concatDec), its own
+  // concatenation having read it already.
+  syntax Dec  ::= "decNoneStated"     [symbol(decNoneStated)]
+                | decStated(Bool, Dec) [function, total, symbol(decStated)]
+                | decStatedBy(Bool)    [function, total, symbol(decStatedBy)]
   syntax CollRole ::= "roleUnit"   [symbol(roleUnit)]
                     | "roleElem"   [symbol(roleElem)]
                     | "roleConcat" [symbol(roleConcat)]
@@ -14516,7 +14525,20 @@ module KORE-NATIVE
   rule decHead(_, roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
   rule decHead(K, roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => elemDec(K, evArgs(Cx, Sg, Stk, Th, Ps))
   rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B))
+    => decStated(oneValueWhy(cxFa(Cx), G) ==K noWhy, concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B)))
+  // A stated no value at G(A, B) (decNoneStated), read as hookNoValueIn reads a hook's stated no value
+  // (section 9), with the same Bool: whether a sentence of the text states G's one value (oneValueWhy;
+  // a written one-value sentence, or an attribute the decided defaults read as one). Where none does,
+  // G(A, B) denotes nothing, decNone, as before. Where one does, the text's written facts state two
+  // things of G(A, B): no element, by the hook (kk:t36-map-concat, kk:t405-hook-attribute [ruling]
+  // (B)), and exactly one, by the one-value sentence (introduction-to-matching-logic.tex:960-964). No
+  // subset of the result carrier is both, so the text has no model (tex:704-713):
+  // kk:t836-written-facts-no-denotation's clause (c) in its hook form (its reason (6), "Through a
+  // hook"), the entry that states the no model; t36 and t405 supply its premise. Any other Dec passes.
+  rule decStated(B:Bool, decNoneStated) => decStatedBy(B)
+  rule decStated(_, D:Dec) => D requires D =/=K decNoneStated
+  rule [t836-map-concat-no-value-no-model]: decStatedBy(true) => decStop(evNoModelAt(SetItem(writtenFactsNoDen())))
+  rule decStatedBy(false) => decNone
   rule decHead(_, _, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
   // ev's value at an operand that is no unit, element or concatenation term (a variable, a function's
   // application). One value that is itself a term of K's unit, element or concatenation symbols at
@@ -14552,7 +14574,12 @@ module KORE-NATIVE
   // pair is crossed, a repeated item being two places of the sequence (kk:t34-collection-values).
   rule concatDec(_, collList, decItems(L1), decItems(L2)) => decItems(L1 L2)
   rule crossed(collMap, kApart, L1, L2) => decItems(L1 L2)
-  rule crossed(collMap, kSame, _, _) => decNone   // t36: a key in common, no value
+  // t36: a key in common, no value. K's text states it (kk:t36-map-concat, settled: "The result is
+  // #False if the maps have keys in common", domains.md:227-229; its [ruling.kore] (2)), so the no value
+  // is the text's statement through the hook (kk:t405-hook-attribute [ruling] (B)): decNoneStated, read
+  // against the concatenation's own one-value fact where it stands (decStated, at decHead's
+  // concatenation rule). The alternative (mutation t36-map-concat-stated-unread): the unsorted decNone.
+  rule [t36-map-concat-shared-key-stated]: crossed(collMap, kSame, _, _) => decNoneStated
   rule crossed(collSet, kApart, L1, L2) => decItems(L1 L2)
   rule crossed(collSet, kSame, _, _) => decNone   // t35: an item in common, no value
   // Two Set cell collections: with no instance in common, the union (kk:t405-hook-attribute
