@@ -965,6 +965,7 @@ mod tests {
         result.unsupported_hooks.push(UnevaluatedHookOutput {
             hook: "BYTES.x".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         });
         assert_eq!(judge(result), unknown(MatchUnknown::UnevaluatedHook));
@@ -1059,6 +1060,7 @@ mod tests {
         result.unsupported_hooks.push(UnevaluatedHookOutput {
             hook: "BYTES.x".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         });
         named(judge(result));
@@ -1560,6 +1562,7 @@ mod tests {
         result.unsupported_hooks.push(UnevaluatedHookOutput {
             hook: "BYTES.x".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: ObservedInOutput::Run,
         });
         assert_eq!(
