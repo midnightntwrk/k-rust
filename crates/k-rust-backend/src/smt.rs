@@ -573,7 +573,10 @@ pub(crate) enum Occurrences {
     /// A fresh constant per occurrence, which rests on no reading.
     #[cfg_attr(
         not(any(feature = "z3", test)),
-        expect(dead_code, reason = "only the solver poses a query naming occurrences afresh")
+        expect(
+            dead_code,
+            reason = "only the solver poses a query naming occurrences afresh"
+        )
     )]
     Fresh,
 }
